@@ -31,18 +31,39 @@ describe('windowControls', () => {
   })
 })
 
+/** A spawned child as the fake `spawn` gives it: its `once` listeners kept, so a test can fire `'close'`. */
+interface FakeChild {
+  once: ReturnType<typeof vi.fn>
+  unref: ReturnType<typeof vi.fn>
+  listeners: Map<string, () => void>
+}
+
 /** What the computer-facing functions run on a platform: a child process and a host name, both fakes. */
 async function loadOn(platform: NodeJS.Platform, host = 'studio.local') {
   const execFile = vi.fn()
   const execFileSync = vi.fn()
+  const children: FakeChild[] = []
+  const spawn = vi.fn(() => {
+    const listeners = new Map<string, () => void>()
+    const child: FakeChild = {
+      once: vi.fn((event: string, listener: () => void) => {
+        listeners.set(event, listener)
+        return child
+      }),
+      unref: vi.fn(),
+      listeners,
+    }
+    children.push(child)
+    return child
+  })
   vi.resetModules()
-  vi.doMock('node:child_process', () => ({ execFile, execFileSync }))
+  vi.doMock('node:child_process', () => ({ execFile, execFileSync, spawn }))
   vi.doMock('node:os', () => ({ hostname: () => host }))
   const original = Object.getOwnPropertyDescriptor(process, 'platform')
   Object.defineProperty(process, 'platform', { value: platform, configurable: true })
   try {
     const platformModule = await import('./platform.js')
-    return { ...platformModule, execFile, execFileSync }
+    return { ...platformModule, execFile, execFileSync, spawn, children }
   } finally {
     if (original !== undefined) Object.defineProperty(process, 'platform', original)
   }
@@ -204,5 +225,50 @@ describe('asking iCloud for a file (#1363)', () => {
     )
     mac.askCloudForFile()
     expect(mac.execFile).toHaveBeenCalledOnce()
+  })
+})
+
+describe('files whose bytes a sync service keeps online only (#1399)', () => {
+  afterEach(() => {
+    vi.doUnmock('node:child_process')
+    vi.doUnmock('node:os')
+    vi.resetModules()
+  })
+
+  it('is one whose flags hold SF_DATALESS, on a Mac, read by stat', async () => {
+    const mac = await loadOn('darwin')
+    mac.execFileSync.mockReturnValue('40000060\n')
+    expect(mac.isOnlineOnly('/w/a.org')).toBe(true)
+    expect(mac.execFileSync).toHaveBeenCalledWith('/usr/bin/stat', ['-f', '%Xf', '/w/a.org'], { encoding: 'utf8', timeout: 2000 })
+    mac.execFileSync.mockReturnValue('20\n')
+    expect(mac.isOnlineOnly('/w/a.org')).toBe(false)
+    mac.execFileSync.mockImplementation(() => {
+      throw new Error('no such file')
+    })
+    expect(mac.isOnlineOnly('/w/a.org')).toBe(false)
+  })
+
+  it('is none elsewhere, and asks no process', async () => {
+    for (const platform of ['linux', 'win32'] as const) {
+      const other = await loadOn(platform)
+      expect(other.isOnlineOnly('/w/a.org')).toBe(false)
+      expect(other.execFileSync).not.toHaveBeenCalled()
+    }
+  })
+
+  it('has the files downloaded by one cat of their own, each file read by one at a time, and nothing elsewhere', async () => {
+    const mac = await loadOn('darwin')
+    mac.downloadByReading('/w/a.org', '/w/b.org')
+    expect(mac.spawn).toHaveBeenCalledExactlyOnceWith('/bin/cat', ['/w/a.org', '/w/b.org'], { stdio: 'ignore', timeout: 120_000 })
+    expect(mac.children[0]?.unref).toHaveBeenCalledOnce()
+    mac.downloadByReading('/w/a.org', '/w/c.org')
+    expect(mac.spawn).toHaveBeenLastCalledWith('/bin/cat', ['/w/c.org'], { stdio: 'ignore', timeout: 120_000 })
+    mac.children[0]?.listeners.get('close')?.()
+    mac.downloadByReading('/w/a.org')
+    expect(mac.spawn).toHaveBeenCalledTimes(3)
+    expect(mac.spawn).toHaveBeenLastCalledWith('/bin/cat', ['/w/a.org'], { stdio: 'ignore', timeout: 120_000 })
+    const other = await loadOn('linux')
+    other.downloadByReading('/w/a.org')
+    expect(other.spawn).not.toHaveBeenCalled()
   })
 })

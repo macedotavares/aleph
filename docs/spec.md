@@ -867,7 +867,9 @@ iCloud's conflict copies are left out of the load and named (§3.2). A file
 iCloud keeps online only (macOS 13's placeholder) keeps its nodes: Aleph asks
 iCloud for it, writes nothing for it until it arrives, and says so after a
 minute (#1363). The workspace's own files in `.aleph/` that iCloud keeps online only
-keep the index's copy, and nothing is written beside them until they are back (#1400). A save
+keep the index's copy, and nothing is written beside them until they are back (#1400). A file whose bytes a sync service keeps online only (macOS 14 and later) keeps its nodes too: Aleph has it
+downloaded by a read of its own, outside the window's process, reads it once it is down, and says so after a
+minute (#1399). A save
 writes the files that changed, a month of work at most (EA12a), and iCloud
 takes a fresh edit ahead of its backlog: 4 to 9 s to reach the cloud on
 this Mac's connection, measured at 3 and 9 MB.

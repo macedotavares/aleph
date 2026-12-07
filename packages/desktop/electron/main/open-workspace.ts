@@ -33,7 +33,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, LIBRARY_BLOCK_ID, joinFolder, namedByLayout } from '@aleph/org'
-import { CLOUD_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import {
@@ -103,6 +103,7 @@ import {
   waitForCloud,
   wholeListing,
   withChanges,
+  withOnlineOnly,
   writeOrgFiles,
   type FolderChanges,
   type FolderListing,
@@ -373,8 +374,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     try {
       let state = readOrgFileState(kept)
       const records = readOrgFileRecords(kept)
-      // The files whose text differs from what the index recorded, read; those that won't read are unread (#1345).
-      const changed = changedFiles(folder, records, namedByLayout, listing, undefined, undefined, undefined, unread)
+      // The files whose text differs from what the index recorded, read; those that won't read are unread (#1345), and so is one whose bytes a sync service keeps online only, which a read here would download (#1399).
+      const changed = changedFiles(folder, records, namedByLayout, withOnlineOnly(folder, listing, () => records, namedByLayout), undefined, undefined, undefined, unread)
       for (const [key, code] of unread) {
         console.error(
           `[startup] ${key === '' ? 'the workspace folder' : key} could not be read (${code}): its rows stay as the index holds them, and the session reads it again`,
@@ -511,6 +512,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     }
   }
 
+  // A rebuild reads every file, one whose bytes are online only too, which downloads as it is read (#1399): the kept open's note of one goes.
+  for (const [key, code] of [...unread]) if (code === ONLINE_ONLY_CODE) unread.delete(key)
   // Every file is read: a rebuild loads them all.
   let found: Map<string, string>
   try {

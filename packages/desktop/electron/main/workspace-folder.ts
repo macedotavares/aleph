@@ -8,7 +8,9 @@
 // no text: an open, and the session's watch, compare them with what the
 // index recorded and read only the files that differ. A file iCloud keeps
 // online only (macOS 13's hidden `.<name>.icloud` in its place) is listed
-// unread (#1363, docs/plans/icloud-placeholders.md).
+// unread (#1363, docs/plans/icloud-placeholders.md). A file whose bytes a
+// sync service keeps online only is found before a read (#1399,
+// `withOnlineOnly`).
 //
 // A write lands each new text by a rename. The text is written first in
 // app data, on the same disk, so nothing temporary sits in the synced
@@ -26,9 +28,9 @@ import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
-import { CLOUD_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
-import { askCloudForFile } from './platform.js'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
 /** The folder's texts, by each file's path inside it. */
 export type FolderTexts = ReadonlyMap<string, string>
@@ -40,6 +42,8 @@ export type FolderChanges = ReadonlyMap<string, string | null>
 export interface OrgFileStamp {
   size: number
   mtimeMs: number
+  /** Its size takes no blocks on disk (#1399): its bytes may be kept online only by a sync service, or it is sparse or compressed; `onlineOnlyAt` tells. */
+  noBlocks?: true
 }
 
 /** The places a load reads files from: the folder's root, and the two folders the layout writes in. */
@@ -185,10 +189,12 @@ const askedAt = new Map<string, number>()
 /** The files met in this turn, asked for together once it ends: the open's 64 places' files are one request. */
 const asking = new Map<string, string>()
 
-/** Each of `files` (a path and its code) fetched from where it is kept online only: iCloud asked for its placeholders (#1363), in one request. Any other code is left. */
-function fetchKeptOnline(files: ReadonlyMap<string, string>): void {
+/** Each of `files` (a path and its code) fetched from where it is kept online only: iCloud asked for its placeholders (#1363), in one request, and each file whose bytes are online only read in a process of its own (#1399). Any other code is left. */
+export function fetchKeptOnline(files: ReadonlyMap<string, string>): void {
   const cloud = [...files].filter(([, code]) => code === CLOUD_ONLY_CODE).map(([file]) => file)
   if (cloud.length > 0) askCloudForFile(...cloud)
+  const online = [...files].filter(([, code]) => code === ONLINE_ONLY_CODE).map(([file]) => file)
+  if (online.length > 0) downloadByReading(...online)
 }
 
 /**
@@ -222,15 +228,77 @@ function stampInto(dir: string, path: string, out: FolderListing): void {
     out.unread.set(path, (err as NodeJS.ErrnoException).code ?? 'unknown')
     return
   }
-  if (stat !== undefined) out.files.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })
+  if (stat !== undefined) out.files.set(path, stampOf(stat))
 }
+
+/** A file's stamp from its stat: its size and time, and whether its size takes no blocks on disk. */
+const stampOf = (stat: { size: number; mtimeMs: number; blocks: number }): OrgFileStamp =>
+  stat.size > 0 && stat.blocks === 0 ? { size: stat.size, mtimeMs: stat.mtimeMs, noBlocks: true } : { size: stat.size, mtimeMs: stat.mtimeMs }
+
+/** Each file `onlineOnlyAt` judged, by its path, with the stamp it judged at: a stamp is asked of the system once. */
+const judged = new Map<string, { at: string; online: boolean }>()
+
+/** Whether a sync service keeps the bytes of `file`, at `stamp`, online only (#1399): only a size that takes no blocks is asked of the system (`isOnlineOnly`), once a stamp. */
+function onlineOnlyAt(file: string, stamp: OrgFileStamp): boolean {
+  if (stamp.noBlocks !== true) return false
+  const at = `${String(stamp.size)}:${String(stamp.mtimeMs)}`
+  const was = judged.get(file)
+  if (was?.at === at) return was.online
+  const online = isOnlineOnly(file)
+  judged.set(file, { at, online })
+  return online
+}
+
+/** Whether a read of `file` now would download its bytes from a sync service (#1399): a reader of one file asks this before it reads. */
+export function onlineOnlyFile(file: string): boolean {
+  let stat
+  try {
+    stat = statSync(file, { throwIfNoEntry: false })
+  } catch {
+    // why: a file whose size won't read is read as any file is, and its read reports what fails.
+    return false
+  }
+  return stat?.isFile() === true && onlineOnlyAt(file, stampOf(stat))
+}
+
+/**
+ * `listing` as a reader of what changed takes it (#1399): a file `only`
+ * passes whose bytes a sync service keeps online only, and whose size or
+ * time is not its record's or that has none, is unread with `ONLINE_ONLY`,
+ * out of the files, since a read here would download it and hold this
+ * process meanwhile (TN3150). A file as recorded stays: nothing reads it.
+ * A copy of the listing; the listing itself when no stamp takes no
+ * blocks, so `records` is read only then.
+ */
+export function withOnlineOnly(
+  dir: string,
+  listing: FolderListing,
+  records: () => ReadonlyMap<string, OrgFileStamp>,
+  only: (path: string) => boolean,
+): FolderListing {
+  if (![...listing.files.values()].some((stamp) => stamp.noBlocks === true)) return listing
+  const recorded = records()
+  const out: FolderListing = { files: new Map(listing.files), unread: new Map(listing.unread) }
+  for (const [path, stamp] of listing.files) {
+    if (stamp.noBlocks !== true || !only(path)) continue
+    const r = recorded.get(path)
+    if (r?.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
+    if (!onlineOnlyAt(join(dir, path), stamp)) continue
+    out.files.delete(path)
+    out.unread.set(path, ONLINE_ONLY_CODE)
+  }
+  return out
+}
+
+/** Whether `code` names a file kept online only (#1363, #1399): judged at every listing, fetched at each retry, told after a minute. */
+export const keptOnline = (code: string): boolean => code === CLOUD_ONLY_CODE || code === ONLINE_ONLY_CODE
 
 /** The size and time of each of `paths` the folder holds: a listing of those files alone. */
 export function stampsOf(dir: string, paths: Iterable<string>): Map<string, OrgFileStamp> {
   const out = new Map<string, OrgFileStamp>()
   for (const path of paths) {
     const stat = statSync(join(dir, path), { throwIfNoEntry: false })
-    if (stat?.isFile() === true) out.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })
+    if (stat?.isFile() === true) out.set(path, stampOf(stat))
   }
   return out
 }

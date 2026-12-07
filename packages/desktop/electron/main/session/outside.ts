@@ -6,12 +6,20 @@ import { isUtf8 } from 'node:buffer'
 import { readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { CLOUD_ONLY_CODE } from '@aleph/shared'
-import { askCloudForFile } from '../platform.js'
 import { partStands } from '../org-sync/reload.js'
 import { isFoundCopy, type FoundFile } from '../found-job.js'
 import { blobId, blobOfBytes, readOrgFileRecords, recordFound, takeAhead, type OrgFileRecord } from '../org-file-state.js'
-import { changedFiles, isUnread, listOrgFiles, stamped, stampsOf, type FolderListing } from '../workspace-folder.js'
+import {
+  changedFiles,
+  fetchKeptOnline,
+  isUnread,
+  keptOnline,
+  listOrgFiles,
+  stamped,
+  stampsOf,
+  withOnlineOnly,
+  type FolderListing,
+} from '../workspace-folder.js'
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord } from '../workspace-trash.js'
 import { type SessionOpen, type Found, CLOUD_NOTICE_MS, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
@@ -26,26 +34,28 @@ export function installOutside(s: SessionOpen): void {
    * its code, and left out of the files, so no pass reads it before then. A
    * place that won't list is tried at every listing. So is a file iCloud
    * keeps online only (#1363): the listing reads its placeholder itself.
+   * So is a file whose bytes a sync service keeps online only (#1399),
+   * which the listing names unread before any pass reads it.
    */
   s.listFolder = (): FolderListing => {
-    const listing = listOrgFiles(s.folder)
+    const listing = withOnlineOnly(s.folder, listOrgFiles(s.folder), () => readOrgFileRecords(s.db), namedByLayout)
     const now = Date.now()
     for (const [key, entry] of s.unread) {
-      if (entry.code === CLOUD_ONLY_CODE || now >= entry.next || !listing.files.has(key)) continue
+      if (keptOnline(entry.code) || now >= entry.next || !listing.files.has(key)) continue
       listing.files.delete(key)
       listing.unread.set(key, entry.code)
     }
     return listing
   }
 
-  /** iCloud asked for a file it keeps online only (#1363): at its first note, and at each retry that comes due. */
-  const askIfCloud = (key: string, code: string): void => {
-    if (code === CLOUD_ONLY_CODE) askCloudForFile(join(s.folder, key))
+  /** A file kept online only fetched (#1363, #1399): at its first note, and at each retry that comes due. */
+  const fetchIfKeptOnline = (key: string, code: string): void => {
+    if (keptOnline(code)) fetchKeptOnline(new Map([[join(s.folder, key), code]]))
   }
 
-  /** What the window hears of `found`: a file iCloud keeps online only once it has stood `CLOUD_NOTICE_MS`, anything else at once (#1363). */
+  /** What the window hears of `found`: a file kept online only once it has stood `CLOUD_NOTICE_MS`, anything else at once (#1363, #1399). */
   const tellable = (found: ReadonlyMap<string, string>, now: number): Map<string, string> =>
-    new Map([...found].filter(([key, code]) => code !== CLOUD_ONLY_CODE || now - (s.unread.get(key)?.since ?? now) >= CLOUD_NOTICE_MS))
+    new Map([...found].filter(([key, code]) => !keptOnline(code) || now - (s.unread.get(key)?.since ?? now) >= CLOUD_NOTICE_MS))
 
   /**
    * What a pass couldn't read (`found`, by a place or a file, with its
@@ -64,11 +74,11 @@ export function installOutside(s: SessionOpen): void {
       if (was?.code !== code) {
         console.error(`[org] ${unreadName(key)} could not be read (${code}): its rows stay as they are, no save writes it, and it is read again`)
         s.unread.set(key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS, since: now })
-        askIfCloud(key, code)
+        fetchIfKeptOnline(key, code)
       } else if (now >= was.next) {
         const wait = Math.min(was.wait * 2, UNREAD_MAX_MS)
         s.unread.set(key, { code, wait, next: now + wait, since: was.since })
-        askIfCloud(key, code)
+        fetchIfKeptOnline(key, code)
       }
     }
     for (const key of [...s.unread.keys()]) {
@@ -137,7 +147,7 @@ export function installOutside(s: SessionOpen): void {
       if (record !== undefined) records.set(path, record)
     }
     const unread = new Map<string, string>()
-    const listing: FolderListing = { files: stampsOf(s.folder, readable), unread: new Map() }
+    const listing = withOnlineOnly(s.folder, { files: stampsOf(s.folder, readable), unread: new Map() }, () => records, namedByLayout)
     const met = changedFiles(
       s.folder,
       records,
@@ -319,18 +329,18 @@ export function installOutside(s: SessionOpen): void {
   }
 
   /**
-   * Whether `listing` says something of iCloud's placeholders the session
-   * hasn't noted (#1363): one new, one whose retry is due, or one the session
+   * Whether `listing` says something of iCloud's placeholders and files whose bytes are online only (#1363, #1399)
+   * the session hasn't noted: one new, one whose retry is due, or one the session
    * holds that is gone. The poll then reloads, and the reload notes it.
    */
   s.cloudNews = (listing: FolderListing): boolean => {
     const now = Date.now()
     for (const [key, code] of listing.unread) {
-      if (code !== CLOUD_ONLY_CODE || !namedByLayout(key)) continue
+      if (!keptOnline(code) || !namedByLayout(key)) continue
       const was = s.unread.get(key)
-      if (was?.code !== CLOUD_ONLY_CODE || now >= was.next) return true
+      if (was?.code !== code || now >= was.next) return true
     }
-    for (const [key, entry] of s.unread) if (entry.code === CLOUD_ONLY_CODE && !listing.unread.has(key)) return true
+    for (const [key, entry] of s.unread) if (keptOnline(entry.code) && !listing.unread.has(key)) return true
     return false
   }
 

@@ -7,7 +7,7 @@
 // traffic lights and its background band. Nothing here touches Electron's
 // window or app objects until called, so a worker can import it.
 
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { hostname } from 'node:os'
 
 export const IS_MAC = process.platform === 'darwin'
@@ -146,4 +146,54 @@ export function askCloudForFile(...files: string[]): void {
   execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DOWNLOAD_FROM_ICLOUD, ...files], (error) => {
     if (error !== null) console.warn(`[org] iCloud could not be asked for ${files.join(', ')}:`, error.message)
   })
+}
+
+/** The flag macOS sets on a file whose bytes a sync service keeps online only (`SF_DATALESS`, sys/stat.h). */
+const SF_DATALESS = 0x40000000
+
+/**
+ * Whether a sync service keeps `file`'s bytes online only (#1399): macOS
+ * 14's dataless file, which a read downloads, holding the reader meanwhile
+ * (TN3150). Its flags are read by `/usr/bin/stat`, which downloads nothing.
+ * False elsewhere, and when the call fails.
+ */
+export function isOnlineOnly(file: string): boolean {
+  if (!IS_MAC) return false
+  try {
+    const flags = Number.parseInt(execFileSync('/usr/bin/stat', ['-f', '%Xf', file], { encoding: 'utf8', timeout: 2000 }).trim(), 16)
+    return (flags & SF_DATALESS) !== 0
+  } catch {
+    // why: a file whose flags won't read is read as any file is, as before #1399.
+    return false
+  }
+}
+
+/** How long a read that downloads files runs before it is stopped: the two minutes a rebuild waits for iCloud. */
+const DOWNLOAD_MAX_MS = 120_000
+/** The files a read is downloading now, each read by one process at a time. */
+const downloading = new Set<string>()
+
+/**
+ * Has each of `files`, whose bytes a sync service keeps online only,
+ * downloaded (#1399): one `/bin/cat` reads them to nowhere in a process of
+ * its own, which the system holds while each downloads (TN3150), and the
+ * window's process goes on. It returns at once; the next listing finds each
+ * file whole. A file already being read is left out, and a read stops after
+ * `DOWNLOAD_MAX_MS`. Nothing elsewhere.
+ */
+export function downloadByReading(...files: string[]): void {
+  if (!IS_MAC) return
+  const fresh = files.filter((file) => !downloading.has(file))
+  if (fresh.length === 0) return
+  for (const file of fresh) downloading.add(file)
+  const done = (): void => {
+    for (const file of fresh) downloading.delete(file)
+  }
+  const child = spawn('/bin/cat', fresh, { stdio: 'ignore', timeout: DOWNLOAD_MAX_MS })
+  child.once('error', (error) => {
+    console.warn(`[org] ${fresh.join(', ')} could not be downloaded:`, error.message)
+    done()
+  })
+  child.once('close', done)
+  child.unref()
 }

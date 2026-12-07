@@ -119,10 +119,12 @@ export interface Workspace {
    * Mutates `page` and `app` in place so a caller can keep using `ws`.
    */
   reopen: () => Promise<Page>
-  /** Quit and launch again with the index kept, as a user's relaunch does. */
-  relaunch: () => Promise<Page>
+  /** Quit and launch again with the index kept, as a user's relaunch does; `between`, a change made outside Aleph while it is closed. */
+  relaunch: (between?: () => Promise<void>) => Promise<Page>
   /** How the last open of the workspace went: `kept`, `recovered` or `rebuilt`. */
   lastOpen: () => string | null
+  /** Every line the main process printed since the last launch, kept from the moment the launch returns. */
+  lines: string[]
 }
 
 /**
@@ -132,22 +134,39 @@ export interface Workspace {
  */
 export async function launchWith(
   org: string,
-  { checkChanges = true, env = {} }: { checkChanges?: boolean; env?: Record<string, string> } = {},
+  {
+    checkChanges = true,
+    env = {},
+    parent,
+  }: {
+    checkChanges?: boolean
+    env?: Record<string, string>
+    /**
+     * The folder the workspace is made in: iCloud Drive's, for a spec that needs a sync service; the app data then
+     * lies in a temporary folder of its own, outside it, since a live index never sits in a synced folder (CLAUDE.md).
+     */
+    parent?: string
+  } = {},
 ): Promise<Workspace> {
   // `dir` is the workspace folder (docs/plans/workspace-vault.md): its org
   // files, with the test's own user-data directory tucked inside.
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
-  const userData = join(dir, 'userdata')
+  const dir = mkdtempSync(join(parent ?? tmpdir(), 'aleph-e2e-'))
+  const userData = parent === undefined ? join(dir, 'userdata') : mkdtempSync(join(tmpdir(), 'aleph-e2e-data-'))
   mkdirSync(userData, { recursive: true })
+  const lines: string[] = []
   writeWorkspaceText(dir, org)
   writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: dir }), 'utf8')
 
   const start = async () => {
+    lines.length = 0
     const next = await electron.launch({
       executablePath: APP,
       args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
       // A test's own variables after the harness's: a stand-in for a web service.
       env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...env },
+    })
+    next.on('console', (msg) => {
+      lines.push(msg.text())
     })
     const page = await next.firstWindow()
     // The renderer boots, asks the main process for the workspace and paints.
@@ -162,10 +181,12 @@ export async function launchWith(
     app: first.next,
     page: first.page,
     dir,
+    lines,
     close: async () => {
       await quitApp(ws.app)
       const found = divergences(userData)
       rmSync(dir, { recursive: true, force: true })
+      if (parent !== undefined) rmSync(userData, { recursive: true, force: true })
       if (found !== '') throw new Error(found)
     },
     reopen: async () => {
@@ -178,8 +199,9 @@ export async function launchWith(
       ws.page = page
       return page
     },
-    relaunch: async () => {
+    relaunch: async (between?: () => Promise<void>) => {
       await quitApp(ws.app)
+      await between?.()
       const { next, page } = await start()
       ws.app = next
       ws.page = page

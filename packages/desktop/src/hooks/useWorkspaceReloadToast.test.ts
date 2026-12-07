@@ -117,6 +117,18 @@ describe('the unread toast’s words (#1362)', () => {
     )
   })
 
+  it('names no service when every file is one whose bytes a sync service keeps online only (#1399)', () => {
+    expect(unreadToastText([file('library/2026-10.org', 'ONLINE_ONLY')])).toBe(
+      'Aleph couldn’t read library/2026-10.org. Its sync service keeps it online only. Its nodes stay as they were, and Aleph tries again by itself.',
+    )
+    expect(unreadToastText([file('library/2026-10.org', 'ONLINE_ONLY'), file('calendar/2026-09.org', 'ONLINE_ONLY')])).toBe(
+      'Aleph couldn’t read library/2026-10.org, calendar/2026-09.org. Their sync service keeps them online only. Their nodes stay as they were, and Aleph tries again by itself.',
+    )
+    expect(unreadToastText([file('library/2026-10.org', 'ONLINE_ONLY'), file('calendar/2026-09.org', 'CLOUD_ONLY')])).toBe(
+      'Aleph couldn’t read library/2026-10.org, calendar/2026-09.org. Their nodes stay as they were, and Aleph tries again by itself.',
+    )
+  })
+
   it('shows as a failure toast when the session reports a file', () => {
     renderHook(useWorkspaceReloadToast)
     heard.unread?.([file('a.org', 'EACCES')])

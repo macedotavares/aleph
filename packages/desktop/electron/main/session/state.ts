@@ -4,7 +4,6 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import { join } from 'node:path'
-import { CLOUD_ONLY_CODE } from '@aleph/shared'
 import { DB_FILENAME } from '../db/index.js'
 import { sendChangeSet, sendEverything, sendLongWrite } from '../ipc/graph-changed.js'
 import { WriteLine } from '../services/write-line.js'
@@ -13,7 +12,7 @@ import { keptTaking, markTaking, refusedTaking } from '../services/take-away.js'
 import { EncodedText, markIndexDirty } from '../org-file-state.js'
 import { readAheadIfAny } from '../open-workspace.js'
 import { PhoneCaptures } from '../phone-captures.js'
-import { askCloudForFile } from '../platform.js'
+import { fetchKeptOnline, keptOnline } from '../workspace-folder.js'
 import { type SessionOpen, UNREAD_FIRST_MS } from './context.js'
 
 /**
@@ -236,9 +235,9 @@ export function installState(s: SessionOpen): void {
   /** What the open couldn't read (#1345), each read again once its first wait is out. */
   const now = Date.now()
   s.unread = new Map([...s.opened.unread].map(([key, code]) => [key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS, since: now }]))
-  // A file iCloud keeps online only is asked for at once, and the window hears of it only if it stays so (#1363).
-  for (const [key, code] of s.opened.unread) if (code === CLOUD_ONLY_CODE) askCloudForFile(join(s.folder, key))
-  s.noticeUnread(new Map([...s.opened.unread].filter(([, code]) => code !== CLOUD_ONLY_CODE)))
+  // A file kept online only is fetched at once, and the window hears of it only if it stays so (#1363, #1399).
+  fetchKeptOnline(new Map([...s.opened.unread].filter(([, code]) => keptOnline(code)).map(([key, code]) => [join(s.folder, key), code])))
+  s.noticeUnread(new Map([...s.opened.unread].filter(([, code]) => !keptOnline(code))))
   /** The files the index holds back: those it couldn't write are written once they read (`releaseHeld`). */
   s.held = new Set(readAheadIfAny(s.opened.db))
 

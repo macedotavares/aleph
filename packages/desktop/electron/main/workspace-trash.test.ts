@@ -26,15 +26,23 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { TRASH_FILE, TrashFile, joinTrash, readTrashFile, trashFileStands, trashToLoad, writeTrashFile } from './workspace-trash.js'
 import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
 import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
-import { askCloudForFile } from './platform.js'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
-// A file the write can't read, for any user (MD2, docs/test-audit.md).
+// A file the write can't read, for any user (MD2, docs/test-audit.md), and one whose bytes are online only (#1399).
 vi.mock('node:fs', async (original) =>
-  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  (await import('../../test-support/dataless-files.js')).withDataless(
+    (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  ),
 )
-vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  askCloudForFile: vi.fn(),
+  isOnlineOnly: vi.fn(),
+  downloadByReading: vi.fn(),
+}))
 
 const HOME = '00000000-0000-0000-0000-000000000008'
 const A = 'aa000000-0000-4000-a000-000000000001'
@@ -55,6 +63,7 @@ let session: WorkspaceSession | null = null
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-workspace-trash-'))
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
@@ -64,7 +73,10 @@ afterEach(() => {
   readEverything()
   rmSync(root, { recursive: true, force: true })
   vi.restoreAllMocks()
+  forgetDataless()
   vi.mocked(askCloudForFile).mockReset()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
 })
 
 const file = () => join(root, '.aleph', TRASH_FILE)
@@ -181,6 +193,20 @@ describe('the write', () => {
     expect(trashFileStands(record, found)).toBe(true)
     expect(trashToLoad(found, record, () => own(db))).toBe(own(db).text)
     download(file())
+  })
+
+  it('leaves a trash file whose bytes are online only unread here, and writes nothing over it (#1399)', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const db = index()
+    const trash = trashed(db)
+    trash(MINUTE * 7, A)
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    makeDataless(file())
+    trash(MINUTE * 8, B)
+    expect(writeTrashFile(db, root, own(db))).toBe(false)
+    expect(downloadReads(file())).toBe(0)
+    materialize(file())
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
   })
 })
 

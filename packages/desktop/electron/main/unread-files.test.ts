@@ -23,12 +23,22 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { sleep, waitUntil } from '../../test-support/session-waits.js'
 import { readAttempts, readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
-import { askCloudForFile } from './platform.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
-vi.mock('node:fs', async (original) => (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()))
-// No test can reach iCloud (#1363): a case brings an evicted file back itself.
-vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
+vi.mock('node:fs', async (original) =>
+  (await import('../../test-support/dataless-files.js')).withDataless(
+    (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  ),
+)
+// No test can reach iCloud (#1363) or another sync service (#1399): a case brings an evicted or dataless file back itself.
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  askCloudForFile: vi.fn(),
+  isOnlineOnly: vi.fn(),
+  downloadByReading: vi.fn(),
+}))
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const OTHER = 'aa000000-0000-4000-a000-000000000002'
@@ -56,11 +66,15 @@ beforeEach(() => {
   org = join(folder, 'home.org')
   month = join(folder, MONTH)
   heard = []
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
   readEverything()
+  forgetDataless()
   vi.mocked(askCloudForFile).mockReset()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
   session?.close()
   session = null
   vi.restoreAllMocks()
@@ -317,5 +331,84 @@ describe('a file iCloud keeps online only (#1363)', () => {
     expect(s.takeUnread()).toEqual([])
     download(month)
     await waitUntil(() => readsAgain(warn, MONTH).length > 0, 15_000)
+  })
+})
+
+describe('a file whose bytes a sync service keeps online only (#1399)', () => {
+  const editedMonth = () => readFileSync(month, 'utf8').replace('A page of October', 'A page, edited on another Mac')
+
+  it('keeps its page while its bytes are online only, has it downloaded, and reads it once it is down', { timeout: 40_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    const warn = vi.spyOn(console, 'warn')
+    const recorded = readOrgFileRecords(ctxOf(s).db).get(MONTH)
+    expect(recorded).toBeDefined()
+    const edited = editedMonth()
+    makeDataless(month, edited)
+    await waitUntil(() => unreadLines(error, MONTH).some((line) => line.includes('ONLINE_ONLY')), 8000)
+    expect(downloadByReading).toHaveBeenCalledWith(month)
+    await sleep(6000)
+    // The page stands as the index held it, the month's record as it was, and nothing here read it.
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(readOrgFileRecords(ctxOf(s).db).get(MONTH)).toEqual(recorded)
+    expect(heard).toHaveLength(0)
+    expect(downloadReads(month)).toBe(0)
+    materialize(month)
+    await waitUntil(() => contentOf(s, PAGE) === 'A page, edited on another Mac', 15_000)
+    expect(readsAgain(warn, MONTH)).toHaveLength(1)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a save holds back the month while its bytes are online only, and writes it once it is down', { timeout: 40_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    makeDataless(month)
+    await waitUntil(() => unreadLines(error, MONTH).some((line) => line.includes('ONLINE_ONLY')), 8000)
+    updateBlock(ctxOf(s), PAGE, 'A page typed in Aleph', null)
+    updateBlock(ctxOf(s), NOTE, 'A note typed in Aleph', null)
+    await waitUntil(() => readFileSync(org, 'utf8').includes('A note typed in Aleph'), 8000)
+    // Home is written; the month waits, held back, its bytes still online only and unread here.
+    expect(ahead(s)).toEqual([MONTH])
+    expect(isMadeDataless(month)).toBe(true)
+    expect(downloadReads(month)).toBe(0)
+    materialize(month)
+    await waitUntil(() => readFileSync(month, 'utf8').includes('* A page typed in Aleph\n'), 15_000)
+    await waitUntil(() => ahead(s).length === 0, 4000)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it(
+    'an open that finds the month changed while its bytes are online only keeps its page, has it downloaded, and tells no window yet',
+    { timeout: 40_000 },
+    async () => {
+      const first = await startedHearing(() => true)
+      first.close()
+      session = null
+      makeDataless(month, editedMonth())
+      const hear = vi.fn<(files: UnreadFile[]) => boolean>(() => true)
+      const s = await startedHearing(hear)
+      expect(contentOf(s, PAGE)).toBe('A page of October')
+      expect(downloadByReading).toHaveBeenCalledWith(month)
+      expect(hear).not.toHaveBeenCalled()
+      expect(downloadReads(month)).toBe(0)
+      materialize(month)
+      await waitUntil(() => contentOf(s, PAGE) === 'A page, edited on another Mac', 15_000)
+    },
+  )
+
+  it('tells the window only once the month has stayed online only a minute, and once', { timeout: 150_000 }, async () => {
+    const hear = vi.fn<(files: UnreadFile[]) => boolean>(() => true)
+    await startedHearing(hear)
+    const warn = vi.spyOn(console, 'warn')
+    const changed = Date.now()
+    makeDataless(month, editedMonth())
+    await sleep(15_000)
+    expect(hear).not.toHaveBeenCalled()
+    await waitUntil(() => hear.mock.calls.length > 0, 90_000)
+    expect(hear.mock.calls).toEqual([[[{ path: MONTH, code: 'ONLINE_ONLY' }]]])
+    expect(Date.now() - changed).toBeGreaterThanOrEqual(60_000)
+    materialize(month)
+    await waitUntil(() => readsAgain(warn, MONTH).length > 0, 15_000)
+    expect(hear).toHaveBeenCalledTimes(1)
   })
 })

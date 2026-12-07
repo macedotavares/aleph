@@ -18,11 +18,19 @@ import { readCopies, readCopy, readRecords, WIDTHS, WorkspaceCopies, writeCopyTe
 import { readWorkspaceSettings, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
 import { waitUntil as until } from '../../test-support/session-waits.js'
-import { askCloudForFile } from './platform.js'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
-vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
+// A file whose bytes are online only, which a read downloads (#1399).
+vi.mock('node:fs', async (original) => (await import('../../test-support/dataless-files.js')).withDataless(await original<typeof import('node:fs')>()))
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  askCloudForFile: vi.fn(),
+  isOnlineOnly: vi.fn(),
+  downloadByReading: vi.fn(),
+}))
 
 const A = 'aa000000-0000-4000-a000-000000000001'
 const B = 'bb000000-0000-4000-a000-000000000002'
@@ -39,6 +47,7 @@ let session: WorkspaceSession | null = null
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-workspace-files-'))
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
@@ -47,7 +56,10 @@ afterEach(() => {
   for (const db of dbs.splice(0)) if (db.open) db.close()
   rmSync(root, { recursive: true, force: true })
   vi.restoreAllMocks()
+  forgetDataless()
   vi.mocked(askCloudForFile).mockReset()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
 })
 
 const fileOf = (name: string) => join(root, '.aleph', name)
@@ -163,6 +175,18 @@ describe('the copies’ files', () => {
     await Promise.resolve()
     expect(askCloudForFile).toHaveBeenCalledOnce()
     download(file)
+  })
+
+  it('reads a copy whose bytes a sync service keeps online only as away, reads none of it here, and has it downloaded (#1399)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const file = fileOf(WIDTHS.name)
+    writeCopyText(root, WIDTHS.name, WIDTHS.render([{ block_id: A, path: 'assets/a.png', width: 2, updated_at: 0 }]))
+    makeDataless(file)
+    expect(read(WIDTHS)).toEqual({ kind: 'away', code: 'ONLINE_ONLY' })
+    expect(downloadReads(file)).toBe(0)
+    await vi.waitFor(() => {
+      expect(downloadByReading).toHaveBeenCalledWith(file)
+    })
   })
 })
 

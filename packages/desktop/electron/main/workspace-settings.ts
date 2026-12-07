@@ -32,6 +32,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path'
 import {
   CLOUD_ONLY_CODE,
+  ONLINE_ONLY_CODE,
   DEFAULT_WORKSPACE_SETTINGS,
   hostTimeZone,
   isTimeZone,
@@ -48,7 +49,7 @@ import {
   splitKeymap,
   type WorkspaceSettings,
 } from '@aleph/shared'
-import { askAway, cloudPlaceholder } from './workspace-folder.js'
+import { askAway, cloudPlaceholder, onlineOnlyFile } from './workspace-folder.js'
 
 export const SETTINGS_DIR = '.aleph'
 const FILE_NAME = 'settings.json'
@@ -102,6 +103,10 @@ type SettingsFile = { kind: 'read'; settings: WorkspaceSettings } | { kind: 'mis
 
 function readSettingsFile(dir: string): SettingsFile {
   const path = settingsPath(dir)
+  if (onlineOnlyFile(path)) {
+    askAway(path, ONLINE_ONLY_CODE)
+    return { kind: 'unreadable', err: Object.assign(new Error('its bytes are kept online only'), { code: ONLINE_ONLY_CODE }) }
+  }
   let raw: unknown
   try {
     raw = JSON.parse(readFileSync(path, 'utf8'))

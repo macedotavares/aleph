@@ -98,7 +98,7 @@ export const WATCH_WAITS = 3
 export const UNREAD_FIRST_MS = 5_000
 export const UNREAD_MAX_MS = 60_000
 
-/** How long a file iCloud keeps online only stays unread before the window hears of it (#1363): a download in progress is no failure. */
+/** How long a file kept online only (#1363, #1399) stays unread before the window hears of it: a download in progress is no failure. */
 export const CLOUD_NOTICE_MS = 60_000
 
 /** A place or a file the folder couldn't read: the error's code, the wait before the next read, and when that read is due. */
@@ -106,7 +106,7 @@ export interface UnreadEntry {
   code: string
   wait: number
   next: number
-  /** When it started failing with this code: the window hears of a file iCloud keeps online only once it has stood `CLOUD_NOTICE_MS` (#1363). */
+  /** When it started failing with this code: the window hears of a file kept online only (#1363, #1399) once it has stood `CLOUD_NOTICE_MS`. */
   since: number
 }
 

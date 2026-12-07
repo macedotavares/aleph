@@ -369,6 +369,10 @@ worktree of its own, so its build never takes the other's unfinished code
   defined as root, as the cloud runs, since root reads through the mode; it
   leaves out the test with an `if` where the ratchet counts every `test.skip`
   (`e2e/unread-toast.spec.ts`).
+- `e2e/online-only.spec.ts` runs only with `ALEPH_E2E_ICLOUD=1` on a Mac
+  signed in to iCloud Drive: it makes its workspace in iCloud Drive for 3 to
+  7 minutes, waits for the upload, evicts a month, and removes the workspace
+  after. Elsewhere it declares no test.
 - Marks beside text are held within 0.75 px from pixels
   (`packages/desktop/e2e/ink.ts`), in both themes.
 - A spec or a probe quits the app with `quitApp(app)`

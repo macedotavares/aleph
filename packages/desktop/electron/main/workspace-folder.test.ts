@@ -10,23 +10,49 @@ import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blobId, type OrgFileRecord } from './org-file-state.js'
-import { LastWritten, changedFiles, listOrgFiles, listWholeFolder, recordOf, stageTextsSync, stamped } from './workspace-folder.js'
+import {
+  LastWritten,
+  changedFiles,
+  fetchKeptOnline,
+  listOrgFiles,
+  listWholeFolder,
+  recordOf,
+  stageTextsSync,
+  stamped,
+  withOnlineOnly,
+} from './workspace-folder.js'
 import { readEverything, refuseList, refuseReads, refuseStat } from '../../test-support/unreadable-files.js'
 import { evict } from '../../test-support/icloud-placeholders.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
-// A place or a file that won't read for any user (`unreadable-files.ts`), for the unread cases (#1345).
+// A place or a file that won't read for any user (`unreadable-files.ts`), for the unread cases (#1345), and a file
+// whose bytes are online only (`dataless-files.ts`, #1399).
 vi.mock('node:fs', async (original) =>
-  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  (await import('../../test-support/dataless-files.js')).withDataless(
+    (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  ),
 )
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  askCloudForFile: vi.fn(),
+  isOnlineOnly: vi.fn(),
+  downloadByReading: vi.fn(),
+}))
 
 let dir: string
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'aleph-last-written-'))
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
   readEverything()
+  forgetDataless()
+  vi.mocked(askCloudForFile).mockReset()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -300,5 +326,82 @@ describe('a file iCloud keeps online only (#1363)', () => {
       thrown = err
     }
     expect(thrown).toMatchObject({ code: 'CLOUD_ONLY' })
+  })
+})
+
+describe('a file whose bytes a sync service keeps online only (#1399)', () => {
+  const MONTH = 'library/2026-10.org'
+  const month = () => join(dir, MONTH)
+  const EDITED = '* A page of October, edited on another Mac\n'
+  /** home.org and a Library month, written and recorded, as a save leaves them. */
+  function folder(): Map<string, OrgFileRecord> {
+    mkdirSync(join(dir, 'library'))
+    writeFileSync(join(dir, 'home.org'), '* Home\n')
+    writeFileSync(month(), '* A page of October\n')
+    return new Map([
+      ['home.org', recordOf(dir, 'home.org', '* Home\n')],
+      [MONTH, recordOf(dir, MONTH, '* A page of October\n')],
+    ])
+  }
+
+  it('marks a stamp whose size takes no blocks, and no other', () => {
+    folder()
+    makeDataless(month())
+    const files = listOrgFiles(dir).files
+    expect(files.get(MONTH)?.noBlocks).toBe(true)
+    expect(files.get('home.org')?.noBlocks).toBeUndefined()
+  })
+
+  it('names a changed file online only unread, out of a copy of the listing', () => {
+    folder()
+    const records = listOrgFiles(dir).files
+    makeDataless(month(), EDITED)
+    const listing = listOrgFiles(dir)
+    const held = withOnlineOnly(dir, listing, () => records, namedByLayout)
+    expect(held.files.has(MONTH)).toBe(false)
+    expect(held.unread.get(MONTH)).toBe('ONLINE_ONLY')
+    expect(listing.files.has(MONTH)).toBe(true)
+  })
+
+  it('leaves a file online only as recorded in the listing: nothing reads it', () => {
+    folder()
+    makeDataless(month())
+    const records = listOrgFiles(dir).files
+    const held = withOnlineOnly(dir, listOrgFiles(dir), () => records, namedByLayout)
+    expect(held.files.has(MONTH)).toBe(true)
+    expect(held.unread).toEqual(new Map())
+  })
+
+  it('keeps a file whose flags say it is sparse or compressed, and asks the system once a stamp', () => {
+    vi.mocked(isOnlineOnly).mockReturnValue(false)
+    const records = folder()
+    makeDataless(month(), EDITED)
+    for (let i = 0; i < 2; i++) expect(withOnlineOnly(dir, listOrgFiles(dir), () => records, namedByLayout).files.has(MONTH)).toBe(true)
+    expect(isOnlineOnly).toHaveBeenCalledOnce()
+  })
+
+  it('reads none of a changed file online only, and names it unread', () => {
+    const records = folder()
+    makeDataless(month(), EDITED)
+    const held = withOnlineOnly(dir, listOrgFiles(dir), () => records, namedByLayout)
+    const out = new Map<string, string>()
+    const changed = changedFiles(dir, records, namedByLayout, held, undefined, undefined, undefined, out)
+    expect(changed.has(MONTH)).toBe(false)
+    expect(out.get(MONTH)).toBe('ONLINE_ONLY')
+    expect(downloadReads(month())).toBe(0)
+  })
+
+  it('asks iCloud for its placeholders and has the files online only read, each kind in one call', () => {
+    const [a, b, c, d] = ['/w/a.org', '/w/b.org', '/w/c.org', '/w/d.org']
+    fetchKeptOnline(
+      new Map([
+        [a, 'CLOUD_ONLY'],
+        [b, 'ONLINE_ONLY'],
+        [c, 'ONLINE_ONLY'],
+        [d, 'EIO'],
+      ]),
+    )
+    expect(askCloudForFile).toHaveBeenCalledExactlyOnceWith(a)
+    expect(downloadByReading).toHaveBeenCalledExactlyOnceWith(b, c)
   })
 })

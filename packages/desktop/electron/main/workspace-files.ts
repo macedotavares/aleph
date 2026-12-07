@@ -35,8 +35,8 @@
 // them readable is another file's, and unreadable.
 // The settings file's entries are its keys: one with keys and none of them
 // naming a setting is another file's (`readSettingsFileJson`, backlog #1367).
-// The open reads them as it reads the org file, synchronously, so a file
-// iCloud evicted downloads as it is read.
+// The open reads them as it reads the org file, synchronously; a file whose
+// bytes are online only is away, and downloaded by a read of its own (#1399).
 //
 // With other computers in the folder (EA13c, docs/plans/ea13-devices-in-sync.md,
 // §9), the document holds positions and widths, and the files are its
@@ -48,11 +48,11 @@
 
 import type { Database } from 'better-sqlite3'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { CLOUD_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
-import { askAway, cloudPlaceholder } from './workspace-folder.js'
+import { askAway, cloudPlaceholder, onlineOnlyFile } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
   readSettingsFileJson,
@@ -232,6 +232,8 @@ export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unkno
 /** The file `name` in `folder`'s `.aleph/`, as it is now. One iCloud keeps online only, its `.<name>.icloud` beside it (macOS 13), is away (#1400). */
 export function readText(folder: string, name: string): FoundText {
   const file = join(folder, SETTINGS_DIR, name)
+  // Bytes a sync service keeps online only are downloaded by a read of their own, never here (#1399).
+  if (onlineOnlyFile(file)) return away(file, ONLINE_ONLY_CODE)
   try {
     const text = readFileSync(file, 'utf8')
     return { kind: 'text', text, sha256: hashText(text) }

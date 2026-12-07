@@ -3,7 +3,7 @@
 // for the folder's copies in docs/plans/v2-self-contained-workspace.md; and
 // each of the trash file's (docs/plans/ea4-trash-from-the-index.md).
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -29,19 +29,34 @@ import { LABELS_NOTE_FILE, renderLabelsNote, writeLabelsNote } from './labels-no
 import { holderLabels } from '../../test-support/org-text.js'
 import { readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
-import { askCloudForFile } from './platform.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
-// A file the open can't read, for any user (MD2, docs/test-audit.md).
+// A file the open can't read, for any user (MD2, docs/test-audit.md), and one whose bytes are online only (#1399).
 vi.mock('node:fs', async (original) =>
-  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  (await import('../../test-support/dataless-files.js')).withDataless(
+    (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+  ),
 )
 
-// No test can reach iCloud (#1363): a case brings an evicted file back itself.
-vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
+// No test can reach iCloud (#1363) or another sync service (#1399): a case brings an evicted file back itself.
+vi.mock('./platform.js', async (original) => ({
+  ...(await original<typeof import('./platform.js')>()),
+  askCloudForFile: vi.fn(),
+  isOnlineOnly: vi.fn(),
+  downloadByReading: vi.fn(),
+}))
+
+beforeEach(() => {
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
+})
 
 afterEach(() => {
   readEverything()
+  forgetDataless()
   vi.mocked(askCloudForFile).mockReset()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
 })
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
@@ -726,6 +741,24 @@ describe('opening a workspace', () => {
       expect(existsSync(placeholderOf(org))).toBe(true)
       download(org)
       expect(readFileSync(org, 'utf8')).not.toContain('Typed a second before the crash')
+    })
+  })
+
+  it('a kept open that falls through to a rebuild reads a file whose bytes are online only, and names it unread no more (#1399)', () => {
+    withDirs((dir, org) => {
+      // An index read in another zone than this open's: the kept open falls through to a rebuild.
+      const first = open(dir, org, options()).db
+      recordIndexZone(first, 'Asia/Tokyo')
+      first.close()
+      makeDataless(org)
+      const opened = openWorkspaceIndex(dir, dirname(org), options({ zone: 'Europe/Lisbon' }))
+      if (!opened.ok) throw opened.error
+      expect(opened.path).toBe('rebuilt')
+      expect(opened.unread).toEqual(new Map())
+      expect(contentOf(opened.db, NOTE)).toBe('A note worth keeping')
+      // The rebuild's read, on this process (follow-up 1 of docs/plans/icloud-placeholders-reads.md).
+      expect(downloadReads(org)).toBe(1)
+      opened.db.close()
     })
   })
 })

@@ -58,8 +58,16 @@ judges it at every pass, and the 5 s poll reloads when one appears, comes due or
 (`cloudNews`). The window hears of it once it has stood a minute (`CLOUD_NOTICE_MS`).
 A rebuild asks for it too, and the open job's rebuild waits up to two minutes for it
 (`waitForCloud`) before it refuses. A placeholder of `home.org` holds a workspace's
-`home.org`. On macOS 14 and later a file kept online only keeps its name, and a read
-downloads it. Only a missing file is gone. An unread file keeps its rows, its record and Aleph's copy of
+`home.org`. On macOS 14 and later a file kept online only keeps its name, size and time, and a read downloads it, holding
+the reader meanwhile (TN3150). A file whose size takes no blocks on disk and whose flags say so (`SF_DATALESS`,
+`isOnlineOnly` in `platform.ts`, asked once a stamp) is online only (#1399, `withOnlineOnly`). A reader of what
+changed, in the session or at a kept open, names one whose size or time moved unread with `ONLINE_ONLY`, and
+reads it once it is down. No one reads one as recorded, as before. A `/bin/cat` of its own downloads it
+(`downloadByReading`), at its first note and at each retry; the rest follows the placeholder's path above, the
+minute before the window hears of it included. A file in `.aleph/` online only is away likewise (Copies in
+`.aleph/`). A rebuild reads every file, one online only too: in the jobs process it waits for the download
+there, and the reload's rebuild and an open's fall-through to one still hold the main process while one
+downloads. Only a missing file is gone. An unread file keeps its rows, its record and Aleph's copy of
 it: an open keeps the index's rows of it, and a reload leaves them alone. Every pass
 tries it again: the watch, the 5 s poll and each save list the folder, and a file
 whose read failed is read again after 5 s, then after twice the wait each time it
@@ -1240,12 +1248,18 @@ The rules this area keeps, and the tests that hold them:
   `workspace-folder.test.ts`, `found-job.test.ts`, `found-reload.test.ts`'s
   unread case, `open-workspace.test.ts`'s unread cases, `platform.test.ts`'s
   iCloud cases, `workspace.test.ts`'s placeholder case,
-  `e2e/icloud-placeholder.spec.ts`): only a missing file
+  `e2e/icloud-placeholder.spec.ts`; for #1399, `unread-files.test.ts`'s and
+  `workspace-folder.test.ts`'s cases, `platform.test.ts`'s and
+  `e2e/online-only.spec.ts`, on a Mac signed in to iCloud Drive, with
+  `ALEPH_E2E_ICLOUD=1`): only a missing file
   is gone. A new place that lists or reads the folder's files takes any other
   failure as unread, keeps the rows and joins `noteUnread`, which tells the window. A new path that
   writes the folder's org files leaves out the unread ones (`holdUnread`,
   `writeWorkspaceFiles`' `unread`). A new reader of the folder's names takes an
-  iCloud placeholder as its file, unread.
+  iCloud placeholder as its file, unread. A new reader of the folder's files in
+  the session or at an open takes its listing through `withOnlineOnly`
+  (`s.listFolder` does), and a new reader of one file asks `onlineOnlyFile`
+  first, so no read on the main process downloads a file.
 
 ## The window's own page
 

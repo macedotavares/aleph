@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { CLOUD_ONLY_CODE, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
@@ -21,19 +21,27 @@ export function leftOutToastText(files: readonly string[]): string {
 const unreadName = (path: string): string =>
   path === '' ? 'the workspace folder' : path === 'calendar' ? 'the Calendar folder' : path === 'library' ? 'the Library folder' : path
 
+/** The reason a toast gives when every file failed for one cause it knows (#1362, #1363, #1399); none for a mix. */
+function unreadReason(files: readonly UnreadFile[]): string {
+  const one = files.length === 1
+  const all = (code: string): boolean => files.every(file => file.code === code)
+  if (all('EACCES')) return ` It has no permission to open ${one ? 'it' : 'them'}.`
+  if (all(CLOUD_ONLY_CODE)) return ` iCloud keeps ${one ? 'it' : 'them'} online only.`
+  if (all(ONLINE_ONLY_CODE)) return one ? ' Its sync service keeps it online only.' : ' Their sync service keeps them online only.'
+  return ''
+}
+
 /**
  * The toast's words for files and folders the session couldn't read (#1362): each named, up to three, with the
- * reason when every one was refused by permission, or every one is a file iCloud keeps online only (#1363). The
- * nodes they hold stay, and Aleph tries again by itself.
+ * reason when every one was refused by permission, every one is a file iCloud keeps online only (#1363), or every
+ * one is a file whose bytes a sync service keeps online only, which names no service (#1399). The nodes they hold
+ * stay, and Aleph tries again by itself.
  */
 export function unreadToastText(files: readonly UnreadFile[]): string {
   const names = files.map(file => unreadName(file.path))
   const named = names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`
   const one = files.length === 1
-  const refused = files.every(file => file.code === 'EACCES')
-  const cloud = files.every(file => file.code === CLOUD_ONLY_CODE)
-  const reason = refused ? ` It has no permission to open ${one ? 'it' : 'them'}.` : cloud ? ` iCloud keeps ${one ? 'it' : 'them'} online only.` : ''
-  return `Aleph couldn’t read ${named}.${reason} ${one ? 'Its' : 'Their'} nodes stay as they were, and Aleph tries again by itself.`
+  return `Aleph couldn’t read ${named}.${unreadReason(files)} ${one ? 'Its' : 'Their'} nodes stay as they were, and Aleph tries again by itself.`
 }
 
 /** How far before the reload its History version may be dated: it is committed as the reload starts. */
