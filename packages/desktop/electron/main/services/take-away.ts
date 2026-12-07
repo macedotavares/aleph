@@ -33,7 +33,7 @@ import { emptyRowText, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPER
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { inField, inFieldSql, ownBelow } from './node-places.js'
-import { bareRow, bareRowButTrashed, moveTrashedRowsOut } from './placements.js'
+import { bareRow, bareRowButTrashed, moveTrashedRowsOut } from './clones.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { noteCopyBroughtBack } from './template-declines.js'
 import { reconcileLibraryFilingOf, valueTargets } from './library-filing.js'

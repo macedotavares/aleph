@@ -11,7 +11,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { getBlock } from './block-reads.js'
 import { createBlock, setTaskState } from './block-edits.js'
 import type { Ctx } from './context.js'
-import { convertToClone } from './placements.js'
+import { convertToClone } from './clones.js'
 import { getChildren } from './child-rows.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
 

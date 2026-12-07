@@ -13,9 +13,9 @@ import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/sha
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import {
-  convertToClone,
   stripOrgLinks,
 } from './placements.js'
+import { convertToClone } from './clones.js'
 import { movePlacement } from './placement-edits.js'
 import { childPlaces, getChildren, getChildUnder, placementsUnder } from './child-rows.js'
 import { canonicalParents, pickCanonicalPlacement } from './ancestor-paths.js'

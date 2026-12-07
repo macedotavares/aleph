@@ -167,6 +167,12 @@ a commit of its own (`ratchet:` where a number rises):
    `createPlacement`. Eleven held tests take `createPlacement`,
    `removePlacement` or `movePlacement` through `placements.ts`, and the
    clones take `isInsideItself` from the new module.
+   Seam 11 leaves the known list at 37 cycles and the ceilings as they
+   were; its five frozen findings move with the clones. `placements.ts` is
+   then 43 lines of re-exports: `org-sync/clone-repairs.ts` takes
+   `cloneTarget` through it, and four held org-sync tests the clones'
+   writes. `take-away.ts`'s frozen counts stand above what it holds today,
+   from before this split; the prune is `pnpm lint:prune`'s.
 7. The importers rewritten, `placements.ts` gone, and the docs that link its
    lines pointed at the new files: `docs/test-audit.md` (2 links) and the
    comments in the code.

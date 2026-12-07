@@ -72,7 +72,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type WorkspaceOp } from '@aleph/s
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
 import { isFileable, reconcileLibraryFiling } from '../electron/main/services/library-filing.js'
 import { batchPlaceCounts } from '../electron/main/services/clone-rule.js'
-import { reifyPlacementToWrapper } from '../electron/main/services/placements.js'
+import { reifyPlacementToWrapper } from '../electron/main/services/clones.js'
 import { movePlacement } from '../electron/main/services/placement-edits.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'

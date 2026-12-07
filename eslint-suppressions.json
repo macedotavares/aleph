@@ -4971,6 +4971,17 @@
       "count": 3
     }
   },
+  "packages/desktop/electron/main/services/clones.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-argument": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 3
+    }
+  },
   "packages/desktop/electron/main/services/code-blocks.test.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
@@ -5850,17 +5861,6 @@
   "packages/desktop/electron/main/services/placements.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "packages/desktop/electron/main/services/placements.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/services/places.test.ts": {

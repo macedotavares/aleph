@@ -27,7 +27,7 @@ import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
-import * as placements from '../services/placements.js'
+import * as clones from '../services/clones.js'
 import * as placementEdits from '../services/placement-edits.js'
 import * as favorites from '../services/favorites.js'
 import * as unlinkedMentions from '../services/unlinked-mentions.js'
@@ -321,9 +321,9 @@ const UNCHECKED: Record<string, Handler> = {
     entriesWindow.readUnlinkedMentionsKept(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
   mentions_unlinked: (c, x) => unlinkedMentions.mentionsUnlinked(c, a(x, 'blockId'), a(x, 'ids')),
   convert_to_clone: (c, x) =>
-    placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
+    clones.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
   reify_placement_to_wrapper: (c, x) =>
-    placements.reifyPlacementToWrapper(c, a(x, 'placementId')),
+    clones.reifyPlacementToWrapper(c, a(x, 'placementId')),
   get_block_ancestors: (c, x) => breadcrumbs.getBlockAncestors(c, a(x, 'blockId')),
   get_block_breadcrumbs: (c, x) => breadcrumbs.getBlockBreadcrumbs(c, a(x, 'blockId')),
   pin_block: (c, x) => favorites.pinBlock(c, a(x, 'blockId')),
@@ -341,7 +341,7 @@ const UNCHECKED: Record<string, Handler> = {
   restore_template_declines: (c, x) => templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')),
   trash_blocks: (c, x) => trash.trashBlocks(c, a(x, 'blockIds')),
   restore_blocks: (c, x) => trash.restoreBlocks(c, a(x, 'blockIds')),
-  restore_removed_row: (c, x) => placements.restoreRemovedRow(c, a(x, 'row')),
+  restore_removed_row: (c, x) => clones.restoreRemovedRow(c, a(x, 'row')),
   // The Trash view (TV1): what the trash holds, from the index (EA4).
   read_trash_windows: (c, x) => trashView.readTrashWindows(c, a(x, 'windows')),
   delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
