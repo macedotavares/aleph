@@ -30,8 +30,8 @@ export function buildGrid(x: ArrayLike<number>, y: ArrayLike<number>, count: num
   let maxX = -Infinity
   let maxY = -Infinity
   for (let i = 0; i < count; i++) {
-    const px = x[i]!
-    const py = y[i]!
+    const px = Number(x[i])
+    const py = Number(y[i])
     if (px < minX) minX = px
     if (px > maxX) maxX = px
     if (py < minY) minY = py
@@ -54,14 +54,18 @@ export function buildGrid(x: ArrayLike<number>, y: ArrayLike<number>, count: num
   const cellOf = new Int32Array(count)
   const starts = new Int32Array(cols * rows + 1)
   for (let i = 0; i < count; i++) {
-    const c = (Math.floor(y[i]! / side) - iy0) * cols + (Math.floor(x[i]! / side) - ix0)
+    const c = (Math.floor(Number(y[i]) / side) - iy0) * cols + (Math.floor(Number(x[i]) / side) - ix0)
     cellOf[i] = c
-    starts[c + 1]!++
+    starts[c + 1] = Number(starts[c + 1]) + 1
   }
-  for (let c = 0; c < cols * rows; c++) starts[c + 1]! += starts[c]!
+  for (let c = 0; c < cols * rows; c++) starts[c + 1] = Number(starts[c + 1]) + Number(starts[c])
   const next = starts.slice(0, cols * rows)
   const members = new Int32Array(count)
-  for (let i = 0; i < count; i++) members[next[cellOf[i]!]!++] = i
+  for (let i = 0; i < count; i++) {
+    const cell = Number(cellOf[i])
+    members[Number(next[cell])] = i
+    next[cell] = Number(next[cell]) + 1
+  }
   return { cell: side, ix0, iy0, cols, rows, starts, members }
 }
 
@@ -74,7 +78,7 @@ export function visitNear(grid: PlaceGrid, wx: number, wy: number, reach: number
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
       const cell = r * grid.cols + c
-      for (let m = grid.starts[cell]!; m < grid.starts[cell + 1]!; m++) visit(grid.members[m]!)
+      for (let m = Number(grid.starts[cell]); m < Number(grid.starts[cell + 1]); m++) visit(Number(grid.members[m]))
     }
   }
 }

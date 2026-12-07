@@ -8827,9 +8827,6 @@
     }
   },
   "packages/desktop/src/lib/graph-grid.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
