@@ -11210,12 +11210,6 @@
     }
   },
   "packages/site/scripts/cms-export.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
@@ -11232,9 +11226,6 @@
   "packages/site/scripts/content.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -11256,14 +11247,8 @@
     }
   },
   "packages/site/scripts/facts.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -11291,9 +11276,6 @@
     }
   },
   "packages/site/src/lib/demo.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     },
@@ -11304,12 +11286,6 @@
   "packages/site/src/lib/graph-layout.ts": {
     "@typescript-eslint/array-type": {
       "count": 4
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 49
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 48
     },
     "max-params": {
       "count": 1
@@ -11326,13 +11302,7 @@
     }
   },
   "packages/site/src/pages/favicon.svg.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
