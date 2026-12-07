@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, HOME_BLOCK_ID, ZWSP, findCodeSpans } from '@aleph/shared'
+import { DAYS_BLOCK_ID, HOME_BLOCK_ID, present, ZWSP, findCodeSpans } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderFolder } from './org-sync/sync.js'
@@ -45,7 +45,7 @@ function children(db: Database, parentId: string): Array<{ id: string; content: 
 function child(db: Database, parentId: string, content: string): string {
   const found = children(db, parentId).find(c => c.content === content)
   expect(found, `"${content}" under ${parentId}`).toBeDefined()
-  return found!.id
+  return present(found).id
 }
 
 describe('firstRunOrg', () => {
@@ -81,15 +81,15 @@ describe('firstRunOrg', () => {
     // The files reach every computer the workspace is on, whatever its
     // system (docs/voice-and-words.md, Keys; your word of 2026-12-01).
     const other = (mac: string): string => {
-      const mods = mac.match(/^[⌃⌥⇧⌘]*/u)![0]
+      const mods = present(mac.match(/^[⌃⌥⇧⌘]*/u))[0]
       const named = [...new Set([...mods].filter(m => m !== '⇧').map(m => (m === '⌥' ? 'Alt' : 'Ctrl')))]
         .sort((a, b) => (a === 'Ctrl' ? -1 : b === 'Ctrl' ? 1 : 0))
       return `${named.join('+')}+${mods.includes('⇧') ? '⇧' : ''}${mac.slice(mods.length)}`
     }
     const text = firstRunOrg(TODAY)
-    const macKeys = [...text.matchAll(/~([⌃⌥⇧⌘][^~\s]*)~( \/ ~([^~]+)~)?/gu)].filter(m => /[⌃⌥⌘]/u.test(m[1]!))
+    const macKeys = [...text.matchAll(/~([⌃⌥⇧⌘][^~\s]*)~( \/ ~([^~]+)~)?/gu)].filter(m => /[⌃⌥⌘]/u.test(present(m[1])))
     expect(macKeys.length).toBeGreaterThan(15)
-    for (const m of macKeys) expect(m[3], m[0]).toBe(other(m[1]!))
+    for (const m of macKeys) expect(m[3], m[0]).toBe(other(present(m[1])))
     // A key named outside a code span, in a note, has its pair too.
     for (const line of text.split('\n').filter(l => !l.includes('~') && /[⌃⌥⌘]/u.test(l))) {
       expect(line).toMatch(/(Ctrl|Alt)\+/u)

@@ -9,6 +9,7 @@ import { seeded } from '../../../test-support/writer-workspace.js'
 import { assembleKernels, kernelBytesSource } from '../../../scripts/assemble-kernel.js'
 import { DOT_I8, DOT_I8_RELAXED } from './kernel-bytes.js'
 import { loadKernel, sumsRight, type DotKernel } from './kernel.js'
+import { present } from '@aleph/shared'
 
 interface Wasm {
   validate(bytes: Uint8Array): boolean
@@ -40,7 +41,7 @@ describe('the search kernel', () => {
         const products = new Int32Array(standard.memory.buffer, out, n)
         for (let i = 0; i < n; i++) {
           let dot = 0
-          for (let k = 0; k < stride; k++) dot += (bytes[rows + i * stride + k]! & 0xff) * bytes[q + k]!
+          for (let k = 0; k < stride; k++) dot += (present(bytes[rows + i * stride + k]) & 0xff) * present(bytes[q + k])
           products[i] = dot
         }
       },
@@ -71,7 +72,7 @@ describe('the search kernel', () => {
       const out = new Int32Array(exports.memory.buffer, outAt, n)
       for (let i = 0; i < n; i++) {
         let dot = 0
-        for (let k = 0; k < stride; k++) dot += memory[i * stride + k]! * memory[queryAt + k]!
+        for (let k = 0; k < stride; k++) dot += present(memory[i * stride + k]) * present(memory[queryAt + k])
         expect(out[i]).toBe(dot)
       }
     })

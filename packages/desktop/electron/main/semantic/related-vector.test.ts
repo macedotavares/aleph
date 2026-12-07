@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { rankOf, rankVector, scorePairs } from './related-vector.js'
+import { present } from '@aleph/shared'
 
 const v = (...xs: number[]) => Float32Array.from(xs)
 
@@ -23,7 +24,7 @@ describe('rankVector', () => {
   it('takes a mean, so a level’s size doesn’t weigh', () => {
     const few = rankVector(v(1, 0), [[v(0, 1)]], 0.5)
     const many = rankVector(v(1, 0), [Array.from({ length: 40 }, () => v(0, 1))], 0.5)
-    expect(many[1]).toBeCloseTo(few[1]!, 6)
+    expect(many[1]).toBeCloseTo(present(few[1]), 6)
   })
 
   it('skips an empty level, keeping the deeper one’s weight', () => {
@@ -56,7 +57,7 @@ describe('scorePairs', () => {
     // a with its row at 0.5: (1, 0.5) normalised, against b (0, 1).
     const scores = scorePairs(get, [{ blockId: 'a', levels: [['row']] }], [{ blockId: 'b', levels: [] }], 0.5)
     expect(scores[0]).toBeCloseTo(0.5 / Math.hypot(1, 0.5), 6)
-    expect(rankOf(get, { blockId: 'a', levels: [['row']] }, 0.5)![1]).toBeCloseTo(0.5 / Math.hypot(1, 0.5), 6)
+    expect(present(rankOf(get, { blockId: 'a', levels: [['row']] }, 0.5))[1]).toBeCloseTo(0.5 / Math.hypot(1, 0.5), 6)
   })
 
   it('is NaN where a block has no vector of its own', () => {

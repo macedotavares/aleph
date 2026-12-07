@@ -49,7 +49,7 @@ import { setTagChildTag } from './services/tag-children.js'
 import { restoreBlock } from './services/trash.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
-import { LIBRARY_RESTING_VIEW, hostTimeZone, type BlockView, type FilterNode } from '@aleph/shared'
+import { LIBRARY_RESTING_VIEW, hostTimeZone, present, type BlockView, type FilterNode } from '@aleph/shared'
 import { PlacesCopy, placesHere } from './graph-places.js'
 import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { markIndexDirty, readOrgFileRecords } from './org-file-state.js'
@@ -128,7 +128,7 @@ function record(): void {
   probe.close()
   rmSync(probeDir, { recursive: true, force: true })
   for (const method of ['run', 'get', 'all', 'iterate']) {
-    const original = proto[method]!
+    const original = present(proto[method])
     proto[method] = function (this: Statement, ...args: unknown[]) {
       if (recording) runs++
       if (recording && !ran.has(this.source)) ran.set(this.source, { db: this.database, args })
@@ -173,10 +173,10 @@ function builtLists(sql: string, db: Database, args: unknown[]): string[] {
   const below = (id: number): typeof plan => (children.get(id) ?? []).flatMap((row) => [row, ...below(row.id)])
   const walksUp = (detail: string) => /INDEX uq_placements_block_parent \(block_id=\?/.test(detail)
   // A recursive walk reads the rows it found so far, under its own name.
-  const walks = new Set([...sql.matchAll(/WITH RECURSIVE (\w+)\s*\(/gi)].map((m) => m[1]!))
+  const walks = new Set([...sql.matchAll(/WITH RECURSIVE (\w+)\s*\(/gi)].map((m) => present(m[1])))
   const fromTables = (detail: string) => {
     const read = /^(?:SCAN|SEARCH) (\w+)/.exec(detail)
-    if (read === null || walks.has(read[1]!)) return false
+    if (read === null || walks.has(present(read[1]))) return false
     return !detail.includes('json_each') && !/search_words VIRTUAL TABLE/.test(detail) && !walksUp(detail)
   }
   // A list inside a correlated subquery is one row's: the walk up from it.
@@ -445,7 +445,7 @@ describe("the statements a gesture's services run", () => {
       ran.clear()
       recording = true
       try {
-        retestBlocks(ctx, compiled!, [id(1), id(4), id(8)])
+        retestBlocks(ctx, present(compiled), [id(1), id(4), id(8)])
       } finally {
         recording = false
       }
@@ -540,7 +540,7 @@ describe("the statements a gesture's services run", () => {
     const kept: Ctx = { ...ctx, lists, filters }
     const read = { parentId: LIBRARY, within: LIBRARY }
     await readListWindows(kept, [{ ...read, at: { index: 0 }, count: 50 }])
-    expect(filters.library.get()!.matched.size).toBeGreaterThan(50)
+    expect(present(filters.library.get()).matched.size).toBeGreaterThan(50)
     ran.clear()
     recording = true
     try {
@@ -571,7 +571,7 @@ describe("the statements a gesture's services run", () => {
     const n = readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 0 }).length
     expect(n).toBeGreaterThan(200)
     const end = readChildrenWindow(ctx, { parentId: HOME, at: { index: n - 20 }, count: 20 })
-    const anchor = end.rows[0]!
+    const anchor = present(end.rows[0])
     ran.clear()
     recording = true
     try {
@@ -597,9 +597,9 @@ describe("the statements a gesture's services run", () => {
   /** Row `n`'s lines in a rendered text: its heading, and its subtree's end. */
   const at = (lines: string[], n: number) => {
     const head = lines.indexOf(`:ID: ${id(n)}`) - 2
-    const level = /^\*+/.exec(lines[head]!)![0].length
+    const level = present(/^\*+/.exec(present(lines[head])))[0].length
     let end = head + 1
-    while (end < lines.length && !(/^\*+ /.test(lines[end]!) && /^\*+/.exec(lines[end]!)![0].length <= level)) end++
+    while (end < lines.length && !(/^\*+ /.test(present(lines[end])) && present(/^\*+/.exec(present(lines[end])))[0].length <= level)) end++
     return { head, end }
   }
   const edit = (change: (lines: string[]) => void) => (text: string) => {

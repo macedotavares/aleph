@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { writeFolderText, graphOf, graphDiff } from './org-sync/test-support.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
@@ -115,7 +115,7 @@ function start(): WorkspaceSession {
  */
 async function settle(s: WorkspaceSession): Promise<void> {
   await vi.advanceTimersByTimeAsync(70_000)
-  updateBlock(s.getCtx()!, OTHER, 'Another row, typed', null)
+  updateBlock(present(s.getCtx()), OTHER, 'Another row, typed', null)
   await vi.advanceTimersByTimeAsync(1_500)
 }
 
@@ -124,15 +124,15 @@ const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
 const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
 const holderFiles = () => [...MONTHS, 'home.org']
 const filesSay = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(labelsIn(read(path)))]]))
-const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
+const behind = (s: WorkspaceSession) => present(s.getCtx()).db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
 /** Whether the folder holds the note of a rename's catch-up (EA15b part 2d). */
 const noted = () => existsSync(join(folder(), '.aleph', LABELS_NOTE_FILE))
 /** The labels the index stores for the values naming Phase 1: empty for one that follows it. */
-const stored = (s: WorkspaceSession) => new Set(s.getCtx()!.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE))
+const stored = (s: WorkspaceSession) => new Set(present(s.getCtx()).db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE))
 
 const git = () => createGit(GIT, join(app(), 'workspaces', workspaceKey(folder()), HISTORY_REPO))
-const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
+const settled = (s: WorkspaceSession) => present(present(s.getCtx()).history).settled()
 /**
  * Each version that holds a file half caught up: a holder's label that is
  * neither its node's name in that version nor a name it never had.
@@ -154,7 +154,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
   it('writes the node at once and its holders once the writes pause, a few files a step; a write in between goes first', async () => {
     const s = start()
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     // The save: the node's own heading, its line on Home, and no holder's file.
     await vi.advanceTimersByTimeAsync(1_000)
     expect(read('library/2025-12.org')).toContain('* Phase 1 — Local\n')
@@ -166,7 +166,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     expect([...readLabelsNote(folder())]).toEqual([[NODE, { name: 'Phase 1 — Local', was: ['Phase 1', 'Phase 1 — Local'] }]])
     // A write before the first step: the step waits for its save.
     await vi.advanceTimersByTimeAsync(10)
-    updateBlock(s.getCtx()!, OTHER, 'Typed between', null)
+    updateBlock(present(s.getCtx()), OTHER, 'Typed between', null)
     await vi.advanceTimersByTimeAsync(500)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
     // Its save lands, then the steps, which render and write nothing (EA15b
@@ -206,12 +206,12 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     // `:PROPERTY:` drawer, as this source writes it, or one link to the
     // definition, as the writer writes it (docs/plans/leaner-files.md).
     const titles = (path: string) =>
-      [...read(path).matchAll(new RegExp(`^\\*+ (?:(.*)\\n:PROPERTIES:\\n:PROPERTY: ${FIELD}\\n|\\[\\[id:${FIELD}\\]\\[(.*)\\]\\]\\n)`, 'gmu'))].map(m => m[1] ?? m[2]!)
+      [...read(path).matchAll(new RegExp(`^\\*+ (?:(.*)\\n:PROPERTIES:\\n:PROPERTY: ${FIELD}\\n|\\[\\[id:${FIELD}\\]\\[(.*)\\]\\]\\n)`, 'gmu'))].map(m => m[1] ?? present(m[2]))
     const headings = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(titles(path))]]))
     const s = start()
     await settle(s)
     expect(headings()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['fase']])))
-    updateBlock(s.getCtx()!, FIELD, 'Fase do projecto', null)
+    updateBlock(present(s.getCtx()), FIELD, 'Fase do projecto', null)
     // The save: the definition, and no holder's file.
     await vi.advanceTimersByTimeAsync(1_000)
     expect(read('properties.org')).toContain('* Fase do projecto\n')
@@ -235,10 +235,10 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     await vi.advanceTimersByTimeAsync(40_000)
     await settled(s)
     const before = git().runSync(['log', '--format=%H', 'main']).split('\n').filter(c => c !== '').length
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(behind(s)).toBe(1)
-    s.getCtx()!.cutVersion!()
+    present(present(s.getCtx()).cutVersion)()
     await settled(s)
     expect(git().runSync(['log', '--format=%H', 'main']).split('\n').filter(c => c !== '')).toHaveLength(before)
     await vi.advanceTimersByTimeAsync(100)
@@ -247,11 +247,11 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     expect(git().runSync(['log', '--format=%H', 'main']).split('\n').filter(c => c !== '')).toHaveLength(before + 1)
     expect(halfVersions()).toEqual([])
     // And opening History, with a rename's holders behind, writes them first.
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local single player', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local single player', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(behind(s)).toBe(1)
     // Its steps take a turn each, which the faked timers give.
-    const opened = s.getCtx()!.settleVersion!()
+    const opened = present(present(s.getCtx()).settleVersion)()
     await vi.advanceTimersByTimeAsync(10)
     await opened
     expect(behind(s)).toBe(0)
@@ -263,7 +263,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     let s = start()
     await settled(s)
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     // A quit with no time to spare: one step, the first three months and Home.
     await s.quit(0)
@@ -315,7 +315,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     let s = start()
     await settled(s)
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     await s.quit(0)
     session = null
@@ -350,7 +350,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     await settle(s)
     // A rename still being typed: the node's heading is saved, and the
     // files keep the old name in its holders while the typing defers it.
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null, { labels: 'later' })
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null, { labels: 'later' })
     await vi.advanceTimersByTimeAsync(1_000)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
     const june = join(folder(), 'library/2026-06.org')
@@ -359,12 +359,12 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     writeFileSync(june, text.replace('* Page 6.0\n', '* Page 6.0, edited in Emacs\n'))
     // Past the watch's poll.
     await vi.advanceTimersByTimeAsync(6_000)
-    const db = s.getCtx()!.db
+    const db = present(s.getCtx()).db
     expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(page(6, 0))).toBe('Page 6.0, edited in Emacs')
     expect(stored(s)).toEqual(new Set(['']))
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE '%(conflict%'").pluck().get()).toBe(0)
     // The edit ends: the files catch up, the edited holder's with them.
-    settleLabels(s.getCtx()!, NODE)
+    settleLabels(present(s.getCtx()), NODE)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1 — Local']])))
     expect(behind(s)).toBe(0)
@@ -387,15 +387,15 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     )
     const s = start()
     await settle(s)
-    trashBlock(s.getCtx()!, TRASHED)
+    trashBlock(present(s.getCtx()), TRASHED)
     await vi.advanceTimersByTimeAsync(1_500)
     const trashFile = () => readFileSync(join(folder(), '.aleph', 'trash.org'), 'utf8')
     expect(labelsIn(trashFile())).toEqual(['Phase 1'])
     const errors = vi.spyOn(console, 'error')
     try {
-      updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null, { labels: 'later' })
+      updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null, { labels: 'later' })
       await vi.advanceTimersByTimeAsync(1_000)
-      settleLabels(s.getCtx()!, NODE)
+      settleLabels(present(s.getCtx()), NODE)
       await vi.advanceTimersByTimeAsync(1_200)
       expect(behind(s)).toBe(0)
       expect(labelsIn(trashFile())).toEqual(['Phase 1 — Local'])
@@ -419,14 +419,14 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     )
     const s = start()
     await settle(s)
-    trashBlock(s.getCtx()!, TRASHED)
+    trashBlock(present(s.getCtx()), TRASHED)
     await vi.advanceTimersByTimeAsync(1_500)
     // Each write of the trash file that holds the new name, and whether the note named the node then.
     const writes: boolean[] = []
     copyWritten.hook = (name, text) => {
       if (name === 'trash.org' && labelsIn(text).includes('Phase 1 — Local')) writes.push(readLabelsNote(folder()).has(NODE))
     }
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(writes).toEqual([true])
     await vi.advanceTimersByTimeAsync(1_200)
@@ -439,12 +439,12 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
   it('Rebuild Index writes the holders first: the rebuilt index reads every label as following its node', async () => {
     const s = start()
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(behind(s)).toBe(1)
     s.open(s.getStatus(), { rebuild: true })
     expect(filesSay()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1 — Local']])))
-    const db = s.getCtx()!.db
+    const db = present(s.getCtx()).db
     expect(new Set(db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE))).toEqual(new Set(['']))
     expect(behind(s)).toBe(0)
   })

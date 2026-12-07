@@ -25,6 +25,7 @@ import { readEverything, refuseList, refuseReads, refuseStat } from '../../test-
 import { evict } from '../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
+import { present } from '@aleph/shared'
 
 // A place or a file that won't read for any user (`unreadable-files.ts`), for the unread cases (#1345), and a file
 // whose bytes are online only (`dataless-files.ts`, #1399).
@@ -60,7 +61,7 @@ afterEach(() => {
 function placeRendered(copies: LastWritten, changes: Map<string, string | null>): void {
   const texts = new Map([...changes].flatMap(([path, text]) => (text === null ? [] : [[path, Buffer.from(text)] as const])))
   const staged = stageTextsSync(join(dir, 'org-write'), 'save', texts)
-  copies.placeRendered(new Map([...changes].map(([path, text]) => [path, text === null ? null : staged.copies.get(path)!])))
+  copies.placeRendered(new Map([...changes].map(([path, text]) => [path, text === null ? null : present(staged.copies.get(path))])))
 }
 
 describe("a copy marked as the writer's render", () => {
@@ -146,9 +147,9 @@ describe('the files found changed, read as bytes and hashed once (E49)', () => {
     expect(same).toEqual([])
     expect(blobs.get('home.org')).toBe(blobId(text))
     expect(blobs.get('tags.org')).toBe(blobId('* Tags\n'))
-    expect(Buffer.from(found.get('home.org')!).equals(readFileSync(join(dir, 'home.org')))).toBe(true)
+    expect(Buffer.from(present(found.get('home.org'))).equals(readFileSync(join(dir, 'home.org')))).toBe(true)
     // The record made from it is the one a hash of the text makes.
-    expect(stamped(dir, 'home.org', blobs.get('home.org')!)).toEqual(recordOf(dir, 'home.org', text))
+    expect(stamped(dir, 'home.org', present(blobs.get('home.org')))).toEqual(recordOf(dir, 'home.org', text))
   })
 
   it('reports a file only touched through `same`, and leaves it out of the result', () => {
@@ -189,7 +190,7 @@ describe('the files found changed, read as bytes and hashed once (E49)', () => {
       expect(found.has('home.org')).toBe(false)
       // Recorded by its text's blob, the file touched again is no change.
       const same: string[] = []
-      expect(changedFiles(dir, new Map([['home.org', stamped(dir, 'home.org', blobs.get('home.org')!)]]), every, { files: new Map([['home.org', { size: bytes.length, mtimeMs: 0 }]]), unread: new Map() }, path => same.push(path)).size).toBe(0)
+      expect(changedFiles(dir, new Map([['home.org', stamped(dir, 'home.org', present(blobs.get('home.org')))]]), every, { files: new Map([['home.org', { size: bytes.length, mtimeMs: 0 }]]), unread: new Map() }, path => same.push(path)).size).toBe(0)
       expect(same).toEqual(['home.org'])
     }
   })

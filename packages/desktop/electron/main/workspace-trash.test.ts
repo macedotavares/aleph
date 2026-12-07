@@ -11,7 +11,7 @@ import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { formatOrgTimestamp } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from './db/index.js'
 import { registerIndexFunctions } from './db/links.js'
 import { registerQueryFunctions } from './db/query-functions.js'
@@ -109,7 +109,7 @@ describe('what a rebuild loads', () => {
     expect(writeTrashFile(db, root, own(db), MINUTE * 10)).toBe(true)
     const record = readRecords(db).get(TRASH_FILE) ?? null
     const text = readFileSync(file(), 'utf8')
-    const found = { kind: 'text' as const, text, sha256: record!.sha256 }
+    const found = { kind: 'text' as const, text, sha256: present(record).sha256 }
     expect(trashToLoad(found, record, () => { throw new Error('not read') })).toBe(text)
     expect(trashToLoad({ kind: 'missing' }, record, () => own(db))).toBe(text)
     expect(trashToLoad({ kind: 'unreadable', error: new Error('no') }, record, null)).toBe('')
@@ -150,7 +150,7 @@ describe('the write', () => {
     expect(writeTrashFile(db, root, own(db))).toBe(false)
     expect(readFileSync(file(), 'utf8')).toBe(entry(C, MINUTE * 5, 'C'))
     // An open that read and loaded that file writes over it.
-    const read = readRecords(db).get(TRASH_FILE)!.sha256
+    const read = present(readRecords(db).get(TRASH_FILE)).sha256
     expect(writeTrashFile(db, root, own(db), Date.now(), read)).toBe(false)
     expect(writeTrashFile(db, root, own(db), Date.now(), hashText(entry(C, MINUTE * 5, 'C')))).toBe(true)
     expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${B}`)
@@ -244,7 +244,7 @@ describe('in a session', () => {
 
   it('writes the trash file with the save that trashed, before the org file', async () => {
     const s = start()
-    trashBlock(s.getCtx()!, A)
+    trashBlock(present(s.getCtx()), A)
     await until(() => existsSync(trashIn()) && !readFolderText(ws()).includes(A))
     expect(readFileSync(trashIn(), 'utf8')).toContain(`:ID: ${A}`)
   })
@@ -261,32 +261,32 @@ describe('in a session', () => {
     const tmp = `${org()}.tmp-script`
     writeFileSync(tmp, without)
     renameSync(tmp, org())
-    await until(() => s.getCtx()!.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(B) !== undefined)
-    expect(readTrashWindows(s.getCtx()!, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([B])
+    await until(() => present(s.getCtx()).db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(B) !== undefined)
+    expect(present(readTrashWindows(present(s.getCtx()), [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([B])
     expect(readFileSync(trashIn(), 'utf8')).toContain(`:ID: ${B}`)
   })
 
   it('a reload with a trash still unsaved keeps it, beside an edit made outside', async () => {
     const s = start()
     await sleep(250)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     trashBlock(ctx, A)
     // Before the save a second later, an edit outside Aleph to B.
     writeFileSync(org(), readFileSync(org(), 'utf8').replace('* B\n', '* B, edited in Emacs\n'))
-    await until(() => s.getCtx()!.db.prepare("SELECT 1 FROM blocks WHERE content = 'B, edited in Emacs'").get() !== undefined)
+    await until(() => present(s.getCtx()).db.prepare("SELECT 1 FROM blocks WHERE content = 'B, edited in Emacs'").get() !== undefined)
     await until(() => existsSync(trashIn()) && readFileSync(trashIn(), 'utf8').includes(`:ID: ${A}`))
-    expect(readTrashWindows(s.getCtx()!, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([A])
+    expect(present(readTrashWindows(present(s.getCtx()), [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([A])
     expect(readFolderText(ws())).not.toContain(`:ID: ${A}`)
   })
 
   it('an idle check writes a trash file that lags the index', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     trashBlock(ctx, A)
     s.flush()
     // A write no trigger heard, made through another connection: the check
     // that follows each flush writes it.
-    const other = new Sqlite(join(ctx.indexDir!, DB_FILENAME))
+    const other = new Sqlite(join(present(ctx.indexDir), DB_FILENAME))
     // Every connection that writes the index registers what its triggers call.
     registerIndexFunctions(other)
     registerQueryFunctions(other)

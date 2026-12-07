@@ -19,6 +19,7 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { GIT } from '../../test-support/session-waits.js'
+import { present } from '@aleph/shared'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 vi.mock('./ipc/graph-changed.js', async original => ({
@@ -90,7 +91,7 @@ const versions = () =>
 /** A minute and more on the clock: the saves, the snapshot, the idle check and History's commit. */
 async function laterWork(s: WorkspaceSession): Promise<void> {
   await vi.advanceTimersByTimeAsync(70_000)
-  await s.getCtx()!.history!.settled()
+  await present(present(s.getCtx()).history).settled()
 }
 
 describe('nothing for nothing', () => {
@@ -103,8 +104,8 @@ describe('nothing for nothing', () => {
     const kept = versions()
 
     s = start()
-    getOrCreateToday(s.getCtx()!)
-    getOrCreateDate(s.getCtx()!, 2026, 10, 8)
+    getOrCreateToday(present(s.getCtx()))
+    getOrCreateDate(present(s.getCtx()), 2026, 10, 8)
     await laterWork(s)
     expect(notifyGraphChanged).not.toHaveBeenCalled()
     s.close()
@@ -116,7 +117,7 @@ describe('nothing for nothing', () => {
   it('a write that changes nothing the file holds asks for no save and tells no window', async () => {
     const s = start()
     await laterWork(s)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const before = folderState()
     vi.mocked(notifyGraphChanged).mockClear()
 
@@ -136,7 +137,7 @@ describe('nothing for nothing', () => {
   it('a save whose text is the file’s writes nothing, and cues no version and no snapshot', async () => {
     const s = start()
     await laterWork(s)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const before = folderState()
     const kept = versions()
 

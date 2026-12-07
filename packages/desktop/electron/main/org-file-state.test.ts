@@ -12,6 +12,7 @@ import { renderFolder } from './org-sync/sync.js'
 import { blobId, folderHash, leftOut, markIndexDirty, readOrgFileRecords, readOrgFileState, recordOrgFiles, unwrittenBlocks } from './org-file-state.js'
 import { getOrCreateDate } from './services/calendar-dates.js'
 import { trashBlock } from './services/trash.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const h = (lvl: number, title: string, id: string) =>
@@ -55,7 +56,7 @@ describe('the record of the org files', () => {
       const files = record(db)
       const records = readOrgFileRecords(db)
       expect([...records.keys()].sort()).toEqual([...files.keys()].sort())
-      for (const [path, text] of files) expect(records.get(path)!.blob).toBe(blobId(text))
+      for (const [path, text] of files) expect(present(records.get(path)).blob).toBe(blobId(text))
       expect(readOrgFileState(db)).toEqual({
         sha256: folderHash(records),
         size: [...files.values()].reduce((n, text) => n + Buffer.byteLength(text), 0),

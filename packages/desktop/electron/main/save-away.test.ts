@@ -26,7 +26,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
-import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
+import { generateNKeysBetween, newBlockId, present, type OutlineOp } from '@aleph/shared'
 import { runCheckJob } from './check-job.js'
 import { createGit } from './history/git.js'
 import { runVersionScan } from './history/version-scan.js'
@@ -117,8 +117,8 @@ afterAll(() => {
 
 const folder = () => join(root, 'workspace')
 const app = (name = 'app') => join(root, name)
-const ctx = (s: WorkspaceSession) => s.getCtx()!
-const marked = (s: WorkspaceSession) => readOrgFileState(ctx(s).db)!.dirty
+const ctx = (s: WorkspaceSession) => present(s.getCtx())
+const marked = (s: WorkspaceSession) => present(readOrgFileState(ctx(s).db)).dirty
 const divergence = (name = 'app') => existsSync(join(workspaceIndexDir(app(name), folder()), 'org-write-divergence.log'))
 const home = () => readFileSync(join(folder(), 'home.org'), 'utf8')
 const content = (s: WorkspaceSession, id: string) => ctx(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
@@ -270,8 +270,8 @@ describe('a large save renders in the jobs process', () => {
     await vi.advanceTimersByTimeAsync(1_100)
     await landed()
     expect(jobs.saves()).toHaveLength(1)
-    expect(jobs.saves()[0]!.writes).toBe(true)
-    expect(jobs.saves()[0]!.recorded.changed.length).toBeGreaterThanOrEqual(ROWS)
+    expect(present(jobs.saves()[0]).writes).toBe(true)
+    expect(present(jobs.saves()[0]).recorded.changed.length).toBeGreaterThanOrEqual(ROWS)
     expect(files()).toEqual(before)
     expect(marked(s)).toBe(true)
     // The job answers: the save lands, every file at once.
@@ -564,7 +564,7 @@ describe('a large save renders in the jobs process', () => {
     // History's chain, the jobs' turns (faked here) turned while it waits: a version taken from Aleph's copies is scanned in the jobs process (E107).
     const settled = async () => {
       const chain = { done: false }
-      void ctx(s).history!.settled().then(() => (chain.done = true))
+      void present(ctx(s).history).settled().then(() => (chain.done = true))
       while (!chain.done) await vi.advanceTimersByTimeAsync(0)
     }
     await settled()
@@ -586,7 +586,7 @@ describe('a large save renders in the jobs process', () => {
     expect(after).toHaveLength(before.length + 1)
     // That version holds every file as the folder holds it: History read them from Aleph's copies.
     const g = git()
-    const held = g.runSync(['ls-tree', '-r', '--name-only', after[0]!]).split('\n').filter(p => p.endsWith('.org')).sort()
+    const held = g.runSync(['ls-tree', '-r', '--name-only', present(after[0])]).split('\n').filter(p => p.endsWith('.org')).sort()
     const now = files()
     expect(held).toEqual(Object.keys(now).sort())
     for (const path of held) expect(g.runSync(['cat-file', 'blob', `${after[0]}:${path}`]), path).toBe(now[path])
@@ -675,7 +675,7 @@ describe('a large save renders in the jobs process', () => {
     await vi.advanceTimersByTimeAsync(1_100)
     await landed()
     expect(jobs.saves()).toHaveLength(1)
-    expect(jobs.saves()[0]!.recorded.changed).toHaveLength(9)
+    expect(present(jobs.saves()[0]).recorded.changed).toHaveLength(9)
     expect(logged(log, AWAY)).toBe(1)
     expect(logged(log, HERE)).toBe(1)
     for (let m = 1; m <= 9; m++) expect(month(m)).toContain(`* Page ${m}.1, typed\n`)
@@ -764,7 +764,7 @@ describe('a large save renders in the jobs process', () => {
     await until(() => ahead().length > 0)
     expect(b.writesFiles()).toBe(false)
     expect(jobs.saves()).toHaveLength(1)
-    expect(jobs.saves()[0]!.writes).toBe(false)
+    expect(present(jobs.saves()[0]).writes).toBe(false)
     expect(stagedLeft('app-b')).toEqual([])
     expect(ahead()).toContain('home.org')
     expect(logged(log, /^\[org\] \d+ files? held back for the computer that writes them .*\(in the jobs process: /u)).toBe(1)

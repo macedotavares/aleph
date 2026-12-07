@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { readOrgFileState } from './org-file-state.js'
 import { loadFiles } from './org-sync/load-files.js'
@@ -96,7 +96,7 @@ describe('the rebuild behind the window', () => {
     session = s
     s.open(status())
     expect(build.started()).toBe(true)
-    const ctx = () => s.getCtx()!
+    const ctx = () => present(s.getCtx())
     // The kept index serves: no rebuild at the open, its record still the old load's.
     expect(readOrgFileState(ctx().db)?.loadVersion).toBe('load:0')
     // Written while the fresh index builds: one saved, one still pending at the swap.
@@ -132,12 +132,12 @@ describe('the rebuild behind the window', () => {
     s.open(status())
     await sleep(250)
     writeFileSync(home, readFileSync(home, 'utf8').replace('Another note', 'Edited in Emacs while it built'))
-    const content = (id: string) => s.getCtx()!.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+    const content = (id: string) => present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
     for (let i = 0; i < 200 && content('aa000000-0000-4000-a000-000000000002') !== 'Edited in Emacs while it built'; i++) await sleep(25)
     expect(content('aa000000-0000-4000-a000-000000000002')).toBe('Edited in Emacs while it built')
     build.go()
-    for (let i = 0; i < 200 && readOrgFileState(s.getCtx()!.db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
-    expect(readOrgFileState(s.getCtx()!.db)?.loadVersion).toBe(LOAD_STAMP)
+    for (let i = 0; i < 200 && readOrgFileState(present(s.getCtx()).db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
+    expect(readOrgFileState(present(s.getCtx()).db)?.loadVersion).toBe(LOAD_STAMP)
     expect(content('aa000000-0000-4000-a000-000000000002')).toBe('Edited in Emacs while it built')
   })
 
@@ -146,7 +146,7 @@ describe('the rebuild behind the window', () => {
     const build = heldBuild()
     const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
     s.open(status())
-    updateBlock(s.getCtx()!, NOTE, 'Typed before the quit', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed before the quit', null)
     s.close()
     build.go()
     await sleep(50)

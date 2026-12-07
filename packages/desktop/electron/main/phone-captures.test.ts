@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import { DAYS_BLOCK_ID, PHONE_CAPTURES_DIR, type CaptureDraft, type PhoneCapture } from '@aleph/shared'
+import { DAYS_BLOCK_ID, PHONE_CAPTURES_DIR, present, type CaptureDraft, type PhoneCapture } from '@aleph/shared'
 import { GRAPH_CHANGED_CHANNEL } from './ipc/graph-changed.js'
 import { readOrgFileState } from './org-file-state.js'
 import { updateBlock } from './services/block-edits.js'
@@ -111,7 +111,7 @@ function put(name: string, text: string): string {
   return path
 }
 
-const ctxOf = (s: WorkspaceSession) => s.getCtx()!
+const ctxOf = (s: WorkspaceSession) => present(s.getCtx())
 const contentOf = (s: WorkspaceSession, id: string) =>
   ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const contentsOf = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]

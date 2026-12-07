@@ -14,7 +14,7 @@ import { createGit } from './git.js'
 import { HISTORY_REPO, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { runVersionScan, type ScanFile, type Scanned } from './version-scan.js'
 import { HOME_BLOCK_ID as HOME, LIBRARY_BLOCK_ID as LIBRARY, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { GIT } from '../../../test-support/session-waits.js'
 
 const drawer = (id: string, created = '[2026-01-05 Mon 09:00]') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n:END:\n`
@@ -59,7 +59,7 @@ describe('a large version', () => {
             }
           : {}),
       }
-      const h = WorkspaceHistory.open(opts)!
+      const h = present(WorkspaceHistory.open(opts))
       h.record(files(text('Phase 1')), 'aleph')
       clock += 60_000
       h.saved(files(text('Phase 1 — Local', true)))
@@ -71,13 +71,13 @@ describe('a large version', () => {
     const here = await run(join(root, 'here'), false)
     const job = await run(join(root, 'job'), true)
     expect(job.asked).toHaveLength(1)
-    expect(job.asked[0]!.map(f => f.path).sort()).toEqual(['library/2026-01.org', 'library/2026-02.org'])
+    expect(present(job.asked[0]).map(f => f.path).sort()).toEqual(['library/2026-01.org', 'library/2026-02.org'])
     const parts = (m: string) => {
       const blocks = /^Blocks: (.*)$/m.exec(m)?.[1]?.split(' ').sort()
       const pages = /^Pages: (.*)$/m.exec(m)?.[1]?.split(' ').sort()
       return { subject: m.split('|')[0], blocks, pages }
     }
-    expect(parts(job.message).blocks!.length).toBe(4002)
+    expect(present(parts(job.message).blocks).length).toBe(4002)
     expect(parts(job.message)).toEqual(parts(here.message))
   }, 60_000)
 
@@ -85,7 +85,7 @@ describe('a large version', () => {
     const dir = join(root, 'small')
     mkdirSync(dir, { recursive: true })
     let asked = 0
-    const h = WorkspaceHistory.open({ gitPath: GIT, dir, build: 'b1', now: () => clock, scan: async () => (asked++, []) })!
+    const h = present(WorkspaceHistory.open({ gitPath: GIT, dir, build: 'b1', now: () => clock, scan: async () => (asked++, []) }))
     const V1 = `* Root\n${drawer(ROOT)}** Home\n${drawer(HOME)}*** Ana\n${drawer('ana')}`
     h.record(files(V1), 'aleph')
     clock += 60_000
@@ -101,7 +101,7 @@ describe('a large version', () => {
     const run = async (dir: string, how: 'fails' | 'sync') => {
       mkdirSync(dir, { recursive: true })
       let asked = 0
-      const h = WorkspaceHistory.open({
+      const h = present(WorkspaceHistory.open({
         gitPath: GIT,
         dir,
         build: 'b1',
@@ -110,7 +110,7 @@ describe('a large version', () => {
           asked++
           throw new Error('no process')
         },
-      })!
+      }))
       h.recordSync(files(text('Phase 1')), 'aleph')
       clock += 60_000
       if (how === 'sync') h.recordSync(files(text('Phase 1 — Local', true)), 'aleph')
@@ -136,7 +136,7 @@ describe('a large version', () => {
 /** A repo holding `before` and `after` as one version each, and the scan job of the files they changed. */
 function versions(dir: string, before: string, after: string): { job: Parameters<typeof runVersionScan>[0] } {
   mkdirSync(dir, { recursive: true })
-  const h = WorkspaceHistory.open({ gitPath: GIT, dir, build: 'b1', now: () => clock })!
+  const h = present(WorkspaceHistory.open({ gitPath: GIT, dir, build: 'b1', now: () => clock }))
   h.recordSync(files(before), 'aleph')
   clock += 60_000
   h.recordSync(files(after), 'aleph')
@@ -145,7 +145,7 @@ function versions(dir: string, before: string, after: string): { job: Parameters
   const tree = (rev: string) =>
     new Map(git.runSync(['ls-tree', '-r', rev]).trim().split('\n').map(line => {
       const [meta, path] = line.split('\t')
-      return [path!, meta!.split(' ')[2]!] as const
+      return [present(path), present(present(meta).split(' ')[2])] as const
     }))
   const was = tree('main~1')
   const is = tree('main')

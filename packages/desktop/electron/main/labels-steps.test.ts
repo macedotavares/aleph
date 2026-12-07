@@ -24,6 +24,7 @@ import { holderLabels } from '../../test-support/org-text.js'
 import { blobOfBytes } from './org-file-state.js'
 import { LastWritten } from './workspace-folder.js'
 import { GIT } from '../../test-support/session-waits.js'
+import { present } from '@aleph/shared'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 /** A file a case makes large, read as 30 MiB (E107); null: every file at its recorded size. */
@@ -93,7 +94,7 @@ function start(): WorkspaceSession {
 }
 async function settle(s: WorkspaceSession): Promise<void> {
   await vi.advanceTimersByTimeAsync(70_000)
-  updateBlock(s.getCtx()!, OTHER, 'Another row, typed', null)
+  updateBlock(present(s.getCtx()), OTHER, 'Another row, typed', null)
   await vi.advanceTimersByTimeAsync(1_500)
 }
 const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
@@ -103,7 +104,7 @@ const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
 const written = () =>
   FILES.filter(path => existsSync(join(folder(), path))).reduce((n, path) => n + labelsIn(read(path)).filter(l => l === 'Phase 1 — Local').length, 0)
 const git = () => createGit(GIT, join(app(), 'workspaces', workspaceKey(folder()), HISTORY_REPO))
-const settled = (s: WorkspaceSession) => s.getCtx()!.history!.settled()
+const settled = (s: WorkspaceSession) => present(present(s.getCtx()).history).settled()
 const versions = () => git().runSync(['log', '--format=%H', 'main']).split('\n').filter(c => c !== '')
 /** Each version that holds a file half caught up: a holder's label that is not its node's name in that version (`labels-catch-up.test.ts`). */
 function halfVersions(): string[] {
@@ -126,7 +127,7 @@ const apartFromFolder = () =>
     .filter(line => line.endsWith('.org'))
     .map(line => /^\d+ blob (?<blob>[0-9a-f]+)\t(?<path>.+)$/u.exec(line)?.groups ?? {})
     .filter(({ blob, path }) => path === undefined || blob !== blobOfBytes(readFileSync(join(folder(), path))))
-const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
+const behind = (s: WorkspaceSession) => present(s.getCtx()).db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
 
 describe("a rename's catch-up renders in steps, and one save lands them (EA15b part 2e)", () => {
@@ -139,7 +140,7 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     const before = versions().length
     // What History reads of Aleph's copies whole, from here on.
     const readWhole = vi.spyOn(LastWritten.prototype, 'readAll')
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(written()).toBe(0)
     // Steps of one holder, 20 ms apart: none lands for a second.
@@ -152,7 +153,7 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     expect(first).toBeLessThan(72)
     expect(behind(s)).toBe(1)
     // A row left now, with the files half caught up: its version waits for the catch-up's end.
-    s.getCtx()!.cutVersion!()
+    present(present(s.getCtx()).cutVersion)()
     await settled(s)
     expect(versions()).toHaveLength(before)
     await vi.advanceTimersByTimeAsync(1_000)
@@ -172,7 +173,7 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     writeFolderText(folder(), source(9, 2))
     const s = start()
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     // Two holders a month, a holder a step: the eighth month's first holder is the fifteenth step, 300 ms in.
     await vi.advanceTimersByTimeAsync(280)
@@ -190,12 +191,12 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
   it('a write between steps takes what they rendered with its own save', async () => {
     const s = start()
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     await vi.advanceTimersByTimeAsync(400)
     expect(written()).toBe(0)
     // A holder already rendered, typed in: its save writes it with the name, and every holder rendered so far.
-    updateBlock(s.getCtx()!, page(1, 0), 'Page 1.0, typed', null)
+    updateBlock(present(s.getCtx()), page(1, 0), 'Page 1.0, typed', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(read('library/2026-01.org')).toContain('* Page 1.0, typed\n')
     const after = written()
@@ -212,7 +213,7 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
   it("a catch-up's save leaves an edit made outside Aleph moments before it in the file", async () => {
     const s = start()
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     // Twenty steps or so in: January's holders are rendered, and none is written.
     await vi.advanceTimersByTimeAsync(400)
@@ -221,7 +222,7 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     writeFileSync(january, readFileSync(january, 'utf8').replace('* Page 1.3\n', '* Page 1.3, edited in Emacs\n'))
     await vi.advanceTimersByTimeAsync(8_000)
     expect(read('library/2026-01.org')).toContain('* Page 1.3, edited in Emacs\n')
-    const db = s.getCtx()!.db
+    const db = present(s.getCtx()).db
     expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(page(1, 3))).toBe('Page 1.3, edited in Emacs')
     expect(written()).toBe(72)
     expect(behind(s)).toBe(0)
@@ -234,7 +235,7 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
   it('a quit with rows rendered and not written lands them, and the next launch writes the rest', { timeout: 30_000 }, async () => {
     let s = start()
     await settle(s)
-    updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
+    updateBlock(present(s.getCtx()), NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     await vi.advanceTimersByTimeAsync(400)
     expect(written()).toBe(0)

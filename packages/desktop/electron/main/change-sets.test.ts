@@ -16,7 +16,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
+import { present, TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import {
   DIRECTOR,
   DONE,
@@ -160,7 +160,7 @@ function shown(ctx: Ctx): Shown {
   const rows: Shown['rows'] = new Map()
   const parentsOf = new Map<string, Set<string>>()
   getChildrenOf(ctx, parents).forEach((children: BlockWithPlacement[], i) => {
-    const parent = parents[i]!
+    const parent = present(parents[i])
     lists.set(parent, children.map(c => c.placement.id))
     for (const c of children) {
       let into = parentsOf.get(c.block.id)
@@ -268,7 +268,7 @@ function shown(ctx: Ctx): Shown {
 }
 
 function trashShown(ctx: Ctx): Shown['trash'] {
-  const entries = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows
+  const entries = present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows
   return {
     shown: JSON.stringify(entries.map(e => [e.ids, e.trashedAt, e.entry.placement.id])),
     rows: new Map(
@@ -315,7 +315,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   const entryRowsNamed = (label: string, was: Entries, is: Entries) => {
     for (const [key, row] of is.rows) {
       const before = was.rows.get(key)
-      const block = key.split(' ')[1]!
+      const block = present(key.split(' ')[1])
       if (before !== undefined && before !== row && !facts(block) && !linksNamed(before, row)) out.push(`the entry of ${block} in ${label}: ${before} → ${row}`)
     }
   }
@@ -327,7 +327,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     if (JSON.stringify(was) !== JSON.stringify(is) && !has(c.lists, parent)) out.push(`the rows under ${parent}`)
   }
   const rowsOf = (parent: string) =>
-    [before, after].flatMap(s => (s.lists.get(parent) ?? []).map(placement => JSON.parse(s.rows.get(placement)!.block).id as string))
+    [before, after].flatMap(s => (s.lists.get(parent) ?? []).map(placement => JSON.parse(present(s.rows.get(placement)).block).id as string))
   for (const [placement, is] of after.rows) {
     const was = before.rows.get(placement)
     if (was === undefined || was.parent !== is.parent || !before.live.has(is.parent)) continue
@@ -358,7 +358,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   for (const id of both) {
     if (before.fields.get(id) !== after.fields.get(id) && !fieldsNamed(id)) out.push(`the fields of ${id}: ${before.fields.get(id)} → ${after.fields.get(id)}`)
     if (before.ticks.get(id) !== after.ticks.get(id) && !fieldsNamed(id) && !facts(id) && !listAbove(id)) out.push(`whether ${id} can be ticked`)
-    const references = [before.references.get(id)!, after.references.get(id)!] as const
+    const references = [present(before.references.get(id)), present(after.references.get(id))] as const
     entryRowsNamed(`the References of ${id}`, ...references)
     if (references[0].shown !== references[1].shown) {
       // A field's heading or part-of switch, its own or a tag's, moves its
@@ -374,7 +374,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
         c.refs.some(r => r !== null && !/^[0-9a-z]{8}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{12}$/.test(r)) || entryMoved(...references)
       if (!named) out.push(`the clippings on the page of ${id}: ${references[0].clips} → ${references[1].clips}`)
     }
-    const inverse = [before.inverse.get(id)!, after.inverse.get(id)!] as const
+    const inverse = [present(before.inverse.get(id)), present(after.inverse.get(id))] as const
     entryRowsNamed(`the inverse relations of ${id}`, ...inverse)
     if (inverse[0].shown !== inverse[1].shown && !has(c.refs, id) && !global('definitions') && !entryMoved(...inverse)) {
       out.push(`the inverse relations of ${id}`)
@@ -512,7 +512,7 @@ describe('a change set names what each write changed', () => {
     const { ctx, changes } = session()
     setBlockKind(ctx, STEP, 'code')
     setBlockKind(ctx, STEP, null)
-    expect(changes.drain()!.blocks).toContain(STEP)
+    expect(present(changes.drain()).blocks).toContain(STEP)
   })
 
   it('names a trashed block, its parents and children, what it links to, and its tags', () => {
@@ -520,41 +520,41 @@ describe('a change set names what each write changed', () => {
     setTaskState(ctx, MENTION, 'todo')
     changes.drain()
     trashBlock(ctx, MENTION)
-    const body = changes.drain()!
+    const body = present(changes.drain())
     expect(body.globals).toContain('trash')
     expect(body.blocks).toContain(MENTION)
     expect(body.lists).toContain(HOME)
     // Its mention of Ana no longer counts.
     expect(body.refs).toContain(PERSON)
     restoreBlock(ctx, MENTION)
-    expect(changes.drain()!.refs).toContain(PERSON)
+    expect(present(changes.drain()).refs).toContain(PERSON)
   })
 
   it("names a stand-in's target when the stand-in moves, takes a tag, or takes a row", () => {
     const { ctx, changes } = session()
     // A row whose text is one link to Ana, whole: one of Ana's places.
     const standIn = createBlock(ctx, `[[id:${PERSON}][Ana]]`, null, PROJECT, 'zz')
-    expect(changes.drain()!.places).toContain(PERSON)
+    expect(present(changes.drain()).places).toContain(PERSON)
     movePlacement(ctx, standIn.placement.id, HOME, 'zz')
-    expect(changes.drain()!.places).toContain(PERSON)
+    expect(present(changes.drain()).places).toContain(PERSON)
     // A tag of its own makes it a node about the link, and no place.
     addTag(ctx, standIn.block.id, 'note')
-    expect(changes.drain()!.places).toContain(PERSON)
+    expect(present(changes.drain()).places).toContain(PERSON)
     removeTag(ctx, standIn.block.id, 'note')
     changes.drain()
     // With a row under it, it is a row of its own holding a link, and no
     // place (docs/plans/exact-clones.md, revised 2026-11-19).
     createBlock(ctx, 'under it', null, standIn.block.id, 'a0')
-    expect(changes.drain()!.places).toContain(PERSON)
+    expect(present(changes.drain()).places).toContain(PERSON)
   })
 
   it('names the node a value names, made or taken away: a field is one of its places', () => {
     const { ctx, changes } = session()
     const field = getBlockProperties(ctx, PROJECT).find(f => f.propertyId === DIRECTOR) ?? { id: 'cs-director', blockId: PROJECT, propertyId: DIRECTOR }
     const value = addPropertyValue(ctx, field, 'Ana', PERSON)
-    expect(changes.drain()!.places).toContain(PERSON)
+    expect(present(changes.drain()).places).toContain(PERSON)
     removePropertyValue(ctx, value.id)
-    expect(changes.drain()!.places).toContain(PERSON)
+    expect(present(changes.drain()).places).toContain(PERSON)
   })
 
   // A holder whose field has a heading, its own or its tag's, is listed
@@ -580,9 +580,9 @@ describe('a change set names what each write changed', () => {
   it('names a search node whose query changed, and a list whose view changed', () => {
     const { ctx, changes } = session()
     setSearchQuery(ctx, 'fd000000-0000-4000-a000-000000000009', { filter: { kind: 'relation', target: PERSON } } as never)
-    expect(changes.drain()!.queries).toEqual(['fd000000-0000-4000-a000-000000000009'])
+    expect(present(changes.drain()).queries).toEqual(['fd000000-0000-4000-a000-000000000009'])
     setBlockView(ctx, HOME, { sort: { by: 'created', propertyId: null, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
-    expect(changes.drain()!.lists).toContain(HOME)
+    expect(present(changes.drain()).lists).toContain(HOME)
   })
 
   it("names a tag's carriers, and the carriers of the tags extending it, when its fields change", () => {
@@ -590,7 +590,7 @@ describe('a change set names what each write changed', () => {
     addTag(ctx, STEP, 'note')
     changes.drain()
     updateTagPropertyRequired(ctx, 'task', STATUS, true)
-    const body = changes.drain()!
+    const body = present(changes.drain())
     // #task's own carrier, and #note's, which extends it.
     expect(body.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
     expect(body.globals).toEqual(expect.arrayContaining(['tag-settings', 'definitions']))
@@ -605,11 +605,11 @@ describe('a change set names what each write changed', () => {
     addTag(ctx, STEP, 'note')
     changes.drain()
     updatePropertyDefinition(ctx, STATUS, { fromParent: true })
-    expect(changes.drain()!.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
+    expect(present(changes.drain()).fields).toEqual(expect.arrayContaining([WRITE, STEP]))
     updatePropertyDefinition(ctx, STATUS, { defaultValue: `[[id:${TODO}][Todo]]` })
-    expect(changes.drain()!.fields).toEqual(expect.arrayContaining([WRITE, STEP]))
+    expect(present(changes.drain()).fields).toEqual(expect.arrayContaining([WRITE, STEP]))
     updatePropertyDefinition(ctx, STATUS, { name: 'state' })
-    expect(changes.drain()!.fields).not.toContain(STEP)
+    expect(present(changes.drain()).fields).not.toContain(STEP)
   })
 })
 

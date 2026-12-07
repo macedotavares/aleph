@@ -26,6 +26,7 @@ import { workspaceKey } from './workspace-index.js'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { GIT } from '../../test-support/session-waits.js'
+import { present } from '@aleph/shared'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -95,11 +96,11 @@ function start(saveBytes?: () => SaveBytes): WorkspaceSession {
   return s
 }
 
-const ctx = (s: WorkspaceSession) => s.getCtx()!
-const marked = (s: WorkspaceSession) => readOrgFileState(ctx(s).db)!.dirty
+const ctx = (s: WorkspaceSession) => present(s.getCtx())
+const marked = (s: WorkspaceSession) => present(readOrgFileState(ctx(s).db)).dirty
 /** The files a save left in app data: none once each save has landed and the pool's own are gone. */
 const staged = (s: WorkspaceSession) => {
-  const dir = orgWriteStaging(ctx(s).indexDir!)
+  const dir = orgWriteStaging(present(ctx(s).indexDir))
   return existsSync(dir) ? readdirSync(dir) : []
 }
 /** Typed into the note, and its save come due: the save's bytes go to the pool, and the call returns before they land. */
@@ -138,7 +139,7 @@ describe("a save's bytes through the thread pool", () => {
     const text = home()
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(text))
     expect(marked(s)).toBe(false)
-    expect(new LastWritten(lastWrittenDir(ctx(s).indexDir!)).rendered('home.org')).toBe(text)
+    expect(new LastWritten(lastWrittenDir(present(ctx(s).indexDir))).rendered('home.org')).toBe(text)
     expect(staged(s)).toEqual([])
   })
 
@@ -162,7 +163,7 @@ describe("a save's bytes through the thread pool", () => {
     vi.useFakeTimers()
     const s = start()
     typeAndSave(s, 'Typed just before the quit')
-    const indexDir = ctx(s).indexDir!
+    const indexDir = present(ctx(s).indexDir)
     s.close()
     session = null
     expect(home()).toContain('Typed just before the quit')
@@ -172,26 +173,26 @@ describe("a save's bytes through the thread pool", () => {
   it('a row left while it flies cuts the version that holds the row’s edit', async () => {
     vi.useFakeTimers()
     const s = start()
-    await ctx(s).history!.settled()
+    await present(ctx(s).history).settled()
     const before = subjects().length
 
     typeAndSave(s, 'Left while its save flew')
-    ctx(s).cutVersion!()
+    present(ctx(s).cutVersion)()
     await landed(() => expect(home()).toContain('Left while its save flew'))
-    await ctx(s).history!.settled()
+    await present(ctx(s).history).settled()
     expect(subjects()).toHaveLength(before + 1)
     expect(headText()).toContain('Left while its save flew')
 
     // Typed again after the render: the cut waits for that save, and takes both.
     typeAndSave(s, 'Third, in flight')
     updateBlock(ctx(s), NOTE, 'Fourth, then the row left', null)
-    ctx(s).cutVersion!()
+    present(ctx(s).cutVersion)()
     await landed(() => expect(home()).toContain('Third, in flight'))
-    await ctx(s).history!.settled()
+    await present(ctx(s).history).settled()
     expect(subjects()).toHaveLength(before + 1)
     vi.advanceTimersByTime(1_000)
     await landed(() => expect(home()).toContain('Fourth, then the row left'))
-    await ctx(s).history!.settled()
+    await present(ctx(s).history).settled()
     expect(subjects()).toHaveLength(before + 2)
     expect(headText()).toContain('Fourth, then the row left')
   })
@@ -238,7 +239,7 @@ describe("a save's bytes through the thread pool", () => {
     expect(Buffer.byteLength(text)).toBeGreaterThan(2 << 20)
     expect(text).toContain(long)
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(text))
-    expect(new LastWritten(lastWrittenDir(ctx(s).indexDir!)).rendered('home.org')).toBe(text)
+    expect(new LastWritten(lastWrittenDir(present(ctx(s).indexDir))).rendered('home.org')).toBe(text)
     expect(marked(s)).toBe(false)
     expect(started).toBe(1)
     expect(asked).toEqual([['home.org']])
@@ -254,7 +255,7 @@ describe("a save's bytes through the thread pool", () => {
     vi.useFakeTimers()
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const s = start()
-    const staging = orgWriteStaging(ctx(s).indexDir!)
+    const staging = orgWriteStaging(present(ctx(s).indexDir))
     rmSync(staging, { recursive: true, force: true })
     writeFileSync(staging, 'in the way')
 
@@ -304,7 +305,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     expect(logged(log, MERGED)).toBe(1)
     expect(marked(s)).toBe(false)
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(home()))
-    expect(new LastWritten(lastWrittenDir(ctx(s).indexDir!)).rendered('home.org')).toBe(home())
+    expect(new LastWritten(lastWrittenDir(present(ctx(s).indexDir))).rendered('home.org')).toBe(home())
     expect(inStep(s)).toBe(true)
     await landed(() => expect(staged(s)).toEqual([]))
   })
@@ -328,11 +329,11 @@ describe('a file edited outside Aleph while a save flies', () => {
   it('keeps its edit when History opening lands the save: the reload goes first, and the version listed holds both', async () => {
     vi.useFakeTimers()
     const s = start()
-    await ctx(s).history!.settled()
+    await present(ctx(s).history).settled()
     const log = vi.spyOn(console, 'log')
     flyThenEditOutside(s)
 
-    await ctx(s).settleVersion!()
+    await present(ctx(s).settleVersion)()
     expect(home()).toContain('* A second note, edited outside\n')
     expect(home()).toContain('* Typed in Aleph\n')
     expect(content(s, OTHER)).toBe('A second note, edited outside')

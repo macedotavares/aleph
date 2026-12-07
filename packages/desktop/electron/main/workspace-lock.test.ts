@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { acquireWorkspaceLock, type WorkspaceLock } from './workspace-lock.js'
+import { present } from '@aleph/shared'
 
 // A hook run before each write of the lock's text, which does nothing unless a test sets it.
 const writes = vi.hoisted(() => ({ hook: null as ((data: unknown) => void) | null }))
@@ -31,7 +32,7 @@ function withDirs<T>(fn: (org: string, lockDir: string) => T): T {
   }
 }
 
-const lockFile = (lockDir: string) => join(lockDir, readdirSync(lockDir)[0]!)
+const lockFile = (lockDir: string) => join(lockDir, present(readdirSync(lockDir)[0]))
 
 describe('the workspace lock', () => {
   it('is taken by the first opener and released on quit', () => {

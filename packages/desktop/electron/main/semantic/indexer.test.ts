@@ -28,7 +28,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
-import { DAYS_BLOCK_ID } from '@aleph/shared'
+import { DAYS_BLOCK_ID, present } from '@aleph/shared'
 import {
   HOME as HOME_W,
   NOTE_TAG,
@@ -78,7 +78,7 @@ function fakeEmbedder() {
     embedded.push(...texts)
     return texts.map((t) => {
       const h = createHash('sha256').update(t).digest()
-      const v = Float32Array.from({ length: 8 }, (_, k) => h[k]! - 128)
+      const v = Float32Array.from({ length: 8 }, (_, k) => present(h[k]) - 128)
       const n = Math.hypot(...v)
       return v.map((x) => x / n)
     })
@@ -148,7 +148,7 @@ describe('a pass of the semantic index', () => {
     expect((await runWhole(ctx, store, index, back.embed)).embedded).toBe(0)
     expect(back.embedded).toEqual([])
     expect(index.size).toBe(2)
-    expect(nearest(index, store, (await fakeEmbedder().embed(['Receita de bacalhau com natas']))[0]!, 1)[0]!.blockId).toBe(OTHER)
+    expect(present(nearest(index, store, present((await fakeEmbedder().embed(['Receita de bacalhau com natas']))[0]), 1)[0]).blockId).toBe(OTHER)
   })
 
   it('deletes the vectors of blocks gone from the index', async () => {
@@ -179,7 +179,7 @@ describe('a pass of the semantic index', () => {
     // Nothing embedded twice, and every document once.
     expect(first.embedded.length + rest.embedded.length).toBe(3)
     expect(new Set([...first.embedded, ...rest.embedded]).size).toBe(3)
-    expect(seen.at(-1)![0]).toBe(seen.at(-1)![1])
+    expect(present(seen.at(-1))[0]).toBe(present(seen.at(-1))[1])
     expect(index.size).toBe(3)
   })
 
@@ -187,7 +187,7 @@ describe('a pass of the semantic index', () => {
     const { embed } = fakeEmbedder()
     await runWhole(ctx, store, index, embed)
     const [target] = await embed(['Receita de bacalhau com natas'])
-    expect(nearest(index, store, target!, 1)[0]!.blockId).toBe(OTHER)
+    expect(present(nearest(index, store, present(target), 1)[0]).blockId).toBe(OTHER)
   })
 })
 
@@ -384,7 +384,7 @@ describe('a pass by change', () => {
       const s = await session(VALUE_SOURCE)
       try {
         const text = (block: string) =>
-          documentText(listSemanticDocuments(s.ctx).find((d) => d.blockId === block)!, 'full')
+          documentText(present(listSemanticDocuments(s.ctx).find((d) => d.blockId === block)), 'full')
         // Made: the row's document reads the value and the film above it.
         expect(text(SCENE)).toBe('A film › A slow first act\nthe kitchen scene at dawn')
         expect(s.differences('made')).toBe('')
@@ -404,7 +404,7 @@ describe('a pass by change', () => {
   it('reads the row under a typed value again when its first holder lets it go', async () => {
     const s = await session(VALUE_SOURCE)
     try {
-      const text = () => documentText(listSemanticDocuments(s.ctx).find((d) => d.blockId === SCENE)!, 'full')
+      const text = () => documentText(present(listSemanticDocuments(s.ctx).find((d) => d.blockId === SCENE)), 'full')
       expect(text()).toBe('A film › A slow first act\nthe kitchen scene at dawn')
       const held = s.db
         .prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?')
@@ -429,12 +429,12 @@ describe('a pass by change', () => {
       s.drain()
       expect((await s.pass()).removed).toBeGreaterThanOrEqual(1)
       expect(s.differences('under Tags')).toBe('')
-      expect(s.store.hashesOf([SCENE]).get(SCENE)!.live).toBe(false)
+      expect(present(s.store.hashesOf([SCENE]).get(SCENE)).live).toBe(false)
       movePlacement(s.ctx, away.id, HOME_W, positionAfterLast(s.db, HOME_W))
       s.drain()
       await s.pass()
       expect(s.differences('back')).toBe('')
-      expect(s.store.hashesOf([SCENE]).get(SCENE)!.live).toBe(true)
+      expect(present(s.store.hashesOf([SCENE]).get(SCENE)).live).toBe(true)
     } finally {
       s.close()
     }

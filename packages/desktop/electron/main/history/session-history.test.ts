@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { splitText } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { writeFolderText } from '../org-sync/test-support.js'
 import { updateBlock } from '../services/block-edits.js'
 import { workspaceKey } from '../workspace-index.js'
@@ -89,12 +89,12 @@ const copied = () => {
   const [month, ...more] = historyBundles(historyBundleDir(folder()))
   expect(more).toEqual([])
   return createGit(GIT, repo())
-    .runSync(['bundle', 'list-heads', join(historyBundleDir(folder()), month!)])
+    .runSync(['bundle', 'list-heads', join(historyBundleDir(folder()), present(month))])
     .trim()
     .split('\n')
     .filter(line => !line.endsWith(' HEAD'))
 }
-const settled =(s: WorkspaceSession) => s.getCtx()!.history!.settled()
+const settled =(s: WorkspaceSession) => present(present(s.getCtx()).history).settled()
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 async function until(check: () => boolean, ms = 4000): Promise<void> {
   const end = Date.now() + ms
@@ -124,7 +124,7 @@ describe('a session’s history', () => {
     const s = start()
     await settled(s)
     const before = subjects().length
-    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed in Aleph', null)
     await vi.advanceTimersByTimeAsync(1_500)
     await settled(s)
     expect(subjects()).toHaveLength(before)
@@ -139,14 +139,14 @@ describe('a session’s history', () => {
     const s = start()
     await settled(s)
     const before = subjects().length
-    updateBlock(s.getCtx()!, NOTE, 'Typed, then the row left', null)
-    s.getCtx()!.cutVersion!()
+    updateBlock(present(s.getCtx()), NOTE, 'Typed, then the row left', null)
+    present(present(s.getCtx()).cutVersion)()
     await vi.advanceTimersByTimeAsync(1_500)
     await settled(s)
     expect(subjects()).toHaveLength(before + 1)
     expect(headText()).toContain('Typed, then the row left')
     // Left again with nothing new: no version.
-    s.getCtx()!.cutVersion!()
+    present(present(s.getCtx()).cutVersion)()
     await settled(s)
     expect(subjects()).toHaveLength(before + 1)
   })
@@ -156,11 +156,11 @@ describe('a session’s history', () => {
     const s = start()
     await settled(s)
     const before = subjects().length
-    updateBlock(s.getCtx()!, NOTE, 'Saved before the row was left', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Saved before the row was left', null)
     await vi.advanceTimersByTimeAsync(1_500)
     await settled(s)
     expect(subjects()).toHaveLength(before)
-    s.getCtx()!.cutVersion!()
+    present(present(s.getCtx()).cutVersion)()
     await settled(s)
     expect(subjects()).toHaveLength(before + 1)
     expect(headText()).toContain('Saved before the row was left')
@@ -171,9 +171,9 @@ describe('a session’s history', () => {
     const s = start()
     await settled(s)
     const before = subjects().length
-    updateBlock(s.getCtx()!, NOTE, 'Typed just before History opened', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed just before History opened', null)
     // No second passes: the save is still waiting when History asks.
-    await s.getCtx()!.settleVersion!()
+    await present(present(s.getCtx()).settleVersion)()
     expect(subjects()).toHaveLength(before + 1)
     expect(headText()).toContain('Typed just before History opened')
   })
@@ -185,7 +185,7 @@ describe('a session’s history', () => {
     const before = subjects().length
     // A save every 20 s: the idle check never gets its 30 quiet seconds.
     for (let i = 0; i < 32; i++) {
-      updateBlock(s.getCtx()!, NOTE, `Typed ${i}`, null)
+      updateBlock(present(s.getCtx()), NOTE, `Typed ${i}`, null)
       await vi.advanceTimersByTimeAsync(20_000)
     }
     await settled(s)
@@ -194,7 +194,7 @@ describe('a session’s history', () => {
 
   it('commits the last save at close, while the process waits', () => {
     const s = start()
-    updateBlock(s.getCtx()!, NOTE, 'Typed a second before quitting', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed a second before quitting', null)
     s.close()
     session = null
     expect(headText()).toContain('Typed a second before quitting')
@@ -202,7 +202,7 @@ describe('a session’s history', () => {
 
   it('an outside edit at launch, loaded: Aleph’s version, then the file’s', async () => {
     const s = start()
-    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed in Aleph', null)
     s.close()
     session = null
     writeFileSync(org, readFileSync(org, 'utf8').replace('Typed in Aleph', 'Edited in Emacs'))
@@ -219,7 +219,7 @@ describe('a session’s history', () => {
     const s = start()
     await settled(s)
     writeFileSync(org, `${readFileSync(org, 'utf8')}* Appended in Emacs\n`)
-    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed in Aleph', null)
     await vi.advanceTimersByTimeAsync(1_500)
     await settled(s)
     s.close()
@@ -237,7 +237,7 @@ describe('a session’s history', () => {
     await settled(s)
     await sleep(250)
     const before = subjects().length
-    updateBlock(s.getCtx()!, NOTE, 'Typed just before the capture came', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed just before the capture came', null)
     const file = join(folder(), 'captures', `${CAPTURE}.json`)
     const draft = { id: CAPTURE, content: 'Captured on the train', note: '', tags: [], task: null, createdAt: Date.now() }
     writeFileSync(file, JSON.stringify({ version: 1, day: '2026-10-18', draft }))
@@ -259,8 +259,8 @@ describe('a session’s history', () => {
     const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, undefined, undefined, null)
     s.open({ path: org, dir: join(root, 'workspace'), status: 'ready' })
     session = s
-    expect(s.getCtx()!.history).toBeUndefined()
-    updateBlock(s.getCtx()!, NOTE, 'Typed without history', null)
+    expect(present(s.getCtx()).history).toBeUndefined()
+    updateBlock(present(s.getCtx()), NOTE, 'Typed without history', null)
     s.close()
     session = null
     expect(readFileSync(org, 'utf8')).toContain('Typed without history')
@@ -270,7 +270,7 @@ describe('a session’s history', () => {
 describe('the folder’s copy of the history', () => {
   it('is written at close, after the last commit', () => {
     const s = start()
-    updateBlock(s.getCtx()!, NOTE, 'Typed a second before quitting', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed a second before quitting', null)
     s.close()
     session = null
     expect(headText()).toContain('Typed a second before quitting')
@@ -279,7 +279,7 @@ describe('the folder’s copy of the history', () => {
 
   it('is written by a switch, for the workspace it leaves', () => {
     const s = start()
-    updateBlock(s.getCtx()!, NOTE, 'Typed before the switch', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed before the switch', null)
     const other = join(root, 'other')
     mkdirSync(other)
     writeFolderText(other, ORG)
@@ -294,7 +294,7 @@ describe('the folder’s copy of the history', () => {
     vi.useFakeTimers()
     const s = start()
     await settled(s)
-    updateBlock(s.getCtx()!, NOTE, 'Typed in the first half hour', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed in the first half hour', null)
     await vi.advanceTimersByTimeAsync(29 * 60_000)
     await settled(s)
     expect(existsSync(historyBundleDir(folder()))).toBe(false)
@@ -310,7 +310,7 @@ describe('the folder’s copy of the history', () => {
   it('brings every version back to an open with no history in app data', async () => {
     const s = start()
     await settled(s)
-    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed in Aleph', null)
     s.close()
     session = null
     const before = versions()
@@ -322,7 +322,7 @@ describe('the folder’s copy of the history', () => {
 
   it('a file edited outside Aleph since is a version of its own, on the copy’s last', async () => {
     const s = start()
-    updateBlock(s.getCtx()!, NOTE, 'Typed in Aleph', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed in Aleph', null)
     s.close()
     session = null
     const before = versions()
@@ -339,7 +339,7 @@ describe('the folder’s copy of the history', () => {
 
   it('a moved folder keeps its history under its new key; the old key’s repo stays', async () => {
     const s = start()
-    updateBlock(s.getCtx()!, NOTE, 'Typed before the move', null)
+    updateBlock(present(s.getCtx()), NOTE, 'Typed before the move', null)
     s.close()
     session = null
     const before = versions()

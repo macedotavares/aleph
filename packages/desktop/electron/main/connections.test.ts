@@ -20,6 +20,7 @@ import type { Ctx } from './services/context.js'
 import { runTool } from './services/connection-tools.js'
 import type { PreferenceStore } from './preferences.js'
 import { Connections, SOCKET_FILE, type ConnectionsDeps } from './connections.js'
+import { present } from '@aleph/shared'
 
 let holder: Server | null = null
 let connections: Connections | null = null
@@ -131,7 +132,7 @@ beforeEach(() => {
 afterEach(async () => {
   connections?.stop()
   delete process.env['ALEPH_API_PORT']
-  if (holder !== null) await new Promise<void>((resolve) => holder!.close(() => resolve()))
+  if (holder !== null) await new Promise<void>((resolve) => present(holder).close(() => resolve()))
   for (const { db, dir } of opened) {
     db.close()
     rmSync(dir, { recursive: true, force: true })
@@ -152,13 +153,13 @@ describe('the local API on a port', () => {
     const port = await freePort()
     process.env['ALEPH_API_PORT'] = String(port)
     holder = createServer()
-    await new Promise<void>((resolve) => holder!.listen(port, '127.0.0.1', resolve))
+    await new Promise<void>((resolve) => present(holder).listen(port, '127.0.0.1', resolve))
     const c = make()
     const blocked = await c.set({ api: true })
     expect(blocked.api).toBe(true)
     expect(blocked.apiBlocked).toBe(true)
 
-    await new Promise<void>((resolve) => holder!.close(() => resolve()))
+    await new Promise<void>((resolve) => present(holder).close(() => resolve()))
     holder = null
     expect((await c.set({ api: true })).apiBlocked).toBe(false)
   })
@@ -167,7 +168,7 @@ describe('the local API on a port', () => {
     const port = await freePort()
     process.env['ALEPH_API_PORT'] = String(port)
     holder = createServer()
-    await new Promise<void>((resolve) => holder!.listen(port, '127.0.0.1', resolve))
+    await new Promise<void>((resolve) => present(holder).listen(port, '127.0.0.1', resolve))
     const c = make()
     await c.set({ api: true })
     expect((await c.set({ api: false })).apiBlocked).toBe(false)

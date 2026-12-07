@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { KeptAnswers } from './answers.js'
+import { present } from '@aleph/shared'
 
 const unit = (...xs: number[]) => {
   const n = Math.hypot(...xs)
@@ -69,18 +70,18 @@ describe('the kept answers', () => {
     const answers = kept()
     expect(answers.pool('travel', 1)).toEqual({ hits: [{ blockId: 'hit', score: 0.95 }], vector: PAGE })
     // Another limit is another answer.
-    expect(answers.pool('travel', 5)!.hits).toBeNull()
+    expect(present(answers.pool('travel', 5)).hits).toBeNull()
     expect(answers.pool('gardening', 1)).toBeNull()
     // A pass that leaves it as it was keeps it current.
     answers.named(new Set(['far']), vectorOf, none)
-    expect(answers.pool('travel', 1)!.hits).not.toBeNull()
+    expect(present(answers.pool('travel', 1)).hits).not.toBeNull()
     // One that names it: searched again, with no model call.
     answers.named(new Set(['near']), vectorOf, none)
     expect(answers.pool('travel', 1)).toEqual({ hits: null, vector: PAGE })
     // And a whole pass's end names every one.
     const again = kept()
     again.all()
-    expect(again.pool('travel', 1)!.hits).toBeNull()
+    expect(present(again.pool('travel', 1)).hits).toBeNull()
   })
 
   it('keep the answers asked last, and name them all at a whole pass end', () => {

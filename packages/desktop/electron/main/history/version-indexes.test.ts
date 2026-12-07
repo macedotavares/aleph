@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { GHOST_PREFIX, hostTimeZone } from '@aleph/shared'
+import { GHOST_PREFIX, hostTimeZone, present } from '@aleph/shared'
 import { splitText } from '@aleph/org'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getChildren } from '../services/child-rows.js'
@@ -37,13 +37,13 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('a version opened for reading', () => {
   it('reads the page as it was, with the removed row back as a ghost, and marks', async () => {
-    const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' })!
+    const history = present(WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' }))
     history.record(splitText(BEFORE, hostTimeZone()), 'aleph')
     history.record(splitText(AFTER, hostTimeZone()), 'aleph')
     await history.settled()
     const [newest] = await history.versionsOf(PAGE)
     const versions = new VersionIndexes(history, (db, text) => loadWorkspace(db, text), 'w')
-    const opened = await versions.openVersion(newest!.commit, PAGE)
+    const opened = await versions.openVersion(present(newest).commit, PAGE)
     expect(opened.exists).toBe(true)
     expect(opened.marks.changed).toContain(KEPT)
     expect(opened.marks.removed).toEqual([`${PAGE}>${GHOST_PREFIX}${GONE}`])

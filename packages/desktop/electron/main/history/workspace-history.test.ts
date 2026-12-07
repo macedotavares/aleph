@@ -22,7 +22,7 @@ import { HISTORY_REPO, historyBundleDir, WorkspaceHistory, type HistoryOptions }
 import { blobId } from '../org-file-state.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { GIT } from '../../../test-support/session-waits.js'
 
 
@@ -48,7 +48,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('a workspace’s history', () => {
   it('starts with the file as it is, then names what each version changed', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     clock += 60_000
     h.saved(files(V2))
@@ -66,7 +66,7 @@ describe('a workspace’s history', () => {
   // of save-pool and session-history left `history-background` in $TMPDIR,
   // made after the test had removed its folder).
   it('a close mid-commit stops the commit and leaves no folder of texts', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     // The background commit starts and waits on its first git call.
     await new Promise(resolve => setImmediate(resolve))
@@ -116,7 +116,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
   })
 
   it('makes no version for a text HEAD already holds', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     h.record(files(V1), 'aleph')
     await h.settled()
@@ -130,7 +130,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     const noting = join(root, 'git')
     const real = dirname(GIT)
     writeFileSync(noting, `#!/bin/sh\necho "$1" >> "${asked}"\nGIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"\n`, { mode: 0o755 })
-    const h = WorkspaceHistory.open({ ...opts(root), gitPath: noting })!
+    const h = present(WorkspaceHistory.open({ ...opts(root), gitPath: noting }))
     h.record(files(V1), 'aleph')
     await h.settled()
     writeFileSync(asked, '')
@@ -148,7 +148,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
   })
 
   it('keeps the order commits were asked for, and names an outside edit', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     h.record(files(V2), 'outside')
     h.record(files(V1), 'aleph')
@@ -172,13 +172,13 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     const run = async (dir: string, stored: boolean) => {
       mkdirSync(dir, { recursive: true })
       const { noting, asked } = noted(dir, GIT)
-      const h = WorkspaceHistory.open({ ...opts(dir), gitPath: noting })!
+      const h = present(WorkspaceHistory.open({ ...opts(dir), gitPath: noting }))
       h.record(files(V1), 'aleph')
       await h.settled()
       writeFileSync(asked, '')
       clock += 60_000
       const found = files(V2)
-      const home = found.get('home.org')!
+      const home = present(found.get('home.org'))
       const blobs = new Map([['home.org', blobId(home)]])
       if (stored) {
         // As the job stores it: the file as found, hashed into the repository.
@@ -204,23 +204,23 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     // And every blob its tree names is in the repository.
     const git = createGit(GIT, join(root, 'blob', HISTORY_REPO))
     for (const line of git.runSync(['ls-tree', '-r', 'main']).split('\n').filter(l => l !== '')) {
-      expect(() => git.runSync(['cat-file', '-e', line.split(/\s+/u)[2]!])).not.toThrow()
+      expect(() => git.runSync(['cat-file', '-e', present(line.split(/\s+/u)[2])])).not.toThrow()
     }
   })
 
   it('names a filing of the phone’s captures, and reads its writer back (M2)', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     h.record(files(`${V1}*** Captured on the way\n${drawer('capture')}`), 'phone')
     await h.settled()
     expect(commits(root)[0]).toMatch(/^\d+ nodes changed on the phone\|Writer: phone\n[\s\S]*Blocks: .*\bcapture\b/)
     const [filed, first] = await h.versionsOf('capture')
-    expect(filed!.writer).toBe('phone')
-    expect(first!.writer).toBe('aleph')
+    expect(present(filed).writer).toBe('phone')
+    expect(present(first).writer).toBe('aleph')
   })
 
   it('commits at close while the process waits, after the background ones', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     await h.settled()
     h.saved(files(V2))
@@ -233,7 +233,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
   })
 
   it('reads a node’s versions back, newest first, with the first version', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     clock += 60_000
     h.record(files(V2), 'aleph')
@@ -242,13 +242,13 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     await h.settled()
     const ana = await h.versionsOf('ana')
     expect(ana.map(v => v.blocks)).toEqual([['ana'], null])
-    expect(ana[0]!.at).toBe(clock - 60_000)
+    expect(present(ana[0]).at).toBe(clock - 60_000)
     // Home's page changed in both, below it.
     const home = await h.versionsOf(HOME)
     expect(home).toHaveLength(3)
-    expect(home[0]!.pages).toContain(HOME)
+    expect(present(home[0]).pages).toContain(HOME)
     // The join makes the Calendar and the Library, which no file holds (EA12c).
-    expect(await h.textAt(ana[0]!.commit)).toBe(
+    expect(await h.textAt(present(ana[0]).commit)).toBe(
       `${V2}** Library\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:END:\n** Calendar\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000003\n:END:\n`,
     )
     // Many at once, each as its own read gives it, and an unknown id the
@@ -256,11 +256,11 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     const many = await h.versionsOfMany(['ana', HOME, 'nobody'])
     expect(many.get('ana')).toEqual(ana)
     expect(many.get(HOME)).toEqual(home)
-    expect(many.get('nobody')!.map(v => v.blocks)).toEqual([null])
+    expect(present(many.get('nobody')).map(v => v.blocks)).toEqual([null])
   })
 
   it('remembers the pending text, and how long it has waited', () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     expect(h.pendingFor()).toBe(0)
     h.saved(files(V1))
     clock += 5_000
@@ -270,7 +270,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
 
   // 22 commits and a repack: near the default 5 s on a busy Mac.
   it('packs the repo once loose versions pile up', { timeout: 20_000 }, async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     let text = V1
     for (let i = 0; i < 22; i++) {
       text = text.replace('*** Rui', `*** Rui ${i}`)
@@ -278,12 +278,12 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     }
     await h.settled()
     const counts = createGit(GIT, join(root, HISTORY_REPO)).runSync(['count-objects', '-v'])
-    expect(Number(/^count: (\d+)/m.exec(counts)![1])).toBeLessThan(60)
-    expect(Number(/^in-pack: (\d+)/m.exec(counts)![1])).toBeGreaterThan(0)
+    expect(Number(present(/^count: (\d+)/m.exec(counts))[1])).toBeLessThan(60)
+    expect(Number(present(/^in-pack: (\d+)/m.exec(counts))[1])).toBeGreaterThan(0)
   })
 
   it('commits in git’s own time while the snapshot’s queries hold the event loop (E1)', async () => {
-    const h = WorkspaceHistory.open(opts(root))!
+    const h = present(WorkspaceHistory.open(opts(root)))
     h.record(files(V1), 'aleph')
     await h.settled()
     // About the file at 25,000 blocks: 10 MB.
@@ -322,7 +322,7 @@ describe('surviving the recents', () => {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'index.db'), '')
     writeFileSync(join(dir, 'workspace.json'), '{}')
-    const h = WorkspaceHistory.open(opts(dir))!
+    const h = present(WorkspaceHistory.open(opts(dir)))
     h.recordSync(files(V1), 'aleph')
     const bare = join(data, 'workspaces', workspaceKey(join(root, 'NoHistory')))
     mkdirSync(bare, { recursive: true })
@@ -354,8 +354,8 @@ describe('the folder’s copy of the history', () => {
   const bundleOf = (into = folder, month = '2026-10') => join(historyBundleDir(into), `${month}.bundle`)
   /** The commits a bundle needs the repo to hold: its header's `-` lines. */
   const needs = (path: string) =>
-    readFileSync(path, 'latin1')
-      .split('\n\n')[0]!
+    present(readFileSync(path, 'latin1')
+      .split('\n\n')[0])
       .split('\n')
       .filter(line => line.startsWith('-'))
       .map(line => line.slice(1, 41))
@@ -373,7 +373,7 @@ describe('the folder’s copy of the history', () => {
       .sort()
 
   it('is written at close, after the last commit, built in app data and renamed in', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     // No copy yet: the history starts here.
     expect(h.fromBundle).toBe(false)
     h.record(files(V1), 'aleph')
@@ -404,14 +404,14 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('rebuilds a repo with the same versions and texts', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     clock += 60_000
     h.record(files(V2), 'outside')
     await h.settled()
     h.close()
     // A new Mac, or the folder moved: a key with no repo.
-    const again = WorkspaceHistory.open(carried('b'))!
+    const again = present(WorkspaceHistory.open(carried('b')))
     expect(again.fromBundle).toBe(true)
     const versions = await again.versionsOf('ana')
     expect(versions).toEqual(await h.versionsOf('ana'))
@@ -423,12 +423,12 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('is not written again while the refs are the ones last bundled', async () => {
-    const first = WorkspaceHistory.open(carried('a'))!
+    const first = present(WorkspaceHistory.open(carried('a')))
     first.record(files(V1), 'aleph')
     await first.settled()
     first.close()
     const written = statSync(bundleOf())
-    const again = WorkspaceHistory.open(carried('a'))!
+    const again = present(WorkspaceHistory.open(carried('a')))
     expect(again.fromBundle).toBe(false)
     // HEAD's text: no version, and nothing new to copy.
     again.record(files(V1), 'aleph')
@@ -440,18 +440,18 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('moves the branch forward to a copy that went on from it', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     await h.settled()
     h.close()
     // This Mac's repo, as it was before the other Mac went on.
     cpSync(join(root, 'a', HISTORY_REPO), join(root, 'b', HISTORY_REPO), { recursive: true })
-    const other = WorkspaceHistory.open(carried('a'))!
+    const other = present(WorkspaceHistory.open(carried('a')))
     clock += 60_000
     other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
-    const behind = WorkspaceHistory.open(carried('b'))!
+    const behind = present(WorkspaceHistory.open(carried('b')))
     expect(behind.fromBundle).toBe(true)
     expect(mainOf('b')).toBe(mainOf('a'))
     expect((await behind.versionsOf('ana')).map(v => v.blocks)).toEqual([['ana'], null])
@@ -460,26 +460,26 @@ describe('the folder’s copy of the history', () => {
 
   it('keeps a line that diverged under a ref of its own, and the next copy carries it', async () => {
     // Another Mac's history, in the folder's copy.
-    const other = WorkspaceHistory.open(carried('a'))!
+    const other = present(WorkspaceHistory.open(carried('a')))
     other.record(files(V1), 'aleph')
     await other.settled()
     other.close()
     // This Mac started a history of its own before the copy had arrived.
     mkdirSync(join(root, 'b'))
-    const mine = WorkspaceHistory.open(opts(join(root, 'b')))!
+    const mine = present(WorkspaceHistory.open(opts(join(root, 'b'))))
     mine.record(files(V2), 'aleph')
     await mine.settled()
     mine.close()
     const [ours, theirs] = [mainOf('b'), mainOf('a')]
     const both = [`${ours} refs/heads/main`, `${theirs} refs/kept/${theirs}`].sort()
-    const again = WorkspaceHistory.open(carried('b'))!
+    const again = present(WorkspaceHistory.open(carried('b')))
     // The branch stays this Mac's.
     expect(again.fromBundle).toBe(false)
     expect(refsOf('b')).toEqual(both)
     again.close()
     expect(copied()).toEqual(both)
     // A repo rebuilt from that copy has both lines.
-    WorkspaceHistory.open(carried('c'))!.close()
+    present(WorkspaceHistory.open(carried('c'))).close()
     expect(refsOf('c')).toEqual(both)
   })
 
@@ -489,28 +489,28 @@ describe('the folder’s copy of the history', () => {
       // A third Mac's line, in a copy of its own.
       const elsewhere = join(root, 'Elsewhere')
       mkdirSync(elsewhere)
-      const third = WorkspaceHistory.open(carried('c', elsewhere))!
+      const third = present(WorkspaceHistory.open(carried('c', elsewhere)))
       third.record(files(V2), 'aleph')
       await third.settled()
       third.close()
       const apart = mainOf('c')
       // The writer meets it in the folder's copy and keeps it beside its own.
-      const writer = WorkspaceHistory.open(carried('a'))!
+      const writer = present(WorkspaceHistory.open(carried('a')))
       writer.record(files(V1), 'aleph')
       await writer.settled()
       mkdirSync(historyBundleDir(folder), { recursive: true })
       copyFileSync(bundleOf(elsewhere), bundleOf())
       writer.close()
       // This Mac reads the writer's copy in: the kept line is new to it once.
-      WorkspaceHistory.open(carried('b'))!.close()
+      present(WorkspaceHistory.open(carried('b'))).close()
       // The writer goes on, and its next copy carries the kept line again.
-      const goesOn = WorkspaceHistory.open(carried('a'))!
+      const goesOn = present(WorkspaceHistory.open(carried('a')))
       clock += 60_000
       goesOn.record(files(V2.replace('*** Rui\n', '*** Rui Costa\n')), 'aleph')
       await goesOn.settled()
       goesOn.close()
       kept.mockClear()
-      const again = WorkspaceHistory.open(carried('b'))!
+      const again = present(WorkspaceHistory.open(carried('b')))
       expect(again.fromBundle).toBe(true)
       expect(mainOf('b')).toBe(mainOf('a'))
       again.close()
@@ -521,13 +521,13 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('reads in a copy another Mac wrote while it was open, before writing its own', async () => {
-    const mine = WorkspaceHistory.open(carried('a'))!
+    const mine = present(WorkspaceHistory.open(carried('a')))
     mine.record(files(V1), 'aleph')
     await mine.settled()
     // Meanwhile another Mac writes the folder's copy, from a history of its own.
     const elsewhere = join(root, 'Elsewhere')
     mkdirSync(elsewhere)
-    const other = WorkspaceHistory.open(carried('b', elsewhere))!
+    const other = present(WorkspaceHistory.open(carried('b', elsewhere)))
     other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
@@ -542,7 +542,7 @@ describe('the folder’s copy of the history', () => {
     mkdirSync(historyBundleDir(folder), { recursive: true })
     const path = bundleOf()
     writeFileSync(path, 'not a bundle\n')
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     await h.settled()
     h.bundle()
@@ -552,14 +552,14 @@ describe('the folder’s copy of the history', () => {
     // Nor one cut short, whose versions the repo lacks.
     const elsewhere = join(root, 'Elsewhere')
     mkdirSync(elsewhere)
-    const other = WorkspaceHistory.open(carried('b', elsewhere))!
+    const other = present(WorkspaceHistory.open(carried('b', elsewhere)))
     other.record(files(V2), 'aleph')
     await other.settled()
     other.close()
     const whole = readFileSync(bundleOf(elsewhere))
     const cut = whole.subarray(0, whole.length - 30)
     writeFileSync(path, cut)
-    const fresh = WorkspaceHistory.open(carried('c'))!
+    const fresh = present(WorkspaceHistory.open(carried('c')))
     expect(fresh.fromBundle).toBe(false)
     fresh.record(files(V1), 'aleph')
     await fresh.settled()
@@ -570,7 +570,7 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('writes in the background after the commits asked for, and close’s copy stands', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     h.bundle()
     await h.settled()
@@ -589,7 +589,7 @@ describe('the folder’s copy of the history', () => {
   // neither computer's process waits for git.
   it('hands its versions over in the background: the bundle lands after the call returns, and the version it holds is named', async () => {
     const named: string[] = []
-    const h = WorkspaceHistory.open({ ...carried('a'), bundled: head => named.push(head) })!
+    const h = present(WorkspaceHistory.open({ ...carried('a'), bundled: head => named.push(head) }))
     h.record(files(V1), 'aleph')
     const done = h.handOver(() => true)
     expect(existsSync(bundleOf())).toBe(false)
@@ -603,7 +603,7 @@ describe('the folder’s copy of the history', () => {
 
   it('a hand-over its tenure no longer holds leaves the folder’s copy as it was', async () => {
     const named: string[] = []
-    const h = WorkspaceHistory.open({ ...carried('a'), bundled: head => named.push(head) })!
+    const h = present(WorkspaceHistory.open({ ...carried('a'), bundled: head => named.push(head) }))
     h.record(files(V1), 'aleph')
     h.bundle()
     await h.settled()
@@ -623,8 +623,8 @@ describe('the folder’s copy of the history', () => {
 
   it('answers whether it holds a version at once, reading the folder’s copy in the background', async () => {
     // The computer taking the role, open before the writer's copy arrived.
-    const taker = WorkspaceHistory.open(carried('b'))!
-    const writer = WorkspaceHistory.open(carried('a'))!
+    const taker = present(WorkspaceHistory.open(carried('b')))
+    const writer = present(WorkspaceHistory.open(carried('a')))
     writer.record(files(V1), 'aleph')
     await writer.settled()
     writer.close()
@@ -645,13 +645,13 @@ describe('the folder’s copy of the history', () => {
   it('follows the last writer’s version after the commits asked before it, and a quit runs a follow still waiting', async () => {
     const quiet = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      const writer = WorkspaceHistory.open(carried('a'))!
+      const writer = present(WorkspaceHistory.open(carried('a')))
       writer.record(files(V1), 'aleph')
       await writer.settled()
       writer.close()
       // The other computer reads it in, and makes a line of its own while cut off.
       let writes = false
-      const taker = () => WorkspaceHistory.open({ ...carried('b'), writes: () => writes })!
+      const taker = () => present(WorkspaceHistory.open({ ...carried('b'), writes: () => writes }))
       const cut = taker()
       writes = true
       cut.record(files(V2), 'aleph')
@@ -660,7 +660,7 @@ describe('the folder’s copy of the history', () => {
       cut.close()
       // The writer goes on, and the other reads its copy in, keeping the writer's line beside its own.
       clock += 60_000
-      const goesOn = WorkspaceHistory.open(carried('a'))!
+      const goesOn = present(WorkspaceHistory.open(carried('a')))
       goesOn.record(files(V3), 'aleph')
       await goesOn.settled()
       goesOn.close()
@@ -677,7 +677,7 @@ describe('the folder’s copy of the history', () => {
       const own = refsOf('b').find(r => r.endsWith(` refs/kept/${r.slice(0, 40)}`) && !r.startsWith(last))
       expect(own).toBeDefined()
       // A quit with a follow still waiting runs it in its turn, after the commit asked before it.
-      const before = own!.slice(0, 40)
+      const before = present(own).slice(0, 40)
       clock += 60_000
       b.record(files(V3.replace('*** Ana Silva\n', '*** Ana Costa\n')), 'aleph')
       b.follow(before)
@@ -692,7 +692,7 @@ describe('the folder’s copy of the history', () => {
   const NOVEMBER = Date.UTC(2026, 10, 3, 9, 0, 0)
 
   it('writes a new month’s version into that month’s bundle alone, and a repo rebuilt from them holds every ref', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     h.bundle()
     await h.settled()
@@ -709,7 +709,7 @@ describe('the folder’s copy of the history', () => {
     expect(copied(folder, '2026-11')).toEqual([`${mainOf('a')} refs/heads/main`])
     expect(needs(bundleOf(folder, '2026-11'))).toEqual([first])
     // A new Mac reads them in order.
-    const again = WorkspaceHistory.open(carried('b'))!
+    const again = present(WorkspaceHistory.open(carried('b')))
     expect(again.fromBundle).toBe(true)
     expect(refsOf('b')).toEqual(refsOf('a'))
     const versions = await again.versionsOf('ana')
@@ -723,12 +723,12 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('makes no bundle for a month with no version yet', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     await h.settled()
     h.close()
     clock = NOVEMBER
-    const again = WorkspaceHistory.open(carried('a'))!
+    const again = present(WorkspaceHistory.open(carried('a')))
     // HEAD's text: no version.
     again.record(files(V1), 'aleph')
     again.bundle()
@@ -738,7 +738,7 @@ describe('the folder’s copy of the history', () => {
   })
 
   it('writes a bundle the later ones still read after when the clock reads a month back', async () => {
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     h.record(files(V1), 'aleph')
     await h.settled()
     clock = NOVEMBER
@@ -753,7 +753,7 @@ describe('the folder’s copy of the history', () => {
     // October's holds every version now; November's still needs October's first.
     expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
     expect(needs(bundleOf())).toEqual([])
-    WorkspaceHistory.open(carried('c'))!.close()
+    present(WorkspaceHistory.open(carried('c'))).close()
     expect(refsOf('c')).toEqual(refsOf('a'))
   })
 
@@ -762,7 +762,7 @@ describe('the folder’s copy of the history', () => {
     // Another Mac's October, cut short on its way into the folder.
     const elsewhere = join(root, 'Elsewhere')
     mkdirSync(elsewhere)
-    const other = WorkspaceHistory.open(carried('b', elsewhere))!
+    const other = present(WorkspaceHistory.open(carried('b', elsewhere)))
     other.record(files(V1), 'aleph')
     await other.settled()
     other.close()
@@ -770,14 +770,14 @@ describe('the folder’s copy of the history', () => {
     mkdirSync(historyBundleDir(folder), { recursive: true })
     writeFileSync(bundleOf(), whole.subarray(0, whole.length - 30))
     clock = NOVEMBER
-    const h = WorkspaceHistory.open(carried('a'))!
+    const h = present(WorkspaceHistory.open(carried('a')))
     expect(errors).toHaveBeenCalledWith(expect.stringContaining('2026-10.bundle in the folder’s copy'), expect.anything())
     h.record(files(V2), 'aleph')
     await h.settled()
     h.close()
     // November's needs nothing, so a new Mac has every version from it.
     expect(needs(bundleOf(folder, '2026-11'))).toEqual([])
-    WorkspaceHistory.open(carried('c'))!.close()
+    present(WorkspaceHistory.open(carried('c'))).close()
     expect(refsOf('c')).toEqual(refsOf('a'))
     errors.mockRestore()
   })

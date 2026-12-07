@@ -172,7 +172,7 @@ describe('the one full-text index', () => {
   it('follows every write, by its triggers and its bulk path', () =>
     withCtx((ctx) => {
       const rand = mulberry(20261027)
-      const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)]!
+      const pick = <T>(xs: readonly T[]) => present(xs[Math.floor(rand() * xs.length)])
       const made: string[] = []
       for (let step = 0; step < 60; step++) {
         const roll = rand()
@@ -190,7 +190,7 @@ describe('the one full-text index', () => {
             // A row that takes no other names (an empty one) keeps none.
           }
         } else if (roll < 0.9) {
-          trashBlock(ctx, made.splice(Math.floor(rand() * made.length), 1)[0]!)
+          trashBlock(ctx, present(made.splice(Math.floor(rand() * made.length), 1)[0]))
         } else {
           // A copy of some rows in bulk, as a Template's are (P3).
           ctx.db.transaction(() =>

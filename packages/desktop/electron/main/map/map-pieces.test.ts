@@ -9,7 +9,7 @@ import { fromGeojsonVt } from '@maplibre/vt-pbf'
 import { PbfReader } from 'pbf'
 import { TileCutter } from './tile-cut.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { MapDetail } from '@aleph/shared'
+import { present, type MapDetail } from '@aleph/shared'
 import { prepareArchive } from './map-archive.js'
 import { MapPieces, STALE_MS, pieceOf, type FetchWeb, type WebAnswer } from './map-pieces.js'
 
@@ -208,7 +208,7 @@ describe('a piece cut from the built-in world, the web out of reach (part 5)', (
     const parent = tileOf(41.15, -8.61, 5)
     const sea = { type: 'Feature', properties: { class: 'ocean' }, geometry: { type: 'Polygon', coordinates: [[[-11, 40], [-8.65, 40], [-8.65, 43], [-11, 43], [-11, 40]]] } }
     const road = { type: 'Feature', properties: { class: 'motorway' }, geometry: { type: 'LineString', coordinates: [[-8.7, 41.0], [-8.5, 41.3]] } }
-    const layer = (feature: object) => new GeoJSONVT({ type: 'FeatureCollection', features: [feature] } as GeoJSON.FeatureCollection, { maxZoom: 5, indexMaxZoom: 5 }).getTile(parent.z, parent.x, parent.y)!
+    const layer = (feature: object) => present(new GeoJSONVT({ type: 'FeatureCollection', features: [feature] } as GeoJSON.FeatureCollection, { maxZoom: 5, indexMaxZoom: 5 }).getTile(parent.z, parent.x, parent.y))
     const world = new Database(worldPath)
     world.prepare('DELETE FROM tiles WHERE z = ? AND x = ? AND y = ?').run(parent.z, parent.x, parent.y)
     world.prepare('INSERT INTO tiles VALUES (?, ?, ?, ?, 0, 0)').run(parent.z, parent.x, parent.y, gzipSync(fromGeojsonVt({ water: layer(sea), transportation: layer(road) }, { version: 2, extent: 4096 })))
@@ -228,13 +228,13 @@ describe('a piece cut from the built-in world, the web out of reach (part 5)', (
     })
     open.push(made)
     const porto = tileOf(41.15, -8.61, 8)
-    const piece = (await made.piece({ kind: 'tile', ...porto }))!
+    const piece = present(await made.piece({ kind: 'tile', ...porto }))
     expect(piece.coarse).toBe(true)
     expect(said).toEqual([true])
     const tile = new VectorTile(new PbfReader(piece.data))
     expect(Object.keys(tile.layers).sort()).toEqual(['transportation', 'water'])
     for (const name of ['water', 'transportation']) {
-      const feature = tile.layers[name]!.feature(0)
+      const feature = present(tile.layers[name]).feature(0)
       expect(feature.properties['class']).toBe(name === 'water' ? 'ocean' : 'motorway')
       for (const ring of feature.loadGeometry()) for (const p of ring) {
         expect(p.x).toBeGreaterThanOrEqual(-64)
@@ -245,7 +245,7 @@ describe('a piece cut from the built-in world, the web out of reach (part 5)', (
     }
     // Nothing cut is kept: back on the web, the same piece is the web's own.
     up = true
-    expect((await made.piece({ kind: 'tile', ...porto }))!.data.toString()).toBe('a web piece')
+    expect(present(await made.piece({ kind: 'tile', ...porto })).data.toString()).toBe('a web piece')
     expect(said).toEqual([true, false])
   })
 })

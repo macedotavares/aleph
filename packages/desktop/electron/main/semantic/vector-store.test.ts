@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { seeded } from '../../../test-support/writer-workspace.js'
 import { VectorIndex, encodeVector, nearest, openVectorStore, type VectorStore } from './vector-store.js'
+import { present } from '@aleph/shared'
 
 const MODEL = { id: 'test-model', dimensions: 3 }
 const unit = (...xs: number[]) => {
@@ -188,11 +189,11 @@ describe('the vector index', () => {
     put(index, 'z', unit(0, 0, 1))
     index.delete('x')
     expect(index.size).toBe(2)
-    expect(index.candidates(unit(0, 0, 1), 1)[0]!.blockId).toBe('z')
+    expect(present(index.candidates(unit(0, 0, 1), 1)[0]).blockId).toBe('z')
     expect(index.candidates(unit(1, 0, 0), 3).map((h) => h.blockId)).not.toContain('x')
     put(index, 'z', unit(0, 1, 0))
     expect(index.candidates(unit(0, 1, 0), 2).every((h) => h.score > 0.99)).toBe(true)
-    expect(index.get('z')![1]).toBeCloseTo(1, 2)
+    expect(present(index.get('z'))[1]).toBeCloseTo(1, 2)
   })
 
   it('keeps its rows as it grows', () => {
@@ -204,9 +205,9 @@ describe('the vector index', () => {
     const index = new VectorIndex(20, 4)
     vectors.forEach((v, i) => put(index, `b${i}`, v))
     for (const i of [0, 3, 1500, 2999]) {
-      expect(index.candidates(vectors[i]!, 1)[0]!.blockId).toBe(`b${i}`)
-      const back = index.get(`b${i}`)!
-      for (let k = 0; k < 20; k++) expect(back[k]).toBeCloseTo(vectors[i]![k]!, 2)
+      expect(present(index.candidates(present(vectors[i]), 1)[0]).blockId).toBe(`b${i}`)
+      const back = present(index.get(`b${i}`))
+      for (let k = 0; k < 20; k++) expect(back[k]).toBeCloseTo(present(present(vectors[i])[k]), 2)
     }
   })
 })
@@ -229,17 +230,17 @@ describe('a search', () => {
       for (let q = 0; q < 30; q++) {
         const query = vector()
         const exact = vectors
-          .map((v, i) => ({ id: `b${i}`, score: v.reduce((s, x, k) => s + x * query[k]!, 0) }))
+          .map((v, i) => ({ id: `b${i}`, score: v.reduce((s, x, k) => s + x * present(query[k]), 0) }))
           .sort((a, b) => b.score - a.score)
           .slice(0, 10)
         // Each rank holds a block whose float score is that rank's: two
         // blocks within float16's rounding of each other may swap.
-        const scoreOf = (id: string) => vectors[Number(id.slice(1))]!.reduce((s, x, k) => s + x * query[k]!, 0)
+        const scoreOf = (id: string) => present(vectors[Number(id.slice(1))]).reduce((s, x, k) => s + x * present(query[k]), 0)
         const found = nearest(index, store, query, 10)
         expect(found).toHaveLength(10)
         found.forEach((h, i) => {
-          expect(scoreOf(h.blockId)).toBeCloseTo(exact[i]!.score, 4)
-          expect(h.score).toBeCloseTo(exact[i]!.score, 3)
+          expect(scoreOf(h.blockId)).toBeCloseTo(present(exact[i]).score, 4)
+          expect(h.score).toBeCloseTo(present(exact[i]).score, 3)
         })
       }
     } finally {

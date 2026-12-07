@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { formatOrgTimestamp } from '@aleph/org'
-import { DEFAULT_WORKSPACE_SETTINGS, hostTimeZone } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, hostTimeZone, present } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordIndexZone } from './org-file-state.js'
 import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
@@ -249,8 +249,8 @@ describe('opening a workspace', () => {
       `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
       `** Home\n${drawer(HOME)}` +
       `*** New\n${drawer(NODE)}` +
-      `*** Row one\n${drawer(ROWS[0]!, `:fase: [[id:${NODE}][Old]]\n`)}` +
-      `*** Row two\n${drawer(ROWS[1]!, `:fase: [[id:${NODE}][Old]]\n`)}` +
+      `*** Row one\n${drawer(present(ROWS[0]), `:fase: [[id:${NODE}][Old]]\n`)}` +
+      `*** Row two\n${drawer(present(ROWS[1]), `:fase: [[id:${NODE}][Old]]\n`)}` +
       `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
       `*** fase\n${drawer('c4000000-0000-4000-a000-000000000004', ':TYPE: free\n')}`
     const root = mkdtempSync(join(tmpdir(), 'aleph-open-workspace-'))
@@ -382,8 +382,8 @@ describe('opening a workspace', () => {
       const copies = new LastWritten(lastWrittenDir(dir))
       const wrote = [...readOrgFileRecords(db).keys()].filter(p => readFileSync(join(dirname(org), p), 'utf8').includes('Typed a second before the crash'))
       expect(wrote).toHaveLength(1)
-      expect(copies.rendered(wrote[0]!)).toBeNull()
-      expect(copies.read(wrote[0]!)).toContain('Typed a second before the crash')
+      expect(copies.rendered(present(wrote[0]))).toBeNull()
+      expect(copies.read(present(wrote[0]))).toContain('Typed a second before the crash')
       db.close()
     })
   })
@@ -400,8 +400,8 @@ describe('opening a workspace', () => {
       expect(contentOf(db, NOTE)).toBe('Edited in Emacs')
       // Aleph's version, then the file as found: no question, nothing aside.
       expect(recorded.map(([writer]) => writer)).toEqual(['aleph', 'outside'])
-      expect(recorded[0]![1]).toContain('Typed a second before the crash')
-      expect(recorded[1]![1]).toContain('Edited in Emacs')
+      expect(present(recorded[0])[1]).toContain('Typed a second before the crash')
+      expect(present(recorded[1])[1]).toContain('Edited in Emacs')
       expect(readdirSync(dir).filter(f => f.endsWith('.org'))).toEqual([])
       db.close()
     })
@@ -813,7 +813,7 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       expect(drawnAt(db, DRAWN)).toEqual([70, 80])
       expect(positionsOf(db)).toEqual([{ node_id: NOTE, x: 10, y: 20 }])
       // The join is the file now, newest first.
-      const text = trashText(org)!
+      const text = present(trashText(org))
       expect(text.indexOf(ROW_B)).toBeLessThan(text.indexOf(OTHER))
       expect(text).not.toContain(ROW_A)
       db.close()

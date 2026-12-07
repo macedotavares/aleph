@@ -13,6 +13,7 @@ import { createGit } from './history/git.js'
 import { blobId } from './org-file-state.js'
 import { GIT } from '../../test-support/session-waits.js'
 import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
+import { present } from '@aleph/shared'
 
 // A file whose reads fail for any user (`unreadable-files.ts`), for the unread case (#1345).
 vi.mock('node:fs', async (original) =>
@@ -79,9 +80,9 @@ describe('the files changed outside Aleph, read for a reload', () => {
     expect(found.record.blob).toBe(blobId(is))
     expect(found.ended).toBe(true)
     expect(found.part).toEqual(readInPart(was, is))
-    expect(found.part!.kept).toEqual({ before: 2, after: 2 })
+    expect(present(found.part).kept).toEqual({ before: 2, after: 2 })
     expect(found.text).toBeNull()
-    expect(readFileSync(found.copy!, 'utf8')).toBe(is)
+    expect(readFileSync(present(found.copy), 'utf8')).toBe(is)
     expect(found.stored).toBe(false)
   })
 
@@ -124,7 +125,7 @@ describe('the files changed outside Aleph, read for a reload', () => {
     if (found?.state !== 'found') throw new Error('not found')
     const text = bytes.toString('utf8')
     expect(found.record.blob).toBe(blobId(text))
-    expect(readFileSync(found.copy!, 'utf8')).toBe(text)
+    expect(readFileSync(present(found.copy), 'utf8')).toBe(text)
     // Read again against that blob, it is no change.
     const again = runFoundJob({ ...job, label: 'f2', files: [{ path: 'library/2026-10.org', blob: blobId(text), inPart: true }] })
     expect(again.map(f => f.state)).toEqual(['same'])

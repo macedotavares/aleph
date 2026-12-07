@@ -6,7 +6,7 @@
 // ran (`upTo`, `./index.ts`), from `changeSeq`.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChangeSet } from '@aleph/shared'
+import { present, type ChangeSet } from '@aleph/shared'
 import type { ChangeSetBody } from '../change-sets.js'
 
 const sent: ChangeSet[] = []
@@ -58,7 +58,7 @@ describe('the change sets every window hears', () => {
     })
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ from: [7], blocks: ['a', 'b'] })
-    const seq = sent[0]!.seq
+    const seq = present(sent[0]).seq
     asWindow(8, () => {
       write('c')
       sendChangeSet()
@@ -104,7 +104,7 @@ describe('the change sets every window hears', () => {
       sendChangeSet()
     })
     expect(changeSeq()).toBe(before + 1)
-    expect(sent.at(-1)!.seq).toBe(changeSeq())
+    expect(present(sent.at(-1)).seq).toBe(changeSeq())
   })
 
   it('sends everything after a load, and nothing once the source has gone', async () => {

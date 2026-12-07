@@ -23,7 +23,7 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFile
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
-import type { WorkspaceReload } from '@aleph/shared'
+import { present, type WorkspaceReload } from '@aleph/shared'
 import { runCheckJob } from './check-job.js'
 import { runFoundJob, type FoundFile, type FoundJob } from './found-job.js'
 import { createGit } from './history/git.js'
@@ -206,7 +206,7 @@ async function started(host: WorkspaceJobs, git: string | null = null, name = 'a
   return s
 }
 
-const ctxOf = (s: WorkspaceSession) => s.getCtx()!
+const ctxOf = (s: WorkspaceSession) => present(s.getCtx())
 const contentOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const contentsOf = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]
 const home = () => readFileSync(org, 'utf8')
@@ -231,7 +231,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
   it('an outside edit reloads through the job, from its part, and the windows hear it', async () => {
     const jobs = hostHere()
     const s = await started(jobs.host)
-    const recorded = readOrgFileRecords(ctxOf(s).db).get('home.org')!.blob
+    const recorded = present(readOrgFileRecords(ctxOf(s).db).get('home.org')).blob
     const log = vi.spyOn(console, 'log')
     const error = vi.spyOn(console, 'error')
     editHome('A note worth keeping', 'Edited in Emacs')
@@ -254,9 +254,9 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     expect(home()).toBe(found)
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
-    expect(readOrgFileRecords(ctxOf(s).db).get('home.org')!.blob).toBe(blobId(found))
+    expect(present(readOrgFileRecords(ctxOf(s).db).get('home.org')).blob).toBe(blobId(found))
     // Aleph's copy is the file as found, placed from the copy the job staged.
-    expect(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), 'home.org'), 'utf8')).toBe(found)
+    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(found)
     expect(stagedLeft()).toEqual([])
     // A row typed after it saves into the reloaded file.
     updateBlock(ctxOf(s), OTHER, 'Typed after the reload', null)
@@ -270,13 +270,13 @@ describe('files changed outside Aleph, read in the jobs process', () => {
   it('a file only touched is recorded again, and one removed is taken as gone, with no text read', async () => {
     const jobs = hostHere()
     const s = await started(jobs.host)
-    const before = readOrgFileRecords(ctxOf(s).db).get('home.org')!
+    const before = present(readOrgFileRecords(ctxOf(s).db).get('home.org'))
     // Written again with the text it holds: its time moves, its blob stays.
     writeFileSync(org, home())
     await until(() => jobs.answers.length === 1)
-    await until(() => readOrgFileRecords(ctxOf(s).db).get('home.org')!.mtimeMs !== before.mtimeMs)
+    await until(() => present(readOrgFileRecords(ctxOf(s).db).get('home.org')).mtimeMs !== before.mtimeMs)
     expect(jobs.answers[0]).toMatchObject([{ path: 'home.org', state: 'same' }])
-    expect(readOrgFileRecords(ctxOf(s).db).get('home.org')!.blob).toBe(before.blob)
+    expect(present(readOrgFileRecords(ctxOf(s).db).get('home.org')).blob).toBe(before.blob)
     expect(heard).toHaveLength(0)
     // The Library's month removed: its page goes from the index.
     rmSync(month)
@@ -324,7 +324,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     await until(() => heard.length > 0 && readFileSync(month, 'utf8').includes('* A page, typed in Aleph\n'), 3000)
     // The save handed Home's file to the job, and the reload landed from its answer.
     expect(jobs.founds()).toHaveLength(1)
-    expect(jobs.founds()[0]!.files.map(file => file.path)).toEqual(['home.org'])
+    expect(present(jobs.founds()[0]).files.map(file => file.path)).toEqual(['home.org'])
     expect(reloads(log)).toHaveLength(1)
     expect(reloads(log)[0]).toMatch(AWAY)
     expect(reloads(log)[0]).not.toContain('merged with an unsaved edit')
@@ -372,7 +372,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
     jobs.release()
     await until(() => heard.length > 0)
-    expect(heard[0]!.conflicts).toBe(1)
+    expect(present(heard[0]).conflicts).toBe(1)
     // Aleph's text stays on the heading both changed, the file's beside it as a copy; the other heading is the file's.
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph')
     expect(contentOf(s, OTHER)).toBe('Another note, from Emacs')
@@ -402,7 +402,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     jobs.release()
     await until(() => heard.length === 2)
     expect(jobs.founds()).toHaveLength(2)
-    expect(jobs.founds()[1]!.files.map(file => file.path)).toEqual(['home.org'])
+    expect(present(jobs.founds()[1]).files.map(file => file.path)).toEqual(['home.org'])
     expect(heard[0]).toMatchObject({ changed: [PAGE] })
     expect(heard[1]).toMatchObject({ changed: [NOTE] })
     expect(contentOf(s, PAGE)).toBe('A page, edited in Emacs')
@@ -430,7 +430,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     // The first read's copy went with its answer.
     expect(stagedLeft()).toEqual([])
-    expect(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), 'home.org'), 'utf8')).toBe(home())
+    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(home())
     expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
   })
 
@@ -483,27 +483,27 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     const versions = () => git().runSync(['log', '--format=%H|%s', 'main']).split('\n').filter(c => c !== '').map(line => line.split('|') as [string, string])
     const jobs = hostHere()
     const s = await started(jobs.host, GIT)
-    await ctxOf(s).history!.settled()
+    await present(ctxOf(s).history).settled()
     const before = versions().length
     // A heading typed in Emacs, with no drawer: Aleph gives it its id and writes it back.
     appendFileSync(org, '* Appended by Claude\n')
     const found = home()
     await until(() => heard.length > 0)
     await until(() => /^\* Appended by Claude\n:PROPERTIES:\n:ID: /mu.test(home()))
-    expect(jobs.founds()[0]!.history).toEqual({ gitPath: GIT, repo: repo() })
+    expect(present(jobs.founds()[0]).history).toEqual({ gitPath: GIT, repo: repo() })
     expect(jobs.answers[0]).toMatchObject([{ path: 'home.org', state: 'found', stored: true, record: { blob: blobId(found) } }])
     await until(() => versions().length >= before + 2)
-    await ctxOf(s).history!.settled()
+    await present(ctxOf(s).history).settled()
     const after = versions()
     expect(after).toHaveLength(before + 2)
     const [back, outside] = after
-    expect(outside![1]).toBe('1 node changed outside Aleph')
-    expect(git().runSync(['cat-file', 'blob', `${outside![0]}:home.org`])).toBe(found)
-    expect(git().runSync(['cat-file', 'blob', `${back![0]}:home.org`])).toBe(home())
+    expect(present(outside)[1]).toBe('1 node changed outside Aleph')
+    expect(git().runSync(['cat-file', 'blob', `${present(outside)[0]}:home.org`])).toBe(found)
+    expect(git().runSync(['cat-file', 'blob', `${present(back)[0]}:home.org`])).toBe(home())
     // Every blob each version's tree names is in the repository.
     for (const [commit] of after) {
       for (const line of git().runSync(['ls-tree', '-r', commit]).split('\n').filter(l => l !== '')) {
-        expect(() => git().runSync(['cat-file', '-e', line.split(/\s+/u)[2]!]), line).not.toThrow()
+        expect(() => git().runSync(['cat-file', '-e', present(line.split(/\s+/u)[2])]), line).not.toThrow()
       }
     }
     expect(stagedLeft()).toEqual([])
@@ -512,14 +512,14 @@ describe('files changed outside Aleph, read in the jobs process', () => {
   it('History opening while it reads stops the job, and the file is read here', { timeout: 30_000 }, async () => {
     const jobs = hostHere()
     const s = await started(jobs.host, GIT)
-    await ctxOf(s).history!.settled()
+    await present(ctxOf(s).history).settled()
     const log = vi.spyOn(console, 'log')
     jobs.hold()
     editHome('Another note', 'Another note, from Emacs')
     await until(() => jobs.answers.length === 1)
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
     // History lists what you just wrote: the save still waiting goes now, through the merge.
-    await ctxOf(s).settleVersion!()
+    await present(ctxOf(s).settleVersion)()
     expect(heard).toHaveLength(1)
     expect(home()).toContain('* Typed in Aleph\n')
     expect(home()).toContain('Another note, from Emacs')
@@ -538,7 +538,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
       createGit(GIT, join(root, 'app', 'workspaces', workspaceKey(folder), HISTORY_REPO)).runSync(['log', '--format=%s', 'main']).split('\n').filter(c => c !== '')
     const jobs = hostHere()
     const s = await started(jobs.host, GIT)
-    await ctxOf(s).history!.settled()
+    await present(ctxOf(s).history).settled()
     const before = versions().length
     jobs.hold()
     editMonth('A page of October', 'A page, edited in Emacs')
@@ -547,7 +547,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
     await sleep(1400)
     expect(home()).not.toContain('Typed in Aleph')
-    await ctxOf(s).settleVersion!()
+    await present(ctxOf(s).settleVersion)()
     expect(home()).toContain('* Typed in Aleph\n')
     expect(contentOf(s, PAGE)).toBe('A page, edited in Emacs')
     expect(heard).toHaveLength(1)

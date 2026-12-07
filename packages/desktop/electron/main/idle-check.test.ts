@@ -16,6 +16,7 @@ import { runCheckJob } from './check-job.js'
 import { renderFiles } from './org-sync/file-scope.js'
 import { runOpenJob } from './open-job.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
+import { present } from '@aleph/shared'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -62,17 +63,17 @@ function start(): WorkspaceSession {
 
 /** The record of `path` made to name another text, as a save that went astray would leave it. */
 function astray(s: WorkspaceSession, path: string): void {
-  s.getCtx()!.db.prepare('UPDATE org_files SET blob = ? WHERE path = ?').run('0'.repeat(40), path)
+  present(s.getCtx()).db.prepare('UPDATE org_files SET blob = ? WHERE path = ?').run('0'.repeat(40), path)
 }
 
-const recorded = (s: WorkspaceSession, path: string) => readOrgFileRecords(s.getCtx()!.db).get(path)?.blob
+const recorded = (s: WorkspaceSession, path: string) => readOrgFileRecords(present(s.getCtx()).db).get(path)?.blob
 const onDisk = (path: string) => blobId(readFileSync(join(folder(), path), 'utf8'))
 
 describe('the idle check by file', () => {
   it('renders the files the saves wrote, and no other; one apart takes the full render, which puts every file right', async () => {
     const s = start()
     await vi.advanceTimersByTimeAsync(70_000)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
 
     // The save writes home.org, and leaves the month's file alone: the check doesn't read it.
     updateBlock(ctx, NOTE, 'Typed in Aleph', null)
@@ -95,7 +96,7 @@ describe('the idle check by file', () => {
   it('takes a write that forgot to ask for its save at quit', async () => {
     const s = start()
     await vi.advanceTimersByTimeAsync(70_000)
-    s.getCtx()!.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Changed with no save asked', DAY_ROW)
+    present(s.getCtx()).db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Changed with no save asked', DAY_ROW)
     s.close()
     session = null
     expect(readFileSync(join(folder(), 'calendar', '2026-10.org'), 'utf8')).toContain('Changed with no save asked')
@@ -176,7 +177,7 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
     const s = startOn(host)
     await landed()
     await vi.advanceTimersByTimeAsync(70_000)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     updateBlock(ctx, NOTE, 'Typed in Aleph', null)
     await vi.advanceTimersByTimeAsync(2_000)
     const written = readFileSync(join(folder(), 'home.org'), 'utf8')
@@ -194,7 +195,7 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
     const s = startOn(host)
     await landed()
     await vi.advanceTimersByTimeAsync(70_000)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     updateBlock(ctx, NOTE, 'Typed again', null)
     await vi.advanceTimersByTimeAsync(2_000)
     astray(s, 'home.org')
@@ -214,7 +215,7 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
     const s = startOn(jobs.host)
     await landed()
     await vi.advanceTimersByTimeAsync(70_000)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     updateBlock(ctx, NOTE, 'Typed again', null)
     await vi.advanceTimersByTimeAsync(2_000)
     astray(s, 'home.org')
@@ -255,7 +256,7 @@ describe('the check job reads the index at one moment (E102)', () => {
   it('a write landing between its render and its records leaves it clean', async () => {
     const s = start()
     await vi.advanceTimersByTimeAsync(70_000)
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     updateBlock(ctx, NOTE, 'Typed in Aleph', null)
     await vi.advanceTimersByTimeAsync(2_000)
     expect(recorded(s, 'home.org')).toBe(onDisk('home.org'))
@@ -264,7 +265,7 @@ describe('the check job reads the index at one moment (E102)', () => {
     // A reload lands while the render runs: the index and the file's record move together.
     const landing = () => {
       updateBlock(ctx, NOTE, 'Edited in another app', null)
-      const text = renderFiles(ctx.db, ['home.org'])!.get('home.org')!
+      const text = present(present(renderFiles(ctx.db, ['home.org'])).get('home.org'))
       ctx.db.prepare('UPDATE org_files SET blob = ? WHERE path = ?').run(blobId(text), 'home.org')
     }
     expect(runCheckJob(job, landing)).toEqual({ clean: true })

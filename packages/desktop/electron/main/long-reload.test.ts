@@ -32,7 +32,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
-import type { WorkspaceReload } from '@aleph/shared'
+import { present, type WorkspaceReload } from '@aleph/shared'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
@@ -128,7 +128,7 @@ function start(): WorkspaceSession {
   return s
 }
 
-const ctx = (s: WorkspaceSession) => s.getCtx()!
+const ctx = (s: WorkspaceSession) => present(s.getCtx())
 const log = (name: string) => existsSync(join(workspaceIndexDir(app(), folder()), name))
 /** No reload differed from a load of the files, and no save from a full render. */
 const divergence = () => log('reload-divergence.log') || log('org-write-divergence.log')
@@ -142,7 +142,7 @@ async function settle(s: WorkspaceSession): Promise<void> {
 
 /** `n` rows as an editor outside Aleph writes them under Home: with their ids and times, their ids alone, or bare. */
 function rows(n: number, drawers: 'whole' | 'id' | 'none', from = 1): string {
-  const stars = /^(\*+) A note, typed$/mu.exec(home())![1]!
+  const stars = present(present(/^(\*+) A note, typed$/mu.exec(home()))[1])
   let text = ''
   for (let i = from; i < from + n; i++) {
     text += `${stars} outside row ${i}\n`
@@ -173,8 +173,8 @@ async function untilSlicing(s: WorkspaceSession): Promise<void> {
  * written yet.
  */
 async function untilInTurns(s: WorkspaceSession): Promise<void> {
-  for (let ms = 0; ms < 8_000 && !ctx(s).line!.busy; ms++) await vi.advanceTimersByTimeAsync(1)
-  expect(ctx(s).line!.busy).toBe(true)
+  for (let ms = 0; ms < 8_000 && !present(ctx(s).line).busy; ms++) await vi.advanceTimersByTimeAsync(1)
+  expect(present(ctx(s).line).busy).toBe(true)
   expect(ctx(s).db.inTransaction).toBe(false)
   expect(heard).toHaveLength(0)
 }
@@ -201,7 +201,7 @@ describe('a change of many headings made outside Aleph', () => {
     const found = home()
     await untilSlicing(s)
     // Its first slice ran in the watch's own task: the transaction is open, and a call made now waits.
-    expect(ctx(s).line!.busy).toBe(true)
+    expect(present(ctx(s).line).busy).toBe(true)
     expect(heard).toHaveLength(0)
     // A timer of the test's own, every millisecond: it runs between two slices.
     let between = 0
@@ -214,8 +214,8 @@ describe('a change of many headings made outside Aleph', () => {
     // One large write, of kind `outside`, its count the 60 headings, a step a slice.
     const large = spy.mock.calls.map(call => LARGE.exec(String(call[0]))).filter(m => m !== null)
     expect(large).toHaveLength(1)
-    expect(Number(large[0]![1])).toBe(60)
-    expect(Number(large[0]![2])).toBeGreaterThan(120)
+    expect(Number(present(large[0])[1])).toBe(60)
+    expect(Number(present(large[0])[2])).toBeGreaterThan(120)
     expect(logged(spy, RELOADED)).toBe(1)
     // The windows heard it once, at its end, with its count.
     expect(heard).toHaveLength(1)
@@ -277,13 +277,13 @@ describe('a change of many headings made outside Aleph', () => {
     for (let ms = 0; ms < 400 && !db.inTransaction; ms += 50) await vi.advanceTimersByTimeAsync(50)
     // The save's second came due: its reload is in slices, the transaction open across tasks.
     expect(db.inTransaction).toBe(true)
-    expect(ctx(s).line!.busy).toBe(true)
+    expect(present(ctx(s).line).busy).toBe(true)
     expect(heard).toHaveLength(0)
     await untilLanded(s)
     // One large write, of kind `outside`, its count the 60 headings.
     const large = spy.mock.calls.map(call => LARGE.exec(String(call[0]))).filter(m => m !== null)
     expect(large).toHaveLength(1)
-    expect(Number(large[0]![1])).toBe(60)
+    expect(Number(present(large[0])[1])).toBe(60)
     // The unsaved edit reaches the month's file alone: Home's is read with no merge.
     const reloaded = spy.mock.calls.map(call => String(call[0])).filter(line => RELOADED.test(line))
     expect(reloaded).toHaveLength(1)
@@ -342,7 +342,7 @@ describe('a change of many headings made outside Aleph', () => {
     // The call that waited ran on the reload whole.
     await called
     expect(rowsThen).toBe(30)
-    expect(ctx(s).line!.busy).toBe(false)
+    expect(present(ctx(s).line).busy).toBe(false)
     // The second read the Library's month too, and landed: one large write committed.
     expect(logged(spy, LARGE)).toBe(1)
     expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)
@@ -375,7 +375,7 @@ describe('a change of many headings made outside Aleph', () => {
     // between the pieces of each try's reads and comparison (step 7b).
     const held = Date.now()
     for (let ms = 0; ms < 200 && !db.inTransaction; ms++) {
-      expect(ctx(s).line!.busy).toBe(true)
+      expect(present(ctx(s).line).busy).toBe(true)
       await vi.advanceTimersByTimeAsync(1)
     }
     expect(db.inTransaction).toBe(true)
@@ -416,7 +416,7 @@ describe('a change of many headings made outside Aleph', () => {
     await typed
     // It ran on the reload landed, and the line is free again.
     expect(rowsThen).toBe(3)
-    expect(ctx(s).line!.busy).toBe(false)
+    expect(present(ctx(s).line).busy).toBe(false)
     // No large write: the second try's few headings were written in one go, in its task.
     expect(logged(spy, LARGE)).toBe(0)
     expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, /u)).toBe(1)

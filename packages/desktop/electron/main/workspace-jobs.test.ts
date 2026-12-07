@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { JobChild, JobReply, JobRequest, WorkspaceJob } from './workspace-jobs.js'
 import { startWorkspaceJobs } from './workspace-jobs.js'
+import { present } from '@aleph/shared'
 
 vi.mock('electron', () => ({ utilityProcess: { fork: () => { throw new Error('tests fork no process') } } }))
 
@@ -56,27 +57,27 @@ describe('the workspace jobs host', () => {
   it('runs one at a time: the second waits for the first to end', async () => {
     const children = [fakeChild(), fakeChild()]
     let forks = 0
-    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
     const first = jobs.run(JOB)
     const second = jobs.run(JOB)
     expect(forks).toBe(1)
-    children[0]!.answer({ type: 'done', result: { ok: true } })
-    children[0]!.exit(0)
+    present(children[0]).answer({ type: 'done', result: { ok: true } })
+    present(children[0]).exit(0)
     await first.done
     expect(forks).toBe(2)
-    children[1]!.answer({ type: 'done', result: { ok: true } })
+    present(children[1]).answer({ type: 'done', result: { ok: true } })
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 
   it('a process that dies first answers a failure, and the queue moves on', async () => {
     const children = [fakeChild(), fakeChild()]
     let forks = 0
-    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
     const first = jobs.run(JOB)
     const second = jobs.run(JOB)
-    children[0]!.exit(137)
+    present(children[0]).exit(137)
     await expect(first.done).resolves.toEqual({ ok: false, error: "the job's process stopped (137)" })
-    children[1]!.answer({ type: 'done', result: { ok: true } })
+    present(children[1]).answer({ type: 'done', result: { ok: true } })
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 
@@ -85,19 +86,19 @@ describe('the workspace jobs host', () => {
   it("a version's scan runs beside the job that is running, and the queue goes on as it was", async () => {
     const children = [fakeChild(), fakeChild(), fakeChild()]
     let forks = 0
-    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
     const SCAN: WorkspaceJob = { kind: 'scan', gitPath: '/git', repo: '/repo', files: [] }
     const first = jobs.run(JOB)
     const scan = jobs.run(SCAN)
     const second = jobs.run(JOB)
     // The scan forked at once; the second job waits for the first.
     expect(forks).toBe(2)
-    expect(children[1]!.sent).toEqual([{ job: SCAN }])
-    children[1]!.answer({ type: 'done', result: { ok: true, scanned: [] } })
+    expect(present(children[1]).sent).toEqual([{ job: SCAN }])
+    present(children[1]).answer({ type: 'done', result: { ok: true, scanned: [] } })
     await expect(scan.done).resolves.toEqual({ ok: true, scanned: [] })
-    expect(children[1]!.wasKilled()).toBe(true)
+    expect(present(children[1]).wasKilled()).toBe(true)
     expect(forks).toBe(2)
-    children[0]!.answer({ type: 'done', result: { ok: true } })
+    present(children[0]).answer({ type: 'done', result: { ok: true } })
     await first.done
     expect(forks).toBe(3)
     // The host's stop ends a scan still running, with the rest.
@@ -115,7 +116,7 @@ describe('the workspace jobs host', () => {
   it('a save runs beside the job that is running, and its stop kills its process alone', async () => {
     const children = [fakeChild(), fakeChild(), fakeChild(), fakeChild()]
     let forks = 0
-    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
     const SAVE: WorkspaceJob = {
       kind: 'save',
       dir: '/tmp/x',
@@ -132,22 +133,22 @@ describe('the workspace jobs host', () => {
     const second = jobs.run(JOB)
     // The save forked at once; the second job waits for the first.
     expect(forks).toBe(2)
-    expect(children[1]!.sent).toEqual([{ job: SAVE }])
-    children[1]!.answer({ type: 'done', result: { ok: true, saved } })
+    expect(present(children[1]).sent).toEqual([{ job: SAVE }])
+    present(children[1]).answer({ type: 'done', result: { ok: true, saved } })
     await expect(save.done).resolves.toEqual({ ok: true, saved })
-    expect(children[1]!.wasKilled()).toBe(true)
+    expect(present(children[1]).wasKilled()).toBe(true)
     expect(forks).toBe(2)
     // One stopped while it runs (`settle`): its process goes, and the job running stays.
     const stopped = jobs.run(SAVE)
     expect(forks).toBe(3)
     stopped.stop()
     await expect(stopped.done).resolves.toEqual({ ok: false, error: 'stopped' })
-    expect(children[2]!.wasKilled()).toBe(true)
-    expect(children[0]!.wasKilled()).toBe(false)
-    children[0]!.answer({ type: 'done', result: { ok: true } })
+    expect(present(children[2]).wasKilled()).toBe(true)
+    expect(present(children[0]).wasKilled()).toBe(false)
+    present(children[0]).answer({ type: 'done', result: { ok: true } })
     await first.done
     expect(forks).toBe(4)
-    children[3]!.answer({ type: 'done', result: { ok: true } })
+    present(children[3]).answer({ type: 'done', result: { ok: true } })
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 
@@ -156,7 +157,7 @@ describe('the workspace jobs host', () => {
   it('a found job runs beside the job that is running, and its stop kills its process alone', async () => {
     const children = [fakeChild(), fakeChild(), fakeChild(), fakeChild()]
     let forks = 0
-    const jobs = startWorkspaceJobs('unused', () => children[forks++]!.child)
+    const jobs = startWorkspaceJobs('unused', () => present(children[forks++]).child)
     const FOUND: WorkspaceJob = {
       kind: 'found',
       folder: '/tmp/ws',
@@ -172,22 +173,22 @@ describe('the workspace jobs host', () => {
     const second = jobs.run(JOB)
     // The read forked at once; the second job waits for the first.
     expect(forks).toBe(2)
-    expect(children[1]!.sent).toEqual([{ job: FOUND }])
-    children[1]!.answer({ type: 'done', result: { ok: true, found } })
+    expect(present(children[1]).sent).toEqual([{ job: FOUND }])
+    present(children[1]).answer({ type: 'done', result: { ok: true, found } })
     await expect(read.done).resolves.toEqual({ ok: true, found })
-    expect(children[1]!.wasKilled()).toBe(true)
+    expect(present(children[1]).wasKilled()).toBe(true)
     expect(forks).toBe(2)
     // One stopped while it reads (a quit, a save that holds the process): its process goes, and the job running stays.
     const stopped = jobs.run(FOUND)
     expect(forks).toBe(3)
     stopped.stop()
     await expect(stopped.done).resolves.toEqual({ ok: false, error: 'stopped' })
-    expect(children[2]!.wasKilled()).toBe(true)
-    expect(children[0]!.wasKilled()).toBe(false)
-    children[0]!.answer({ type: 'done', result: { ok: true } })
+    expect(present(children[2]).wasKilled()).toBe(true)
+    expect(present(children[0]).wasKilled()).toBe(false)
+    present(children[0]).answer({ type: 'done', result: { ok: true } })
     await first.done
     expect(forks).toBe(4)
-    children[3]!.answer({ type: 'done', result: { ok: true } })
+    present(children[3]).answer({ type: 'done', result: { ok: true } })
     await expect(second.done).resolves.toEqual({ ok: true })
   })
 

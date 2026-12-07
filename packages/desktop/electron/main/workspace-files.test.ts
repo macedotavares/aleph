@@ -17,7 +17,7 @@ import { getBlockView } from './services/views.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { readCopies, readCopy, readRecords, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
 import { readWorkspaceSettings, settingsFileText, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
-import { DEFAULT_WORKSPACE_SETTINGS, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { waitUntil as until } from '../../test-support/session-waits.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
@@ -410,14 +410,14 @@ describe('in a session', () => {
 
   it('writes widths a second after their change', async () => {
     const s = start()
-    setAssetWidth(s.getCtx()!, B, 'assets/b.png', 120)
+    setAssetWidth(present(s.getCtx()), B, 'assets/b.png', 120)
     await until(() => existsSync(join(ws(), '.aleph', WIDTHS.name)))
     expect(copyIn(WIDTHS.name)).toEqual({ [B]: { 'assets/b.png': 120 } })
   })
 
   it('writes widths still waiting at quit', () => {
     const s = start()
-    setAssetWidth(s.getCtx()!, A, 'assets/a.png', 140)
+    setAssetWidth(present(s.getCtx()), A, 'assets/a.png', 140)
     s.close()
     session = null
     expect(copyIn(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 140 } })

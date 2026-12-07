@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { globSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { WorkspaceStatus } from '@aleph/shared'
+import { present, type WorkspaceStatus } from '@aleph/shared'
 import { DocumentFolder } from './document/folder.js'
 import { runRejoinImport } from './document/rejoin.js'
 import { runTakeImport } from './document/take-import.js'
@@ -144,7 +144,7 @@ describe('the first open through the jobs process', () => {
     await ready(s)
     expect(ran.map(j => j.kind)).toEqual(['open'])
     // The continuation opened the kept index the job built, in this process.
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note worth keeping')
     const lastOpen = JSON.parse(readFileSync(join(workspaceIndexDir(join(root, 'app'), folder), 'last-open.json'), 'utf8')) as {
       path: string
@@ -153,8 +153,8 @@ describe('the first open through the jobs process', () => {
     expect(lastOpen.path).toBe('kept')
     expect(lastOpen.job?.path).toBe('rebuilt')
     // The window heard the opening state, the job's phases, then the landing.
-    expect(statuses[0]!.status).toBe('opening')
-    expect(statuses.at(-1)!.status).toBe('ready')
+    expect(present(statuses[0]).status).toBe('opening')
+    expect(present(statuses.at(-1)).status).toBe('ready')
     expect(statuses.some(x => x.progress?.phase === 'load')).toBe(true)
     // The semantic index treats the job's build as a rebuild: every vector checked.
     expect(rebuilt).toEqual([true])
@@ -188,7 +188,7 @@ describe('the first open through the jobs process', () => {
     await ready(s)
     expect(ran.length).toBe(2)
     expect(ran[1]).toMatchObject({ kind: 'open', rebuild: true })
-    expect(s.getCtx()!.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note worth keeping')
+    expect(present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note worth keeping')
   })
 
   it('a switch while the job runs stops it, and the next workspace serves', async () => {
@@ -219,7 +219,7 @@ describe('the first open through the jobs process', () => {
     session = a
     a.open(status())
     await ready(a)
-    const aCtx = a.getCtx()!
+    const aCtx = present(a.getCtx())
     const made = createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME)).block.id
     a.flush()
     const docFolder = new DocumentFolder(folder, 'probe')
@@ -234,9 +234,9 @@ describe('the first open through the jobs process', () => {
     sC.open(status())
     expect(sC.getStatus().status).toBe('opening')
     await ready(sC)
-    const last = c.results.at(-1)!
+    const last = present(c.results.at(-1))
     expect(last).toMatchObject({ ok: true, opened: { path: 'rebuilt', documentDone: true } })
-    const cCtx = sC.getCtx()!
+    const cCtx = present(sC.getCtx())
     expect(cCtx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(made)).toBe('Written on the first computer')
     // Its own edit reaches its log, for the first computer to take.
     createBlock(cCtx, 'Written on the second computer', null, HOME, positionAfterLast(cCtx.db, HOME))
@@ -249,7 +249,7 @@ describe('the first open through the jobs process', () => {
     session = again
     again.open(status())
     await ready(again)
-    const db = again.getCtx()!.db
+    const db = present(again.getCtx()).db
     await vi.waitFor(() => {
       expect(db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Written on the second computer')).toBe(1)
     }, { timeout: 10_000 })
@@ -283,7 +283,7 @@ describe('the first open through the jobs process', () => {
       session = sC
       sC.open(status())
       await ready(sC)
-      const cCtx = sC.getCtx()!
+      const cCtx = present(sC.getCtx())
       createBlock(cCtx, 'Written on the second computer', null, HOME, positionAfterLast(cCtx.db, HOME))
       sC.flush()
       sC.close()
@@ -295,7 +295,7 @@ describe('the first open through the jobs process', () => {
       session = again
       again.open(status())
       await ready(again)
-      const db = again.getCtx()!.db
+      const db = present(again.getCtx()).db
       await vi.waitFor(() => {
         expect(db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Written on the second computer')).toBe(1)
       }, { timeout: 10_000 })
@@ -325,7 +325,7 @@ describe('the first open through the jobs process', () => {
     session = sC
     sC.open(status())
     await ready(sC)
-    const cCtx = sC.getCtx()!
+    const cCtx = present(sC.getCtx())
     cCtx.db.transaction(() => {
       for (let i = 0; i < 100; i++) createBlock(cCtx, `Row ${i} written on the second computer`, null, HOME, positionAfterLast(cCtx.db, HOME))
     })()
@@ -337,7 +337,7 @@ describe('the first open through the jobs process', () => {
     session = again
     again.open(status())
     await ready(again)
-    const db = again.getCtx()!.db
+    const db = present(again.getCtx()).db
     await vi.waitFor(() => {
       expect(db.prepare("SELECT count(*) FROM blocks WHERE content LIKE 'Row % written on the second computer'").pluck().get()).toBe(100)
     }, { timeout: 20_000 })
@@ -375,8 +375,8 @@ describe('the first open through the jobs process', () => {
     againC.open(status())
     expect(againC.getStatus().status).toBe('opening')
     await ready(againC)
-    expect(second.results.at(-1)!).toMatchObject({ ok: true, opened: { path: 'kept', documentDone: true } })
-    expect(againC.getCtx()!.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note worth keeping')
+    expect(present(second.results.at(-1))).toMatchObject({ ok: true, opened: { path: 'kept', documentDone: true } })
+    expect(present(againC.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(NOTE)).toBe('A note worth keeping')
   })
 
   it('a failed job leaves the workspace unreadable and the files as they were', async () => {
@@ -424,7 +424,7 @@ describe('the first open through the jobs process', () => {
       const a = sessionOn(hostHere().host, [])
       a.open(status())
       await ready(a)
-      const aCtx = a.getCtx()!
+      const aCtx = present(a.getCtx())
       createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME))
       a.flush()
       const docFolder = new DocumentFolder(folder, 'probe')

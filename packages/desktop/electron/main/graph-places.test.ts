@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { GRAPH_NODE_WORDS, PLACE_GROUPS, placeGroup } from '@aleph/shared'
+import { GRAPH_NODE_WORDS, PLACE_GROUPS, placeGroup, present } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { writeFolderText } from './org-sync/test-support.js'
@@ -129,12 +129,12 @@ describe('each group as the index holds it', () => {
       [PLAIN, 7, 8],
     ])
     settleGraph(db)
-    const all = Object.fromEntries(renderPlaceGroups(db, [...Array(PLACE_GROUPS).keys()]).flatMap(([, text]) => parsePlaces(text)!.map(([i, x, y]) => [i, [x, y]])))
+    const all = Object.fromEntries(renderPlaceGroups(db, [...Array(PLACE_GROUPS).keys()]).flatMap(([, text]) => present(parsePlaces(text)).map(([i, x, y]) => [i, [x, y]])))
     expect(all[id(1)]).toEqual([100, 200])
     expect(all[id(2)]).toEqual([id(2).length, 1])
     expect(all[PLAIN]).toEqual([7, 8])
     for (const [g, text] of renderPlaceGroups(db, [placeGroup(id(1)), placeGroup(PLAIN)])) {
-      for (const [i] of parsePlaces(text)!) expect(placeGroup(i)).toBe(g)
+      for (const [i] of present(parsePlaces(text))) expect(placeGroup(i)).toBe(g)
     }
     expect(Object.keys(all).length).toBe(nodes(db).length + 1)
   })
@@ -186,7 +186,7 @@ describe('a group’s file taken', () => {
     const g = placeGroup(id(3))
     const text = placesText(nodes(db).map(([, i]) => i).filter(i => placeGroup(i) === g).map(i => [i, 4, 4]))
     put(g, text)
-    const found = new Map([[g, readPlaceFiles(root).get(g)!]])
+    const found = new Map([[g, present(readPlaceFiles(root).get(g))]])
     expect(takePlaces(db, found, { named: () => false, leave: true }, readRecords(db), 1)).toEqual([])
     expect(readRecords(db).has(placesFile(g))).toBe(false)
     expect(takePlaces(db, found, { named: (name, sha) => name === placesFile(g) && sha === hashText(text), leave: true }, readRecords(db), 2)).toEqual([g])
@@ -342,14 +342,14 @@ describe('the session’s places', () => {
     const group = nodes(db).map(([, i]) => i).filter(i => placeGroup(i) === g)
     put(g, placesText(group.map(i => [i, 6, 6])))
     expect(c.checkPlaces()).toEqual([g])
-    expect(renderPlaceGroups(db, [g])[0]![1]).toBe(placesText(group.map(i => [i, 6, 6])))
+    expect(present(renderPlaceGroups(db, [g])[0])[1]).toBe(placesText(group.map(i => [i, 6, 6])))
     // A run here while another computer writes: its groups are ahead, and a file the writer names leaves them.
     saveLayout(ctx, () => [1, 1])
     c.flushLayout()
     await settle()
     put(g, placesText(group.map(i => [i, 8, 8])))
     expect(c.checkPlaces()).toEqual([])
-    expect(JSON.parse(renderPlaceGroups(db, [g])[0]![1])[id(8)]).toEqual([1, 1])
+    expect(JSON.parse(present(renderPlaceGroups(db, [g])[0])[1])[id(8)]).toEqual([1, 1])
     c.close()
   })
 
@@ -401,7 +401,7 @@ describe('in a session', () => {
 
   it('writes a drag’s place into its group a second after, and a run’s still waiting at quit', async () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     writeGraphPositions(ctx, [[id(1), 1, 2]])
     await until(() => existsSync(groupFile(id(1))))
     expect(JSON.parse(readFileSync(groupFile(id(1)), 'utf8'))[id(1)]).toEqual([1, 2])
@@ -465,10 +465,10 @@ describe('in a session', () => {
     const placeOf = (db: Database, i: string) =>
       db.prepare('SELECT l.x, l.y FROM graph_nodes n JOIN graph_layout l ON l.slot = n.slot WHERE n.id = ?').raw().get(i)
     let s = start()
-    expect(placeOf(s.getCtx()!.db, id(5))).toEqual([5, -5])
+    expect(placeOf(present(s.getCtx()).db, id(5))).toEqual([5, -5])
     s.close()
     s = start()
-    expect(placeOf(s.getCtx()!.db, id(5))).toEqual([5, -5])
+    expect(placeOf(present(s.getCtx()).db, id(5))).toEqual([5, -5])
   })
 })
 

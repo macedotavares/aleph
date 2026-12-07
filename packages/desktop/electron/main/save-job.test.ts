@@ -21,7 +21,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { DAY_ROW, HOME, PROJECT, SOURCE, STATUS, type Check } from '../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../test-support/scenarios.js'
 import { openDatabase } from './db/index.js'
@@ -165,21 +165,21 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
       const records = new Map((db.prepare('SELECT path, blob FROM org_files').all() as Array<{ path: string; blob: string }>).map(r => [r.path, r.blob]))
       const staged = new Map(saved.staged?.files ?? [])
       const copies = new Map(saved.staged?.copies ?? [])
-      for (const file of saved.files!) {
+      for (const file of present(saved.files)) {
         const text = full.files.get(file.path)
         expect(file.blob, `${label}: ${file.path}`).toBe(text === undefined ? null : blobId(text))
         expect(file.changed, `${label}: whether ${file.path} changed`).toBe((records.get(file.path) ?? null) !== file.blob)
         // Staged when its text moved, the file and Aleph's copy of it.
         if (file.changed && file.blob !== null) {
-          expect(readFileSync(staged.get(file.path)!, 'utf8'), `${label}: ${file.path} as staged`).toBe(text)
-          expect(readFileSync(copies.get(file.path)!, 'utf8'), `${label}: the copy of ${file.path} as staged`).toBe(text)
+          expect(readFileSync(present(staged.get(file.path)), 'utf8'), `${label}: ${file.path} as staged`).toBe(text)
+          expect(readFileSync(present(copies.get(file.path)), 'utf8'), `${label}: the copy of ${file.path} as staged`).toBe(text)
         } else expect(staged.has(file.path), `${label}: ${file.path} staged with nothing to write`).toBe(false)
       }
-      expect(saved.rendered).toBe(saved.files!.length)
+      expect(saved.rendered).toBe(present(saved.files).length)
       // The trash file and what the files leave out, as a full render gives them.
       const fullTrash = renderTrash(db, full.written)
-      expect(saved.trash!.text, `${label}: the trash file`).toBe(fullTrash.text)
-      expect(leftOutWith(db, saved.unwritten!), `${label}: what the files leave out`).toEqual(unwrittenBeside(db, leftOut(db, full.written), fullTrash).sort())
+      expect(present(saved.trash).text, `${label}: the trash file`).toBe(fullTrash.text)
+      expect(leftOutWith(db, present(saved.unwritten)), `${label}: what the files leave out`).toEqual(unwrittenBeside(db, leftOut(db, full.written), fullTrash).sort())
       rmSync(staging, { recursive: true, force: true })
 
       // The save's own path for the same record: the files the job reached,
@@ -187,11 +187,11 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
       // same record of what the files leave out.
       writer.giveBack(ask)
       const own = writer.render()
-      if (own.full === null) expect([...own.files.keys()].sort(), `${label}: the files reached`).toEqual(saved.files!.map(f => f.path).sort())
-      const leftByJob = leftOutWith(db, saved.unwritten!)
+      if (own.full === null) expect([...own.files.keys()].sort(), `${label}: the files reached`).toEqual(present(saved.files).map(f => f.path).sort())
+      const leftByJob = leftOutWith(db, present(saved.unwritten))
       land(own)
       if (!behind) {
-        expect(saved.trash!.text, `${label}: the trash file, against the save's own`).toBe(trash.text)
+        expect(present(saved.trash).text, `${label}: the trash file, against the save's own`).toBe(trash.text)
         expect(leftByJob, `${label}: what the files leave out, against the save's own`).toEqual(unwrittenBlocks(db).sort())
       }
       catchUp(label)
@@ -245,10 +245,10 @@ describe('what the job answers', () => {
       const full = renderFolder(ws.ctx.db)
       expect(full.files.has('calendar/2026-09.org')).toBe(false)
       expect(ws.folder.has('calendar/2026-09.org')).toBe(true)
-      const month = saved.files!.find(f => f.path === 'calendar/2026-09.org')
+      const month = present(saved.files).find(f => f.path === 'calendar/2026-09.org')
       expect(month).toEqual({ path: 'calendar/2026-09.org', blob: null, changed: true })
       // Its year's file, which the month's going may take with it (`yearsOf`): asked about too.
-      const year = saved.files!.find(f => f.path === 'calendar/2026.org')
+      const year = present(saved.files).find(f => f.path === 'calendar/2026.org')
       expect(year).toEqual({ path: 'calendar/2026.org', blob: null, changed: ws.folder.has('calendar/2026.org') })
       // Neither is staged: a file gone lands as a removal.
       expect(new Map(saved.staged?.files ?? []).has('calendar/2026-09.org')).toBe(false)
@@ -263,17 +263,17 @@ describe('what the job answers', () => {
       }
       groups.calls.length = 0
       const saved = ws.away()
-      const months = saved.files!.filter(f => /^calendar\/2027-\d{2}\.org$/u.test(f.path))
+      const months = present(saved.files).filter(f => /^calendar\/2027-\d{2}\.org$/u.test(f.path))
       expect(months).toHaveLength(9)
-      expect(saved.files!.length).toBeGreaterThan(SAVE_GROUP_FILES)
-      expect(saved.files!.length).toBeLessThanOrEqual(2 * SAVE_GROUP_FILES)
+      expect(present(saved.files).length).toBeGreaterThan(SAVE_GROUP_FILES)
+      expect(present(saved.files).length).toBeLessThanOrEqual(2 * SAVE_GROUP_FILES)
       // A call a group: eight files, then the rest.
-      expect(groups.calls.map(paths => paths.length)).toEqual([SAVE_GROUP_FILES, saved.files!.length - SAVE_GROUP_FILES])
+      expect(groups.calls.map(paths => paths.length)).toEqual([SAVE_GROUP_FILES, present(saved.files).length - SAVE_GROUP_FILES])
       // Each group staged under a label of its own, and every text as a full render writes it.
-      const staged = new Map(saved.staged!.files)
+      const staged = new Map(present(saved.staged).files)
       expect(new Set([...staged.values()].map(file => /\/(j\d+g\d+)-\d+\.org$/u.exec(file)?.[1])).size).toBe(2)
       const full = renderFolder(ws.ctx.db)
-      for (const file of saved.files!) {
+      for (const file of present(saved.files)) {
         const text = full.files.get(file.path)
         expect(file.blob, file.path).toBe(text === undefined ? null : blobId(text))
       }
@@ -295,7 +295,7 @@ describe('what the job answers', () => {
     withWorkspace(ws => {
       createBlock(ws.ctx, 'A new row', null, HOME, 'zz')
       const saved = ws.away(false)
-      expect(saved.files!.some(f => f.changed)).toBe(true)
+      expect(present(saved.files).some(f => f.changed)).toBe(true)
       expect(saved.staged).toBeNull()
       const staging = join(ws.dir, 'org-write')
       expect(existsSync(staging) ? readdirSync(staging) : []).toEqual([])

@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { present } from '@aleph/shared'
 
 const require = createRequire(import.meta.url)
 // CommonJS with no types: the tests read its exports loosely.
@@ -68,9 +69,9 @@ describe('export', () => {
   it('takes the section’s rows from the audit, by the plan’s order, with where each shows', () => {
     const records = review.exportRecords(AUDIT, 1, PROPOSALS) as Record[]
     expect(records.map((r) => r['#'])).toEqual(['1', '2', '3'])
-    expect(records[0]!.Where).toBe('Welcome screen · workspace not found')
-    expect(records[2]!.Current).toBe('Type ~@~ to link [[id:{{id:dune}}][Dune]] | <here>')
-    expect(records[2]!.Proposed).toBe(PROPOSALS['3'].proposed)
+    expect(present(records[0]).Where).toBe('Welcome screen · workspace not found')
+    expect(present(records[2]).Current).toBe('Type ~@~ to link [[id:{{id:dune}}][Dune]] | <here>')
+    expect(present(records[2]).Proposed).toBe(PROPOSALS['3'].proposed)
   })
 
   it('refuses proposals that miss a row or name one outside the section', () => {
@@ -156,7 +157,7 @@ describe('the check', () => {
   it('flags a row added, a row removed and a # changed', () => {
     const text = exported()
     const records = review.readReview(text).records as Record[]
-    const extra = review.writeCsv([...records, { ...records[0]!, '#': '99', Current: 'A row of my own' }])
+    const extra = review.writeCsv([...records, { ...present(records[0]), '#': '99', Current: 'A row of my own' }])
     expect(review.check(extra, text, AUDIT).damage).toEqual(['A row was added (line 5, # "99"): "A row of my own"'])
     const fewer = review.writeCsv(records.slice(0, 2))
     expect(review.check(fewer, text, AUDIT).damage).toEqual(['Row #3 is missing.'])

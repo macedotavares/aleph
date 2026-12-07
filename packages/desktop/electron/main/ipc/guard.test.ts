@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 
 import { setAppPage } from '../app-page.js'
 import { handleFromApp, onFromApp } from './guard.js'
+import { present } from '@aleph/shared'
 
 const PAGE = 'file:///Applications/Aleph.app/Contents/Resources/app.asar/out/renderer/index.html'
 const own = { senderFrame: { url: `${PAGE}#capture`, parent: null } }
@@ -38,7 +39,7 @@ describe('handleFromApp', () => {
       ran.push(x)
       return 'answer'
     })
-    const call = registered.invoke.get('aleph:test')!
+    const call = present(registered.invoke.get('aleph:test'))
     expect(call(own, 1)).toBe('answer')
     for (const event of [web, inner, gone]) expect(() => call(event, 2)).toThrow(/aleph:test answers Aleph's own page alone/)
     expect(ran).toEqual([1])
@@ -69,7 +70,7 @@ describe('onFromApp', () => {
       ran.push(x)
       ;(event as { returnValue: unknown }).returnValue = 'answer'
     })
-    const call = registered.message.get('aleph:test-sync')!
+    const call = present(registered.message.get('aleph:test-sync'))
     const ok = { ...own, returnValue: undefined as unknown }
     call(ok, 1)
     expect(ok.returnValue).toBe('answer')

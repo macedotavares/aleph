@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { WorkspaceReload } from '@aleph/shared'
+import { present, type WorkspaceReload } from '@aleph/shared'
 import { readOrgFileState } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -89,7 +89,7 @@ async function started(): Promise<WorkspaceSession> {
   return s
 }
 
-const ctxOf = (s: WorkspaceSession) => s.getCtx()!
+const ctxOf = (s: WorkspaceSession) => present(s.getCtx())
 const contentOf = (s: WorkspaceSession, id: string) =>
   ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const contentsOf = (s: WorkspaceSession) =>
@@ -163,7 +163,7 @@ describe('live reload', () => {
     const text = readFileSync(org, 'utf8')
     expect(text).toContain('* Typed in Aleph\n')
     expect(text).toMatch(/^\* Appended by Claude\n:PROPERTIES:\n:ID: /m)
-    expect(heard[0]!.conflicts).toBe(0)
+    expect(present(heard[0]).conflicts).toBe(0)
     // Nothing more waits: the merge was the save.
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
   })
@@ -173,7 +173,7 @@ describe('live reload', () => {
     updateBlock(ctxOf(s), NOTE, 'Typed in Aleph', null)
     editOutside('A note worth keeping', 'Edited in Emacs')
     await until(() => heard.length > 0)
-    expect(heard[0]!.conflicts).toBe(1)
+    expect(present(heard[0]).conflicts).toBe(1)
     expect(contentOf(s, NOTE)).toBe('Typed in Aleph')
     const contents = contentsOf(s)
     expect(contents).toContain('Edited in Emacs')
@@ -221,7 +221,7 @@ describe('live reload', () => {
   /** The copies marked as the writer's render, as the list beside them names them. */
   const marks = (s: WorkspaceSession): string[] => {
     try {
-      return JSON.parse(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), '.rendered.json'), 'utf8')) as string[]
+      return JSON.parse(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), '.rendered.json'), 'utf8')) as string[]
     } catch {
       return []
     }
@@ -255,7 +255,7 @@ describe('live reload', () => {
     expect(rowsRead(log)).toHaveLength(1)
     expect(rowsRead(log)[0]).toBeLessThan(20)
     // The copy is the file as found, and the writer's render: marked.
-    expect(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), 'home.org'), 'utf8')).toBe(found)
+    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(found)
     expect(marks(s)).toContain('home.org')
     // A row typed in that file saves by heading.
     updateBlock(ctxOf(s), ROW(9), 'Typed after the reload', null)
@@ -294,7 +294,7 @@ describe('live reload', () => {
     await until(() => heard.length > 0)
     await until(() => /^\* Appended by Claude\n:PROPERTIES:\n:ID: /m.test(readFileSync(org, 'utf8')))
     // The copy is what the save wrote, marked as any save's.
-    expect(readFileSync(join(lastWrittenDir(ctxOf(s).indexDir!), 'home.org'), 'utf8')).toBe(readFileSync(org, 'utf8'))
+    expect(readFileSync(join(lastWrittenDir(present(ctxOf(s).indexDir)), 'home.org'), 'utf8')).toBe(readFileSync(org, 'utf8'))
     expect(marks(s)).toContain('home.org')
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
   })

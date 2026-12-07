@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
-import type { WorkspaceReload } from '@aleph/shared'
+import { present, type WorkspaceReload } from '@aleph/shared'
 import { WorkspaceDocument } from './document/document.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -91,7 +91,7 @@ const app = () => join(root, 'app')
 const homePath = () => join(folder(), 'home.org')
 const home = () => readFileSync(homePath(), 'utf8')
 const turn = () => new Promise<void>(resolve => setImmediate(resolve))
-const ctx = (s: WorkspaceSession) => s.getCtx()!
+const ctx = (s: WorkspaceSession) => present(s.getCtx())
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
 
 /** The session, and its document from its call to open, its seed and its base written. */
@@ -117,7 +117,7 @@ async function settle(s: WorkspaceSession, doc: WorkspaceDocument): Promise<void
 
 /** `n` bare rows as an editor outside Aleph writes them under Home: no drawer, so the reload gives each its id. */
 function rows(n: number): string {
-  const stars = /^(\*+) A note, typed$/mu.exec(home())![1]!
+  const stars = present(present(/^(\*+) A note, typed$/mu.exec(home()))[1])
   let text = ''
   for (let i = 1; i <= n; i++) text += `${stars} outside row ${i}\n`
   return text
@@ -165,11 +165,11 @@ describe('behind the records of a reload in slices', () => {
     expect(landed).toBe(true)
     expect(withIds()).toBe(60)
     // The line is held until the write's checkpoint, a task after its commit.
-    for (let ms = 0; ms < 1_000 && ctx(s).line!.busy; ms++) {
+    for (let ms = 0; ms < 1_000 && present(ctx(s).line).busy; ms++) {
       if (ms % 5 === 0) await turn()
       vi.advanceTimersByTime(1)
     }
-    expect(ctx(s).line!.busy).toBe(false)
+    expect(present(ctx(s).line).busy).toBe(false)
     expect(heard).toHaveLength(1)
     expect(log.mock.calls.filter(call => /^\[org\] a large write \(outside, 60\) ran in \d+ slices over/u.test(String(call[0])))).toHaveLength(1)
     // The save's log step found the reload's records read: the ticks read them, and the save waited for them.
@@ -224,7 +224,7 @@ describe('behind the records of a reload in slices', () => {
     expect(backlog).toHaveBeenCalled()
     expect(waits).toHaveBeenCalledTimes(1)
     expect(saved).toHaveBeenCalledTimes(1)
-    expect(saved.mock.invocationCallOrder[0]!).toBeGreaterThan(waits.mock.invocationCallOrder[0]!)
+    expect(present(saved.mock.invocationCallOrder[0])).toBeGreaterThan(present(waits.mock.invocationCallOrder[0]))
     expect(doc.pending()).toBe(false)
   })
 })

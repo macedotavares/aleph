@@ -14,6 +14,7 @@ import { EncodedText, blobId } from './org-file-state.js'
 import { SaveFlight, onThread, type FlightSteps, type Landing } from './save-flight.js'
 import { startSaveBytes, type MadeBytes, type SaveBytes } from './save-bytes.js'
 import { PART_CHUNK, TextParts } from './org-sync/text-parts.js'
+import { present } from '@aleph/shared'
 
 const TEXTS: Array<[string, string]> = [
   ['home.org', '* Home\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000008\n:END:\n'],
@@ -65,8 +66,8 @@ const held = (landing: Landing) =>
   [...landing.changes.keys()].map(path => ({
     path,
     blob: landing.blobs.get(path),
-    file: readFileSync(landing.staged!.files.get(path)!).toString('utf8'),
-    copy: readFileSync(landing.staged!.copies.get(path)!).toString('utf8'),
+    file: readFileSync(present(present(landing.staged).files.get(path))).toString('utf8'),
+    copy: readFileSync(present(present(landing.staged).copies.get(path))).toString('utf8'),
   }))
 const expected = TEXTS.map(([path, text]) => ({ path, blob: blobId(text), file: text, copy: text }))
 const landed = (of: { landings: Landing[] }) => vi.waitFor(() => expect(of.landings.length).toBeGreaterThan(0), { interval: 5, timeout: 10_000 })
@@ -77,7 +78,7 @@ describe('the save thread', () => {
     expect([...made.keys()]).toEqual(TEXTS.map(([path]) => path))
     for (const [path, text] of TEXTS) {
       const here = new EncodedText(text)
-      const there = made.get(path)!
+      const there = present(made.get(path))
       expect(there.size).toBe(here.bytes.length)
       expect(there.framed.subarray(there.framed.length - there.size).equals(here.bytes)).toBe(true)
       expect(there.framed.subarray(0, there.framed.length - there.size).toString('latin1')).toBe(`blob ${there.size}\0`)
@@ -87,8 +88,8 @@ describe('the save thread', () => {
   })
 
   it('a text takes the first bytes it is given, and keeps the ones it made', async () => {
-    const [path, text] = TEXTS[1]!
-    const there = (await start().encode([[path, text]])).get(path)!
+    const [path, text] = present(TEXTS[1])
+    const there = present((await start().encode([[path, text]])).get(path))
     const taken = new EncodedText(text)
     expect(taken.made).toBe(false)
     taken.took(there.framed, there.blob, there.size)
@@ -118,8 +119,8 @@ describe('the save thread', () => {
     through.made.fly()
     await landed(through)
 
-    expect(held(without.landings[0]!)).toEqual(expected)
-    expect(held(through.landings[0]!)).toEqual(expected)
+    expect(held(present(without.landings[0]))).toEqual(expected)
+    expect(held(present(through.landings[0]))).toEqual(expected)
     expect(asked).toEqual([TEXTS.map(([path]) => path)])
     await new Promise(r => setTimeout(r, 50))
     expect(without.landings).toHaveLength(1)
@@ -132,7 +133,7 @@ describe('the save thread', () => {
     const f = flight('c', () => Promise.reject(new Error('no thread')))
     f.made.fly()
     await landed(f)
-    expect(held(f.landings[0]!)).toEqual(expected)
+    expect(held(present(f.landings[0]))).toEqual(expected)
     expect(f.failed()).toBeNull()
     expect(errors.mock.calls.map(call => String(call[0]))).toEqual(['[org] the save thread failed; its bytes are made here:'])
   })
@@ -144,7 +145,7 @@ describe('the save thread', () => {
     const f = flight('d', texts => bytes.encode(texts))
     f.made.fly()
     await landed(f)
-    expect(held(f.landings[0]!)).toEqual(expected)
+    expect(held(present(f.landings[0]))).toEqual(expected)
     expect(f.failed()).toBeNull()
     expect(errors.mock.calls.map(call => String(call[0]))).toEqual(['[org] the save thread failed; its bytes are made here:'])
   })
@@ -164,7 +165,7 @@ describe('the save thread', () => {
     // A settle: every text's bytes made here.
     f.made.finish()
     expect(f.landings).toHaveLength(1)
-    expect(held(f.landings[0]!)).toEqual(expected)
+    expect(held(present(f.landings[0]))).toEqual(expected)
     const own = new Map([...f.texts].map(([path, text]) => [path, text.bytes.buffer]))
     // The thread answers after: nothing lands again, and the texts keep their bytes.
     answer(await bytes.encode(TEXTS))
@@ -210,7 +211,7 @@ describe('the save thread', () => {
     bytes.stop()
     await expect(waiting).rejects.toThrow('the session closed')
     // And the next ask starts it again.
-    expect((await bytes.encode([TEXTS[0]!])).get('home.org')!.blob).toBe(blobId(TEXTS[0]![1]))
+    expect(present((await bytes.encode([present(TEXTS[0])])).get('home.org')).blob).toBe(blobId(present(TEXTS[0])[1]))
   })
 
   // macedotavares/aleph-backlog#1304: a month of 164 M characters reached the

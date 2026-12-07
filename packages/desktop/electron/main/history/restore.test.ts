@@ -14,6 +14,7 @@ import { trashBlock } from '../services/trash.js'
 import type { WorkspaceHistory } from './workspace-history.js'
 import { getBlockView, setBlockView } from '../services/views.js'
 import { applyRestoreReceipt, nodeVersions, restoreVersion, subtreeIds } from './restore.js'
+import { present } from '@aleph/shared'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -99,7 +100,7 @@ describe('Restore', () => {
     expect(text(live, SHARED)).toBe('Notes, edited from Elsewhere')
     const kids = children(live, PAGE)
     expect(kids).not.toContain(SHARED)
-    const copy = kids[kids.length - 1]!
+    const copy = present(kids[kids.length - 1])
     expect(text(live, copy)).toBe('Notes from the call')
     expect(receipt.copied).toBe(1)
     expect(children(live, OTHER)).toEqual([SHARED])
@@ -127,7 +128,7 @@ describe('Restore', () => {
     const kids = children(live, PAGE)
     expect(kids).toHaveLength(3)
     expect(kids).not.toContain(BUDGET)
-    expect(text(live, kids[1]!)).toBe('Budget')
+    expect(text(live, present(kids[1]))).toBe('Budget')
     expect(children(live, OTHER)).toEqual([BUDGET, SHARED])
     expect(outside(live, ids)).toBe(before)
   })

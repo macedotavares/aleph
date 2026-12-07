@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateNKeysBetween, isLongWriteCancelled, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { generateNKeysBetween, isLongWriteCancelled, newBlockId, present, type LongWriteProgress, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { WorkspaceDocument } from './document/document.js'
 import { differences, documentState, indexState } from './document/test-support.js'
@@ -119,8 +119,8 @@ function start(): WorkspaceSession {
   return s
 }
 
-const ctx = (s: WorkspaceSession) => s.getCtx()!
-const marked = (s: WorkspaceSession) => readOrgFileState(ctx(s).db)!.dirty
+const ctx = (s: WorkspaceSession) => present(s.getCtx())
+const marked = (s: WorkspaceSession) => present(readOrgFileState(ctx(s).db)).dirty
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
 
 /** The launch's quiet stretch, then a save of Home's file, which the writer then holds. */
@@ -169,7 +169,7 @@ function making(n: number): OutlineEdit {
 
 /** The edit through the session's line, as the window's call sends a large one. */
 const write = (s: WorkspaceSession, edit: OutlineEdit): Promise<OutlineEditAnswer> =>
-  ctx(s).line!.long(ctx(s).db, outlineEditSteps(ctx(s), edit), fn => fn())
+  present(ctx(s).line).long(ctx(s).db, outlineEditSteps(ctx(s), edit), fn => fn())
 
 /** `steps`, refused at its step `at`. */
 function refusedAt<T>(steps: WriteSteps<T>, at: number): WriteSteps<T> {
@@ -200,8 +200,8 @@ describe('a large write of your own in a session', () => {
     })
     // The first slice ran in the call's own task: the transaction is open, and a call made now waits.
     expect(ctx(s).db.inTransaction).toBe(true)
-    expect(ctx(s).line!.busy).toBe(true)
-    const behind = ctx(s).line!.turn(() => underHome(s))
+    expect(present(ctx(s).line).busy).toBe(true)
+    const behind = present(ctx(s).line).turn(() => underHome(s))
     // 300 steps, 5 ms between two: a second and a half, past the save's own second of quiet.
     for (let ms = 0; ms < 1_400; ms += 100) {
       await vi.advanceTimersByTimeAsync(100)
@@ -254,7 +254,7 @@ describe('a large write of your own in a session', () => {
     await vi.advanceTimersByTimeAsync(600)
     await refused
     expect(ctx(s).db.inTransaction).toBe(false)
-    expect(ctx(s).line!.busy).toBe(false)
+    expect(present(ctx(s).line).busy).toBe(false)
     expect(rows(ctx(s).db)).toEqual(before.rows)
     expect(files()).toEqual(before.files)
     // The save its slices asked for finds nothing to write, and the index's mark goes with it.
@@ -278,11 +278,11 @@ describe('a large write of your own in a session', () => {
     vi.advanceTimersByTime(1_000)
     expect(home()).not.toContain('In flight')
     const answer = write(s, making(120))
-    const behind = ctx(s).line!.turn(() => underHome(s))
+    const behind = present(ctx(s).line).turn(() => underHome(s))
     // Nothing of it has started.
     expect(ctx(s).db.inTransaction).toBe(false)
     expect(underHome(s)).toBe(1)
-    expect(ctx(s).line!.busy).toBe(true)
+    expect(present(ctx(s).line).busy).toBe(true)
     // Real time for the pool: the save lands, with none of the write's rows, and the write starts in its landing.
     await vi.waitFor(() => expect(home()).toContain('In flight'), { interval: 1, timeout: 4_000 })
     expect(pastedIn(home())).toBe(0)
@@ -349,7 +349,7 @@ describe('a large write of your own in a session', () => {
     await vi.advanceTimersByTimeAsync(1_500)
     expect(pastedIn(home())).toBe(150)
     const large = async <T,>(steps: WriteSteps<T>) => {
-      const refused = expect(ctx(s).line!.long(db, steps, fn => fn())).rejects.toThrow('refused')
+      const refused = expect(present(ctx(s).line).long(db, steps, fn => fn())).rejects.toThrow('refused')
       await vi.advanceTimersByTimeAsync(1_000)
       await refused
     }
@@ -424,7 +424,7 @@ describe('a large write of your own in a session', () => {
     // The tag off the 300 rows, in slices. The document is parked for the
     // write's length: the event loop turns in the middle of it, and it reads
     // none of a write that may still roll back.
-    const answer = ctx(s).line!.long(db, removeTagFromBlocksSteps(ctx(s), 'proj', ids), fn => fn())
+    const answer = present(ctx(s).line).long(db, removeTagFromBlocksSteps(ctx(s), 'proj', ids), fn => fn())
     for (let i = 0; i < 100; i++) vi.advanceTimersByTime(5)
     expect(db.inTransaction).toBe(true)
     expect(carriers()).toBeLessThan(250)
@@ -463,9 +463,9 @@ describe('a large write of your own in a session', () => {
 
     // The role named its files with how far its own log goes: the whole of it.
     // (Alone in the folder it keeps its file for later: what the landing named is read from the role's ask.)
-    const own = doc.folder.logs().at(-1)!
+    const own = present(doc.folder.logs().at(-1))
     expect(named.mock.results).toHaveLength(1)
-    expect((named.mock.results[0]!.value as Record<string, [string, number]>)[doc.identity.id]).toEqual([own.day, own.size])
+    expect((present(named.mock.results[0]).value as Record<string, [string, number]>)[doc.identity.id]).toEqual([own.day, own.size])
     // And that log holds a record for each of the 300: a second computer, its
     // index loaded from the files as they stood, every row tagged, joins from
     // the base and the logs, and holds what this one does.
