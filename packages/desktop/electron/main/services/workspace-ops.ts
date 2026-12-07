@@ -14,13 +14,13 @@ import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, typ
 import type { Ctx } from './context.js'
 import {
   addTag,
-  addTagProperty,
   createBlock,
   removeTag,
   setBlockNote,
   setTaskState,
   updateBlock,
 } from './blocks.js'
+import { addTagProperty } from './tag-schema.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'
 import { createPropertyDefinition, getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
 import { deleteRendering } from './delete-rendering.js'

@@ -19,7 +19,6 @@ import { loadBroadcast } from '../org-sync/load-files.js'
 import type { Ctx, WriteSteps } from './context.js'
 import {
   addTag,
-  addTagProperty,
   deleteTag,
   getTagUsage,
   putTagBackOnBlocks,
@@ -29,6 +28,7 @@ import {
   removeTagFromBlocksSteps,
   setTaskState,
 } from './blocks.js'
+import { addTagProperty } from './tag-schema.js'
 import { getBlockProperties, removePropertyValue } from './block-properties.js'
 import { deleteRendering } from './delete-rendering.js'
 import { settleDayRows } from './day-rows.js'

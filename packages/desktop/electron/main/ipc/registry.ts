@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as tagSchema from '../services/tag-schema.js'
 import * as tagBlocks from '../services/tag-blocks.js'
 import * as blockProperties from '../services/block-properties.js'
 import * as typedFieldRows from '../services/typed-field-rows.js'
@@ -170,19 +171,19 @@ const UNCHECKED: Record<string, Handler> = {
   recent_blocks: (c) => blockSearch.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
   read_entries_windows: (c, x) => entriesWindow.readEntriesWindowsKept(c, a(x, 'reads')),
-  search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
-  get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
-  get_tag_field_ids: (c, x) => blocks.getTagFieldIds(c, a(x, 'tag')),
-  get_tag_schema: (c, x) => blocks.getTagSchema(c, a(x, 'tag')),
-  remove_schema_property: (c, x) => blocks.removeSchemaProperty(c, a(x, 'tag'), a(x, 'key')),
-  add_tag_property: (c, x) => blocks.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
-  remove_tag_property: (c, x) => blocks.removeTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
+  search_tags: (c, x) => tagSchema.searchTags(c, a(x, 'query')),
+  get_tags_with_properties: (c, x) => tagSchema.getTagsWithProperties(c, a(x, 'propertyIds')),
+  get_tag_field_ids: (c, x) => tagSchema.getTagFieldIds(c, a(x, 'tag')),
+  get_tag_schema: (c, x) => tagSchema.getTagSchema(c, a(x, 'tag')),
+  remove_schema_property: (c, x) => tagSchema.removeSchemaProperty(c, a(x, 'tag'), a(x, 'key')),
+  add_tag_property: (c, x) => tagSchema.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
+  remove_tag_property: (c, x) => tagSchema.removeTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
   update_tag_property_required: (c, x) =>
-    blocks.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required')),
+    tagSchema.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required')),
   reorder_tag_properties: (c, x) =>
-    blocks.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')),
+    tagSchema.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')),
   get_missing_required_props: (c, x) =>
-    blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
+    tagSchema.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blockProperties.getBlockProperties(c, a(x, 'blockId')),
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => entriesWindow.readInverseRelationsKept(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),

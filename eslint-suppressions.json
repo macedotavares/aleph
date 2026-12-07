@@ -4866,7 +4866,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -4875,7 +4875,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 6
     },
     "complexity": {
       "count": 1
@@ -6347,6 +6347,14 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
+    }
+  },
+  "packages/desktop/electron/main/services/tag-schema.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/tag-tasks.test.ts": {

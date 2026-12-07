@@ -13,11 +13,10 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import {
   addTag,
   deleteTag,
-  getMissingRequiredProps,
-  getTagFieldIds,
   getTagUsage,
   removeTag,
 } from './blocks.js'
+import { getMissingRequiredProps, getTagFieldIds } from './tag-schema.js'
 import { syncTagTemplate } from './tag-blocks.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { readTaggedWindow } from './tagged-window.js'

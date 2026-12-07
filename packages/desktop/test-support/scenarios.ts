@@ -11,16 +11,15 @@ import Database from 'better-sqlite3'
 import { newBlockId, type WorkspaceOp } from '@aleph/shared'
 import {
   addTag,
-  addTagProperty,
   createBlock,
   removeTag,
-  reorderTagProperties,
   setTaskState,
   setBlockNote,
   updateBlock,
   putTagBackOnBlocks,
   removeTagFromBlocks,
 } from '../electron/main/services/blocks.js'
+import { addTagProperty, reorderTagProperties } from '../electron/main/services/tag-schema.js'
 import { findOrCreateTagBlock } from '../electron/main/services/tag-blocks.js'
 import { addPropertyValue, getBlockProperties, hideBlockField, reorderPropertyValues, unhideBlockField } from '../electron/main/services/block-properties.js'
 import { bindTypedFieldRow, unbindTypedFieldRow } from '../electron/main/services/typed-field-rows.js'

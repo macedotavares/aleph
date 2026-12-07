@@ -8,19 +8,17 @@ import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, monthBlockId, yearBlockId, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
 import {
   addTag,
-  addTagProperty,
   createBlock,
   deleteTag,
   getBlock,
   getOrCreateDate,
   removeTag,
-  removeTagProperty,
   renameTag,
   setBlockNote,
   setTaskState,
   updateBlock,
-  updateTagPropertyRequired,
 } from '../electron/main/services/blocks.js'
+import { addTagProperty, removeTagProperty, updateTagPropertyRequired } from '../electron/main/services/tag-schema.js'
 import { addPropertyValue, getBlockProperties, hideBlockField, removePropertyValue, showBlockField } from '../electron/main/services/block-properties.js'
 import { createPropertyDefinition, updatePropertyDefinition } from '../electron/main/services/property-definitions.js'
 import type { Ctx } from '../electron/main/services/context.js'

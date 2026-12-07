@@ -248,6 +248,8 @@ seam:
    cycles to 45, re-records three loops of old edges, and raises two
    ceilings by a line each (`audit/crdt/measure.ts`,
    `services/outline-edit.test.ts`).
+   Seam 13 leaves the known list as it was and raises
+   `services/outline-edit.test.ts` a line.
 7. What is left, since each seam moves its own importers (2026-12-07): a seam
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),

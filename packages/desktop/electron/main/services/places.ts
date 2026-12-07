@@ -11,7 +11,8 @@
 
 import type { Ctx } from './context.js'
 import { inLine } from './write-line.js'
-import { addTagProperty, createBlock, getTagSchema } from './blocks.js'
+import { createBlock } from './blocks.js'
+import { addTagProperty, getTagSchema } from './tag-schema.js'
 import { addPropertyValue } from './block-properties.js'
 import { getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
 import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
