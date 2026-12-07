@@ -5,7 +5,7 @@ import { entryRowKeys, viewEntries } from '../../lib/view-rows.js'
 import { useOwnRowsArrive } from '../../lib/definition-rows.js'
 import { useMemo } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
-import { LIST_FIRST_WINDOW, FIELDS_KIND } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, FIELDS_KIND, present } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -51,7 +51,7 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted
   // among the rows drawn here, less a field's own drawn under its settings.
-  const heldFirstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && childrenHeld.runs[0]![0] === 0 ? childrenHeld.runs[0]![1] : null
+  const heldFirstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && present(childrenHeld.runs[0])[0] === 0 ? present(childrenHeld.runs[0])[1] : null
   const firstRun =
     heldFirstRun === null || listedChildren === children ? heldFirstRun : children.slice(0, heldFirstRun).filter((c) => listedChildren.includes(c)).length
   const valuesKeys = !collapsed && hasSettingsRows ? ownRows.values.map((c) => c.placement.id) : NO_KEYS

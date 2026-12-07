@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus } from '@aleph/shared'
+import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus, present } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { applyLibraryView } from './services/views.js'
@@ -615,8 +615,8 @@ export function createWorkspaceSession(
           : {
               devices: {
                 name: s.document.identity.name,
-                textFrom: (id: string) => s.document!.textFrom(id),
-                list: () => ({ thisComputer: thisComputerWord(), devices: listDevices(s.role, s.document!.folder, s.document!.identity.name, Date.now()) }),
+                textFrom: (id: string) => present(s.document).textFrom(id),
+                list: () => ({ thisComputer: thisComputerWord(), devices: listDevices(s.role, present(s.document).folder, present(s.document).identity.name, Date.now()) }),
               },
             }),
         ...(s.history === null

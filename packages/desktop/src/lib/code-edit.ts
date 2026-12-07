@@ -18,8 +18,9 @@ function lineStart(code: string, offset: number): number {
 /** The lines a selection touches, as their start offsets. A selection ending at a line's start leaves that line out. */
 function touchedLines(code: string, start: number, end: number): number[] {
   const last = end > start && end === lineStart(code, end) ? end - 1 : end
-  const starts = [lineStart(code, start)]
-  for (let i = code.indexOf('\n', starts[0]!); i !== -1 && i < last; i = code.indexOf('\n', i + 1)) starts.push(i + 1)
+  const first = lineStart(code, start)
+  const starts = [first]
+  for (let i = code.indexOf('\n', first); i !== -1 && i < last; i = code.indexOf('\n', i + 1)) starts.push(i + 1)
   return starts
 }
 
@@ -59,7 +60,7 @@ export function insertText(code: string, start: number, end: number, text: strin
 export function newline(code: string, start: number, end: number): CodeEdit {
   const from = lineStart(code, start)
   const before = code.slice(from, start)
-  const indent = /^[ \t]*/u.exec(before)![0]
+  const indent = /^[ \t]*/u.exec(before)?.[0] ?? ''
   const lineEnd = code.indexOf('\n', end)
   const after = code.slice(end, lineEnd === -1 ? code.length : lineEnd)
   if (start === end && indent !== '' && before === indent && after === '') {
@@ -98,8 +99,8 @@ export function outdent(code: string, start: number, end: number, unit: string):
   let newEnd = end
   for (const s of touchedLines(code, start, end)) {
     const at = s - shift
-    const lead = /^[ \t]*/u.exec(out.slice(at))![0]
-    const cut = lead.startsWith('\t') ? 1 : Math.min(unit === '\t' ? 4 : unit.length, /^ */u.exec(lead)![0].length)
+    const lead = /^[ \t]*/u.exec(out.slice(at))?.[0] ?? ''
+    const cut = lead.startsWith('\t') ? 1 : Math.min(unit === '\t' ? 4 : unit.length, (/^ */u.exec(lead)?.[0] ?? '').length)
     if (cut === 0) continue
     out = out.slice(0, at) + out.slice(at + cut)
     if (start > s) newStart -= Math.min(cut, start - s)

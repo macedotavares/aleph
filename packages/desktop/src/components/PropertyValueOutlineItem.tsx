@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { parseDateValue, rankByWords, searchWords, startsWithWords, type Block, type PrimitiveType, type PropertyValue, type ValuesMode } from '@aleph/shared'
+import { parseDateValue, rankByWords, searchWords, startsWithWords, type Block, type PrimitiveType, type PropertyValue, type ValuesMode, present } from '@aleph/shared'
 import {
   ANCHOR_BLOCK_IDS,
   PROPERTIES_BLOCK_ID,
@@ -127,7 +127,7 @@ export interface PropertyValueOutlineItemProps {
 }
 
 export function PropertyValueOutlineItem(props: PropertyValueOutlineItemProps) {
-  const blockId = props.value.refBlockId!
+  const blockId = present(props.value.refBlockId)
   const { block } = useBlock(blockId)
 
   // Don't render the row until the block is loaded — the editor seeds its
@@ -358,14 +358,14 @@ function PropertyValueRow({
   const handleMoveUp = useCallback(() => {
     if (selfIndex <= 0) { ringRowBell(document.activeElement); return }
     const ids = siblingValues.map(v => v.id)
-    ;[ids[selfIndex - 1], ids[selfIndex]] = [ids[selfIndex]!, ids[selfIndex - 1]!]
+    ;[ids[selfIndex - 1], ids[selfIndex]] = [present(ids[selfIndex]), present(ids[selfIndex - 1])]
     void onReorderValues(propertyId, ids)
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 
   const handleMoveDown = useCallback(() => {
     if (selfIndex >= siblingValues.length - 1) { ringRowBell(document.activeElement); return }
     const ids = siblingValues.map(v => v.id)
-    ;[ids[selfIndex], ids[selfIndex + 1]] = [ids[selfIndex + 1]!, ids[selfIndex]!]
+    ;[ids[selfIndex], ids[selfIndex + 1]] = [present(ids[selfIndex + 1]), present(ids[selfIndex])]
     void onReorderValues(propertyId, ids)
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 

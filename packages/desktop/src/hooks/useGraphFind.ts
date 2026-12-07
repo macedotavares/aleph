@@ -4,6 +4,7 @@ import { isLocal } from '../lib/graph-runs.js'
 import { hiddenBy, hidingSwitches, SWITCH_ORDER } from '../lib/graph-switches.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { localDataService } from '../services/local-data-service.js'
+import { present } from '@aleph/shared'
 
 interface GraphFindArgs {
   searchQuery: string
@@ -44,7 +45,7 @@ export function useGraphFind({ searchQuery, data, graph, names, showTags, showOp
     if (!searching || !graph) return out
     const v = { showTags, showOptions, showUntagged, showDays }
     for (const slot of found) {
-      const i = slot < graph.indexOf.length ? graph.indexOf[slot]! : -1
+      const i = slot < graph.indexOf.length ? present(graph.indexOf[slot]) : -1
       if (i >= 0 && (isLocal(graph) || !hiddenBy(graph, i, v))) out.add(i)
     }
     return out
@@ -58,7 +59,7 @@ export function useGraphFind({ searchQuery, data, graph, names, showTags, showOp
     const slots: number[] = []
     const switches = new Set<string>()
     for (const slot of found) {
-      const i = slot < graph.indexOf.length ? graph.indexOf[slot]! : -1
+      const i = slot < graph.indexOf.length ? present(graph.indexOf[slot]) : -1
       if (i < 0) continue
       slots.push(slot)
       for (const s of hidingSwitches(graph, i, v)) switches.add(s)
@@ -67,7 +68,7 @@ export function useGraphFind({ searchQuery, data, graph, names, showTags, showOp
   }, [found, searching, graph, searchMatches, showTags, showOptions, showUntagged, showDays])
   // The one hidden match's name, read by slot as the focus's is.
   const [hiddenLabel, setHiddenLabel] = useState<string | null>(null)
-  const hiddenSlot = searchHidden !== null && searchHidden.slots.length === 1 ? searchHidden.slots[0]! : null
+  const hiddenSlot = searchHidden !== null && searchHidden.slots.length === 1 ? present(searchHidden.slots[0]) : null
   useEffect(() => {
     setHiddenLabel(null)
     if (hiddenSlot === null) return

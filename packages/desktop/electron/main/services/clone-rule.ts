@@ -6,7 +6,7 @@
 // counts search reads (`kept-counts.ts`) and the phone's snapshot.
 
 import type { Database } from 'better-sqlite3'
-import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, present } from '@aleph/shared'
 import { rawAll } from './sql-rows.js'
 import { notCode } from './code-blocks.js'
 import { calendarBlockSql } from './calendar-blocks.js'
@@ -86,14 +86,14 @@ export function batchPlaceCounts(ctx: { db: Database }, blockIds: readonly strin
   const unkept = ids.filter(id => !kept.has(id))
   if (unkept.length > 0) {
     for (const [target, places] of rawAll(ctx.db, STAND_IN_PLACES_SQL, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, JSON.stringify(unkept))) {
-      out.get(target as string)!.places += Number(places ?? 0)
+      present(out.get(target as string)).places += Number(places ?? 0)
     }
   }
   // Which of those placed twice keep the older rule: the rest have none to keep.
   const twice = [...out].filter(([, c]) => c.places >= 2).map(([id]) => id)
   if (twice.length > 0) {
-    for (const id of rawAll(ctx.db, APART_SQL, JSON.stringify(twice)).map((r) => r[0] as string)) out.get(id)!.apart = true
-    for (const id of twice) if (ANCHOR_BLOCK_IDS.has(id)) out.get(id)!.apart = true
+    for (const id of rawAll(ctx.db, APART_SQL, JSON.stringify(twice)).map((r) => r[0] as string)) present(out.get(id)).apart = true
+    for (const id of twice) if (ANCHOR_BLOCK_IDS.has(id)) present(out.get(id)).apart = true
   }
   return out
 }

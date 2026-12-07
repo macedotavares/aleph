@@ -4,6 +4,7 @@ import type { GraphNames } from '../lib/graph-names.js'
 import { hiddenBy } from '../lib/graph-switches.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { persistedGraphState } from './useGraphSettings.js'
+import { present } from '@aleph/shared'
 
 interface LocalGraphArgs {
   names: GraphNames
@@ -120,7 +121,7 @@ export function useLocalShape(args: LocalShapeArgs): LocalShape | null {
   // switch off, no focus picked, or the focus's node gone.
   const local = useMemo<LocalShape | null>(() => {
     if (!localOn || localFocus === null || !data) return null
-    const i = localFocus.slot < data.indexOf.length ? data.indexOf[localFocus.slot]! : -1
+    const i = localFocus.slot < data.indexOf.length ? present(data.indexOf[localFocus.slot]) : -1
     if (i < 0) return null
     const v = { showTags, showOptions, showUntagged, showDays }
     return localShape(data, i, localDepth, (j) => !hiddenBy(data, j, v))
@@ -130,7 +131,7 @@ export function useLocalShape(args: LocalShapeArgs): LocalShape | null {
   useEffect(() => {
     if (!localOn || localFocus === null || !data) return
     const { slot, id } = localFocus
-    if (slot >= data.indexOf.length || data.indexOf[slot]! < 0) {
+    if (slot >= data.indexOf.length || present(data.indexOf[slot]) < 0) {
       setLocalFocus(null)
       return
     }

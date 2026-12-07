@@ -2,7 +2,7 @@
 // process, its landing and its record, and the debounce that asks for it.
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { appendFileSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { join } from 'node:path'
@@ -96,7 +96,7 @@ export function installSave(s: SessionOpen): void {
     // The copies of the files written are no render of what the folder
     // holds until they follow it: a stop between leaves them unmarked (EA15b).
     s.last.unmark(changes.keys())
-    const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : of.get(path)!]))
+    const placed = (of: Map<string, string>) => new Map([...changes].map(([path, text]) => [path, text === null ? null : present(of.get(path))]))
     const { wrote, gone } = landOrgFiles(s.folder, s.staging, placed(staged.files), blobs)
     recordOrgFiles(s.db, wrote, gone, unwritten, s.indexLoad, Date.now(), clean)
     // A renamed node whose every holder the files now hold leaves the list (EA15b part 2c).
@@ -139,7 +139,7 @@ export function installSave(s: SessionOpen): void {
     // A row left after the render: its edit is the next save's, and so is the cut.
     if (clean && !waits) s.cutAtSave = false
     // Named in this computer's file, after its log took the save: a computer taking the role checks both (EA13b).
-    s.role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobs.get(path)!])), trashRecord(s.db)?.sha256 ?? null)
+    s.role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : present(blobs.get(path))])), trashRecord(s.db)?.sha256 ?? null)
     s.scheduleIdleCheck()
     // The version a large save owes, once nothing else holds it back, in a task of its own.
     if (fromCopies) {
@@ -339,7 +339,7 @@ export function installSave(s: SessionOpen): void {
           const full = renderFolder(on)
           const records = readOrgFileRecords(on)
           const rendered = new Map(files.map((file) => [file.path, file.blob]))
-          const blob = (path: string) => (rendered.has(path) ? rendered.get(path)! : (records.get(path)?.blob ?? null))
+          const blob = (path: string) => (rendered.has(path) ? (rendered.get(path) ?? null) : (records.get(path)?.blob ?? null))
           const apart = apartFrom([...records.keys(), ...rendered.keys()], full.files, blob)
           if (apart.length > 0) {
             const savedText = (path: string): string => {
@@ -433,7 +433,7 @@ export function installSave(s: SessionOpen): void {
       const records = readOrgFileRecords(s.db)
       const blob = (path: string) => {
         if (!changes.has(path)) return records.get(path)?.blob ?? null
-        const text = changes.get(path)!
+        const text = changes.get(path) ?? null
         return text === null ? null : blobId(text)
       }
       const apart = apartFrom([...records.keys(), ...changes.keys()], full.files, blob)
@@ -470,7 +470,7 @@ export function installSave(s: SessionOpen): void {
     /** Its bytes went through the pool: turns passed between the folder as its caller read it and its landing. */
     let flew = false
     const next = new SaveFlight(texts, s.staging, `s${++s.flights}`, {
-      changes: (blobs) => changesFrom(texts, whole, (path) => blobs.get(path)!),
+      changes: (blobs) => changesFrom(texts, whole, (path) => present(blobs.get(path))),
       writes: () => s.role.writing,
       land: (landing) => {
         // A file it would write, changed outside Aleph while it flew (LR1): nothing of it lands.
@@ -603,7 +603,7 @@ export function installSave(s: SessionOpen): void {
         console.log(`[org] nothing to write ${took()} (${how})`)
         return
       }
-      commit(changes, blobs, staged!, trash, unwritten, by, clean, labels, at.away === true)
+      commit(changes, blobs, present(staged), trash, unwritten, by, clean, labels, at.away === true)
       console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} ${took()} (${how})`)
     } finally {
       afterFlight()

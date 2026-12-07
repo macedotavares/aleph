@@ -10,16 +10,14 @@
 // (`rankByWords`).
 
 import type { Database } from 'better-sqlite3'
-import {
-  GRAPH_NODE_BLOCK,
+import { GRAPH_NODE_BLOCK,
   GRAPH_NODE_DAY,
   GRAPH_NODE_OPTION,
   GRAPH_NODE_TAG,
   dateBlockLabel,
   rankByWords,
   typedWords,
-  type GraphFound,
-} from '@aleph/shared'
+  type GraphFound, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { blockNodeLabel, tagNodeLabel } from './graph.js'
@@ -84,5 +82,5 @@ export function findGraphNodes(ctx: Ctx, query: string): GraphFound {
     for (const { item } of rankByWords(named, query, (n) => n.name, 1)) found.set(item.slot, item.id)
   }
   const slots = [...found.keys()].sort((a, b) => a - b)
-  return { slots, ids: slots.map((slot) => found.get(slot)!) }
+  return { slots, ids: slots.map((slot) => present(found.get(slot))) }
 }

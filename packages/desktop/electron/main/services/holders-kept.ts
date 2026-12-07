@@ -21,7 +21,7 @@
 // `holders-kept.test.ts` holds each kept list to a whole read after every
 // write of the writer's walk, with its sort answered at once and late.
 
-import { LIST_FIRST_WINDOW, type ChangeSet } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, type ChangeSet, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx, HolderEntry, HoldersPort } from './context.js'
 import { compareHolders, holdersAmong, readHolders } from './holders.js'
@@ -68,11 +68,11 @@ export function holderColumns(ctx: Ctx, nodeId: string): HolderColumns {
 
 function entriesOf(columns: HolderColumns): HolderEntry[] {
   return columns.holders.map((holder, i) => ({
-    key: columns.keys[i]!,
+    key: present(columns.keys[i]),
     propertyId: columns.propertyIds[i] ?? null,
     holder,
-    value: columns.values[i]!,
-    at: columns.at[i]!,
+    value: present(columns.values[i]),
+    at: present(columns.at[i]),
     direct: columns.direct[i] === 1,
     section: columns.sections[i] ?? null,
   }))
@@ -194,7 +194,7 @@ export class HolderKeeper implements HoldersPort {
     }
     for (const nodeId of [...this.kept.keys()]) {
       if (mentionedAnew(nodeId) || touched.size > MOVED_HOLDERS) this.kept.delete(nodeId)
-      else this.move(ctx, nodeId, this.kept.get(nodeId)!, touched)
+      else this.move(ctx, nodeId, present(this.kept.get(nodeId)), touched)
     }
     for (const [nodeId, build] of this.builds) {
       for (const id of touched) build.since.add(id)
@@ -266,7 +266,7 @@ export class HolderKeeper implements HoldersPort {
       const out = new Set(ids.filter((id) => kept.perHolder.has(id)))
       if (leaving <= SPLICED) {
         for (let i = kept.entries.length - 1; i >= 0 && leaving > 0; i--) {
-          if (out.has(kept.entries[i]!.holder)) {
+          if (out.has(present(kept.entries[i]).holder)) {
             kept.entries.splice(i, 1)
             leaving--
           }
@@ -288,8 +288,13 @@ export class HolderKeeper implements HoldersPort {
       const merged: HolderEntry[] = []
       let next = 0
       for (let i = 0; i <= kept.entries.length; i++) {
-        while (next < placed.length && placed[next]!.at === i) merged.push(placed[next++]!.entry)
-        if (i < kept.entries.length) merged.push(kept.entries[i]!)
+        while (next < placed.length) {
+          const p = present(placed[next])
+          if (p.at !== i) break
+          merged.push(p.entry)
+          next++
+        }
+        if (i < kept.entries.length) merged.push(present(kept.entries[i]))
       }
       kept.entries = merged
     }
@@ -321,7 +326,7 @@ function indexFor(entries: readonly HolderEntry[], entry: HolderEntry): number {
   let hi = entries.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
-    if (compareHolders(entries[mid]!, entry) < 0) lo = mid + 1
+    if (compareHolders(present(entries[mid]), entry) < 0) lo = mid + 1
     else hi = mid
   }
   return lo

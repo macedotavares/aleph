@@ -24,7 +24,7 @@
 //    go, its carriers lose it, a field `next` doesn't bind keeps its values
 //    as ad-hoc keys, and the boxes reconcile.
 
-import { formatOrgLink, type ClearedTemplateMark, type ReplacedTag } from '@aleph/shared'
+import { formatOrgLink, type ClearedTemplateMark, type ReplacedTag, present } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { rewriteFilterField } from './query-rewrite.js'
 import { addTag, deleteTag } from './tag-edits.js'
@@ -49,7 +49,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
   const oldId = liveTagIdOf(db, old)
   if (oldId === null) throw AppError.notFound(`#${old}`)
 
-  let out: ReplacedTag | null = null
+  let out = null as ReplacedTag | null
   db.transaction(() => {
     // `next` exists from here: a name typed in the picker makes the tag.
     const nextId = liveTagIdOf(db, next) ?? getOrCreateTagBlock(ctx, next)
@@ -159,7 +159,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
     out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, ownRole, childTags, deleted }
   })()
   ctx.requestOrgSync()
-  return out!
+  return present(out)
 }
 
 interface TemplateCopy {
@@ -199,7 +199,7 @@ function templateCopies(ctx: Ctx, tag: string): TemplateCopy[] {
     const frontier = [copy.id]
     const seen = new Set<string>()
     while (frontier.length > 0) {
-      const id = frontier.pop()!
+      const id = present(frontier.pop())
       if (seen.has(id)) continue
       seen.add(id)
       const c = byId.get(id)

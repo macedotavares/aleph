@@ -23,6 +23,7 @@ import {
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord } from '../workspace-trash.js'
 import { type SessionOpen, type Found, CLOUD_NOTICE_MS, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
+import { present } from '@aleph/shared'
 
 /** How a log line names a place or a file the folder couldn't read. */
 const unreadName = (key: string): string => (key === '' ? 'the workspace folder' : key.endsWith('.org') ? key : `${key}/`)
@@ -211,7 +212,7 @@ export function installOutside(s: SessionOpen): void {
     const bytes = new Map<string, Uint8Array>()
     const out = new Map<string, Found | null>()
     for (const [path, text] of s.outside(listing, blobs, bytes)) {
-      out.set(path, text === null ? null : inHand(text, stamped(s.folder, path, blobs.get(path)!), bytes.get(path) ?? null))
+      out.set(path, text === null ? null : inHand(text, stamped(s.folder, path, present(blobs.get(path))), bytes.get(path) ?? null))
     }
     return out
   }

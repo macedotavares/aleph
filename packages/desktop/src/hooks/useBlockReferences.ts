@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ENTRIES_PAGE, type BlockReferences, type BlockWithPlacement, type ReferenceEntry, type UnlinkedMentions } from '@aleph/shared'
+import { ENTRIES_PAGE, type BlockReferences, type BlockWithPlacement, type ReferenceEntry, type UnlinkedMentions, present } from '@aleph/shared'
 import { localDataService, trackNamed } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTopicVersions, useTravelLanding } from '../contexts/DataVersion.js'
 import { FILE_LINKS_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
@@ -71,7 +71,7 @@ function rowsOf(refs: BlockReferences | null, unlinked: UnlinkedMentions | null,
 
 /** Whether an entry came, went or moved between two reads of the panel. */
 function entriesMoved(was: BlockWithPlacement[][], is: BlockWithPlacement[][]): boolean {
-  return was.length !== is.length || was.some((rows, i) => !samePlaces(rows, is[i]!))
+  return was.length !== is.length || was.some((rows, i) => !samePlaces(rows, present(is[i])))
 }
 
 /** Unlinked mentions with every entry as it was kept, or `prev` when nothing changed. */
@@ -346,7 +346,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     if (!group) return
     setPropertyPages((prev) => {
       const next = new Map(prev)
-      const existing = next.get(propertyId)!
+      const existing = present(next.get(propertyId))
       next.set(propertyId, {
         offset: existing.offset + PAGE_SIZE,
         entries: [...existing.entries, ...group.entries],

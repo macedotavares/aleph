@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder } from './folder.js'
 import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, listDevices, type RoleHooks, type RoleState, type Tenure } from './role.js'
+import { present } from '@aleph/shared'
 
 const T = Date.UTC(2026, 10, 5, 12)
 
@@ -32,7 +33,7 @@ describe('decideRole', () => {
     const other = state({ used: T - 1000 })
     expect(decideRole('a', holder, new Map([['b', other]]), T)).toEqual({ do: 'yield', to: 'b' })
     expect(decideRole('b', other, new Map([['a', holder]]), T)).toEqual({ do: 'wait', on: 'a' })
-    const yielded = { ...holder, writes: { ...holder.writes!, yielded: T } }
+    const yielded = { ...holder, writes: { ...present(holder.writes), yielded: T } }
     expect(decideRole('b', other, new Map([['a', yielded]]), T)).toEqual({ do: 'take', from: 'a' })
     expect(decideRole('a', yielded, new Map([['b', other]]), T)).toEqual({ do: 'none' })
   })
@@ -241,7 +242,7 @@ describe('two computers over one folder', () => {
     a.role.tick()
     expect([a.role.writing, a.role.holding, a.role.handingOver]).toEqual([false, true, true])
     const here = new DocumentFolder(join(root, 'folder'), 'a')
-    expect(listDevices(a.role, here, 'a', clock.now)[0]!.writes).toBe(true)
+    expect(present(listDevices(a.role, here, 'a', clock.now)[0]).writes).toBe(true)
     b.role.tick()
     expect(b.role.writing).toBe(false)
     a.role.tick()
@@ -399,7 +400,7 @@ describe('two computers over one folder', () => {
     computer('b')
     a.role.tick()
     const folder = new DocumentFolder(join(root, 'folder'), 'b')
-    const seen = () => folder.readDevice('a')!.seen
+    const seen = () => present(folder.readDevice('a')).seen
     const first = seen()
     pass(25_000, a)
     expect(seen()).toBe(first)

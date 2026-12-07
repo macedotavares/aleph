@@ -9,6 +9,7 @@ import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { searchNames, searchNote, searchText } from '../db/search-words.js'
 import { countUpTo } from './candidates.js'
+import { present } from '@aleph/shared'
 
 /** A row as the walk reads it, its columns' words as the index holds them. */
 export interface WalkedRow {
@@ -77,8 +78,8 @@ export function walkNewest(
     }
     if (rows.length < PAGE) return out
     read += rows.length
-    at = rows.at(-1)!.at
-    rowid = rows.at(-1)!.rowid
+    at = present(rows.at(-1)).at
+    rowid = present(rows.at(-1)).rowid
   }
   return null
 }

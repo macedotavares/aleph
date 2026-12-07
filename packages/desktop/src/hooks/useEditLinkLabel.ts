@@ -4,6 +4,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { flushTextEdit, historyStore } from '../services/history/index.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { contentToPlainText, normalizeAutoLinkUrl, webLinkHtml } from '../lib/render-links.js'
+import { present } from '@aleph/shared'
 
 /**
  * Edit the label of one inline link pill (O2, [151]), as one undoable edit
@@ -42,7 +43,7 @@ export function useEditLinkLabel(
     flushTextEdit()
     const holder = document.createElement('span')
     holder.innerHTML = webLinkHtml(href, next)
-    link.replaceWith(holder.firstElementChild!)
+    link.replaceWith(present(holder.firstElementChild))
     await localDataService.updateBlock(blockId, serializeEditorDOM(editor), null)
     bump()
   }, [editorRef, blockId, bump])

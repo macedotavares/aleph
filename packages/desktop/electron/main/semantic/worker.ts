@@ -8,7 +8,7 @@
 import { backgroundBand, IS_MAC } from '../platform.js'
 import Database from 'better-sqlite3'
 import { APP_MODEL, createOnnxEmbedder, type Embedder } from '@aleph/embeddings'
-import { RELATED_CONFIG, type SemanticHit, type SemanticStatus } from '@aleph/shared'
+import { RELATED_CONFIG, type SemanticHit, type SemanticStatus, present } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import { DOCUMENTS_VERSION } from '../services/semantic-documents.js'
 import { KeptAnswers } from './answers.js'
@@ -264,7 +264,7 @@ async function search(query: string, limit: number, within?: string[], pool = fa
     return []
   }
   const on = store
-  const vector = kept?.vector ?? (await band.serving(async () => (await embedder()).embed([query], 'query')))[0]!
+  const vector = kept?.vector ?? present((await band.serving(async () => (await embedder()).embed([query], 'query')))[0])
   const hits = nearest(index, on, vector, limit, within === undefined ? undefined : new Set(within))
   if (pool && within === undefined) answers.keepPool(query, vector, hits, limit)
   return hits

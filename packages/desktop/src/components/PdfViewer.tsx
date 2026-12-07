@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnnotationMode, type PDFDocumentProxy } from 'pdfjs-dist'
 import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import '../assets/pdfjs/pdf-viewer-vendor.css'
-import { formatNoterPage, passageText, type Clipping, type NoterPlace } from '@aleph/shared'
+import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
 import { TextInput } from './buttons/TextInput.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
@@ -137,7 +137,7 @@ function paintPage(container: HTMLElement, pageNumber: number, clippings: readon
     const isCurrent = current !== null && clipping.passage === current
     for (const [i, [from, to]] of bounds.entries()) {
       if (to <= start || from >= end) continue
-      const span = spans[i]!
+      const span = present(spans[i])
       const range = document.createRange()
       const [sn, so] = pointAt(span, Math.max(0, start - from))
       const [en, eo] = pointAt(span, Math.min(to - from, end - from))
@@ -368,8 +368,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
         setSelected(null)
         return
       }
-      const first = rects[0]!
-      const last = rects[rects.length - 1]!
+      const first = present(rects[0])
+      const last = present(rects[rects.length - 1])
       // The paper itself, inside pdf.js's transparent border.
       const outer = pageEl.getBoundingClientRect()
       const box = { top: outer.top + pageEl.clientTop, height: pageEl.clientHeight }

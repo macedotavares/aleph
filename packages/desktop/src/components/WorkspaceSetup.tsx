@@ -4,6 +4,7 @@ import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
 import { Icon } from './Icon.js'
 import { stoppedWhile } from '../lib/opening-words.js'
 import { FILE_MANAGER } from '../lib/platform.js'
+import { present } from '@aleph/shared'
 
 interface WorkspaceSetupProps {
   status: WorkspaceStatus
@@ -41,7 +42,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
           {canRetry && (
             <button
               className="workspace-setup-btn workspace-setup-btn--primary"
-              onClick={() => void switchTo(status.dir!)}
+              onClick={() => void switchTo(present(status.dir))}
               disabled={busy}
             >
               <Icon name="arrow_counterclockwise" size={24} />

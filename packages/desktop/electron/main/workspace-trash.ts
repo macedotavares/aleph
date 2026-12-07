@@ -22,6 +22,7 @@ import { hashText, holdsRows, isAnchor, leftOut, type Unwritten } from './org-fi
 import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-render.js'
 import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
+import { present } from '@aleph/shared'
 
 export const TRASH_FILE = 'trash.org'
 
@@ -62,7 +63,7 @@ export function joinTrash(text: string, own: RenderedTrash, since: number): stri
   const there = new Set(
     parse(text, 'UTC')
       .filter(b => b.level === 1 && b.id !== null)
-      .map(b => b.id!),
+      .map(b => present(b.id)),
   )
   return own.entries.filter(e => e.at > since && !there.has(e.id)).map(e => e.text).join('') + text
 }

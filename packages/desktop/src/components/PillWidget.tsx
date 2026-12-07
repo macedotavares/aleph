@@ -6,6 +6,7 @@ import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
 import { isModKey, typesCharacter } from '../lib/keys.js'
 import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 import { pillCaretSlot } from '../lib/drawn-caret.js'
+import { present } from '@aleph/shared'
 
 // A clone-pill / sole-link row, when it is NOT being edited, renders as
 // this discrete, non-editable widget instead of a contentEditable div.
@@ -266,7 +267,7 @@ export function PillWidget({
       cancelPendingLink()
       // The second press of a double-click: the rename takes it.
       if (e.detail > 1) return
-      const path = chip.dataset['filePath']!
+      const path = present(chip.dataset['filePath'])
       pendingLink.current = window.setTimeout(() => {
         pendingLink.current = null
         onChipClick(path)

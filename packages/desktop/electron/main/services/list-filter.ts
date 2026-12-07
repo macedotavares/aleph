@@ -17,7 +17,7 @@
 // `list-filter.test.ts` holds the shown rows to a whole run of the query
 // over the list's rows, after each write of a walk.
 
-import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter, present } from '@aleph/shared'
 import type { Ctx, FiltersPort } from './context.js'
 import { statement } from '../db/statements.js'
 import { LibraryFilter } from './library-filter.js'
@@ -101,7 +101,7 @@ function shownOf(rows: Map<string, Row>, matched: ReadonlySet<string>, held: Rea
   for (const id of held) add(id)
   const shownIn = new Map<string, string[]>()
   for (const id of shown) {
-    const parent = rows.get(id)!.parentBlock
+    const parent = present(rows.get(id)).parentBlock
     const list = shownIn.get(parent)
     if (list === undefined) shownIn.set(parent, [id])
     else list.push(id)
@@ -183,7 +183,7 @@ export class ListFilters implements FiltersPort {
   private keep(filter: KeptFilter): void {
     this.kept.delete(filter.list)
     this.kept.set(filter.list, filter)
-    while (this.kept.size > KEPT_MOST) this.kept.delete(this.kept.keys().next().value!)
+    while (this.kept.size > KEPT_MOST) this.kept.delete(present(this.kept.keys().next().value))
   }
 
   /**
@@ -358,6 +358,6 @@ export async function listFilterShown(ctx: Ctx, list: string): Promise<SnapshotF
   const kept = await filters.ready(ctx, list)
   if (kept === null) return null
   const shown: Record<string, string[]> = {}
-  for (const [parent, rows] of kept.shownIn) shown[parent] = [...new Set(rows.map((id) => kept.rows.get(id)!.block))]
+  for (const [parent, rows] of kept.shownIn) shown[parent] = [...new Set(rows.map((id) => present(kept.rows.get(id)).block))]
   return { matched: kept.matchedRows, total: kept.rows.size, shown }
 }

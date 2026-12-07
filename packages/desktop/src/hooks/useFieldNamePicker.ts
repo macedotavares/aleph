@@ -25,6 +25,7 @@ import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data
 import { parseSoleLink } from '../lib/render-links.js'
 import type { RowContext } from '../lib/row-gestures.js'
 import { localDataService } from '../services/local-data-service.js'
+import { present } from '@aleph/shared'
 
 /**
  * An entry in the list, in display order. Everything but a `bound`
@@ -104,7 +105,7 @@ export function useFieldNamePicker({
     }
     let cancelled = false
     localDataService
-      .searchFieldCandidates(tag!, query)
+      .searchFieldCandidates(present(tag), query)
       .then((result) => { if (!cancelled) setData(result) })
       .catch(() => { if (!cancelled) setData(EMPTY) })
     return () => { cancelled = true }

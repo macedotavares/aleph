@@ -37,10 +37,10 @@ export function holdLinkTags(links: Readonly<Record<string, LinkTags>>): () => v
   if (ids.length === 0) return () => {}
   for (const id of ids) {
     const h = held.get(id)
-    if (h === undefined) held.set(id, { count: 1, tags: links[id]! })
+    if (h === undefined) held.set(id, { count: 1, tags: links[id] ?? null })
     else {
       h.count += 1
-      h.tags = links[id]!
+      h.tags = links[id] ?? null
     }
     read.delete(id)
   }

@@ -27,7 +27,7 @@ import sql from 'highlight.js/lib/languages/sql'
 import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
-import { CODE_LANGUAGES } from '@aleph/shared'
+import { CODE_LANGUAGES, present } from '@aleph/shared'
 
 const GRAMMARS = { bash, c, cpp, css, go, java, javascript, json, lisp, markdown, python, rust, sql, typescript, xml, yaml }
 for (const [id, grammar] of Object.entries(GRAMMARS)) hljs.registerLanguage(id, grammar)
@@ -108,7 +108,7 @@ function readOutput(html: string): CodeToken[] {
     }
     const length = m[2] !== undefined && ENTITIES[m[2]] ? 1 : m[0].length
     let color: CodeColor | null = null
-    for (let i = stack.length - 1; i >= 0 && color === null; i--) color = stack[i]!
+    for (let i = stack.length - 1; i >= 0 && color === null; i--) color = stack[i] ?? null
     if (color !== null) {
       const last = tokens[tokens.length - 1]
       if (last && last.end === at && last.color === color) last.end = at + length
@@ -144,7 +144,7 @@ export function detectLanguage(code: string): string | null {
   const found = hljs.highlightAuto(sample, IDS)
   if (found.language === undefined || found.relevance < DETECT_FLOOR) return null
   const second = found.secondBest
-  const kin = second?.language !== undefined && KIN.some(k => k.includes(found.language!) && k.includes(second.language!))
+  const kin = second?.language !== undefined && KIN.some(k => k.includes(present(found.language)) && k.includes(present(second.language)))
   if (second !== undefined && !kin && found.relevance - second.relevance < DETECT_LEAD) return null
   return found.language
 }
@@ -191,11 +191,11 @@ export function paintCode(el: Element, tokens: readonly CodeToken[]): void {
     const r = document.createRange()
     r.setStart(text, t.start)
     r.setEnd(text, t.end)
-    byColor[CODE_COLORS.indexOf(t.color)]!.push(r)
+    present(byColor[CODE_COLORS.indexOf(t.color)]).push(r)
   }
   CODE_COLORS.forEach((color, i) => {
     const h = highlightFor(color)
-    for (const r of byColor[i]!) h?.add(r)
+    for (const r of present(byColor[i])) h?.add(r)
   })
   painted.set(el, byColor)
 }

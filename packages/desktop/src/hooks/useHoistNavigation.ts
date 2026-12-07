@@ -7,6 +7,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { recordConvertToClone } from '../services/history/index.js'
 import { usePrefetchPage } from './usePrefetchPage.js'
+import { present } from '@aleph/shared'
 
 /**
  * The node a row stands for when its whole text is one link and nothing is
@@ -248,7 +249,7 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
       recordMorphOrigin(`title:${blockId}`, row.querySelector('.block-title-cell'))
       // In the continuous calendar a row's walk runs through its day's year
       // and month, which the list leaves out of the page (VZ2).
-      const above = within !== null && within.length > 0 ? (dayStreamRef.current?.pathTo(within[0]!) ?? null) : null
+      const above = within !== null && within.length > 0 ? (dayStreamRef.current?.pathTo(present(within[0])) ?? null) : null
       void hoist(blockId, within === null ? [] : above !== null ? [...above, ...within] : [...hoistStackRef.current, hoistedRef.current, ...within])
     },
     [hoist, dayStreamRef],

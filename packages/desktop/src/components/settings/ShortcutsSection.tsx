@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { acceleratorOf, isGlobalAction, type CaptureKeyStatus } from '@aleph/shared'
+import { acceleratorOf, isGlobalAction, type CaptureKeyStatus, present } from '@aleph/shared'
 import { ACTION_GROUPS, formatKeys } from '../../lib/actions.js'
 import { ACTION_CATALOG, catalogAction } from '../../lib/action-catalog.js'
 import {
@@ -70,7 +70,7 @@ export function ShortcutsSection() {
     function onKeyDown(e: KeyboardEvent) {
       e.preventDefault()
       e.stopImmediatePropagation()
-      const id = recordingId!
+      const id = present(recordingId)
       const bare = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
       if (e.key === 'Escape' && bare) {
         setRecordingId(null)

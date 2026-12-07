@@ -5,7 +5,7 @@
 // the words holding a typed word inside them (The rule, 5).
 
 import type { Database } from 'better-sqlite3'
-import { TYPO_MIN_LETTERS, editsOf, type Typed } from '@aleph/shared'
+import { TYPO_MIN_LETTERS, editsOf, type Typed, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 
 /** The columns a place reads (The rule, 3): the pickers the text and other names, Cmd+F and search nodes the note too; `names` alone, a node's other names. */
@@ -22,13 +22,13 @@ export function ftsQuote(word: string): string {
 /** One typed word: a prefix, or one of its other forms whole. */
 function wordTerm(word: string, variants: readonly string[]): string {
   const terms = [`${ftsQuote(word)}*`, ...variants.map(ftsQuote)]
-  return terms.length === 1 ? terms[0]! : `(${terms.join(' OR ')})`
+  return terms.length === 1 ? present(terms[0]) : `(${terms.join(' OR ')})`
 }
 
 /** Every typed word held by a word of the row, in any order: the match (The rule, 2). Null for nothing typed. */
 export function matchQuery(typed: Typed, scope: SearchScope): string | null {
   if (typed.words.length === 0) return null
-  return `{${scope}} : (${typed.words.map((w, k) => wordTerm(w, typed.variants[k]!)).join(' AND ')})`
+  return `{${scope}} : (${typed.words.map((w, k) => wordTerm(w, present(typed.variants[k]))).join(' AND ')})`
 }
 
 /** The text starting with the typed words, word by word, the last a prefix: a row named from what's typed. */
@@ -109,7 +109,7 @@ export function nearQuery(db: Database, typed: Typed, scope: SearchScope): NearM
   let changed = false
   const terms: string[] = []
   for (const [k, word] of typed.words.entries()) {
-    const variants = typed.variants[k]!
+    const variants = present(typed.variants[k])
     if (isHeld(db, word, variants, scope)) {
       terms.push(wordTerm(word, variants))
       continue
@@ -120,7 +120,7 @@ export function nearQuery(db: Database, typed: Typed, scope: SearchScope): NearM
     if (words.length === 0) return null
     changed = true
     if (meant.length > 0) near.push(...meant)
-    terms.push(words.length === 1 ? ftsQuote(words[0]!) : `(${words.map(ftsQuote).join(' OR ')})`)
+    terms.push(words.length === 1 ? ftsQuote(present(words[0])) : `(${words.map(ftsQuote).join(' OR ')})`)
   }
   return changed ? { query: `{${scope}} : (${terms.join(' AND ')})`, near } : null
 }
@@ -137,8 +137,8 @@ export function insideQuery(db: Database, typed: Typed, scope: SearchScope): str
   for (const [k, word] of typed.words.entries()) {
     const holding = wordsHolding(db, word, scope)
     if (holding.length > 0) inside = true
-    const all = [`${ftsQuote(word)}*`, ...typed.variants[k]!.map(ftsQuote), ...holding.map(ftsQuote)]
-    terms.push(all.length === 1 ? all[0]! : `(${all.join(' OR ')})`)
+    const all = [`${ftsQuote(word)}*`, ...present(typed.variants[k]).map(ftsQuote), ...holding.map(ftsQuote)]
+    terms.push(all.length === 1 ? present(all[0]) : `(${all.join(' OR ')})`)
   }
   return inside ? `{${scope}} : (${terms.join(' AND ')})` : null
 }

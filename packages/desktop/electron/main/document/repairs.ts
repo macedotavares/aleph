@@ -19,7 +19,7 @@
 // holding it twice, which the first rule takes at the next take.
 
 import type { Database, Statement } from 'better-sqlite3'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, entryOutranks, type DocumentEntry } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, entryOutranks, type DocumentEntry, present } from '@aleph/shared'
 import { noNames, type DocumentNames } from './applier.js'
 import type { Loro } from './loro.js'
 import type { BucketStore } from './store.js'
@@ -108,7 +108,7 @@ export class Repairs {
           const k = kept.get(e.b)
           if (k === undefined) {
             kept.set(e.b, i)
-          } else if (entryOutranks(e, entries[k]!)) {
+          } else if (entryOutranks(e, present(entries[k]))) {
             drop.push(k)
             kept.set(e.b, i)
           } else {
@@ -178,7 +178,7 @@ export class Repairs {
         if (to === undefined || to === '' || this.live.get(to) === undefined || to === edge.child) return null
         return members.has(to) || (this.above.all(to) as string[]).includes(edge.child) ? null : to
       }
-      const pick = edges.find(edge => back(edge) !== null) ?? edges[0]!
+      const pick = edges.find(edge => back(edge) !== null) ?? present(edges[0])
       const to = back(pick) ?? HOME_BLOCK_ID
       w.list(pick.parent, (list, entries) => {
         const i = entries.findIndex(x => x.b === pick.child)
@@ -191,7 +191,7 @@ export class Repairs {
         if (origin !== pick.parent) entry.o = origin
         entry.t = this.now()
         entry.p = this.device
-        const list = listOf(w.doc(to), to, true)!
+        const list = present(listOf(w.doc(to), to, true))
         try {
           list.push(entry as unknown as Loro.Value)
         } finally {

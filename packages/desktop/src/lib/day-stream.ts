@@ -1,3 +1,4 @@
+import { present } from '@aleph/shared'
 // The continuous calendar's list (VZ2, docs/plans/virtualization.md): the
 // days ahead that exist past a week, then one entry per date from a week
 // ahead down, newest first, over a range that grows into the past.
@@ -102,7 +103,7 @@ export function dateAt(range: DayRange, index: number): string {
 
 /** The date of the list's entry at `index`. */
 export function entryDate(list: DayList, index: number): string {
-  return index < list.far.length ? list.far[index]! : dateAt(list.range, index - list.far.length)
+  return index < list.far.length ? present(list.far[index]) : dateAt(list.range, index - list.far.length)
 }
 
 /** The list's entry for a date, or null for a date it doesn't hold. */

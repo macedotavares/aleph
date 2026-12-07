@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { siteIconShows, type PreviewSettings } from '@aleph/shared'
+import { siteIconShows, type PreviewSettings, present } from '@aleph/shared'
 import { siteIcon } from '../lib/ipc.js'
 import { usePreviews } from '../lib/preview-sites.js'
 
@@ -55,7 +55,7 @@ function useSitesOnScreen(): ReadonlySet<string> {
     let queued = false
     const found = new Set<string>()
     const take = (root: ParentNode) => {
-      for (const pill of root.querySelectorAll<HTMLElement>(PILL)) found.add(pill.dataset['site']!)
+      for (const pill of root.querySelectorAll<HTMLElement>(PILL)) found.add(present(pill.dataset['site']))
     }
     const flush = () => {
       queued = false
@@ -71,7 +71,7 @@ function useSitesOnScreen(): ReadonlySet<string> {
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (!(node instanceof HTMLElement)) continue
-          if (node.matches(PILL)) found.add(node.dataset['site']!)
+          if (node.matches(PILL)) found.add(present(node.dataset['site']))
           take(node)
         }
       }

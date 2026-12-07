@@ -67,7 +67,7 @@ export function sumsRight(kernel: DotKernel): boolean {
   let right = true
   for (let i = 0; i < n; i++) {
     let dot = 0
-    for (let k = 0; k < stride; k++) dot += bytes[i * stride + k]! * bytes[queryAt + k]!
+    for (let k = 0; k < stride; k++) dot += (bytes[i * stride + k] ?? 0) * (bytes[queryAt + k] ?? 0)
     if (out[i] !== dot) right = false
   }
   new Uint8Array(kernel.memory.buffer, 0, outAt + n * 4).fill(0)

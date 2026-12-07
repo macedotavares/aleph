@@ -24,7 +24,7 @@ import { createHash, webcrypto } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { ANCHOR_IDS } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { statement } from './db/statements.js'
 
 export interface OrgFileState {
@@ -135,7 +135,7 @@ export class EncodedText {
 /** The folder's hash: each file's path and blob, in the paths' order. */
 export function folderHash(records: ReadonlyMap<string, { blob: string }>): string {
   const hash = createHash('sha256')
-  for (const path of [...records.keys()].sort()) hash.update(`${path} ${records.get(path)!.blob}\n`)
+  for (const path of [...records.keys()].sort()) hash.update(`${path} ${present(records.get(path)).blob}\n`)
   return hash.digest('hex')
 }
 

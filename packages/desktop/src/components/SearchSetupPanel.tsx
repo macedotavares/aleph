@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import type { FilterNode, PropertyDefinition, PropertyOp, SearchQuery, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue } from '@aleph/shared'
-import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, tagFilterParts } from '@aleph/shared'
+import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, tagFilterParts, present } from '@aleph/shared'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
@@ -299,7 +299,7 @@ export function allowedPropertiesFor(
     } else {
       if (schemas.some((ids) => ids === undefined)) continue
       clauseSet = new Set()
-      for (const ids of schemas) for (const v of ids!) clauseSet.add(v)
+      for (const ids of schemas) for (const v of present(ids)) clauseSet.add(v)
     }
     if (clauseSet === null) continue
     if (out === null) out = clauseSet

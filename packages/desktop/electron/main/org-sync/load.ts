@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -655,7 +655,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
   }
   const dateAboveStack = (): number | null => {
     for (let i = parentStack.length - 1; i >= 0; i--) {
-      const date = calendarDate.get(parentStack[i]![1])
+      const date = calendarDate.get(present(parentStack[i])[1])
       if (date !== undefined) return date
     }
     return null
@@ -679,7 +679,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     // still goes on the parent stack, so its options find their parent.
     if (propertiesSubtreeLevel !== null && block.level === propertiesSubtreeLevel + 1) {
       const defId = definitionIdOf.get(block)
-      while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
+      while (parentStack.length > 0 && present(parentStack[parentStack.length - 1])[0] >= block.level) {
         parentStack.pop()
       }
       // Pass 1 walks the same headings with the same guards, so a miss is not
@@ -695,7 +695,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     const isPropertiesAnchor = block.id === PROPERTIES_BLOCK_ID
     if (block.id === TAGS_BLOCK_ID) tagsSubtreeLevel = block.level
 
-    while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
+    while (parentStack.length > 0 && present(parentStack[parentStack.length - 1])[0] >= block.level) {
       parentStack.pop()
     }
     const parentId: string | null =
@@ -734,7 +734,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     // A year takes its date's id, which no file need keep (EA12c), and a
     // month and a day theirs, as Aleph makes them (EA13).
     const dated = minted ? datedId(parentId, block.content) : null
-    const blockId = dated !== null && !seenIds.has(dated) ? dated : minted ? newBlockId(block.createdAt ?? now) : block.id!
+    const blockId = dated !== null && !seenIds.has(dated) ? dated : minted ? newBlockId(block.createdAt ?? now) : present(block.id)
     seenIds.add(blockId)
     // A month's or a day's id holds its midnight wherever its heading
     // stands, as the drawer leaves it out (EA13).
@@ -944,7 +944,7 @@ export function* writeTreeSteps(
     }
 
     const position = step.slot !== null && parentId !== null ? scope.place(parentId, step.slot) : null
-    if (position !== null) insertPlacement.run(scope.placementId(blockId, parentId!), blockId, parentId!, position, now)
+    if (position !== null) insertPlacement.run(scope.placementId(blockId, present(parentId)), blockId, present(parentId), position, now)
     if (!own) {
       if (position !== null) yield step
       continue
@@ -1437,5 +1437,5 @@ function runRepairPasses(
 function madeAtId(written: string | null): string | null {
   if (written === null) return null
   const m = /\[\[id:([^\]]+)\]/.exec(written)
-  return m === null ? null : m[1]!.trim()
+  return m === null ? null : present(m[1]).trim()
 }

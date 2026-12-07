@@ -17,6 +17,7 @@
 // length is a text of its own.
 
 import type { Database, Statement } from 'better-sqlite3'
+import { present } from '@aleph/shared'
 
 /** Statements kept per connection; the least recently used goes first. */
 const LIMIT = 500
@@ -46,6 +47,6 @@ export function statement(db: Database, sql: string, opts: { pluck?: boolean; ra
   if (opts.pluck === true) stmt.pluck()
   else if (opts.raw === true) stmt.raw()
   byText.set(key, stmt)
-  if (byText.size > LIMIT) byText.delete(byText.keys().next().value!)
+  if (byText.size > LIMIT) byText.delete(present(byText.keys().next().value))
   return stmt
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { canonicalTagName } from '@aleph/shared'
+import { canonicalTagName, present } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -80,7 +80,7 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
 
   useShownCheck(
     blockId !== null && tagsLoaded ? `the tags of ${blockId}` : null,
-    () => localDataService.getBlockTags(blockId!).then((ts) => ts.map((t) => t.tag)),
+    () => localDataService.getBlockTags(present(blockId)).then((ts) => ts.map((t) => t.tag)),
     tags,
   )
   return { tags, tagsLoaded, addTag, removeTag }

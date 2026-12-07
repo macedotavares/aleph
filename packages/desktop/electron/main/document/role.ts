@@ -30,6 +30,7 @@
 import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
 import { lineageOf, oldestLineage, type Lineage } from './lineage.js'
+import { present } from '@aleph/shared'
 
 /** A running computer says so this often. */
 const ROLE_BEAT_MS = 30_000
@@ -129,12 +130,12 @@ export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<stri
   for (const [id, o] of others) {
     if (o.writes === null) continue
     if (holds(o)) {
-      if (holder === null || tookAfter(o.writes, id, others.get(holder)!.writes!, holder)) holder = id
-    } else if (last === null || tookAfter(o.writes, id, others.get(last)!.writes!, last)) last = id
+      if (holder === null || tookAfter(o.writes, id, present(present(others.get(holder)).writes), holder)) holder = id
+    } else if (last === null || tookAfter(o.writes, id, present(present(others.get(last)).writes), last)) last = id
   }
-  if (holder !== null) return fresh(others.get(holder)!) ? { do: 'wait', on: holder } : { do: 'take', from: holder }
+  if (holder !== null) return fresh(present(others.get(holder))) ? { do: 'wait', on: holder } : { do: 'take', from: holder }
   // A tenure of this computer's own that ended after the others' names nothing it lacks.
-  if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, others.get(last)!.writes!, last)) return { do: 'take', from: null }
+  if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, present(present(others.get(last)).writes), last)) return { do: 'take', from: null }
   return { do: 'take', from: last }
 }
 
@@ -368,7 +369,7 @@ export class WriterRole {
   /** Copies this computer's tenure wrote or took in, named in its file in one write: the Graph's places' groups (EA14d, part 5). */
   wroteCopies(copies: ReadonlyArray<readonly [name: string, hash: string]>): void {
     if (!holds(this.mine)) return
-    const now = copies.filter(([name, hash]) => this.mine.writes!.copies?.[name] !== hash)
+    const now = copies.filter(([name, hash]) => present(this.mine.writes).copies?.[name] !== hash)
     if (now.length === 0) return
     this.mine.writes.copies = { ...this.mine.writes.copies, ...Object.fromEntries(now) }
     this.write()
@@ -409,10 +410,10 @@ export class WriterRole {
           this.handing.versionsSince ??= now
         }
         // Its last writes landing, or History's versions going within the wait.
-        if (at !== 'done' && (at === 'writing' || now - this.handing.versionsSince! < ROLE_WAIT_MS)) break
+        if (at !== 'done' && (at === 'writing' || now - (this.handing.versionsSince ?? 0) < ROLE_WAIT_MS)) break
         this.handing = null
         this.sealed = false
-        this.mine.writes = { ...this.mine.writes!, yielded: this.now(), heard: this.hooks.heard() }
+        this.mine.writes = { ...present(this.mine.writes), yielded: this.now(), heard: this.hooks.heard() }
         this.hooks.left()
         console.log(
           at === 'done'
@@ -426,7 +427,7 @@ export class WriterRole {
         // the other wrote too is read there as its writes (§6).
         this.handing = null
         this.sealed = false
-        this.mine.writes = { ...this.mine.writes!, yielded: now, heard: this.hooks.heard() }
+        this.mine.writes = { ...present(this.mine.writes), yielded: now, heard: this.hooks.heard() }
         this.hooks.left()
         console.log(
           this.apart

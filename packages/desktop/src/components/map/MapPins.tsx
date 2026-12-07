@@ -7,6 +7,7 @@ import { chromeInsets } from '../../lib/map/chrome-insets.js'
 import { markerRoom } from '../../lib/map/pin-room.js'
 import { usePinRoom } from '../../hooks/usePinRoom.js'
 import { useMarkerMotion, type ShownMarker } from './markerMotion.js'
+import { present } from '@aleph/shared'
 
 // The Map's pins (docs/plans/map-section.md, parts 2 and 3): a place holding
 // notes draws a pin with their count, one holding none a small dot; pins
@@ -25,13 +26,13 @@ import { useMarkerMotion, type ShownMarker } from './markerMotion.js'
 function words(group: PinGroup): string {
   const n = group.notes
   const notes = n === 0 ? 'no notes' : `${n.toLocaleString()} ${n === 1 ? 'note' : 'notes'}`
-  if (group.members.length === 1) return `${group.members[0]!.name}, ${notes}`
+  if (group.members.length === 1) return `${present(group.members[0]).name}, ${notes}`
   return `${group.members.length} places, ${notes}`
 }
 
 /** A group's tooltip: its first places by name, the most notes first. */
 function title(group: PinGroup): string {
-  if (group.members.length === 1) return group.members[0]!.name
+  if (group.members.length === 1) return present(group.members[0]).name
   const names = [...group.members].sort(byRank).slice(0, 3).map((m) => m.name)
   const more = group.members.length - names.length
   return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(', ')
@@ -82,22 +83,22 @@ export function MapPins({
   useEffect(() => {
     let level: number | null = null
     let kept: LngLatBounds | null = null
-    const keep = () => {
+    const keep = (at: number) => {
       kept = map.getBounds()
-      setView({ level: level!, bounds: kept })
+      setView({ level: at, bounds: kept })
     }
     const onMove = () => {
       const next = levelFor(map.getZoom(), level)
       if (next !== level) {
         level = next
-        keep()
+        keep(next)
         return
       }
-      if (kept === null || !within(map.getBounds(), kept, 0.25)) keep()
+      if (kept === null || !within(map.getBounds(), kept, 0.25)) keep(next)
     }
     const onMoveEnd = () => {
       level = levelFor(map.getZoom(), level)
-      keep()
+      keep(level)
     }
     onMoveEnd()
     map.on('move', onMove)
@@ -134,7 +135,7 @@ export function MapPins({
     const dy = (north - south) * 0.5
     const near = ({ lng, lat }: { lng: number; lat: number }) => lng >= west - dx && lng <= east + dx && lat >= south - dy && lat <= north + dy
     const markers = groups.filter(near).map((group) => {
-      const lead = group.members[0]!
+      const lead = present(group.members[0])
       const single = group.members.length === 1
       // A group keyed by its lead, so one that gains or loses places stays mounted and glides to its new centre.
       return { key: single ? lead.id : `group:${lead.id}`, lng: group.lng, lat: group.lat, members: group.members, zIndex: single ? 0 : 1, group }
@@ -159,7 +160,7 @@ export function MapPins({
     () =>
       shown.map(({ lng, lat, group }) => {
         const single = group.members.length === 1
-        return { lng, lat, ...markerRoom(group.notes, !single, single && group.members[0]!.id === selected) }
+        return { lng, lat, ...markerRoom(group.notes, !single, single && present(group.members[0]).id === selected) }
       }),
     [shown, selected],
   )
@@ -168,7 +169,7 @@ export function MapPins({
   // A group fits its places on screen and zooms in at least to where it splits,
   // so one click always opens it; places sharing one point list instead.
   const expand = (group: PinGroup) => {
-    const split = source !== null && level !== undefined ? source.splitZoom(level, group.members[0]!.id) : null
+    const split = source !== null && level !== undefined ? source.splitZoom(level, present(group.members[0]).id) : null
     if (split === null) {
       const { x, y } = map.project([group.lng, group.lat])
       onList(group.members, { x, y })
@@ -201,10 +202,10 @@ export function MapPins({
           zIndex={zIndex}
           inner={motion(key)}
           group={group}
-          selected={group.members.length === 1 && group.members[0]!.id === selected}
-          onPress={() => (group.members.length === 1 ? onSelect(group.members[0]!.id) : expand(group))}
+          selected={group.members.length === 1 && present(group.members[0]).id === selected}
+          onPress={() => (group.members.length === 1 ? onSelect(present(group.members[0]).id) : expand(group))}
           onOpen={() => {
-            if (group.members.length === 1) onOpen(group.members[0]!.id)
+            if (group.members.length === 1) onOpen(present(group.members[0]).id)
           }}
         />
       ))}
@@ -282,7 +283,7 @@ function PinMarker({
   }, [marker])
 
   const single = group.members.length === 1
-  const place = single ? group.members[0]! : null
+  const place = single ? present(group.members[0]) : null
   return createPortal(
     <div ref={inner} className="map-marker">
       <button
@@ -290,7 +291,7 @@ function PinMarker({
         className={`${group.notes > 0 ? 'map-pin' : 'map-dot'}${single ? '' : ' map-group'}`}
         data-selected={selected ? 'true' : 'false'}
         data-place={place?.id}
-        data-group={single ? undefined : group.members[0]!.id}
+        data-group={single ? undefined : present(group.members[0]).id}
         title={title(group)}
         aria-label={words(group)}
         aria-pressed={single ? selected : undefined}

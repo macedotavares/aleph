@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { PROPERTY_TYPE_LABELS, VALUES_MODE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId, present } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -314,7 +314,7 @@ function DefaultRow({
 function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags' | 'tagSettings'>): string {
   const tags = partOfTags(def)
   const holder =
-    tags.length === 0 ? 'block' : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(', ')} or ${tags[tags.length - 1]!}`
+    tags.length === 0 ? 'block' : tags.length === 1 ? present(tags[0]) : `${tags.slice(0, -1).join(', ')} or ${present(tags[tags.length - 1])}`
   return `A ${holder} is part of its ${contentToPlainText(def.name)}`
 }
 
@@ -589,7 +589,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
           onPick={async (valuesMode) => {
             const made = await setValuesMode(propertyId, valuesMode)
             // A new row starts folded; open it, and its panel shows.
-            if (made !== null) ensureExpanded(rowKeyFor({ placementId: made.placement.id })!)
+            if (made !== null) ensureExpanded(present(rowKeyFor({ placementId: made.placement.id })))
           }}
         />
       )}
@@ -597,7 +597,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
         // Values' own rows, under it a level in, as a row's children are:
         // its search while Nodes, its Options while Fixed options. The
         // setting takes no fold; the rows keep their bullets.
-        <OwnRows rows={valuesRows!} leaves={ownRowsLeave} />
+        <OwnRows rows={present(valuesRows)} leaves={ownRowsLeave} />
       )}
       {suggestionsApply(def.type, mode) && (
         <SettingRow

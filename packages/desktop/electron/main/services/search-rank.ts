@@ -1,3 +1,4 @@
+import { present } from '@aleph/shared'
 // Cmd+F's one list (docs/plans/s3-search-box.md, "One list", 2026-10-14):
 // what the text search and the meaning index find, merged and ranked as
 // one. Chosen on your marks of 21 searches against showoff.org
@@ -52,13 +53,13 @@ export function rankOneList(candidates: readonly RankCandidate[], limit: number)
   const cosines = rest.map((c) => c.cosine).filter((c): c is number => c !== null)
   let ranked: RankCandidate[]
   if (cosines.length === 0) {
-    ranked = rest.filter((c) => c.textRank !== null).sort((a, b) => a.textRank! - b.textRank!)
+    ranked = rest.filter((c) => c.textRank !== null).sort((a, b) => (a.textRank ?? 0) - (b.textRank ?? 0))
   } else {
     const floor = Math.min(...cosines)
     const score = (c: RankCandidate) => (c.cosine ?? floor) + WORD_LIFT * c.words + PHRASE_LIFT * c.phrase
     const sorted = [...rest].sort((a, b) =>
       score(b) - score(a) || Number(b.tagged) - Number(a.tagged) || (a.textRank ?? Infinity) - (b.textRank ?? Infinity))
-    const best = sorted.length === 0 ? 0 : score(sorted[0]!)
+    const best = sorted.length === 0 ? 0 : score(present(sorted[0]))
     ranked = sorted.filter((c) => score(c) >= best - SCORE_MARGIN)
   }
   return [...pinned, ...ranked].map((c) => c.id).slice(0, limit)

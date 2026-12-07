@@ -1,5 +1,5 @@
 import type { EmojiData as PanelData } from 'frimousse'
-import { EMOJI_LANGS, SKIN_TONES, isNearMatch, rankByNames, searchWords, type EmojiData, type EmojiLang, type SkinTone } from '@aleph/shared'
+import { EMOJI_LANGS, SKIN_TONES, isNearMatch, rankByNames, searchWords, type EmojiData, type EmojiLang, type SkinTone, present } from '@aleph/shared'
 import { NEAR_LABEL } from './near-rows.js'
 
 // The workspace's emoji panel (docs/plans/emoji-panel.md): what its grid
@@ -68,12 +68,12 @@ export function emojiSet(data: EmojiData, { lang, maxVersion, flags }: { lang: E
     const item: PanelEmoji = {
       emoji,
       category: group,
-      label: labels[order[0]!]!,
+      label: present(labels[present(order[0])]),
       version,
       tags: [],
-      ...(skins === undefined ? {} : { skins: Object.fromEntries(TONED.map((t, i) => [t, skins[i]!])) as PanelEmoji['skins'] }),
+      ...(skins === undefined ? {} : { skins: Object.fromEntries(TONED.map((t, i) => [t, present(skins[i])])) as PanelEmoji['skins'] }),
     }
-    const entry: PanelEntry = { item, names: [...order.map((i) => searchWords(labels[i]!)), words === '' ? [] : words.split(' ')] }
+    const entry: PanelEntry = { item, names: [...order.map((i) => searchWords(present(labels[i]))), words === '' ? [] : words.split(' ')] }
     entries.push(entry)
     byForm.set(emoji, entry)
     for (const toned of skins ?? []) byForm.set(toned, entry)
@@ -93,8 +93,8 @@ export function emojiSet(data: EmojiData, { lang, maxVersion, flags }: { lang: E
 export function panelData(set: EmojiSet, { query, recent }: { query: string; recent: readonly string[] }): PanelData {
   if (query.trim() !== '') {
     const ranked = rankByNames(set.entries, query, (e) => e.names, NEAR_ROOM)
-    const found = ranked.filter((r) => !isNearMatch(r.match!)).map((r) => ({ ...r.item.item, category: RESULTS_CATEGORY }))
-    const near = ranked.filter((r) => isNearMatch(r.match!)).map((r) => ({ ...r.item.item, category: NEAR_CATEGORY }))
+    const found = ranked.filter((r) => !isNearMatch(present(r.match))).map((r) => ({ ...r.item.item, category: RESULTS_CATEGORY }))
+    const near = ranked.filter((r) => isNearMatch(present(r.match))).map((r) => ({ ...r.item.item, category: NEAR_CATEGORY }))
     return {
       locale: set.lang,
       emojis: [...found, ...near],
@@ -217,6 +217,6 @@ export function systemEmoji(data: EmojiData, draws: (emoji: string) => boolean =
   const firstOf = new Map<number, string>()
   for (const [emoji, , version] of data.emojis) if (!firstOf.has(version)) firstOf.set(version, emoji)
   const versions = [...firstOf.keys()].sort((a, b) => b - a)
-  const maxVersion = versions.find((v) => draws(firstOf.get(v)!)) ?? versions[versions.length - 1] ?? 0
+  const maxVersion = versions.find((v) => draws(present(firstOf.get(v)))) ?? versions[versions.length - 1] ?? 0
   return { maxVersion, flags: draws('🇪🇺') }
 }

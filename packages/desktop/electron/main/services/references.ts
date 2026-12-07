@@ -21,6 +21,7 @@ import {
   type AncestorEntry,
   type ClonedInEntry,
   type PropertyReferenceGroup,
+  present,
 } from '@aleph/shared'
 import { canonicalPlaces, namedSections, holdersOf, fieldGroups } from './holders.js'
 import { toBlock, toPlacement, type Ctx, type BlockRow } from './context.js'
@@ -411,7 +412,7 @@ export function getBlockReferences(
 
   const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(({ name, propertyId: pid, holders }, g) => {
     const total = holders.length
-    const entries: ReferenceEntry[] = propPages[g]!.map((pr) => {
+    const entries: ReferenceEntry[] = present(propPages[g]).map((pr) => {
       const parentId = pathParentId(ctx, pr.block.id, pr.placement.parentId)
       const anc = (parentId !== null ? ancestorMap.get(parentId) : undefined) ?? []
       return {
@@ -491,7 +492,7 @@ export function getBlockReferences(
   const own = ctx.db.prepare('SELECT content, kind, clip_document FROM blocks WHERE id = ?').get(blockId) as
     | { content: string; kind: string | null; clip_document: string | null }
     | undefined
-  const pdfPaths = [...(own?.content ?? '').matchAll(/\[\[file:([^\]\n]+?\.pdf)\]/giu)].map((m) => m[1]!)
+  const pdfPaths = [...(own?.content ?? '').matchAll(/\[\[file:([^\]\n]+?\.pdf)\]/giu)].map((m) => present(m[1]))
   const clippings = entriesOf(
     pdfPaths.length === 0
       ? []

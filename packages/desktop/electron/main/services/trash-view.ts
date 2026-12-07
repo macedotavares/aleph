@@ -11,7 +11,7 @@
 // to decide.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type ListWindow, type ReferenceEntry, type TrashEntry } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type ListWindow, type ReferenceEntry, type TrashEntry, present } from '@aleph/shared'
 import { compactUnwritten } from '../org-sync/compact.js'
 import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
@@ -61,7 +61,7 @@ export function readTrashWindows(ctx: Ctx, windows: ReadonlyArray<readonly [star
     const heads = shown.map(g => ({ block: blockOf.get(g.ids[0]) as BlockRow, placement: placementOf.get(g.ids[0], ...ASIDE) as PlacementRow }))
     const paths = buildAncestorPaths(ctx, heads.map(h => h.placement.parent_id))
     const rows = shown.map((g, i): TrashEntry => {
-      const { block, placement } = heads[i]!
+      const { block, placement } = present(heads[i])
       const entry: ReferenceEntry = {
         block: toBlock(block),
         placement: toPlacement(placement),

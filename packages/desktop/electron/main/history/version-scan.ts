@@ -12,6 +12,7 @@
 
 import { LIBRARY_BLOCK_ID, LIBRARY_DIR, changedSections, scanFile } from '@aleph/org'
 import { createGit } from './git.js'
+import { present } from '@aleph/shared'
 
 /** A file a version changed: its blob before and after, null where the version has none. */
 export interface ScanFile {
@@ -51,7 +52,7 @@ export function parseBatch(out: string | Buffer): Map<string, string> {
     at = eol + 1
     if (type !== 'blob' || size === undefined) continue
     const end = at + Number(size)
-    texts.set(id!, bytes.toString('utf8', at, end))
+    texts.set(present(id), bytes.toString('utf8', at, end))
     at = end + 1
   }
   return texts
@@ -73,7 +74,7 @@ function parseSizes(out: string): Map<string, number> {
   const sizes = new Map<string, number>()
   for (const line of out.split('\n')) {
     const [id, type, size] = line.split(' ')
-    if (type === 'blob' && size !== undefined) sizes.set(id!, Number(size))
+    if (type === 'blob' && size !== undefined) sizes.set(present(id), Number(size))
   }
   return sizes
 }

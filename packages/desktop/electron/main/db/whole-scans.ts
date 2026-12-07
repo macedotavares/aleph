@@ -6,6 +6,7 @@
 // budgets (docs/plans/ea15-the-budgets.md).
 
 import type { Database } from 'better-sqlite3'
+import { present } from '@aleph/shared'
 
 /** The tables no gesture may read whole. */
 const LARGE_TABLES: ReadonlySet<string> = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
@@ -39,7 +40,7 @@ const NOT_AN_ALIAS = /^(WHERE|JOIN|ON|LEFT|INNER|CROSS|GROUP|ORDER|LIMIT|USING|W
 export function wholeScans(sql: string, plan: readonly string[], partial: ReadonlySet<string>): string[] {
   const aliases = new Map<string, string>()
   for (const m of sql.matchAll(/\b(?:FROM|JOIN)\s+(?:main\.)?(\w+)(?:\s+(?:AS\s+)?(\w+))?/gi)) {
-    const table = m[1]!
+    const table = present(m[1])
     if (!LARGE_TABLES.has(table)) continue
     aliases.set(table, table)
     const alias = m[2]
@@ -49,7 +50,7 @@ export function wholeScans(sql: string, plan: readonly string[], partial: Readon
   for (const detail of plan) {
     const m = /^SCAN (\w+)(?: USING (?:COVERING )?INDEX (\w+))?/.exec(detail)
     if (m === null) continue
-    const table = aliases.get(m[1]!)
+    const table = aliases.get(present(m[1]))
     if (table === undefined) continue
     if (m[2] !== undefined && partial.has(m[2])) continue
     out.push(`${table}: ${detail}`)

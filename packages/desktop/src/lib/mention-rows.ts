@@ -1,4 +1,4 @@
-import { MONTH_NAMES, formatDayLabel, type BlockWithPlacement } from '@aleph/shared'
+import { MONTH_NAMES, formatDayLabel, type BlockWithPlacement, present } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
 import { parseNaturalDate } from './natural-dates.js'
 import { firstActive } from './near-rows.js'
@@ -45,6 +45,6 @@ export function mentionRows(results: readonly BlockWithPlacement[], query: strin
   const date = query === null ? null : parseNaturalDate(query, now)
   if (date === null) return rows
   const { y, m, d } = date.start
-  const label = formatDayLabel(d, MONTH_NAMES[m - 1]!, y)
+  const label = formatDayLabel(d, present(MONTH_NAMES[m - 1]), y)
   return [{ result: null, label, day: { y, m, d } }, ...rows]
 }

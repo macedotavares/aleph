@@ -9,8 +9,9 @@ let cached: { sources: CSSStyleSheet[]; sheet: CSSStyleSheet } | null = null
  *  (the dev server's hot reload). */
 export function pageSheet(): CSSStyleSheet {
   const sources = [...document.styleSheets]
-  if (cached !== null && sources.length === cached.sources.length && sources.every((s, i) => s === cached!.sources[i])) {
-    return cached.sheet
+  const hit = cached
+  if (hit !== null && sources.length === hit.sources.length && sources.every((s, i) => s === hit.sources[i])) {
+    return hit.sheet
   }
   let text = ''
   for (const source of sources) {

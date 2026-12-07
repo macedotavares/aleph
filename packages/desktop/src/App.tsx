@@ -41,7 +41,7 @@ import { LinkTints } from './components/LinkTints.js'
 import { SiteIcons } from './components/SiteIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, QUICK_CAPTURE_ACTION, QUICK_CAPTURE_KEYS, parseBlockUrl, present } from '@aleph/shared'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { readCalendarContinuous, useCalendarContinuous } from './hooks/useCalendarView.js'
 import { isCalendarDayView } from './contexts/NavigationContext.js'
@@ -493,7 +493,7 @@ function SidebarLists() {
     if (next === null || next.join() === shown.join()) return setHeld(null)
     const byId = new Map(settings.sections.map((s) => [s.id, s]))
     let at = 0
-    update({ ...settings, sections: settings.sections.map((s) => (s.shown ? (byId.get(next[at++]!) ?? s) : s)) })
+    update({ ...settings, sections: settings.sections.map((s) => (s.shown ? (byId.get(present(next[at++])) ?? s) : s)) })
   }, [settings, shown, update])
   return (
     <LayoutGroup id="sidebar-lists" inherit={false}>
@@ -1093,7 +1093,7 @@ function SidePaneBar() {
     () => tabs.map((t) => ({ id: t.id, title: t.kind === 'tool' ? TOOL_NAMES[t.tool.kind] : (infos[t.id]?.title ?? '') })),
     [tabs, infos],
   )
-  const only = tabs.length === 1 ? tabs[0]! : null
+  const only = tabs.length === 1 ? present(tabs[0]) : null
   if (only?.kind === 'tool') {
     const name = TOOL_NAMES[only.tool.kind]
     return (

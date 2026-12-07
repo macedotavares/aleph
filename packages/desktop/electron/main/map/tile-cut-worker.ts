@@ -5,6 +5,7 @@
 import { parentPort } from 'node:worker_threads'
 import { gunzipSync } from 'node:zlib'
 import { TileCutter } from './tile-cut.js'
+import { present } from '@aleph/shared'
 
 export interface CutRequest {
   id: number
@@ -31,16 +32,16 @@ parentPort?.on('message', (req: CutRequest) => {
     if (cutter === undefined) {
       cutter = new TileCutter(gunzipSync(req.parent), req.parentZ, req.parentX, req.parentY)
       cutters.set(key, cutter)
-      if (cutters.size > KEPT) cutters.delete(cutters.keys().next().value!)
+      if (cutters.size > KEPT) cutters.delete(present(cutters.keys().next().value))
     } else {
       // The parent used last, kept longest.
       cutters.delete(key)
       cutters.set(key, cutter)
     }
     const data = cutter.cut(req.z, req.x, req.y)
-    parentPort!.postMessage({ id: req.id, data } satisfies CutAnswer, [data.buffer as ArrayBuffer])
+    present(parentPort).postMessage({ id: req.id, data } satisfies CutAnswer, [data.buffer as ArrayBuffer])
   } catch (err) {
     // why: the error goes back to the asker in the reply.
-    parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies CutAnswer)
+    present(parentPort).postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies CutAnswer)
   }
 })

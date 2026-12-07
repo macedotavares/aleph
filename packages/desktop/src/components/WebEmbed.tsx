@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview } from '@aleph/shared'
+import { playerUrlOf, previewSiteOf, readWebLinkAt, type KeepEstimate, type KeepParts, type KeepProgress, type KeptPage, type LinkPreview, present } from '@aleph/shared'
 import { keepPage, keepPageEstimate, linkPreview, onKeepPageProgress, openUrl } from '../lib/ipc.js'
 import { historyStore } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -29,7 +29,7 @@ export function soleWebLink(content: string): string | null {
   const web = readWebLinkAt(trimmed, 0)
   if (web !== null) return web.end === trimmed.length ? web.href : null
   const segments = splitUrlSegments(trimmed)
-  return segments.length === 1 && segments[0]!.kind === 'url' ? normalizeAutoLinkUrl(segments[0]!.value) : null
+  return segments.length === 1 && present(segments[0]).kind === 'url' ? normalizeAutoLinkUrl(present(segments[0]).value) : null
 }
 
 function Card({ preview }: { preview: LinkPreview }) {
@@ -275,7 +275,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
           {(Object.keys(PART_NAMES) as Array<keyof KeepParts>)
             .filter((part) => lines[part] !== undefined)
             .map((part) => {
-              const line = lines[part]!
+              const line = present(lines[part])
               const detail = 'detail' in line ? line.detail : undefined
               return (
                 <div key={part} className={`web-embed-keep-line is-${line.state}`}>
@@ -315,7 +315,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
       )}
       {stage === 'kept' && kept?.pageId != null && (
         <div className="web-embed-keep-actions">
-          <Button variant="ghost" onClick={() => void jumpToBlock(kept.pageId!, 'link')}>Open page</Button>
+          <Button variant="ghost" onClick={() => void jumpToBlock(present(kept.pageId), 'link')}>Open page</Button>
           <Button variant="ghost" onClick={onCancel}>Done</Button>
         </div>
       )}

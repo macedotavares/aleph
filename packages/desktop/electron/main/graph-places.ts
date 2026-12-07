@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import { PLACE_GROUPS, placeGroup } from '@aleph/shared'
+import { PLACE_GROUPS, placeGroup, present } from '@aleph/shared'
 import { hashText } from './org-file-state.js'
 import { takeLayoutGroup } from './services/graph-kept.js'
 import { layoutIsQuiet } from './services/graph-place-saves.js'
@@ -420,7 +420,7 @@ export class PlacesCopy {
     }
     if (moved.length === 0) return []
     const rules: CopyRules | undefined =
-      this.role === undefined ? undefined : { named: (name, sha) => this.role!.named(name, sha), leave: !this.role.writes() }
+      this.role === undefined ? undefined : { named: (name, sha) => present(this.role).named(name, sha), leave: !this.role.writes() }
     const found = new Map(moved.map(g => [g, readText(this.folder, placesFile(g))] as const))
     // A file gone or kept online only here is no change to take: the writer puts it back.
     for (const [g, f] of found) if (f.kind === 'missing' || f.kind === 'away') found.delete(g)
@@ -487,7 +487,7 @@ export class PlacesCopy {
         // Changed since this computer wrote or read it: the writer's to take.
         if (takePlaces(this.db, new Map([[g, file]]), undefined, records, now).length > 0) {
           wrote.push([name, file.sha256])
-          text = renderPlaceGroups(this.db, [g])[0]![1]
+          text = present(renderPlaceGroups(this.db, [g])[0])[1]
           if (text === file.text) return wrote
         }
       } else if (file.kind === 'missing' && text === EMPTY) {

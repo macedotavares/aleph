@@ -13,6 +13,7 @@ import {
   tickEdit,
   configRowOf,
   type TaskState,
+  present,
 } from '@aleph/shared'
 import { listingRow, sidebarRow } from '../../lib/decoration.js'
 import { rowKeyFor } from '../../lib/row-key.js'
@@ -108,7 +109,7 @@ export function useRowShape(props: OutlineItemProps) {
   // used to spell this `rowKey` in 45 places, which is what
   // tied it to placements and kept a property value (which has none) from
   // rendering through it. See `lib/row-key.ts`.
-  const rowKey = rowKeyFor({ placementId: item.placement?.id, propertyValueId })!
+  const rowKey = present(rowKeyFor({ placementId: item.placement?.id, propertyValueId }))
 
   // A tag block names the subtree below it, so its children and everything
   // under them can tell which tag they configure.

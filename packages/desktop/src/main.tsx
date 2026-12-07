@@ -29,6 +29,7 @@ import '@fontsource-variable/source-serif-4/opsz.css'
 import '@fontsource-variable/source-serif-4/opsz-italic.css'
 import './styles/tokens.css'
 import './styles/global.css'
+import { present } from '@aleph/shared'
 
 // The system's window controls, before the first paint: the chrome makes
 // room for the Mac's traffic lights, and only for them (lib/platform.ts).
@@ -80,7 +81,7 @@ const facesLoaded = Promise.race([
 ]).catch(() => { /* why: a face that doesn't load draws in the system's face; the first render is not held. */ })
 
 void facesLoaded.then(() => {
-  ReactDOM.createRoot(document.getElementById('root')!).render(
+  ReactDOM.createRoot(present(document.getElementById('root'))).render(
     <React.StrictMode>
       <MotionConfig reducedMotion="user" transition={tween()}>
         <DataVersionProvider>

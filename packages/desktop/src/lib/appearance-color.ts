@@ -11,7 +11,7 @@
  * moves as little as it must, within the AA floors.
  */
 
-import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
+import { DEFAULT_APPEARANCE, type AppearanceSettings, present } from '@aleph/shared'
 
 /* ── OKLCH ↔ sRGB ──────────────────────────────────────────────────────── */
 
@@ -98,7 +98,7 @@ export function deltaEok(a: Oklch, b: Oklch): number {
 export function wcagContrast(a: Oklch, b: Oklch): number {
   const lum = (o: Oklch): number => {
     const [r, g, bl] = oklchToLinearSrgb(o.l, o.c, o.h).map(v => Math.min(1, Math.max(0, v)))
-    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!
+    return 0.2126 * present(r) + 0.7152 * present(g) + 0.0722 * present(bl)
   }
   const la = lum(a)
   const lb = lum(b)
@@ -108,7 +108,7 @@ export function wcagContrast(a: Oklch, b: Oklch): number {
 /** WCAG 2 relative luminance of an in-gamut OKLCH colour. */
 function luminance(o: Oklch): number {
   const [r, g, b] = oklchToLinearSrgb(o.l, o.c, o.h).map(v => Math.min(1, Math.max(0, v)))
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  return 0.2126 * present(r) + 0.7152 * present(g) + 0.0722 * present(b)
 }
 
 function ratio(la: number, lb: number): number {
@@ -257,7 +257,7 @@ export function warmAccentCeilings(hues: readonly number[], sliceMs = 6): () => 
   const step = () => {
     const until = performance.now() + sliceMs
     while (i < hues.length && performance.now() < until) {
-      const h = hues[i++]!
+      const h = present(hues[i++])
       themeCeiling('light', h)
       themeCeiling('dark', h + ACCENT.dark.rotate)
     }

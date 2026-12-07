@@ -5,7 +5,7 @@
 // scores one side against the other; this keeps the trail's rules: the
 // threshold, each block's best few on the other side, nothing already tied.
 
-import { RELATED_CONFIG, TRAIL_CONFIG, type TrailMeaningTunables } from '@aleph/shared'
+import { RELATED_CONFIG, TRAIL_CONFIG, type TrailMeaningTunables, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { subtreeLevels, suggestible } from './related.js'
 import { compare, markCrowded, push, type TrailGraph } from './trail-graph.js'
@@ -79,7 +79,7 @@ export function meaningPairs(
 ): MeaningPair[] {
   const isTied = tiedPairs(graph)
   const above = (r: number, c: number) => {
-    const score = scores[r * right.length + c]!
+    const score = present(scores[r * right.length + c])
     return score >= tunables.threshold && left[r] !== right[c] ? score : null
   }
   const found = new Map<string, MeaningPair>()
@@ -126,7 +126,7 @@ function tiedPairs(graph: TrailGraph): (a: string, b: string) => boolean {
     set = new Set()
     const stack = [id]
     while (stack.length > 0) {
-      for (const p of graph.parents.get(stack.pop()!) ?? []) {
+      for (const p of graph.parents.get(present(stack.pop())) ?? []) {
         if (set.has(p)) continue
         set.add(p)
         stack.push(p)

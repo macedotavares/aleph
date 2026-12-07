@@ -23,6 +23,7 @@ import { useScrollingFlag } from "../hooks/useScrollingFlag.js";
 import { Button } from './buttons/Button.js'
 import { EmptyState } from './EmptyState.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { present } from '@aleph/shared'
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
 // first, listed from the index, which keeps their rows (EA4,
@@ -147,7 +148,7 @@ export function TrashView() {
         className="trash-entry-action"
         aria-label="Restore"
         title="Restore"
-        onClick={() => void restore(t.ids[0]!)}
+        onClick={() => void restore(present(t.ids[0]))}
       >
         <Icon name="arrow_undo" size={16} />
       </Button>
@@ -182,7 +183,7 @@ export function TrashView() {
         menuExtras={[
           {
             label: "Restore",
-            onSelect: () => void restore(t.ids[0]!),
+            onSelect: () => void restore(present(t.ids[0])),
           },
           {
             label: "Delete for good…",

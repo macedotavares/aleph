@@ -1,4 +1,5 @@
 import type { BlockWithPlacement, ListAt, ListWindow } from '@aleph/shared'
+import { present } from '@aleph/shared'
 
 // A list as the window holds it (EA10, docs/plans/ea10-long-lists-by-window.md,
 // §3): its length, and the rows of the windows read, each run of them with
@@ -50,7 +51,7 @@ export function rowAt(h: HeldList, index: number): BlockWithPlacement | undefine
 export function indexOf(h: HeldList, placementId: string): number {
   let offset = 0
   for (const [start, count] of h.runs) {
-    for (let i = 0; i < count; i++) if (h.rows[offset + i]!.placement.id === placementId) return start + i
+    for (let i = 0; i < count; i++) if (present(h.rows[offset + i]).placement.id === placementId) return start + i
     offset += count
   }
   return -1
@@ -80,7 +81,7 @@ export function indexed(h: HeldList): Array<[index: number, row: BlockWithPlacem
   const out: Array<[number, BlockWithPlacement]> = []
   let offset = 0
   for (const [start, count] of h.runs) {
-    for (let i = 0; i < count; i++) out.push([start + i, h.rows[offset + i]!])
+    for (let i = 0; i < count; i++) out.push([start + i, present(h.rows[offset + i])])
     offset += count
   }
   return out
@@ -108,7 +109,7 @@ function fromIndexed(entries: ReadonlyArray<readonly [number, BlockWithPlacement
  */
 export function withWindows(h: HeldList, windows: readonly ListWindow[]): HeldList {
   if (windows.length === 0) return h
-  const length = windows[windows.length - 1]!.length
+  const length = present(windows[windows.length - 1]).length
   const kept: Array<readonly [number, BlockWithPlacement]> = length === h.length ? indexed(h) : []
   const covered = (index: number) => windows.some((w) => index >= w.start && index < w.start + w.rows.length)
   const entries = kept.filter(([index]) => !covered(index))
@@ -191,7 +192,7 @@ export function readsOf(h: HeldList, first: number): WindowRead[] {
   const out: WindowRead[] = []
   let offset = 0
   for (const [start, count] of h.runs) {
-    const row = h.rows[offset]!
+    const row = present(h.rows[offset])
     out.push(start === 0 ? { at: { index: 0 }, count } : { at: { from: row.placement.id, index: start }, count })
     offset += count
   }
@@ -228,7 +229,7 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
   const runOfRow = new Map<string, number>()
   let offset = 0
   before.runs.forEach(([, count], r) => {
-    for (let i = 0; i < count; i++) runOfRow.set(before.rows[offset + i]!.placement.id, r)
+    for (let i = 0; i < count; i++) runOfRow.set(present(before.rows[offset + i]).placement.id, r)
     offset += count
   })
   // Each row of `after` given its run: a held row its own, a new one its
@@ -236,7 +237,7 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
   const runs: number[] = new Array(after.length)
   let current = -1
   for (let i = 0; i < after.length; i++) {
-    const r = runOfRow.get(after[i]!.placement.id)
+    const r = runOfRow.get(present(after[i]).placement.id)
     if (r === undefined) continue
     if (r < current) return null
     current = r
@@ -245,34 +246,34 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
   for (let i = 0; i < after.length; i++) {
     if (runs[i] !== undefined) continue
     let p = i - 1
-    while (p >= 0 && !runOfRow.has(after[p]!.placement.id)) p--
+    while (p >= 0 && !runOfRow.has(present(after[p]).placement.id)) p--
     let n = i + 1
-    while (n < after.length && !runOfRow.has(after[n]!.placement.id)) n++
-    const prev = p >= 0 ? runs[p]! : undefined
-    const next = n < after.length ? runs[n]! : undefined
+    while (n < after.length && !runOfRow.has(present(after[n]).placement.id)) n++
+    const prev = p >= 0 ? present(runs[p]) : undefined
+    const next = n < after.length ? present(runs[n]) : undefined
     if (prev !== undefined && next !== undefined) {
       if (prev !== next) return null
       runs[i] = prev
     } else if (prev !== undefined) {
       // After the last row held: the run must end the list.
-      const [start, count] = before.runs[prev]!
+      const [start, count] = present(before.runs[prev])
       if (start + count !== before.length) return null
       runs[i] = prev
     } else if (next !== undefined) {
       // Before the first row held: the run must start it.
-      if (before.runs[next]![0] !== 0) return null
+      if (present(before.runs[next])[0] !== 0) return null
       runs[i] = next
     } else {
       return null
     }
   }
   const counts = before.runs.map(() => 0)
-  for (const r of runs) counts[r]!++
+  for (const r of runs) counts[r] = (counts[r] ?? 0) + 1
   const out: Array<[number, number]> = []
   let shift = 0
   before.runs.forEach(([start, count], r) => {
-    if (counts[r]! > 0) out.push([start + shift, counts[r]!])
-    shift += counts[r]! - count
+    if (present(counts[r]) > 0) out.push([start + shift, present(counts[r])])
+    shift += present(counts[r]) - count
   })
   return { rows: after, runs: out, length: before.length + shift }
 }

@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Icon } from '../Icon.js'
 import { Button } from './Button.js'
+import { present } from '@aleph/shared'
 
 // The one text field (design-system D136, revised from D4 on 2026-11-21):
 // every form field and search field in the app is this component, so one
@@ -37,7 +38,7 @@ const join = (...parts: ReadonlyArray<string | false | undefined>) => parts.filt
 
 /** Empty an input the way typing would: React's `onChange` runs with `''`, then the caret returns. */
 function clearInput(input: HTMLInputElement) {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '')
+  present(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')).set!.call(input, '')
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.focus()
 }

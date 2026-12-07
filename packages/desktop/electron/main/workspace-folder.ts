@@ -28,7 +28,7 @@ import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 
@@ -442,7 +442,7 @@ export async function stageTexts(staging: string, label: string, texts: Readonly
   await mkdir(staging, { recursive: true })
   const staged = stagedNames(staging, label, texts.keys())
   await Promise.all(
-    [...texts].flatMap(([path, bytes]) => [writeWhole(staged.files.get(path)!, bytes), writeWhole(staged.copies.get(path)!, bytes)]),
+    [...texts].flatMap(([path, bytes]) => [writeWhole(present(staged.files.get(path)), bytes), writeWhole(present(staged.copies.get(path)), bytes)]),
   )
   return staged
 }
@@ -468,8 +468,8 @@ export function stageTextsSync(staging: string, label: string, texts: ReadonlyMa
   mkdirSync(staging, { recursive: true })
   const staged = stagedNames(staging, label, texts.keys())
   for (const [path, bytes] of texts) {
-    writeFileSync(staged.files.get(path)!, bytes)
-    writeFileSync(staged.copies.get(path)!, bytes)
+    writeFileSync(present(staged.files.get(path)), bytes)
+    writeFileSync(present(staged.copies.get(path)), bytes)
   }
   return staged
 }
@@ -503,7 +503,7 @@ export function landOrgFiles(
   if (several) rmSync(join(staging, LIST), { force: true })
   for (const [path, from] of changes) {
     if (from === null) gone.push(path)
-    else wrote.set(path, stamped(dir, path, blobs.get(path)!))
+    else wrote.set(path, stamped(dir, path, present(blobs.get(path))))
   }
   return { wrote, gone }
 }

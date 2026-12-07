@@ -2,7 +2,7 @@
 // one undo step. Every surface goes through here: the ``` typed on a row,
 // the menu's entries, Backspace in an empty block, the language picker.
 
-import { CODE_KIND, generateNKeysBetween, withHeaderLanguage, type Placement } from '@aleph/shared'
+import { CODE_KIND, generateNKeysBetween, withHeaderLanguage, type Placement, present } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { historyStore } from './history/index.js'
 import { localDataService } from './local-data-service.js'
@@ -57,7 +57,7 @@ export async function turnIntoText(blockId: string, code: string, placement: Pla
     if (placement.parentId === null || rest.length === 0) return
     const keys = generateNKeysBetween(placement.position, next, rest.length)
     for (const [i, line] of rest.entries()) {
-      await localDataService.createBlock(line, null, placement.parentId, keys[i]!)
+      await localDataService.createBlock(line, null, placement.parentId, present(keys[i]))
     }
   }, blockId)
 }

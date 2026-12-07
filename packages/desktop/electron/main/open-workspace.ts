@@ -33,7 +33,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, LIBRARY_BLOCK_ID, joinFolder, namedByLayout } from '@aleph/org'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import {
@@ -395,7 +395,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
             else found.set(path, recordOf(folder, path, text))
             copies.write(new Map([[path, text]]))
             records.delete(path)
-            if (text !== null) records.set(path, found.get(path)!)
+            if (text !== null) records.set(path, present(found.get(path)))
             changed.delete(path)
           } else if (opts.named.leave) changed.delete(path)
         }
@@ -439,7 +439,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
           const last = copies.readAll(records.keys())
           const found = withChanges(last, changed)
           const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
-          const trash = trashToLoad(trashFile, trashRecord(kept), () => ownTrash(kept!))
+          const trash = trashToLoad(trashFile, trashRecord(kept), () => ownTrash(present(kept)))
           if (opts.reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
             writeWorkspaceFiles(kept, folder, dir, version, now(), found, true, trashFile, false, unread)
             trashFile = readTrashFile(folder)
@@ -882,8 +882,8 @@ export function replaceIndex(dir: string, name: string): void {
   const from = indexFiles(name)
   const to = indexFiles(DB_FILENAME)
   for (let i = 0; i < from.length; i++) {
-    const src = join(dir, from[i]!)
-    if (existsSync(src)) renameSync(src, join(dir, to[i]!))
+    const src = join(dir, present(from[i]))
+    if (existsSync(src)) renameSync(src, join(dir, present(to[i])))
   }
 }
 

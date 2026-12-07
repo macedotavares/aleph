@@ -14,6 +14,7 @@ import {
   type ConvertedToClone,
   type Block,
   type BlockWithPlacement,
+  present,
 } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, flattenOrgLabel } from '@aleph/org'
 import { AppError, nowMs, toBlock, type Ctx } from './context.js'
@@ -281,7 +282,7 @@ export function moveTrashedRowsOut(ctx: Ctx, blockId: string, parentId: string, 
   const next = pluckGet<string>(ctx.db, 'SELECT position FROM placements WHERE parent_id = ? AND position > ? ORDER BY position LIMIT 1', parentId, position)
   const keys = generateNKeysBetween(position, next ?? null, rows.length)
   const move = statement(ctx.db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
-  rows.forEach((r, i) => move.run(parentId, keys[i]!, r.id))
+  rows.forEach((r, i) => move.run(parentId, present(keys[i]), r.id))
   return rows.map((r) => ({ placementId: r.id, position: r.position }))
 }
 

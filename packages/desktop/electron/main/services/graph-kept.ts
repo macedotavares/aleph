@@ -41,8 +41,7 @@
 
 import type { Database } from 'better-sqlite3'
 import type { GraphDelta, GraphMembership, GraphNames, GraphOpen, GraphSlots } from '@aleph/shared'
-import {
-  CODE_KIND,
+import { CODE_KIND,
   DAYS_BLOCK_ID,
   FIELDS_KIND,
   GRAPH_CHUNK,
@@ -56,8 +55,7 @@ import {
   GRAPH_NODE_WORDS,
   OPTIONS_KIND,
   TAGS_BLOCK_ID,
-  placeGroup,
-} from '@aleph/shared'
+  placeGroup, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 import { fieldHolders, inFieldSql } from './node-places.js'
@@ -296,8 +294,8 @@ export function buildGraph(db: Database): void {
     nodes.push([id, GRAPH_NODE_TAG, tagIndex(tag)])
   }
   const edges: Array<[source: number, target: number, kind: number]> = []
-  for (const [a, b] of graph.linkEdges) edges.push([slots.get(a)!, slots.get(b)!, GRAPH_EDGE_LINK])
-  for (const [a, t] of graph.supertagEdges) edges.push([slots.get(a)!, slots.get(t)!, GRAPH_EDGE_SUPERTAG])
+  for (const [a, b] of graph.linkEdges) edges.push([present(slots.get(a)), present(slots.get(b)), GRAPH_EDGE_LINK])
+  for (const [a, t] of graph.supertagEdges) edges.push([present(slots.get(a)), present(slots.get(t)), GRAPH_EDGE_SUPERTAG])
 
   const addTag = db.prepare('INSERT INTO graph_tags (idx, tag) VALUES (?, ?)')
   for (const [tag, index] of tags) addTag.run(index, tag)
@@ -323,7 +321,7 @@ export function buildGraph(db: Database): void {
     const floats = new Float32Array(bytes.buffer)
     const end = Math.min(nodes.length, (chunk + 1) * GRAPH_CHUNK)
     for (let slot = chunk * GRAPH_CHUNK; slot < end; slot++) {
-      const [id, kind, tag] = nodes[slot]!
+      const [id, kind, tag] = present(nodes[slot])
       const at = (slot - chunk * GRAPH_CHUNK) * GRAPH_NODE_WORDS
       const place = places.get(id)
       words[at] = kind
@@ -338,7 +336,7 @@ export function buildGraph(db: Database): void {
     const end = Math.min(edges.length, (chunk + 1) * GRAPH_CHUNK)
     for (let slot = chunk * GRAPH_CHUNK; slot < end; slot++) {
       const at = (slot - chunk * GRAPH_CHUNK) * GRAPH_EDGE_WORDS
-      words.set(edges[slot]!, at)
+      words.set(present(edges[slot]), at)
     }
     writeChunk.run(EDGES, chunk, new Uint8Array(words.buffer))
   }
@@ -546,7 +544,7 @@ class Keep {
       }
     }
     for (const a of [x, ...foldedInto(x, v => this.folded(v), v => this.valuesOf(v))]) {
-      const fa = this.factsOf(a)!
+      const fa = present(this.factsOf(a))
       for (const t of this.valuesOf(a)) link(t)
       for (const t of this.ids('SELECT y.id FROM graph_dates o JOIN graph_days y ON y.day = o.day WHERE o.owner = ?', a)) link(t)
       if (fa.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fa.content)) link(t)

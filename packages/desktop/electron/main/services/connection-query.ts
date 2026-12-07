@@ -7,8 +7,7 @@
 // names a property, a tag or a node the workspace lacks is refused whole,
 // every problem named by its path, before anything is written.
 
-import {
-  canonicalTagName,
+import { canonicalTagName,
   holdsMeaningClause,
   isThisNode,
   KIND_FILTERS,
@@ -21,8 +20,7 @@ import {
   type PropertyOp,
   type SearchRelation,
   type TagOp,
-  type TypedValue,
-} from '@aleph/shared'
+  type TypedValue, present } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
@@ -49,7 +47,7 @@ export function idFromApp(db: Db, ref: string): { id: string } | { problem: stri
   const ids = db.prepare("SELECT id FROM blocks WHERE id LIKE ? ESCAPE '\\' LIMIT 2").pluck().all(`${ref.replace(/[\\%_]/g, '\\$&')}%`) as string[]
   if (ids.length === 0) return { problem: `no node has an id starting “${ref}”.` }
   if (ids.length > 1) return { problem: `more than one node has an id starting “${ref}”: give more of it.` }
-  return { id: ids[0]! }
+  return { id: present(ids[0]) }
 }
 
 /** A tag's name as an app gives it, made the name a tag keeps: its `#` gone, lowercase. */

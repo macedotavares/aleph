@@ -2,7 +2,7 @@
 // under, its home placement, and the paths shown beside its rows
 // (docs/plans/split-placements.md, seam 3).
 
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type Placement, type AncestorEntry } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type Placement, type AncestorEntry, present } from '@aleph/shared'
 import { toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { rawGet } from './sql-rows.js'
@@ -172,7 +172,7 @@ export function buildAncestorPaths(ctx: Ctx, parentIds: (string | null)[]): Map<
   const allAncestors = new Set<string>(starting)
   const pathsRaw = new Map<string, string[]>()
   let walking = [...starting].map((pid) => ({ path: [pid], current: pid }))
-  for (const w of walking) pathsRaw.set(w.path[0]!, w.path)
+  for (const w of walking) pathsRaw.set(present(w.path[0]), w.path)
   for (let depth = 1; depth < 15 && walking.length > 0; depth += 1) {
     askParents(walking.map((w) => w.current))
     const climbing: typeof walking = []

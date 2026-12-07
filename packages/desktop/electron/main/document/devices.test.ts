@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
+import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -149,10 +149,10 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
   if (x === undefined || from === undefined) return
   const kind = random()
   if (kind < 0.3) {
-    tryMove(a, x, from, pick([HOME_BLOCK_ID, ...rows])!)
-    tryMove(b, x, from, pick([HOME_BLOCK_ID, ...rows])!)
+    tryMove(a, x, from, present(pick([HOME_BLOCK_ID, ...rows])))
+    tryMove(b, x, from, present(pick([HOME_BLOCK_ID, ...rows])))
   } else if (kind < 0.45) {
-    const to = pick([HOME_BLOCK_ID, ...rows])!
+    const to = present(pick([HOME_BLOCK_ID, ...rows]))
     tryMove(a, x, from, to)
     tryMove(b, x, from, to)
   } else if (kind < 0.7) {
@@ -161,7 +161,7 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
       settled(d)
     }
   } else {
-    const y = pick(rows)!
+    const y = present(pick(rows))
     const yFrom = pick(parentsMade(a, y))
     if (y === x || yFrom === undefined) return
     tryMove(a, x, from, y)
@@ -200,7 +200,7 @@ describe('the crossings (EA13b, §5)', () => {
       move(b, STEP, PROJECT, HOME_BLOCK_ID)
       exchange([a, b])
       for (const d of [a, b]) expect(parentsOf(d, STEP)).toEqual([HOME_BLOCK_ID])
-      const entries = documentState(a.doc.store).lists[HOME_BLOCK_ID]!.filter(e => e.b === STEP)
+      const entries = present(documentState(a.doc.store).lists[HOME_BLOCK_ID]).filter(e => e.b === STEP)
       expect(entries).toHaveLength(1)
       same(a, b, 'after')
     })
@@ -239,7 +239,7 @@ describe('the crossings (EA13b, §5)', () => {
     /** The row placed right after `id` under `parent`, and its first child's text. */
     const after = (d: Device, id: string, parent: string) => {
       const rows = d.ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(parent) as string[]
-      const next = rows[rows.indexOf(id) + 1]!
+      const next = present(rows[rows.indexOf(id) + 1])
       const note = d.ctx.db.prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position').pluck().get(next)
       return { text: contentOf(d, next), note }
     }
@@ -393,7 +393,7 @@ describe('the crossings (EA13b, §5)', () => {
           const label = d === a ? 'a' : 'b'
           const rows = d.ctx.db.prepare("SELECT id, property_id FROM block_properties WHERE block_id = ? AND key = 'rating'").all(PERSON) as Array<{ id: string; property_id: string | null }>
           expect(rows.map(r => r.property_id), label).toEqual([null])
-          expect(d.ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(rows[0]!.id), label).toEqual([SHARED])
+          expect(d.ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(present(rows[0]).id), label).toEqual([SHARED])
           expect(d.ctx.db.pragma('foreign_key_check'), label).toEqual([])
           expect(documentState(d.doc.store).settings['property_definitions']?.[rating], label).toBeUndefined()
         }
@@ -483,7 +483,7 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
         const row = templateRow(a)
         exchange([a, b])
         const [copy] = copiesOf(b, WRITE, row)
-        deleteRendering(b.ctx, placementOf(b.ctx.db, copy!, WRITE))
+        deleteRendering(b.ctx, placementOf(b.ctx.db, present(copy), WRITE))
         updateBlock(b.ctx, WRITE, 'TODO Write the thing, again', null)
         settled(b)
         exchange([a, b])
@@ -502,14 +502,14 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
         settled(a)
         tag(b, FILM, 'idea')
         addTagProperty(b.ctx, 'idea', STATUS)
-        const theirs = tagBlocksOf(b, 'idea')[0]!
+        const theirs = present(tagBlocksOf(b, 'idea')[0])
         updateBlock(b.ctx, MENTION, `Lunch about [[id:${theirs}][idea]]`, null)
         settled(b)
         exchange([a, b])
         for (const d of [a, b]) {
           const tags = tagBlocksOf(d, 'idea')
           expect(tags).toHaveLength(1)
-          const kept = tags[0]!
+          const kept = present(tags[0])
           for (const id of [PERSON, FILM]) expect(d.ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ?').pluck().all(id)).toContain('idea')
           const fields = d.ctx.db.prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY property_id').pluck().all('idea')
           expect(fields).toEqual([STATUS, DIRECTOR].sort())
@@ -595,7 +595,7 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
           setBlockNote(b.ctx, WRITE, note)
           settled(b)
         }
-        const status = getBlockProperties(b.ctx, WRITE).find(p => p.propertyId === STATUS)!
+        const status = present(getBlockProperties(b.ctx, WRITE).find(p => p.propertyId === STATUS))
         addPropertyValue(b.ctx, status, 'Todo', TODO)
         settled(b)
         exchange([a, b])
@@ -648,7 +648,7 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
           setBlockNote(b.ctx, WRITE, note)
           settled(b)
         }
-        const status = getBlockProperties(b.ctx, WRITE).find(p => p.propertyId === STATUS)!
+        const status = present(getBlockProperties(b.ctx, WRITE).find(p => p.propertyId === STATUS))
         addPropertyValue(b.ctx, status, 'Done', DONE)
         settled(b)
         exchange([a, b])
@@ -743,16 +743,16 @@ describe('another device (EA13b)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => i))("write apart and take each other's, and read the same (seed %i)", async seed => {
     await withDevices(async (a, b) => {
       const walks = [walkOps(a.ctx, seeded(0xa5a + seed), { calendar: false }), walkOps(b.ctx, seeded(0xb5b + seed), { calendar: false })]
-      for (const [i, d] of [a, b].entries()) walks[i]!.ops.push(...layoutOps(d.ctx, walks[i]!))
+      for (const [i, d] of [a, b].entries()) present(walks[i]).ops.push(...layoutOps(d.ctx, present(walks[i])))
       const crossings = seeded(0xc55 + seed)
       const both = [a, b]
       for (let round = 0; round * APART < STEPS; round++) {
         await new Promise(resolve => setImmediate(resolve))
         // Every other round, a crossing from the state they share.
-        if (round % 2 === 0) crossing(a, b, walks[0]!.live, crossings)
+        if (round % 2 === 0) crossing(a, b, present(walks[0]).live, crossings)
         // Each writes apart.
         for (const [i, d] of both.entries()) {
-          const { ops, at, pick } = walks[i]!
+          const { ops, at, pick } = present(walks[i])
           for (let k = 0; k < APART; k++, at.n++) {
             try {
               pick(ops)()
@@ -910,7 +910,7 @@ describe('another device (EA13b)', () => {
         expect(kept.settings['tag_colors']?.[NOTE_TAG], label).toBeUndefined()
         const rows = d.ctx.db.prepare("SELECT id, property_id, source FROM block_properties WHERE block_id = ? AND key = 'rating'").all(WRITE) as Array<{ id: string; property_id: string | null; source: string }>
         expect(rows.map(r => [r.property_id, r.source]), label).toEqual([[null, 'adhoc']])
-        expect(d.ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(rows[0]!.id), label).toEqual([SHARED])
+        expect(d.ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(present(rows[0]).id), label).toEqual([SHARED])
       }
     })
   })
@@ -934,7 +934,7 @@ describe("the folder's shared files (EA13c)", () => {
       updateBlock(a.ctx, PERSON, 'Ana Sousa Lima', null)
       settled(a)
       a.doc.settle()
-      const base = a.doc.folder.latestBase()!
+      const base = present(a.doc.folder.latestBase())
       expect(base.made).toBe(a.clock.now)
       expect(base.logs).toEqual({ [a.doc.identity.id]: '2026-12/06', [b.doc.identity.id]: '2026-11/05' })
       expect(bases()).toEqual([base.version])
@@ -977,10 +977,10 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
     await withDevices(async (a, b) => {
       // A while of writes on both, each taking the other's, as before the new one comes.
       const walks = [walkOps(a.ctx, seeded(0x1a1 + seed), { calendar: false }), walkOps(b.ctx, seeded(0x1b1 + seed), { calendar: false })]
-      for (const [i, d] of [a, b].entries()) walks[i]!.ops.push(...layoutOps(d.ctx, walks[i]!))
+      for (const [i, d] of [a, b].entries()) present(walks[i]).ops.push(...layoutOps(d.ctx, present(walks[i])))
       for (let round = 0; round < 6; round++) {
         for (const [i, d] of [a, b].entries()) {
-          const { ops, at, pick } = walks[i]!
+          const { ops, at, pick } = present(walks[i])
           for (let k = 0; k < 20; k++, at.n++) {
             try {
               pick(ops)()
@@ -1012,7 +1012,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       settled(a)
       exchange([a, b])
       rebase()
-      const base = a.doc.folder.latestBase()!.version
+      const base = present(a.doc.folder.latestBase()).version
       expect(a.doc.held(), 'no files saved since the base').toBeNull()
       // The files as the writer saved them, the trash file beside them.
       const saved = renderWorkspace(a.ctx.db)
@@ -1025,7 +1025,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       a.doc.rendered()
       const held = a.doc.held()
       expect(held?.base).toBe(base)
-      a.doc.folder.writeDevice({ name: 'a', kind: 'desktop', seen: a.clock.now, used: 0, writes: { since: 0, yielded: null, files: {}, trash: null, heard: {}, held: held! } })
+      a.doc.folder.writeDevice({ name: 'a', kind: 'desktop', seen: a.clock.now, used: 0, writes: { since: 0, yielded: null, files: {}, trash: null, heard: {}, held: present(held) } })
       if (files === 'named with an older base') {
         rebase()
         expect(a.doc.held(), 'no files saved since the newer base').toBeNull()
@@ -1192,7 +1192,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         for (const holder of [WRITE, PERSON]) {
           const rows = db.prepare("SELECT id, property_id, source FROM block_properties WHERE block_id = ? AND key = 'rating'").all(holder) as Array<{ id: string; property_id: string | null; source: string }>
           expect(rows.map(r => ({ property_id: r.property_id, source: r.source })), holder).toEqual([{ property_id: null, source: 'adhoc' }])
-          expect(db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(rows[0]!.id), holder).toEqual([SHARED])
+          expect(db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(present(rows[0]).id), holder).toEqual([SHARED])
         }
         expect(db.prepare('SELECT COUNT(*) FROM block_hidden_fields WHERE block_id = ?').pluck().get(PROJECT)).toBe(0)
         expect(db.prepare('SELECT COUNT(*) FROM property_definitions WHERE id = ?').pluck().get(rating)).toBe(0)
@@ -1205,7 +1205,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
   /** b takes what waits through the record path: the import apart, the apply in slices of `limit`. */
   function takeThroughRecord(b: Device, limit = 7): { steps: number } {
     const ask = b.doc.takeImportAsk()
-    const imported = runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
+    const imported = runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
     expect(imported.imported).toBe(true)
     expect(b.doc.pendingTake()).toBe(true)
     expect(b.doc.beginTakeApply()).toBe(true)
@@ -1269,13 +1269,13 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
       updateBlock(a.ctx, PROJECT, 'Written before the stop', null)
       settled(a)
       const ask = b.doc.takeImportAsk()
-      const imported = runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
+      const imported = runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {})
       expect(imported.imported).toBe(true)
       // b stops before applying. The next open finds the record and applies
       // it; the import finds the logs heard and never doubles them.
       b.doc.close()
       const zone = hostTimeZone()
-      const doc = new WorkspaceDocument(b.ctx.db, { dir: b.dir!, folder: b.doc.folder.folder, zone, later: () => {}, now: () => b.clock.now, writes: () => b.role.writes })
+      const doc = new WorkspaceDocument(b.ctx.db, { dir: present(b.dir), folder: b.doc.folder.folder, zone, later: () => {}, now: () => b.clock.now, writes: () => b.role.writes })
       doc.open()
       expect(doc.pendingTake()).toBe(true)
       expect(doc.take()).toBeNull()
@@ -1283,7 +1283,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
       while (!doc.takeStep(5, 0).done) {
         // In slices, as the session ticks them.
       }
-      const c: Device = { ctx: b.ctx, doc, clock: b.clock, role: b.role, dir: b.dir! }
+      const c: Device = { ctx: b.ctx, doc, clock: b.clock, role: b.role, dir: present(b.dir) }
       settled(c)
       expect(c.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(PROJECT)).toBe('Written before the stop')
       try {
@@ -1315,7 +1315,7 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
   /** b's import of what waits, apart, as the jobs process runs it. */
   const importFor = (b: Device) => {
     const ask = b.doc.takeImportAsk()
-    expect(runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
+    expect(runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
   }
   /** The record applied to its end, a few ids a step. */
   const land = (b: Device) => {
@@ -1474,7 +1474,7 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
     await withDevices(async (a, b) => {
       const walks = [walkOps(a.ctx, seeded(0x7a7 + seed), { calendar: false, trash: false }), walkOps(b.ctx, seeded(0x7b7 + seed), { calendar: false, trash: false })]
       const write = (d: Device) => {
-        const { ops, at, pick } = walks[d === a ? 0 : 1]!
+        const { ops, at, pick } = present(walks[d === a ? 0 : 1])
         try {
           pick(ops)()
         } catch {
@@ -1496,7 +1496,7 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
         // b writes as the import starts, its document yet to read it, and between the landing's steps.
         write(b)
         const ask = b.doc.takeImportAsk()
-        if (runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported) {
+        if (runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported) {
           expect(b.doc.beginTakeApply()).toBe(true)
           for (let n = 0; !b.doc.takeStep(2, 0).done; n++) {
             if (n % 3 !== 1) continue
@@ -1545,7 +1545,7 @@ describe('a take landing in steps (EA15b part 7, E21)', () => {
     const originals = new Map<string, (...args: unknown[]) => unknown>()
     let runs = 0
     for (const method of ['run', 'get', 'all', 'iterate']) {
-      const original = proto[method]!
+      const original = present(proto[method])
       originals.set(method, original)
       proto[method] = function (this: unknown, ...args: unknown[]) {
         runs++
@@ -1588,7 +1588,7 @@ describe('a take landing in steps (EA15b part 7, E21)', () => {
       deleteTag(a.ctx, 'bulk')
       settled(a)
       const ask = b.doc.takeImportAsk()
-      expect(runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
+      expect(runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
       expect(b.doc.beginTakeApply()).toBe(true)
       const units: number[] = []
       for (;;) {

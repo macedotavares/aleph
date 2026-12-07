@@ -20,7 +20,7 @@
 // receipt: undo writes the one back, redo the other.
 
 import { randomUUID } from 'node:crypto'
-import { newBlockId, parseViewWhere } from '@aleph/shared'
+import { newBlockId, parseViewWhere, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { indexToKey } from '@aleph/org'
 import {
@@ -214,7 +214,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
     if (ownSignature(version, id) !== ownSignature(live, id)) return false
     const v = childrenOf(version, id, false)
     const l = childrenOf(live, id, true)
-    if (v.length !== l.length || v.some((c, i) => c.id !== l[i]!.id)) return false
+    if (v.length !== l.length || v.some((c, i) => c.id !== present(l[i]).id)) return false
     return v.every(c => sameSubtree(c.id, seen))
   }
 
@@ -321,7 +321,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       after += 1
     }
     const current = childrenOf(live, parent, true)
-    const same = current.length === out.length && current.every((c, i) => c.id === out[i]!.id)
+    const same = current.length === out.length && current.every((c, i) => c.id === present(out[i]).id)
     if (!same) finalLists.set(parent, out)
   }
 

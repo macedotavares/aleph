@@ -2,7 +2,7 @@
 // shows as its trail, and each ancestor with its content
 // (docs/plans/split-placements.md, seam 4).
 
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry, present } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 import { pluckGet } from './sql-rows.js'
 import { firstLiveFieldHolder } from './node-places.js'
@@ -116,7 +116,7 @@ function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): { stack: string[]; f
     .pluck()
     .all(blockId, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as string[]
   if (parents.length !== 1) return null
-  const parent = parents[0]!
+  const parent = present(parents[0])
   const walked = walkAncestors(ctx, parent)
   if (inLibrary(ctx, parent)) {
     const stack = [...walked, parent].filter((id) => id !== ROOT_BLOCK_ID)

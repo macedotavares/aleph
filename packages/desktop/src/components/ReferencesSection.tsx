@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo } from 'react'
 import { useRememberedState } from '../hooks/useRememberedState.js'
 import { motion } from 'motion/react'
 import type { ClonedInEntry, EntriesList, ReferenceEntry } from '@aleph/shared'
-import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { useBlocksByTag } from '../hooks/useBlocksByTag.js'
 import { useBlockReferences } from '../hooks/useBlockReferences.js'
@@ -439,7 +439,7 @@ function EntriesWindow({
   const entries = useMemo(() => held.held.map(([, entry]) => entry), [held.held])
   useRowList([rank, index], entries.map(entryKey))
   // What it holds lands its topic as a section's entries do (EA6).
-  useShowBlocks(topics[0]!, entries.map((e) => e.block.id), [], linkTargetsOf(entries))
+  useShowBlocks(present(topics[0]), entries.map((e) => e.block.id), [], linkTargetsOf(entries))
   const indexOf = useCallback((match: (entry: ReferenceEntry) => boolean) => held.held.find(([, entry]) => match(entry))?.[0] ?? -1, [held.held])
   return (
     <RowWindow

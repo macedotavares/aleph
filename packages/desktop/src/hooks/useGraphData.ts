@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GraphDelta } from '@aleph/shared'
-import { GRAPH_CHUNK, GRAPH_NODE_WORDS } from '@aleph/shared'
+import { GRAPH_CHUNK, GRAPH_NODE_WORDS, present } from '@aleph/shared'
 import { GRAPH_SETTLED_MS, localDataService, onGraphDelta } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { GraphNames } from '../lib/graph-names.js'
@@ -103,7 +103,7 @@ class GraphCopy {
 
   /** The copy's records, for the window's check; null before it opens. */
   records(): ReturnType<typeof heldRecords> | null {
-    return this.opened() ? heldRecords(this.held!) : null
+    return this.opened() ? heldRecords(present(this.held)) : null
   }
 
   close(): void {
@@ -152,9 +152,9 @@ class GraphCopy {
     let shape = delta.edges.length > 0 || delta.tags.length > 0
     const renamed: number[] = [...delta.labels]
     for (let i = 0; i < delta.nodes.length; i += 5) {
-      const slot = delta.nodes[i]!
+      const slot = present(delta.nodes[i])
       const at = slot * GRAPH_NODE_WORDS
-      const was = slot < held.nodeSlots ? held.nodes[at]! : 0
+      const was = slot < held.nodeSlots ? present(held.nodes[at]) : 0
       if (was !== delta.nodes[i + 1] || (slot < held.nodeSlots ? held.nodes[at + 1] : -1) !== delta.nodes[i + 2]) shape = true
       if (was !== delta.nodes[i + 1]) renamed.push(slot)
     }
@@ -164,8 +164,8 @@ class GraphCopy {
       for (let k = 0; k < words.length / GRAPH_NODE_WORDS; k++) {
         const slot = chunk * GRAPH_CHUNK + k
         const at = slot * GRAPH_NODE_WORDS
-        const was = slot < held.nodeSlots ? held.nodes[at]! : 0
-        const kind = words[k * GRAPH_NODE_WORDS]!
+        const was = slot < held.nodeSlots ? present(held.nodes[at]) : 0
+        const kind = present(words[k * GRAPH_NODE_WORDS])
         if (was !== kind || (kind !== 0 && held.nodes[at + 1] !== words[k * GRAPH_NODE_WORDS + 1])) shape = true
         if (was !== kind) renamed.push(slot)
       }

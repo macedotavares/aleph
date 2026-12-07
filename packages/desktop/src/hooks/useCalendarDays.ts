@@ -4,6 +4,7 @@ import { useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { DAYS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { present } from '@aleph/shared'
 
 /** How long a run of writes settles before the days are read again. */
 export const REFRESH_MS = 400
@@ -45,7 +46,7 @@ export function useCalendarDays(): { days: readonly CalendarDay[] | null; refres
 
 function sameDays(a: readonly CalendarDay[], b: readonly CalendarDay[]): boolean {
   return a.length === b.length && a.every((d, i) => {
-    const e = b[i]!
+    const e = present(b[i])
     return d.blockId === e.blockId && d.placementId === e.placementId && d.iso === e.iso && d.monthId === e.monthId && d.yearId === e.yearId
   })
 }

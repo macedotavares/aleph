@@ -14,6 +14,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { present } from '@aleph/shared'
 
 type Args = Record<string, unknown>
 
@@ -88,7 +89,7 @@ function withoutLabels(text: string): string {
 
 /** The nodes a text's `[[id:…]]` links name. */
 function linkIds(text: string): Set<string> {
-  return new Set([...text.matchAll(/\[\[id:([^\][]*)\]/g)].map(m => m[1]!))
+  return new Set([...text.matchAll(/\[\[id:([^\][]*)\]/g)].map(m => present(m[1])))
 }
 
 /** A `BlockWithPlacement` the call made. */

@@ -27,6 +27,7 @@ import type { App, IpcMain } from 'electron'
 import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@aleph/shared'
 import { size } from './audit-size.js'
 import { partialIndexes, planOf, wholeScans } from './db/whole-scans.js'
+import { present } from '@aleph/shared'
 
 const AUDIT = process.env['ALEPH_AUDIT'] === '1'
 
@@ -222,10 +223,10 @@ function patchSql(): void {
   const probe = new Database(':memory:')
   const proto = Object.getPrototypeOf(probe.prepare('SELECT 1')) as Record<string, (...a: unknown[]) => unknown>
   probe.close()
-  const run = proto['run']!
-  const get = proto['get']!
-  const all = proto['all']!
-  const iterate = proto['iterate']!
+  const run = present(proto['run'])
+  const get = present(proto['get'])
+  const all = present(proto['all'])
+  const iterate = present(proto['iterate'])
   proto['run'] = function (this: Statement, ...args: unknown[]) {
     const start = performance.now()
     const out = run.apply(this, args) as { changes: number }
@@ -351,7 +352,7 @@ function patchFiles(): void {
     }
   }
   const sync = (name: string, op: FileOp, bytes: (args: unknown[], out: unknown) => number = () => 0) => {
-    const inner = f[name]!
+    const inner = present(f[name])
     f[name] = function (...args: unknown[]) {
       const start = performance.now()
       const out = inner.apply(fs, args)
@@ -365,7 +366,7 @@ function patchFiles(): void {
   // A rename counts at its source, as every op does, and lands at its
   // destination with the file's size there: a save renames its file into
   // the folder, and would otherwise count no byte of it (EA15c).
-  const renameSync = f['renameSync']!
+  const renameSync = present(f['renameSync'])
   f['renameSync'] = function (...args: unknown[]) {
     const start = performance.now()
     const out = renameSync.apply(fs, args)
@@ -384,7 +385,7 @@ function patchFiles(): void {
 
   const p = fs.promises as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
   const later = (name: string, op: FileOp, bytes: (args: unknown[], out: unknown) => number = () => 0) => {
-    const inner = p[name]!
+    const inner = present(p[name])
     p[name] = function (...args: unknown[]) {
       const start = performance.now()
       return inner.apply(fs.promises, args).then(out => {
@@ -394,7 +395,7 @@ function patchFiles(): void {
     }
   }
   later('writeFile', 'write', a => bytesOf(a[1]))
-  const rename = p['rename']!
+  const rename = present(p['rename'])
   p['rename'] = function (...args: unknown[]) {
     const start = performance.now()
     return rename.apply(fs.promises, args).then(out => {

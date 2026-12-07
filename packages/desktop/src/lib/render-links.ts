@@ -10,8 +10,7 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-import {
-  closingOfLabel,
+import { closingOfLabel,
   contentPieces,
   emphasisKey,
   figureKindOf,
@@ -24,8 +23,7 @@ import {
   type Emphasis,
   type InlinePiece,
   type LinkPiece,
-  type OrgCodeMark,
-} from '@aleph/shared'
+  type OrgCodeMark, present } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { AUTO_LINK_HINT } from './platform.js'
 import { fileNodeOf } from './file-nodes.js'
@@ -93,7 +91,7 @@ export function asWebAddress(text: string): string | null {
   const trimmed = text.trim()
   if (trimmed === '' || /\s/u.test(trimmed)) return null
   const segments = splitUrlSegments(trimmed)
-  if (segments.length !== 1 || segments[0]!.kind !== 'url' || segments[0]!.value !== trimmed) return null
+  if (segments.length !== 1 || present(segments[0]).kind !== 'url' || present(segments[0]).value !== trimmed) return null
   return normalizeAutoLinkUrl(trimmed)
 }
 
@@ -215,7 +213,7 @@ export function removeFileLink(content: string, path: string): string {
 export function parseSoleFileLink(content: string): { path: string; label: string } | null {
   const pieces = linkPieces(content.trim())
   if (pieces.length !== 1) return null
-  const only = pieces[0]!
+  const only = present(pieces[0])
   return only.kind === 'file' ? { path: only.path, label: only.label } : null
 }
 
@@ -235,7 +233,7 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
   const trimmed = content.trim()
   const pieces = linkPieces(trimmed)
   if (pieces.length !== 1) return null
-  const only = pieces[0]!
+  const only = present(pieces[0])
   if (only.kind !== 'link') return null
   return { id: only.id, label: only.label }
 }

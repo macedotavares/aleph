@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { present } from '@aleph/shared'
 import type { Placement } from '@floating-ui/dom'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
@@ -55,7 +56,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
     const atPoint = x !== undefined && y !== undefined
     const anchor = anchorRef?.current
     if (!atPoint && !anchor) return
-    const reference = atPoint ? pointReference(x, y) : anchor!
+    const reference = atPoint ? pointReference(x, y) : present(anchor)
     const g = gap ?? (atPoint ? 0 : POPUP_GAP)
     // Where it opens before `float` has placed it: at the point, or under
     // the anchor. It never starts hidden: a menu that takes the focus as it

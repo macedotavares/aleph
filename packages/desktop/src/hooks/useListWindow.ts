@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ListWindow } from '@aleph/shared'
 import { useTopicVersions } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { present } from '@aleph/shared'
 
 // A list of entries a page shows through a window (EA10,
 // docs/plans/ea10-long-lists-by-window.md, §5): a tag's rows, a References
@@ -81,11 +82,11 @@ export function useListWindow<T>(
       const length = windows[windows.length - 1]?.length ?? base.length
       // Read at another length, the list changed: only the fresh windows hold.
       const next = new Map(replace || length !== base.length ? [] : base.chunks)
-      windows.forEach((w, i) => next.set(chunks[i]!, w.rows))
+      windows.forEach((w, i) => next.set(present(chunks[i]), w.rows))
       const [lo, hi] = view.current
       const centre = (lo + hi) / 2 / ENTRIES_CHUNK
       const kept = [...next.keys()].sort((a, b) => Math.abs(a - centre) - Math.abs(b - centre)).slice(0, HELD_CHUNKS)
-      return { key, loaded: true, length, chunks: new Map(kept.map((c) => [c, next.get(c)!])) }
+      return { key, loaded: true, length, chunks: new Map(kept.map((c) => [c, present(next.get(c))])) }
     })
   }, [key, seeded])
 
@@ -131,12 +132,12 @@ export function useListWindow<T>(
 
   const sorted = useMemo(() => [...held.chunks.keys()].sort((a, b) => a - b), [held.chunks])
   const heldEntries = useMemo(
-    () => sorted.flatMap((c) => held.chunks.get(c)!.map((entry, i) => [c * ENTRIES_CHUNK + i, entry] as const)),
+    () => sorted.flatMap((c) => present(held.chunks.get(c)).map((entry, i) => [c * ENTRIES_CHUNK + i, entry] as const)),
     [sorted, held.chunks],
   )
   useShownCheck(
     label,
-    () => readRef.current(sorted.map((c) => [c * ENTRIES_CHUNK, ENTRIES_CHUNK] as const)).then((ws) => ws.map((w, i) => [w.length, w.rows.slice(0, held.chunks.get(sorted[i]!)!.length)])),
+    () => readRef.current(sorted.map((c) => [c * ENTRIES_CHUNK, ENTRIES_CHUNK] as const)).then((ws) => ws.map((w, i) => [w.length, w.rows.slice(0, held.chunks.get(present(sorted[i]))!.length)])),
     sorted.map((c) => [held.length, held.chunks.get(c)]),
   )
 

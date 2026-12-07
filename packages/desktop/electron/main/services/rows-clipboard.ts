@@ -7,7 +7,7 @@
 // tagged node, which the Library files, or a node placed twice) goes in as a
 // placement line, so a paste keeps it the same node; the rest is copied.
 
-import { hostTimeZone, newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId, present } from '@aleph/shared'
 import {
   CODE_KIND,
   CONTAINER_KINDS,
@@ -242,7 +242,7 @@ function textHtml(content: string): string {
   }
   text += content.slice(at)
   return escapeHtml(flattenOrgLabel(text)).replace(/\uE000(\d+)\uE001/gu, (_, n: string) => {
-    const link = links[Number(n)]!
+    const link = present(links[Number(n)])
     return `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`
   })
 }

@@ -8,7 +8,7 @@
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { versionPage } from '@aleph/org'
-import { isCommitId, type OpenedVersion } from '@aleph/shared'
+import { isCommitId, type OpenedVersion, present } from '@aleph/shared'
 import { runMigrations, seedIfNeeded } from '../db/index.js'
 import type { Ctx, VersionsPort } from '../services/context.js'
 import type { WorkspaceHistory } from './workspace-history.js'
@@ -44,7 +44,7 @@ export class VersionIndexes implements VersionsPort {
     if (!this.open.has(scope)) {
       this.open.set(scope, { ctx: this.scratch(view.text), text })
       while (this.open.size > KEEP) {
-        const oldest = this.open.keys().next().value!
+        const oldest = present(this.open.keys().next().value)
         this.drop(oldest)
       }
     }

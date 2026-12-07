@@ -8,6 +8,7 @@
 // its text each time, 40 nodes 1.6 s of the worker at 100k.
 
 import type { SemanticHit } from '@aleph/shared'
+import { present } from '@aleph/shared'
 
 /** One kept answer: what it ranked by, what it listed, and below what score a vector stays out of it. */
 interface Answer {
@@ -45,7 +46,7 @@ function answerOf(vector: Float32Array | null, hits: readonly SemanticHit[], lim
     hits,
     listed: new Set(hits.map((h) => h.blockId)),
     limit,
-    floor: hits.length < limit ? -Infinity : hits.at(-1)!.score,
+    floor: hits.length < limit ? -Infinity : present(hits.at(-1)).score,
     rows,
     current: true,
   }
@@ -54,7 +55,7 @@ function answerOf(vector: Float32Array | null, hits: readonly SemanticHit[], lim
 function keep(into: Map<string, Answer>, key: string, answer: Answer): void {
   into.delete(key)
   into.set(key, answer)
-  if (into.size > KEPT) into.delete(into.keys().next().value!)
+  if (into.size > KEPT) into.delete(present(into.keys().next().value))
 }
 
 /** Whether a change to `changed` could change what `answer` lists. */
@@ -65,7 +66,7 @@ function touches(answer: Answer, changed: ReadonlySet<string>, vectorOf: (id: st
     const v = vectorOf(id)
     if (v === undefined) continue
     let score = 0
-    for (let k = 0; k < v.length; k++) score += v[k]! * answer.vector[k]!
+    for (let k = 0; k < v.length; k++) score += (v[k] ?? 0) * (answer.vector[k] ?? 0)
     if (score >= answer.floor - ROUNDING) return true
   }
   return false

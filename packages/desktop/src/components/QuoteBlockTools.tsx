@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { figureKindOf, noterPage } from '@aleph/shared'
+import { figureKindOf, noterPage, present } from '@aleph/shared'
 import { fileNodeAt } from '../lib/file-nodes.js'
 import { fileLinksIn } from '../lib/render-links.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -41,7 +41,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
     // The rows above, nearest first, each read once.
     const above: Array<{ id: string; content: string }> = []
     for (let i = ancestorIds.length - 1; i >= 0; i -= 1) {
-      const id = ancestorIds[i]!
+      const id = present(ancestorIds[i])
       try {
         above.push({ id, content: (await localDataService.getBlock(id)).content })
       } catch {

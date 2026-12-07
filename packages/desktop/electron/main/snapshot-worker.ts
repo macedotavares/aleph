@@ -8,12 +8,13 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { SnapshotBuilder, type SnapshotReply, type SnapshotRequest } from './org-sync/snapshot-builds.js'
+import { present } from '@aleph/shared'
 
 const { indexPath, folder } = workerData as { indexPath: string; folder: string }
 const open = () => new Database(indexPath, { readonly: true, fileMustExist: true })
 let db = open()
 const builder = new SnapshotBuilder(folder)
-const port = parentPort!
+const port = present(parentPort)
 
 port.on('message', (message: SnapshotRequest) => {
   const reply = (answer: SnapshotReply) => port.postMessage(answer)

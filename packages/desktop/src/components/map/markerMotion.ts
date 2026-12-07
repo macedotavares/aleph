@@ -2,6 +2,7 @@ import { Marker, type Map as MapLibreMap } from 'maplibre-gl'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { MapPin } from '@aleph/shared'
 import { token, tokenMs } from '../../lib/css-tokens.js'
+import { present } from '@aleph/shared'
 
 // Groups split and join with motion (docs/plans/map-section.md, part 3, from
 // Atlante's `markerMotion.ts`), so the map keeps its sense of place as the
@@ -115,13 +116,13 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
         if (owner === undefined) continue
         const count = (counts.get(owner) ?? 0) + 1
         counts.set(owner, count)
-        if (origin === undefined || count > counts.get(origin)!) origin = owner
+        if (origin === undefined || count > present(counts.get(origin))) origin = owner
       }
       if (origin === undefined) {
         glide(m.key, el, [{ transform: small, opacity: 0 }, { transform: 'none', opacity: 1 }], 0, 0, quick, easeOut)
         continue
       }
-      const from = drawnAt(before.get(origin)!)
+      const from = drawnAt(present(before.get(origin)))
       const to = map.project([m.lng, m.lat])
       const dx = from.x - to.x
       const dy = from.y - to.y
@@ -145,7 +146,7 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
       const here = map.project([old.lng, old.lat])
       const sx = from.x - here.x
       const sy = from.y - here.y
-      const into = destinations.size === 1 ? now.get([...destinations][0]!) : undefined
+      const into = destinations.size === 1 ? now.get(present([...destinations][0])) : undefined
       const start = `translate(${sx}px, ${sy}px)`
       let end = `${start} ${small}`
       if (into !== undefined) {

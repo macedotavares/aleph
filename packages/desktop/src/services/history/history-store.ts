@@ -1,7 +1,7 @@
 import type { BlockWithPlacement, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, isLongWriteCancelled } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, isLongWriteCancelled, present } from '@aleph/shared'
 import { getCursorOffset, setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
 import { contentToVisibleText, parseSoleFileLink } from '../../lib/render-links.js'
 import { updateFileNodes } from '../../lib/file-nodes.js'
@@ -234,7 +234,7 @@ class HistoryStore {
     }
     let at = -1
     for (let i = this.past.length - 1; i >= 0; i--) {
-      const b = this.past[i]!
+      const b = present(this.past[i])
       if (b.commands.some((c) => c.kind === 'createBlock' && c.blockId === blockId)) {
         at = i
         break
@@ -242,7 +242,7 @@ class HistoryStore {
       if (touches(b)) return false
     }
     if (at === -1) return false
-    const made = this.past[at]!
+    const made = present(this.past[at])
     this.past.splice(at, 1)
     this.active = made
     // Held while the removal records, so an undo can't move the stack under it.
@@ -284,7 +284,7 @@ class HistoryStore {
     const drop: number[] = []
     let creation: { at: number; rest: Command[] } | null = null
     for (let i = this.past.length - 2; i >= 0; i--) {
-      const b = this.past[i]!
+      const b = present(this.past[i])
       if (!names(b.commands)) continue
       if (b.label === 'typing' && b.commands.every((c) => c.kind === 'updateBlock' && c.blockId === blockId)) {
         taken.push(b.commands)
@@ -295,7 +295,7 @@ class HistoryStore {
       if (k !== -1) {
         const rest = b.commands.filter((_, j) => j !== k)
         if (!names(rest)) {
-          taken.push([b.commands[k]!])
+          taken.push([present(b.commands[k])])
           creation = { at: i, rest }
         }
       }
@@ -305,7 +305,7 @@ class HistoryStore {
     top.commands = [...taken.reverse().flat(), ...top.commands]
     if (creation !== null) {
       if (creation.rest.length === 0) drop.push(creation.at)
-      else this.past[creation.at]!.commands = creation.rest
+      else present(this.past[creation.at]).commands = creation.rest
     }
     for (const i of drop.sort((a, b) => b - a)) this.past.splice(i, 1)
   }
@@ -444,7 +444,7 @@ class HistoryStore {
     const batches = this.active ? [this.active, ...[...this.past].reverse()] : [...this.past].reverse()
     for (const batch of batches) {
       for (let i = batch.commands.length - 1; i >= 0; i--) {
-        const cmd = batch.commands[i]!
+        const cmd = present(batch.commands[i])
         if (cmd.kind !== 'updateBlock' || cmd.blockId !== blockId) continue
         if (cmd.after !== content) return
         cmd.labels = [...(cmd.labels ?? []), ...(receipt === null ? [] : [receipt])]
@@ -535,7 +535,7 @@ class HistoryStore {
     this.coalescerSuspend?.()
     try {
       for (let i = 0; i < ordered.length; i++) {
-        const cmd = ordered[i]!
+        const cmd = present(ordered[i])
         // A run of rows trashed together (a selection's Delete) goes back,
         // or again, in one call: 1,200 calls took ten seconds.
         if (cmd.kind === 'trashBlock' && ordered[i + 1]?.kind === 'trashBlock') {
@@ -703,8 +703,8 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
         const made = r.created.map((m) => rows.get(m.placementId))
         if (made.some((row) => row === undefined)) return null
         for (const row of undo ? [...made].reverse() : made) {
-          const slot = { blockId: row!.block.id, placementId: row!.placement.id, parentId: row!.placement.parentId }
-          ops.push(undo ? { kind: 'trash', ...slot, made: true } : { kind: 'restore', ...slot, position: row!.placement.position })
+          const slot = { blockId: present(row).block.id, placementId: present(row).placement.id, parentId: present(row).placement.parentId }
+          ops.push(undo ? { kind: 'trash', ...slot, made: true } : { kind: 'restore', ...slot, position: present(row).placement.position })
         }
         break
       }
@@ -984,7 +984,7 @@ async function applyCommand(
         // Each alone, so one gone already doesn't keep the rest.
         for (const id of cmd.receipt?.seeded ?? []) await svc.takeAwayMade(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // The rows the block kept out before the tag came on, kept out again.
-        if ((cmd.receipt?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, cmd.receipt!.undeclined!)
+        if ((cmd.receipt?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, present(present(cmd.receipt).undeclined))
         if (cmd.receipt?.tagBlockCreated) await svc.takeAwayMade(cmd.receipt.tagBlockCreated).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
       } else {
         // The tag the undo took away comes back first, with its id and its
@@ -1003,7 +1003,7 @@ async function applyCommand(
         const added = await svc.addTag(cmd.blockId, cmd.tag)
         for (const id of added?.seeded ?? []) await svc.takeAwayMade(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // And the rows the block kept out stay out: the tag came back, as it was.
-        if ((added?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, added!.undeclined!)
+        if ((added?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, present(present(added).undeclined))
         // Nor any default: the fields kept their values when it came off.
         for (const id of added?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // The box the tag took, back as it was: re-tagging gives an

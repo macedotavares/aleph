@@ -11,7 +11,7 @@
 // previews, and a search node's results.
 
 import { useCallback, useRef } from 'react'
-import { PROPERTIES_BLOCK_ID, type BlockProperty, type CalendarDay } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, type BlockProperty, type CalendarDay, present } from '@aleph/shared'
 import { childrenTopic, useDataVersion, useVersionReader } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { preloadBlock } from './useBlock.js'
@@ -80,7 +80,7 @@ export function useDayPreload(): (days: readonly CalendarDay[], unmounted: reado
       const below: string[] = []
       parents.forEach((parent, i) => {
         const rows = lists[i] ?? []
-        primeChildren(parent, rows, { shared: true, readAt: at[i]! })
+        primeChildren(parent, rows, { shared: true, readAt: present(at[i]) })
         // A month's rows are its days, read as days.
         if (depth === 0 && !dayIds.has(parent)) return
         for (const row of rows) {

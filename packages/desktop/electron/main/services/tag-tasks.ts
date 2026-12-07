@@ -15,7 +15,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { OPTIONS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
@@ -126,8 +126,8 @@ function mappingOf(db: Database, setting: TagTaskSetting): Mapping | null {
   return {
     fieldId: setting.fieldId,
     boolean: false,
-    done: pick(setting.doneId, options[options.length - 1]!),
-    todo: pick(setting.todoId, options[0]!),
+    done: pick(setting.doneId, present(options[options.length - 1])),
+    todo: pick(setting.todoId, present(options[0])),
   }
 }
 
@@ -187,7 +187,7 @@ function fieldIsDone(db: Database, blockId: string, m: Mapping): boolean {
     if (v === undefined) return false
     return (contentOf(db, v.ref_block_id) ?? v.value).trim() === 'true'
   }
-  return values.some(v => v.ref_block_id === m.done!.id)
+  return values.some(v => v.ref_block_id === present(m.done).id)
 }
 
 /** A value block nothing else uses: no placement, no children, one value row. */
@@ -247,12 +247,12 @@ function newValueBlock(db: Database, content: string, now: number): string {
 
 /** Set the mapped field to Done or Not done. A no-op when it already reads so. */
 function setField(db: Database, blockId: string, m: Mapping, done: boolean, now: number): void {
-  if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, m.todo!.id))) return
+  if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, present(m.todo).id))) return
   const rowId = fieldRowFor(db, blockId, m.fieldId, now)
   if (m.boolean) {
     const text = done ? 'true' : 'false'
     const values = valuesOf(db, rowId)
-    const only = values.length === 1 ? values[0]! : null
+    const only = values.length === 1 ? present(values[0]) : null
     if (only !== null && only.ref_block_id !== null && isPrivate(db, only.ref_block_id)) {
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, only.ref_block_id)
       db.prepare('UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
@@ -261,7 +261,7 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
       insertValue(db, rowId, text, newValueBlock(db, text, now), 0, now)
     }
   } else {
-    const target = done ? m.done! : m.todo!
+    const target = done ? present(m.done) : present(m.todo)
     clearValues(db, rowId, now)
     insertValue(db, rowId, target.label, target.id, 0, now)
   }
@@ -272,7 +272,7 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
   const rowId = fieldRowOf(db, blockId, m.fieldId)
   if (rowId === null) return false
   const values = valuesOf(db, rowId)
-  return values.length === 1 && values[0]!.ref_block_id === optionId
+  return values.length === 1 && present(values[0]).ref_block_id === optionId
 }
 
 /** Put a field back as a snapshot found it: the undo of a tick or an untick. */
@@ -505,7 +505,7 @@ export function getTagTask(ctx: Ctx, tagId: string): TagTaskInfo {
 function pinned(db: Database, setting: TagTaskSetting): TagTaskSetting {
   const m = mappingOf(db, setting)
   if (m === null || m.boolean) return setting
-  return { ...setting, doneId: m.done!.id, todoId: m.todo!.id }
+  return { ...setting, doneId: present(m.done).id, todoId: present(m.todo).id }
 }
 
 /**

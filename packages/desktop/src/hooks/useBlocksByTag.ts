@@ -4,6 +4,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
+import { present } from '@aleph/shared'
 
 /** A tag's rows its section reads first, and each "Show more…" past them (EA10). */
 const TAGGED_PAGE = 200
@@ -23,7 +24,7 @@ export function useBlocksByTag(tag: string) {
   const [shown, setShown] = useState({ tag, count: TAGGED_PAGE })
   const count = shown.tag === tag ? shown.count : TAGGED_PAGE
   const readPage = useCallback(
-    () => localDataService.readEntriesWindows([{ list: { kind: 'tagged', tag }, start: 0, count }]).then(([w]) => ({ blocks: w!.rows, total: w!.length })),
+    () => localDataService.readEntriesWindows([{ list: { kind: 'tagged', tag }, start: 0, count }]).then(([w]) => ({ blocks: present(w).rows, total: present(w).length })),
     [tag, count],
   )
 

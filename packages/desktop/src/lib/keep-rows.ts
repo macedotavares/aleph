@@ -1,4 +1,5 @@
 import type { BlockReferences, BlockWithPlacement, ClonedInEntry, PropertyReferenceGroup, ReferenceEntry } from '@aleph/shared'
+import { present } from '@aleph/shared'
 
 // A list fetched again after an edit comes back as new objects, one per
 // row, though almost every row is as it was. The rows are told apart by
@@ -80,8 +81,8 @@ export function samePlaces(a: readonly BlockWithPlacement[], b: readonly BlockWi
   if (a === b) return true
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
-    const x = a[i]!
-    const y = b[i]!
+    const x = present(a[i])
+    const y = present(b[i])
     if (x === y) continue
     if (x.block.id !== y.block.id || x.placement.id !== y.placement.id || x.placement.position !== y.placement.position) return false
   }

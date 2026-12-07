@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone, parseOrgDate } from '@aleph/shared'
+import { hostTimeZone, parseOrgDate, present } from '@aleph/shared'
 import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
 import { listWholeFolder, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
@@ -243,7 +243,7 @@ export function graphOf(db: Database) {
     graph,
     file: files.text,
     trashFile: renderTrash(db, files.written).text,
-    listed: readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids.join(' ')),
+    listed: present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids.join(' ')),
     blocks,
     children,
     tags,

@@ -8,7 +8,7 @@
 // once it is gone. Runs in the worker, and in tests with a fake embedder.
 
 import { createHash } from 'node:crypto'
-import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
 import { ownFieldsBelowArm } from '../services/node-places.js'
@@ -58,7 +58,7 @@ async function embedStale(
   for (let i = 0; i < stale.length; i += BATCH) {
     const batch = stale.slice(i, i + BATCH)
     const vectors = await embed(batch.map((b) => b.text))
-    const rows = batch.map((b, k) => ({ blockId: b.blockId, hash: b.hash, vector: encodeVector(vectors[k]!) }))
+    const rows = batch.map((b, k) => ({ blockId: b.blockId, hash: b.hash, vector: encodeVector(present(vectors[k])) }))
     store.put(rows)
     for (const r of rows) index.set(r.blockId, r.vector.q8, r.vector.scale)
     onBatch(batch.length)
@@ -110,7 +110,7 @@ function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
     const seen = new Set([id])
     for (let at = id; ; ) {
       if (!parent.has(at)) parent.set(at, pageParentsOf(ctx, [at]).get(at) ?? null)
-      const p = parent.get(at)!
+      const p = parent.get(at) ?? null
       if (p === null || seen.has(p)) return chain
       chain.push(p)
       seen.add(p)
@@ -176,11 +176,11 @@ async function passOver(
   const written = new Set(wanted.map((w) => w.blockId))
   const absent = ids.filter((id) => !written.has(id) && stored.has(id))
   const gone = absent.filter((id) => !existing.has(id))
-  const kept = absent.filter((id) => existing.has(id) && stored.get(id)!.live)
+  const kept = absent.filter((id) => existing.has(id) && present(stored.get(id)).live)
   store.remove(gone)
   store.setLive(kept, false)
   for (const id of [...gone, ...kept]) index.delete(id)
-  const back = wanted.filter((w) => stored.get(w.blockId)?.hash === w.hash && !stored.get(w.blockId)!.live).map((w) => w.blockId)
+  const back = wanted.filter((w) => stored.get(w.blockId)?.hash === w.hash && !present(stored.get(w.blockId)).live).map((w) => w.blockId)
   store.setLive(back, true)
   store.loadInto(index, back)
   const stale = wanted.filter((w) => stored.get(w.blockId)?.hash !== w.hash)
@@ -229,7 +229,7 @@ export async function runWhole(
     if (rows.length === 0) break
     const r = await passOver(ctx, store, index, embed, rows.map((row) => row[1]))
     addUp(result, r)
-    from = rows.at(-1)![0]
+    from = present(rows.at(-1))[0]
     done += rows.length
     options.onSlice?.(from, Math.min(done, total), total, r.changed)
   }
@@ -244,7 +244,7 @@ export async function runWhole(
       result.changed.add(id)
     }
     result.removed += gone.length
-    after = ids.at(-1)!
+    after = present(ids.at(-1))
   }
   result.total = index.size
   return result

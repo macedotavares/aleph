@@ -14,6 +14,7 @@ import type { Database as Db } from 'better-sqlite3'
 import type { SemanticHit } from '@aleph/shared'
 import { loadKernel, type DotKernel } from './kernel.js'
 import type { SemanticChanges } from './worker-protocol.js'
+import { present } from '@aleph/shared'
 
 /** Bumped when the table's shape changes; a mismatch starts the cache over. */
 const FORMAT = '2'
@@ -29,10 +30,10 @@ export interface EncodedVector {
 /** A unit vector encoded: each component in steps of its largest over 127. */
 export function encodeVector(v: Float32Array): EncodedVector {
   let max = 0
-  for (let k = 0; k < v.length; k++) max = Math.max(max, Math.abs(v[k]!))
+  for (let k = 0; k < v.length; k++) max = Math.max(max, Math.abs((v[k] ?? 0)))
   const scale = max === 0 ? 1 : max / 127
   const q8 = new Int8Array(v.length)
-  for (let k = 0; k < v.length; k++) q8[k] = Math.round(v[k]! / scale)
+  for (let k = 0; k < v.length; k++) q8[k] = Math.round((v[k] ?? 0) / scale)
   return { q8, scale, f16: Float16Array.from(v) }
 }
 
@@ -260,7 +261,7 @@ export class VectorIndex {
   get(blockId: string): Float32Array | undefined {
     const slot = this.slots.get(blockId)
     if (slot === undefined) return undefined
-    const scale = this.scales[slot]!
+    const scale = (this.scales[slot] ?? 0)
     return Float32Array.from(this.rows().subarray(slot * this.stride, slot * this.stride + this.dimensions), (q) => q * scale)
   }
 
@@ -269,9 +270,9 @@ export class VectorIndex {
     if (slot === undefined) return
     const last = this.ids.length - 1
     if (slot !== last) {
-      const moved = this.ids[last]!
+      const moved = present(this.ids[last])
       this.rows().copyWithin(slot * this.stride, last * this.stride, (last + 1) * this.stride)
-      this.scales[slot] = this.scales[last]!
+      this.scales[slot] = (this.scales[last] ?? 0)
       this.ids[slot] = moved
       this.slots.set(moved, slot)
     }
@@ -292,15 +293,15 @@ export class VectorIndex {
     const outAt = queryAt + this.stride
     // The query in the kernel's steps: seven bits for the relaxed build.
     let max = 0
-    for (let k = 0; k < this.dimensions; k++) max = Math.max(max, Math.abs(query[k]!))
+    for (let k = 0; k < this.dimensions; k++) max = Math.max(max, Math.abs((query[k] ?? 0)))
     const queryScale = max === 0 ? 1 : max / (relaxed ? 63 : 127)
     const q = new Int8Array(memory.buffer, queryAt, this.stride).fill(0)
-    for (let k = 0; k < this.dimensions; k++) q[k] = Math.round(query[k]! / queryScale)
+    for (let k = 0; k < this.dimensions; k++) q[k] = Math.round((query[k] ?? 0) / queryScale)
     const best = new Best(Math.min(count, n))
     if (within === undefined) {
       this.kernel.dots(0, n, this.stride, queryAt, outAt)
       const out = new Int32Array(memory.buffer, outAt, n)
-      for (let i = 0; i < n; i++) best.offer(i, out[i]! * this.scales[i]! * queryScale)
+      for (let i = 0; i < n; i++) best.offer(i, (out[i] ?? 0) * (this.scales[i] ?? 0) * queryScale)
     } else {
       // A few blocks, scored here.
       const rows = this.rows()
@@ -308,11 +309,11 @@ export class VectorIndex {
         const slot = this.slots.get(id)
         if (slot === undefined) continue
         let dot = 0
-        for (let k = 0, at = slot * this.stride; k < this.dimensions; k++) dot += rows[at + k]! * q[k]!
-        best.offer(slot, dot * this.scales[slot]! * queryScale)
+        for (let k = 0, at = slot * this.stride; k < this.dimensions; k++) dot += (rows[at + k] ?? 0) * (q[k] ?? 0)
+        best.offer(slot, dot * (this.scales[slot] ?? 0) * queryScale)
       }
     }
-    return best.sorted().map(([slot, score]) => ({ blockId: this.ids[slot]!, score }))
+    return best.sorted().map(([slot, score]) => ({ blockId: present(this.ids[slot]), score }))
   }
 
   private rows(): Int8Array {
@@ -349,25 +350,25 @@ class Best {
       let i = this.size++
       while (i > 0) {
         const parent = (i - 1) >> 1
-        if (this.scores[parent]! <= score) break
-        this.scores[i] = this.scores[parent]!
-        this.slots[i] = this.slots[parent]!
+        if ((this.scores[parent] ?? 0) <= score) break
+        this.scores[i] = (this.scores[parent] ?? 0)
+        this.slots[i] = (this.slots[parent] ?? 0)
         i = parent
       }
       this.scores[i] = score
       this.slots[i] = slot
       return
     }
-    if (score <= this.scores[0]!) return
+    if (score <= (this.scores[0] ?? 0)) return
     let i = 0
     for (;;) {
       const left = 2 * i + 1
       if (left >= this.k) break
       const right = left + 1
-      const child = right < this.k && this.scores[right]! < this.scores[left]! ? right : left
-      if (this.scores[child]! >= score) break
-      this.scores[i] = this.scores[child]!
-      this.slots[i] = this.slots[child]!
+      const child = right < this.k && (this.scores[right] ?? 0) < (this.scores[left] ?? 0) ? right : left
+      if ((this.scores[child] ?? 0) >= score) break
+      this.scores[i] = (this.scores[child] ?? 0)
+      this.slots[i] = (this.slots[child] ?? 0)
       i = child
     }
     this.scores[i] = score
@@ -377,7 +378,7 @@ class Best {
   /** The kept, best first; equal scores by slot. */
   sorted(): Array<[slot: number, score: number]> {
     const out: Array<[number, number]> = []
-    for (let i = 0; i < this.size; i++) out.push([this.slots[i]!, this.scores[i]!])
+    for (let i = 0; i < this.size; i++) out.push([(this.slots[i] ?? 0), (this.scores[i] ?? 0)])
     return out.sort((a, b) => b[1] - a[1] || a[0] - b[0])
   }
 }
@@ -404,7 +405,7 @@ export function nearest(
     const v = exact.get(c.blockId)
     if (v === undefined) return c
     let score = 0
-    for (let k = 0; k < v.length; k++) score += v[k]! * query[k]!
+    for (let k = 0; k < v.length; k++) score += (v[k] ?? 0) * (query[k] ?? 0)
     return { blockId: c.blockId, score }
   })
   return ranked.sort((a, b) => b.score - a.score).slice(0, limit)

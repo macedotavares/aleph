@@ -17,6 +17,7 @@ import {
   readUnlinkedWindows,
 } from './unlinked-mentions.js'
 import { getBlockReferences, getInverseRelations, placementEntries, readFieldWindows, readMentionsWindows, readNamedWindows, type WindowAsked } from './references.js'
+import { present } from '@aleph/shared'
 
 /**
  * The reads of a node's holders a window asks for, once a node many values
@@ -55,18 +56,18 @@ export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWi
     first = false
   }
   for (const at of byList.values()) {
-    const list = reads[at[0]!]!.list
+    const list = reads[present(at[0])]!.list
     if (list.kind === 'field' || list.kind === 'named') {
       for (const i of at) {
         await turn()
         await holdersReady(ctx, [list.blockId])
-        out[i] = (await inLine(ctx, () => readEntriesWindows(ctx, [reads[i]!])))[0]!
+        out[i] = (await inLine(ctx, () => readEntriesWindows(ctx, [present(reads[i])])))[0]!
       }
     } else {
       await turn()
-      const read = await inLine(ctx, () => readEntriesWindows(ctx, at.map((i) => reads[i]!)))
+      const read = await inLine(ctx, () => readEntriesWindows(ctx, at.map((i) => present(reads[i]))))
       at.forEach((i, w) => {
-        out[i] = read[w]!
+        out[i] = present(read[w])
       })
     }
   }
@@ -115,10 +116,10 @@ export function readEntriesWindows(ctx: Ctx, reads: readonly EntriesWindowRead[]
     else own.at.push(i)
   })
   for (const { list, at } of byList.values()) {
-    const windows: WindowAsked[] = at.map((i) => [reads[i]!.start, reads[i]!.count])
+    const windows: WindowAsked[] = at.map((i) => [present(reads[i]).start, present(reads[i]).count])
     const read = windowsOf(ctx, list, windows)
     at.forEach((i, w) => {
-      out[i] = read[w]!
+      out[i] = present(read[w])
     })
   }
   return out

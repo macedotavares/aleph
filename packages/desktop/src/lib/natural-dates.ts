@@ -18,6 +18,7 @@
 
 import * as chrono from 'chrono-node'
 import type { DateTime, DateValue, Repeater, RepeatUnit } from '@aleph/shared'
+import { present } from '@aleph/shared'
 
 type Parsers = chrono.Chrono['parsers']
 type Context = Parameters<chrono.Parser['extract']>[0]
@@ -53,11 +54,11 @@ const HOURS: chrono.Parser = {
       const hour = Number(h), minute = min === undefined ? 0 : Number(min)
       return hour > 23 || minute > 59 ? null : { hour, minute }
     }
-    const start = time(m[1]!, m[2])
+    const start = time(present(m[1]), m[2])
     if (start === null) return null
     if (m[3] === undefined) return start
     const end = time(m[3], m[4])
-    return end === null ? null : context.createParsingResult(m.index!, m[0], start, end)
+    return end === null ? null : context.createParsingResult(present(m.index), m[0], start, end)
   },
 }
 
@@ -70,13 +71,13 @@ const PT_EXTRA: chrono.Parser[] = [
     // The coming one, never today: "próxima sexta" on a Friday is next week's.
     pattern: () => /(?:pr[óo]xim[ao]\s+(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?|(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?\s+que\s+vem)/i,
     extract: (context, m) => {
-      const want = PT_WEEKDAYS[(m[1] ?? m[2])!.toLowerCase()]!
+      const want = PT_WEEKDAYS[present((m[1] ?? m[2])).toLowerCase()]!
       return daysOn(context, daysToComing(context.refDate, want))
     },
   },
   {
     pattern: () => /(?:daqui\s+a|em|dentro\s+de)\s+(\d+)\s+(dias?|semanas?)/i,
-    extract: (context, m) => daysOn(context, Number(m[1]) * UNIT_DAYS[m[2]!.toLowerCase()]!),
+    extract: (context, m) => daysOn(context, Number(m[1]) * UNIT_DAYS[present(m[2]).toLowerCase()]!),
   },
   {
     pattern: () => /(?:semana\s+que\s+vem|pr[óo]xima\s+semana)/i,
@@ -94,17 +95,17 @@ const NEXT_WEEKDAY: chrono.Refiner = {
   refine: (context, results) => {
     for (const r of results) {
       const m = /^next\s+([a-z]+)\b/i.exec(r.text)
-      const want = m ? EN_WEEKDAYS[m[1]!.toLowerCase()] : undefined
+      const want = m ? EN_WEEKDAYS[present(m[1]).toLowerCase()] : undefined
       if (want === undefined) continue
       const ref = context.refDate
       const target = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + daysToComing(ref, want))
-      const read = new Date(r.start.get('year')!, r.start.get('month')! - 1, r.start.get('day')!)
+      const read = new Date(present(r.start.get('year')), present(r.start.get('month')) - 1, present(r.start.get('day')))
       // Whole days, so a DST change's 23 or 25 hours round to one.
       const shift = Math.round((target.getTime() - read.getTime()) / 86_400_000)
       if (shift === 0) continue
       for (const c of [r.start, r.end]) {
         if (!c) continue
-        const d = new Date(c.get('year')!, c.get('month')! - 1, c.get('day')! + shift)
+        const d = new Date(present(c.get('year')), present(c.get('month')) - 1, present(c.get('day')) + shift)
         c.assign('year', d.getFullYear())
         c.assign('month', d.getMonth() + 1)
         c.assign('day', d.getDate())
@@ -130,7 +131,7 @@ const PARSERS = [
 
 function point(c: chrono.ParsedComponents): DateTime {
   const time = c.isCertain('hour') ? { h: c.get('hour') ?? 0, min: c.get('minute') ?? 0 } : null
-  return { y: c.get('year')!, m: c.get('month')!, d: c.get('day')!, time }
+  return { y: present(c.get('year')), m: present(c.get('month')), d: present(c.get('day')), time }
 }
 
 /**
@@ -143,7 +144,7 @@ export function parseNaturalDate(text: string, ref: Date = new Date()): DateValu
   for (const parser of PARSERS) {
     const results = parser.parse(wanted, ref, { forwardDate: true })
     if (results.length !== 1) continue
-    const r = results[0]!
+    const r = present(results[0])
     if (r.index !== 0 || r.text.trim().toLowerCase() !== wanted.toLowerCase()) continue
     // A month and a year with no day ("october 2012", and `en.GB`'s reading
     // of "october 12") is no date for a cell: the next reading may be.
@@ -164,10 +165,10 @@ const UNIT = '(days?|weeks?|months?|years?|dias?|semanas?|m[eê]s|meses|anos?)'
 // "every week", "every 2 weeks"; "todos os dias", "todas as semanas"; "de 2
 // em 2 semanas"; "a cada 3 dias", "cada semana".
 const REPEAT_PHRASES: Array<{ re: RegExp; n: (m: RegExpExecArray) => number; unit: (m: RegExpExecArray) => string }> = [
-  { re: new RegExp(`(?:^|\\s)every\\s+(?:(\\d{1,2})\\s+)?${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1] ?? 1), unit: (m) => m[2]! },
-  { re: new RegExp(`(?:^|\\s)tod[oa]s\\s+[oa]s\\s+${UNIT}(?=\\s|$)`, 'i'), n: () => 1, unit: (m) => m[1]! },
-  { re: new RegExp(`(?:^|\\s)de\\s+(\\d{1,2})\\s+em\\s+\\1\\s+${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1]), unit: (m) => m[2]! },
-  { re: new RegExp(`(?:^|\\s)(?:a\\s+)?cada\\s+(?:(\\d{1,2})\\s+)?${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1] ?? 1), unit: (m) => m[2]! },
+  { re: new RegExp(`(?:^|\\s)every\\s+(?:(\\d{1,2})\\s+)?${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1] ?? 1), unit: (m) => present(m[2]) },
+  { re: new RegExp(`(?:^|\\s)tod[oa]s\\s+[oa]s\\s+${UNIT}(?=\\s|$)`, 'i'), n: () => 1, unit: (m) => present(m[1]) },
+  { re: new RegExp(`(?:^|\\s)de\\s+(\\d{1,2})\\s+em\\s+\\1\\s+${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1]), unit: (m) => present(m[2]) },
+  { re: new RegExp(`(?:^|\\s)(?:a\\s+)?cada\\s+(?:(\\d{1,2})\\s+)?${UNIT}(?=\\s|$)`, 'i'), n: (m) => Number(m[1] ?? 1), unit: (m) => present(m[2]) },
 ]
 
 /**

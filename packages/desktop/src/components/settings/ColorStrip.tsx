@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { present } from '@aleph/shared'
 
 /**
  * One colour control of Settings → Appearance
@@ -76,7 +77,7 @@ export function ColorStrip({
   }, [colorAt])
 
   const fromPoint = useCallback((e: React.PointerEvent): number => {
-    const rect = stripRef.current!.getBoundingClientRect()
+    const rect = present(stripRef.current).getBoundingClientRect()
     return valueAt((e.clientX - rect.left) / rect.width)
   }, [])
 

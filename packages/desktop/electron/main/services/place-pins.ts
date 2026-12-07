@@ -18,7 +18,7 @@
 // a count from scratch after each write of a walk.
 
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, type EntriesList, type ListWindow, type MapPin, type ReferenceEntry } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type EntriesList, type ListWindow, type MapPin, type ReferenceEntry, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 import type { Ctx } from './context.js'
@@ -168,7 +168,7 @@ function move(db: Database, place: string, was: number, now: number): void {
 /** A block's `geo`, "lat,lon", as degrees; null for anything else. */
 export function parseGeo(geo: string): { lat: number; lon: number } | null {
   const [lat, lon] = geo.split(',').map((n) => Number(n.trim()))
-  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: lat!, lon: lon! } : null
+  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: present(lat), lon: present(lon) } : null
 }
 
 /**

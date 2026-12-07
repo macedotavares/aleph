@@ -13,6 +13,7 @@
 // the upper line's end; everything else at the next line's start.
 
 import { sideRect } from './caret-lines.js'
+import { present } from '@aleph/shared'
 
 /** The caret's box: the boundary's x, and its band's top and height. */
 export interface CaretBox {
@@ -162,7 +163,7 @@ function placesAt(node: Node, offset: number): CaretPlaces {
   const rects = Array.from(r.getClientRects()).filter((b) => b.height > 0)
   if (rects.length > 0) {
     const sorted = [...rects].sort((a, b) => a.top - b.top)
-    return { before: box(sorted[0]!), after: box(sorted[sorted.length - 1]!) }
+    return { before: box(present(sorted[0])), after: box(present(sorted[sorted.length - 1])) }
   }
   const before = sideRect(node, offset, 'before')
   const after = sideRect(node, offset, 'after')
@@ -265,7 +266,7 @@ function measureInMirror(el: HTMLElement, text: string, offset: number, singleLi
   // An empty field, or a last line that is only a newline, still has a line.
   const shown = text === '' || text.endsWith('\n') ? text + ZWSP : text
   m.textContent = shown
-  const node = m.firstChild!
+  const node = present(m.firstChild, 'the measured text')
   const origin = m.getBoundingClientRect()
   const places = placesAt(node, Math.min(offset, shown.length))
   // An input's selection band is its glyph box: Chromium lays its one line

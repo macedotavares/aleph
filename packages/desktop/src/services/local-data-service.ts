@@ -797,6 +797,7 @@ import { RecordedLocalDataService } from './history/recorded-data-service.js'
 import { setRawForRecord } from './history/record.js'
 import { historyStore } from './history/history-store.js'
 import { endTextEditOn } from './history/text-edit-coalesce.js'
+import { present } from '@aleph/shared'
 
 export const localDataService: LocalDataService = new RecordedLocalDataService(
   rawLocalDataService,
@@ -830,16 +831,16 @@ const BLOCK_EDITORS = '.block-editor-input[data-block-id]:not([data-pill-widget]
  * (`useOutsideText`). No input event goes out, so nothing is written back.
  */
 async function showTextInEditors(changed: ReadonlySet<string>, every: boolean, source: OutsideSource): Promise<void> {
-  const editors = [...document.querySelectorAll<HTMLElement>(BLOCK_EDITORS)].filter((el) => every || changed.has(el.dataset['blockId']!))
+  const editors = [...document.querySelectorAll<HTMLElement>(BLOCK_EDITORS)].filter((el) => every || changed.has(present(el.dataset['blockId'])))
   if (editors.length === 0) return
   const seen = new Map(editors.map((el) => [el, serializeEditorDOM(el)] as const))
-  const ids = [...new Set(editors.map((el) => el.dataset['blockId']!))]
+  const ids = [...new Set(editors.map((el) => present(el.dataset['blockId'])))]
   const blocks = await Promise.all(ids.map((id) => ipc.getBlock(id).catch(() => /* why: a block that can't be read keeps what the editor shows. */ null)))
   const texts = new Map(blocks.flatMap((b) => (b === null ? [] : [[b.id, b.content] as const])))
   for (const el of editors) {
-    const text = texts.get(el.dataset['blockId']!)
+    const text = texts.get(present(el.dataset['blockId']))
     if (text === undefined || !el.isConnected) continue
-    el.dispatchEvent(new CustomEvent<OutsideText>(OUTSIDE_TEXT_EVENT, { detail: { text, source, seen: seen.get(el)! } }))
+    el.dispatchEvent(new CustomEvent<OutsideText>(OUTSIDE_TEXT_EVENT, { detail: { text, source, seen: present(seen.get(el)) } }))
   }
 }
 
@@ -960,7 +961,7 @@ export function listenForGraphChanges(): void {
       for (const listener of graphListeners) listener(changes.seq, changes.graph ?? null, changes.all === true)
     }
     if ((changes.pins?.length ?? 0) > 0 || changes.all === true) {
-      for (const listener of pinsListeners) listener(changes.all === true ? 'all' : changes.pins!)
+      for (const listener of pinsListeners) listener(changes.all === true ? 'all' : present(changes.pins))
     }
     for (const tracker of trackers) {
       if (changes.all === true) tracker.all = true

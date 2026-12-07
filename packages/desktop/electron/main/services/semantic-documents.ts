@@ -4,14 +4,12 @@
 // and a set of rules; S2 indexes with them.
 
 import { flattenOrgLabel } from '@aleph/org'
-import {
-  ANCHOR_BLOCK_IDS,
+import { ANCHOR_BLOCK_IDS,
   CODE_KIND,
   DAYS_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
-  calendarLabel,
-} from '@aleph/shared'
+  calendarLabel, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { liveAmong, liveBlocks } from './library-filing.js'
@@ -237,9 +235,9 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
   // A node with no row of its own has its first live holder for a parent.
   const heldBy = new Map<string, string | null>()
   const parentOf = (id: string): string | null => {
-    if (parent.has(id)) return parent.get(id)!
+    if (parent.has(id)) return parent.get(id) ?? null
     if (!heldBy.has(id)) heldBy.set(id, firstLiveFieldHolder(ctx.db, id))
-    return heldBy.get(id)!
+    return heldBy.get(id) ?? null
   }
   const valueRows = new Map<string, DocumentRow | undefined>()
   const rowOf = (id: string): DocumentRow | undefined => {
@@ -337,7 +335,7 @@ export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocu
     return valueRows.get(id)
   }
   const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
-  return written.map((id) => documentOf(byId.get(id)!, chains.get(id)!, label, tags.get(id), fields.get(id), []))
+  return written.map((id) => documentOf(present(byId.get(id)), present(chains.get(id)), label, tags.get(id), fields.get(id), []))
 }
 
 /** The text a model embeds, or a keyword index holds, for one variant. */

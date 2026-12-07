@@ -25,6 +25,7 @@ import { PlacesHere } from './PlacesHere.js'
 import { MapSearch, type Picked } from './MapSearch.js'
 import { WorldMark } from './WorldMark.js'
 import { Button } from '../buttons/Button.js'
+import { present } from '@aleph/shared'
 
 // The Map section (docs/plans/map-section.md). MapLibre draws the world from
 // pieces the main process answers (`aleph-map:`): the world built into the
@@ -110,7 +111,7 @@ function tokenColour(token: string): string {
   probe.remove()
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1
-  const g = canvas.getContext('2d')!
+  const g = present(canvas.getContext('2d'))
   g.fillStyle = css
   g.fillRect(0, 0, 1, 1)
   const [r, gr, b] = g.getImageData(0, 0, 1, 1).data

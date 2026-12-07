@@ -22,7 +22,7 @@
 // `list-kept.test.ts` holds each kept order to `placeInView`, and the
 // orphans to `libraryOrphans`, after every write of the writer's walk.
 
-import { LIST_FIRST_WINDOW, OPTIONS_KIND, type BlockView, type ChangeSet } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, OPTIONS_KIND, type BlockView, type ChangeSet, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx, KeptOrder, ListsPort } from './context.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
@@ -298,8 +298,8 @@ export class ListKeeper implements ListsPort {
           if (columns !== null) {
             list.entries = columns.placements.map((placement, i) => ({
               placement,
-              block: columns.blocks[i]!,
-              tie: [columns.positions[i]!, columns.rowids[i]!] as const,
+              block: present(columns.blocks[i]),
+              tie: [present(columns.positions[i]), present(columns.rowids[i])] as const,
             }))
             for (const entry of list.entries) list.byBlock.set(entry.block, entry)
             // The writes made while it ran, which its read may have missed.
@@ -343,7 +343,7 @@ export class ListKeeper implements ListsPort {
       return
     }
     // Out of their places: one by one, or in one pass.
-    const leaving = held.map((id) => list.byBlock.get(id)!)
+    const leaving = held.map((id) => present(list.byBlock.get(id)))
     if (leaving.length <= SPLICED_ROWS) {
       for (const entry of leaving) list.entries.splice(list.entries.indexOf(entry), 1)
     } else {
@@ -355,18 +355,18 @@ export class ListKeeper implements ListsPort {
     // Into theirs, by their keys now.
     const order = viewOrder(ctx.db, list.view, now)
     const coming: Entry[] = now.map((row) => ({ placement: row.placement, block: row.block.id, tie: row.tie, key: order.keyOf(row, row.tie) }))
-    const placed = coming.map((entry) => ({ entry, at: this.indexFor(ctx, list, entry.key!) }))
+    const placed = coming.map((entry) => ({ entry, at: this.indexFor(ctx, list, present(entry.key)) }))
     if (placed.length <= SPLICED_ROWS) {
       // Each insert moves the places after it: the last place first.
-      placed.sort((a, b) => b.at - a.at || list.compare(b.entry.key!, a.entry.key!))
+      placed.sort((a, b) => b.at - a.at || list.compare(present(b.entry.key), present(a.entry.key)))
       for (const { entry, at } of placed) list.entries.splice(at, 0, entry)
     } else {
-      placed.sort((a, b) => a.at - b.at || list.compare(a.entry.key!, b.entry.key!))
+      placed.sort((a, b) => a.at - b.at || list.compare(present(a.entry.key), present(b.entry.key)))
       const merged: Entry[] = []
       let next = 0
       for (let i = 0; i <= list.entries.length; i++) {
-        while (next < placed.length && placed[next]!.at === i) merged.push(placed[next++]!.entry)
-        if (i < list.entries.length) merged.push(list.entries[i]!)
+        while (next < placed.length && present(placed[next]).at === i) merged.push(present(placed[next++]).entry)
+        if (i < list.entries.length) merged.push(present(list.entries[i]))
       }
       list.entries = merged
     }
@@ -379,9 +379,9 @@ export class ListKeeper implements ListsPort {
     let hi = list.entries.length
     while (lo < hi) {
       const mid = (lo + hi) >>> 1
-      const entry = list.entries[mid]!
+      const entry = present(list.entries[mid])
       this.keyed(ctx, list, [entry])
-      if (list.compare(entry.key!, key) < 0) lo = mid + 1
+      if (list.compare(present(entry.key), key) < 0) lo = mid + 1
       else hi = mid
     }
     return lo
@@ -405,7 +405,7 @@ export class ListKeeper implements ListsPort {
     }))
     const order = viewOrder(ctx.db, list.view, rows)
     missing.forEach((entry, i) => {
-      entry.key = order.keyOf(rows[i]!, entry.tie)
+      entry.key = order.keyOf(present(rows[i]), entry.tie)
     })
   }
 
@@ -422,9 +422,9 @@ export class ListKeeper implements ListsPort {
         const before = from > 0 ? list.entries[from - 1] : undefined
         this.keyed(ctx, list, before === undefined ? shown : [before, ...shown])
         return shown.map((entry, i) => {
-          const group = entry.key!.group
+          const group = present(entry.key).group
           const prev = i === 0 ? before : shown[i - 1]
-          return { placement: entry.placement, group, headed: group !== null && prev?.key!.group?.key !== group.key }
+          return { placement: entry.placement, group, headed: group !== null && prev?.key?.group?.key !== group.key }
         })
       },
     }

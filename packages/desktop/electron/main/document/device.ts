@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { computerName, hostName } from '../platform.js'
+import { present } from '@aleph/shared'
 
 export interface DeviceIdentity {
   id: string
@@ -49,5 +50,5 @@ export { thisComputerWord } from '../platform.js'
 /** A peer of this process's own: 64 random bits, never 0. */
 export function newPeer(): bigint {
   const [peer] = crypto.getRandomValues(new BigUint64Array(1))
-  return peer === 0n ? 1n : peer!
+  return peer === 0n ? 1n : present(peer)
 }

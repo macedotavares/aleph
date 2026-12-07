@@ -15,8 +15,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import {
-  CODE_KIND,
+import { CODE_KIND,
   DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
   LIBRARY_BLOCK_ID,
@@ -28,8 +27,7 @@ import {
   formatOrgLink,
   generateNKeysBetween,
   type DocumentEntry,
-  type DocumentValue,
-} from '@aleph/shared'
+  type DocumentValue, present } from '@aleph/shared'
 import { createdOfId } from '@aleph/org'
 import { asRelabel } from '../db/relabel.js'
 import { statement } from '../db/statements.js'
@@ -84,7 +82,7 @@ export function nameChanges(doc: Loro.LoroDoc, before: Loro.OpId[], after: Loro.
       else if (SETTINGS_BY_TABLE.has(root)) {
         let owners = into.settings.get(root)
         if (owners === undefined) into.settings.set(root, (owners = new Set()))
-        owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
+        owners.add(ownerOf(present(SETTINGS_BY_TABLE.get(root)), key))
       }
     }
   }
@@ -169,7 +167,7 @@ function sameRecord(a: BlockRecord | null, b: BlockRecord | null): boolean {
 
 /** A list's entries as the index keeps them: the block and its reference mark. */
 function sameEntries(a: readonly DocumentEntry[], b: readonly DocumentEntry[]): boolean {
-  return a.length === b.length && a.every((e, i) => e.b === b[i]!.b && (e.r ?? 0) === (b[i]!.r ?? 0))
+  return a.length === b.length && a.every((e, i) => e.b === present(b[i]).b && (e.r ?? 0) === (present(b[i]).r ?? 0))
 }
 
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
@@ -290,7 +288,7 @@ export class Applier {
     // their edit times. First, so a row the import writes takes the
     // document's text, a label of its own included.
     for (const [id, was] of before) {
-      const rec = written.get(id)!
+      const rec = present(written.get(id))
       relabelRename(db, id, was.content, fill(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
     }
     for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
@@ -462,7 +460,7 @@ export class Applier {
         continue
       }
       // The files keep a time to the minute: the index keeps its own seconds within it.
-      if (TIME_KEYS.has(key) && had !== undefined && typeof had[column] === 'number' && minute(had[column] as number) === v) row[column] = had[column]!
+      if (TIME_KEYS.has(key) && had !== undefined && typeof had[column] === 'number' && minute(had[column] as number) === v) row[column] = present(had[column])
       else row[column] = v as string | number
     }
     // Every block the files write has its times, a value's heading too
@@ -472,13 +470,13 @@ export class Applier {
     // `:CREATED:` does.
     if (row['created_at'] === null) {
       if (had !== undefined) {
-        row['created_at'] = had['created_at']!
-        row['updated_at'] ??= had['updated_at']!
+        row['created_at'] = had['created_at'] ?? null
+        row['updated_at'] ??= had['updated_at'] ?? null
       } else {
         row['created_at'] = createdOfId(id) ?? Date.now()
       }
     }
-    row['updated_at'] ??= row['created_at']!
+    row['updated_at'] ??= present(row['created_at'])
     if (had !== undefined && Object.entries(row).every(([c, v]) => had[c] === v)) return
     const cols = Object.keys(row)
     if (had === undefined) {
@@ -677,7 +675,7 @@ export class Applier {
         // The last part takes the rest: an image's path holds slashes.
         const parts = row.key.split('/')
         const tail = parts.splice(table.key.length - 1).join('/')
-        table.key.forEach((c, i) => (out[c] = c === table.owner ? by : i === table.key.length - 1 ? tail : parts[i]!))
+        table.key.forEach((c, i) => (out[c] = c === table.owner ? by : i === table.key.length - 1 ? tail : present(parts[i])))
       }
       for (const [c, v] of Object.entries(row.value)) out[c] = v
       // A trail's end whose label follows its node takes the node's name.
@@ -830,10 +828,10 @@ export class Applier {
     let start = 0
     let end = 0
     const alike = (x: DocumentEntry, y: DocumentEntry) => x.b === y.b && (x.r ?? 0) === (y.r ?? 0)
-    while (start < visible.length && start < target.length && alike(visible[start]!, target[start]!)) start++
-    while (end < visible.length - start && end < target.length - start && alike(visible[visible.length - 1 - end]!, target[target.length - 1 - end]!)) end++
-    const lo = start > 0 ? byBlock.get(visible[start - 1]!.b)!.position : null
-    let hi = end > 0 ? byBlock.get(visible[visible.length - end]!.b)!.position : null
+    while (start < visible.length && start < target.length && alike(present(visible[start]), present(target[start]))) start++
+    while (end < visible.length - start && end < target.length - start && alike(present(visible[visible.length - 1 - end]), present(target[target.length - 1 - end]))) end++
+    const lo = start > 0 ? byBlock.get(present(visible[start - 1]).b)!.position : null
+    let hi = end > 0 ? byBlock.get(present(visible[visible.length - end]).b)!.position : null
     // A place the document's list leaves out, between the two: the keys stop short of it.
     const shown = new Set(visible.map(e => e.b))
     for (const r of rows) {
@@ -843,7 +841,7 @@ export class Applier {
     const middle = target.slice(start, target.length - end)
     const keep = new Set([...wanted, ...stays])
     for (const e of visible.slice(start, visible.length - end)) {
-      if (!keep.has(e.b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(byBlock.get(e.b)!.id)
+      if (!keep.has(e.b)) statement(db, 'DELETE FROM placements WHERE id = ?').run(present(byBlock.get(e.b)).id)
     }
     let keys: string[]
     try {
@@ -856,9 +854,9 @@ export class Applier {
       const had = byBlock.get(e.b)
       const ref = e.r === 1 ? 1 : 0
       if (had === undefined) {
-        statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, keys[i]!, now, ref)
+        statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, present(keys[i]), now, ref)
       } else if (had.position !== keys[i] || had.is_reference !== ref) {
-        statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(keys[i]!, ref, had.id)
+        statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(present(keys[i]), ref, had.id)
       }
     })
     this.inDateOrder(parent)
@@ -888,10 +886,10 @@ export class Applier {
     target.forEach((e, i) => {
       const had = byBlock.get(e.b)
       const ref = e.r === 1 ? 1 : 0
-      if (had === undefined) statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, keys[i]!, now, ref)
-      else statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(keys[i]!, ref, had.id)
+      if (had === undefined) statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), e.b, pid, present(keys[i]), now, ref)
+      else statement(db, 'UPDATE placements SET position = ?, is_reference = ? WHERE id = ?').run(present(keys[i]), ref, had.id)
     })
-    left.forEach(([, row], i) => statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(keys[target.length + i]!, row.id))
+    left.forEach(([, row], i) => statement(db, 'UPDATE placements SET position = ? WHERE id = ?').run(present(keys[target.length + i]), row.id))
     this.inDateOrder(pid ?? DOCUMENT_ROOTS)
     return null
   }
