@@ -174,3 +174,46 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+
+// A fade between two sections that are not the graph, once the graph has
+// been opened and is kept hidden: its panel's frost (`::before`, `::after`)
+// is set `visibility: visible` for a fade, and a visible descendant of a
+// hidden keeper still paints. A rectangle the panel's size showed in the
+// window's top right for the 280 ms (a recording of 2026-12-07). Read from
+// pixels in the paused fade: the box where the hidden panel sits, with and
+// without the frost's two layers.
+for (const theme of ['light', 'dark'] as const) {
+  test(`a fade between two other sections shows nothing where the kept graph's panel sits, in the ${theme} theme`, async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Notebook')
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await sidebar(page, 'Graph').click()
+      await waitForGraph(page)
+      await page.waitForTimeout(1500)
+      await sidebar(page, 'Notebook').click()
+      await page.waitForTimeout(1000)
+      await expect(page.locator('.graph-keeper')).toHaveAttribute('data-showing', 'false')
+
+      const box = await page.locator('.graph-controls').boundingBox()
+      if (box === null) throw new Error('the kept graph has no panel to read')
+      const clip = { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 200) }
+      await sidebar(page, 'Calendar').click()
+      await pauseInFade(page, 'view')
+      const withFrost = await meanColour(page, await page.screenshot({ clip }))
+      await probeCss(page, '.graph-controls::before, .graph-controls::after { visibility: hidden !important; }')
+      await page.waitForTimeout(50)
+      const without = await meanColour(page, await page.screenshot({ clip }))
+      await probeCss(page, '')
+      await resume(page)
+      const shown = colourDistance(withFrost, without)
+      if (process.env.GLASS_REPORT) console.log(theme, JSON.stringify({ withFrost, without, shown }))
+      expect(shown, `the frost of the hidden panel paints in the fade: ${JSON.stringify({ withFrost, without })}`).toBeLessThan(0.005)
+    } finally {
+      await ws.close()
+    }
+  })
+}

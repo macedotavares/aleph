@@ -285,7 +285,13 @@
    panel's edge so the blur's own edge stays outside) with the glass over
    it. The scene's dots, sparse under 24 px of blur, add next to nothing to
    the live frost, so the hand-off at the fade's end doesn't show. The
-   panel still fades with the view, or with the first build, as before. */
+   panel still fades with the view, or with the first build, as before.
+
+   Only while the graph is the section showing: a visible child of the hidden
+   keeper still paints, so a fade between two other sections drew the panel's
+   glass as a bare rectangle in the window's top right (2026-12-07). The
+   leaving graph's picture is taken before the keeper hides, and carries its
+   own panel. */
 .graph-controls::before,
 .graph-controls::after {
   content: '';
@@ -306,8 +312,8 @@
   background: var(--overlay-glass);
 }
 
-.view-fading .graph-controls::before,
-.view-fading .graph-controls::after {
+.view-fading .graph-keeper[data-showing='true'] .graph-controls::before,
+.view-fading .graph-keeper[data-showing='true'] .graph-controls::after {
   visibility: visible;
 }
 
