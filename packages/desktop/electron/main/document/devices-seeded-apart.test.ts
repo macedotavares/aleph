@@ -246,6 +246,21 @@ describe('a computer new to the workspace that finds no base, seeding apart from
     })
   }, 120_000)
 
+  it('holds no operation of the other lineage pending, on either computer, before the rejoin or after (#1391)', async () => {
+    await seededApart(({ a, c, putBack }) => {
+      const pendingIn = (d: Device) => d.doc.store.stored().filter((b) => d.doc.store.snapshot(b)?.pending !== undefined)
+      expect(pendingIn(a), 'buckets pending on the first computer').toEqual([])
+      expect(pendingIn(c), 'buckets pending on the new computer').toEqual([])
+      const day = c.doc.folder.logs()[0]?.day ?? ''
+      expect(a.doc.store.heard(c.doc.identity.id, day)?.offset, "the new computer's log, heard with nothing taken").toBe(0)
+      rejoinThroughRecord(c, putBack())
+      exchange([a, c])
+      expect(pendingIn(a), 'buckets pending on the first computer, after the rejoin').toEqual([])
+      expect(pendingIn(c), 'buckets pending on the new computer, after the rejoin').toEqual([])
+      expect(content(a, STEP)).toBe(SECOND)
+    })
+  }, 120_000)
+
   it('retires its old log, and the first computer takes the edit it made again', async () => {
     await seededApart(({ a, c, putBack }) => {
       const before = new Set([c.doc.store.meta('seed'), c.doc.store.peer.toString()])

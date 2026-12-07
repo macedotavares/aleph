@@ -19,6 +19,7 @@ import type { DocumentEntry, OpeningProgress } from '@aleph/shared'
 import { nameChanges, noNames } from './applier.js'
 import { newPeer } from './device.js'
 import { DocumentFolder, type DocumentRecord, type LogFile } from './folder.js'
+import { sameSeed } from './lineage.js'
 import { loro, type Loro } from './loro.js'
 import type { SettingsRow } from './reader.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
@@ -92,12 +93,19 @@ export interface TakeImported {
  * read reached, for the take to keep as heard. Both takes read through here.
  */
 export function* unheardLogs(folder: DocumentFolder, store: BucketStore): Generator<{ device: string; log: LogFile; records: DocumentRecord[]; heard: Heard }> {
+  const mine = store.meta('seed')
   for (const device of folder.others()) {
     for (const log of folder.logs(device)) {
       const was = store.heard(device, log.day)
       if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
       let got: ReturnType<DocumentFolder['readLogFrom']>
       try {
+        const head = folder.logHead(log.path)
+        // Another lineage's log (#1391): heard with nothing taken, and read from its start once it changes.
+        if (!sameSeed(head.seed, mine)) {
+          yield { device, log, records: [], heard: { size: log.size, mtime: log.mtime, offset: 0, folded: head.folded ? 1 : 0 } }
+          continue
+        }
         got = folder.readLogFrom(log.path, was?.offset ?? 0)
         if (was !== undefined && got.folded !== (was.folded === 1)) got = folder.readLogFrom(log.path, 0)
       } catch (err) {

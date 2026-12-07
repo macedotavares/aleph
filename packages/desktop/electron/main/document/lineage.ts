@@ -31,6 +31,11 @@ export function oldestLineage(all: Iterable<Lineage | null>): Lineage | null {
   return oldest
 }
 
+/** Whether a log of lineage `log` belongs to a document of lineage `mine` (#1391): a log or a document from before lineages belongs to any. */
+export function sameSeed(log: string | null, mine: string | null): boolean {
+  return log === null || mine === null || log === mine
+}
+
 /** The lineage a manifest or a device file names: null unless it names a seed; no time reads as 0. */
 export function lineageOf(x: { seed?: unknown; seededAt?: unknown } | null | undefined): Lineage | null {
   if (x === null || x === undefined || typeof x.seed !== 'string') return null

@@ -11,9 +11,11 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
+import { updateBlock } from '../services/block-edits.js'
 import { WorkspaceDocument } from './document.js'
-import { PACK_BUCKETS } from './folder.js'
-import { withDevices } from '../../../test-support/devices.js'
+import { DocumentFolder, PACK_BUCKETS } from './folder.js'
+import { settled, withDevices } from '../../../test-support/devices.js'
+import { PERSON } from '../../../test-support/writer-workspace.js'
 
 describe('a computer new to the workspace, while the base arrives', () => {
   it('joins no base with a pack still to come, and keeps every row of the files in its index', async () => {
@@ -42,6 +44,44 @@ describe('a computer new to the workspace, while the base arrives', () => {
           expect(ids(db)).toContain(HOME_BLOCK_ID)
           // It seeds its own document, as with no base, and merges once the base has come (probe 2c, #1346's plan).
           expect(doc.joined).toBeNull()
+        } finally {
+          doc.close()
+          db.close()
+        }
+      },
+      [true, false],
+    )
+  })
+})
+
+describe('a computer new to the workspace, beside a log of another lineage (#1391)', () => {
+  it('takes no log of another lineage as it joins (#1391)', async () => {
+    await withDevices(
+      (a) => {
+        updateBlock(a.ctx, PERSON, 'Written on the first before the new one came', null)
+        settled(a)
+        const zone = hostTimeZone()
+        const [firstLog] = a.doc.folder.logs()
+        if (firstLog === undefined) throw new Error('the first computer wrote no log')
+        // A device of another lineage, whose log holds a record as the first computer's does.
+        const records = a.doc.folder.readLog(firstLog.path).records.slice(0, 1)
+        new DocumentFolder(a.doc.folder.folder, 'other-lineage').append(records, a.clock.now, zone, '999')
+        const saved = renderWorkspace(a.ctx.db)
+        const trash = renderTrash(a.ctx.db, saved.written).text
+        const dir = join(a.doc.folder.folder, '..', 'c')
+        const db = openDatabase(dir)
+        loadWorkspace(db, saved.text, { zone, trash })
+        const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => a.clock.now, writes: () => false })
+        try {
+          doc.open()
+          doc.settle()
+          expect(doc.joined, 'it joined the base').not.toBeNull()
+          const [otherLog] = doc.folder.logs('other-lineage')
+          expect(doc.store.heard('other-lineage', otherLog?.day ?? '')?.offset, 'the other lineage’s log, heard with nothing taken').toBe(0)
+          expect(
+            doc.store.stored().filter((b) => doc.store.snapshot(b)?.pending !== undefined),
+            'buckets pending',
+          ).toEqual([])
         } finally {
           doc.close()
           db.close()

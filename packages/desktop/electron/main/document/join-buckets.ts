@@ -3,6 +3,7 @@
 
 import type { BucketStore } from './store.js'
 import type { BaseManifest, DocumentFolder, LogFile } from './folder.js'
+import { sameSeed } from './lineage.js'
 import type { Loro } from './loro.js'
 
 /**
@@ -25,7 +26,7 @@ export function importBase(
   const based = new Map<number, Loro.OpId[]>()
   let records = 0
   for (const device of devices) {
-    for (const log of folder.logs(device)) records += importLog(store, folder, { device, log, based, hear })
+    for (const log of folder.logs(device)) records += importLog(store, folder, { device, log, based, hear, seed: base.seed })
     store.trim()
   }
   return { based, buckets, records }
@@ -48,11 +49,11 @@ function importPack(store: BucketStore, records: ReturnType<DocumentFolder['read
   return replaced.size
 }
 
-/** One device's log of a day into the store, heard where it is another's. The records it held. */
+/** One device's log of a day into the store, heard where it is another's; a log of another lineage than the base's is taken as nothing (#1391). The records it held. */
 function importLog(
   store: BucketStore,
   folder: DocumentFolder,
-  at: { device: string; log: LogFile; based: Map<number, Loro.OpId[]>; hear: (device: string, bytes: Uint8Array) => void },
+  at: { device: string; log: LogFile; based: Map<number, Loro.OpId[]>; hear: (device: string, bytes: Uint8Array) => void; seed: string },
 ): number {
   const { device, log, based } = at
   const other = device !== folder.device
@@ -64,6 +65,7 @@ function importLog(
     console.error(`[document] a log of ${device} could not be read as this computer joined:`, err)
     return 0
   }
+  if (otherLineage(store, at, got, other)) return 0
   const byBucket = new Map<number, Uint8Array[]>()
   for (const [b, bytes] of got.records) {
     const list = byBucket.get(b)
@@ -81,4 +83,16 @@ function importLog(
   })
   if (other) store.setHeard(device, log.day, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 })
   return got.records.length
+}
+
+/** Whether a log is of another lineage than the base's (#1391): then heard with nothing taken, where it is another device's. */
+function otherLineage(
+  store: BucketStore,
+  at: { device: string; log: LogFile; seed: string },
+  got: { folded: boolean; seed: string | null },
+  other: boolean,
+): boolean {
+  if (sameSeed(got.seed, at.seed)) return false
+  if (other) store.setHeard(at.device, at.log.day, { size: at.log.size, mtime: at.log.mtime, offset: 0, folded: got.folded ? 1 : 0 })
+  return true
 }

@@ -752,7 +752,7 @@ export class WorkspaceDocument {
     const records = this.store.takeOutbox()
     if (records.length === 0) return
     try {
-      this.folder.append(records, this.now(), this.opts.zone)
+      this.folder.append(records, this.now(), this.opts.zone, this.lineage()?.seed ?? null)
     } catch (err) {
       // Kept in the buckets: the base will hold them.
       console.error('[document] the log could not be written:', err)
@@ -1005,7 +1005,7 @@ export class WorkspaceDocument {
 
   /** This device's log from before a rejoin retired (`DocumentFolder.retireLogs`); a stop before the end has `writeLog` run it again. */
   private retireOwnLogs(): void {
-    this.folder.retireLogs(this.now(), this.opts.zone)
+    this.folder.retireLogs(this.now(), this.opts.zone, this.lineage()?.seed ?? null)
     this.store.setMeta('apartLogs', null)
   }
 
@@ -1441,8 +1441,8 @@ export class WorkspaceDocument {
     for (const log of this.folder.logs()) {
       if (log.day >= today || this.folded.has(log.day)) continue
       if (!this.folder.isFolded(log.path)) {
-        const { records } = this.folder.readLog(log.path)
-        if (records.length > 0) this.folder.writeFolded(log.path, foldRecords(this.store, records))
+        const { records, seed } = this.folder.readLog(log.path)
+        if (records.length > 0) this.folder.writeFolded(log.path, foldRecords(this.store, records), seed)
       }
       this.folded.add(log.day)
     }
