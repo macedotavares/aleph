@@ -9005,9 +9005,6 @@
     }
   },
   "packages/desktop/src/lib/graph-seeds.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
