@@ -560,7 +560,8 @@ export function walkOps(
                    JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}')`
       : ''
   const at = { n: 0 }
-  const pick = <T>(xs: readonly T[]): T => present(xs[Math.floor(random() * xs.length)])
+  // An empty list yields undefined, as the walk's refused operations expect: it must not throw here.
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T
   // Every list the walk picks from is in the order its rows came, so
   // the seed makes the same walk each run: by id, which a new row
   // takes at random, each run walked another path, and its clipboard
