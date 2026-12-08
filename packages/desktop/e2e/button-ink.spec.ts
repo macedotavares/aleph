@@ -47,7 +47,7 @@ async function glyphInk(page: Page, button: Locator) {
 
 /** The first capital or digit of `el`'s text. */
 async function firstCapital(el: Locator): Promise<string> {
-  return ((await el.innerText()).match(/[A-Z0-9]/) ?? ['H'])[0]
+  return (/[A-Z0-9]/.exec(await el.innerText()) ?? ['H'])[0]
 }
 
 test('the small buttons stand on the centre of their neighbour, both themes', async () => {
