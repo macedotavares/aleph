@@ -45,13 +45,13 @@ ESLint holds 40 frozen findings on the file today: `max-depth` 12,
 
 ## Who imports each name
 
-13 files import `reload.ts`, all by named import. The names, and the files that
+14 files import `reload.ts`, all by named import (`test-support/outside-reload.ts` among them, which takes `planReload` and two types for the tests that reload in slices). The names, and the files that
 take them:
 
 | Name | Importers |
 |---|---|
 | `reloadByHeading` | `workspace-session.ts`; `session/swap.ts` (held); tests: `open-workspace`, `statement-scans`, `home-zone`, `change-sets`, `org-sync/value-times`, `org-sync/code-block-links`, `org-sync/reload-drawer-keys`, `org-sync/reload`, `reload-rebuild` (its `vi.mock` of the path, held) |
-| `planReload` | `change-sets.test.ts`, `org-sync/reload.test.ts` |
+| `planReload` | `change-sets.test.ts`, `org-sync/reload.test.ts`, `test-support/outside-reload.ts` |
 | `planReloadSteps` | `org-sync/reload.test.ts` |
 | `WorkspaceTexts` (type) | `session/swap.ts` (held); the tests above that build texts |
 | `Reloaded`, `ReloadPlan`, `FilesReload`, `FilesReloaded`, `Turn` (types) | `session/reload.ts` (held: `Reloaded`, `FilesPlan`, `FilesReload`, `FilesReloaded`), `change-sets.test.ts`, `org-sync/reload.test.ts` |
@@ -124,7 +124,7 @@ in the last version of `reload.ts`.
 Each seam's commit points the importers of its names at the new module, by
 script, one import line a module, `import type` kept as written:
 
-- Seam 1: the seven tests and `workspace-session.ts` that take `WorkspaceTexts`,
+- Seam 1: the four tests and `test-support/outside-reload.ts` that take `WorkspaceTexts`,
   `Reloaded` or `ReloadPlan`; `session/swap.ts` and `session/reload.ts` keep
   theirs through `reload.ts` (`export type { WorkspaceTexts, Reloaded, ReloadPlan }`).
 - Seam 2: no non-held importer. `session/reload.ts` (`textsInPart`),
@@ -132,7 +132,7 @@ script, one import line a module, `import type` kept as written:
   keep theirs through `reload.ts`.
 - Seam 3: none; the names are private to the file.
 - Seam 4, 5: none.
-- Seam 6: `workspace-session.ts` and the tests that take `reloadByHeading` or
+- Seam 6: `workspace-session.ts`, `test-support/outside-reload.ts` and the tests that take `reloadByHeading` or
   `planReload`; `session/swap.ts` keeps `reloadByHeading` through `reload.ts`.
 - Seam 7: the type imports of the held `session/reload.ts` (`FilesPlan`,
   `FilesReload`, `FilesReloaded`) and `reloadByFiles`, `reloadByFilesLong`,

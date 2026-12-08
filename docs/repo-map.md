@@ -67,7 +67,7 @@ Showing 50 of 618, most imported first.
 Showing 40 of 109, most imported first.
 
 - `flattenOrgLabel` (function) packages/org/src/links.ts, 18 files
-- `OrgBlock` (interface) packages/org/src/types.ts, 10 files
+- `OrgBlock` (interface) packages/org/src/types.ts, 11 files
 - `namedByLayout` (function) packages/org/src/folder.ts, 10 files
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
@@ -131,7 +131,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1413, most imported first.
+Showing 60 of 1422, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 100 files

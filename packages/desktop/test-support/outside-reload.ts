@@ -8,7 +8,8 @@
 // searches, lists, filters, counts and graph) takes every such change set,
 // and the comparison it makes after a write holds a reload in slices to it.
 import type { Database } from 'better-sqlite3'
-import { planReload, type Reloaded, type WorkspaceTexts } from '../electron/main/org-sync/reload.js'
+import { planReload } from '../electron/main/org-sync/reload.js'
+import type { Reloaded, WorkspaceTexts } from '../electron/main/org-sync/reload-types.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
 import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { createBlock } from '../electron/main/services/block-edits.js'

@@ -126,136 +126,21 @@ import {
   type TreeBlock,
   type TreeLookups,
   type TreeScope,
-  type TreeStep,
 } from './load.js'
 import { fieldOfKey, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
-
-/** The org file's text and the trash file's, as one version of the workspace. */
-export interface WorkspaceTexts {
-  text: string
-  trash: string
-}
-
-export type Reloaded =
-  | {
-      ok: true
-      /** Headings whose own rows were written again, came or went. */
-      headings: number
-      /** Parents whose places were written again. */
-      lists: number
-      /** The blocks whose own rows were written, came or went: the editors showing one take its text. */
-      changed: string[]
-      /** The headings that read differently in the text: what the toast counts. */
-      outside: number
-      /** The rows that hold what changed, by id, with how many of their rows did (the toast's places). */
-      places: Array<{ id: string; rows: number }>
-    }
-  | {
-      ok: false
-      reason: string
-      /** The files a reload by file needs read as well, or every file: it ran with fewer and wrote nothing. */
-      need?: string[] | 'all'
-      /**
-       * A reload by file given a `long` stopped where it would go in turns: the
-       * headings it would write, at or past that `long`, or 0 at a turn (a try
-       * asked for more files, or read long texts). It wrote nothing, and
-       * `reloadByFilesLong` goes on from there.
-       */
-      long?: number
-    }
-
-/**
- * A reload's writes, still to make (`planReload`): `steps` makes them, with
- * no transaction of its own, each `yield` a place it may pause, giving how
- * many of `size` are done. It throws for a file only its own writes show
- * the comparison needs (a field renamed, a link a heading read anew
- * gained), and its caller rolls back; every other is `planReload`'s to ask
- * for, before a step runs.
- */
-export interface ReloadPlan {
-  /** The headings it writes anew or takes away. */
-  size: number
-  steps: Generator<number, Reloaded, void>
-}
-
-/** What `reloadByHeading` takes beside the texts: the load's template broadcast, and a read by file's scope. */
-export type ReloadOptions = Pick<LoadOptions, 'syncTagTemplate'> & {
-  now?: number
-  /**
-   * The id a place written anew takes when another index holds it: the
-   * rebuild behind the window's catch-up takes the kept index's (§2).
-   */
-  placementId?: (blockId: string, parentId: string) => string | undefined
-  /** The texts are some of the folder's files (`reloadByFiles`). */
-  scope?: ReadScope
-}
-
-/**
- * A reload that read some of the folder's files (EA12a): what the others
- * hold is the index's.
- */
-interface ReadScope {
-  /** The files the texts hold. */
-  files: ReadonlySet<string>
-  /** Where the index's blocks are written. */
-  where: IndexFiles
-  /** The files of `files` read in part (EA15b part 4): the headings that differ, and the ones above them. */
-  parts?: ReadonlySet<string>
-  /** Each heading the texts hold with children left out, and its file. */
-  ajar?: ReadonlyMap<string, string>
-  /** Each heading whose list the texts hold by its window (EA15b part 4c), and its file: the alike children at its start and its end left out, but for a neighbour on each side. */
-  windowed?: ReadonlyMap<string, string>
-}
-
-/** Headings asked of files, by file: each file is read by those headings and the ones above them. */
-type Headings = ReadonlyMap<string, ReadonlySet<string>>
-
-/**
- * The comparison needs files it doesn't hold: it writes nothing, and the
- * reload runs again with them. `need` is the files it needs whole;
- * `headings`, the ones it needs for the headings it names (EA15b part 4c).
- */
-class NeedFiles extends Error {
-  constructor(
-    readonly need: string[] | 'all',
-    readonly headings: Headings = new Map(),
-  ) {
-    super(need === 'all' ? 'every file' : [...new Set([...need, ...headings.keys()])].join(', '))
-  }
-}
-
-/** The files of `paths` outside `scope`'s, or none with no scope. */
-function beyond(scope: ReadScope | undefined, paths: Iterable<string | null>): string[] {
-  if (scope === undefined) return []
-  return [...new Set([...paths].filter((p): p is string => p !== null && !scope.files.has(p)))]
-}
-
-/** A place in a parent's list: the block placed, and how (`home`, `link`, `ref`, `def`). */
-interface Entry {
-  block: string
-  key: string
-}
-
-/** One version read by the load's walks. */
-interface Read {
-  blocks: OrgBlock[]
-  trashed: Map<string, number>
-  definitions: DefinitionHeading[]
-  bindings: TagBindings
-  tree: TreeStep[]
-  /** Each heading of the tree, by id. */
-  byId: Map<string, TreeBlock>
-  /** Each definition, by id. */
-  defs: Map<string, DefinitionHeading>
-  /** Each parent's places, in order: an entry's index is its slot. */
-  entries: Map<string, Entry[]>
-  /** Each parent's places as one string a comparison reads. */
-  lists: Map<string, string>
-  /** Each block's places, in file order: the parents, as one string. */
-  placesOf: Map<string, string>
-  /** Each heading's index in the order a load inserts its block: the definitions, then the tree. */
-  order: Map<string, number>
-}
+import {
+  type WorkspaceTexts,
+  type Reloaded,
+  type ReloadPlan,
+  type ReloadOptions,
+  type ReadScope,
+  type Headings,
+  NeedFiles,
+  beyond,
+  type Entry,
+  type Read,
+  type FilesTexts,
+} from './reload-types.js'
 
 /**
  * What a load reads in `texts`, their times in `zone`, in pieces (EA15b
@@ -307,9 +192,9 @@ function* readSteps(texts: WorkspaceTexts, now: number, zone: string): Generator
     bindings,
     tree,
     byId,
-    defs: new Map(definitions.map(d => [d.id, d])),
+    defs: new Map(definitions.map((d) => [d.id, d])),
     entries,
-    lists: new Map([...entries].map(([k, list]) => [k, list.map(e => e.key).join('\n')])),
+    lists: new Map([...entries].map(([k, list]) => [k, list.map((e) => e.key).join('\n')])),
     placesOf: new Map([...parents].map(([k, list]) => [k, list.join('\n')])),
     order,
   }
@@ -356,7 +241,7 @@ function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookups): boo
   const reads = (k: string) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k))
   if (h.properties.some(([k]) => reads(k)) || h.hiddenKeys.some(reads)) return true
   if (h.viewSort === null && h.viewGroup === null && h.viewShow === null) return false
-  const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, key => fieldOfKey(l, key)))
+  const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, (key) => fieldOfKey(l, key)))
   return view(x) !== view(y)
 }
 
@@ -482,7 +367,12 @@ const PIECE_LISTS = 50
  * the line it holds keeps the index as it was between them. Returns what
  * `planReload` returns, and throws what it throws.
  */
-export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: WorkspaceTexts, opts: ReloadOptions = {}): Generator<void, Reloaded | ReloadPlan, void> {
+export function* planReloadSteps(
+  db: Database,
+  before: WorkspaceTexts,
+  after: WorkspaceTexts,
+  opts: ReloadOptions = {},
+): Generator<void, Reloaded | ReloadPlan, void> {
   const now = opts.now ?? Date.now()
   /** The files the texts hold, when they are some of the folder's. */
   const reads = opts.scope
@@ -510,7 +400,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
 
   // The index's ids are the ones `before` names: a heading there with none
   // would have one only the index knows.
-  if (b.tree.some(s => s.kind === 'block' && s.minted) || b.definitions.some(d => d.heading.id === null)) {
+  if (b.tree.some((s) => s.kind === 'block' && s.minted) || b.definitions.some((d) => d.heading.id === null)) {
     return { ok: false, reason: 'the text the index holds has a heading with no id' }
   }
   for (const id of ANCHOR_IDS) {
@@ -545,7 +435,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
   // there: a year the trash's entry made from its day, which the folder
   // holds by a month the read leaves out (EA12c), reads that month.
   if (reads !== undefined) {
-    const gained = [...own].filter(id => a.byId.get(id)?.minted !== true && !b.byId.has(id) && !b.defs.has(id))
+    const gained = [...own].filter((id) => a.byId.get(id)?.minted !== true && !b.byId.has(id) && !b.defs.has(id))
     const files: Array<string | null> = []
     let looked = 0
     for (const id of [...gained, ...went]) {
@@ -569,7 +459,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
 
   // What the text changed itself, before what a rename reaches, as the
   // toast counts it: a heading typed with no id is its parent's change.
-  const outside = new Set([...[...own].filter(id => a.byId.get(id)?.minted !== true), ...went, ...lists])
+  const outside = new Set([...[...own].filter((id) => a.byId.get(id)?.minted !== true), ...went, ...lists])
 
   const tagsBefore = bindingsByTag(b.bindings)
   const tagsAfter = bindingsByTag(a.bindings)
@@ -590,11 +480,11 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
     for (const [id, step] of a.byId) {
       if (step.parentId !== TAGS_BLOCK_ID) continue
       const h = step.heading
-      if (h.extends.some(n => tagNames.has(n)) || (h.tagChildren !== null && tagNames.has(h.tagChildren))) own.add(id)
+      if (h.extends.some((n) => tagNames.has(n)) || (h.tagChildren !== null && tagNames.has(h.tagChildren))) own.add(id)
     }
   }
 
-  const trashChanged = [...a.trashed].some(([id, at]) => b.trashed.get(id) !== at) || [...b.trashed.keys()].some(id => !a.trashed.has(id))
+  const trashChanged = [...a.trashed].some(([id, at]) => b.trashed.get(id) !== at) || [...b.trashed.keys()].some((id) => !a.trashed.has(id))
   // The preamble is home.org's top: a read without it leaves the index's.
   const readsPreamble = reads === undefined || reads.files.has(HOME_FILE)
   const preamble = parsePreamble(after.text)
@@ -637,16 +527,17 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       // kept the place it wrote (a8355de3, a trail's row placed again).
       let between: string[] | null = null
       let middle: Array<{ id: string; block: string }> = []
-      if (new Set(was.map(e => e.block)).size === was.length && new Set(is.map(e => e.block)).size === is.length) {
+      if (new Set(was.map((e) => e.block)).size === was.length && new Set(is.map((e) => e.block)).size === is.length) {
         const row = (block: string) => placeOf.get(parent, block) as { id: string; position: string } | undefined
         const lo = start > 0 ? row(present(was[start - 1]).block) : null
         const hi = end > 0 ? row(present(was[was.length - end]).block) : null
-        const rows = was.slice(start, was.length - end).map(e => ({ block: e.block, row: row(e.block) }))
-        if (lo !== undefined && hi !== undefined && rows.every(r => r.row !== undefined)) {
+        const rows = was.slice(start, was.length - end).map((e) => ({ block: e.block, row: row(e.block) }))
+        if (lo !== undefined && hi !== undefined && rows.every((r) => r.row !== undefined)) {
           try {
             between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, is.length - start - end)
-            middle = rows.map(r => ({ id: present(r.row).id, block: r.block }))
-          } catch { // why: neighbours out of order have no keys between them; with between null the list is written whole, or its files read whole, just below.
+            middle = rows.map((r) => ({ id: present(r.row).id, block: r.block }))
+          } catch {
+            // why: neighbours out of order have no keys between them; with between null the list is written whole, or its files read whole, just below.
             between = null
           }
           // A list read by its window writes the rows between its two
@@ -659,7 +550,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
           if (between !== null && reads?.windowed?.has(parent) === true && !spansFiles(parent, a, b)) {
             const from = lo?.position ?? null
             const to = hi?.position ?? null
-            const inside = rows.every(r => (from === null || present(r.row).position > from) && (to === null || present(r.row).position < to))
+            const inside = rows.every((r) => (from === null || present(r.row).position > from) && (to === null || present(r.row).position < to))
             if (!inside || rowsBetween(db, parent, from, to) !== rows.length) between = null
           }
           // A list that spans files is written between its two neighbours
@@ -673,9 +564,9 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
           if (between !== null && reads?.parts !== undefined && reads.parts.size > 0 && spansFiles(parent, a, b)) {
             const from = lo?.position ?? null
             const to = hi?.position ?? null
-            const inMiddle = new Set(rows.map(r => r.block))
+            const inMiddle = new Set(rows.map((r) => r.block))
             // Only where a row that stays is placed again: rows that come or go alone leave every other where it is.
-            const stays = is.slice(start, is.length - end).some(e => inMiddle.has(e.block))
+            const stays = is.slice(start, is.length - end).some((e) => inMiddle.has(e.block))
             if (stays && rowsBetween(db, parent, from, to) !== rows.length) {
               let looked = 0
               for (const id of blocksBetween(db, parent, from, to)) {
@@ -697,7 +588,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       if (between === null) {
         start = 0
         end = 0
-        middle = (placesUnder.all(parent) as Array<{ id: string; block_id: string }>).map(r => ({ id: r.id, block: r.block_id }))
+        middle = (placesUnder.all(parent) as Array<{ id: string; block_id: string }>).map((r) => ({ id: r.id, block: r.block_id }))
       }
       for (const r of middle) placed.add(r.block)
       const at = new Map<number, string>()
@@ -814,9 +705,9 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
     for (const [id, at] of [...a.trashed].reverse()) if (b.trashed.get(id) !== at) seed.run(id, at)
 
     // Each heading read anew loses the rows it had; one gone, its block too.
-    const valuesOf = db.prepare(
-      'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?',
-    ).pluck()
+    const valuesOf = db
+      .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
+      .pluck()
     const unplaced = db.prepare('SELECT NOT EXISTS (SELECT 1 FROM placements WHERE block_id = ?)').pluck()
     const dropValues = db.prepare('DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ?)')
     const dropFields = db.prepare('DELETE FROM block_properties WHERE block_id = ?')
@@ -913,7 +804,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       yield done()
     }
     const scope: TreeScope = {
-      own: id => own.has(id),
+      own: (id) => own.has(id),
       place: (parent, slot) => keys.get(parent)?.get(slot) ?? null,
       placementId: (blockId, parentId) => {
         const key = `${blockId} ${parentId}`
@@ -979,12 +870,15 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
           const i = order.indexOf(r.parent_id)
           return i === -1 ? order.length : i
         }
-        const sorted = rows.map((r, i) => ({ r, i })).sort((x, y) => rank(x.r) - rank(y.r) || x.i - y.i).map(e => e.r)
+        const sorted = rows
+          .map((r, i) => ({ r, i }))
+          .sort((x, y) => rank(x.r) - rank(y.r) || x.i - y.i)
+          .map((e) => e.r)
         if (sorted.every((r, i) => r === rows[i])) continue
         for (const r of rows) drop.run(r['id'])
         for (const r of sorted) {
           const cols = Object.keys(r)
-          statement(db, `INSERT INTO placements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => r[c]))
+          statement(db, `INSERT INTO placements (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => r[c]))
         }
       }
     }
@@ -1002,14 +896,21 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       named: namedBefore,
       names: nameBefore,
       tagsBefore: carriedBefore,
-      trashMoved: new Set([...a.trashed.keys(), ...b.trashed.keys()].filter(id => a.trashed.get(id) !== b.trashed.get(id))),
+      trashMoved: new Set([...a.trashed.keys(), ...b.trashed.keys()].filter((id) => a.trashed.get(id) !== b.trashed.get(id))),
       lookups,
       scope: reads,
     })) {
       passes = Math.min(passes + 1, PASSES)
       yield written + Math.floor(((size - written) * passes) / PASSES)
     }
-    return { ok: true, headings: own.size + went.size, lists: lists.size, changed: [...own, ...went], outside: outside.size, places: placesOf(a, b, own, went, lists) }
+    return {
+      ok: true,
+      headings: own.size + went.size,
+      lists: lists.size,
+      changed: [...own, ...went],
+      outside: outside.size,
+      places: placesOf(a, b, own, went, lists),
+    }
   })()
   return { size, steps }
 }
@@ -1081,14 +982,18 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   const ctx = { db, requestOrgSync: () => {} }
   // In the order a load inserts them; what the passes made, after, as made.
   const rank = (id: string) => a.order.get(id) ?? Number.MAX_SAFE_INTEGER
-  const inOrder = (ids: Iterable<string>) => [...new Set(ids)].map((id, i) => ({ id, i })).sort((x, y) => rank(x.id) - rank(y.id) || x.i - y.i).map(e => e.id)
+  const inOrder = (ids: Iterable<string>) =>
+    [...new Set(ids)]
+      .map((id, i) => ({ id, i }))
+      .sort((x, y) => rank(x.id) - rank(y.id) || x.i - y.i)
+      .map((e) => e.id)
   const written = inOrder([...t.own, ...t.placed])
   const tagsUnder = () => new Set(db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(TAGS_BLOCK_ID) as string[])
 
   // What the trash holds, before the passes read it, as a load settles it
   // first: when the reload wrote where the trash is.
   const inTrash = db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck()
-  const nearTrash = t.trashMoved.size > 0 || [...t.own, ...t.went, ...t.placed, ...t.lists].some(id => inTrash.get(id) !== undefined)
+  const nearTrash = t.trashMoved.size > 0 || [...t.own, ...t.went, ...t.placed, ...t.lists].some((id) => inTrash.get(id) !== undefined)
   if (nearTrash) settleTrashHeld(db)
   yield
 
@@ -1098,12 +1003,12 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   loadTagExtends(db, t.lookups.pendingExtends, now)
   loadTagChildren(db, t.lookups.pendingChildren, now)
   writeTagTasks(db, t.lookups.pendingTagTasks)
-  const madeTags = [...tagsUnder()].filter(id => !tagsAtStart.has(id))
+  const madeTags = [...tagsUnder()].filter((id) => !tagsAtStart.has(id))
   yield
 
   // 2, 3: template marks with no source, and empty copies nothing was built on.
   clearOrphanTemplateMarks(db, [...t.own])
-  const parentsOfMoved = [...t.trashMoved].flatMap(id => (a.placesOf.get(id) ?? b.placesOf.get(id) ?? '').split('\n').filter(Boolean))
+  const parentsOfMoved = [...t.trashMoved].flatMap((id) => (a.placesOf.get(id) ?? b.placesOf.get(id) ?? '').split('\n').filter(Boolean))
   trashTemplateGhosts(db, now, [...written, ...t.lists, ...t.named, ...parentsOfMoved])
   yield
 
@@ -1167,7 +1072,7 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
       // carried, and the ones above them, and makes a tag block for each.
       const reach = blocksAtOrBelow(db, tag)
       if (reach.length === 0) continue
-      const targets = templates.has(tag) ? reach : reach.filter(id => carriers.has(id))
+      const targets = templates.has(tag) ? reach : reach.filter((id) => carriers.has(id))
       syncTagTemplate(ctx, tag, now, inOrder(targets))
       yield
     }
@@ -1181,7 +1086,7 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
 
   // 8, 8b: each field row's source, and a task its mapped field disagrees
   // with: every block's sources first, then every block's task fields.
-  const sourced = inOrder([...t.own, ...[...changedTags].flatMap(name => blocksAtOrBelow(db, name))])
+  const sourced = inOrder([...t.own, ...[...changedTags].flatMap((name) => blocksAtOrBelow(db, name))])
   for (let at = 0; at < sourced.length; at += SOURCES_STEP) {
     settleStoredSources(db, sourced.slice(at, at + SOURCES_STEP))
     yield
@@ -1217,7 +1122,7 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   // A row holding one link is refused while its parent holds the node, or
   // holds it inside itself: a node placed again, or a row moved, can lift
   // that for a row the reload didn't write.
-  const moved = [...t.placed].flatMap(id => subtree(db, id))
+  const moved = [...t.placed].flatMap((id) => subtree(db, id))
   convertSoleLinkWrappers(db, [...touched, ...t.lists, ...t.named, ...soleLinksTo(db, [...t.placed]), ...moved])
   yield
 
@@ -1238,8 +1143,20 @@ function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 'syncTa
   const hasRow = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
   // And the nodes its fields hold now: a field holding a node with a row
   // files it (docs/plans/exact-clones.md, revised 2026-11-19).
-  const filing = inOrder([...written, ...t.named, ...linksIn(db, written), ...valueTargets(db, [...written]), ...stubs, ...madeTags, ...[...t.trashMoved].flatMap(id => subtree(db, id))])
-  yield* reconcileFilingInOrderSteps(db, filing.filter(id => hasRow.get(id) !== undefined), PASS_STEP)
+  const filing = inOrder([
+    ...written,
+    ...t.named,
+    ...linksIn(db, written),
+    ...valueTargets(db, [...written]),
+    ...stubs,
+    ...madeTags,
+    ...[...t.trashMoved].flatMap((id) => subtree(db, id)),
+  ])
+  yield* reconcileFilingInOrderSteps(
+    db,
+    filing.filter((id) => hasRow.get(id) !== undefined),
+    PASS_STEP,
+  )
   yield
 
   // 16: what the trash holds, after the places the passes changed.
@@ -1304,9 +1221,11 @@ function* settleNamedSteps(
   names: ReadonlyMap<string, string>,
 ): Generator<void, string[], void> {
   const made: string[] = []
-  const linkers = db.prepare(
-    "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
-  ).pluck()
+  const linkers = db
+    .prepare(
+      "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
+    )
+    .pluck()
   const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
   const valueLabel = db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ? ORDER BY rowid LIMIT 1').pluck()
   const exists = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
@@ -1342,7 +1261,9 @@ function* settleNamedSteps(
   }
   /** Whether a live text links `id` with a label. */
   const labelled = (id: string): boolean =>
-    (linkers.all(id, CODE_KIND) as string[]).some(source => extractInlineLinks((content.get(source) as string | undefined) ?? '').some(([uuid]) => uuid === id))
+    (linkers.all(id, CODE_KIND) as string[]).some((source) =>
+      extractInlineLinks((content.get(source) as string | undefined) ?? '').some(([uuid]) => uuid === id),
+    )
   const linked: Array<{ id: string; label: string; at: number }> = []
   const valued: Array<{ id: string; label: string }> = []
   for (const id of new Set(candidates)) {
@@ -1377,19 +1298,6 @@ function* settleNamedSteps(
 // ---------------------------------------------------------------------------
 // By file (EA12a)
 // ---------------------------------------------------------------------------
-
-/** The files a reload by file read, joined: as the index holds them, and as they load. */
-interface FilesTexts {
-  before: string
-  after: string
-  /** Headings changed on both sides, when `after` merges an edit Aleph holds unsaved. */
-  conflicts: number
-  /** The files read in part, and each heading kept with children left out, with its file (EA15b part 4). */
-  parts?: ReadonlySet<string>
-  ajar?: ReadonlyMap<string, string>
-  /** Each heading whose list is read by its window, with its file (EA15b part 4c). */
-  windowed?: ReadonlyMap<string, string>
-}
 
 /** What a reload by file reads from: the session's files, its copies and its trash. */
 export interface FilesReload {
@@ -1494,7 +1402,13 @@ export function textsInPart(
     const ids = keep.get(path)
     if (ids === undefined && (is === was || made.has(path))) continue
     const rows = open.get(path)
-    const part = readInPart(was, is, ids === undefined ? { window: true } : { window: true, keep: ids, topSpans: path.startsWith(`${LIBRARY_DIR}/`), ...(rows === undefined ? {} : { open: rows }) })
+    const part = readInPart(
+      was,
+      is,
+      ids === undefined
+        ? { window: true }
+        : { window: true, keep: ids, topSpans: path.startsWith(`${LIBRARY_DIR}/`), ...(rows === undefined ? {} : { open: rows }) },
+    )
     // An unchanged Library month read for a few of its pages puts no Library into `ajar` (decision 7).
     if (partStands(path, part)) take(path, part, !(is === was && path.startsWith(`${LIBRARY_DIR}/`)))
   }
@@ -1575,7 +1489,7 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
         // Asked again for headings its part was cut to keep: the cut can't
         // show them (a text that holds no such heading), so the file is
         // read whole, and every ask reads something more.
-        if (has !== undefined && [...ids].every(id => has.has(id)) && [...rows].every(id => hasRows?.has(id) === true)) asked.add(path)
+        if (has !== undefined && [...ids].every((id) => has.has(id)) && [...rows].every((id) => hasRows?.has(id) === true)) asked.add(path)
         else {
           wanted.set(path, new Set([...(has ?? []), ...ids]))
           if (rows.size > 0) opened.set(path, new Set([...(hasRows ?? []), ...rows]))
@@ -1595,7 +1509,7 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     // headings asked of it.
     const whole =
       tries >= MOST_READS ||
-      (wanted.size === 0 && [...reload.all].every(path => read.has(path)) && [...reload.changed.keys()].every(path => asked.has(path)))
+      (wanted.size === 0 && [...reload.all].every((path) => read.has(path)) && [...reload.changed.keys()].every((path) => asked.has(path)))
     if (whole) read = new Set([...reload.all, ...read])
     const texts = reload.texts(read, whole ? read : asked, wanted, opened)
     // Long texts: the files' read was a task, and the Trash's read with the comparison is the next.
@@ -1646,7 +1560,12 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     let planned: Reloaded | ReloadPlan | NeedFiles
     try {
       planned = yield* asTurns(
-        planReloadSteps(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, scope === undefined ? opts : { ...opts, scope }),
+        planReloadSteps(
+          db,
+          { text: texts.before, trash: trash.before },
+          { text: texts.after, trash: trash.after },
+          scope === undefined ? opts : { ...opts, scope },
+        ),
       )
     } catch (err) {
       if (!(err instanceof NeedFiles)) throw err
@@ -1804,7 +1723,7 @@ function withNodes(paths: Iterable<string>, all: ReadonlySet<string>): Set<strin
     if (month !== null) node(yearFile(Number(month[1])))
     const year = /^calendar\/(\d{4})\.org$/u.exec(path)
     if (year !== null && !all.has(path)) {
-      const first = [...all].filter(p => p.startsWith(`${CALENDAR_DIR}/${String(year[1])}-`)).sort()[0]
+      const first = [...all].filter((p) => p.startsWith(`${CALENDAR_DIR}/${String(year[1])}-`)).sort()[0]
       if (first !== undefined) out.add(first)
     }
   }
@@ -1816,7 +1735,7 @@ const TRASHED_FROM = /^:TRASHED_FROM\+?:\s*(.*)$/gmu
 
 /** The ids of the headings in `text`. */
 function idsIn(text: string): string[] {
-  return [...text.matchAll(DRAWER_ID)].map(m => present(m[1]))
+  return [...text.matchAll(DRAWER_ID)].map((m) => present(m[1]))
 }
 
 /** A trash file's text cut into its entries, each a top-level heading with its rows, after the lines before them. */
@@ -1826,7 +1745,7 @@ function trashEntries(text: string): { head: string; entries: Array<{ key: strin
   const entries = text
     .slice(at)
     .split(/^(?=\* )/mu)
-    .map(entry => ({ key: idsIn(entry)[0] ?? entry, text: entry }))
+    .map((entry) => ({ key: idsIn(entry)[0] ?? entry, text: entry }))
   return { head: text.slice(0, at), entries }
 }
 
@@ -1867,8 +1786,8 @@ function trashRead(
   const held = new Set([...idsIn(texts.before), ...idsIn(texts.after)])
   const before = trashEntries(trash.before)
   const after = trashEntries(trash.after)
-  const was = new Map(before.entries.map(e => [e.key, e.text]))
-  const is = new Map(after.entries.map(e => [e.key, e.text]))
+  const was = new Map(before.entries.map((e) => [e.key, e.text]))
+  const is = new Map(after.entries.map((e) => [e.key, e.text]))
   const parts = texts.parts ?? new Set<string>()
   const ajar = texts.ajar ?? new Map<string, string>()
   // The file of a list read by its window that an entry is placed in: the
@@ -1893,22 +1812,22 @@ function trashRead(
   const asked = new Set<string>()
   /** The entries that ask for something. */
   const asking = new Set<string>()
-  const entries = [...before.entries, ...after.entries].map(entry => {
+  const entries = [...before.entries, ...after.entries].map((entry) => {
     // Each place's parent, and the row it goes after there, which the graft finds in the files.
-    const from = [...entry.text.matchAll(TRASHED_FROM)].map(m => parseTrashPlace(present(m[1]))).filter((p): p is NonNullable<typeof p> => p !== null)
+    const from = [...entry.text.matchAll(TRASHED_FROM)].map((m) => parseTrashPlace(present(m[1]))).filter((p): p is NonNullable<typeof p> => p !== null)
     return { key: entry.key, from, ids: idsIn(entry.text), changed: was.get(entry.key) !== is.get(entry.key) }
   })
   for (;;) {
     const had = asked.size + need.size
     for (const entry of entries) {
       const { from, ids } = entry
-      const places = from.flatMap(p => (p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
+      const places = from.flatMap((p) => (p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
       // A place under a heading the texts hold with children left out reads
       // alike in both: it touches nothing they hold (EA15b part 4).
       const touching = (has: (id: string) => boolean) =>
-        ids.some(has) || from.some(p => !ajar.has(p.parentId) && (has(p.parentId) || (p.afterId !== null && has(p.afterId))))
-      if (touching(id => held.has(id))) relevant.add(entry.key)
-      const touches = relevant.has(entry.key) || touching(id => asked.has(id))
+        ids.some(has) || from.some((p) => !ajar.has(p.parentId) && (has(p.parentId) || (p.afterId !== null && has(p.afterId))))
+      if (touching((id) => held.has(id))) relevant.add(entry.key)
+      const touches = relevant.has(entry.key) || touching((id) => asked.has(id))
       if (!touches && !entry.changed) continue
       // What it names is in the texts, or is asked for by its heading; each
       // list it is placed in is there in full, or its file is read whole.
@@ -1948,6 +1867,14 @@ function trashRead(
     for (const ids of headings.values()) for (const id of ids) asked.add(id)
     if (asked.size + need.size === had) break
   }
-  const keep = (t: { head: string; entries: Array<{ key: string; text: string }> }) => t.head + t.entries.filter(e => relevant.has(e.key) && !asking.has(e.key)).map(e => e.text).join('')
+  const keep = (t: { head: string; entries: Array<{ key: string; text: string }> }) =>
+    t.head +
+    t.entries
+      .filter((e) => relevant.has(e.key) && !asking.has(e.key))
+      .map((e) => e.text)
+      .join('')
   return { before: keep(before), after: keep(after), need: need.size > 0 ? [...need] : null, headings, open }
 }
+
+// Held importers (docs/plans/split-reload.md, seam 1): session/reload.ts takes `Reloaded` and session/swap.ts `WorkspaceTexts` from here until the last step.
+export type { Reloaded, WorkspaceTexts } from './reload-types.js'
