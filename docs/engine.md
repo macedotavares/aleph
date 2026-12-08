@@ -768,6 +768,20 @@ past them), and the lists asked least lately let go past 4 lists or 500,000 entr
 Each keeper says when a block is heavy enough to keep, how its list is read whole and
 read again for some blocks, its order, and what else lets a list go.
 
+The main process's request threads share one supervisor (`threads.ts`, CH3,
+2026-12-08). A thread starts at the first ask. Each ask goes with the next id and
+is answered by the reply that carries it, and the asks still waiting are settled
+when the thread fails. The search, places and snapshot threads restart
+(`restartingThread`): an ask the thread can't answer answers null and its caller
+does the work on the main process, and a thread that exits starts again at the
+next ask, three times a session at most. The map's cuts and the save's bytes
+reject (`rejectingThread`): the waiting asks reject when the thread fails, exits
+or is stopped, and the thread is unreferenced. A new request thread takes one of
+the two. `threads.test.ts` holds what each family does when its thread ends; the
+callers' tests (`search-runs.test.ts`, `graph-places.test.ts`,
+`snapshot-thread.test.ts`, `save-bytes.test.ts`) hold the restarts and the work
+done on the main process.
+
 The Calendar's days are kept in the main process (`services/days-kept.ts`, E110).
 They are read once on the search thread, as the years in the Calendar's order, each
 with its days in the order the whole read gives (`readCalendarYears`). After that,

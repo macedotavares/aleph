@@ -20,6 +20,42 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-08, CH3 group M: the request threads' one supervisor
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1458), on main's cb55c8d. The machine: the
+cloud's container, Linux, Node 24 first on the `PATH`. The e2e specs ran
+against a Linux package of the change, built in the session's scratchpad, and
+the one that failed was run again against a package of cb55c8d without it.
+
+What ran:
+
+- **Unit tests:** threads.test.ts (new), search-runs.test.ts,
+  graph-places.test.ts, save-bytes.test.ts, snapshot-thread.test.ts,
+  snapshot.test.ts and save-pool.test.ts, 81 of 81. The type check, lint,
+  knip and dependency-cruiser pass; jscpd finds 10 clones, from 12.
+- **E2E (4.4 min):** the specs that reach the five threads.
+  - graph-drag.spec.ts, 8 of 9 (the places thread);
+  - phone-snapshot.spec.ts, 1 of 1 (the snapshot thread);
+  - map.spec.ts, 7 of 11 (the map's cuts);
+  - long-lists.spec.ts, 8 of 8, and live-search.spec.ts, 5 of 5 (the search
+    thread);
+  - quit.spec.ts, 1 of 1 (the save thread at a quit).
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** map.spec.ts's four, each listed under 2026-12-02's run:
+  "draws the built-in world", "the credit unfolds", "with no network" (what
+  the container can't fetch) and "a name the map writes under a pin"
+  (drawing measured in pixels).
+- **To check on the Mac.** graph-drag.spec.ts:319, "a drop saves its dragged
+  node and what lies under it": a neighbour's place is in the files right
+  after the drop (`aa000000-…-902 in the files after the drop`). It fails
+  three times of three with the change and twice of two on cb55c8d without
+  it, so the change doesn't cause it. Filed as
+  macedotavares/aleph-backlog#1459.
+
 ## 2026-12-03, #1299's five items: the fused build and the new tests
 
 Branch `claude/optimistic-clarke-7d2xpd` (the hand-off

@@ -25,11 +25,11 @@
 import type { Database } from 'better-sqlite3'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-import { Worker } from 'node:worker_threads'
 import { PLACE_GROUPS, placeGroup, present } from '@aleph/shared'
 import { hashText } from './org-file-state.js'
 import { takeLayoutGroup } from './services/graph-kept.js'
 import { layoutIsQuiet } from './services/graph-place-saves.js'
+import { restartingThread } from './threads.js'
 import { SETTINGS_DIR } from './workspace-settings.js'
 import {
   EMPTY,
@@ -205,62 +205,27 @@ export interface PlacesReply {
   error?: string
 }
 
-/** A thread that fails is started again this many times in a session, no more; past that, the texts are made here. */
-const RESTARTS = 3
-
-/** The thread of `places-worker.ts`, reading the index at `indexPath` through a connection of its own. */
+/** The thread of `places-worker.ts`, reading the index at `indexPath` through a connection of its own; past its restarts, the texts are made here. */
 export function placesThread(options: { workerPath: string; indexPath: string; db: () => Database | null }): PlacesTexts {
-  let worker: Worker | null = null
-  let stopped = false
-  let restarts = 0
-  let nextId = 1
-  const waiting = new Map<number, (reply: PlacesReply | null) => void>()
+  const thread = restartingThread<Extract<PlacesRequest, { type: 'render' }>, PlacesReply>({
+    name: 'places',
+    workerPath: options.workerPath,
+    workerData: { indexPath: options.indexPath },
+  })
   const here = placesHere(options.db)
-
-  function start(): Worker | null {
-    if (worker !== null || stopped) return worker
-    if (restarts > RESTARTS) return null
-    const thread = new Worker(options.workerPath, { workerData: { indexPath: options.indexPath } })
-    worker = thread
-    thread.on('message', (reply: PlacesReply) => {
-      const answer = waiting.get(reply.id)
-      if (answer === undefined) return
-      waiting.delete(reply.id)
-      answer(reply)
-    })
-    thread.on('error', err => { console.error('[places] the places thread failed:', err) })
-    thread.once('exit', code => {
-      if (worker === thread) worker = null
-      for (const answer of waiting.values()) answer(null)
-      waiting.clear()
-      if (!stopped) {
-        restarts++
-        console.error(`[places] the places thread exited with ${code}`)
-      }
-    })
-    return thread
-  }
 
   return {
     async render(groups) {
-      const thread = start()
-      if (thread === null) return here.render(groups)
-      const id = nextId++
-      const reply = await new Promise<PlacesReply | null>(resolve => {
-        waiting.set(id, resolve)
-        thread.postMessage({ type: 'render', id, groups: [...groups] } satisfies PlacesRequest)
-      })
+      const reply = await thread.ask((id) => ({ type: 'render', id, groups: [...groups] }))
       if (reply?.texts !== undefined) return reply.texts
       if (reply?.error !== undefined) console.error('[places] the places thread could not make the texts:', reply.error)
       return here.render(groups)
     },
     reopened() {
-      worker?.postMessage({ type: 'reopen' } satisfies PlacesRequest)
+      thread.post({ type: 'reopen' } satisfies PlacesRequest)
     },
     stop() {
-      stopped = true
-      void worker?.terminate()
-      worker = null
+      thread.stop()
     },
   }
 }
