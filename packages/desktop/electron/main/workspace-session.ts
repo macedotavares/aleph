@@ -74,7 +74,7 @@ import { installWatch } from './session/watch.js'
 
 export type { StartSemanticIndex, StartSearchRuns, StartSnapshots, StartPlaces, ReloadListener } from './session/context.js'
 
-export interface OpenRequest {
+interface OpenRequest {
   /** Build the index again from the file, whatever its record says. */
   rebuild?: boolean
   /** The open after the wait for the workspace's base (`./base-wait.ts`): it waits no more, and may join in the jobs process. */

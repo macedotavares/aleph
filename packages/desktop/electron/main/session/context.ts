@@ -102,7 +102,7 @@ export const UNREAD_MAX_MS = 60_000
 export const CLOUD_NOTICE_MS = 60_000
 
 /** A place or a file the folder couldn't read: the error's code, the wait before the next read, and when that read is due. */
-export interface UnreadEntry {
+interface UnreadEntry {
   code: string
   wait: number
   next: number
