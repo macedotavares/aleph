@@ -19,6 +19,10 @@ pnpm lint:prune      # lowers eslint-suppressions.json after violations were fix
   the project service, then the core limits, a cherry-picked list of
   sonarjs and unicorn rules, `react-hooks`, `no-unsanitized`,
   `eslint-comments`, the vitest rules for tests, and Aleph's own rules.
+- One option is tuned from the preset (2026-12-08): `restrict-template-expressions`
+  allows a number in a template, since it prints its decimal text. A nullish
+  value, a boolean, `any`, `never` and a regex stay banned, as each can print a
+  missing value into a path, a query or a file.
 - The project service reads the nearest `tsconfig.json` of each file. The
   desktop package has a program for each folder: `src` (the renderer),
   `electron` (the main process, which `tsconfig.node.json` also names),

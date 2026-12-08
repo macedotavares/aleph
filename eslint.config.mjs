@@ -90,6 +90,9 @@ export default defineConfig([
       '@typescript-eslint/array-type': ['error', { default: 'array-simple' }],
       '@typescript-eslint/dot-notation': ['error', { allowIndexSignaturePropertyAccess: true }],
       '@typescript-eslint/no-empty-function': ['error', { allow: ['arrowFunctions'] }],
+      // A number in a template prints its decimal text; the preset's ban is aimed at `${NaN}`, and none of the 1,765 sites it froze held that bug.
+      // Nullish, boolean, any and object values stay banned: they print a missing value into a path, a query or a file.
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowAny: false, allowBoolean: false, allowNever: false, allowNullish: false, allowNumber: true, allowRegExp: false }],
 
       // Swallowed errors. Aleph has no logger module: console.error and console.warn are its logging channels.
       'no-console': ['error', { allow: ['warn', 'error'] }],
