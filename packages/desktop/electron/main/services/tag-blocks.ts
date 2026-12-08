@@ -187,7 +187,9 @@ export function syncTagTemplate(ctx: Ctx, tag: string, now: number, targets?: re
   // A tag's Template reaches the blocks of every tag that extends it too
   // (T7): their copies are marked with this tag, the one they came from.
   // `targets`, a reload's (EA11): the blocks it touched that carry the tag.
-  db.transaction(() => broadcastTemplate(db, tag, sourceParent, targets === undefined ? blocksAtOrBelow(db, tag) : [...targets], now))()
+  db.transaction(() => {
+    broadcastTemplate(db, tag, sourceParent, targets === undefined ? blocksAtOrBelow(db, tag) : [...targets], now)
+  })()
 }
 
 /** A tag block's `Fields` or `Template` container, if it has one yet. */

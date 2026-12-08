@@ -104,7 +104,7 @@ const all = (db: Database, sql: string, ...args: unknown[]) => db.prepare(sql).p
 
 describe('a node’s places, read from both tables', () => {
   it('loads the workspace it describes', () =>
-    withDb(db => {
+    { withDb(db => {
       const rows = (block: string) => db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(block)
       const values = (block: string) => db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck().get(block)
       expect([rows(TYPED), values(TYPED)]).toEqual([0, 1])
@@ -114,10 +114,10 @@ describe('a node’s places, read from both tables', () => {
       expect(sorted(all(db, 'SELECT parent_id FROM placements WHERE block_id = ?', PICKED))).toEqual(sorted([LIBRARY, PEOPLE]))
       expect([rows(PLAIN), values(PLAIN)]).toEqual([1, 0])
       expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(UNDER_TYPED)).toBe(TYPED)
-    }))
+    }) })
 
   it('counts the fields that hold a node, and says whether one does', () =>
-    withDb(db => {
+    { withDb(db => {
       expect([TYPED, SHARED, PICKED, PLAIN].map(block => fieldCount(db, block))).toEqual([1, 2, 1, 0])
       expect([TYPED, SHARED, PICKED, PLAIN].map(block => inField(db, block))).toEqual([true, true, true, false])
       const read = db.prepare(`SELECT ${fieldCountSql('b.id')} AS fields, ${inFieldSql('b.id')} AS held, ${hasRowSql('b.id')} AS row FROM blocks b WHERE b.id = ?`)
@@ -125,10 +125,10 @@ describe('a node’s places, read from both tables', () => {
       expect(read.get(SHARED)).toEqual({ fields: 2, held: 1, row: 0 })
       expect(read.get(PICKED)).toEqual({ fields: 1, held: 1, row: 1 })
       expect(read.get(PLAIN)).toEqual({ fields: 0, held: 0, row: 1 })
-    }))
+    }) })
 
   it('names a node’s holders, each once, and the first of them out of the Trash', () =>
-    withDb((db, ctx) => {
+    { withDb((db, ctx) => {
       expect(sorted(fieldHolders(db, SHARED))).toEqual(sorted([GARDEN, ORCHARD]))
       expect(sorted(all(db, FIELD_HOLDERS_SQL, SHARED))).toEqual(sorted([GARDEN, ORCHARD]))
       expect(fieldHolders(db, TYPED)).toEqual([GARDEN])
@@ -146,10 +146,10 @@ describe('a node’s places, read from both tables', () => {
       expect(firstLiveFieldHolder(db, SHARED)).toBe(GARDEN)
       trashBlock(ctx, GARDEN)
       expect(firstLiveFieldHolder(db, SHARED)).toBeNull()
-    }))
+    }) })
 
   it('walks up through a field only from a node with no row of its own', () =>
-    withDb(db => {
+    { withDb(db => {
       expect(sorted(all(db, up(), UNDER_TYPED))).toEqual(sorted([UNDER_TYPED, TYPED, GARDEN, HOME, ROOT]))
       expect(sorted(all(db, up(), SHARED))).toEqual(sorted([SHARED, GARDEN, ORCHARD, HOME, ROOT]))
       // The picked node climbs its row: the garden that holds it is no parent of it.
@@ -157,10 +157,10 @@ describe('a node’s places, read from both tables', () => {
       // Each arm's further condition.
       expect(sorted(all(db, up(`p.parent_id != '${HOME}'`), UNDER_TYPED))).toEqual(sorted([UNDER_TYPED, TYPED, GARDEN]))
       expect(sorted(all(db, up('', `bp.block_id != '${GARDEN}'`), SHARED))).toEqual(sorted([SHARED, ORCHARD, HOME, ROOT]))
-    }))
+    }) })
 
   it('walks down to the values that live in a field, or to every value', () =>
-    withDb(db => {
+    { withDb(db => {
       const own = sorted([GARDEN, ROW, TYPED, UNDER_TYPED, SHARED])
       expect(sorted(all(db, down(ownFieldsBelowArm('sub')), GARDEN))).toEqual(own)
       expect(sorted(ownBelow(db, GARDEN))).toEqual(own)
@@ -173,15 +173,15 @@ describe('a node’s places, read from both tables', () => {
       expect(
         sorted(all(db, `WITH RECURSIVE sub(id) AS (SELECT ? UNION ${rowsBelowArm('sub', `p.block_id != '${UNDER_PICKED}'`)}) SELECT id FROM sub`, PEOPLE)),
       ).toEqual(sorted([PEOPLE, PICKED]))
-    }))
+    }) })
 
   it('reads no large table whole, walking up or down', () =>
-    withDb(db => {
+    { withDb(db => {
       const partial = partialIndexes(db)
       for (const sql of [up(), down(ownFieldsBelowArm('sub')), down(everyFieldBelowArm('sub')), FIELD_HOLDERS_SQL]) {
         const plan = planOf(db, sql, [GARDEN])
         expect(plan.length).toBeGreaterThan(0)
         expect(wholeScans(sql, plan, partial)).toEqual([])
       }
-    }))
+    }) })
 })

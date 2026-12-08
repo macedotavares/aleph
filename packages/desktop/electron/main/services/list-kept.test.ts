@@ -99,13 +99,22 @@ function session(late = false) {
   trashHeld.install()
   const changes = new ChangeSets(db)
   changes.install()
-  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+  const whole: Ctx = {
+    db,
+    requestOrgSync: () => {
+      trashHeld.settle()
+    },
+  }
   let sorts = 0
   const orders: WholeOrders | null = late
     ? (parentId, view, only) => {
         sorts++
         const read = sortWhole(whole, parentId, view, only)
-        return new Promise<OrderColumns | null>((resolve) => setImmediate(() => resolve(read)))
+        return new Promise<OrderColumns | null>((resolve) =>
+          setImmediate(() => {
+            resolve(read)
+          }),
+        )
       }
     : null
   const lists = new ListKeeper({ from: 0, orders })
@@ -429,7 +438,9 @@ describe("a long list's kept order", () => {
           .pluck()
           .all() as string[]
       ops.push(
-        () => trashBlock(ctx, pick(live())),
+        () => {
+          trashBlock(ctx, pick(live()))
+        },
         // An option moved, renamed: the rows its field orders move with it.
         () => {
           const options = statusOptions()

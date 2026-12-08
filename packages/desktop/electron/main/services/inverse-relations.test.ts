@@ -56,7 +56,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T, org = ORG): T {
 }
 
 describe('inverse relations', () => {
-  it('lists the holders under the name, two fields of one name in one section', () =>
+  it('lists the holders under the name, two fields of one name in one section', () => {
     withCtx((ctx) => {
       const sections = getInverseRelations(ctx, LARDO)
       expect(sections.map((s) => s.name)).toEqual(['People'])
@@ -66,15 +66,17 @@ describe('inverse relations', () => {
           .entries.map((e) => e.block.id)
           .sort(),
       ).toEqual([ANA, RUI].sort())
-    }))
+    })
+  })
 
-  it('leaves a named field’s holders out of References, and keeps a field with no name there', () =>
+  it('leaves a named field’s holders out of References, and keeps a field with no name there', () => {
     withCtx((ctx) => {
       const refs = getBlockReferences(ctx, LARDO, 50, 0, 50, 0, 50, 0, null)
       expect(refs.appearsAsProperty.map((g) => g.propertyId)).toEqual([SITE])
-    }))
+    })
+  })
 
-  it('reads the name from the definition, and writes it last in its drawer, only when set', () =>
+  it('reads the name from the definition, and writes it last in its drawer, only when set', () => {
     withCtx((ctx) => {
       expect(getPropertyDefinition(ctx, COMPANY).inverseName).toBe('People')
       expect(getPropertyDefinition(ctx, SITE).inverseName).toBeNull()
@@ -87,8 +89,11 @@ describe('inverse relations', () => {
       expect(after).not.toMatch(/\*\*\* company\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE:/)
       expect(after).toMatch(/\*\*\* site\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE: Places\n:END:\n/)
       // And the file loads back to itself.
-      withCtx((again) => expect(serializeWorkspace(again.db)).toBe(after), after)
-    }))
+      withCtx((again) => {
+        expect(serializeWorkspace(again.db)).toBe(after)
+      }, after)
+    })
+  })
 
   // A Free field's value names its node when it is one mention; with words
   // beside the mention it only mentions it (docs/plans/one-field-type-for-writing.md).

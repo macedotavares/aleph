@@ -86,7 +86,9 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
       waiting.delete(reply.id)
       answer(reply)
     })
-    thread.on('error', (err) => console.error('[search] the search thread failed:', err))
+    thread.on('error', (err) => {
+      console.error('[search] the search thread failed:', err)
+    })
     thread.once('exit', (code) => {
       if (worker === thread) worker = null
       for (const answer of waiting.values()) answer(null)

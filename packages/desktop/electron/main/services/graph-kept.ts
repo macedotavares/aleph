@@ -156,7 +156,7 @@ export function keepGraph(db: Database, on: boolean): void {
     return
   }
   notKept.delete(db)
-  db.transaction(() => buildGraph(db))()
+  db.transaction(() => { buildGraph(db) })()
 }
 
 /** Whether writes are logged that the graph hasn't settled: a change set is owed to the windows. */

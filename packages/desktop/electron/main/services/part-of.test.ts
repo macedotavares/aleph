@@ -97,7 +97,7 @@ describe('the part-of field', () => {
       const after = serializeWorkspace(ctx.db)
       expect(after).not.toMatch(/\*\*\* country\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:PART_OF:/)
       expect(after).toMatch(/\*\*\* market\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:PART_OF: t\n:END:\n/)
-      return withCtx((again) => expect(serializeWorkspace(again.db)).toBe(after), after)
+      return withCtx((again) => { expect(serializeWorkspace(again.db)).toBe(after) }, after)
     }))
 
   it('lists the direct parts under Parts until the field has a name, and leaves them out of References', () =>

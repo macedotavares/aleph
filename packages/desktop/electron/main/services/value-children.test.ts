@@ -58,17 +58,17 @@ const childrenOf = (db: Database, parentId: string) =>
 
 describe('a value that keeps children', () => {
   it('loads as the value, with its children and no place of its own', () =>
-    withDb(SOURCE, (ctx, db) => {
+    { withDb(SOURCE, (ctx, db) => {
       expect(childrenOf(db, SUMMARY)).toEqual(['money', 'religion'])
       expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(SUMMARY)).toBe(0)
       expect(db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(SUMMARY)).toBeNull()
       // The holder's own children are its own.
       expect(childrenOf(db, BOOK)).toEqual(['A note on the cover'])
       expect(present(present(getBlockProperties(ctx, BOOK)[0]).values[0]).refBlockId).toBe(SUMMARY)
-    }))
+    }) })
 
   it('writes back as it was read, and a second load reads the same', () =>
-    withDb(SOURCE, (_ctx, db) => {
+    { withDb(SOURCE, (_ctx, db) => {
       const text = serializeWorkspace(db)
       // The value is its node's heading in the book's Properties outline, its
       // rows under it (docs/plans/fields-as-rows.md); no `:KIND: value` (FD5).
@@ -77,11 +77,11 @@ describe('a value that keeps children', () => {
       expect(text).not.toContain(':KIND: value')
       // The value's heading comes before the holder's own children.
       expect(text.indexOf('**** How we got here')).toBeLessThan(text.indexOf('**** A note on the cover'))
-      withDb(text, (_c, again) => expect(serializeWorkspace(again)).toBe(text))
-    }))
+      withDb(text, (_c, again) => { expect(serializeWorkspace(again)).toBe(text) })
+    }) })
 
   it('takes its first child, which the file then holds', () =>
-    withDb(SOURCE, (ctx, db) => {
+    { withDb(SOURCE, (ctx, db) => {
       const field = getBlockProperties(ctx, OTHER)
       expect(field).toEqual([])
       const value = createBlock(ctx, 'Short', null, null, 'a0')
@@ -90,6 +90,6 @@ describe('a value that keeps children', () => {
       const text = serializeWorkspace(db)
       expect(writtenValues(text, OTHER)).toEqual([{ property: 'resumo', definition: RESUMO, title: 'Short', id: value.block.id }])
       expect(text).toMatch(new RegExp(`^(\\*+) Short\\n:PROPERTIES:\\n:ID: ${value.block.id}\\n(?::[A-Z]+: .*\\n)*:END:\\n\\1\\* a first point\\n`, 'mu'))
-      withDb(text, (_c, again) => expect(childrenOf(again, value.block.id)).toEqual(['a first point']))
-    }))
+      withDb(text, (_c, again) => { expect(childrenOf(again, value.block.id)).toEqual(['a first point']) })
+    }) })
 })

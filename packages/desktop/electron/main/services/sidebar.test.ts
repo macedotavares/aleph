@@ -47,7 +47,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-const view = (ctx: Ctx, block: string) => present(ctx.activity).report({ kind: 'view', at: Date.now(), via: 'link', block })
+const view = (ctx: Ctx, block: string) => { present(ctx.activity).report({ kind: 'view', at: Date.now(), via: 'link', block }) }
 
 describe('Recent', () => {
   it('lists the last nodes opened, distinct, the latest first; anchors, days and the trashed left out', () => {

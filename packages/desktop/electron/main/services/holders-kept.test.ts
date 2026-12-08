@@ -73,13 +73,13 @@ function session(late = false, on: Database = db) {
   trashHeld.install()
   const changes = new ChangeSets(on)
   changes.install()
-  const whole: Ctx = { db: on, requestOrgSync: () => trashHeld.settle() }
+  const whole: Ctx = { db: on, requestOrgSync: () => { trashHeld.settle() } }
   let builds = 0
   const build = late
     ? (nodeId: string) => {
         builds++
         const read = holderColumns(whole, nodeId)
-        return new Promise<HolderColumns | null>((resolve) => setImmediate(() => resolve(read)))
+        return new Promise<HolderColumns | null>((resolve) => setImmediate(() => { resolve(read) }))
       }
     : null
   const holders = new HolderKeeper({ from: 0, build })
@@ -231,7 +231,7 @@ describe('a kept list follows', () => {
     })
 
     it(`a holder trashed leaves its list, and comes back restored${when}`, async () => {
-      const r = await after(late, TODO, (ctx) => trashBlock(ctx, WRITE))
+      const r = await after(late, TODO, (ctx) => { trashBlock(ctx, WRITE) })
       expect(r.kept).not.toBeNull()
       expect(r.kept).toEqual(r.fresh)
       expect(present(r.kept).some((e) => e.holder === WRITE)).toBe(false)

@@ -2235,9 +2235,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/clone-repairs.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -2258,11 +2255,6 @@
       "count": 6
     }
   },
-  "packages/desktop/electron/main/org-sync/datetime.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    }
-  },
   "packages/desktop/electron/main/org-sync/file-scope.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 3
@@ -2278,9 +2270,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/kept-index.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
@@ -2288,11 +2277,6 @@
   "packages/desktop/electron/main/org-sync/link-label-brackets.test.ts": {
     "no-irregular-whitespace": {
       "count": 2
-    }
-  },
-  "packages/desktop/electron/main/org-sync/load-files.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/org-sync/load.ts": {
@@ -2368,9 +2352,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/pipeline-perf.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
@@ -2386,9 +2367,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/reload.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
@@ -2482,9 +2460,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/snapshot-builds.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -2493,17 +2468,11 @@
     }
   },
   "packages/desktop/electron/main/org-sync/snapshot-format.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "unicorn/prefer-structured-clone": {
       "count": 1
     }
   },
   "packages/desktop/electron/main/org-sync/snapshot.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     },
@@ -2512,9 +2481,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/snapshot.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 8
     },
@@ -2535,9 +2501,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/statements-once.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -2558,11 +2521,6 @@
   "packages/desktop/electron/main/org-sync/tag-display-name.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    }
-  },
-  "packages/desktop/electron/main/org-sync/tag-integrity.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/org-sync/test-support.ts": {
@@ -2813,11 +2771,6 @@
       "count": 3
     }
   },
-  "packages/desktop/electron/main/services/code-blocks.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    }
-  },
   "packages/desktop/electron/main/services/code-blocks.ts": {
     "aleph/no-sql-interpolation": {
       "count": 1
@@ -2892,11 +2845,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/count-rows-under.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/date-values.ts": {
     "aleph/no-sql-interpolation": {
       "count": 1
@@ -2914,9 +2862,6 @@
     }
   },
   "packages/desktop/electron/main/services/field-defaults.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 11
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -2968,17 +2913,11 @@
     }
   },
   "packages/desktop/electron/main/services/graph-kept.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@vitest/expect-expect": {
       "count": 1
     }
   },
   "packages/desktop/electron/main/services/graph-kept.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 5
     },
@@ -3024,9 +2963,6 @@
     }
   },
   "packages/desktop/electron/main/services/holders-kept.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -3047,25 +2983,12 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/inverse-by-tag.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/inverse-relations.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    }
-  },
   "packages/desktop/electron/main/services/keep-page.test.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "packages/desktop/electron/main/services/kept-counts.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
@@ -3077,9 +3000,6 @@
     }
   },
   "packages/desktop/electron/main/services/kept-counts.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 10
     },
@@ -3088,11 +3008,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/kept-during-write.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 15
     }
   },
   "packages/desktop/electron/main/services/labels.ts": {
@@ -3161,9 +3076,6 @@
     }
   },
   "packages/desktop/electron/main/services/list-filter.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
@@ -3192,9 +3104,6 @@
     }
   },
   "packages/desktop/electron/main/services/list-kept.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -3217,9 +3126,6 @@
     }
   },
   "packages/desktop/electron/main/services/list-rows.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -3244,9 +3150,6 @@
     }
   },
   "packages/desktop/electron/main/services/meaning-search.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 10
     }
@@ -3265,9 +3168,6 @@
     }
   },
   "packages/desktop/electron/main/services/node-places.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -3280,11 +3180,6 @@
   "packages/desktop/electron/main/services/node-sources.ts": {
     "aleph/no-sql-interpolation": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/other-names.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/services/outline-edit.test.ts": {
@@ -3308,9 +3203,6 @@
     }
   },
   "packages/desktop/electron/main/services/outline-edit.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 4
     },
@@ -3318,15 +3210,7 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/part-of.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/paste-rows.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 2
     },
@@ -3344,16 +3228,8 @@
     }
   },
   "packages/desktop/electron/main/services/picker-matches.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 8
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/picker-order.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/services/place-pins.test.ts": {
@@ -3460,9 +3336,6 @@
     }
   },
   "packages/desktop/electron/main/services/quick-capture.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 11
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -3527,9 +3400,6 @@
     }
   },
   "packages/desktop/electron/main/services/search-kept.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@typescript-eslint/require-await": {
       "count": 2
     },
@@ -3572,11 +3442,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/search-runs.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/search.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 10
@@ -3604,9 +3469,6 @@
     }
   },
   "packages/desktop/electron/main/services/semantic-documents.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -3626,15 +3488,7 @@
     }
   },
   "packages/desktop/electron/main/services/semantic-search.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/sidebar.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },
@@ -3643,30 +3497,12 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/sole-place.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/sql-rows.ts": {
     "@typescript-eslint/no-unnecessary-type-parameters": {
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/tag-blocks.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/tag-children.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/tag-colors.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     }
@@ -3674,16 +3510,6 @@
   "packages/desktop/electron/main/services/tag-colors.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/tag-deletion.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    }
-  },
-  "packages/desktop/electron/main/services/tag-edits.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/services/tag-field-settings.ts": {
@@ -3707,9 +3533,6 @@
     }
   },
   "packages/desktop/electron/main/services/tag-fields.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
@@ -3720,9 +3543,6 @@
     }
   },
   "packages/desktop/electron/main/services/tag-inheritance.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
     },
@@ -3760,11 +3580,6 @@
       "count": 4
     }
   },
-  "packages/desktop/electron/main/services/tag-replace.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 8
-    }
-  },
   "packages/desktop/electron/main/services/tag-replace.ts": {
     "aleph/no-sql-interpolation": {
       "count": 2
@@ -3789,15 +3604,7 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/tag-tasks.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/tag-tasks.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -3839,9 +3646,6 @@
     }
   },
   "packages/desktop/electron/main/services/template-broadcast.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 1
     },
@@ -3859,9 +3663,6 @@
     }
   },
   "packages/desktop/electron/main/services/template-declines.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
@@ -3933,9 +3734,6 @@
     }
   },
   "packages/desktop/electron/main/services/trash-view.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     },
@@ -3951,15 +3749,7 @@
       "count": 3
     }
   },
-  "packages/desktop/electron/main/services/trash.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/trash.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -3973,9 +3763,6 @@
     }
   },
   "packages/desktop/electron/main/services/unlinked-kept.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -3997,9 +3784,6 @@
     }
   },
   "packages/desktop/electron/main/services/value-children.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -4010,9 +3794,6 @@
     }
   },
   "packages/desktop/electron/main/services/value-parity.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 40
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -4034,9 +3815,6 @@
     }
   },
   "packages/desktop/electron/main/services/views.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -4058,15 +3836,7 @@
       "count": 3
     }
   },
-  "packages/desktop/electron/main/services/workspace-ops.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/workspace-ops.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -4089,17 +3859,11 @@
     }
   },
   "packages/desktop/electron/main/services/write-line.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
-    },
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 2
     }
   },
   "packages/desktop/electron/main/services/write-line.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 14
-    },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     },

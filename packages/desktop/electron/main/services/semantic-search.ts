@@ -89,7 +89,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
     lifted = next
     send({ type: 'band', lifted })
   }
-  const onBattery = () => band()
+  const onBattery = () => { band() }
 
   function onWhole(running: boolean): void {
     whole = running

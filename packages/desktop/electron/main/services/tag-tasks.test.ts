@@ -107,7 +107,7 @@ describe('the file', () => {
       expect(getTagTask(ctx, TASK).own).toEqual({ mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
       const once = serializeWorkspace(ctx.db)
       expect(once).toContain(`:TASK: on\n:TASK_FIELD: [[id:${STATUS}][status]]\n:TASK_DONE: [[id:${DONE}][Done]]\n:TASK_TODO: [[id:${TODO}][Todo]]\n`)
-      withCtx((again) => expect(serializeWorkspace(again.db)).toBe(once), once)
+      withCtx((again) => { expect(serializeWorkspace(again.db)).toBe(once) }, once)
     })
   })
 
@@ -157,7 +157,7 @@ describe('the box and the field, both ways', () => {
       setTaskState(ctx, DOCS, null)
       const saved = serializeWorkspace(ctx.db)
       expect(saved).toContain('*** Write docs  :task:')
-      withCtx((again) => expect(stateOf(again, DOCS)).toBeNull(), saved)
+      withCtx((again) => { expect(stateOf(again, DOCS)).toBeNull() }, saved)
     })
   })
 })
@@ -269,7 +269,7 @@ describe('a keyword on a block no tag makes a task', () => {
       expect(stateOf(ctx, PLAIN)).toBe('done')
       const saved = serializeWorkspace(ctx.db)
       expect(saved).toContain('*** DONE Plain  :colega:\nCLOSED: [2026-09-29 Tue 21:40]\n')
-      withCtx((again) => expect(stateOf(again, PLAIN)).toBe('done'), saved)
+      withCtx((again) => { expect(stateOf(again, PLAIN)).toBe('done') }, saved)
     }, withColega('DONE', 'CLOSED: [2026-09-29 Tue 21:40]\n'))
   })
 

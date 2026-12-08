@@ -53,21 +53,21 @@ function withWorkspace(run: (ctx: Ctx) => void): void {
 
 describe('countRowsUnder', () => {
   it("counts each block's children, a level down", () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       expect(countRowsUnder(ctx, [id(1)])).toBe(2)
       expect(countRowsUnder(ctx, [id(7)])).toBe(0)
       expect(countRowsUnder(ctx, [])).toBe(0)
-    }))
+    }) })
 
   it("counts a tagged row's field values beside its children", () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       expect(countRowsUnder(ctx, [id(5)])).toBe(2)
       expect(countRowsUnder(ctx, [id(1), id(5), id(7)])).toBe(4)
-    }))
+    }) })
 
   it('leaves out a trashed child', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       trashBlock(ctx, id(2))
       expect(countRowsUnder(ctx, [id(1)])).toBe(1)
-    }))
+    }) })
 })

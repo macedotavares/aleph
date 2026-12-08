@@ -126,7 +126,7 @@ describe('a field’s heading and part-of switch per tag', () => {
       setTagFieldSetting(ctx, PROJECTO, 'iniciativa', { partOf: false })
       const text = serializeWorkspace(ctx.db)
       expect(text).toContain(':INVERSE_FOR: #nota ""\n:PART_OF_FOR: #nota nil #iniciativa nil\n')
-      return withCtx((again) => expect(serializeWorkspace(again.db)).toBe(text), text)
+      return withCtx((again) => { expect(serializeWorkspace(again.db)).toBe(text) }, text)
     }))
 
   it('keeps a tag’s settings through its rename, in the file by its new name', () =>

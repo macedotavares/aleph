@@ -87,7 +87,7 @@ function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath
   const root = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-open-'))
   const folder = join(root, 'w')
   // The trash file reaches the load, as the app's open passes it: a field in the trash is named by its id (#1376).
-  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
+  const opts = { load: (db: Database, content: string, trash: string) => { loadWorkspace(db, content, { trash }) }, loadVersion: 'b', zone: hostTimeZone() }
   const open = () => {
     const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
     if (!opened.ok) throw opened.error
@@ -96,7 +96,7 @@ function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath
   try {
     writeFolderText(folder, SOURCE)
     const first = open().db
-    act({ db: first, requestOrgSync: () => markIndexDirty(first) })
+    act({ db: first, requestOrgSync: () => { markIndexDirty(first) } })
     saveFolder(first, folder, join(root, 'index'), renderFolder(first))
     first.close()
     const again = open()
@@ -182,7 +182,7 @@ describe('a block reads its fields from its tags', () => {
         expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating trashed = 5'])
         expect(fields(ctx, EMMA)).toEqual(['author tag'])
       },
-      (ctx) => expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating adhoc = 5']),
+      (ctx) => { expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating adhoc = 5']) },
     )
   })
 
@@ -322,7 +322,7 @@ describe('× hides a tag field on one block', () => {
         deletePropertyDefinition(ctx, AUTHOR)
         expect(serializeWorkspace(ctx.db)).toContain(`:HIDDEN: prop@${AUTHOR}\n`)
       },
-      (ctx) => expect(ctx.db.prepare('SELECT block_id, property_id FROM block_hidden_fields').raw().all()).toEqual([[DUNE, AUTHOR]]),
+      (ctx) => { expect(ctx.db.prepare('SELECT block_id, property_id FROM block_hidden_fields').raw().all()).toEqual([[DUNE, AUTHOR]]) },
     )
   })
 })

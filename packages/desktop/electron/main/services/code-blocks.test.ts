@@ -58,8 +58,8 @@ describe('a code block in the index (C3)', () => {
     withCtx((ctx) => {
       const { dayId, monthId, yearId } = getOrCreateDate(ctx, 2026, 10, 4)
       for (const id of [dayId, monthId, yearId]) {
-        expect(() => setBlockKind(ctx, id, 'code')).toThrow(/keeps no kind/)
-        expect(() => setBlockKind(ctx, id, 'search')).toThrow(/keeps no kind/)
+        expect(() => { setBlockKind(ctx, id, 'code') }).toThrow(/keeps no kind/)
+        expect(() => { setBlockKind(ctx, id, 'search') }).toThrow(/keeps no kind/)
         expect(getBlock(ctx, id).kind ?? null).toBeNull()
       }
     })
@@ -131,7 +131,7 @@ describe('a code block\'s kind and header', () => {
       expect(getBlock(ctx, CODE).codeHeader).toBe('bash :results output')
       setCodeHeader(ctx, CODE, null)
       expect(getBlock(ctx, CODE).codeHeader).toBeUndefined()
-      expect(() => setCodeHeader(ctx, NOTE, 'sh')).toThrow(/code block/)
+      expect(() => { setCodeHeader(ctx, NOTE, 'sh') }).toThrow(/code block/)
     })
   })
 
@@ -140,7 +140,7 @@ describe('a code block\'s kind and header', () => {
       setBlockKind(ctx, CODE, null)
       expect(getBlock(ctx, CODE)).toMatchObject({ kind: null })
       expect(getBlock(ctx, CODE).codeHeader).toBeUndefined()
-      expect(() => setBlockKind(ctx, TAG, 'code')).toThrow(/tag/)
+      expect(() => { setBlockKind(ctx, TAG, 'code') }).toThrow(/tag/)
     })
   })
 

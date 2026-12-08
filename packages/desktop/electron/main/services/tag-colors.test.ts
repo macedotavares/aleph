@@ -121,8 +121,8 @@ describe('setTagColor', () => {
 
   it('refuses a name outside the twelve, and a block that is not a tag', () => {
     withCtx((ctx) => {
-      expect(() => setTagColor(ctx, BOOK, 'salmon')).toThrow(/not a tag colour/)
-      expect(() => setTagColor(ctx, NOTE, 'pink')).toThrow(/NotFound/)
+      expect(() => { setTagColor(ctx, BOOK, 'salmon') }).toThrow(/not a tag colour/)
+      expect(() => { setTagColor(ctx, NOTE, 'pink') }).toThrow(/NotFound/)
       expect(colourOf(ctx, 'book')).toBe('teal')
     })
   })

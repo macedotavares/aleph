@@ -237,7 +237,7 @@ function settleCarriers(db: Database, changes: readonly Change[]): void {
   const tagBlocks = new Set<string>()
   for (const c of changes) {
     // An Extends made or taken away: the link a removal took names no parent here, so every count is made again (a rare write).
-    if (c.kind === 'lineage' && c.other === 'extends') return fillCarriers(db)
+    if (c.kind === 'lineage' && c.other === 'extends') { fillCarriers(db); return }
     if (c.kind === 'lineage' || c.kind === 'trash' || (c.kind === 'place' && c.other === TAGS_BLOCK_ID)) tagBlocks.add(c.id)
   }
   // A tag in a lineage renamed, made, trashed or restored, its links kept:

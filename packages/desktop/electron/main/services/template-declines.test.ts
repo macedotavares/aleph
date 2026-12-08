@@ -56,7 +56,7 @@ function load(text: string): void {
   loadWorkspace(db, text, { syncTagTemplate: loadBroadcast })
 }
 
-beforeEach(() => load(SOURCE))
+beforeEach(() => { load(SOURCE) })
 
 afterEach(() => {
   db.close()

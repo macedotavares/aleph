@@ -231,7 +231,7 @@ export class WriteLine implements WriteLinePort {
         this.reserved--
         this.reservations.delete(id)
         if (!state.endTold) report(true)
-        if (!this.finishing) setImmediate(() => this.drain())
+        if (!this.finishing) setImmediate(() => { this.drain() })
       },
     }
   }
@@ -248,7 +248,7 @@ export class WriteLine implements WriteLinePort {
     // A step's throw goes to the transaction around it, which rolls back: a refused write is never half kept.
     if (this.running === null && db.inTransaction) return Promise.resolve(runSteps(steps.steps))
     return new Promise<T>((resolve, reject) => {
-      const start = () => this.start(db, steps, asCaller, resolve, reject)
+      const start = () => { this.start(db, steps, asCaller, resolve, reject) }
       /** Started now, or held for the session: a save in flight lands first, a take ends first. */
       const begin = () => {
         if (!this.finishing && !this.hooks.ready()) this.held.push(start)
@@ -355,7 +355,7 @@ export class WriteLine implements WriteLinePort {
     /** The write is over: its answer first, then the calls that waited. */
     const leave = (): void => {
       this.running = null
-      if (!this.finishing) setImmediate(() => this.drain())
+      if (!this.finishing) setImmediate(() => { this.drain() })
     }
     /** This write's checkpoint is over: the commits checkpoint the WAL again, as they do outside a large write, once no other's is out. */
     const checkpointsBack = (): void => {
@@ -439,7 +439,7 @@ export class WriteLine implements WriteLinePort {
       }
       /** The next task of the write: a slice, the commit or the checkpoint. */
       const next = (): void => {
-        run.scheduled = this.pauseMs > 0 ? { timeout: setTimeout(() => run.tick(false), this.pauseMs) } : { immediate: setImmediate(() => run.tick(false)) }
+        run.scheduled = this.pauseMs > 0 ? { timeout: setTimeout(() => { run.tick(false) }, this.pauseMs) } : { immediate: setImmediate(() => { run.tick(false) }) }
       }
       if (ended === null) {
         if (cancelledNow()) return
@@ -460,22 +460,22 @@ export class WriteLine implements WriteLinePort {
           if (r.done !== true) done = r.value
           // What the slice wrote is asked to be saved, and told to the windows, as a call's writes are.
           const at = performance.now()
-          asCaller(() => hooks.changed())
+          asCaller(() => { hooks.changed() })
           lastChanged = performance.now() - at
         } catch (err) {
           // why: fail rolls the write back and hands the error to the call's promise.
-          return fail(err)
+          fail(err); return
         }
         sliceRan(start)
         if (r.done !== true) {
           report(false)
           if (rest) return
-          return next()
+          next(); return
         }
         ended = stepsEnded(r.value)
         if (ended === null) return
         // The commit is the next task: run with the last slice, it took that task past the budget.
-        if (!rest) return next()
+        if (!rest) { next(); return }
       }
       if (committed === null) {
         const committing = performance.now()
@@ -487,7 +487,7 @@ export class WriteLine implements WriteLinePort {
           db.exec('COMMIT')
         } catch (err) {
           // why: fail rolls the write back and hands the error to the call's promise.
-          return fail(err)
+          fail(err); return
         }
         const now = performance.now()
         committed = { at: now, ms: now - committing }
@@ -498,7 +498,7 @@ export class WriteLine implements WriteLinePort {
           console.error('[org] a large write could not be ended:', err)
         }
         // The line stays held through the checkpoint, so no call's commit pays for it.
-        if (!rest) return next()
+        if (!rest) { next(); return }
       }
       const checkpointing = performance.now()
       unchecked = false
@@ -508,8 +508,8 @@ export class WriteLine implements WriteLinePort {
         // Off this process (EA15b part 16): the line goes now, and the
         // commits checkpoint again once the thread is done.
         hooks.checkpoint().then(
-          ({ log, copied }) => console.log(`${told}, its checkpoint ${Math.round(performance.now() - checkpointing)} ms on the save thread (${copied} of ${log} pages)`),
-          (err) => console.error(`${told}; its checkpoint failed on the save thread, the next commit makes it:`, err),
+          ({ log, copied }) => { console.log(`${told}, its checkpoint ${Math.round(performance.now() - checkpointing)} ms on the save thread (${copied} of ${log} pages)`) },
+          (err) => { console.error(`${told}; its checkpoint failed on the save thread, the next commit makes it:`, err) },
         ).finally(checkpointsBack)
         report('done')
         resolve(ended.value)
@@ -535,7 +535,7 @@ export class WriteLine implements WriteLinePort {
       db.exec('BEGIN IMMEDIATE')
     } catch (err) {
       // why: fail ends the write and hands the error to the call's promise.
-      return fail(err)
+      fail(err); return
     }
     // The first slice runs in the call's own task; with the rest asked for, all of it.
     run.tick(this.finishing)

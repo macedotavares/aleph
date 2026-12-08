@@ -123,7 +123,7 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
   rebuilt: Graph
 } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-kept-index-'))
-  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
+  const opts = { load: (db: Database, content: string, trash: string) => { loadWorkspace(db, content, { trash }) }, loadVersion: 'b', zone: hostTimeZone() }
   // The workspace folder, written from `source` (EA12a).
   const folder = join(root, 'w')
   const open = (dir: string) => {
@@ -138,7 +138,7 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
       // The copies as a session writes them, the Graph's places' groups with them (EA14d, part 5).
       const copies = new WorkspaceCopies(db, folder, undefined, heard => new PlacesCopy(db, folder, placesHere(() => db), heard))
       copies.install()
-      act({ db, requestOrgSync: () => markIndexDirty(db) })
+      act({ db, requestOrgSync: () => { markIndexDirty(db) } })
       writeWorkspaceFiles(db, folder, join(root, 'kept'), 'b', Date.now(), readOrgFileRecords(db), false)
       copies.close()
       db.close()
@@ -420,7 +420,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
         deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))
         trashBlock(ctx, MENTION)
       },
-      ctx => deleteForGood(ctx, [MENTION]),
+      ctx => { deleteForGood(ctx, [MENTION]) },
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
@@ -912,7 +912,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
 
   it('after a field goes to the trash, is kept there across an open, and comes back', () => {
     const { path, kept, rebuilt } = session(
-      ctx => trashBlock(ctx, STATUS),
+      ctx => { trashBlock(ctx, STATUS) },
       () => {},
       ctx => restoreBlock(ctx, STATUS),
     )
@@ -922,7 +922,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
 
   it('after a field is deleted: rebuilt once, then kept, the definition in the trash with its options', () => {
     const { path, kept, rebuilt } = session(
-      ctx => deletePropertyDefinition(ctx, STATUS),
+      ctx => { deletePropertyDefinition(ctx, STATUS) },
       () => {},
     )
     expect(path).toBe('kept')

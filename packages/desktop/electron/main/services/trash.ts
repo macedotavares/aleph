@@ -252,7 +252,7 @@ export function isBlockTrashed(ctx: Ctx, blockId: string): boolean {
  * leaves the others to go, as the replay of one command at a time skipped it.
  */
 export function trashBlocks(ctx: Ctx, blockIds: readonly string[]): void {
-  ctx.db.transaction(() => runSteps(trashBlocksSteps(ctx, blockIds).steps))()
+  ctx.db.transaction(() => { runSteps(trashBlocksSteps(ctx, blockIds).steps) })()
 }
 
 /** `trashBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`): in one go, or in slices from `LONG_ROWS` blocks on. */
@@ -274,7 +274,7 @@ export function trashBlocksSteps(ctx: Ctx, blockIds: readonly string[]): WriteSt
 
 /** Several blocks back from the trash in one call and one transaction: a selection's Delete undone. */
 export function restoreBlocks(ctx: Ctx, blockIds: readonly string[]): void {
-  ctx.db.transaction(() => runSteps(restoreBlocksSteps(ctx, blockIds).steps))()
+  ctx.db.transaction(() => { runSteps(restoreBlocksSteps(ctx, blockIds).steps) })()
 }
 
 /** `restoreBlocks` as steps, a block a step (EA15b part 3, `write-line.ts`). */

@@ -32,22 +32,22 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 
 describe('the pickers\' order', () => {
   it('leads with the block named what was typed, then the newest edits', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       const ids = searchBlocks(ctx, 'Nina Duarte').map((r) => r.block.id)
       expect(ids[0]).toBe(NINA)
       expect(ids.slice(1, 3)).toEqual(expect.arrayContaining([TASK1, TASK2]))
       expect(searchBlocks(ctx, 'nina duarte').map((r) => r.block.id)[0]).toBe(NINA)
-    }))
+    }) })
 
   it('leads with a block one of whose other names is what was typed', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       expect(searchBlocks(ctx, 'Nina D').map((r) => r.block.id)[0]).toBe(RITA)
-    }))
+    }) })
 
   it('keeps the newest edit first where nothing is named what was typed', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       const ids = searchBlocks(ctx, 'prenda').map((r) => r.block.id)
       expect(ids.slice(0, 2)).toEqual(expect.arrayContaining([TASK1, TASK2]))
       expect(ids).not.toContain(NINA)
-    }))
+    }) })
 })

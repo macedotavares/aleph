@@ -146,7 +146,7 @@ describe('semantic documents', () => {
 
   it('leave out the rows of a block in the Trash, which go with it, until it is restored', () => {
     // The Trash names the trashed block alone (your Inbox, 2026-10-20).
-    const trashed = docs((ctx) => trashBlock(ctx, id(1)))
+    const trashed = docs((ctx) => { trashBlock(ctx, id(1)) })
     for (const n of [1, 2, 3]) expect(trashed.has(id(n))).toBe(false)
     expect(trashed.has(id(9))).toBe(true)
     const restored = docs((ctx) => {
@@ -215,7 +215,7 @@ describe('semantic documents by id', () => {
     writer.render()
     const trashHeld = new TrashHeldWatch(db)
     trashHeld.install()
-    return { db, requestOrgSync: () => trashHeld.settle() }
+    return { db, requestOrgSync: () => { trashHeld.settle() } }
   }
 
   for (const [name, run] of SCENARIOS) {
@@ -223,7 +223,7 @@ describe('semantic documents by id', () => {
       withWorkspace(WRITER_SOURCE, (db) => {
         const ctx = session(db)
         const random = seeded(3)
-        run(ctx, (label) => expect(differences(ctx, label, random)).toBe(''))
+        run(ctx, (label) => { expect(differences(ctx, label, random)).toBe('') })
         expect(differences(ctx, 'at the end', random)).toBe('')
       })
     })
@@ -244,9 +244,9 @@ describe('semantic documents by id', () => {
           .pluck()
           .all() as string[]
       ops.push(
-        () => trashBlock(ctx, pick(live())),
+        () => { trashBlock(ctx, pick(live())) },
         () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
-        () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+        () => { renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])) },
         () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
       )
       for (at.n = 0; at.n < STEPS; at.n++) {

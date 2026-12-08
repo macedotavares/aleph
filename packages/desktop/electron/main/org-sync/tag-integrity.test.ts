@@ -277,9 +277,9 @@ describe('a container keeps its kind', () => {
   it('refuses to turn Fields, Template or a definition into a search node', () => {
     withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      expect(() => setBlockKind(ctx, FIELDS, 'search')).toThrow(/keeps its kind/)
-      expect(() => setBlockKind(ctx, TEMPLATE, null)).toThrow(/keeps its kind/)
-      expect(() => setBlockKind(ctx, AUTHOR, 'search')).toThrow(/cannot be turned/)
+      expect(() => { setBlockKind(ctx, FIELDS, 'search') }).toThrow(/keeps its kind/)
+      expect(() => { setBlockKind(ctx, TEMPLATE, null) }).toThrow(/keeps its kind/)
+      expect(() => { setBlockKind(ctx, AUTHOR, 'search') }).toThrow(/cannot be turned/)
       expect(getTagContainer(ctx, childIdByName(ctx, TAGS, 'book'), 'fields')).toBe(FIELDS)
     })
   })
