@@ -82,7 +82,7 @@ async function clickLastRow(page: Page): Promise<void> {
     page.evaluate(() => {
       const editors = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .block-editor-input[contenteditable="true"]')].filter(e => {
         const r = e.getBoundingClientRect()
-        return r.width > 0 && r.height > 0 && r.left > 260 && r.top > 60 && r.bottom < window.innerHeight - 20 && e.closest('.references-section, .property-table') === null && (e.textContent ?? '').startsWith('long row')
+        return r.width > 0 && r.height > 0 && r.left > 260 && r.top > 60 && r.bottom < window.innerHeight - 20 && e.closest('.references-section, .property-table') === null && e.textContent.startsWith('long row')
       })
       const e = editors.at(-1)
       if (e === undefined) return null

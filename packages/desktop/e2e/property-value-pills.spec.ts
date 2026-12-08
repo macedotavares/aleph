@@ -52,7 +52,7 @@ function focused(page: Page) {
     return {
       pill: el.hasAttribute('data-pill-widget'),
       slot: el.dataset.slot ?? null,
-      text: el.textContent ?? '',
+      text: el.textContent,
     }
   })
 }

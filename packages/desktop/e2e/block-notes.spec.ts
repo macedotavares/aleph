@@ -50,8 +50,8 @@ function focused(page: Page): Promise<string> {
     const a = document.activeElement as HTMLElement | null
     if (!a || a === document.body) return 'body'
     if (a.classList.contains('block-note')) return `note:${(a as HTMLTextAreaElement).value}`
-    if (a.classList.contains('hoist-title')) return `title:${a.textContent ?? ''}`
-    if (a.classList.contains('block-editor-input')) return `row:${(a.textContent ?? '').replace(/\u200B/g, '')}`
+    if (a.classList.contains('hoist-title')) return `title:${a.textContent}`
+    if (a.classList.contains('block-editor-input')) return `row:${a.textContent.replace(/\u200B/g, '')}`
     return a.tagName
   })
 }

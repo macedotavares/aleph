@@ -40,7 +40,7 @@ async function focused(page: Page) {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement
     return {
-      text: (el.textContent ?? '').replaceAll('​', ''),
+      text: el.textContent.replaceAll('​', ''),
       pillSelected: el.querySelector('[data-selected="true"]') !== null,
     }
   })

@@ -33,12 +33,12 @@ async function openTasks(page: Page) {
 async function results(page: Page): Promise<string[]> {
   await page.waitForTimeout(1000)
   return page.evaluate(() => {
-    const own = [...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === 'Tasks')
+    const own = [...document.querySelectorAll('.block-editor-input')].find((el) => el.textContent.trim() === 'Tasks')
     const item = own?.closest('.outline-item')
     const out = new Set<string>()
     for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
       if (el === own || el.closest('.search-setup-panel')) continue
-      const t = (el.textContent ?? '').trim()
+      const t = el.textContent.trim()
       if (t) out.add(t)
     }
     return [...out].sort()

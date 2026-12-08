@@ -36,12 +36,12 @@ async function open(page: Page, title: string) {
 /** The titles listed under a search node, sorted. */
 function results(page: Page, title: string): Promise<string[]> {
   return page.evaluate((own) => {
-    const head = [...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === own)
+    const head = [...document.querySelectorAll('.block-editor-input')].find((el) => el.textContent.trim() === own)
     const item = head?.closest('.outline-item')
     const out: string[] = []
     for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
       if (el === head || el.closest('.search-setup-panel')) continue
-      const t = (el.textContent ?? '').trim()
+      const t = el.textContent.trim()
       if (t && !out.includes(t)) out.push(t)
     }
     return out.sort()

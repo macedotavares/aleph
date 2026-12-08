@@ -36,7 +36,7 @@ function sample(page: Page, ms: number) {
       const t = performance.now() - start
       const rows = [...document.querySelectorAll<HTMLElement>('.outline-item-row')].map((r) => {
         const b = r.getBoundingClientRect()
-        return { text: (r.textContent ?? '').trim(), top: b.top, bottom: b.bottom }
+        return { text: r.textContent.trim(), top: b.top, bottom: b.bottom }
       })
       frames.push({ t: Math.round(t), rows })
       if (t < ms) requestAnimationFrame(tick)

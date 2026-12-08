@@ -53,7 +53,7 @@ async function focused(page: Page) {
     const pre = document.createRange()
     pre.selectNodeContents(el)
     pre.setEnd(inPage(sel.focusNode), sel.focusOffset)
-    return { code: el.hasAttribute('data-code'), text: el.textContent ?? '', caret: pre.toString().length }
+    return { code: el.hasAttribute('data-code'), text: el.textContent, caret: pre.toString().length }
   })
 }
 

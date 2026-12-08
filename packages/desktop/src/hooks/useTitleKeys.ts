@@ -79,7 +79,7 @@ function enterKey(e: TitleKey, { ref, taskCmdEnterRef, openNote, addFirstChild, 
   if (e.key === 'Enter') {
     e.preventDefault()
     const el = ref.current
-    const atEnd = el !== null && window.getSelection()?.isCollapsed === true && getCursorOffset(el) === (el.textContent ?? '').length
+    const atEnd = el !== null && window.getSelection()?.isCollapsed === true && getCursorOffset(el) === el.textContent.length
     if (el !== null && atEnd && plainChildren) {
       // The new row takes the caret a few frames after the key; what is
       // typed meanwhile waits and goes there, as a row's Enter does (U3a).

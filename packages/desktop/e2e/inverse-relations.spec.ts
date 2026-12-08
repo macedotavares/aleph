@@ -132,7 +132,7 @@ test('a part-of field lists its holders as Parts, each opening to its own, and t
       // A node a field also holds is a clone, its row a pill (docs/plans/exact-clones.md).
       for (const el of document.querySelectorAll('.outline-item-row :is(.block-editor-input, .clone-pill)')) {
         if (el.closest('.search-setup-panel')) continue
-        const t = (el.textContent ?? '').trim()
+        const t = el.textContent.trim()
         if (t) out.add(t)
       }
       return [...out].sort()

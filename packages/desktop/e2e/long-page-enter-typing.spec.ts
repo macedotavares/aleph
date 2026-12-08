@@ -42,7 +42,7 @@ async function afterLast(page: Page) {
     // Its rows, the references to it at its foot left out.
     const texts = [...outline.querySelectorAll('.block-editor-input')]
       .filter((e) => e.closest('.references-section') === null)
-      .map((e) => e.textContent ?? '')
+      .map((e) => e.textContent)
     const at = texts.lastIndexOf(last)
     return { after: at < 0 ? null : texts.slice(at + 1), caret: document.activeElement?.textContent ?? null }
   }, `Row ${N}`)

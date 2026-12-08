@@ -39,7 +39,7 @@ function sample(page: Page, ms: number) {
       const t = performance.now() - start
       const row = [...document.querySelectorAll<HTMLElement>('.outline-item-row')]
         // A clone's row reads its count after the name.
-        .find((r) => /^Gaspar\d*$/.test((r.textContent ?? '').trim()))
+        .find((r) => /^Gaspar\d*$/.test(r.textContent.trim()))
       const pill = row
         ? {
             top: Math.round(row.getBoundingClientRect().top * 10) / 10,

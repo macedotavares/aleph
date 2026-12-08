@@ -17,7 +17,7 @@ function viaUniorg(title: string): Array<{ kind: 'text' | 'code'; text: string }
   const ast = unified().use(uniorgParse).parse(`* ${title}\n`) as unknown as { children: Array<{ children: Array<Record<string, unknown>> }> }
   const headline = present(present(ast.children[0]).children[0])
   const out: Array<{ kind: 'text' | 'code'; text: string }> = []
-  for (const node of (headline['children'] as Array<Record<string, unknown>>) ?? []) {
+  for (const node of (headline['children'] as Array<Record<string, unknown>> | undefined) ?? []) {
     const kind = node['type'] === 'code' || node['type'] === 'verbatim' ? 'code' : 'text'
     const text = ((node['value'] as string | undefined) ?? '').replaceAll(Z, '')
     const last = out[out.length - 1]

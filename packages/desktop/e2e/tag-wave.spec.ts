@@ -54,7 +54,7 @@ async function watchWaves(page: Page) {
         range.selectNodeContents(el)
         const style = getComputedStyle(el)
         w.waves.push({
-          text: (el.textContent ?? '').slice(0, 20),
+          text: el.textContent.slice(0, 20),
           tint: el.style.getPropertyValue('--wave-tint'),
           gradientWidth: parseFloat(el.style.getPropertyValue('--wave-width')),
           textWidth: range.getBoundingClientRect().width,

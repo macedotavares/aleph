@@ -19,7 +19,7 @@
       "count": 8
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
+      "count": 6
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 2
@@ -53,9 +53,6 @@
   },
   "packages/desktop/audit/gestures.spec.ts": {
     "@typescript-eslint/no-empty-function": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
@@ -330,9 +327,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
     },
@@ -361,9 +355,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
     },
@@ -388,7 +379,7 @@
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
@@ -460,19 +451,11 @@
     }
   },
   "packages/desktop/e2e/address-paste.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/at-key.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/attachments.spec.ts": {
@@ -490,9 +473,6 @@
     }
   },
   "packages/desktop/e2e/block-notes.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -528,9 +508,6 @@
     }
   },
   "packages/desktop/e2e/code-blocks.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -543,11 +520,6 @@
   "packages/desktop/e2e/connections.spec.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
-    }
-  },
-  "packages/desktop/e2e/content-kind.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
     }
   },
   "packages/desktop/e2e/continuous-calendar.spec.ts": {
@@ -674,9 +646,6 @@
     }
   },
   "packages/desktop/e2e/inline-code.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -687,9 +656,6 @@
     }
   },
   "packages/desktop/e2e/inverse-relations.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -700,9 +666,6 @@
     }
   },
   "packages/desktop/e2e/large-write.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
     }
@@ -727,11 +690,6 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/live-search.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
   "packages/desktop/e2e/long-lists.spec.ts": {
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
@@ -740,15 +698,7 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/long-page-enter-typing.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/mac-text-keys.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -792,20 +742,7 @@
     }
   },
   "packages/desktop/e2e/one-commit-edits.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "packages/desktop/e2e/open-editors.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/origin.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
@@ -815,9 +752,6 @@
     }
   },
   "packages/desktop/e2e/page-change.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/unbound-method": {
       "count": 1
     }
@@ -828,9 +762,6 @@
     }
   },
   "packages/desktop/e2e/paste-lines.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -840,30 +771,12 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/pdf-fixture.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/pill-backspace.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/pill-modified-enter.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
-  "packages/desktop/e2e/pill-row-box.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/pill-row-stays.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     }
@@ -882,9 +795,6 @@
     }
   },
   "packages/desktop/e2e/property-value-pills.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -913,9 +823,6 @@
     }
   },
   "packages/desktop/e2e/required-fields.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
     }
@@ -926,9 +833,6 @@
     }
   },
   "packages/desktop/e2e/row-layout.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
@@ -944,9 +848,6 @@
     }
   },
   "packages/desktop/e2e/rows-clipboard.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
     },
@@ -968,17 +869,11 @@
     }
   },
   "packages/desktop/e2e/search-criteria.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "packages/desktop/e2e/search-meaning.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -986,11 +881,6 @@
   "packages/desktop/e2e/search-node-fields.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/search-node-open.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/search-node-title.spec.ts": {
@@ -1004,16 +894,8 @@
     }
   },
   "packages/desktop/e2e/search-tag-clause.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/selection-indent-frames.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/selection-toolbar.spec.ts": {
@@ -1021,11 +903,6 @@
       "count": 2
     },
     "@typescript-eslint/non-nullable-type-assertion-style": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/selection.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -1097,11 +974,6 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/tag-wave.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/tags-and-properties.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -1118,9 +990,6 @@
     }
   },
   "packages/desktop/e2e/task-search.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -1131,22 +1000,11 @@
     }
   },
   "packages/desktop/e2e/this-node.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
-  "packages/desktop/e2e/title-enter.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/title-row.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     },
@@ -1168,9 +1026,6 @@
     }
   },
   "packages/desktop/e2e/undo-gestures.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -1180,7 +1035,7 @@
   },
   "packages/desktop/e2e/undo-shows.spec.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/e2e/undo-wrapper-placement.spec.ts": {
@@ -1212,11 +1067,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    }
-  },
-  "packages/desktop/e2e/view-filter.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
     }
   },
   "packages/desktop/e2e/views.spec.ts": {
@@ -1968,7 +1818,7 @@
   },
   "packages/desktop/electron/main/org-sync/load.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     },
     "aleph/no-prepare-in-loop": {
       "count": 3
@@ -2210,11 +2060,6 @@
   "packages/desktop/electron/main/phone-captures.test.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 3
-    }
-  },
-  "packages/desktop/electron/main/places.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/rebuild-behind.test.ts": {
@@ -3070,9 +2915,6 @@
     }
   },
   "packages/desktop/electron/main/services/tag-field-settings.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     },
@@ -3880,9 +3722,6 @@
     }
   },
   "packages/desktop/src/components/LinkLabelEditor.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -3897,7 +3736,7 @@
       "count": 11
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     },
     "aleph/no-dangerously-set-inner-html": {
       "count": 1
@@ -3927,12 +3766,6 @@
     }
   },
   "packages/desktop/src/components/PdfViewer.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4128,9 +3961,6 @@
     }
   },
   "packages/desktop/src/components/WorkspaceMenu.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 14
     },
@@ -4478,7 +4308,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
+      "count": 4
     },
     "complexity": {
       "count": 1
@@ -4529,7 +4359,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
@@ -4802,7 +4632,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 10
+      "count": 4
     },
     "complexity": {
       "count": 4
@@ -4856,9 +4686,6 @@
     }
   },
   "packages/desktop/src/hooks/useChildren.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 19
     },
@@ -4903,14 +4730,9 @@
   },
   "packages/desktop/src/hooks/useEditLinkLabel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
+      "count": 2
     },
     "no-unsanitized/property": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/hooks/useFieldMention.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -5116,15 +4938,7 @@
     }
   },
   "packages/desktop/src/hooks/useTitleEditor.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/hooks/useTitleKeys.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -5157,11 +4971,6 @@
   "packages/desktop/src/lib/caret-lines.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/src/lib/chip-rename.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
     }
   },
   "packages/desktop/src/lib/code-highlight.ts": {
@@ -5439,7 +5248,7 @@
       "count": 44
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 36
+      "count": 3
     },
     "max-lines": {
       "count": 1
@@ -5709,11 +5518,6 @@
       "count": 2
     }
   },
-  "packages/org/src/inline-code-crosscheck.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/org/src/links.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 3
@@ -5821,9 +5625,6 @@
     }
   },
   "packages/org/src/uniorg-crosscheck.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -6013,11 +5814,6 @@
       "count": 1
     }
   },
-  "packages/site/e2e/drawings.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/site/e2e/pages.spec.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
@@ -6025,7 +5821,7 @@
   },
   "packages/site/e2e/site.spec.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/site/scripts/cms-export.ts": {

@@ -44,7 +44,7 @@ async function caret(page: Page): Promise<{ addRowOf: string | null; text: strin
       const name = key?.querySelector('.clone-pill, .block-editor-input') ?? key
       return { addRowOf: (name?.textContent ?? '').trim(), text: null }
     }
-    return { addRowOf: null, text: a.isContentEditable ? (a.textContent ?? '').trim() : null }
+    return { addRowOf: null, text: a.isContentEditable ? a.textContent.trim() : null }
   })
 }
 

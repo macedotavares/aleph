@@ -116,7 +116,7 @@ function paintPage(container: HTMLElement, pageNumber: number, clippings: readon
   let text = ''
   const bounds: Array<[number, number]> = []
   for (const span of spans) {
-    const t = span.textContent ?? ''
+    const t = span.textContent
     bounds.push([text.length, text.length + t.length])
     text += `${t}\n`
   }

@@ -78,7 +78,7 @@ const recordToasts = (page: Page) =>
     const seen: string[] = []
     ;(window as unknown as { __toasts: string[] }).__toasts = seen
     const note = () => {
-      const all = [...document.querySelectorAll('.toast')].map((el) => `${el.className}|${(el.querySelector('.toast-text') ?? el).textContent ?? ''}`)
+      const all = [...document.querySelectorAll('.toast')].map((el) => `${el.className}|${(el.querySelector('.toast-text') ?? el).textContent}`)
       const now = all.length === 0 ? '(none)' : all.join(' + ')
       if (seen.at(-1) !== now) seen.push(now)
     }

@@ -1154,7 +1154,7 @@ export function useSelectionActions(
 
     /** Whether an editor's whole text is selected already, or it has none. */
     function wholeTextSelected(el: HTMLElement): boolean {
-      const text = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
+      const text = el.textContent.replace(/[\u200b\ufeff]/gu, '')
       if (text.trim() === '') return true
       const sel = window.getSelection()
       if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false

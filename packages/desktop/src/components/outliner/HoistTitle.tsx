@@ -317,7 +317,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               if (text == null) return
               e.preventDefault()
               const el = e.currentTarget
-              const before = (el.textContent ?? '').slice(0, getCursorOffset(el))
+              const before = el.textContent.slice(0, getCursorOffset(el))
               document.execCommand('insertText', false, pasteLines(text, startsRow(before)).join(' '))
               linkifyAfterInput(e.currentTarget, { wrapAll: true })
             }}

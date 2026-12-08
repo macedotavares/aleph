@@ -43,7 +43,7 @@ const text = (page: Page, s: string) => page.locator('.block-editor-input', { ha
 const shownUnder = (page: Page) =>
   page.evaluate((list) => {
     const item = document.querySelector(`.outline-item-row[data-row-block-id="${list}"]`)?.parentElement
-    return [...(item?.querySelectorAll(':scope > .outline-item-children .outline-item-row .block-editor-input') ?? [])].map((el) => el.textContent ?? '')
+    return [...(item?.querySelectorAll(':scope > .outline-item-children .outline-item-row .block-editor-input') ?? [])].map((el) => el.textContent)
   }, LIST)
 
 /** Opens a row's list, by its bullet. */
@@ -204,7 +204,7 @@ const libraryRows = (page: Page): Promise<string[]> =>
 const rowsUnder = (page: Page, blockId: string): Promise<string[]> =>
   page.evaluate((id) => {
     const item = document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`)?.parentElement
-    return [...(item?.querySelectorAll(':scope > .outline-item-children .outline-item-row .block-editor-input') ?? [])].map((el) => el.textContent ?? '')
+    return [...(item?.querySelectorAll(':scope > .outline-item-children .outline-item-row .block-editor-input') ?? [])].map((el) => el.textContent)
   }, blockId)
 const libraryWhere = (ws: Workspace): string | null => {
   try {

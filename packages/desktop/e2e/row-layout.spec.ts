@@ -153,7 +153,7 @@ test.describe('a row’s tags follow its text', () => {
           const end = inPage(rects[rects.length - 1])
           const t = tag.getBoundingClientRect()
           const sameLine = t.top + t.height / 2 > end.top && t.top + t.height / 2 < end.bottom
-          out.push({ gap: sameLine ? t.left - end.right : t.left - inPage(rects[0]).left, text: el.textContent ?? '' })
+          out.push({ gap: sameLine ? t.left - end.right : t.left - inPage(rects[0]).left, text: el.textContent })
           if (performance.now() - start < 1500) requestAnimationFrame(tick)
           else resolve(out)
         }

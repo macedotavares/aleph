@@ -30,7 +30,7 @@ async function hoistProject(page: Page) {
 }
 
 const rows = (page: Page) =>
-  page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/\u200b/g, '')))
+  page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => el.textContent.replace(/\u200b/g, '')))
 
 test('Enter at the end of the title adds a first row and takes the caret there', async () => {
   const ws = await launchWith(ORG)
