@@ -637,7 +637,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
     await page.waitForTimeout(500)
     await step(-400)
     await page.waitForTimeout(600)
-    type Mount = { name: string; first: number; later: number | null; references: boolean; field: boolean; open: boolean }
+    interface Mount { name: string; first: number; later: number | null; references: boolean; field: boolean; open: boolean }
     const mounts = await page.evaluate(() => (window as unknown as { __mounts: Mount[] }).__mounts)
     expect(mounts.length).toBeGreaterThan(40)
     expect(mounts.filter((m) => m.later !== null && m.later !== m.first)).toEqual([])

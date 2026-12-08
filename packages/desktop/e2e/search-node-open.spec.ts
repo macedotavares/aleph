@@ -28,7 +28,11 @@ ${drawer('so000000-0000-4000-a000-000000000005', ':KIND: fields\n')}***** [[ref:
 ${drawer('00000000-0000-0000-0000-000000000005')}*** status
 ${drawer(STATUS, ':TYPE: free\n:MULTI: false\n')}`
 
-type Frame = { h: number; clauses: number; result: boolean }
+interface Frame {
+  h: number
+  clauses: number
+  result: boolean
+}
 
 test('a search node opens whole: no frame shows its body before its Search panel holds its clauses', async () => {
   const ws = await launchWith(ORG)

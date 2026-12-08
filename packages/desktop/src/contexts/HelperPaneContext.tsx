@@ -8,7 +8,10 @@ import { createContext, useContext } from 'react'
 // opening one again replaces its question.
 
 /** A tool the pane holds. */
-export type HelperTool = { kind: 'connect'; from: string }
+export interface HelperTool {
+  kind: 'connect'
+  from: string
+}
 
 /** A tool's name, on its tab and on the lone bar. */
 export const TOOL_NAMES: Record<HelperTool['kind'], string> = { connect: 'Connect' }

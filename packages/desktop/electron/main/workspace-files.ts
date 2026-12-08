@@ -112,7 +112,7 @@ export interface CopyRules {
 }
 
 /** A changed file a computer named, or one left to the computer that writes the files: the index's rows stand. */
-type Held = { kind: 'held'; sha256: string; named: boolean }
+interface Held { kind: 'held'; sha256: string; named: boolean }
 
 /** `found` as `rules` take it: held where a computer named it, or another computer writes the files. */
 function heldBy<R>(name: string, found: Found<R>, last: FileRecord | null, rules: CopyRules | undefined): Found<R> | Held {
