@@ -20,6 +20,38 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-08, #1452: Electron 44.12.1
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1461), on 1cf4bf9. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`. The e2e specs ran against a
+Linux package on Electron 44.12.1, built in the session's scratchpad; the one
+that failed was run again on it and on group N's package, on 44.3.0.
+
+What ran:
+
+- **Unit tests:** none. Vitest runs under Node, not Electron, so the bump
+  doesn't reach them.
+- **Audits:** `pnpm audit:deps` and `pnpm audit:osv` each find 5 known
+  advisories no longer reported (Electron 44.3.0's four, and one the list held
+  already), and 7 the list doesn't hold, in tar and glob under
+  electron-builder and Vitest's coverage, the same on 1cf4bf9's lockfile
+  (macedotavares/aleph-backlog#1387).
+- **E2E (6.6 min):** packaged-app, quit, welcome, workspace-vault,
+  window-state, tabs-and-windows, index-outlives-launch, live-reload,
+  long-lists, live-search, phone-snapshot, at-key and settings-across-windows:
+  78 of 79. The packaged-app spec passes whole: the windows' settings, the
+  page's policy, the asar and the fuses.
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** tabs-and-windows.spec.ts's "a row opens in a new tab; each
+  tab keeps its view; Ctrl+Tab steps; × closes", listed under 2026-12-02's
+  run: a click on the second tab left the first active. Run alone it passes 4
+  of 4 on 44.12.1 and 4 of 4 on 44.3.0.
+- **To check on the Mac.** None.
+
 ## 2026-12-08, CH3 group N: the appliers of outline-edits.ts take one object for the lists
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
