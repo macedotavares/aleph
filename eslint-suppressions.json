@@ -50,9 +50,6 @@
     "@typescript-eslint/no-base-to-string": {
       "count": 6
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 8
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 8
     },
@@ -90,9 +87,6 @@
   "packages/desktop/audit/crdt/writes.ts": {
     "@typescript-eslint/array-type": {
       "count": 14
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 8
@@ -378,9 +372,6 @@
     }
   },
   "packages/desktop/audit/harness.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
@@ -5041,9 +5032,6 @@
     }
   },
   "packages/desktop/scripts/mcp-eval.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "aleph/no-sql-interpolation": {
       "count": 3
     },
@@ -8163,9 +8151,6 @@
     }
   },
   "packages/desktop/src/test-setup.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-empty-function": {
       "count": 3
     },
@@ -8174,21 +8159,6 @@
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1
-    }
-  },
-  "packages/desktop/test-support/outside-reload.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "packages/desktop/test-support/quit-app.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    }
-  },
-  "packages/desktop/test-support/writer-workspace.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
     }
   },
   "packages/embeddings/src/onnx-embedder.ts": {

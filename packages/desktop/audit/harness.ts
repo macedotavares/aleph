@@ -188,10 +188,10 @@ async function launch(userData: string, log: string[], tag = '', env: Record<str
   }
   app.process().stdout?.on('data', keep)
   app.process().stderr?.on('data', keep)
-  app.process().on('exit', (code, signal) => console.log(`${now()} [probe] the app exited (${String(code ?? signal)})`))
+  app.process().on('exit', (code, signal) => { console.log(`${now()} [probe] the app exited (${String(code ?? signal)})`) })
   const page = await app.firstWindow({ timeout: OPEN_MS })
-  page.on('crash', () => console.log(`${now()} [probe] the window crashed`))
-  page.on('close', () => console.log(`${now()} [probe] the window closed`))
+  page.on('crash', () => { console.log(`${now()} [probe] the window crashed`) })
+  page.on('close', () => { console.log(`${now()} [probe] the window closed`) })
   await page.waitForSelector('.sidebar-item-label', { timeout: OPEN_MS })
   return { app, page }
 }
@@ -318,13 +318,13 @@ interface Handles {
 
 const mainAudit = (app: ElectronApplication) => ({
   take: () => app.evaluate(() => (globalThis as unknown as { __alephAudit: Handles }).__alephAudit.take() as AuditMain),
-  reset: () => app.evaluate(() => (globalThis as unknown as { __alephAudit: Handles }).__alephAudit.reset()),
+  reset: () => app.evaluate(() => { (globalThis as unknown as { __alephAudit: Handles }).__alephAudit.reset() }),
   quietFor: () => app.evaluate(() => (globalThis as unknown as { __alephAudit: Handles }).__alephAudit.quietFor()),
 })
 
 const windowAudit = (page: Page) => ({
   take: () => page.evaluate(() => (window as unknown as { __alephAudit: Handles }).__alephAudit.take() as AuditRenderer),
-  reset: () => page.evaluate(() => (window as unknown as { __alephAudit: Handles }).__alephAudit.reset()),
+  reset: () => page.evaluate(() => { (window as unknown as { __alephAudit: Handles }).__alephAudit.reset() }),
   quietFor: () => page.evaluate(() => (window as unknown as { __alephAudit: Handles }).__alephAudit.quietFor()),
 })
 

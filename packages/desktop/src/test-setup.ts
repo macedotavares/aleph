@@ -25,7 +25,7 @@ if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'fu
     getItem: key => entries.get(key) ?? null,
     setItem: (key, value) => void entries.set(key, String(value)),
     removeItem: key => void entries.delete(key),
-    clear: () => entries.clear(),
+    clear: () => { entries.clear() },
   }
   Object.defineProperty(window, 'localStorage', { value: memory, configurable: true })
 }

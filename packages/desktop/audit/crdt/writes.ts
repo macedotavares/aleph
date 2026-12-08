@@ -579,7 +579,7 @@ export class Gestures {
     const made = createBlock(this.ctx, '', null, this.today, positionAfterLast(this.ctx.db, this.today))
     const row = { id: made.block.id, text: '' }
     this.rows.push(row)
-    this.last = { undo: () => trashBlock(this.ctx, row.id), redo: () => restoreBlock(this.ctx, row.id) }
+    this.last = { undo: () => { trashBlock(this.ctx, row.id) }, redo: () => restoreBlock(this.ctx, row.id) }
   }
 
   private type(): void {
@@ -677,7 +677,7 @@ export class Gestures {
     if (row === null) return false
     trashBlock(this.ctx, row.id)
     this.trashed.push(row.id)
-    this.last = { undo: () => restoreBlock(this.ctx, row.id), redo: () => trashBlock(this.ctx, row.id) }
+    this.last = { undo: () => restoreBlock(this.ctx, row.id), redo: () => { trashBlock(this.ctx, row.id) } }
     return true
   }
 
@@ -687,7 +687,7 @@ export class Gestures {
     while (id !== undefined && !isBlockTrashed(this.ctx, id)) id = this.trashed.pop()
     if (id === undefined) return false
     restoreBlock(this.ctx, id)
-    this.last = { undo: () => trashBlock(this.ctx, id), redo: () => restoreBlock(this.ctx, id) }
+    this.last = { undo: () => { trashBlock(this.ctx, id) }, redo: () => restoreBlock(this.ctx, id) }
     return true
   }
 

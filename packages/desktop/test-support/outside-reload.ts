@@ -80,7 +80,7 @@ export async function reloadInSlices(db: Database, change: (text: string) => str
   const before: WorkspaceTexts = { text, trash: renderTrash(db, written).text }
   const after: WorkspaceTexts = { text: change(text), trash: before.trash }
   const plan = planReload(db, before, after, {
-    syncTagTemplate: (on: Database, tag: string, at: number) => syncTagTemplate({ db: on, requestOrgSync: () => {} }, tag, at),
+    syncTagTemplate: (on: Database, tag: string, at: number) => { syncTagTemplate({ db: on, requestOrgSync: () => {} }, tag, at) },
   })
   if (!('steps' in plan)) throw new Error(plan.ok ? 'the reload found nothing changed' : `the reload was refused: ${plan.reason}`)
   let slices = 0

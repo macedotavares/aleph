@@ -146,7 +146,7 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
     loadFiles(db, START, { zone })
     const ctx: Ctx = { db, requestOrgSync: () => {} }
     const named = new Map<string, string>()
-    const run = (ops: WorkspaceOp[]) => db.transaction(() => ops.forEach((op) => applyOp(ctx, op, named)))()
+    const run = (ops: WorkspaceOp[]) => { db.transaction(() => { ops.forEach((op) => applyOp(ctx, op, named)) })() }
     const dates = { d0: dayBefore(0), d1: dayBefore(1), d3: dayBefore(3), d6: dayBefore(6), d10: dayBefore(10) }
     const days = Object.fromEntries(Object.entries(dates).map(([k, day]) => [k, getOrCreateDate(ctx, day.y, day.m, day.d).dayId])) as Ids['days']
     const task = (id: string, state: 'todo' | 'done'): WorkspaceOp => ({ op: 'task', id, state })
@@ -375,7 +375,7 @@ function ask(p: Paths, token: string, request: Record<string, unknown>): Promise
       conn.end()
       resolve(JSON.parse(buffer.slice(0, at)) as { result?: unknown; error?: string })
     })
-    conn.on('error', (err) => resolve({ error: err.message }))
+    conn.on('error', (err) => { resolve({ error: err.message }) })
   })
 }
 
@@ -732,7 +732,7 @@ async function main(): Promise<void> {
   refuseUnsafe(p)
   switch (command) {
     case 'setup':
-      return setup(p)
+      setup(p); return
     case 'start':
       return start(p)
     case 'stop':
@@ -740,7 +740,7 @@ async function main(): Promise<void> {
     case 'reset':
       await stop(p)
       rmSync(p.run, { recursive: true, force: true })
-      return setup(p)
+      setup(p); return
     case 'replay':
       return replay(p)
     case 'score':

@@ -131,7 +131,7 @@ export const valueBlockOf = (db: Database, holder: string) =>
 export type Check = (label: string) => void
 
 export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
-  ['reads nothing and writes the same text when nothing changed', (_ctx, check) => check('nothing')],
+  ['reads nothing and writes the same text when nothing changed', (_ctx, check) => { check('nothing') }],
   [
     'after text, a note, a task state',
     (ctx, check) => {
@@ -621,9 +621,9 @@ export function walkOps(
     // "Status" slugs as "status" does: the two keys carry their ids. A name
     // another field has is refused (EA13d).
     () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by', 'Status']) }),
-    () => setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])),
-    () => setClippingsTag(ctx, random() < 0.5 ? TASK : null),
-    () => setTagChildTag(ctx, TASK, random() < 0.5 ? NOTE_TAG : null),
+    () => { setTagColor(ctx, TASK, pick(['red', 'teal', 'blue'])) },
+    () => { setClippingsTag(ctx, random() < 0.5 ? TASK : null) },
+    () => { setTagChildTag(ctx, TASK, random() < 0.5 ? NOTE_TAG : null) },
     // A tag replaced by another (docs/plans/tag-deletion.md); a pick of
     // one tag twice, or of one gone, is refused.
     () => {
@@ -634,7 +634,7 @@ export function walkOps(
       }
     },
     () => hideBlockField(ctx, pick(live()), STATUS),
-    () => showBlockField(ctx, pick(live()), STATUS),
+    () => { showBlockField(ctx, pick(live()), STATUS) },
     () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'note', DIRECTOR),
     // A field's heading and part-of switch per tag (docs/plans/inverse-by-tag.md);
     // a walk that reads none of it leaves it out, its path as it was.
