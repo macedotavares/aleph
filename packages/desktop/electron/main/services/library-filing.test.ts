@@ -719,7 +719,7 @@ describe('a refile of many pages', () => {
     ctx.db.prepare = ((sql: string) => {
       texts.push(sql)
       return prepare(sql)
-    }) as typeof ctx.db.prepare
+    })
     return texts
   }
 

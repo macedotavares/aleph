@@ -246,7 +246,7 @@ test('Attach file… from the title appends the file to the title, as from the r
     writeFileSync(file, 'a cover')
     // The native picker can't be driven; its answer can.
     await ws.app.evaluate(({ dialog }, path) => {
-      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
     }, file)
     await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')

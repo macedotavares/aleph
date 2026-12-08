@@ -46,7 +46,7 @@ test('the Welcome screen says what a workspace is, and the first one starts with
     // The Save dialog answers with a folder in the test's own directory.
     const target = join(root, 'Notes')
     await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath }))
     }, target)
     await page.locator('.workspace-setup-btn', { hasText: 'Create new workspace' }).click()
 

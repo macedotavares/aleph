@@ -28,13 +28,16 @@ export class TileCutter {
       if (features.length === 0) continue
       this.layers.set(
         name,
-        new GeoJSONVT({ type: 'FeatureCollection', features } as GeoJSON.FeatureCollection, {
-          maxZoom: MAP_WEB_MAX_ZOOM,
-          indexMaxZoom: z,
-          tolerance: 3,
-          extent: EXTENT,
-          buffer: 64,
-        }),
+        new GeoJSONVT(
+          { type: 'FeatureCollection', features },
+          {
+            maxZoom: MAP_WEB_MAX_ZOOM,
+            indexMaxZoom: z,
+            tolerance: 3,
+            extent: EXTENT,
+            buffer: 64,
+          },
+        ),
       )
     }
   }

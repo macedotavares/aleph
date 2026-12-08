@@ -58,7 +58,7 @@ interface Win {
 }
 
 const invoke = <T,>(s: Session, channel: string, args: Record<string, unknown>): Promise<T> =>
-  s.page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c as string, a), [channel, args] as const) as Promise<T>
+  s.page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c, a), [channel, args] as const) as Promise<T>
 
 /** A window read, answered with its length, start and the ids of its first and last rows alone. */
 const readWindow = (s: Session, read: Record<string, unknown>): Promise<{ length: number; start: number; rows: number; first: string | null; last: string | null; ms: number }> =>

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry } from '@aleph/shared'
 import { pathCrumbs } from './paths.js'
 
-const at = (blockId: string, content: string): AncestorEntry => ({ blockId, content }) as AncestorEntry
+const at = (blockId: string, content: string): AncestorEntry => ({ blockId, content })
 const ROOT = at(ROOT_BLOCK_ID, 'Root')
 const LIBRARY = at(LIBRARY_BLOCK_ID, 'Library')
 const HOME = at(HOME_BLOCK_ID, 'Home')

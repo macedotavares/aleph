@@ -1062,7 +1062,7 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
         // A run of emphasis (E1): one, directly in the editor, with styles
         // its neighbour doesn't share, holding something, and no zero-width
         // space (a typing anchor, read once typed into).
-        const own = emphasisOf(child as HTMLElement)
+        const own = emphasisOf(child)
         const prev = child.previousSibling
         if (
           nested || em.length > 0 || own.length === 0 || child.className !== emphasisClass(own) ||

@@ -153,7 +153,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   const fromParent = patch.fromParent ?? before.fromParent
   // A variable that can't fill the type goes with the type: a Text field
   // isn't set by Block created.
-  const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType as PrimitiveType)
+  const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType)
   // A field a variable sets holds one value, and Multi hides while it does:
   // setting Set by turns it off, so the file says what the field does, and
   // the field turned back to You starts single (filed 2026-10-19).
@@ -187,7 +187,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   // Going back to freeform, or retyping to one of those, leaves the container
   // alone: it holds real user blocks, so it stays and simply stops being
   // enforced. Coming back finds the list intact.
-  if (valuesMode === 'fixed' && optionsApply(propType as PrimitiveType)) {
+  if (valuesMode === 'fixed' && optionsApply(propType)) {
     ensureOptionsContainer(ctx, id, now)
   }
   // Update block_properties.key for all properties referencing this definition
@@ -204,7 +204,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   return {
     id,
     name,
-    type: propType as PrimitiveType,
+    type: propType,
     multi,
     valuesMode,
     suggestSaved,
@@ -215,7 +215,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
     fromParent,
     onTags: before.onTags,
     tagSettings: before.tagSettings,
-    ...sourceOf(ctx, id, propType as PrimitiveType, valuesMode),
+    ...sourceOf(ctx, id, propType, valuesMode),
     createdAt: before.createdAt,
     updatedAt: now,
   }

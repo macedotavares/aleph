@@ -951,7 +951,7 @@ function ViewBody({ view, side = false }: { view: AppView; side?: boolean }) {
         key={`stream:${DAYS_BLOCK_ID}`}
         rootId={DAYS_BLOCK_ID}
         stream
-        landingDayId={dayView ? (view as Extract<AppView, { type: 'block' }>).blockId : null}
+        landingDayId={dayView ? (view).blockId : null}
       />
     )
   } else if (view.type === 'block') {

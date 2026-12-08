@@ -305,7 +305,7 @@ const str = (x: Args, key: string): string => {
   if (typeof v !== 'string' || v.trim() === '') throw AppError.invalidInput(`${key} is needed.`)
   return v
 }
-const opt = (x: Args, key: string): string | undefined => (typeof x[key] === 'string' ? (x[key] as string) : undefined)
+const opt = (x: Args, key: string): string | undefined => (typeof x[key] === 'string' ? (x[key]) : undefined)
 const num = (x: Args, key: string, fallback: number, most: number, least = 1): number => {
   const v = x[key]
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(least, Math.min(most, Math.floor(v))) : fallback

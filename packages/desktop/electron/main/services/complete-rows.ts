@@ -90,7 +90,7 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
     JSON.stringify(blockIds),
-  ) as unknown[][]) {
+  )) {
     out.set(id as string, Number(n))
   }
   return out

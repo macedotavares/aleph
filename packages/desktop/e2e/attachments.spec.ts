@@ -512,7 +512,7 @@ test('Attach file… on an empty row keeps the row while the picker has the wind
         const files = await new Promise<string[]>(r => { g.answer = r })
         g.picking = false
         return { canceled: files.length === 0, filePaths: files }
-      }) as typeof dialog.showOpenDialog
+      })
     })
     const picking = () => ws.app.evaluate(() => (globalThis as { picking?: boolean }).picking === true)
     const answer = (files: string[]) =>

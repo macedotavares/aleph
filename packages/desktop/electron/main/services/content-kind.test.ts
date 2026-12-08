@@ -39,7 +39,7 @@ function withWorkspace(fn: (ctx: Ctx) => Promise<void> | void): Promise<void> {
   return Promise.resolve()
     .then(() => {
       loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} } as Ctx)
+      return fn({ db, requestOrgSync: () => {} })
     })
     .finally(() => {
       db.close()

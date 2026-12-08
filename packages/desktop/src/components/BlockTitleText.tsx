@@ -1,4 +1,4 @@
-import { animate, motion, useMotionValue, type MotionStyle } from 'motion/react'
+import { animate, motion, useMotionValue } from 'motion/react'
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from 'react'
 import { SPRING } from '../lib/motion.js'
 import { morphOrigin, morphText } from '../lib/hoist-morph.js'
@@ -113,7 +113,7 @@ export function BlockTitleText({
         // element's own attributes: a custom property reaches the children.
         ...(taskCount !== undefined ? { '--task-count': JSON.stringify(taskCount) } : {}),
         ...(tint !== undefined ? { '--row-pill-tint': tint } : {}),
-      } as MotionStyle}
+      }}
     >
       {children}
     </motion.div>

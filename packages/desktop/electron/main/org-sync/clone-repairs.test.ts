@@ -156,7 +156,7 @@ describe('the day clones among the blocks a reload touched', () => {
       ctx.db.prepare = ((sql: string) => {
         texts.push(sql)
         return prepare(sql)
-      }) as typeof ctx.db.prepare
+      })
       const among = everyBlock(ctx)
       convertDayClonesToLinks(ctx.db, among)
       const read = texts.filter(sql => sql.includes('json_each'))

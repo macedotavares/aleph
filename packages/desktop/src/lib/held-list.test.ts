@@ -8,7 +8,7 @@ import { fitEdit, heldOf, heldWhole, indexOf, isWhole, keepWithin, missing, read
 function row(n: number): BlockWithPlacement {
   return {
     block: { id: `b${n}`, content: `row ${n}`, type: null, kind: null, createdAt: 1, updatedAt: 1 },
-    placement: { id: `p${n}`, blockId: `b${n}`, parentId: 'list', position: `a${String(n).padStart(4, '0')}`, createdAt: 1 } as BlockWithPlacement['placement'],
+    placement: { id: `p${n}`, blockId: `b${n}`, parentId: 'list', position: `a${String(n).padStart(4, '0')}`, createdAt: 1 },
     placementCount: 1,
     referenceCount: 1,
   }

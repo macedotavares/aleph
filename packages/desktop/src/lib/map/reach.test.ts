@@ -18,7 +18,7 @@ describe('reachCircle', () => {
       const ring = present(reachCircle(casa[1], casa[0], radius).geometry.coordinates[0])
       expect(ring).toHaveLength(65)
       expect(ring[0]).toEqual(ring[64])
-      for (const corner of ring) expect(meters(casa, corner as [number, number])).toBeCloseTo(radius, -1)
+      for (const corner of ring) expect(meters(casa, corner)).toBeCloseTo(radius, -1)
     }
   })
 

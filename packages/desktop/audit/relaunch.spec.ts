@@ -34,7 +34,7 @@ const ONLY = process.env['PROBE_ONLY'] ?? ''
 const OPEN_SCOPE = '(none)'
 
 const invoke = <T,>(s: Session, channel: string, args: Record<string, unknown>): Promise<T> =>
-  s.page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c as string, a), [channel, args] as const) as Promise<T>
+  s.page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c, a), [channel, args] as const) as Promise<T>
 
 /** One launch on the kept index, as the probe reads it. */
 interface Launch {

@@ -37,7 +37,7 @@ function withWorkspace(fn: (ctx: Ctx) => void): void {
   const db = openDatabase(dir)
   try {
     loadWorkspace(db, SOURCE)
-    fn({ db, requestOrgSync: () => {} } as Ctx)
+    fn({ db, requestOrgSync: () => {} })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })

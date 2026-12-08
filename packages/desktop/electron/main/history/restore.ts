@@ -400,11 +400,11 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
 
   live.prepare('DELETE FROM block_tags WHERE block_id = ?').run(to)
   for (const t of version.prepare('SELECT * FROM block_tags WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
-    live.prepare('INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'] as string, t['created_at'] as number)
+    live.prepare('INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'], t['created_at'])
   }
 
   const definition = (id: unknown) =>
-    id === null || live.prepare('SELECT 1 FROM property_definitions WHERE id = ?').get(id as string) !== undefined
+    id === null || live.prepare('SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
   live.prepare('DELETE FROM block_properties WHERE block_id = ?').run(to)
   for (const p of version.prepare('SELECT * FROM block_properties WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
     // A field whose definition is gone since has nothing to bind to.
@@ -415,10 +415,10 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
         `INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(propId, to, p['key'] as string, p['value'] as string, p['source'] as string, (p['property_id'] as string | null) ?? null, p['created_at'] as number, now)
+      .run(propId, to, p['key'], p['value'], p['source'], (p['property_id']) ?? null, p['created_at'], now)
     for (const v of version
       .prepare('SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
-      .all(p['id'] as string) as Array<Record<string, unknown>>) {
+      .all(p['id']) as Array<Record<string, unknown>>) {
       const ref = v['ref_block_id'] as string | null
       const refLive = ref !== null && live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(ref) !== undefined ? ref : null
       live
@@ -426,7 +426,7 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
           `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(from === to ? (v['id'] as string) : randomUUID(), propId, v['value'] as string, refLive, v['position'] as number, v['created_at'] as number, now)
+        .run(from === to ? (v['id']) : randomUUID(), propId, v['value'], refLive, v['position'], v['created_at'], now)
     }
   }
 

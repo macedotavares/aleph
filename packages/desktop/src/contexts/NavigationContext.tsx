@@ -223,7 +223,7 @@ function isSameView(a: AppView, b: AppView): boolean {
     if (a.section !== b.section) return false
     // Two graph views with different focus targets are distinct so the
     // history stack records the focus change.
-    return a.focusBlockId === (b as typeof a).focusBlockId
+    return a.focusBlockId === (b).focusBlockId
   }
   // A block seen from two sections is two views: a tagged node opened by a
   // link sits under the Library, the same node hoisted in Home under Home.
@@ -690,7 +690,7 @@ export function NavigationProvider({
         view: settle(t.view),
         back: t.back.map(settle),
         forward: t.forward.map(settle),
-        sections: Object.fromEntries(Object.entries(t.sections).map(([s, v]) => [s, settle(v)])) as TabState['sections'],
+        sections: Object.fromEntries(Object.entries(t.sections).map(([s, v]) => [s, settle(v)])),
       }))
       const active = all.find(t => t.id === activeTabRef.current)
       if (active === undefined) return

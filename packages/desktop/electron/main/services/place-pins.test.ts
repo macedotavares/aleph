@@ -194,7 +194,7 @@ describe('the Map’s pins', () => {
     db.prepare = ((sql: string) => {
       seen.add(sql)
       return prepare(sql)
-    }) as typeof db.prepare
+    })
     try {
       db.prepare('UPDATE blocks SET made_at = ?, content = ? WHERE id = ?').run(aleixo, `at ${link(aleixo)}`, n)
       addPropertyValue(ctx(), { id: fieldRowId(n, field), blockId: n, propertyId: field }, 'x', aleixo)

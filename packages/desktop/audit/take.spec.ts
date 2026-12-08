@@ -46,7 +46,7 @@ const ONLY = (process.env['PROBE_ONLY'] ?? '').split(',').filter(x => x !== '')
 const ROWS = Number(process.env['PROBE_ROWS'] ?? 1000)
 
 const invokeOn = <T,>(page: Page, channel: string, args: Record<string, unknown>): Promise<T> =>
-  page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c as string, a), [channel, args] as const) as Promise<T>
+  page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c, a), [channel, args] as const) as Promise<T>
 
 
 /** The main process's audit since its last record, taken now (`take` starts it again). */

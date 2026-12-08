@@ -1542,7 +1542,7 @@ export function movesDoneOutOfSight(
   // Each row an op puts somewhere: a copy's, each row it makes.
   const placed = ops.flatMap((op) =>
     op.kind === 'copy'
-      ? op.made.map((m) => ({ into: m.parentId as string | null, placementId: m.placementId }))
+      ? op.made.map((m) => ({ into: m.parentId, placementId: m.placementId }))
       : [{ into: op.kind === 'move' ? op.to.parentId : op.kind === 'restore' || op.kind === 'create' ? op.parentId : null, placementId: 'placementId' in op ? op.placementId : null }],
   )
   for (const { into, placementId } of placed) {

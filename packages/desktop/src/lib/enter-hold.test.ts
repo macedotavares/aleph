@@ -50,10 +50,10 @@ function begin() {
 /** As `begin`, the insertion noting the text and the element holding focus when it lands. */
 function beginRecording() {
   const into: Array<{ text: string; at: Element | null }> = []
-  document.execCommand = ((_: string, __: boolean, text: string) => {
+  document.execCommand = (_: string, __: boolean, text: string) => {
     into.push({ text, at: document.activeElement })
     return true
-  }) as typeof document.execCommand
+  }
   const left = editor('left')
   left.focus()
   return { into, left, hold: holdEnterTyping(left) }

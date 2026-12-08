@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, type TaskState, present } from '@aleph/shared'
+import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -737,7 +737,7 @@ export class SerializeModel {
     // What Aleph uses a tag or a field for (CLAUDE.md, rule 12).
     if (r.role !== null && r.role !== '') present(d.roles).set(r.id, r.role)
     if (r.note !== '') d.notes.set(r.id, r.note)
-    if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
+    if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
     if (r.planning !== null && r.planning !== '') d.planning.set(r.id, r.planning)
     if (r.last_repeat !== null) d.lastRepeat.set(r.id, r.last_repeat)
