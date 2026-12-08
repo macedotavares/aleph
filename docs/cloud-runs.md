@@ -20,6 +20,35 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-08, CH3 group N: the appliers of outline-edits.ts take one object for the lists
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1460), on e7fa0e6. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`. The e2e specs ran against a
+Linux package of the change, built in the session's scratchpad, and the three
+that failed were run again against a package of e7fa0e6 without it.
+
+What ran:
+
+- **Unit tests:** shared's outline-edits.test.ts and
+  outline-edits-gestures.test.ts, 90 of 90; the desktop's
+  outline-edit.test.ts (its random walks among them), DataVersion.test.tsx
+  and held-list.test.ts, 44 of 44 (5.3 min). The type check and lint pass;
+  jscpd finds 6 clones, from 10.
+- **E2E (9.8 min):** block-notes, task-blocks, undo-gestures,
+  windowed-outline and at-key, the specs whose gestures land at the key
+  through the appliers: 129 of 132.
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** All three fail the same way on e7fa0e6, and each is
+  listed under 2026-12-02's run: undo-gestures.spec.ts's "a deleted word
+  comes back" and "a value's text edited is put back" (the Mac's text keys),
+  and block-notes.spec.ts's "a row's note starts where its text starts, past
+  a task's box" (drawing measured in pixels).
+- **To check on the Mac.** None.
+
 ## 2026-12-08, CH3 group M: the request threads' one supervisor
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note

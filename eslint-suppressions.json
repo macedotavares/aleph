@@ -4000,7 +4000,7 @@
       "count": 1
     },
     "max-params": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/cognitive-complexity": {
       "count": 8

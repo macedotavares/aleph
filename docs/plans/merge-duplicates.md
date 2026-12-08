@@ -188,9 +188,22 @@ Each commit adds its line here.
   can't get. The map's cuts gained what the save had: a thread that exits
   rejects what waits, where it left the cuts waiting for good
   (`threads.test.ts`).
+- **N** (2026-12-08): the outline-edits clones (29 and 31 to 33), all in
+  `shared/src/outline-edits.ts`'s appliers. `applyOutlineOps` holds its lists
+  in one `HeldLists` (the lists given, those changed so far, its `rows`, and
+  `read`), and the appliers, `countRow` and `hidesDone` take it in place of
+  four parameters each; `listKeys` gives every list's key, and `changeShown`,
+  the loop the note's and the text's appliers each wrote, changes the rows of
+  a block in each list that shows it in your order. All three stay inside the
+  file. `countRow`'s six parameters were the file's sixth `max-params`
+  finding, pruned. shared's outline-edits tests: 90 passed; the desktop's
+  `outline-edit.test.ts` (with its walk), `DataVersion.test.tsx` and
+  `held-list.test.ts`: 44 passed. The outline e2e specs: 129 of 132,
+  the three the cloud's (`docs/cloud-runs.md`, 2026-12-08, group N).
 - **Where it stands** (2026-12-08, end of the cloud's pass): every group
-  under Merge is one helper, A to M, and each clone under Look again has its
-  answer above. jscpd finds 10 clones, 89 lines, 0.05% (36, 407 lines and
-  0.22% at the start). Left: the lanes' clones (OutlineItem 15 and 18, session 14, document 34,
-  outline-edits 29 and 31 to 33), handed over on the board; and the gates
-  session's `jscpd --update-baseline` and lower threshold.
+  under Merge is one helper, A to N, and each clone under Look again has its
+  answer above. jscpd finds 6 clones, 60 lines, 0.03% (36, 407 lines and
+  0.22% at the start): 7 and 28, kept for the clause row's split and the
+  design system, and the lanes' four (OutlineItem 15 and 18, session 14,
+  document 34), handed over on the board; and the gates session's `jscpd
+  --update-baseline` and lower threshold.

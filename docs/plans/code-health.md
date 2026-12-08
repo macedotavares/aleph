@@ -371,9 +371,11 @@ when steps 1 to 4 are:
 - Step 1, correctness: done 2026-12-08 (the type-aware rules' correctness
   findings at zero).
 - Step 2, dead code: done 2026-12-08 (knip at zero in every kind).
-- Step 3, the duplicated helpers: the twelve clones left on 2026-12-08, group
-  M and the seven in files other sessions hold
-  (`docs/plans/merge-duplicates.md`, Where it stands).
+- Step 3, the duplicated helpers: the twelve clones left on 2026-12-08.
+  Groups M and N merged six of them the same day. Of the six left, 7 and 28
+  have their answers (the clause row's split, the design system), and four
+  are in files other sessions hold: OutlineItem's 15 and 18, session 14 and
+  document 34 (`docs/plans/merge-duplicates.md`, Where it stands).
 - Step 4, the six files over 2,000 lines split, one a session.
 
 What stays frozen then (on 2026-12-08: 2,203 lint findings, 21 more files over
