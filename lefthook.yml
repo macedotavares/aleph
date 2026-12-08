@@ -38,6 +38,12 @@ pre-commit:
     style-tests:
       glob: 'packages/desktop/src/**/*.css'
       run: pnpm --dir packages/desktop test:guarded src/styles
+    readmes:
+      glob: 'packages/**/*.{ts,tsx,astro,mjs,md}'
+      run: pnpm check:readmes
+    # The map is read from the index, so another session's uncommitted work in a shared tree never enters a commit.
+    repo-map:
+      run: pnpm repo-map --staged && git add docs/repo-map.md
     gitleaks:
       run: node scripts/quality/hooks/gitleaks.mjs --staged
     ratchet:

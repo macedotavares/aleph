@@ -148,6 +148,16 @@ module.exports = {
       from: { path: '^packages/[^/]+/(src|electron)/', ...shipped },
       to: { path: '(\\.test\\.tsx?$|/test-support/|\\.spec\\.ts$)' },
     },
+    // The three-line README in each code folder names what it must not import (docs/quality/gates.md, Finding what exists).
+    ...require('./docs/quality/readme-rules.json').flatMap(({ folder, forbids }) =>
+      forbids.map((to) => ({
+        name: `readme:${folder}->${to}`,
+        severity: 'error',
+        comment: `${folder}/README.md says this folder and its sub-folders do not import ${to}.`,
+        from: { path: `^${folder}/`, ...shipped },
+        to: { path: `^${to}/` },
+      })),
+    ),
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

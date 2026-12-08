@@ -25,6 +25,7 @@ export const PROTECTED_FILES = [
   'docs/quality/baseline.json',
   'docs/quality/ratchet.json',
   'docs/quality/file-size-ceilings.json',
+  'docs/quality/readme-rules.json',
   'docs/quality/advisories-known.json',
   'docs/quality/dependencies-known.json',
   'packages/desktop/audit/budgets.json',

@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 // @ts-expect-error: a plain JavaScript module with no declarations
 import { readEdited, recordEdit, sessionKey } from '../../.claude/hooks/io.mjs'
+// @ts-expect-error: a plain JavaScript module with no declarations
 import { bashVerdict, isProtected, PROTECTED_FILES, segments } from '../../.claude/hooks/gate-lib.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -56,7 +57,7 @@ describe('the settings file', () => {
   }
 
   it('wires the three events to scripts that exist, with timeouts that cover their budgets', () => {
-    expect(Object.keys(settings.hooks).sort()).toEqual(['PostToolUse', 'PreToolUse', 'Stop'])
+    expect(Object.keys(settings.hooks).sort()).toEqual(['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit'])
     for (const groups of Object.values(settings.hooks)) {
       for (const g of groups) {
         for (const h of g.hooks) {
@@ -414,16 +415,14 @@ describe('Stop', () => {
     expect(stop(dir, state).out?.decision).toBeUndefined()
   }, 60_000)
 
-  it('keeps the session going on a loosening that is not committed, since only a commit can carry ratchet:', () => {
+  it('lets a session end on a loosening that is not committed: a rise is judged at the commit, whose message carries ratchet:', () => {
     const { dir, state } = repo()
     write(dir, 'eslint-suppressions.json', '{"packages/a/src/clean.ts":{"no-console":{"count":2}}}')
     git(dir, 'add', '-A')
     git(dir, 'commit', '-q', '-m', 'suppressions')
     write(dir, 'eslint-suppressions.json', '{"packages/a/src/clean.ts":{"no-console":{"count":3}}}')
     own(dir, state, 'eslint-suppressions.json')
-    const r = stop(dir, state)
-    expect(r.out?.decision).toBe('block')
-    expect(r.out?.reason).toContain('no-console')
+    expect(stop(dir, state).out?.decision).toBeUndefined()
   }, 60_000)
 
   it('cannot trap a session: the same failure is let through after three tries, with a word to the person', () => {
@@ -473,7 +472,9 @@ describe('Stop', () => {
 
   it('runs the checks the commit hook runs, by the names of its jobs', () => {
     const lefthook = readFileSync(path.join(root, 'lefthook.yml'), 'utf8')
-    const jobs = [...lefthook.matchAll(/^ {4}([\w-]+):\s*$/gm)].map((m) => m[1] as string).filter((j) => j !== 'ratchet-marker')
+    // why: style-tests runs a whole test folder, and repo-map writes and stages a file: neither belongs at Stop.
+    const notAtStop = ['ratchet-marker', 'style-tests', 'repo-map']
+    const jobs = [...lefthook.matchAll(/^ {4}([\w-]+):\s*$/gm)].map((m) => m[1] as string).filter((j) => !notAtStop.includes(j))
     const gate = readFileSync(path.join(hooks, 'stop-gate.mjs'), 'utf8')
     for (const job of jobs) expect(gate, job).toContain(`name: '${job}'`)
   })
