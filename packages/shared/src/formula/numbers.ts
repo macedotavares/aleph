@@ -75,6 +75,6 @@ export function readNumber(text: string, mark: '.' | ','): number | null {
   const [, sign, whole = '', , frac] = match
   if (whole === '' && frac === undefined) return null
   const digits = whole.replace(/[^0-9]/gu, '')
-  const value = Number(`${sign}${digits === '' ? '0' : digits}${frac === undefined ? '' : '.' + frac}`)
+  const value = Number(`${String(sign)}${digits === '' ? '0' : digits}${frac === undefined ? '' : '.' + frac}`)
   return Number.isFinite(value) ? value : null
 }

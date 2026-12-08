@@ -22,12 +22,12 @@ const pad = (n: number): string => String(n).padStart(2, '0')
 
 /** A month's heading: `2026-09 September`. `m` is 1–12. */
 export function monthHeading(y: number, m: number): string {
-  return `${y}-${pad(m)} ${MONTH_NAMES[m - 1]}`
+  return `${y}-${pad(m)} ${String(MONTH_NAMES[m - 1])}`
 }
 
 /** A day's heading: `2026-09-24 Thursday`. */
 export function dayHeading(y: number, m: number, d: number): string {
-  return `${y}-${pad(m)}-${pad(d)} ${DAY_NAMES[new Date(y, m - 1, d).getDay()]}`
+  return `${y}-${pad(m)}-${pad(d)} ${String(DAY_NAMES[new Date(y, m - 1, d).getDay()])}`
 }
 
 /** A year's number, from its heading `2026`; null for any other text. */

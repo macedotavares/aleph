@@ -36,7 +36,7 @@ const V7 = /^([0-9a-f]{8})-([0-9a-f]{4})-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 /** The time a UUIDv7 holds, in epoch ms; null for an id that holds none. */
 export function timeOfId(id: string): number | null {
   const m = V7.exec(id)
-  return m === null ? null : parseInt(`${m[1]}${m[2]}`, 16)
+  return m === null ? null : parseInt(`${String(m[1])}${String(m[2])}`, 16)
 }
 
 /** A year's id in the Calendar, from its date. */

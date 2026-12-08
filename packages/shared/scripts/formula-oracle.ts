@@ -27,7 +27,7 @@ const xml = (s: string): string =>
 function cell(c: OracleCell): string {
   if (c === null) return '<table:table-cell/>'
   if (typeof c === 'number') return `<table:table-cell office:value-type="float" office:value="${c}"/>`
-  if (typeof c === 'boolean') return `<table:table-cell office:value-type="boolean" office:boolean-value="${c}"/>`
+  if (typeof c === 'boolean') return `<table:table-cell office:value-type="boolean" office:boolean-value="${String(c)}"/>`
   if (typeof c === 'string') return `<table:table-cell office:value-type="string"><text:p>${xml(c)}</text:p></table:table-cell>`
   if ('date' in c) return `<table:table-cell office:value-type="date" office:date-value="${c.date}"/>`
   return `<table:table-cell table:formula="of:${c.error === '#DIV/0!' ? '=1/0' : '=&quot;x&quot;+1'}"/>`
@@ -47,7 +47,7 @@ function translate(formula: string): string {
       return `[$Data.${column(i)}1:.${column(i)}${length}]`
     })
     .replace(/@V(\d+)/gu, (_, n: string) => `[$Values.A${valueNames.indexOf(`V${n}`) + 1}]`)
-    .replaceAll('TODAY()', `DATE(${y};${m};${d})`)
+    .replaceAll('TODAY()', `DATE(${String(y)};${String(m)};${String(d)})`)
 }
 
 function build(): string {

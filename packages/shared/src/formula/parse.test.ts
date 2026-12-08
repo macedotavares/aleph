@@ -41,7 +41,7 @@ function lisp(n: FormulaNode): string {
 function tree(text: string, options = DOT): string {
   const parsed = parseFormula(text, options)
   if (parsed === null) return 'no formula'
-  if (parsed.body === null) return `error at ${parsed.error?.at}`
+  if (parsed.body === null) return `error at ${String(parsed.error?.at)}`
   return lisp(parsed.body)
 }
 

@@ -292,10 +292,10 @@ export function maskTimeOfDay(previous: string, next: string): string {
   const grew = previous.replace(/\D/g, '').length < digits.length
   switch (digits.length) {
     case 2:
-      if (Number(digits) > 23) return `${digits[0]}:${digits[1]}`
+      if (Number(digits) > 23) return `${String(digits[0])}:${String(digits[1])}`
       return grew ? `${digits}:` : digits
     case 3:
-      return Number(digits.slice(0, 2)) <= 23 ? `${digits.slice(0, 2)}:${digits[2]}` : `${digits[0]}:${digits.slice(1)}`
+      return Number(digits.slice(0, 2)) <= 23 ? `${digits.slice(0, 2)}:${String(digits[2])}` : `${String(digits[0])}:${digits.slice(1)}`
     case 4:
       return `${digits.slice(0, 2)}:${digits.slice(2)}`
     default:

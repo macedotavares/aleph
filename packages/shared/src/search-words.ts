@@ -90,7 +90,7 @@ function pluralForms(word: string): string[] {
     if (stem.length >= 2) for (const p of plurals) out.push(stem + p)
   }
   if (word.endsWith('ao')) stemmed('ao', 'oes', 'aes', 'aos')
-  else if (/[aeou]l$/.test(word)) stemmed(word.slice(-2), `${word.at(-2)}is`)
+  else if (/[aeou]l$/.test(word)) stemmed(word.slice(-2), `${String(word.at(-2))}is`)
   else if (word.endsWith('m')) stemmed('m', 'ns')
   else if (/[^aeiou]y$/.test(word)) stemmed('y', 'ies')
   if (/(?:[rzsx]|ch|sh)$/.test(word)) out.push(`${word}es`)

@@ -25,7 +25,7 @@ describe('the words a result shares with a query', () => {
       ['boxes', 'box'],
       ['notes', 'note'],
       ['reuniões', 'reuniões'],
-    ]) expect(sameWord(present(a), present(b)), `${a} ~ ${b}`).toBe(true)
+    ]) expect(sameWord(present(a), present(b)), `${String(a)} ~ ${String(b)}`).toBe(true)
   })
 
   it('never match a word another merely starts like', () => {
@@ -36,7 +36,7 @@ describe('the words a result shares with a query', () => {
       ['reunião', 'reun'],
       ['class', 'clas'],
       ['casa', 'caso'],
-    ]) expect(sameWord(present(a), present(b)), `${a} ≁ ${b}`).toBe(false)
+    ]) expect(sameWord(present(a), present(b)), `${String(a)} ≁ ${String(b)}`).toBe(false)
   })
 })
 

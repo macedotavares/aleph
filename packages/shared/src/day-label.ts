@@ -22,6 +22,6 @@ export function formatDayLabel(dayNum: number, monthName: string, year: number, 
   if (monthIndex === -1) return String(dayNum)
   const date = new Date(year, monthIndex, dayNum)
   const weekday = DAY_NAMES[date.getDay()]
-  const name = `${weekday}, ${dayNum} ${monthName}`
+  const name = `${String(weekday)}, ${dayNum} ${monthName}`
   return withYear === 'other-years' && year !== new Date().getFullYear() ? `${name} ${year}` : name
 }
