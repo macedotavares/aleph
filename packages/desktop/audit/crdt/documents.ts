@@ -211,8 +211,8 @@ export class Growth {
     const anchors = db.prepare(`SELECT id FROM blocks WHERE id LIKE '00000000-0000-0000-0000-0000000000%'`).all() as Array<{ id: string }>
     for (const { id } of anchors) this.shared.add(id)
     const queue = [TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID]
-    for (let i = 0; i < queue.length; i++) {
-      for (const { block_id } of children.all(queue[i]) as Array<{ block_id: string }>) {
+    for (const parent of queue) {
+      for (const { block_id } of children.all(parent) as Array<{ block_id: string }>) {
         if (this.shared.has(block_id)) continue
         this.shared.add(block_id)
         queue.push(block_id)

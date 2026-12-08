@@ -396,8 +396,7 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
     last = 'close'
   }
 
-  for (let k = 0; k < units.length; k++) {
-    const u = present(units[k])
+  for (const u of units) {
     const below = stack.findIndex(x => !u.em.has(x.e))
     if (below >= 0) while (stack.length > below) close()
     const opening = EMPHASES.filter(e => u.em.has(e) && !stack.some(x => x.e === e))

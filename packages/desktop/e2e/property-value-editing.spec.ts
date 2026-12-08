@@ -367,7 +367,7 @@ test.describe('a saved value picked', () => {
       const cell = valuesOf(page, 'status').first().locator('.block-editor-input')
       await cell.click()
       await page.keyboard.press('End')
-      for (let i = 0; i < 'Joaquim'.length; i++) await page.keyboard.press('Backspace')
+      for (const key of Array.from('Joaquim', () => 'Backspace')) await page.keyboard.press(key)
       await page.keyboard.type('arquivo')
       await expect(cell).toHaveText('arquivo')
       // The typed letters saved to the value's node before the pick (the

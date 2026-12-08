@@ -123,7 +123,7 @@ test('text typed outside a search adds a row at once; typed inside, it stays unt
     const call = searchItem(page, 'Plumbing').locator('.block-editor-input', { hasText: /^Call the plumber$/ })
     await call.click()
     await page.keyboard.press('End')
-    for (let i = 0; i < 'plumber'.length; i++) await page.keyboard.press('Backspace')
+    for (const key of Array.from('plumber', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.type('roofer')
     await page.waitForTimeout(1000)
     expect(await results(page, 'Plumbing')).toEqual(['Call the roofer', 'Pay the electrician and the plumber'])

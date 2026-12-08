@@ -189,7 +189,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
     inPage(getSelection()).removeAllRanges()
     inPage(getSelection()).addRange(range)
   })
-  for (let i = 0; i < from.length; i++) await page.keyboard.press('Backspace')
+  for (const key of Array.from(from, () => 'Backspace')) await page.keyboard.press(key)
   await page.keyboard.type(to)
   await page.keyboard.press('Escape')
 }

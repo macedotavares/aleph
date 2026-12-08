@@ -51,7 +51,7 @@ test('a rename typed in a row relabels once, and keeps a label typed by hand', a
     await gotoSection(page, 'Library')
     await editor(page, CLARA).click()
     await page.keyboard.press('End')
-    for (let i = 0; i < 'clara'.length; i++) await page.keyboard.press('Backspace')
+    for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     // Saves land while the name reads "Clara", the hand-made label's words.
     await page.keyboard.type('Clara', { delay: 40 })
     await page.waitForTimeout(700)
@@ -77,7 +77,7 @@ test('undo of a rename typed to one of her other names puts back every label, an
     await gotoSection(page, 'Library')
     await editor(page, CLARA).click()
     await page.keyboard.press('End')
-    for (let i = 0; i < 'clara'.length; i++) await page.keyboard.press('Backspace')
+    for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.type('Clara', { delay: 40 })
     await settle(page)
     expect(file(ws)).toContain(`*** Jantar com [[id:${CLARA}][Clara]] hoje`)

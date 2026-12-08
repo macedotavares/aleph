@@ -832,7 +832,7 @@ test('Enter on a selected chip is the click, and a split between chips never dup
 
     // Any chip, from either side: eu, selected from its left.
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
-    for (let i = 0; i < 'test node '.length; i++) await page.keyboard.press('ArrowRight')
+    for (const key of Array.from('test node ', () => 'ArrowRight')) await page.keyboard.press(key)
     await page.keyboard.press('ArrowRight')
     await expect(eu).toHaveAttribute('data-selected', 'true')
     // Open as it landed: Enter folds it, and the row holds no figure.

@@ -346,7 +346,7 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     // a link to it"): a row of its own under Home whose text is the link, no
     // `[[ref:…]]` line and no diamond. The clipping stays filed in the Library
     // with its PDF and the rows under it.
-    for (let i = 0; i < ' contradicts Smith'.length; i++) await page.keyboard.press('Backspace')
+    for (const key of Array.from(' contradicts Smith', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.press('Escape')
     await expect.poll(org).not.toContain('contradicts Smith')
     await expect.poll(() => org().split('\n** Library')[0]).toContain(`*** [[id:${CLIP}][the passage that matters]]\n`)
