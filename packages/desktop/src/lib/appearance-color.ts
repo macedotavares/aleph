@@ -317,7 +317,7 @@ export function accentFloor(accentHue: number): number {
   return Math.max(0.05, Math.min(INK_SAFE_CHROMA, accentCeiling(accentHue) - 0.02))
 }
 
-export function accentChroma(accentHue: number, accentSat: number): number {
+function accentChroma(accentHue: number, accentSat: number): number {
   const floor = accentFloor(accentHue)
   return floor + accentSat * (accentCeiling(accentHue) - floor)
 }
