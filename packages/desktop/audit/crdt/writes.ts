@@ -299,7 +299,7 @@ export class Translator {
     const out = new Map<string, Map<string, SettingsRows>>()
     const add = (table: string, owner: string, rows: Array<Record<string, unknown>>) => {
       let byTable = out.get(owner)
-      if (byTable === undefined) out.set(owner, (byTable = new Map()))
+      if (byTable === undefined) out.set(owner, (byTable = new Map<string, SettingsRows>()))
       byTable.set(table, rows.map(r => settingsRow(table, r, this.reader.tagIds)))
     }
     const by = (table: string, col: string, id: string) => this.db.prepare(`SELECT * FROM ${table} WHERE ${col} = ?`).all(id) as Array<Record<string, unknown>>
@@ -360,6 +360,9 @@ export class Translator {
   }
 }
 
+/** A map's keys: Loro types them `any[]`, and a map's keys are strings. */
+const keysOf = (map: Loro.LoroMap): string[] => map.keys() as string[]
+
 type SettingsRows = Array<ReturnType<typeof settingsRow>>
 
 /** The block's map set to what the index holds; null for a block gone for good. Whether its text changed. */
@@ -383,7 +386,7 @@ function reconcileBlock(doc: Loro.LoroDoc, id: string, data: BlockData | null, f
   }
   blocks.free()
   const want: Record<string, unknown> = record(data.row, true)
-  for (const k of m.keys()) {
+  for (const k of keysOf(m)) {
     if (k === 'tags' || k === 'fields' || k === 'hidden') continue
     if (k === 'lib' ? filed === false : !(k in want)) m.delete(k)
   }
@@ -395,14 +398,14 @@ function reconcileBlock(doc: Loro.LoroDoc, id: string, data: BlockData | null, f
   if (tags !== undefined || data.tags.length > 0) {
     const t = tags ?? m.ensureMergeableMap('tags')
     const wantTags = new Set(data.tags)
-    for (const k of t.keys()) if (!wantTags.has(k)) t.delete(k)
+    for (const k of keysOf(t)) if (!wantTags.has(k)) t.delete(k)
     for (const k of wantTags) if (t.get(k) === undefined) t.set(k, true)
     t.free()
   }
   const fields = m.get('fields') as Loro.LoroMap | undefined
   if (fields !== undefined || data.fields.size > 0) {
     const f = fields ?? m.ensureMergeableMap('fields')
-    for (const k of f.keys()) if (!data.fields.has(k)) f.delete(k)
+    for (const k of keysOf(f)) if (!data.fields.has(k)) f.delete(k)
     for (const [k, v] of data.fields) if (JSON.stringify(f.get(k)) !== JSON.stringify(v)) f.set(k, v as unknown as Loro.Value)
     f.free()
   }
@@ -468,7 +471,7 @@ function reconcileSettings(doc: Loro.LoroDoc, owner: string, byTable: Map<string
         if (have !== undefined) map.delete(owner)
       } else if (JSON.stringify(have) !== JSON.stringify(v)) map.set(owner, v as Loro.Value)
     } else {
-      for (const k of map.keys()) if (k.startsWith(`${owner}/`) && !want.has(k)) map.delete(k)
+      for (const k of keysOf(map)) if (k.startsWith(`${owner}/`) && !want.has(k)) map.delete(k)
       for (const [k, v] of want) if (JSON.stringify(map.get(k)) !== JSON.stringify(v)) map.set(k, v as Loro.Value)
     }
     map.free()

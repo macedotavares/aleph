@@ -28,6 +28,12 @@ import { present } from '@aleph/shared'
 
 const label = process.env['AUDIT_LABEL'] ?? 'lw'
 const outDir = resolve(import.meta.dirname, 'results')
+/** The slice of node:inspector's Session the profile reads. */
+interface InspectorSession {
+  connect(): void
+  post(method: string, ...rest: unknown[]): unknown
+}
+
 const profiled = process.env['PROBE_PROFILE'] !== '0'
 const ROWS = Number(process.env['PROBE_ROWS'] ?? 1000)
 const ONLY = (process.env['PROBE_ONLY'] ?? '').split(',').filter(x => x !== '')
@@ -173,15 +179,16 @@ test('large writes of your own', async () => {
         }
         return undefined
       }
-      inPage(find(Menu.getApplicationMenu()?.items ?? [])).click()
+      const select = inPage(find(Menu.getApplicationMenu()?.items ?? []))
+      Reflect.apply(select.click, select, [])
     })
   const profStart = async () => {
     if (!profiled) return
     await s.app.evaluate(
       () =>
         new Promise<void>((res, rej) => {
-          const insp = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:inspector')
-          const g = globalThis as unknown as { __prof?: any }
+          const insp = (process as unknown as { getBuiltinModule: (n: string) => unknown }).getBuiltinModule('node:inspector') as { Session: new () => InspectorSession }
+          const g = globalThis as unknown as { __prof?: InspectorSession }
           const session = g.__prof ?? (g.__prof = new insp.Session())
           try {
             session.connect()
@@ -199,8 +206,8 @@ test('large writes of your own', async () => {
     await s.app.evaluate(
       (_e, file) =>
         new Promise<void>((res, rej) => {
-          const g = globalThis as unknown as { __prof: any }
-          const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
+          const g = globalThis as unknown as { __prof: InspectorSession }
+          const fs = (process as unknown as { getBuiltinModule: (n: string) => unknown }).getBuiltinModule('node:fs') as { writeFileSync(path: string, data: string): void }
           g.__prof.post('Profiler.stop', (err: Error | null, got: { profile: unknown }) => {
             if (err) { rej(err); return }
             fs.writeFileSync(file, JSON.stringify(got.profile))

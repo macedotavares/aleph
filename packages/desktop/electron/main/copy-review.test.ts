@@ -13,8 +13,29 @@ import { join } from 'node:path'
 import { present } from '@aleph/shared'
 
 const require = createRequire(import.meta.url)
-// CommonJS with no types: the tests read its exports loosely.
-const review: any = require('../../scripts/copy-review.cjs')
+
+/** A review row: its columns by name, with the file line it came from. */
+type Row = Record<string, string>
+
+/** What the check returns: the damage it found and the decisions it read. */
+interface Checked {
+  damage: string[]
+  problems: string[]
+  [part: string]: unknown
+}
+
+/** The script's exports. It is CommonJS with no types, so the shape is stated here. */
+interface CopyReview {
+  writeCsv(records: Row[]): string
+  exportRecords(audit: string, section: number, proposals: Record<string, { proposed: string; why: string }>): Row[]
+  parseCsv(text: string): { rows: string[][] }
+  readReview(text: string): { records: Row[]; bom: boolean; separator: string; lineEnds: string }
+  check(saved: string, exported: string | null, audit: string): Checked
+  report(file: string, result: Checked, against: string): string
+  sectionRows(audit: string, section: number): unknown[]
+}
+
+const review = require('../../scripts/copy-review.cjs') as CopyReview
 const SCRIPT = join(import.meta.dirname, '../../scripts/copy-review.cjs')
 
 const AUDIT = `# Copy audit
@@ -45,31 +66,27 @@ const PROPOSALS = {
   '3': { proposed: 'With no name: one line.\nWith a dot: “another”, said "twice".', why: 'Two cases, a line each.' },
 }
 
-interface Record {
-  [column: string]: string
-}
-
 const exported = (): string => review.writeCsv(review.exportRecords(AUDIT, 1, PROPOSALS))
 
 /** The file as an app saves it: its separator, mark, line ends and quoting. */
 function resave(text: string, how: { bom?: boolean; sep?: string; eol?: string; quoteAll?: boolean } = {}): string {
   const { bom = true, sep = ',', eol = '\r\n', quoteAll = true } = how
-  const { rows } = review.parseCsv(text) as { rows: string[][] }
+  const { rows } = review.parseCsv(text)
   const cell = (c: string) => (quoteAll || /["\n\r]/.test(c) || c.includes(sep) ? `"${c.replace(/"/g, '""')}"` : c)
   return (bom ? '﻿' : '') + rows.map((r) => r.map(cell).join(sep)).join(eol) + eol
 }
 
 /** The exported file with row `num`'s cells changed as `change` says. */
-function answer(text: string, num: string, change: Record): string {
-  const records = (review.readReview(text).records as Record[]).map((r) => (r['#'] === num ? { ...r, ...change } : r))
+function answer(text: string, num: string, change: Row): string {
+  const records = review.readReview(text).records.map((r) => (r['#'] === num ? { ...r, ...change } : r))
   return review.writeCsv(records)
 }
 
-const recordsOf = (text: string): Record[] => (review.readReview(text).records as Record[]).map(({ line: _line, ...r }) => r)
+const recordsOf = (text: string): Row[] => review.readReview(text).records.map(({ line: _line, ...r }) => r)
 
 describe('export', () => {
   it('takes the section’s rows from the audit, by the plan’s order, with where each shows', () => {
-    const records = review.exportRecords(AUDIT, 1, PROPOSALS) as Record[]
+    const records = review.exportRecords(AUDIT, 1, PROPOSALS)
     expect(records.map((r) => r['#'])).toEqual(['1', '2', '3'])
     expect(present(records[0]).Where).toBe('Welcome screen · workspace not found')
     expect(present(records[2]).Current).toBe('Type ~@~ to link [[id:{{id:dune}}][Dune]] | <here>')
@@ -158,7 +175,7 @@ describe('the check', () => {
 
   it('flags a row added, a row removed and a # changed', () => {
     const text = exported()
-    const records = review.readReview(text).records as Record[]
+    const records = review.readReview(text).records
     const extra = review.writeCsv([...records, { ...present(records[0]), '#': '99', Current: 'A row of my own' }])
     expect(review.check(extra, text, AUDIT).damage).toEqual(['A row was added (line 5, # "99"): "A row of my own"'])
     const fewer = review.writeCsv(records.slice(0, 2))

@@ -100,13 +100,19 @@ function sideOf(holds: Array<{ at: number; ms: number }>, audits: AuditMain[], h
   }
 }
 
+/** The slice of node:inspector's Session the profile reads. */
+interface InspectorSession {
+  connect(): void
+  post(method: string, ...rest: unknown[]): unknown
+}
+
 async function profStart(app: ElectronApplication): Promise<void> {
   if (!profiled) return
   await app.evaluate(
     () =>
       new Promise<void>((res, rej) => {
-        const insp = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:inspector')
-        const g = globalThis as unknown as { __prof?: any }
+        const insp = (process as unknown as { getBuiltinModule: (n: string) => unknown }).getBuiltinModule('node:inspector') as { Session: new () => InspectorSession }
+        const g = globalThis as unknown as { __prof?: InspectorSession }
         const session = g.__prof ?? (g.__prof = new insp.Session())
         try {
           session.connect()
@@ -124,8 +130,8 @@ async function profStop(app: ElectronApplication, file: string): Promise<void> {
   await app.evaluate(
     (_e, path) =>
       new Promise<void>((res, rej) => {
-        const g = globalThis as unknown as { __prof: any }
-        const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
+        const g = globalThis as unknown as { __prof: InspectorSession }
+        const fs = (process as unknown as { getBuiltinModule: (n: string) => unknown }).getBuiltinModule('node:fs') as { writeFileSync(path: string, data: string): void }
         g.__prof.post('Profiler.stop', (err: Error | null, got: { profile: unknown }) => {
           if (err) { rej(err); return }
           fs.writeFileSync(path, JSON.stringify(got.profile))

@@ -31,6 +31,12 @@ import { present } from '@aleph/shared'
 
 const label = process.env['AUDIT_LABEL'] ?? 'rename'
 const outDir = resolve(import.meta.dirname, 'results')
+/** The slice of node:inspector's Session the profile reads. */
+interface InspectorSession {
+  connect(): void
+  post(method: string, ...rest: unknown[]): unknown
+}
+
 const profiled = process.env['PROBE_PROFILE'] === '1'
 /** A step's budget, ms. */
 const STEP_MS = 50
@@ -241,8 +247,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       await s.app.evaluate(
         () =>
           new Promise<void>((res, rej) => {
-            const insp = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:inspector')
-            const g = globalThis as unknown as { __prof?: any }
+            const insp = (process as unknown as { getBuiltinModule: (n: string) => unknown }).getBuiltinModule('node:inspector') as { Session: new () => InspectorSession }
+            const g = globalThis as unknown as { __prof?: InspectorSession }
             const session = g.__prof ?? (g.__prof = new insp.Session())
             try {
               session.connect()
@@ -260,8 +266,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       await s.app.evaluate(
         (_e, file) =>
           new Promise<void>((res, rej) => {
-            const g = globalThis as unknown as { __prof: any }
-            const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
+            const g = globalThis as unknown as { __prof: InspectorSession }
+            const fs = (process as unknown as { getBuiltinModule: (n: string) => unknown }).getBuiltinModule('node:fs') as { writeFileSync(path: string, data: string): void }
             g.__prof.post('Profiler.stop', (err: Error | null, got: { profile: unknown }) => {
               if (err) { rej(err); return }
               fs.writeFileSync(file, JSON.stringify(got.profile))

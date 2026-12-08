@@ -36,7 +36,7 @@ import { positionAfterLast } from '../../electron/main/services/positions.js'
 import type { Database } from 'better-sqlite3'
 import type * as Loro from 'loro-crdt'
 import { AUTOMERGE, automerge, buildAutomerge, loadHandle, readAll as readAllAutomerge, writeOnce, type AutomergeName } from './automerge.js'
-import { bucketOf, buildBuckets, type BucketInfo, type BuiltBuckets, type Entry } from './buckets.js'
+import { bucketOf, buildBuckets, type BuiltBuckets, type Day, type Entry, type Merge, type Runs, type Take, type WriteRow } from './buckets.js'
 import { buildCopy, buildDocument, loro, SHAPES, wasmBytes, type DocumentName } from './documents.js'
 import { tempFolder } from './temp.js'
 import { BucketStore, GESTURES, Gestures, Translator, type Gesture, type WriteCost } from './writes.js'
@@ -1203,36 +1203,36 @@ function bucketsMerge(): void {
  */
 function bucketsReport(): void {
   const [label, ...ns] = args.slice(2)
-  const read = (name: string) => {
+  const read = (name: string): unknown => {
     const file = join(results, `crdt-buckets-${String(label)}-${name}.json`)
     if (!existsSync(file) || readFileSync(file, 'utf8').trim() === '') return null
-    return JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>
+    return JSON.parse(readFileSync(file, 'utf8')) as unknown
   }
   const ms = (x: number | undefined, d = 1) => (x === undefined ? '–' : `${x.toFixed(d)} ms`)
   const s = (x: number) => `${(x / 1000).toFixed(1)} s`
-  const crdt = (w: Record<string, number>) => present(w['readMs']) + present(w['loadMs']) + present(w['opsMs']) + present(w['commitMs'])
+  const crdt = (w: WriteRow) => w.readMs + w.loadMs + w.opsMs + w.commitMs
 
   console.log(`\n${String(label)}: a bucket\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
-  const runs = ns.map(n => read(n))
-  const row = (name: string, f: (r: Record<string, any>) => string) => { console.log(`| ${name} | ${runs.map(r => (r === null ? '–' : f(r))).join(' | ')} |`) }
-  row('Blocks a bucket, median (largest)', r => `${median(r['buckets'].map((b: BucketInfo) => b.blocks))} (${Math.max(...r['buckets'].map((b: BucketInfo) => b.blocks))})`)
-  row('Snapshots, all (zstd)', r => `${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshot, 0))} (${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshotZstd, 0))})`)
-  row('A bucket\'s snapshot, median', r => mb(median(r['buckets'].map((b: BucketInfo) => b.snapshot))))
-  const loads = (r: Record<string, any>) => (r['loads'] as Array<Record<string, any>>).flatMap(l => l['loads'] as Array<Record<string, number>>)
+  const runs = ns.map(n => (read(n) as Runs | null))
+  const row = (name: string, f: (r: Runs) => string) => { console.log(`| ${name} | ${runs.map(r => (r === null ? '–' : f(r))).join(' | ')} |`) }
+  row('Blocks a bucket, median (largest)', r => `${median(r.buckets.map(b => b.blocks))} (${Math.max(...r.buckets.map(b => b.blocks))})`)
+  row('Snapshots, all (zstd)', r => `${mb(r.buckets.reduce((t, b) => t + b.snapshot, 0))} (${mb(r.buckets.reduce((t, b) => t + b.snapshotZstd, 0))})`)
+  row('A bucket\'s snapshot, median', r => mb(median(r.buckets.map(b => b.snapshot))))
+  const loads = (r: Runs) => r.loads.flatMap(l => l.loads)
   row('Load, median (p95)', r => `${ms(median(loads(r).map(l => present(l['loadMs']))), 2)} (${ms(pct(loads(r).map(l => present(l['loadMs'])), 0.95), 2)})`)
   row('First write, median (p95)', r => `${ms(median(loads(r).map(l => present(l['firstWriteMs']))), 2)} (${ms(pct(loads(r).map(l => present(l['firstWriteMs'])), 0.95), 2)})`)
   row('Read every block', r => ms(median(loads(r).map(l => present(l['readAllMs'])))))
-  row('Memory a bucket holds (WASM)', r => mb(median((r['loads'] as Array<Record<string, any>>).map(l => l['memory'].perBucket.wasm as number))))
-  row('A new device reads every bucket', r => `${s(r['every'].totalMs)}, ${s(r['electronEvery'].totalMs)} in Electron`)
-  row('Its peak WASM', r => mb(r['every'].memory.end.wasm))
+  row('Memory a bucket holds (WASM)', r => mb(median(r.loads.map(l => l.memory.perBucket.wasm))))
+  row('A new device reads every bucket', r => `${s(r.every.totalMs)}, ${s(r.electronEvery.totalMs)} in Electron`)
+  row('Its peak WASM', r => mb(r.every.memory.end.wasm))
 
   console.log(`\n${String(label)}: a write, its CRDT work (median; cold, then warm)\n`)
   console.log(`| Gesture | ${ns.map(n => `${n} buckets`).join(' | ')} | Buckets it changes | Bytes |`)
   console.log(`|---|${ns.map(() => '---|').join('')}---|---|`)
-  const writes = ns.map(n => read(`${n}-writes`)?.['writes'] as Array<Record<string, any>> | undefined)
-  const pick = (ws: Array<Record<string, any>> | undefined, g: string, warmth: string) => ws?.filter(w => w['gesture'] === g && w['warmth'] === warmth) ?? []
+  const writes = ns.map(n => (read(`${n}-writes`) as { writes: WriteRow[] } | null)?.writes)
+  const pick = (ws: WriteRow[] | undefined, g: string, warmth: string) => ws?.filter(w => w.gesture === g && w.warmth === warmth) ?? []
   for (const g of ['enter', 'type', 'tab', 'shiftTab', 'tick', 'tag', 'drag', 'delete', 'restore', 'paste', 'capture', 'undo', 'redo']) {
     const cold = g === 'undo' || g === 'redo' ? 'warm' : 'cold'
     const cells = writes.map(ws => {
@@ -1242,35 +1242,35 @@ function bucketsReport(): void {
     })
     const any = writes.find(ws => pick(ws, g, cold).length > 0)
     const sample = pick(any, g, cold)
-    console.log(`| ${g} | ${cells.join(' | ')} | ${sample.length > 0 ? median(sample.map(w => w['buckets'].length)) : '–'} | ${sample.length > 0 ? median(sample.map(w => w['bytes'])) : '–'} |`)
+    console.log(`| ${g} | ${cells.join(' | ')} | ${sample.length > 0 ? median(sample.map(w => w.buckets.length)) : '–'} | ${sample.length > 0 ? median(sample.map(w => w.bytes)) : '–'} |`)
   }
 
   console.log(`\n${String(label)}: a day of 5,000 writes, and another device taking it\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
-  const days = ns.map(n => read(`${n}-day`))
-  const takes = ns.map(n => read(`${n}-take`))
-  const etakes = ns.map(n => read(`${n}-take-electron`))
+  const days = ns.map(n => (read(`${n}-day`) as Day | null))
+  const takes = ns.map(n => (read(`${n}-take`) as Take | null))
+  const etakes = ns.map(n => (read(`${n}-take-electron`) as Take | null))
   const drow = (name: string, f: (i: number) => string) => { console.log(`| ${name} | ${ns.map((_, i) => f(i)).join(' | ')} |`) }
-  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i])['crdtMs'].median, 2)} / ${ms(present(days[i])['crdtMs'].p95)} / ${ms(present(days[i])['crdtMs'].p99)} / ${ms(present(days[i])['crdtMs'].max)}`))
-  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i])['crdtMs'].total)))
-  drow('Buckets it changed', i => (days[i] === null ? '–' : String(present(days[i])['buckets'])))
-  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${String(present(days[i])['updates'])} (${mb(present(days[i])['bytes'])})`))
-  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(present(days[i])['memory'].wasm)))
-  drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(present(takes[i])['totalMs'] - present(takes[i])['compactMs'])} (loads ${s(present(takes[i])['loadMs'])}, imports ${s(present(takes[i])['importMs'])})`))
-  drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(present(etakes[i])['totalMs'])))
-  drow('Compacting what it took', i => (takes[i] === null ? '–' : s(present(takes[i])['compactMs'])))
-  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(present(takes[i])['memory'].end.wasm)))
+  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i]).crdtMs.median, 2)} / ${ms(present(days[i]).crdtMs.p95)} / ${ms(present(days[i]).crdtMs.p99)} / ${ms(present(days[i]).crdtMs.max)}`))
+  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i]).crdtMs.total)))
+  drow('Buckets it changed', i => (days[i] === null ? '–' : String(present(days[i]).buckets)))
+  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${String(present(days[i]).updates)} (${mb(present(days[i]).bytes)})`))
+  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(present(days[i]).memory.wasm)))
+  drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(present(takes[i]).totalMs - present(takes[i]).compactMs)} (loads ${s(present(takes[i]).loadMs)}, imports ${s(present(takes[i]).importMs)})`))
+  drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(present(etakes[i]).totalMs)))
+  drow('Compacting what it took', i => (takes[i] === null ? '–' : s(present(takes[i]).compactMs)))
+  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(present(takes[i]).memory.end.wasm)))
 
   console.log(`\n${String(label)}: two devices, half a day each, merged\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
-  const merges = ns.map(n => read(`${n}-merge`))
-  const mrow = (name: string, f: (m: Record<string, any>) => string) => { console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`) }
-  mrow('Each takes the other\'s', m => `${s(m['macTakes'].ms)} and ${s(m['phoneTakes'].ms)} (${String(m['macTakes'].buckets)} and ${String(m['phoneTakes'].buckets)} buckets)`)
-  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs'].mac.found.movedTwoWays)}, ${String(m['repairs'].mac.found.cycles)}, ${String(Number(m['repairs'].mac.found.texts) + Number(m['repairs'].phone.found.texts))}`)
-  mrow('Repairs written, by whose write lost', m => `${String(m['repairs'].mac.written)} on the Mac, ${String(m['repairs'].phone.written)} on the phone, in ${ms(Number(m['repairs'].mac.ms) + Number(m['repairs'].phone.ms))}`)
-  mrow('Buckets that differ after', m => `${String(m['differ'])} of ${String(m['changedBuckets'])}`)
+  const merges = ns.map(n => (read(`${n}-merge`) as Merge | null))
+  const mrow = (name: string, f: (m: Merge) => string) => { console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`) }
+  mrow('Each takes the other\'s', m => `${s(m.macTakes.ms)} and ${s(m.phoneTakes.ms)} (${String(m.macTakes.buckets)} and ${String(m.phoneTakes.buckets)} buckets)`)
+  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m.repairs.mac.found.movedTwoWays)}, ${String(m.repairs.mac.found.cycles)}, ${String(m.repairs.mac.found.texts + m.repairs.phone.found.texts)}`)
+  mrow('Repairs written, by whose write lost', m => `${String(m.repairs.mac.written)} on the Mac, ${String(m.repairs.phone.written)} on the phone, in ${ms(m.repairs.mac.ms + m.repairs.phone.ms)}`)
+  mrow('Buckets that differ after', m => `${String(m.differ)} of ${String(m.changedBuckets)}`)
 }
 
 function buckets(): void {

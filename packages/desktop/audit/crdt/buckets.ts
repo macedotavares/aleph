@@ -258,3 +258,19 @@ interface ChildRow {
   block_id: string
   is_reference: number
 }
+
+// --- what the bucket report reads back from each run's file ------------------------
+
+export interface Runs {
+  buckets: BucketInfo[]
+  loads: Array<{ loads: Array<Record<string, number>>; memory: { perBucket: { wasm: number } } }>
+  every: { totalMs: number; memory: { end: { wasm: number } } }
+  electronEvery: { totalMs: number }
+}
+export interface WriteRow { gesture: string; warmth: string; buckets: unknown[]; bytes: number; readMs: number; loadMs: number; opsMs: number; commitMs: number }
+interface Spread { median: number; p95: number; p99: number; max: number; total: number }
+export interface Day { crdtMs: Spread; buckets: number; updates: number; bytes: number; memory: { wasm: number } }
+export interface Take { totalMs: number; compactMs: number; loadMs: number; importMs: number; memory: { end: { wasm: number } } }
+interface Taken { ms: number; buckets: number }
+interface Repairs { found: { movedTwoWays: number; cycles: number; texts: number }; written: number; ms: number }
+export interface Merge { macTakes: Taken; phoneTakes: Taken; repairs: { mac: Repairs; phone: Repairs }; differ: number; changedBuckets: number }

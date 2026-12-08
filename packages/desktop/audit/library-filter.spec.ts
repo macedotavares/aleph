@@ -64,7 +64,7 @@ const invoke = (s: Session, channel: string, args: Record<string, unknown>): Pro
   s.page.evaluate(async ([c, a]) => {
     const t = performance.now()
     const answer = await (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c, a)
-    return { ms: Math.round(performance.now() - t), answer: answer === undefined ? null : JSON.parse(JSON.stringify(answer)) }
+    return { ms: Math.round(performance.now() - t), answer: answer === undefined ? null : (JSON.parse(JSON.stringify(answer)) as unknown) }
   }, [channel, args] as const)
 
 interface Win {
