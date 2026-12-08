@@ -210,6 +210,53 @@ that hold it, run before the commit.
   (macedotavares/aleph-backlog#1296); a run's JSON report has each test's
   time.
 
+### A red run
+
+Since 2026-12-08 (the user's word), a Claude session, on the Mac or in the
+cloud, sees each red run and acts on it before other work. Before this rule,
+51 red runs went unread from 2026-12-04 to 2026-12-07.
+
+- **Who sees it.** A scheduled cloud session, "Unit tests on GitHub: the
+  morning check", reads the latest finished run on main each day at 03:41
+  UTC (the scheduled task's prompt points here). Once
+  macedotavares/aleph-backlog#1453 is built, the board's hook shows a red
+  run at every session's start too, on the Mac and in the cloud.
+- **Who takes it.** The first session that meets a red run no note names,
+  before other work. It posts the note first:
+  - a `report`, `for:any`, titled `Red run: unit tests on GitHub, run <id>
+    on <short sha>`;
+  - the run's link;
+  - one line for each failing test, each with its checkbox.
+
+  The failing tests are the run's annotations:
+
+  ```
+  j=$(gh api repos/macedotavares/aleph/actions/runs/<id>/jobs --jq '.jobs[0].id')
+  gh api "repos/macedotavares/aleph/check-runs/$j/annotations?per_page=100" \
+    --jq '.[] | select(.annotation_level=="failure") | "\(.path):\(.start_line) \(.message)"'
+  ```
+
+  A failing test an open note already lists gets a comment on that note,
+  not a line of its own.
+- **Each failure.** The session runs the test here with `pnpm test:guarded
+  <file>`, then:
+  - **It fails here too.** The session fixes it, with the test that holds
+    it. If an open `working` note holds the file, it asks on that note
+    instead.
+  - **It passes here.** The test hangs on the machine's speed, which "A
+    machine's speed", above, says to fix. Seen in one run, it stays a line on the note.
+    Seen in a second run, it is filed as a `bug` item, or added to the item
+    already open for it.
+  - **It is a gate's own test failing on the gate's data** (a protected
+    file). It is handed to the gates session, on its working note.
+  - **The job never started** (a billing or spending-limit stop). The
+    session posts one `for:any` note naming it for the user, unless one is
+    open already.
+- **When the note closes.** A line is ticked when it is fixed (with the
+  commit), filed (with the item) or handed on (with the note). The note
+  closes when every line is ticked, or at the next green run, which ticks
+  whatever is left.
+
 ## Memory
 
 The Mac has 16 GB and often only ~3.5 GB free. On 2026-10-05 a random-walk
