@@ -75,6 +75,11 @@ pnpm knip
 - `graphology-layout-forceatlas2` is ignored in the desktop workspace: the
   Graph audit's harness (`audit/graph`) has its own `package.json` and its
   own install, and a worker of it imports the package.
+- Four more desktop dependencies are ignored, each loaded by a name knip cannot
+  see (2026-12-08): `onnxruntime-node` and `@huggingface/tokenizers` are bundled
+  as externals by `@aleph/embeddings` and unpacked from the asar;
+  `@mozilla/readability` is read through `createRequire` in `keep-page.ts`;
+  `emojibase-data` feeds the emoji build plugin.
 - **Each kind of issue has a severity in `rules`.** A kind whose count is zero is
   `error`: a new finding fails the run. A kind whose count is not zero is
   `warn` and is printed, and CH3 clears it. When a kind reaches zero it is
