@@ -1566,7 +1566,7 @@ describe('a gesture made at the key', () => {
     const first = createBlock(ctx, 'first', null, HOME, next())
     const e2 = createBlock(ctx, '', null, HOME, next())
     let before = everyList(ctx)
-    let at = 1_800_000_000_000
+    const at = 1_800_000_000_000
     const onHome = (id: string) => present(present(before.get(listKey(HOME))).find((r) => r.block.id === id))
     const lands = (edit: KeyEdit | 'refused' | null): KeyEdit => {
       expect(edit).not.toBeNull()
@@ -1602,7 +1602,7 @@ describe('a gesture made at the key', () => {
 
     // Delete at the end of "first", the next row empty: it goes for good as well.
     before = everyList(ctx)
-    lands(mergeEdit({ into: onHome(first.block.id), away: onHome(e2.block.id), content: 'first', before: 'first', note: null, awayRows: [], intoRows: [], at: ++at }))
+    lands(mergeEdit({ into: onHome(first.block.id), away: onHome(e2.block.id), content: 'first', before: 'first', note: null, awayRows: [], intoRows: [], at: at + 1 }))
     expect(blockRow(e2.block.id)).toBeUndefined()
     expect(inTrash(e2.block.id)).toBeUndefined()
   })

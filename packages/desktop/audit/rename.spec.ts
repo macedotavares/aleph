@@ -215,7 +215,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
   const holders = id === t.named.id ? t.named.values : (s.text().match(new RegExp(`^:[^:\\s]+: .*\\[\\[id:${id}\\]`, 'gm')) ?? []).length
   console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
   const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
-  let apart: string[] = []
+  let apart: string[]
   /** Each large month the catch-up wrote, its writes, and the most its end and the writer's bound allow (E107, `landings.ts`). */
   const largeMonths: Array<{ path: string; mb: number; writes: number; most: number }> = []
   try {
