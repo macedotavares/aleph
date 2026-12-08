@@ -47,7 +47,7 @@ const row = (page: Page, title: string) =>
 const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
 
 const rows = (page: Page) =>
-  page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/​/g, '')))
+  page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/\u200b/g, '')))
 
 /** A menu item's click, as the OS sends it for the item's key. */
 async function clickMenu(app: ElectronApplication, label: string): Promise<void> {
@@ -207,7 +207,7 @@ test('Select All climbs from a nested row: itself, its parent, the parent\'s sib
     await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await text(page, 'Agreed on budget').click()
     const selected = () =>
-      page.locator('.outline-item-row.is-selected .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/​/g, '')))
+      page.locator('.outline-item-row.is-selected .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/\u200b/g, '')))
     await clickMenu(app, 'Select All')
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Agreed on budget')
     // Its siblings: it has none, so the row alone.

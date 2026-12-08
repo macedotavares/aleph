@@ -66,7 +66,7 @@ const SPACES = '[ \\u00A0\\u202F]'
  * `1.234,50` is 1234.5 and `12,40` is 12.4; with `.`, `1,5` is no number.
  */
 export function readNumber(text: string, mark: '.' | ','): number | null {
-  const t = text.replace(/^[   ]+|[   ]+$/gu, '')
+  const t = text.replace(/^[ \u00a0\u202f]+|[ \u00a0\u202f]+$/gu, '')
   const other = mark === ',' ? '\\.' : ','
   const m = mark === ',' ? ',' : '\\.'
   const grouped = new RegExp(`^([+-]?)(\\d{1,3}(?:(${other}|${SPACES})\\d{3})(?:\\3\\d{3})*|\\d*)(?:${m}(\\d+))?$`, 'u')

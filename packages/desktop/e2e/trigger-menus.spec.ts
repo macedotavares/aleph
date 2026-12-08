@@ -79,7 +79,7 @@ test('the row typed in is no result of its own @ menu, and the text after a ment
     expect(await pill.getAttribute('data-link-id')).not.toBe(rowId)
     await page.keyboard.type('vai ficar')
     await page.waitForTimeout(1000)
-    await expect(editor).toHaveText(/^Lúcia Calheiros ?vai ficar​?$/)
+    await expect(editor).toHaveText(/^Lúcia Calheiros ?vai ficar\u200b?$/)
   } finally {
     await ws.close()
   }

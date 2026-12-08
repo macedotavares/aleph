@@ -41,8 +41,8 @@ export interface CodeSpan {
   mark: OrgCodeMark | '`'
 }
 
-export const ZWSP = '​'
-export const ZWSP_RE = /​/gu
+export const ZWSP = '\u200b'
+export const ZWSP_RE = /\u200b/gu
 
 export const isSpace = (c: string | undefined): boolean => c !== undefined && (c === ZWSP || /\s/u.test(c))
 // `uniorg-parse`'s components: Org's defaults with the dashes and curly quotes.

@@ -134,6 +134,6 @@ function holdsAnything(ctx: Ctx, id: string): boolean {
   const { db } = ctx
   const row = statement(db, 'SELECT content, note FROM blocks WHERE id = ?').get(id) as { content: string; note: string | null } | undefined
   if (row === undefined) return false
-  if (row.content.replace(/[​﻿]/gu, '').trim() !== '' || (row.note ?? '') !== '') return true
+  if (row.content.replace(/[\u200b\ufeff]/gu, '').trim() !== '' || (row.note ?? '') !== '') return true
   return statement(db, 'SELECT EXISTS (SELECT 1 FROM placements WHERE parent_id = ?)', PLUCK).get(id) === 1
 }

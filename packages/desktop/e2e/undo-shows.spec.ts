@@ -46,7 +46,7 @@ function caret(page: Page) {
     const pre = document.createRange()
     pre.selectNodeContents(el)
     pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset)
-    return { text: (el.textContent ?? '').replace(/​/g, ''), offset: pre.toString().replace(/​/g, '').length }
+    return { text: (el.textContent ?? '').replace(/\u200b/g, ''), offset: pre.toString().replace(/\u200b/g, '').length }
   })
 }
 

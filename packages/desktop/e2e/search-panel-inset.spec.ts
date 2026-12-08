@@ -28,7 +28,7 @@ ${drawer(TODO)}`
 function row(page: Page, title: string) {
   return page
     .locator('.outline-item-row[data-row-key]', {
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}​?$`) }),
+      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}\u200b?$`) }),
     })
     .first()
 }

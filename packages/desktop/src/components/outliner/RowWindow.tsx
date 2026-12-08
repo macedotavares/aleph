@@ -123,7 +123,7 @@ export function RowWindow(props: RowWindowProps) {
     }
     return out
     // `indexOfKey` follows the entries, which the count and the keys' map name.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lookups follow the entries the list names
   }, [pinned, indexByKey, count, 'keys' in props ? null : props.indexOfKey])
 
   // The contiguous range the scroll gives, before the pins: what is in flow.
@@ -231,7 +231,7 @@ export function RowWindow(props: RowWindowProps) {
     if (!v.getVirtualItems().some((item) => item.index === index)) v.scrollToIndex(index, { align: 'auto' })
     return true
     // A list's entries change its lookups: a wait for a block reads them again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lookups follow the entries the list names
   }, [count, 'keys' in props ? props.blockIds : props.indexOfBlock])
   const revealRef = useRef(reveal)
   revealRef.current = reveal

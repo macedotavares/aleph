@@ -60,7 +60,7 @@ function useWriteFreshLoaded<T>(
       .catch(() => { /* why: the value stays as it was. */ })
     return () => { cancelled = true }
     // `empty` and `load` are module constants at every call site.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- empty and load are module constants at every call site
   }, [key, version])
   useShownCheck(key !== null && loadedFor === key ? `${load.name || 'a tag read'} of ${key}` : null, () => load(present(key)), value)
   return { value, loaded: key === null || loadedFor === key }

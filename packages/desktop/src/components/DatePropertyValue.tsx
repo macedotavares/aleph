@@ -67,7 +67,7 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
   // and a key typed meanwhile has somewhere to land.
   useLayoutEffect(() => {
     if (openOnMount && value.trim() === '' && triggerRef.current) setPickerAnchor(triggerRef.current.getBoundingClientRect())
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the cell mounts
   }, [])
 
   const openPicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {

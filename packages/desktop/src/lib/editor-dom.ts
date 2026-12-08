@@ -316,7 +316,7 @@ export function linkifyAfterInput(el: HTMLElement, opts: { event?: Event; wrapAl
  * anything else, AND no-op when the element is empty — letting the
  * browser handle a truly empty contenteditable avoids a leading-ZWSP
  * trap where the user's first typed character ends up appended to the
- * ZWSP node ("​N"), which then mis-hit-tests so that clicking the
+ * ZWSP node ("ZWSP N"), which then mis-hit-tests so that clicking the
  * char lands the caret at offset 1 (between ZWSP and the char) and the
  * cursor renders visually on top of the character. */
 export function ensureTrailingTextNode(el: HTMLElement): void {

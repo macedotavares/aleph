@@ -49,7 +49,7 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
     // initialTags is only consulted on the first effect run; subsequent
     // mounts of the same hook for a different blockId will hit the fetch
     // path, which is correct.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialTags is read on the first run only
   }, [blockId, version])
 
   // Resolves to the tag as applied, after sanitising, or null when the name

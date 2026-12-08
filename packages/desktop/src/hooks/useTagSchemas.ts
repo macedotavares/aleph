@@ -50,7 +50,7 @@ export function useTagSchemas(tags: string[], inherited = false): {
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the effect reads other values as they stand when it runs; the list names its triggers
   }, [tagsKey, version, inherited])
 
   useShownCheck(

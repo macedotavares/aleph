@@ -516,7 +516,7 @@ ${drawer(SECOND)}`)
   /** The rows under `parent` showing `text`, as an editor or, a clone's, as a pill. */
   const rowsOf = (parent: string, text: string) =>
     page.locator(`.app-main .outline-item-row[data-parent-block-id="${parent}"]`, {
-      has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${text}​?$`, 'u') }),
+      has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${text}\u200b?$`, 'u') }),
     })
   /** Opens a row whose bullet says it hides rows. */
   const open = async (row: ReturnType<typeof rowsOf>) => {

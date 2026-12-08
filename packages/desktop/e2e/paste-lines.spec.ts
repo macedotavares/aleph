@@ -22,7 +22,7 @@ async function pasteIntoNewHomeRow(app: ElectronApplication, page: Page, text: s
 }
 
 const homeRows = (page: Page) =>
-  page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/​/g, '')))
+  page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/\u200b/g, '')))
 
 test('a pasted indented line starts its row with its first word, and keeps it after a reopen', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)

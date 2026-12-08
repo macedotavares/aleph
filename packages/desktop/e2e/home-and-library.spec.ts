@@ -497,7 +497,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(() => org(ws.dir)).toContain(`*** ${linked}\n`)
       await expect(pills).toHaveCount(1)
-      await expect(editor).toHaveText(/^see Alpha​? here$/)
+      await expect(editor).toHaveText(/^see Alpha\u200b? here$/)
       // Leaving the editor writes nothing back over it.
       await page.keyboard.press('Escape')
       await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
@@ -564,7 +564,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await gotoSection(page, 'Library')
       await main
         .locator('.outline-item-row[data-row-key]', {
-          has: page.locator('.block-editor-input, .pill-widget', { hasText: /^Alpha​?$/ }),
+          has: page.locator('.block-editor-input, .pill-widget', { hasText: /^Alpha\u200b?$/ }),
         })
         .first()
         .click({ button: 'right' })

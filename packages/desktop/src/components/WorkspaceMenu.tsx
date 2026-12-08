@@ -40,7 +40,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
   useEffect(() => {
     if (error !== null && !isOpen) open()
     // Only a new error should reopen; the menu closing must not.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new error reopens the menu, its closing does not
   }, [error])
 
   // Pressing the button while the menu is open shuts it. The button is the

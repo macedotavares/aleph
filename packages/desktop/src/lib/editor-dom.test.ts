@@ -3,7 +3,7 @@ import { renderLinksHTML } from './render-links.js'
 import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks } from './editor-dom.js'
 import { present } from '@aleph/shared'
 
-const ZWSP = '​'
+const ZWSP = '\u200b'
 
 // Build a contentEditable-shaped div the way useBlockEditor does at runtime.
 function makeEditor(): HTMLDivElement {
@@ -89,8 +89,8 @@ describe('renderEditorHtml', () => {
       // ordering, ZWSP placement), but the canonical form is stable.
       expect(serializeEditorDOM(a)).toBe(serializeEditorDOM(b))
       // And the visible text the user reads should match too.
-      expect(a.textContent?.replace(/​/g, '')).toBe(
-        b.textContent?.replace(/​/g, ''),
+      expect(a.textContent?.replace(/\u200b/g, '')).toBe(
+        b.textContent?.replace(/\u200b/g, ''),
       )
     }
   })

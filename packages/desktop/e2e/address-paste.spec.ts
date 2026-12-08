@@ -37,7 +37,7 @@ const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 const home = (dir: string) => present(org(dir).split('** Library')[0])
 const editor = (page: Page, text: RegExp) => page.locator('.block-editor-input', { hasText: text }).first()
 const texts = (page: Page) =>
-  page.locator('.app-main .outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/​/g, '')))
+  page.locator('.app-main .outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/\u200b/g, '')))
 
 async function clipboard(app: ElectronApplication, text: string): Promise<void> {
   await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
