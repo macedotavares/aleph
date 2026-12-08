@@ -517,3 +517,34 @@ Largest files: `contexts/DataVersion.test.tsx` 49, `ipc/registry.ts` 41,
 - Another session fixes other rules in the same files (board notes 1442 and 1443),
   so each folder starts from a merge of origin/main, and a conflict is settled
   by taking origin/main's file and running the codemod on it again.
+
+### Pass 3: state (2026-12-08)
+
+1,465 of the 1,507 findings are fixed, in 11 commits by folder (`shared`, `org` and
+`site`; the audit harness, scripts and test support; the e2e specs; the main process
+outside services, org-sync, document and session; the renderer's lib, services, hooks
+and contexts; the components; services and org-sync; document, session and the
+Outliner's pieces). Each commit ran eslint with the prune, the typechecks, prettier on
+the files that matched at HEAD, knip, jscpd, depcruise, the ratchet, the secrets scan
+and the unit tests of the touched modules (about 2,600 tests in all). The frozen file
+holds 42 in 19 files.
+
+What stays:
+
+| Findings | Files | Why |
+| --- | --- | --- |
+| 29 | `GraphView.tsx`, `graph-view/*`, `lib/graph-*`, `held-graph.ts`, `useGraphData`, `useGraphPointerCards` | held by the gates session (board note 1397); the lib files run per frame, so each needs a timing check, and no timing run is made in this pass |
+| 11 | `components/OutlineItem.tsx` | 997 lines; its 11 arrows grow it to 1,023, past the 1,000 limit with no ceiling to raise; it waits for its split |
+| 1 | `src/App.tsx` | the arrow sits in a line the secrets scan reports as a key when it is added again; the fingerprint list is the user's |
+| 3 | `audit/graph/src` | the Graph bundles' set-up does not exist on this Mac, so no timing can show a no-change |
+
+Checks on a scratch build (`/tmp`, models set aside, `ALEPH_BACKGROUND=1`): 296 e2e
+tests of 44 specs that read the changed components (command palette, menus, Settings,
+sidebar, tabs, tags, views and search clauses, undo, selection, web embeds, map,
+history, trash, pickers). 290 pass. Six fail, none from this pass: the two
+`global-search` tests that need the semantic model (set aside), `map.spec.ts:199`
+(fails on the base build, pass 1's results), and three tests that failed with
+`inPage is not defined` since pass 1 moved a helper out of the browser callback
+(`view-panel-layout` twice, `settings-appearance` once); the helper now sits inside
+the callback and the two specs pass (11 tests). No renderer hot-path file changed
+shape, so no timing run is owed: the braces add no work to a call.

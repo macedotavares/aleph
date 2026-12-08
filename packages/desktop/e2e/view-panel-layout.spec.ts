@@ -55,7 +55,8 @@ interface Box {
 
 /** Each field's label and control boxes, in the order shown, and the panel's. */
 const read = (page: Page) =>
-  { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return page.evaluate(() => {
+  page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const box = (el: Element): Box => {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: (r.top + r.bottom) / 2 }
@@ -77,7 +78,7 @@ const read = (page: Page) =>
       editor: editor === null ? null : box(editor),
       scrolls: panel.scrollWidth > panel.clientWidth + 1,
     }
-  }) }
+  })
 
 type Read = Awaited<ReturnType<typeof read>>
 
