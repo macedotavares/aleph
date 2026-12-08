@@ -282,7 +282,7 @@ test('a node just made by a lone @-mention takes a # tag at once', async () => {
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
     const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Gaspar  :person:\n:PROPERTIES:/m)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Gaspar {2}:person:\n:PROPERTIES:/m)
     // The row stays a link to it (exact-clones.md, decision 9).
     expect(section(text, '*** Sales Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Gaspar\]\]\n:PROPERTIES:/m)
   } finally {
