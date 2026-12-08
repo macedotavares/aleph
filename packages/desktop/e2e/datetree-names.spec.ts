@@ -51,7 +51,7 @@ test('a day Aleph makes is headed as Org datetree heads it, and reads as Aleph l
     expect(org).toMatch(new RegExp(`\\*\\*\\*\\* ${monthHeading(y, m)}\\n(:PROPERTIES:[^]*?:END:\\n)?\\*\\*\\*\\*\\* ${dayHeading(y, m, d)}\\n`))
     // Up to the month: its crumb and its title name it as Aleph does.
     await page.locator('.breadcrumb-bar .crumb').nth(-1).click()
-    await expect(title).toHaveText(`${MONTH_NAMES[m - 1]} ${y}`)
+    await expect(title).toHaveText(`${String(MONTH_NAMES[m - 1])} ${y}`)
     await expect(page.locator('.breadcrumb-bar .crumb').nth(-1)).toHaveText(String(y))
   } finally {
     await ws.close()

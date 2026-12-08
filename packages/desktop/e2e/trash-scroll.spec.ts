@@ -110,7 +110,7 @@ test('scrolling up the Trash moves only up, and reaches its top', async () => {
       if (await page.evaluate(() => (window as unknown as { __scroller: HTMLElement }).__scroller.scrollTop === 0)) break
     }
     const offsets = await recording
-    const back = offsets.flatMap((at, i) => (i > 0 && at > present(offsets[i - 1]) + 1 ? [`${offsets[i - 1]} → ${at}`] : []))
+    const back = offsets.flatMap((at, i) => (i > 0 && at > present(offsets[i - 1]) + 1 ? [`${String(offsets[i - 1])} → ${at}`] : []))
     expect(back, JSON.stringify(offsets)).toEqual([])
     expect(offsets[offsets.length - 1], JSON.stringify(offsets)).toBe(0)
   } finally {

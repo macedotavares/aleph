@@ -105,7 +105,7 @@ test('a pasted image is a chip whose figure opens as it lands and collapses on t
     const files = readdirSync(join(ws.dir, 'assets'))
     expect(files).toHaveLength(1)
     await page.keyboard.press('Escape')
-    await expect.poll(() => orgText(ws.dir)).toContain(`[[file:assets/${files[0]}][${files[0]}]]`)
+    await expect.poll(() => orgText(ws.dir)).toContain(`[[file:assets/${String(files[0])}][${String(files[0])}]]`)
     const relaunched = await ws.relaunch()
     await gotoSection(relaunched, 'Notebook')
     await expect(relaunched.locator('.file-chip')).toHaveCount(1)

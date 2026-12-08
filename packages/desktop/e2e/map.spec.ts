@@ -340,7 +340,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await page.evaluate(
       ([home, casa]) =>
         (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph.invoke('create_block', {
-          content: `Dinner back at [[id:${casa}][Casa]]`,
+          content: `Dinner back at [[id:${String(casa)}][Casa]]`,
           blockType: null,
           parentId: home,
           position: 'z0',

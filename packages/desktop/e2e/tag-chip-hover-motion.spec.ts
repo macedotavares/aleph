@@ -205,13 +205,13 @@ for (const scheme of ['light', 'dark'] as const) {
 
       const f = into.frames
       expect(f.map((x) => x.fillLeft)).toEqual(expect.arrayContaining([0]))
-      expect(nonDecreasing(f.map((x) => x.fillLeft)), `the fill's left edge moves right: ${f.map((x) => x.fillLeft.toFixed(1))}`).toBe(true)
+      expect(nonDecreasing(f.map((x) => x.fillLeft)), `the fill's left edge moves right: ${String(f.map((x) => x.fillLeft.toFixed(1)))}`).toBe(true)
       expect(present(f[0]).fillLeft).toBeCloseTo(0, 1)
       expect(present(f[2]).fillLeft, 'mid-run the edge is between its ends').toBeGreaterThan(slotEnd * 0.3)
       expect(present(f[2]).fillLeft).toBeLessThan(slotEnd)
       expect(present(f[4]).fillLeft).toBeCloseTo(slotEnd, 1)
       // The same edge, read from the pixels.
-      expect(nonDecreasing(f.map((x) => x.edge)), `the edge on the pixels moves right: ${f.map((x) => x.edge.toFixed(1))}`).toBe(true)
+      expect(nonDecreasing(f.map((x) => x.edge)), `the edge on the pixels moves right: ${String(f.map((x) => x.edge.toFixed(1)))}`).toBe(true)
       for (const x of f) expect(Math.abs(x.edge - offset - x.fillLeft), `the pixel edge ${x.edge} against ${x.fillLeft} + ${offset}`).toBeLessThanOrEqual(1)
       expect(present(f[2]).edge - present(f[0]).edge, 'the pixels have moved by mid-run').toBeGreaterThan(2)
 

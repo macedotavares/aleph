@@ -360,9 +360,9 @@ ${drawer('wl000000-0000-4000-a000-000000000021')}`)
           return { x: box.left, y: box.top - 2, width: label.left - box.left - 1, height: box.height + 4 }
         })
         const mark = await inkIn(page, clip, selected ? 120 : 60)
-        expect(mark, `${theme}, selected ${selected}`).not.toBeNull()
+        expect(mark, `${theme}, selected ${String(selected)}`).not.toBeNull()
         const caps = await textInk(page, see, selected ? 'SEE' : 'OK 2026')
-        expect(Math.abs(centreBelow(present(mark), caps)), `${theme}, selected ${selected}`).toBeLessThanOrEqual(0.75)
+        expect(Math.abs(centreBelow(present(mark), caps)), `${theme}, selected ${String(selected)}`).toBeLessThanOrEqual(0.75)
         if (selected) {
           await page.keyboard.press('Escape')
           await expect(link).not.toHaveAttribute('data-selected', 'true')

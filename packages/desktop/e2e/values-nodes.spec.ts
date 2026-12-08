@@ -231,7 +231,7 @@ test('Values off Nodes hides the search Nodes made, and Nodes brings the same on
     await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
     const searchId = searchIdOf(projectDef(ws))
     expect(searchId).not.toBeNull()
-    const searchRow = page.locator(`.app-main .outline-item-row[data-row-block-id="${searchId}"]`)
+    const searchRow = page.locator(`.app-main .outline-item-row[data-row-block-id="${String(searchId)}"]`)
     await expect(searchRow).toHaveCount(1)
 
     // Freeform: hidden, and kept in the file under the field with its query.

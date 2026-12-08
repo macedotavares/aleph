@@ -121,7 +121,7 @@ test.describe('settings appearance', () => {
       await openSettings(page)
       await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'About' }).click()
       await expect(page.locator('.settings-about-version')).toHaveText(new RegExp(`^${version.replaceAll('.', '\\.')} \\(\\d+ · [0-9a-f]{8}\\)$`))
-      await expect(page.locator('.settings-item-description')).toContainText(`stage ${version.split('.')[2]}`)
+      await expect(page.locator('.settings-item-description')).toContainText(`stage ${String(version.split('.')[2])}`)
     } finally {
       await ws.close()
     }

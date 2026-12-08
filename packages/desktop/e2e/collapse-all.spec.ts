@@ -124,8 +124,8 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
 ** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${y}
-**** ${y}-${pad(m)} ${MONTHS[m - 1]}
-***** ${y}-${pad(m)}-${pad(d.getDate())} ${DAYS[d.getDay()]}
+**** ${y}-${pad(m)} ${String(MONTHS[m - 1])}
+***** ${y}-${pad(m)}-${pad(d.getDate())} ${String(DAYS[d.getDay()])}
 ****** today one
 ${drawer('cd000000-0000-4000-a000-000000000001')}******* under today one
 ${drawer('cd000000-0000-4000-a000-000000000002')}****** today two

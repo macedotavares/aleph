@@ -231,7 +231,7 @@ ${drawer(DEEP)}`
     const before = new Date(Date.now() - 2 * 86_400_000)
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const pad = (n: number) => String(n).padStart(2, '0')
-    const stamp = `[${before.getFullYear()}-${pad(before.getMonth() + 1)}-${pad(before.getDate())} ${days[before.getDay()]} 10:00]`
+    const stamp = `[${before.getFullYear()}-${pad(before.getMonth() + 1)}-${pad(before.getDate())} ${String(days[before.getDay()])} 10:00]`
     writeFileSync(join(ws.dir, '.aleph', 'trash.org'), present(readTrash(ws)).replace(/:TRASHED: \[[^\]]+\]/u, `:TRASHED: ${stamp}`))
     // The files alone: the document between devices, which keeps the trash
     // too, would bring back the time it went.

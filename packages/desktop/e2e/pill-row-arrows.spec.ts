@@ -32,14 +32,14 @@ function where(page: Page) {
   return page.evaluate(() => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const a = document.activeElement as HTMLElement | null
-    if (a?.matches('[data-pill-widget]')) return `${a.textContent} ${a.dataset['slot']}`
-    if (!a?.classList.contains('block-editor-input')) return `other ${a?.className}`
+    if (a?.matches('[data-pill-widget]')) return `${a.textContent} ${String(a.dataset['slot'])}`
+    if (!a?.classList.contains('block-editor-input')) return `other ${String(a?.className)}`
     const s = inPage(getSelection())
     const r = document.createRange()
     r.selectNodeContents(a)
     r.setEnd(inPage(s.focusNode), s.focusOffset)
     const text = inPage(a.textContent).replace(/​/g, '')
-    return `${text.split(' ')[0]} ${r.toString().replace(/​/g, '').length}/${text.length}`
+    return `${String(text.split(' ')[0])} ${r.toString().replace(/​/g, '').length}/${text.length}`
   })
 }
 

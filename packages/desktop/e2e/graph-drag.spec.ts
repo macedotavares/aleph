@@ -128,7 +128,7 @@ test('a press moves nothing, a drag moves its node alone, and the release settle
       for (let b = a + 1; b < ids.length; b++) {
         const A = present(after[present(ids[a])])
         const B = present(after[present(ids[b])])
-        expect(Math.hypot(A[0] - B[0], A[1] - B[1]), `${ids[a]} rests on ${ids[b]}`).toBeGreaterThan(8)
+        expect(Math.hypot(A[0] - B[0], A[1] - B[1]), `${String(ids[a])} rests on ${String(ids[b])}`).toBeGreaterThan(8)
       }
     }
     // And everything is at rest: two reads apart agree.

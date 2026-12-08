@@ -118,8 +118,8 @@ const CALENDAR = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${now.getFullYear()}
-**** ${now.getFullYear()}-${pad(now.getMonth() + 1)} ${MONTHS[now.getMonth()]}
-***** ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${DAYS[now.getDay()]}
+**** ${now.getFullYear()}-${pad(now.getMonth() + 1)} ${String(MONTHS[now.getMonth()])}
+***** ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${String(DAYS[now.getDay()])}
 ****** a row today
 ******* under it
 `

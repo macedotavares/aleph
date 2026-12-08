@@ -25,14 +25,14 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const now = new Date()
 const y = now.getFullYear()
 const m = now.getMonth() + 1
-const day = (d: number) => `${y}-${pad(m)}-${pad(d)} ${DAYS[new Date(y, m - 1, d).getDay()]}`
+const day = (d: number) => `${y}-${pad(m)}-${pad(d)} ${String(DAYS[new Date(y, m - 1, d).getDay()])}`
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
 ** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${y}
-**** ${y}-${pad(m)} ${MONTHS[m - 1]}
+**** ${y}-${pad(m)} ${String(MONTHS[m - 1])}
 ***** ${day(10)}
 ****** tenth one
 ****** tenth two
@@ -46,7 +46,7 @@ test('on a month’s page a row dragged between two days stays in its day', asyn
   try {
     // The month's page, from today's crumbs.
     await page.locator('.breadcrumb-bar .crumb', { hasText: present(MONTHS[m - 1]) }).first().click()
-    await expect(page.locator('.section-title')).toHaveText(`${MONTHS[m - 1]} ${y}`)
+    await expect(page.locator('.section-title')).toHaveText(`${String(MONTHS[m - 1])} ${y}`)
     const dayRow = (d: number) => page.locator(`.outline-item-row:has(.calendar-label)`, { hasText: new RegExp(`, ${d} `) }).first()
     await dayRow(10).locator('.outline-item-bullet').first().click()
     const rowOf = (text: string) => page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: text }) }).first()

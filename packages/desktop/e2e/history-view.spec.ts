@@ -212,8 +212,8 @@ const dayAt = (offset: number) => {
   d.setDate(d.getDate() + offset)
   return d
 }
-const dayHeading = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${DAY_NAMES[d.getDay()]}`
-const dayLabel = (d: Date) => `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`
+const dayHeading = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${String(DAY_NAMES[d.getDay()])}`
+const dayLabel = (d: Date) => `${String(DAY_NAMES[d.getDay()])}, ${d.getDate()} ${String(MONTH_NAMES[d.getMonth()])}`
 
 test('a past version reaches only its own days, names what it lacks by today’s name, and Close lands on a live page', async () => {
   // Two days ago, and today's month: today's day is made as the Calendar
@@ -222,7 +222,7 @@ test('a past version reaches only its own days, names what it lacks by today’s
   const before = dayAt(-2)
   const today = dayAt(0)
   const year = (d: Date) => `*** ${d.getFullYear()}\n${drawer(`h3000000-0000-4000-a000-00000000${d.getFullYear()}`)}`
-  const month = (d: Date, id: string) => `**** ${d.getFullYear()}-${pad2(d.getMonth() + 1)} ${MONTH_NAMES[d.getMonth()]}\n${drawer(id)}`
+  const month = (d: Date, id: string) => `**** ${d.getFullYear()}-${pad2(d.getMonth() + 1)} ${String(MONTH_NAMES[d.getMonth()])}\n${drawer(id)}`
   const sameMonth = before.getMonth() === today.getMonth()
   const CAL = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

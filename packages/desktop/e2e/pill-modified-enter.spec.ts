@@ -29,7 +29,7 @@ test('Shift+Enter on a pill makes its first child, and no sibling', async () => 
     // The row keeps its key as the place becomes a wrapper (the clone rule:
     // a child typed under a clone stays local), so find it by the key.
     const key = await page.locator('.outline-item-row[data-row-key]').filter({ has: pill }).first().getAttribute('data-row-key')
-    const item = page.locator('.outline-item').filter({ has: page.locator(`.outline-item-row[data-row-key="${key}"]`) }).first()
+    const item = page.locator('.outline-item').filter({ has: page.locator(`.outline-item-row[data-row-key="${String(key)}"]`) }).first()
     const before = await rowsOnHome(page)
     await page.keyboard.press('Shift+Enter')
     // One new row, inside the pill's item, holding the caret.
@@ -67,7 +67,7 @@ test('keys typed at once after Shift+Enter on a pill land in its new child', asy
     const { page } = ws
     const pill = await selectPill(page)
     const key = await page.locator('.outline-item-row[data-row-key]').filter({ has: pill }).first().getAttribute('data-row-key')
-    const item = page.locator('.outline-item').filter({ has: page.locator(`.outline-item-row[data-row-key="${key}"]`) }).first()
+    const item = page.locator('.outline-item').filter({ has: page.locator(`.outline-item-row[data-row-key="${String(key)}"]`) }).first()
     await page.keyboard.press('Shift+Enter')
     await page.keyboard.type('typed at once')
     await expect(item.locator('.outline-item-children .block-editor-input:focus')).toHaveText('typed at once')

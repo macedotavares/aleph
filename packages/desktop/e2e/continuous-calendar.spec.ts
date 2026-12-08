@@ -40,7 +40,7 @@ function dated(offset: number) {
 function dayName(offset: number): string {
   const t = dated(offset)
   const year = t.y === new Date().getFullYear() ? '' : ` ${String(t.y)}`
-  return `${t.weekday}, ${t.d} ${MONTHS[t.m - 1]}${year}`
+  return `${t.weekday}, ${t.d} ${String(MONTHS[t.m - 1])}${year}`
 }
 
 /** A datetree holding these days, each with its rows, and its ID if given. */
@@ -57,7 +57,7 @@ function calendar(days: Array<{ offset: number; rows: string[]; id?: string }>):
   let out = ''
   for (const [y, months] of [...byYear].sort((a, b) => a[0] - b[0])) {
     out += `*** ${y}\n`
-    for (const [m, list] of [...months].sort((a, b) => a[0] - b[0])) out += `**** ${y}-${pad(m)} ${MONTHS[m - 1]}\n${list.join('')}`
+    for (const [m, list] of [...months].sort((a, b) => a[0] - b[0])) out += `**** ${y}-${pad(m)} ${String(MONTHS[m - 1])}\n${list.join('')}`
   }
   return out
 }
@@ -275,7 +275,7 @@ test('a date picked past the week takes its place among the days ahead, in the l
     await expect(page.locator('.day-stream')).toBeVisible()
     // A day of next year names its year (the answer, 2026-10-28).
     const year = target.getFullYear() === new Date().getFullYear() ? '' : ` ${target.getFullYear()}`
-    await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}${year}`)
+    await expect.poll(() => dayAtLine(page)).toBe(`${String(DAYS[target.getDay()])}, 1 ${String(MONTHS[target.getMonth()])}${year}`)
     await expect(page.locator('.day-stream-ahead', { hasText: /months/ })).toHaveCount(1)
   } finally {
     await ws.close()
@@ -518,7 +518,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
 ** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** ${t.y}
-**** ${t.y}-${pad(t.m)} ${MONTHS[t.m - 1]}
+**** ${t.y}-${pad(t.m)} ${String(MONTHS[t.m - 1])}
 ***** ${t.y}-${pad(t.m)}-${pad(t.d)} ${t.weekday}
 ${drawer('cc000000-0000-4000-a000-000000000001')}A note on the day.
 ****** today one

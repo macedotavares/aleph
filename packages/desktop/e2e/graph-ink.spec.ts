@@ -84,7 +84,7 @@ function token(page: Page, expr: string): Promise<string> {
     g.fillStyle = computed
     g.fillRect(0, 0, 1, 1)
     const [r, gr, b] = g.getImageData(0, 0, 1, 1).data
-    return `rgb(${r}, ${gr}, ${b})`
+    return `rgb(${String(r)}, ${String(gr)}, ${String(b)})`
   }, expr)
 }
 

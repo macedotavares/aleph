@@ -180,7 +180,7 @@ test('a mark stands out from its row in both themes, the selected row too', asyn
       for (const item of [marked.nth(0), marked.nth(1)]) {
         const band = await mainColour(page, present(await item.locator('.suggestion-row-hit').first().boundingBox()))
         const ground = await mainColour(page, present(await item.boundingBox()))
-        expect(colourDistance(band, ground), `${theme}: ${band} on ${ground}`).toBeGreaterThan(0.07)
+        expect(colourDistance(band, ground), `${theme}: ${String(band)} on ${String(ground)}`).toBeGreaterThan(0.07)
       }
       await page.keyboard.press('Escape')
       await expect(page.locator('.global-search-modal')).toHaveCount(0)

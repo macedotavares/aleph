@@ -97,7 +97,7 @@ test('a selected pill and an open chip fill with the accent toned down, in both 
       ]
       for (const { name, whole, fill } of cases) {
         const colour = await fill()
-        const at = `${theme}, ${name}: ${colour} on ${ground}, the whole ${whole}`
+        const at = `${theme}, ${name}: ${String(colour)} on ${String(ground)}, the whole ${String(whole)}`
         // It reads against the ground…
         expect(colourDistance(colour, ground), at).toBeGreaterThan(0.07)
         // …stands well short of the whole colour…

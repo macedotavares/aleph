@@ -249,7 +249,7 @@ ${drawer(ROW)}`)
     await expect(again.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · kept in the Library')
     const d = new Date()
     const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-    const dated = `On keeping pages (${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()})`
+    const dated = `On keeping pages (${d.getDate()} ${String(months[d.getMonth()])} ${d.getFullYear()})`
     await expect.poll(() => workspaceText(ws.dir)).toContain(dated)
     // The link shows the newest.
     await expect(shown(dated)).toBeVisible()

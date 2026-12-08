@@ -360,7 +360,7 @@ test('a node 1,000 rows name in a field lists every one at its page’s foot, th
   /** Row i's last edit: a minute apart, row N the newest. */
   const edited = (i: number) => {
     const d = new Date(Date.UTC(2026, 9, 1, 9, 0) + i * 60_000)
-    return `[${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())} ${DAYS[d.getUTCDay()]} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}]`
+    return `[${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())} ${String(DAYS[d.getUTCDay()])} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}]`
   }
   const holderDrawer = (id: string, i: number) =>
     `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${edited(i)}\n:estado: [[id:${NODE}][done]]\n:END:\n`
