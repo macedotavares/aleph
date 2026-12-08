@@ -162,7 +162,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       saveTimer.current = setTimeout(() => {
         saveTimer.current = null
         pendingSave.current = null
-        saveContent(serialized)
+        void saveContent(serialized)
       }, 300)
     },
     [blockId, saveContent, closeTag, ref, taskPrefixRef, setTagQuery, setTagWordStart, tagAnchorRef],
