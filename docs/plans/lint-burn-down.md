@@ -431,3 +431,19 @@ reported expression in `String(...)` and does nothing else. A site inside a
 function that a browser or the Electron main process runs (`page.evaluate`) has
 `String` there too. Hot paths: none of the 304 is per element in a render loop;
 the number class (not touched) is where those sit.
+
+### Pass 2: state (2026-12-08)
+
+The 304 findings outside the `number` class are fixed: 11 commits by folder
+(`shared` and `api`, `org` and `site`, the renderer, the main process, its
+tests, scripts with test-support, e2e, audit), each with eslint, prune,
+typecheck, prettier, knip, jscpd and the unit tests of the touched modules.
+Every fix is `String(x)` around the reported expression, so the text printed is
+the same for every input. The rule's frozen count fell from 2,069 to 1,765:
+what stays is the `number` class (1,765 findings in about 390 files), which
+waits for the user's answer on `allowNumber: true`. The frozen file holds
+7,789 findings in all.
+
+The `String(x)` sites sit off the hot paths; none is per element in a render
+loop. No renderer hot-path file changed, so no timing run is owed for this
+pass.

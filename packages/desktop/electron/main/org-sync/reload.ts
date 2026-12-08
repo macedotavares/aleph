@@ -1804,7 +1804,7 @@ function withNodes(paths: Iterable<string>, all: ReadonlySet<string>): Set<strin
     if (month !== null) node(yearFile(Number(month[1])))
     const year = /^calendar\/(\d{4})\.org$/u.exec(path)
     if (year !== null && !all.has(path)) {
-      const first = [...all].filter(p => p.startsWith(`${CALENDAR_DIR}/${year[1]}-`)).sort()[0]
+      const first = [...all].filter(p => p.startsWith(`${CALENDAR_DIR}/${String(year[1])}-`)).sort()[0]
       if (first !== undefined) out.add(first)
     }
   }

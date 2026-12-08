@@ -390,7 +390,7 @@ function runningPid(p: Paths): number | null {
 
 async function start(p: Paths): Promise<void> {
   if (!existsSync(p.tasks)) throw new Error('no run yet: `pnpm mcp-eval setup` first')
-  if (runningPid(p) !== null) throw new Error(`the test Aleph runs already, pid ${runningPid(p)}`)
+  if (runningPid(p) !== null) throw new Error(`the test Aleph runs already, pid ${String(runningPid(p))}`)
   const { token } = readRun(p)
   const env: NodeJS.ProcessEnv = { ...process.env, ALEPH_BACKGROUND: '1' }
   delete env['ELECTRON_RUN_AS_NODE']
@@ -405,7 +405,7 @@ async function start(p: Paths): Promise<void> {
     if (existsSync(p.socket)) {
       const answer = await ask(p, token, { method: 'call', tool: 'tags_and_properties', args: {} })
       if (answer.error === undefined) {
-        console.log(`The test Aleph runs, pid ${child.pid}, hidden. Its socket: ${p.socket}`)
+        console.log(`The test Aleph runs, pid ${String(child.pid)}, hidden. Its socket: ${p.socket}`)
         return
       }
     }
@@ -682,12 +682,12 @@ async function score(p: Paths): Promise<void> {
     if (v.pass === false) failed += 1
     console.log(`${mark} ${t.id}: ${v.why}${v.pattern === undefined ? '' : `; followed the pattern: ${v.pattern ? 'yes' : 'no'}`}`)
     const own = idsOfTask(t.id, run.ids)
-    for (const c of calls.filter((c) => own.some((id) => names(c, id)))) console.log(`     ${c.tool} ${JSON.stringify(c.args)}${c.isError === true ? ' (refused)' : ''}`)
+    for (const c of calls.filter((c) => own.some((id) => names(c, id)))) console.log(`     ${String(c.tool)} ${JSON.stringify(c.args)}${c.isError === true ? ' (refused)' : ''}`)
   }
   const odd = calls.filter((c) => c.tool !== undefined && !READS.has(c.tool) && !EXPECTED_WRITES.has(c.tool))
   if (odd.length > 0) {
     console.log('\nWrites no task explains:')
-    for (const c of odd) console.log(`  ${c.tool} ${JSON.stringify(c.args)}`)
+    for (const c of odd) console.log(`  ${String(c.tool)} ${JSON.stringify(c.args)}`)
   }
   if (failed > 0) process.exitCode = 1
 }

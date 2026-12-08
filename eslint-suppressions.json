@@ -3378,7 +3378,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
+      "count": 1
     },
     "aleph/no-prepare-in-loop": {
       "count": 1
@@ -5935,7 +5935,7 @@
       "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 14
+      "count": 10
     },
     "aleph/no-sql-interpolation": {
       "count": 3
