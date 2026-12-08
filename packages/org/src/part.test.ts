@@ -200,7 +200,7 @@ describe('a changed file read in part (EA15b part 4)', () => {
         // The last entry is what follows the text's last newline.
         const at = pick(Math.max(1, lines.length - 1))
         const kind = present(['changed', 'removed', 'written twice', 'a heading typed', 'moved down'][pick(5)])
-        if (kind === 'changed') lines[at] = `${lines[at]} edited`
+        if (kind === 'changed') lines[at] = `${String(lines[at])} edited`
         else if (kind === 'removed') lines.splice(at, 1)
         else if (kind === 'written twice') lines.splice(at, 0, present(lines[at]))
         else if (kind === 'a heading typed') lines.splice(at, 0, `${'*'.repeat(1 + pick(4))} typed outside ${step}`)
@@ -590,7 +590,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
     h.ids.forEach((id, i) => {
       while (open.length > 0 && present(h.levels[present(open[open.length - 1])]) >= present(h.levels[i])) open.pop()
       const parent = open.length === 0 ? null : present(h.ids[present(open[open.length - 1])])
-      hold(id !== null && !out.nodes.has(id), () => `a heading with no id, or ${id} twice`)
+      hold(id !== null && !out.nodes.has(id), () => `a heading with no id, or ${String(id)} twice`)
       out.nodes.set(present(id), { parent, title: '' })
       present(out.lists.get(parent)).push(present(id))
       out.lists.set(present(id), [])
@@ -618,7 +618,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
     for (const { name, whole, kept, other, otherKept } of sides) {
       const at = `${label}, as ${name}`
       // Each heading kept is under the heading the text has it under, which is kept.
-      for (const [id, node] of kept.nodes) hold(whole.nodes.has(id) && node.parent === present(whole.nodes.get(id)).parent, () => `${at}: ${id} under ${node.parent}`)
+      for (const [id, node] of kept.nodes) hold(whole.nodes.has(id) && node.parent === present(whole.nodes.get(id)).parent, () => `${at}: ${id} under ${String(node.parent)}`)
       // What is left out reads the same in the other text, where it is left out too.
       for (const [id, node] of whole.nodes) {
         if (kept.nodes.has(id)) continue
@@ -635,23 +635,23 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
         if (list.length === all.length) continue
         const isAjar = parent === null ? part.topAjar : ajar.has(parent)
         const isWindowed = parent === null ? part.topWindowed : windowed.has(parent)
-        hold(isAjar !== isWindowed, () => `${at}: the list of ${parent} kept short, ajar ${isAjar}, by a window ${isWindowed}`)
+        hold(isAjar !== isWindowed, () => `${at}: the list of ${String(parent)} kept short, ajar ${String(isAjar)}, by a window ${String(isWindowed)}`)
         const theirs = other.lists.get(parent)
         if (isAjar) {
-          hold(alike(theirs, all), () => `${at}: the ajar list of ${parent} differs`)
-          hold(parent === null || otherKept.nodes.has(parent), () => `${at}: ${parent} ajar in one text alone`)
+          hold(alike(theirs, all), () => `${at}: the ajar list of ${String(parent)} differs`)
+          hold(parent === null || otherKept.nodes.has(parent), () => `${at}: ${String(parent)} ajar in one text alone`)
           continue
         }
         // One run of the list, and what is left out before it and after it is the other text's, in its order.
         const from = all.indexOf(present(list[0]))
-        hold(alike(all.slice(from, from + list.length), list), () => `${at}: the window of ${parent} is no one run (${list.join(' ')})`)
+        hold(alike(all.slice(from, from + list.length), list), () => `${at}: the window of ${String(parent)} is no one run (${list.join(' ')})`)
         const theirKept = present(otherKept.lists.get(parent))
         const theirFrom = present(theirs).indexOf(present(theirKept[0]))
-        hold(alike(present(theirs).slice(0, theirFrom), all.slice(0, from)), () => `${at}: before the window of ${parent}`)
-        hold(alike(present(theirs).slice(theirFrom + theirKept.length), all.slice(from + list.length)), () => `${at}: after the window of ${parent}`)
+        hold(alike(present(theirs).slice(0, theirFrom), all.slice(0, from)), () => `${at}: before the window of ${String(parent)}`)
+        hold(alike(present(theirs).slice(theirFrom + theirKept.length), all.slice(from + list.length)), () => `${at}: after the window of ${String(parent)}`)
         // Where it leaves out a run, its end there is a neighbour both texts hold.
-        hold(from === 0 || theirKept[0] === list[0], () => `${at}: no neighbour before, of ${parent}`)
-        hold(from + list.length === all.length || theirKept[theirKept.length - 1] === list[list.length - 1], () => `${at}: no neighbour after, of ${parent}`)
+        hold(from === 0 || theirKept[0] === list[0], () => `${at}: no neighbour before, of ${String(parent)}`)
+        hold(from + list.length === all.length || theirKept[theirKept.length - 1] === list[list.length - 1], () => `${at}: no neighbour after, of ${String(parent)}`)
         if (name === 'written') {
           windows++
           // Widened: a second child both hold, alike, kept past the neighbour.

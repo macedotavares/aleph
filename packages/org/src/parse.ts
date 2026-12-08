@@ -110,7 +110,7 @@ function parsePlanning(line: string, zone: string): { closedAt: number | null; p
       closedAt = parseOrgLocalTimestamp(present(stamp), zone)
       if (closedAt === null) return null
     } else {
-      kept.push(`${keyword}: ${stamp}`)
+      kept.push(`${String(keyword)}: ${String(stamp)}`)
     }
   }
   return { closedAt, planning: kept.length > 0 ? kept.join(' ') : null }

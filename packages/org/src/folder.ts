@@ -387,7 +387,7 @@ function headingsOf(lines: readonly string[], zone: string): Heading[] {
 export function splitText(text: string, zone: string, now: number = Date.now()): Map<string, string> {
   const lines = text.split('\n')
   if (lines[lines.length - 1] === '') lines.pop()
-  const line = (i: number) => `${lines[i]}\n`
+  const line = (i: number) => `${String(lines[i])}\n`
   const files = new Map<string, string[]>()
   const file = (path: string) => {
     let parts = files.get(path)

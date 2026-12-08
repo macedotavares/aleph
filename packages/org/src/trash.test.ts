@@ -71,7 +71,7 @@ describe('the graft', () => {
   it('puts an entry after its row, its rows under it, and keeps when it went', () => {
     const trash = entry('T', T, [from(HOME, A)]) + h(2, 'a row under T', CHILD)
     const grafted = graftTrash(parse(MAIN), parse(trash))
-    expect(grafted.blocks.map(b => `${b.level} ${b.id}`)).toEqual([
+    expect(grafted.blocks.map(b => `${b.level} ${String(b.id)}`)).toEqual([
       `1 ${ROOT_BLOCK_ID}`,
       `2 ${HOME}`,
       `3 ${A}`,

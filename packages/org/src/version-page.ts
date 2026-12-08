@@ -75,7 +75,7 @@ export function versionPage(current: string, previous: string | null, pageId: st
   const prevPage = pageHeadings(prevHeads, pageId)
   if (curPage.length === 0) return { text: current, marks }
 
-  const key = (h: Heading) => `${h.parent}>${placed(h)}`
+  const key = (h: Heading) => `${h.parent}>${String(placed(h))}`
   // The page's own heading is no placement under the page.
   const curPairs = new Set(curPage.slice(1).filter(h => placed(h) !== null).map(key))
   const prevPairs = new Set(prevPage.slice(1).filter(h => placed(h) !== null).map(key))
@@ -118,7 +118,7 @@ export function versionPage(current: string, previous: string | null, pageId: st
       const level = headingLevel(line)
       if (level > 0) return delta >= 0 ? '*'.repeat(delta) + line : line.slice(-delta)
       const m = DRAWER_ID.exec(line)
-      return m ? `${m[1]}${GHOST_PREFIX}${m[2]}${m[3]}` : line
+      return m ? `${String(m[1])}${GHOST_PREFIX}${String(m[2])}${String(m[3])}` : line
     })
     const ghost = h.id !== null ? `${GHOST_PREFIX}${h.id}` : node
     marks.removed.push(`${h.parent}>${ghost}`)

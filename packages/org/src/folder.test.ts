@@ -146,7 +146,7 @@ describe('the folder', () => {
   it('names what the layout leaves out', () => {
     const files = new Map(serializeFolder(workspace()))
     files.set('home 2.org', '* a conflict copy\n')
-    files.set('library/2026-03.org', `#+startup: overview\n${files.get('library/2026-03.org')}`)
+    files.set('library/2026-03.org', `#+startup: overview\n${String(files.get('library/2026-03.org'))}`)
     expect(joinFolder(files).leftOut).toEqual(['library/2026-03.org: the lines before its first heading', 'home 2.org'])
   })
 

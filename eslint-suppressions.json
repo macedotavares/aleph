@@ -9591,17 +9591,12 @@
       "count": 2
     }
   },
-  "packages/org/src/folder.test.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    }
-  },
   "packages/org/src/folder.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 3
     },
     "complexity": {
       "count": 2
@@ -9659,9 +9654,6 @@
     }
   },
   "packages/org/src/parse.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -9686,7 +9678,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 33
+      "count": 20
     },
     "@vitest/expect-expect": {
       "count": 2
@@ -9771,7 +9763,7 @@
   },
   "packages/org/src/timestamp.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 10
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -9779,7 +9771,7 @@
   },
   "packages/org/src/trash.test.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/org/src/trash.ts": {
@@ -9802,9 +9794,6 @@
     }
   },
   "packages/org/src/version-page.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
-    },
     "complexity": {
       "count": 1
     },
@@ -10213,7 +10202,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
+      "count": 5
     },
     "aleph/catch-explains": {
       "count": 1

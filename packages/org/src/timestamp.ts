@@ -17,7 +17,7 @@ export function formatOrgTimestamp(epochMs: number, zone: string): string {
   const ms = Number.isFinite(epochMs) ? epochMs : 0
   if (Number.isNaN(new Date(ms).getTime())) return formatOrgTimestamp(0, zone)
   const w = wallTime(ms, zone)
-  return `[${w.y}-${pad(w.m)}-${pad(w.d)} ${DOW[w.dow]} ${pad(w.h)}:${pad(w.min)}]`
+  return `[${w.y}-${pad(w.m)}-${pad(w.d)} ${String(DOW[w.dow])} ${pad(w.h)}:${pad(w.min)}]`
 }
 
 function parseYmd(s: string): { y: number; m: number; d: number } | null {
@@ -69,8 +69,8 @@ export function parseCreatedValue(raw: string, zone: string): number | null {
   // integer never reaches Date.parse (which would accept it as a year).
   const local = ISO_LOCAL.exec(s)
   if (local) {
-    const date = parseYmd(`${local[1]}-${local[2]}-${local[3]}`)
-    const time = parseHm(`${local[4]}:${local[5]}`)
+    const date = parseYmd(`${String(local[1])}-${String(local[2])}-${String(local[3])}`)
+    const time = parseHm(`${String(local[4])}:${String(local[5])}`)
     const seconds = Number(local[6] ?? 0) * 1000 + Number((local[7] ?? '').slice(0, 3).padEnd(3, '0'))
     return date && time && seconds < 60_000 ? zonedInstant(date.y, date.m, date.d, time.h, time.min, zone) + seconds : null
   }
@@ -92,7 +92,7 @@ export function parseOrgLocalTimestamp(raw: string, zone: string): number | null
   const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3])
   const h = m[4] !== undefined ? Number(m[4]) : 0
   const min = m[5] !== undefined ? Number(m[5]) : 0
-  if (h > 23 || min > 59 || parseYmd(`${m[1]}-${m[2]}-${m[3]}`) === null) return null
+  if (h > 23 || min > 59 || parseYmd(`${String(m[1])}-${String(m[2])}-${String(m[3])}`) === null) return null
   return zonedInstant(y, mo, d, h, min, zone)
 }
 
