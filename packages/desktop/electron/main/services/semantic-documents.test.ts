@@ -66,14 +66,14 @@ const SOURCE =
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
   `*** autor\n${drawer(id(12), ':TYPE: free\n')}`
 
-/** A workspace loaded from `source` in a folder of its own, for `use`. */
-function withWorkspace<T>(source: string, use: (db: Database) => T): T {
+/** A workspace loaded from `source` in a folder of its own, for `job`. */
+function withWorkspace<T>(source: string, job: (db: Database) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-semantic-docs-'))
   try {
     const db = openDatabase(dir)
     try {
       loadWorkspace(db, source)
-      return use(db)
+      return job(db)
     } finally {
       db.close()
     }

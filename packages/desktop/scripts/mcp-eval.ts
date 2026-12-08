@@ -650,14 +650,14 @@ async function judgeT8(ctx: Ctx, run: Run): Promise<Verdict> {
 
 /**
  * A throwaway index of the files, as `withIndex` builds one, kept open while
- * `use` awaits: a search node's list is read by an async call.
+ * `job` awaits: a search node's list is read by an async call.
  */
-async function withOpenIndex<T>(files: Files, use: (ctx: Ctx) => Promise<T>): Promise<T> {
+async function withOpenIndex<T>(files: Files, job: (ctx: Ctx) => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-mcp-eval-score-'))
   const db = openDatabase(dir)
   try {
     loadFiles(db, joinFolder(files.org).text, { zone: files.zone, trash: files.trash })
-    return await use({ db, requestOrgSync: () => {} })
+    return await job({ db, requestOrgSync: () => {} })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })

@@ -126,13 +126,13 @@ export function readFiles(folder: string): Files {
   return { org, trash: readTrash(folder), zone: homeTimeZone(folder) }
 }
 
-/** A throwaway index of the two files, handed to `use`, then gone. */
-export function withIndex<T>(files: Files, use: (ctx: Ctx) => T): T {
+/** A throwaway index of the two files, handed to `job`, then gone. */
+export function withIndex<T>(files: Files, job: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-backlog-'))
   const db = openDatabase(dir)
   try {
     load(db, files)
-    return use({ db, requestOrgSync: () => {} })
+    return job({ db, requestOrgSync: () => {} })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })
