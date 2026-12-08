@@ -235,21 +235,29 @@ and S3 opens it. A link can arrive by a sync tool that keeps links.
 Fix: compare the real paths (`realpathSync`) of the file and of `assets/`.
 Backlog: `01a22dc3-066b`, with S3.
 
-### S8, low: the window may open a socket to any host
+### S8, low: the window may open a socket to any host (fixed 2026-12-08)
 
 The window's Content-Security-Policy (`index.html:17`) allows `connect-src
 ws:` with no host, which only the development server's reload needs. Fix:
 `ws://localhost:*` in development and nothing in the packaged app.
 
+Fixed 2026-12-08 (backlog 125): `scripts/packaged-csp.ts`, a renderer plugin
+in `electron.vite.config.ts`, takes `ws:` out of the page's policy in a
+production build. The development build keeps `ws:` for its reload, and
+`e2e/packaged-app.spec.ts` holds the packaged policy to the three other
+sources.
+
 Backlog: `01a22dc3-0688`, App & settings.
 
-### S9, low: the development database listens on every network
+### S9, low: the development database listens on every network (fixed 2026-12-08)
 
 `docker-compose.yml` publishes Postgres as `5432:5432` (`:21`), so on every
 network the computer joins, with the fixed password `aleph_dev` (`:25`). It
-runs only for the published graph's development (phase 3). Fix: publish it as
-`127.0.0.1:5432:5432` and read the password from `.env`, with its line in
-`.env.example`.
+runs only for the published graph's development (phase 3). Fixed 2026-12-08
+(backlog 126): the port is published as `127.0.0.1:5432:5432`, and the
+password is `${POSTGRES_PASSWORD:?…}`, read from `.env` with no default in the
+committed file. Compose refuses to start without it, and `.env.example` names
+the variable. Nothing else in the repository holds the password or the URL.
 
 Backlog: `01a22dc3-068d`, Tests & tooling, phase 3.
 
