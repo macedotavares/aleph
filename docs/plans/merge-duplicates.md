@@ -1,0 +1,90 @@
+# Merging the duplicated helpers (CH3 step 3)
+
+Step 3 of the cleanup (`docs/plans/code-health.md`, CH3): "duplicated helpers
+merged, the canonical ones written into `docs/engine.md` by area". Written
+2026-12-08 in a cloud session, while the Mac's sessions were paused. Backlog 78.
+
+## Where it starts
+
+- `pnpm find-similar --duplicates` finds no function body in two places: the
+  nine of CH0 (`headingLevel`, `calendarOrder`, `parseGeo` and the rest) are
+  merged already.
+- jscpd (50 tokens, 5 lines, tests and harnesses left out) finds **36 clones,
+  407 lines, 0.22%** of 181,959 source lines (CH0: 116 clones, 0.72%). The
+  clone list `.jscpd-baseline.json` still holds CH0's 57 fingerprints: the gate
+  passes, since it fails only on a clone it does not hold.
+
+## The 36, by what to do
+
+Numbers are jscpd's order, largest first, on main at cb55c8d.
+
+### Merge: one helper written twice or more
+
+| Group | Clones | Where | The one helper |
+|---|---|---|---|
+| A. The formula's comparison | 12 | `shared/src/formula/criteria.ts:33`, `evaluate.ts:44` | `holds(op, c)`, once, in the module both import |
+| B. A block from its row | 17, 24, 19 | `services/block-reads.ts:97`, `mention-links.ts:74`, `block-properties.ts:470`; `clones.ts:379`, `:532` | `blockOfRow` in `block-reads.ts`; `clones.ts` one local maker |
+| C. A definition from its row | 26, 27 | `services/property-definitions.ts:295`, `:330` | one local maker in the file |
+| D. The Trash's walk of copies | 13 | `services/trash.ts:99`, `:200` | one local walk |
+| E. The keepers' hold | 3, 4, 6, 8 | `services/holders-kept.ts`, `unlinked-kept.ts`, `list-kept.ts`, `search-kept.ts` | a `SortHold` the four keepers hold, in a module of the services folder |
+| F. Holders and unlinked mentions, kept | 20, 25, the rest of 3 and 8 | `holders-kept.ts`, `unlinked-kept.ts` | the splice and the eviction, once; after E, as its own commit |
+| G. The org parser's fields | 1, 2 | `org/src/parse.ts:127` and `:208`, `types.ts:87`, `fragment.ts:88` | the parser's accumulator typed from `OrgBlock`, and one maker of a block's empty fields for the parser and the fragment reader |
+| H. An id link's label | 10 | `org/src/links.ts:54`, `:225` | one scan of the label's brackets |
+| I. The evaluation scripts' index | 5, 9 | `scripts/related-eval.ts:55`, `trail-eval.ts:51` | one reader of a copy of the index and its vectors, in `scripts/` |
+| J. The formula's list sums | 22 | `shared/src/formula/functions.ts:273`, `:299` | one local helper |
+| K. A suggestion list's arrow keys | 21 | `components/PropertyValueOutlineItem.tsx:877`, `:913` | one local handler |
+| L. The search clause's operators | 16 | `components/SearchClauseRow.tsx:41`, `:55` | the number's list built from the shared part |
+
+### Look again before deciding
+
+| Clones | Where | Why |
+|---|---|---|
+| 23 | `graph-places.ts:218`, `services/search-runs.ts:76` | two workers started and restarted the same way; a shared supervisor may be worth it, or the two may part as they grow |
+| 11 | `org/src/serialize.ts:175`, `:280` | two paths that write a heading's drawer; the format contract, so merged only if the two paths are the same by intent |
+| 7 | `components/SearchClauseRow.tsx:679`, `:718` | the end of one clause's select and the start of the next: a shared clause select may be the primitive (`docs/design-system.md`) |
+| 28 | `AttachmentLightbox.tsx:103`, `PdfViewer.tsx:687` | the two viewers' close button and portal: a viewer frame both use, or nothing |
+| 35, 36 | `map/tile-cuts.ts:18` and `save-bytes.ts:47`; `shared/src/org-inline.ts:190`, `:209` | six lines each |
+
+### Left to the lanes that hold them
+
+| Clones | Where | Whose |
+|---|---|---|
+| 15, 18 | `components/OutlineItem.tsx` | at its size ceiling; its split takes them (the gates session's lane) |
+| 14 | `session/copies.ts`, `session/swap.ts` | `session/*` stays with the Mac's sessions (board note 1440) |
+| 34 | `document/document.ts` | `document/*`, the same |
+| 29, 31 to 33 | `shared/src/outline-edits.ts` | the row gestures' engine (`docs/engine.md`, The row gestures): merged once that area's tests are read, with the walk run after |
+
+## Method
+
+- **Behaviour stays the same.** A merge moves code; the merged helper does
+  what each copy did on every input. Where two copies differ by a value, the
+  helper takes it as a parameter.
+- **One group a commit**, its tests run (`pnpm test:guarded` on the test files
+  that import the files touched), its e2e specs where a screen draws the code.
+- **Before each new helper, `pnpm find-similar --like <file:function>`**, so
+  the merge doesn't add a third copy.
+- **Hot paths** (`docs/efficiency-audit.md`): E and F are the kept lists'
+  code. The hold adds no call per row; the splice and the eviction keep their
+  loops. Their counts are the efficiency catalogue's, run on the Mac.
+- **The canonical helpers** go into `docs/engine.md`, in the area each serves,
+  in the commit that makes them, where `docs/engine.md` has the area (the
+  Trash, the long lists and kept searches). A helper other folders import
+  joins its folder README's `Exports:` line. One that stays inside its folder
+  is named in this plan's progress line.
+- **The gate's files are the gates session's.** After the merges,
+  `jscpd --update-baseline` drops the gone fingerprints and the threshold can
+  fall to what the tree holds. Both files are protected, so the hand-off goes
+  on the board.
+
+## Done when
+
+Every clone under Merge is one helper, each under Look again has its answer
+written here, and the lanes' four are handed over on the board.
+
+## Progress
+
+Each commit adds its line here.
+
+- **A** (2026-12-08): `holds(op, c)` and its `ComparisonOp`, in
+  `shared/src/formula/values.ts` beside `compareValues`; the criterion and the
+  evaluator import it. The formula tests: 283 passed.
