@@ -3014,11 +3014,11 @@ Your answer to #1272, option A: the errors are fixed, then `pnpm typecheck` and 
 
 ### 10.10 Your three questions
 
-Each waits on its answer in [section 13](#13-questions-for-you). The six findings on frozen `valid-expect` counts share question 1.
+Each waits on its answer in [section 13](#13-questions-for-you). The six findings on frozen `valid-expect` counts share question 1, answered A on 2026-12-08: the setting lands in the gates session (#1383).
 
 | # | Finding | Test | The fix |
 | --- | --- | --- | --- |
-| 97 | MA6 | the frozen `@vitest/valid-expect` counts | Your answer first ([section 13](#13-questions-for-you), question 1). The rule takes vitest's message argument (`maxArgs: 2`), which drops the 9 of part A from the frozen counts, 72 across the suite with MB5, MC3, MD20, RA12 and RB12. Until then the join reads those counts as no weakness. |
+| 97 | MA6 | the frozen `@vitest/valid-expect` counts | Answered A on 2026-12-08 ([section 13](#13-questions-for-you), question 1); the gates session sets it (#1383). The rule takes vitest's message argument (`maxArgs: 2`), which drops the 9 of part A from the frozen counts, 72 across the suite with MB5, MC3, MD20, RA12 and RB12. Until then the join reads those counts as no weakness. |
 | 98 | MB5 | the frozen `@vitest` counts of part B | MA6's change to `@vitest/valid-expect` (`maxArgs: 2`) drops these 3 too. Until then the join reads the 15 as no weakness. |
 | 99 | MC3 | the frozen `@vitest` counts of part C | MA6's change to `@vitest/valid-expect` (`maxArgs: 2`) drops the 32 of part C. Until then the join reads the 55 as no weakness. |
 | 100 | MD20 | the frozen `@vitest` counts of part D | MA6's change to `@vitest/valid-expect` (`maxArgs: 2`) drops the 8 of the message form. The 3 refusals awaited once the clock has run stay frozen, read with the other 9 as no weakness. |
@@ -3529,6 +3529,8 @@ From step 12, the To fix rows (2026-12-04):
 Three questions stay yours, by your word of 2026-12-03: two change a gate, and one loosens a test. Each has a brief below, with the session's recommendation. Two more were answered on the board that day: the specs' and the probes' type check, option A (#1272, for EA7), and a rise in dead code stopped at the commit hook, decided yes on your word (#1258). Both land in a session you start with `ALEPH_GATES_OVERRIDE`, and your answers to questions 1 and 3 can land in that same session. One more gate change is asked already: a `--set` run of the budgets, which writes the protected `budgets.json` (#175, #1228; EC4 and EC5 join it). Everything else the earlier steps left to the join is a judgement on test quality, which the session decided (below).
 
 ### Question 1. May the lint rule for checks take vitest's message? (MA6)
+
+**Answered 2026-12-08: A**, on your word to do what the session recommends. The setting and the prune of the frozen list land in the gates session, which holds `eslint.config.mjs` (#1383).
 
 **What is decided, and why now.** Whether the lint rule that checks how a test writes its checks accepts vitest's own way of naming a failed check: a message beside the value, `expect(value, message)`. It comes now because the audit found 72 frozen lint lines of this form across the suite, and none of them is a fault (MA6, MB5, MC3, MD20, RA12, RB12).
 
