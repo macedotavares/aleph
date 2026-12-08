@@ -26,7 +26,11 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
    no guard (below, Memory).
 3. **The full unit suite: once a stage, at its end, after asking the user.**
    `pnpm test:guarded --full` runs it on one worker. Never two full runs in
-   a row.
+   a row. Beside it, before the stage's tag, the packaged-app spec
+   (`e2e/packaged-app.spec.ts`: the windows' settings, the CSP, the fuses)
+   runs against the stage's scratch build, as item 4 runs a spec (the user's
+   answer of 2026-12-08, macedotavares/aleph-backlog#1434, in place of a run
+   in GitHub Actions). It takes under a minute, and a failure holds the tag.
 4. **E2E specs: against a build kept in the scratchpad** (below, The
    user's Aleph), the specs that cover the change, `--workers=1`. The full
    e2e suite runs only when the user asks for it.
