@@ -142,7 +142,7 @@ const RESTARTS = 3
 
 export function startSnapshotThread(options: { workerPath: string; indexPath: string; folder: string; db: () => Database | null }): SnapshotBuilds {
   let worker: Worker | null = null
-  let stopped = false
+  let stopped = false as boolean
   let restarts = 0
   let nextId = 1
   const waiting = new Map<number, (reply: SnapshotReply | null) => void>()

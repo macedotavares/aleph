@@ -313,7 +313,7 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
       // A slice that lets the filter go (its view changed, or a definition)
       // leaves the slices after it no filter to name lists for: no window
       // reads until the write ends, and it reads the list whole then.
-      let letGo = false
+      let letGo = false as boolean
       const slice = () => {
         const part = changes.drain()
         if (part === null) return
@@ -436,7 +436,7 @@ describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => 
       }
       // One step in ten is a large write of three, in slices (EA15b part 3).
       const sliced: ChangeSetBody[] = []
-      let letGoFilter = false
+      let letGoFilter = false as boolean
       const slice = () => {
         const part = changes.drain()
         if (part === null) return

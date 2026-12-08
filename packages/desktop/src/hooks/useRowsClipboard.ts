@@ -166,7 +166,7 @@ export function useRowsClipboard() {
       // Every row it makes, in the order made: a copy's each row it copies.
       const created = made.edit.ops.flatMap((op) => (op.kind === 'create' ? [op.placementId] : op.kind === 'copy' ? op.made.map((m) => m.placementId) : []))
       const last = present(made.top[made.top.length - 1])
-      let landed = false
+      let landed = false as boolean
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         collapseRef.current.setManyCollapsed(created.map((key, i) => ({ key, collapsed: closed(i) })))
         // The row a paste replaces is empty in its editor, whatever its list still holds.

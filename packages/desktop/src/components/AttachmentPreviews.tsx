@@ -105,7 +105,7 @@ export function AttachmentPreviews({
 
   useEffect(() => {
     if (toPrepareKey === '') return
-    let cancelled = false
+    let cancelled = false as boolean
     for (const path of toPrepareKey.split('\n')) {
       void (async () => {
         const [width] = await Promise.all([

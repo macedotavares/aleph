@@ -318,7 +318,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     // Reset before firing so a future re-mount with the same blockId
     // doesn't mis-flag the next "0 → ?" transition as collapse-eligible.
     hadChildrenRef.current = false
-    let cancelled = false
+    let cancelled = false as boolean
     void (async () => {
       // Re-check children right before the call: a structural op (Tab indent
       // moving a child onto this row) may have re-populated it between the

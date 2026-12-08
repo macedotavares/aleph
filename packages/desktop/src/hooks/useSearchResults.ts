@@ -124,7 +124,7 @@ export function useSearchResults(
   }, [holds, holdWithin])
 
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false as boolean
     const show = (next: BlockWithPlacement[], nextHeld: Set<string>, refreshed = false) => {
       held.current = nextHeld
       // A refresh that finds the same rows leaves the list as it is; one

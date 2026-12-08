@@ -56,7 +56,7 @@ export function useDayPreload(): (days: readonly CalendarDay[], unmounted: reado
     // A row's fields, and what their table waits for: each value's block,
     // and the definitions its names come from.
     const fields: Array<Promise<void>> = []
-    let hasFields = false
+    let hasFields = false as boolean
     const readFields = (blockId: string) => {
       fields.push(preloadBlockProperties(blockId, versionOf).then((properties: BlockProperty[]) => {
         if (properties.length > 0) hasFields = true

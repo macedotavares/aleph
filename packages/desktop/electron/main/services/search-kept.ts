@@ -734,7 +734,7 @@ type ValueReads = ReadonlySet<string> | 'any' | null
 
 function valueReadsOf(node: FilterNode): ValueReads {
   const out = new Set<string>()
-  let any = false
+  let any = false as boolean
   const walk = (n: FilterNode): void => {
     if (n.kind === 'all' || n.kind === 'any') n.children.forEach(walk)
     else if (n.kind === 'not') walk(n.child)

@@ -99,7 +99,7 @@ export function useAutoRenamePills(
           const to = names[at]
           const one = at !== -1 && names.every((n, i) => i === at || n === prevNames[i])
           if (one && from !== undefined && to !== undefined) {
-            let relabelled = false
+            let relabelled = false as boolean
             pills.forEach(pill => {
               if (pill.dataset.labelTracksTarget === 'true' || pill.textContent !== from) return
               pill.textContent = to
@@ -115,7 +115,7 @@ export function useAutoRenamePills(
         // from now on (docs/plans/other-names.md). A name it had before is no
         // swap: typing a rename passes through its other names.
         const swapped = !prevNames.includes(prev) && names.includes(prev)
-        let renamedAny = false
+        let renamedAny = false as boolean
         pills.forEach(pill => {
           if (swapped && pill.dataset.labelTracksTarget === 'true' && pill.textContent === prev) {
             pill.dataset.labelTracksTarget = 'false'

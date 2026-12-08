@@ -57,7 +57,7 @@ export function usePortalTarget(linkId: string): PortalTargetState {
   )
 
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false as boolean
     // Don't flip back to `loading` on refetch. The effect re-runs whenever
     // `block:linkId` or the parent's children topic bumps — including the
     // 300ms autosave cycle that fires while the user is editing the portal's

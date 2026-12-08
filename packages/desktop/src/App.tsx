@@ -228,7 +228,7 @@ function CalendarTodayButton() {
   // Calendar first opens it, which bumps no data version, and a read made
   // before that kept the button on today's page.
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false as boolean
     void (async () => {
       const path = await localDataService.peekToday()
       if (!cancelled) setTodayDayId(path?.dayId ?? null)

@@ -404,9 +404,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
     },
@@ -1558,9 +1555,6 @@
     }
   },
   "packages/desktop/electron/main/history/workspace-history.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     },
@@ -1855,7 +1849,7 @@
   },
   "packages/desktop/electron/main/org-sync/org-writer.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
@@ -1999,7 +1993,7 @@
   },
   "packages/desktop/electron/main/org-sync/snapshot.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
+      "count": 7
     },
     "aleph/no-sql-interpolation": {
       "count": 1
@@ -2528,9 +2522,6 @@
     }
   },
   "packages/desktop/electron/main/services/list-filter.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@vitest/no-conditional-expect": {
       "count": 3
     }
@@ -2811,7 +2802,7 @@
   },
   "packages/desktop/electron/main/services/search-kept.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
+      "count": 3
     },
     "aleph/no-sql-interpolation": {
       "count": 3
@@ -3530,7 +3521,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -3571,11 +3562,6 @@
   },
   "packages/desktop/src/components/AttachmentFigure.tsx": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/components/AttachmentPreviews.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -4184,7 +4170,7 @@
   },
   "packages/desktop/src/components/outline-item/useRowEnter.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
+      "count": 5
     },
     "complexity": {
       "count": 1
@@ -4263,7 +4249,7 @@
   },
   "packages/desktop/src/components/outline-item/useRowStructure.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/unbound-method": {
       "count": 4
@@ -4608,7 +4594,7 @@
   },
   "packages/desktop/src/hooks/useAutoRenamePills.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
+      "count": 3
     },
     "max-lines-per-function": {
       "count": 2
@@ -4698,11 +4684,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/hooks/useDayPreload.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -4859,9 +4840,6 @@
     }
   },
   "packages/desktop/src/hooks/usePortalTarget.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -4882,9 +4860,6 @@
     }
   },
   "packages/desktop/src/hooks/useRowsClipboard.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -4907,7 +4882,7 @@
   },
   "packages/desktop/src/hooks/useSearchResults.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -5634,11 +5609,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/date-value.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },

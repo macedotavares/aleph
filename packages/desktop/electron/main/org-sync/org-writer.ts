@@ -527,7 +527,7 @@ export class OrgWriter {
     let records: ReturnType<typeof readOrgFileRecords> | null = null
     const sizeOf = this.steps.sizeOf ?? ((path: string) => (records ??= readOrgFileRecords(db)).get(path)?.size ?? 0)
     const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
-    let marked = false
+    let marked = false as boolean
     let holdersRendered = 0
     let charsRendered = 0
     let landing = false
