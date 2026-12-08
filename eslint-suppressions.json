@@ -1806,11 +1806,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/trash.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/typed-field-rows.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -2083,14 +2078,6 @@
   "packages/desktop/scripts/related-eval.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 5
-    }
-  },
-  "packages/desktop/scripts/trail-eval.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 5
     }
   },
   "packages/desktop/src/App.tsx": {

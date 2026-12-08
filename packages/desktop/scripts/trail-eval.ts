@@ -15,18 +15,12 @@
 // The pairs file is a JSON list of [X, Y], each a block id, an aleph://id/
 // link or a heading's text.
 
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import Database from 'better-sqlite3'
-import { APP_MODEL } from '@aleph/embeddings'
+import { readFileSync, rmSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { present, TRAIL_CONFIG, plainInline, type TrailAnswer, type TrailMeaningTunables } from '@aleph/shared'
-import type { Ctx } from '../electron/main/services/context.js'
 import { renderInlineLinks } from '../electron/main/services/graph.js'
-import type { SemanticIndex } from '../electron/main/services/semantic-search.js'
 import { getTrailAnswer } from '../electron/main/services/trail-answer.js'
-import { scorePairs } from '../electron/main/semantic/related-vector.js'
-import { VectorIndex, openVectorStore } from '../electron/main/semantic/vector-store.js'
+import { openEvalIndex } from './eval-index.js'
 import { flag } from './flags.js'
 
 const workspace = flag('workspace')
@@ -47,30 +41,7 @@ const sets: Array<{ label: string; meaning: TrailMeaningTunables | null }> = [
 ]
 
 // Copies, with their write-ahead logs, so nothing of the app's is touched.
-const dir = resolve(workspace)
-const scratch = mkdtempSync(join(tmpdir(), 'aleph-trail-eval-'))
-for (const name of ['index.db', 'vectors.db']) {
-  for (const suffix of ['', '-wal', '-shm']) {
-    if (existsSync(join(dir, name + suffix))) copyFileSync(join(dir, name + suffix), join(scratch, name + suffix))
-  }
-}
-const db = new Database(join(scratch, 'index.db'), { readonly: true })
-const store = openVectorStore(join(scratch, 'vectors.db'), APP_MODEL)
-const index = new VectorIndex(APP_MODEL.dimensions)
-store.loadInto(index)
-
-const semantic: SemanticIndex = {
-  search: async () => [],
-  pool: async () => [],
-  related: async () => [],
-  similarity: async (rows, cols, decay) => scorePairs((id) => index.get(id), rows, cols, decay),
-  status: async () => ({ model: APP_MODEL.id, indexed: index.size, total: index.size, indexing: false, error: null }),
-  changed: () => {},
-  saved: () => {},
-  reopened: () => {},
-  stop: () => {},
-}
-const ctx: Ctx = { db, requestOrgSync: () => {}, semantic }
+const { scratch, db, store, index, ctx } = openEvalIndex(workspace, 'aleph-trail-eval-', { related: false })
 
 const blocks = db
   .prepare('SELECT id, content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)')

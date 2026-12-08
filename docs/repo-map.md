@@ -123,7 +123,7 @@ Showing 7 of 7, most imported first.
 
 Showing 5 of 5, most imported first.
 
-- `APP_MODEL` (const) packages/embeddings/src/models.ts, 6 files
+- `APP_MODEL` (const) packages/embeddings/src/models.ts, 5 files
 - `Embedder` (interface) packages/embeddings/src/embedder.ts, 2 files
 - `createOnnxEmbedder` (function) packages/embeddings/src/onnx-embedder.ts, 2 files
 - `EmbedRole` (type) packages/embeddings/src/embedder.ts, 1 file
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 Showing 60 of 1436, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 119 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 102 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 46 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files

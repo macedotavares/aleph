@@ -105,3 +105,9 @@ Each commit adds its line here.
   before it is given, which a subtree that holds itself can't send round for
   ever. The cascade of a template's copies and the copies a restore brings
   back walk with it. Tested with C.
+- **I** (2026-12-08): `openEvalIndex(workspace, prefix, { related })` in
+  `scripts/eval-index.ts`: the copies of the index and its vectors, opened,
+  with the semantic index the two scripts read through. Both scripts load and
+  reach it; a run against a workspace is the Mac's. Their frozen
+  `require-await` findings went with the stubs (`pnpm lint:prune`, with
+  `trash.ts`'s from D).
