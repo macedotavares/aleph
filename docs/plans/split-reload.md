@@ -149,26 +149,34 @@ heading reader, 27 edits as an editor outside Aleph makes them, the load and
 the save, the step runner, the comparison with a fresh load) and three
 `describe` blocks that use it. A test goes beside the module it tests:
 
-| New file | Holds | Lines, about |
+| New file | Holds | Lines |
 |---|---|---|
-| `reload-harness.ts` | The corpus, the generator, the edits, `edit`, `canonical`, `graphText`, `load`, `saved`, `stepped`, `stepThrough`, `oneEditAtSixSeeds`; the two blocks use them. A helper that no test file names as its own (`test-support.ts` is the folder's other) | 500 |
-| `reload-plan.test.ts` | `compare`, `withNote`, the by-heading `describe` (lines 626–942) and the steps `describe` (1941–2018): they call `reloadByHeading`, `planReload` and `planReloadSteps` | 480 |
-| `reload-files.test.ts` | The by-file `describe` (1175–1935) and its helpers (`reads`, `compareByFiles`, `compareByFilesInSteps`, `filesCase`, the edits that case uses): they call `reloadByFiles`, `reloadByFilesLong` and `textsInPart` | 880 |
+| `test-support/reload-harness.ts` | The corpus, the generator, the edits, `edit`, `canonical`, `graphText`, `load`, `saved`, `stepped`, `stepThrough`, `oneEditAtSixSeeds`, and the by-file case (`filesCase`, `compareByFiles`, `compareByFilesInSteps`, `reads`) that two files use. Under `test-support/`, where `eslint.config.mjs` exempts the harnesses from the function-length, `catch` and duplicate-string rules a helper in `org-sync/` would answer to (measured: five more frozen findings there) | 680 |
+| `reload-plan.test.ts` | `compare`, `withNote`, the by-heading `describe` and the steps `describe`: they call `reloadByHeading`, `planReload` and `planReloadSteps` | 560 |
+| `reload-files.test.ts` | The by-file `describe` up to its reads in part, and the pieces case at its end: they call `reloadByFiles`, `reloadByFilesLong` and `planReloadSteps` | 440 |
+| `reload-parts.test.ts` | The by-file cases that read a month of 2,000 pages in part and by window, and the trash entries that ask for a page by heading: they hold `textsInPart` and `trashRead` | 515 |
 
-`reload-files.test.ts` is also where `textsInPart`, `partStands` and
-`trashRead` are held: no unit test names them today and none is added, because
-each runs in every case of the by-file walk, which compares the index it leaves
-with a fresh load of the folder, and a change to what a part reads shows there
-first (the walk with the by-window cases at 1439 to 1541, reading two headings
-of a month of 2,000 pages, counts what each read).
-`NEVER_IN_PART` is held by `session/watch`'s tests. The file stays at the old
-walk's seeds and counts; no case is reworded or dropped, and no `describe` or
-`it` title changes (`docs/test-audit.md` names them by line, and its links are
-repointed in step 8).
+The by-file `describe` was 760 lines, and with its helpers one file passed the
+1,000-line limit that a new file may not pass, so its cases from "a word
+changed in a month of 2,000 pages of 5 rows reads two headings" to "a page
+added to one month and a word changed in another read neither month whole" are
+a `describe` of the same title in `reload-parts.test.ts`, with the `describe`-level
+helpers they use (`pageDrawer`, `monthOfPages` and the rest) and `idsOf`, which
+both files use, in the harness.
 
-The harness and the two test files hold the file's 11 frozen findings
-(`no-conditional-expect` 5, `no-unnecessary-condition` 2, and one each of four
-others); they move with their lines and `max-lines` falls with the file.
+`reload-parts.test.ts` is where `textsInPart` and `trashRead` are held: no unit
+test names them today and none is added, because each runs in every case of the
+by-file walks, which compare the index they leave with a fresh load of the
+folder, and a change to what a part reads shows there first (the cases at the
+top of that file count what each read). `NEVER_IN_PART` is held by
+`session/watch`'s tests. The walk keeps its seeds and counts: 294 tests before
+and after; no case is reworded or dropped, and no `it` title changes
+(`docs/test-audit.md` names them by line, and its links are repointed in step 8).
+
+The file's 12 frozen findings (`no-conditional-expect` 5,
+`no-unnecessary-condition` 2, `max-lines` 1, and one each of four others) move
+with their lines to the harness and the three test files, and `max-lines` falls
+with the file.
 
 ## What holds each seam
 

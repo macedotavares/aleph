@@ -974,6 +974,11 @@
       "count": 7
     }
   },
+  "packages/desktop/electron/main/org-sync/reload-files.test.ts": {
+    "@vitest/no-conditional-expect": {
+      "count": 3
+    }
+  },
   "packages/desktop/electron/main/org-sync/reload-files.ts": {
     "complexity": {
       "count": 1
@@ -988,6 +993,11 @@
       "count": 2
     }
   },
+  "packages/desktop/electron/main/org-sync/reload-parts.test.ts": {
+    "@typescript-eslint/restrict-plus-operands": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/org-sync/reload-parts.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -997,6 +1007,11 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
+    }
+  },
+  "packages/desktop/electron/main/org-sync/reload-plan.test.ts": {
+    "@vitest/no-conditional-expect": {
+      "count": 2
     }
   },
   "packages/desktop/electron/main/org-sync/reload-plan.ts": {
@@ -1047,29 +1062,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/org-sync/reload.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 1
-    },
-    "@vitest/no-conditional-expect": {
-      "count": 5
-    },
-    "max-lines": {
       "count": 1
     }
   },
@@ -3807,6 +3799,20 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
+      "count": 1
+    }
+  },
+  "packages/desktop/test-support/reload-harness.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
   },

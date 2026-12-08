@@ -12,7 +12,6 @@
     "packages/desktop/electron/main/org-sync/load.ts": 1441,
     "packages/desktop/electron/main/org-sync/org-writer.test.ts": 1478,
     "packages/desktop/electron/main/org-sync/org-writer.ts": 1467,
-    "packages/desktop/electron/main/org-sync/reload.test.ts": 2018,
     "packages/desktop/electron/main/org-sync/serialize-data.ts": 1273,
     "packages/desktop/electron/main/services/graph-kept.ts": 1160,
     "packages/desktop/electron/main/services/outline-edit.test.ts": 1854,

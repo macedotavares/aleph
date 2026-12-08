@@ -235,7 +235,7 @@ nine tests on timeouts alone. So:
   and its calls to the main process time out a minute after they are sent:
   tests that each work for seconds without yielding, run one after another,
   fail the run with `Timeout calling "onTaskUpdate"`, naming no test
-  (2026-12-03: 144 s across `reload.test.ts`'s tests in the cloud).
+  (2026-12-03: 144 s across `reload.test.ts`'s tests in the cloud, before its split into `reload-plan.test.ts`, `reload-files.test.ts` and `reload-parts.test.ts`).
   `test-support/turn-between-tests.ts` turns the loop after every test, in
   both projects, so only a test alone can hold its worker: one that works
   for more than half a minute yields as the walks do.
