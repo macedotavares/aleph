@@ -100,3 +100,8 @@ Each commit adds its line here.
   one timed out, `search-kept.test.ts`'s "follow the writes: after tags…",
   which takes about 5 s in a cloud container and times out there on main as
   well.
+- **D** (2026-12-08): `subtreeOnce(root, childrenOf)`, local to
+  `services/trash.ts`: each block of a subtree once, its children asked
+  before it is given, which a subtree that holds itself can't send round for
+  ever. The cascade of a template's copies and the copies a restore brings
+  back walk with it. Tested with C.

@@ -23,6 +23,7 @@ import { settleTrashHeld } from './trash-held.js'
 import { takeAwayEmpty } from './take-away.js'
 import { bringBackEmptied } from './taken-rows.js'
 import { statement } from '../db/statements.js'
+import type { Statement } from 'better-sqlite3'
 import { fieldCount } from './node-places.js'
 import { runSteps } from './write-line.js'
 import { rebindKeysTo } from './adhoc-properties.js'
@@ -59,6 +60,27 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
 }
 
 /**
+ * Each block of the subtree under `root` once, the root first, each one's
+ * children asked of `childrenOf` (a plucked query by parent id) before it is
+ * given. A block placed inside its own subtree (a clone, or a placement line
+ * an edit outside Aleph wrote there) makes the subtree a cycle: without the
+ * set of blocks seen, the walk went round it for ever and its frontier grew
+ * until the process ran out of memory.
+ */
+function* subtreeOnce(root: string, childrenOf: Statement): Generator<string> {
+  const seen = new Set<string>()
+  const frontier = [root]
+  for (;;) {
+    const src = frontier.pop()
+    if (src === undefined) return
+    if (seen.has(src)) continue
+    seen.add(src)
+    frontier.push(...(childrenOf.all(src) as string[]))
+    yield src
+  }
+}
+
+/**
  * When a block is removed from a tag's template (the canonical source
  * under the Tags anchor), the copies that were deep-copied onto tagged
  * nodes should disappear too — *unless* the user has evolved a copy
@@ -76,12 +98,6 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   // Walk the source subtree (the deleted block plus all its descendants
   // in the template). For each source node, look up copies in the data
   // and cascade-trash the safe ones.
-  const frontier: string[] = [sourceId]
-  // A block placed inside its own subtree (a clone, or a placement line an
-  // edit outside Aleph wrote there) makes the subtree a cycle. Without this,
-  // the walk went round it for ever and its frontier grew until the process
-  // ran out of memory.
-  const seen = new Set<string>()
   // Prepared once: the walk asks them of every block in the subtree.
   const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
   const copiesOf = statement(db, 'SELECT id FROM blocks WHERE template_source_id = ? AND id NOT IN (SELECT block_id FROM trash)', { pluck: true })
@@ -96,15 +112,7 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
     { pluck: true },
   )
   const trash = statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
-  for (;;) {
-    const src = frontier.pop()
-    if (src === undefined) break
-    if (seen.has(src)) continue
-    seen.add(src)
-
-    // Collect source children so we can recurse into them next.
-    frontier.push(...(childrenOf.all(src) as string[]))
-
+  for (const src of subtreeOnce(sourceId, childrenOf)) {
     // Copies of `src` that aren't already trashed.
     for (const copy of copiesOf.all(src) as string[]) {
       // Multi-placement: the copy is referenced from another spot
@@ -195,14 +203,7 @@ function cascadedCopies(ctx: Ctx, blockId: string, trashedAt: number): string[] 
     { pluck: true },
   )
   const out: string[] = []
-  const seen = new Set<string>()
-  const frontier = [blockId]
-  for (;;) {
-    const src = frontier.pop()
-    if (src === undefined) break
-    if (seen.has(src)) continue
-    seen.add(src)
-    frontier.push(...(childrenOf.all(src) as string[]))
+  for (const src of subtreeOnce(blockId, childrenOf)) {
     for (const copy of copiesOf.all(src, trashedAt) as string[]) if (!isCopyDeclined(ctx, copy)) out.push(copy)
   }
   return out
