@@ -167,3 +167,7 @@ Each commit adds its line here.
 - **J** (2026-12-08): `listTested(call)`, local to
   `shared/src/formula/functions.ts`: a SUMIF's or COUNTIF's list and the test
   its criterion makes. The formula tests: 283 passed.
+- **11 and 36** (2026-12-08): `pushBody`, local to `org/src/serialize.ts`,
+  what goes under a heading after its drawer or with none; `joinNeighbours`,
+  local to `shared/src/org-inline.ts`. The org tests and shared's: 405 and
+  699 passed.
