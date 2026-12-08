@@ -63,7 +63,9 @@ function read(id: string): void {
       }
       notify()
     }
-    void getPlaceChains(ids).then(done, () => done(null))
+    void getPlaceChains(ids).then(done, () => {
+      done(null)
+    })
   })
 }
 
@@ -77,7 +79,10 @@ export function usePlaceLine(placeId: string | undefined): string | undefined {
   useEffect(() => {
     if (placeId === undefined) return
     const entry = entries.get(placeId)
-    if (entry === undefined || (entry.chain === null && !entry.reading)) return read(placeId)
+    if (entry === undefined || (entry.chain === null && !entry.reading)) {
+      read(placeId)
+      return
+    }
     if (entry.chain === null) return
     if (entry.seen === null) entry.seen = version
     else if (entry.seen !== version) {

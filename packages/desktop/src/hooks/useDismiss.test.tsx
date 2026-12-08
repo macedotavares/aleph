@@ -33,7 +33,7 @@ function Toggle({ onDismiss }: { onDismiss?: () => void }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   return (
     <>
-      <button type="button" ref={triggerRef} onClick={() => setOpen((o) => !o)}>
+      <button type="button" ref={triggerRef} onClick={() => { setOpen((o) => !o) }}>
         trigger
       </button>
       {open && (
@@ -79,7 +79,7 @@ describe('useDismiss', () => {
     render(
       <>
         <Popover label="a" onDismiss={onDismiss} />
-        <button type="button" onMouseDown={(e) => e.stopPropagation()}>
+        <button type="button" onMouseDown={(e) => { e.stopPropagation() }}>
           remove
         </button>
       </>,

@@ -68,11 +68,11 @@ export function useLibraryDissolve(): {
       destructive
       other={
         pending.usage.places > 0 ? (
-          <Button onClick={() => go(false)}>Keep plain copies</Button>
+          <Button onClick={() => { go(false) }}>Keep plain copies</Button>
         ) : undefined
       }
-      onCancel={() => setPending(null)}
-      onConfirm={() => go(true)}
+      onCancel={() => { setPending(null) }}
+      onConfirm={() => { go(true) }}
     />
   )
 

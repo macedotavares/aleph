@@ -168,7 +168,7 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
     commit(putTab(stateRef.current, { kind: 'tool', id: tool.kind, key: ++opens.current, tool }))
   }, [commit])
 
-  const switchTab = useCallback((id: SideTabId) => commit(showTab(stateRef.current, id)), [commit])
+  const switchTab = useCallback((id: SideTabId) => { commit(showTab(stateRef.current, id)) }, [commit])
 
   const closeTab = useCallback((id?: SideTabId) => {
     const s = stateRef.current
@@ -180,7 +180,7 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
     commit(next)
   }, [commit])
 
-  const reorderTabs = useCallback((ids: readonly SideTabId[]) => commit(orderTabs(stateRef.current, ids)), [commit])
+  const reorderTabs = useCallback((ids: readonly SideTabId[]) => { commit(orderTabs(stateRef.current, ids)) }, [commit])
 
   const register = useCallback((id: SideViewId, h: SidePaneHandle | null) => {
     if (h === null) handles.current.delete(id)

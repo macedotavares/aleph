@@ -45,7 +45,7 @@ export function readPlaceNow(maximumAge = 60_000): Promise<LocationState> {
   return new Promise((resolve) => {
     if (!('geolocation' in navigator)) {
       setState({ kind: 'unavailable' })
-      return resolve(state)
+      resolve(state); return
     }
     if (state.kind !== 'found') setState({ kind: 'reading' })
     navigator.geolocation.getCurrentPosition(
@@ -78,7 +78,7 @@ export function usePlaceReadings(): void {
     const read = () => {
       void getPlaces().then((settings) => {
         if (!live) return
-        if (settings?.on !== true) return setState({ kind: 'off' })
+        if (settings?.on !== true) { setState({ kind: 'off' }); return }
         void readPlaceNow(EVERY_MS)
       })
     }

@@ -75,11 +75,11 @@ beforeEach(() => {
 describe('useBlockReferences', () => {
   it('reads unlinked mentions again at a pause only when a block the writes named could be one (EA9)', async () => {
     const { result } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(1) })
     getUnlinked.mockClear()
     const pause = async (since: { ids: string[]; all: boolean }) => {
       named.since = since
-      act(() => result.current.bump(['graph-settled']))
+      act(() => { result.current.bump(['graph-settled']) })
       await act(async () => {})
     }
     // Nothing named.
@@ -93,11 +93,11 @@ describe('useBlockReferences', () => {
     // One that is.
     mentions.mockResolvedValue(true)
     await pause({ ids: ['mention'], all: false })
-    await waitFor(() => expect(getUnlinked).toHaveBeenCalledTimes(1))
+    await waitFor(() => { expect(getUnlinked).toHaveBeenCalledTimes(1) })
     // A reload names everything.
     mentions.mockClear()
     await pause({ ids: [], all: true })
-    await waitFor(() => expect(getUnlinked).toHaveBeenCalledTimes(2))
+    await waitFor(() => { expect(getUnlinked).toHaveBeenCalledTimes(2) })
     expect(mentions).not.toHaveBeenCalled()
   })
 
@@ -112,19 +112,19 @@ describe('useBlockReferences', () => {
     let answer: (unlinked: UnlinkedMentions) => void = () => {}
     getUnlinked.mockReturnValue(new Promise((resolve) => (answer = resolve)))
     const { result, seen } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1), { timeout: 2_000 })
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(1) }, { timeout: 2_000 })
     expect(result.current.r.loading).toBe(false)
     expect(result.current.r.unlinkedMentions).toBeNull()
-    act(() => answer({ entries: [entry] as UnlinkedMentions['entries'], total: 1 }))
-    await waitFor(() => expect(result.current.r.unlinkedMentions?.total).toBe(1))
+    act(() => { answer({ entries: [entry] as UnlinkedMentions['entries'], total: 1 }) })
+    await waitFor(() => { expect(result.current.r.unlinkedMentions?.total).toBe(1) })
     // The lists shown stay as they were while they came.
     expect(seen.filter((s) => s.hasRefs).every((s) => !s.loading)).toBe(true)
   })
 
   it('lands Unlinked mentions with the other lists when they come within the wait', async () => {
-    getUnlinked.mockReturnValue(new Promise((resolve) => setTimeout(() => resolve({ entries: [], total: 7 }), 20)))
+    getUnlinked.mockReturnValue(new Promise((resolve) => setTimeout(() => { resolve({ entries: [], total: 7 }) }, 20)))
     const { result, seen } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(1) })
     expect(result.current.r.unlinkedMentions?.total).toBe(7)
     // No frame shows the other lists without them.
     expect(seen.filter((s) => s.hasRefs).every((s) => s.hasUnlinked)).toBe(true)
@@ -132,25 +132,25 @@ describe('useBlockReferences', () => {
 
   it('keeps the panel on screen while a landing refetches it', async () => {
     const { result, seen } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(1) })
     const settled = seen.length
 
     getRefs.mockResolvedValue(refs(2))
-    act(() => result.current.bump(['references:node-1']))
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(2))
+    act(() => { result.current.bump(['references:node-1']) })
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(2) })
 
     expect(seen.slice(settled).every((s) => s.hasRefs && !s.loading)).toBe(true)
   })
 
   it('keeps the lists it shows when a refetch finds them as they were, and no row travels', async () => {
     const { result } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(1) })
     const before = result.current.r
     const travel = result.current.travel
 
     getRefs.mockClear()
-    act(() => result.current.bump(['references:node-1']))
-    await waitFor(() => expect(getRefs).toHaveBeenCalledTimes(1))
+    act(() => { result.current.bump(['references:node-1']) })
+    await waitFor(() => { expect(getRefs).toHaveBeenCalledTimes(1) })
     await act(async () => {})
 
     expect(result.current.r.references).toBe(before.references)
@@ -169,12 +169,12 @@ describe('useBlockReferences', () => {
     })
     getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
     const { result } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(2))
+    await waitFor(() => { expect(result.current.r.references?.mentionedIn).toHaveLength(2) })
     const before = present(result.current.r.references).mentionedIn
 
     getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
-    act(() => result.current.bump(['references:node-1']))
-    await waitFor(() => expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited'))
+    act(() => { result.current.bump(['references:node-1']) })
+    await waitFor(() => { expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited') })
     expect(present(result.current.r.references).mentionedIn[0]).toBe(before[0])
   })
 
@@ -188,30 +188,30 @@ describe('useBlockReferences', () => {
     })
     getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
     const { result } = renderRefs()
-    await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(2))
+    await waitFor(() => { expect(result.current.r.references?.mentionedIn).toHaveLength(2) })
     const travel = result.current.travel
 
     // b's facts or text changed where it stands: no row moves.
     getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
-    act(() => result.current.bump(['references:node-1']))
-    await waitFor(() => expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited'))
+    act(() => { result.current.bump(['references:node-1']) })
+    await waitFor(() => { expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited') })
     expect(result.current.travel).toBe(travel)
 
     // c comes: the rows travel.
     getRefs.mockResolvedValue({ ...refs(3), mentionedIn: [entry('c', 'three'), entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
-    act(() => result.current.bump(['references:node-1']))
-    await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(3))
+    act(() => { result.current.bump(['references:node-1']) })
+    await waitFor(() => { expect(result.current.r.references?.mentionedIn).toHaveLength(3) })
     expect(result.current.travel).toBeGreaterThan(travel)
   })
 
   it('refetches the pages already loaded', async () => {
     const { result } = renderRefs()
-    await waitFor(() => expect(result.current.r.references).not.toBeNull())
+    await waitFor(() => { expect(result.current.r.references).not.toBeNull() })
     await act(() => result.current.r.loadMoreMentions())
 
     getRefs.mockClear()
-    act(() => result.current.bump(['references:node-1']))
-    await waitFor(() => expect(getRefs).toHaveBeenCalledTimes(1))
+    act(() => { result.current.bump(['references:node-1']) })
+    await waitFor(() => { expect(getRefs).toHaveBeenCalledTimes(1) })
     // (blockId, mentionsLimit, mentionsOffset, …)
     expect(getRefs.mock.calls[0]?.[1]).toBe(40)
     expect(getRefs.mock.calls[0]?.[2]).toBe(0)
@@ -219,13 +219,13 @@ describe('useBlockReferences', () => {
 
   it('starts over for another block', async () => {
     const { result, rerender } = renderRefs()
-    await waitFor(() => expect(result.current.r.references).not.toBeNull())
+    await waitFor(() => { expect(result.current.r.references).not.toBeNull() })
     await act(() => result.current.r.loadMoreMentions())
 
     getRefs.mockClear()
     rerender({ blockId: 'node-2' })
     expect(result.current.r.references).toBeNull()
-    await waitFor(() => expect(result.current.r.references).not.toBeNull())
+    await waitFor(() => { expect(result.current.r.references).not.toBeNull() })
     expect(getRefs.mock.calls[0]?.[0]).toBe('node-2')
     expect(getRefs.mock.calls[0]?.[1]).toBe(20)
   })
@@ -237,9 +237,9 @@ describe('useBlockReferences', () => {
 
     getRefs.mockResolvedValue(refs(7))
     rerender({ blockId: 'node-2' })
-    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(7))
+    await waitFor(() => { expect(result.current.r.references?.mentionedInTotal).toBe(7) })
 
-    await act(async () => resolveFirst(refs(1)))
+    await act(async () => { resolveFirst(refs(1)) })
     expect(result.current.r.references?.mentionedInTotal).toBe(7)
   })
 })

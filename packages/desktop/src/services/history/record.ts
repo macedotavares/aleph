@@ -65,7 +65,7 @@ export async function recordSetTaskState(
   historyStore.run({ kind: 'setTaskState', blockId, before, after, fields, repeat }, blockId)
   // A repeating task stays to do, its dates moved on (DT3): the row takes
   // the mark an undo leaves (D44), so the tick reads as done.
-  if (repeat !== null) requestAnimationFrame(() => markTouched({ blocks: [blockId], placements: [] }))
+  if (repeat !== null) requestAnimationFrame(() => { markTouched({ blocks: [blockId], placements: [] }) })
 }
 
 /**
@@ -168,7 +168,7 @@ export async function recordDissolveLibraryNode(blockId: string, everywhere: boo
   // leaving there writes no link back.
   mirrorBlockTexts(
     [...receipt.standIns, ...receipt.mentions].map((r) => ({ id: r.blockId, content: r.after })),
-    (id, content) => historyStore.rebaseText(id, content),
+    (id, content) => { historyStore.rebaseText(id, content) },
   )
   historyStore.run({ kind: 'dissolveLibraryNode', receipt }, blockId)
   // Copies, mentions and values anywhere in the workspace changed.
@@ -236,7 +236,7 @@ export async function recordReplaceTag(old: string, next: string): Promise<Repla
   // tag), so typing or leaving there writes no stale link back.
   mirrorBlockTexts(
     r.links.map((l) => ({ id: l.blockId, content: l.after })),
-    (id, content) => historyStore.rebaseText(id, content),
+    (id, content) => { historyStore.rebaseText(id, content) },
   )
   await historyStore.batch(`replace-tag-${old}`, async () => {
     for (const { blockId, receipt } of r.added) historyStore.run({ kind: 'addTag', blockId, tag: next, receipt })

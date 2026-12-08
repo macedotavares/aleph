@@ -43,7 +43,7 @@ export function useBlocksByTag(tag: string) {
   const blocks = read?.blocks ?? NONE
   useShowBlocks(topic, blocks.map((e) => e.block.id), [], linkTargetsOf(blocks))
   useShownCheck(read?.tag === tag ? `the page of #${tag}` : null, readPage, read === null ? null : { blocks: read.blocks, total: read.total })
-  const loadMore = useCallback(() => setShown({ tag, count: count + TAGGED_PAGE }), [tag, count])
+  const loadMore = useCallback(() => { setShown({ tag, count: count + TAGGED_PAGE }) }, [tag, count])
   return { blocks, total: read?.tag === tag ? read.total : blocks.length, loadMore }
 }
 

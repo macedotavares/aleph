@@ -54,7 +54,12 @@ export function useRowList(
   useLayoutEffect(() => {
     rows.setList(id, parent, index === undefined ? [section] : [section, index], joined === '' ? [] : joined.split('\n'), facts, fill)
   }, [rows, id, parent, section, index, joined, facts, fill])
-  useLayoutEffect(() => () => rows.removeList(id), [rows, id])
+  useLayoutEffect(
+    () => () => {
+      rows.removeList(id)
+    },
+    [rows, id],
+  )
 }
 
 /** `useRowList` as an element, for a site that renders its list inside a row's body. */
@@ -86,6 +91,8 @@ export function useRowStop(key: string | undefined, ref: RefObject<HTMLElement |
   useLayoutEffect(() => {
     if (key === undefined) return
     rows.setEntry(id, parent, key, ref.current, null)
-    return () => rows.removeEntry(id)
+    return () => {
+      rows.removeEntry(id)
+    }
   }, [rows, id, parent, key, ref])
 }

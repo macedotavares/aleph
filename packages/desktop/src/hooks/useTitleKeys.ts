@@ -85,8 +85,12 @@ function enterKey(e: TitleKey, { ref, taskCmdEnterRef, openNote, addFirstChild, 
       // typed meanwhile waits and goes there, as a row's Enter does (U3a).
       const hold = holdEnterTyping(el)
       addFirstChild().then(
-        (id) => hold.landIn(id),
-        () => hold.release(),
+        (id) => {
+          hold.landIn(id)
+        },
+        () => {
+          hold.release()
+        },
       )
     } else if (el !== null && atEnd && tagTitle) {
       // A tag holds its configuration alone: a row goes into Fields or

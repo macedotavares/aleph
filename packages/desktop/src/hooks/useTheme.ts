@@ -166,9 +166,9 @@ export function useEffectiveTheme(preference: ThemePreference): 'light' | 'dark'
   )
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => setSystemDark(media.matches)
+    const onChange = () => { setSystemDark(media.matches) }
     media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
+    return () => { media.removeEventListener('change', onChange) }
   }, [])
   return preference === 'system' ? (systemDark ? 'dark' : 'light') : preference
 }

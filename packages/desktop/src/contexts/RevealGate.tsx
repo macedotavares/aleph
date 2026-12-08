@@ -77,7 +77,9 @@ export function useRevealGate(opening: boolean): { ready: boolean; gate: Gate | 
       return
     }
     const timer = window.setTimeout(gate.open, REVEAL_WAIT_MS)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+    }
   }, [gate])
 
   return { ready, gate: gate ?? parent }

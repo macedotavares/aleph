@@ -122,7 +122,9 @@ export function useHeldWindow({ items, hoistedBlockId, hoistStack, hoistedBlock,
       ask()
     }
     container.addEventListener(ROW_WANTED_EVENT, onWanted)
-    return () => container.removeEventListener(ROW_WANTED_EVENT, onWanted)
+    return () => {
+      container.removeEventListener(ROW_WANTED_EVENT, onWanted)
+    }
   }, [ctx.containerRef, partial, readAround])
 
   return { entries, windowed, addStopKey, windowKeys, windowBlockIds, lookups, onShown }

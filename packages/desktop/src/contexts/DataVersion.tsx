@@ -625,7 +625,7 @@ export function DataVersionProvider({
     for (const topic of topics) {
       versions.current.set(topic, (versions.current.get(topic) ?? 0) + 1)
       auditNotify(topic, listeners.current.get(topic)?.size ?? 0)
-      listeners.current.get(topic)?.forEach(cb => cb())
+      listeners.current.get(topic)?.forEach(cb => { cb() })
     }
   }, [])
 
@@ -940,7 +940,7 @@ export function DataVersionProvider({
     queue.current = []
     clearPauses()
     if (caller.others.length > 0) notify(caller.others)
-    const afterNotify = caller.after.length === 0 ? undefined : () => caller.after.forEach((fn) => fn())
+    const afterNotify = caller.after.length === 0 ? undefined : () => { caller.after.forEach((fn) => { fn() }) }
     const changes = mergeChanges(sets)
     // What a row made under a block takes goes with a tag's change, or one
     // to a block its read read (P4).
@@ -1009,7 +1009,7 @@ export function DataVersionProvider({
   const landHeard = useCallback((caller: Caller) => {
     const upTo = answeredRef.current()
     if (heardSeq() >= upTo) land(caller)
-    else void whenHeard(upTo).then(() => land(caller))
+    else void whenHeard(upTo).then(() => { land(caller) })
   }, [land])
 
   const bump: BumpFn = useCallback((topics?: string[], afterNotify?: () => void, options?: BumpOptions) => {
@@ -1598,7 +1598,7 @@ export function DataVersionProvider({
         }
       }
     }
-    const done = run().catch((err: unknown) => console.error('a long list’s window failed', err)).finally(() => {
+    const done = run().catch((err: unknown) => { console.error('a long list’s window failed', err) }).finally(() => {
       pending.delete(parentKey)
       extended.current.delete(parentKey)
     })
@@ -1674,7 +1674,7 @@ export function useTopicVersions(topics: readonly string[]): number {
     (cb: () => void) => {
       if (key === '') return () => {}
       const offs = key.split('\u0000').map((t) => subscribe(t, cb))
-      return () => offs.forEach((off) => off())
+      return () => { offs.forEach((off) => { off() }) }
     },
     [key, subscribe],
   )

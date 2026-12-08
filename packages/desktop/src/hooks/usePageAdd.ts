@@ -80,7 +80,9 @@ export function usePageAdd({ hoistedBlockId, partial, pageItems, heldRef, showAd
       if (detail.start === undefined) detail.start = handleAppendChild
     }
     container.addEventListener('aleph:start-row', offer)
-    return () => container.removeEventListener('aleph:start-row', offer)
+    return () => {
+      container.removeEventListener('aleph:start-row', offer)
+    }
   }, [ctx.containerRef, offersStart, handleAppendChild])
 
   return { handleAppendChild, handleAttachFiles, typeFirstChild }

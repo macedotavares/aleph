@@ -39,7 +39,7 @@ export function useOtherNames(blockId: string) {
         .querySelectorAll<HTMLElement>(
           `.hoist-title[data-block-id="${CSS.escape(blockId)}"], .block-editor-input[data-block-id="${CSS.escape(blockId)}"]`,
         )
-        .forEach((el) => setEditorContent(el, after.content))
+        .forEach((el) => { setEditorContent(el, after.content) })
       bump()
     },
     [blockId, bump],

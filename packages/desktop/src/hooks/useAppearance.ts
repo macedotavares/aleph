@@ -92,7 +92,7 @@ export function useAppearance(): {
     keep()
   }, [show, keep])
 
-  const revert = useCallback(() => set(opened.current), [set])
+  const revert = useCallback(() => { set(opened.current) }, [set])
 
   // The pane closing mid-drag keeps what the drag reached.
   useEffect(() => keep, [keep])

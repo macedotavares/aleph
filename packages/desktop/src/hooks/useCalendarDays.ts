@@ -38,7 +38,7 @@ export function useCalendarDays(): { days: readonly CalendarDay[] | null; refres
       return
     }
     const timer = setTimeout(() => { void refresh() }, REFRESH_MS)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer) }
   }, [graphVersion, refresh])
   useShownCheck(days === null ? null : 'the calendar days', () => localDataService.listCalendarDays(), days)
   return { days, refresh }

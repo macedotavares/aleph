@@ -85,7 +85,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
       setShown({ view: s.fitted ? fitView(img, next) : holdView(s.view, img, next), animating: false, fitted: s.fitted })
     }
     window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    return () => { window.removeEventListener('resize', onResize) }
   }, [setFrame, setShown])
 
   const show = useCallback((make: (view: View, img: Size, size: Size) => View, animating: boolean) => {
@@ -97,8 +97,8 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
   }, [setShown])
 
   const centre = (): Point => ({ x: live.current.frame.width / 2, y: live.current.frame.height / 2 })
-  const zoomIn = useCallback(() => show((v, img, size) => zoomTo(v, v.scale * ZOOM_STEP, centre(), img, size), true), [show])
-  const zoomOut = useCallback(() => show((v, img, size) => zoomTo(v, v.scale / ZOOM_STEP, centre(), img, size), true), [show])
+  const zoomIn = useCallback(() => { show((v, img, size) => zoomTo(v, v.scale * ZOOM_STEP, centre(), img, size), true) }, [show])
+  const zoomOut = useCallback(() => { show((v, img, size) => zoomTo(v, v.scale / ZOOM_STEP, centre(), img, size), true) }, [show])
   const fit = useCallback(() => {
     const { image: img, frame: size } = live.current
     if (img !== null) setShown({ view: fitView(img, size), animating: true, fitted: true })
@@ -128,7 +128,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
       }
     }
     el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
+    return () => { el.removeEventListener('wheel', onWheel) }
   }, [surface, show])
 
   // Cmd+= and Cmd+- step, Cmd+0 fits, captured at the window as Escape is.
@@ -142,7 +142,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
       run()
     }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    return () => { window.removeEventListener('keydown', onKey, true) }
   }, [zoomIn, zoomOut, fit])
 
   // A drag pans from where it started; a press that never moves past the

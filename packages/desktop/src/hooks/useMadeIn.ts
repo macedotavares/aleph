@@ -12,8 +12,12 @@ export function useMadeIn(blockId: string): Array<{ id: string; name: string }> 
   useEffect(() => {
     let live = true
     void getMadeIn(blockId).then(
-      (p) => live && setPlaces(p),
-      () => live && setPlaces([]),
+      (p) => {
+        if (live) setPlaces(p)
+      },
+      () => {
+        if (live) setPlaces([])
+      },
     )
     return () => {
       live = false

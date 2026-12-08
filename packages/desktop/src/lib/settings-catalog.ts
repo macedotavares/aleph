@@ -104,18 +104,18 @@ const GROUP = 'Settings'
 export function choiceActions<T extends string>(setting: ChoiceSetting<T>, held: T, set: (step: T) => void): PaletteAction[] {
   return setting.steps
     .filter((step) => step.id !== held)
-    .map((step) => ({ id: `settings.${setting.id}.${step.id}`, name: `${setting.label}: ${step.label}`, group: GROUP, run: () => set(step.id) }))
+    .map((step) => ({ id: `settings.${setting.id}.${step.id}`, name: `${setting.label}: ${step.label}`, group: GROUP, run: () => { set(step.id) } }))
 }
 
 /** A switch's action: the state it doesn't hold; both while it isn't known. */
 export function switchActions(setting: SwitchSetting, held: boolean | null, set: (on: boolean) => void): PaletteAction[] {
-  const on = { id: `settings.${setting.id}.on`, name: setting.on, group: GROUP, run: () => set(true) } as const
-  const off = { id: `settings.${setting.id}.off`, name: setting.off, group: GROUP, run: () => set(false) } as const
+  const on = { id: `settings.${setting.id}.on`, name: setting.on, group: GROUP, run: () => { set(true) } } as const
+  const off = { id: `settings.${setting.id}.off`, name: setting.off, group: GROUP, run: () => { set(false) } } as const
   if (held === null) return [on, off]
   return [held ? off : on]
 }
 
 /** A value's action: Settings, open at its row. */
 export function valueAction(setting: ValueSetting, open: (section: SettingsSectionId, row: string) => void): PaletteAction {
-  return { id: `settings.${setting.id}`, name: `${setting.palette}…`, group: GROUP, run: () => open(setting.section, setting.id) }
+  return { id: `settings.${setting.id}`, name: `${setting.palette}…`, group: GROUP, run: () => { open(setting.section, setting.id) } }
 }

@@ -150,7 +150,7 @@ export function arriveAsSpace(el: HTMLElement): () => void {
     easing: token('--ease-out') || 'ease-out',
   })
   const travel = tokenMs('--motion-travel')
-  if (travel <= 0) return () => fading.cancel()
+  if (travel <= 0) return () => { fading.cancel() }
   // `CollapsibleBody`'s clip: `clip`, never `hidden`, which would make it a
   // scroll container that a row focused inside scrolls; and `flow-root`, so
   // the last row's bottom margin, which collapses through the list at rest,

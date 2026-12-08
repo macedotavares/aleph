@@ -237,7 +237,7 @@ function flush(): void {
         else c.reject(new Error(`Error invoking remote method 'aleph:invoke': Error: ${a?.error ?? 'no answer'}`))
       })
     },
-    (err: unknown) => calls.forEach((c) => c.reject(err)),
+    (err: unknown) => { calls.forEach((c) => { c.reject(err) }) },
   )
 }
 

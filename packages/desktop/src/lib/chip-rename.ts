@@ -78,9 +78,9 @@ export function beginChipRename(
       restore()
     }
   }
-  const onBlur = () => commit()
+  const onBlur = () => { commit() }
   // The name being typed is no edit of the row: the rename is the step.
-  const keepInput = (e: Event) => e.stopPropagation()
+  const keepInput = (e: Event) => { e.stopPropagation() }
 
   label.addEventListener('keydown', onKeyDown)
   label.addEventListener('blur', onBlur)

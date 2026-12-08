@@ -120,7 +120,9 @@ function CaptureBox() {
               aria-label="Add to today"
               title="Add to today (Enter)"
               // The row keeps the caret until the capture ends, which saves it.
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => {
+                e.preventDefault()
+              }}
               onClick={() => void land()}
             >
               <Icon name="arrow_enter_left" size={20} />

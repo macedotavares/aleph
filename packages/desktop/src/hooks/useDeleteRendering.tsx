@@ -127,7 +127,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
             <Button
               ref={replaceRef}
               aria-haspopup="listbox"
-              onClick={() => setPicking((p) => !p)}
+              onClick={() => { setPicking((p) => !p) }}
             >
               {replaceWith === null ? 'Replace with…' : 'Another tag…'}
             </Button>
@@ -141,7 +141,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
                   setPicking(false)
                   setReplaceWith(item.id.slice(item.id.indexOf(':') + 1))
                 }}
-                onClose={() => setPicking(false)}
+                onClose={() => { setPicking(false) }}
                 placeholder="Search or create a tag…"
                 emptyText="No other tags. Type a name to create one."
               />

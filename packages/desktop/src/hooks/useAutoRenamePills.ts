@@ -43,7 +43,7 @@ export function useAutoRenamePills(
     const persistContainingContent = () => {
       if (!containingBlockId) return
       const canonical = serializeEditorDOM(el)
-      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => bump()).catch((e: unknown) => { console.error('[pills] saving a renamed pill failed', e) })
+      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => { bump() }).catch((e: unknown) => { console.error('[pills] saving a renamed pill failed', e) })
     }
 
     const refreshPillsFor = (id: string) => {
@@ -140,7 +140,7 @@ export function useAutoRenamePills(
       }
       for (const id of currentIds) {
         if (!unsubs.has(id)) {
-          unsubs.set(id, subscribe(`block:${id}`, () => refreshPillsFor(id)))
+          unsubs.set(id, subscribe(`block:${id}`, () => { refreshPillsFor(id) }))
         }
         // Always re-run for the id so freshly-added pills pick up trash
         // status and label classification immediately.

@@ -22,9 +22,13 @@ describe('the theme in one window', () => {
   it('reaches every holder when one of them sets it', () => {
     const settings = renderHook(() => useTheme())
     const palette = renderHook(() => useTheme())
-    act(() => settings.result.current.setPreference('dark'))
+    act(() => {
+      settings.result.current.setPreference('dark')
+    })
     expect(palette.result.current.preference).toBe('dark')
-    act(() => palette.result.current.setPreference('light'))
+    act(() => {
+      palette.result.current.setPreference('light')
+    })
     expect(settings.result.current.preference).toBe('light')
   })
 })

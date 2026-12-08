@@ -185,7 +185,7 @@ export function useBlockMenuActions(
       if (protectedBlock) return undefined
       const node = graphNodeOf(blockId)
       if (node === null) return undefined
-      return () => navigateToGraphFocused(node ?? blockId)
+      return () => { navigateToGraphFocused(node ?? blockId) }
     },
     // Every block, a section's anchor included: its link opens its page.
     onCopyLink: () => void navigator.clipboard.writeText(blockUrl(blockId)),

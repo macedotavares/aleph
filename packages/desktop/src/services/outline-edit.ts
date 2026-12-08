@@ -115,7 +115,7 @@ function send(edit: OutlineEdit, seq: number, primaryBlockId: string | null, ans
       // Heard, and refused: the bell on the row, wherever it stands now. A
       // large write you cancelled rings none (EA15d part 4): you asked for it.
       if (primaryBlockId !== null && !isLongWriteCancelled(err)) {
-        requestAnimationFrame(() => ringRowBell(document.querySelector(`[data-block-id="${CSS.escape(primaryBlockId)}"]`)))
+        requestAnimationFrame(() => { ringRowBell(document.querySelector(`[data-block-id="${CSS.escape(primaryBlockId)}"]`)) })
       }
     },
   )

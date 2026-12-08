@@ -29,14 +29,14 @@ describe('the collapse store', () => {
     )
     const first = commands
     expect(renders).toEqual({ a: 1, b: 1 })
-    act(() => present(commands).toggleCollapsed('a'))
+    act(() => { present(commands).toggleCollapsed('a') })
     expect(present(view.container.querySelector('[data-id="a"]')).textContent).toBe('open')
     expect(renders).toEqual({ a: 2, b: 1 })
     // Many at once, one render each of the rows they changed.
-    act(() => present(commands).setManyCollapsed([{ key: 'a', collapsed: true }, { key: 'b', collapsed: false }]))
+    act(() => { present(commands).setManyCollapsed([{ key: 'a', collapsed: true }, { key: 'b', collapsed: false }]) })
     expect(renders).toEqual({ a: 3, b: 2 })
     // Nothing changed, nothing renders; and the commands keep one identity.
-    act(() => present(commands).ensureExpanded('b'))
+    act(() => { present(commands).ensureExpanded('b') })
     expect(renders).toEqual({ a: 3, b: 2 })
     expect(commands).toBe(first)
   })
@@ -75,9 +75,9 @@ describe('the collapse store', () => {
       </CollapseProvider>,
     )
     expect(renders).toBe(1)
-    act(() => toggle('figure:p:b.pdf'))
+    act(() => { toggle('figure:p:b.pdf') })
     expect(renders).toBe(2)
-    act(() => toggle('another'))
+    act(() => { toggle('another') })
     expect(renders).toBe(2)
   })
 })

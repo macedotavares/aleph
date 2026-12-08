@@ -106,7 +106,7 @@ describe('what the system draws', () => {
 })
 
 describe('this Mac’s picks and tone', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => { localStorage.clear() })
 
   it('keeps the picks newest first, once each, untoned, as many as Recent shows', () => {
     rememberEmoji('🦊')

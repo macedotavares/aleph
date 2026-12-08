@@ -52,13 +52,13 @@ describe('useChildren and the one-commit bump', () => {
       return null
     }
     render(<DataVersionProvider fetchLists={fetchLists}><Probe /></DataVersionProvider>)
-    await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
+    await waitFor(() => { expect(seen.at(-1)).toBe('x,y|') })
 
     // y moves from a to b.
     store = { a: ['x'], b: ['y'] }
     seen.length = 0
     await act(async () => { bump(['children:a', 'children:b']) })
-    await waitFor(() => expect(seen.at(-1)).toBe('x|y'))
+    await waitFor(() => { expect(seen.at(-1)).toBe('x|y') })
 
     // Both lists in one call, then the lists of the rows new to the screen,
     // which mount in the same commit.
@@ -73,12 +73,12 @@ describe('useChildren and the one-commit bump', () => {
       () => ({ a: useChildren('a'), b: useChildren('b'), bump: useDataVersion().refreshEverything }),
       { wrapper: ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider> },
     )
-    await waitFor(() => expect(ids(result.current.a.items)).toBe('x,y'))
+    await waitFor(() => { expect(ids(result.current.a.items)).toBe('x,y') })
     getChildren.mockClear()
 
     store = { a: ['y'], b: ['x'] }
     await act(async () => { result.current.bump() })
-    await waitFor(() => expect(ids(result.current.b.items)).toBe('x'))
+    await waitFor(() => { expect(ids(result.current.b.items)).toBe('x') })
 
     expect([...present(fetchLists.mock.calls[0])[0]].sort()).toEqual(['a', 'b'])
     expect(fetchLists).toHaveBeenCalledTimes(2)
@@ -96,13 +96,13 @@ describe('useChildren and the one-commit bump', () => {
       () => ({ a: useChildren('a'), bump: useDataVersion().bump }),
       { wrapper },
     )
-    await waitFor(() => expect(ids(result.current.a.items)).toBe('x,y'))
+    await waitFor(() => { expect(ids(result.current.a.items)).toBe('x,y') })
     getChildren.mockClear()
 
     store = { a: ['y'], b: ['x'], lib: ['l1', 'l2'] }
-    act(() => bridgeHear({ seq: 1, from: [], blocks: [], lists: ['a', 'lib'], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] }, true))
+    act(() => { bridgeHear({ seq: 1, from: [], blocks: [], lists: ['a', 'lib'], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [] }, true) })
     await act(async () => { result.current.bump() })
-    await waitFor(() => expect(ids(result.current.a.items)).toBe('y'))
+    await waitFor(() => { expect(ids(result.current.a.items)).toBe('y') })
     // Only the list on screen was fetched (and its new rows followed, as ever).
     expect(present(fetchLists.mock.calls[0])[0]).toEqual(['a'])
     expect(fetchLists.mock.calls.flatMap((c) => c[0])).not.toContain('lib')
@@ -110,12 +110,12 @@ describe('useChildren and the one-commit bump', () => {
 
     // The Library mounts later and reads for itself.
     const lib = renderHook(() => useChildren('lib'), { wrapper })
-    await waitFor(() => expect(ids(lib.result.current.items)).toBe('l1,l2'))
+    await waitFor(() => { expect(ids(lib.result.current.items)).toBe('l1,l2') })
     expect(getChildren).toHaveBeenCalledWith('lib')
 
     // A list an edit names, it opens: read on screen or not.
     await act(async () => { result.current.bump(['children:b']) })
-    await waitFor(() => expect(fetchLists.mock.calls.some((c) => c[0].includes('b'))).toBe(true))
+    await waitFor(() => { expect(fetchLists.mock.calls.some((c) => c[0].includes('b'))).toBe(true) })
   })
 
   it('shows a row that appears with its children in the same render', async () => {
@@ -139,7 +139,7 @@ describe('useChildren and the one-commit bump', () => {
     // An undo brings back y, with its child z.
     store = { a: ['x'], b: ['y'], y: ['z'] }
     await act(async () => { bump(['children:b']) })
-    await waitFor(() => expect(view.container.textContent).toBe('y(z)'))
+    await waitFor(() => { expect(view.container.textContent).toBe('y(z)') })
     observer.disconnect()
     expect(seen).not.toContain('y()')
   })
@@ -170,7 +170,7 @@ describe('useChildren and the one-commit bump', () => {
     expect(getChildren).not.toHaveBeenCalledWith('b')
 
     await act(async () => { pending.resolve([listOf('a'), listOf('b')]) })
-    await waitFor(() => expect(seen.at(-1)).toBe('y'))
+    await waitFor(() => { expect(seen.at(-1)).toBe('y') })
     expect(getChildren).not.toHaveBeenCalledWith('b')
   })
 
@@ -188,7 +188,7 @@ describe('useChildren and the one-commit bump', () => {
       return open ? <List /> : null
     }
     const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
-    await waitFor(() => expect(seen).toBe('x,y'))
+    await waitFor(() => { expect(seen).toBe('x,y') })
 
     act(() => { bump(['children:a']) })
     // The list goes before its rows arrive, and the bump's list is left unread.
@@ -199,7 +199,7 @@ describe('useChildren and the one-commit bump', () => {
     // Changed since without a bump of the list (typing into a row does that).
     store = { a: ['fresh'] }
     view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
-    await waitFor(() => expect(seen).toBe('fresh'))
+    await waitFor(() => { expect(seen).toBe('fresh') })
   })
 
   it('drops a fetch that a bump overtook', async () => {
@@ -211,7 +211,7 @@ describe('useChildren and the one-commit bump', () => {
       { wrapper: ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider> },
     )
     await act(async () => { result.current.bump(['children:a']) })
-    await waitFor(() => expect(ids(result.current.a.items)).toBe('after'))
+    await waitFor(() => { expect(ids(result.current.a.items)).toBe('after') })
 
     // The mount's fetch, read before the write, answers last.
     await act(async () => { first.resolve([row('before')]) })
@@ -234,7 +234,7 @@ describe('useChildren and the one-commit bump', () => {
     const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe open={false} /></DataVersionProvider>)
     prime('a', [row('primed')])
     view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
-    await waitFor(() => expect(seen.length).toBeGreaterThan(0))
+    await waitFor(() => { expect(seen.length).toBeGreaterThan(0) })
     await new Promise((r) => setTimeout(r, 10))
     // Full from its first render, and never empty or fetched after.
     expect(new Set(seen)).toEqual(new Set(['primed']))
@@ -293,7 +293,7 @@ describe('useChildren and the one-commit bump', () => {
     await act(async () => { bump(['children:a']) })
     prime('a', [row('before the edit')], { shared: true, readAt })
     view.rerender(wrap(true))
-    await waitFor(() => expect(seen.at(-1)).toBe('x,y'))
+    await waitFor(() => { expect(seen.at(-1)).toBe('x,y') })
     expect(seen).not.toContain('before the edit')
   })
 })

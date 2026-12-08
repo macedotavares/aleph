@@ -29,7 +29,7 @@ export function useTaskActions(
       if (atKey?.(next) === true) return
       // The box, the fields a tag maps it onto and the parents counting
       // finished tasks land with its change set.
-      recordSetTaskState(blockId, state, next).then(() => bump(), (err: unknown) => {
+      recordSetTaskState(blockId, state, next).then(() => { bump() }, (err: unknown) => {
         console.error('task state refused', err)
       })
     },

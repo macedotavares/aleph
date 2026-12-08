@@ -11,8 +11,12 @@ export function useMapSettings(): [MapSettings | null, (patch: Partial<MapSettin
   const [settings, setSettings] = useState<MapSettings | null>(null)
   useEffect(() => {
     let live = true
-    void getMapSettings().then((s) => live && setSettings(s))
-    const off = onMapSettingsChanged((s) => setSettings(s))
+    void getMapSettings().then((s) => {
+      if (live) setSettings(s)
+    })
+    const off = onMapSettingsChanged((s) => {
+      setSettings(s)
+    })
     return () => {
       live = false
       off()

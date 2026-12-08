@@ -33,7 +33,10 @@ function press(key: string, mods: Partial<KeyboardEventInit> = {}): boolean {
   return e.defaultPrevented
 }
 
-const tick = () => new Promise<void>((r) => queueMicrotask(r))
+const tick = () =>
+  new Promise<void>((r) => {
+    queueMicrotask(r)
+  })
 
 /** A focused row being left, its Enter held, and the stand-in for the insertion jsdom's `execCommand` lacks. */
 function begin() {
