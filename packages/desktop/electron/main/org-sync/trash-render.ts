@@ -28,6 +28,7 @@ import {
 import { SerializeModel } from './serialize-data.js'
 import { CANONICAL_ORDER } from '../services/node-places.js'
 import { readIndexZone } from '../org-file-state.js'
+import { statement } from '../db/statements.js'
 
 /** A trashed block the Trash shows, and when it went. */
 export interface ShownTrash {
@@ -86,8 +87,7 @@ export function trashEntries(db: Database, shown: readonly ShownTrash[], live: (
     .pluck()
     .all(JSON.stringify(ids)) as string[]
   const parents = new Map<string, string[]>()
-  for (const r of db
-    .prepare('SELECT block_id, parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL')
+  for (const r of statement(db, 'SELECT block_id, parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL')
     .all(JSON.stringify(above)) as Array<{ block_id: string; parent_id: string }>) {
     parents.set(r.block_id, [...(parents.get(r.block_id) ?? []), r.parent_id])
   }

@@ -49,6 +49,7 @@ import { renderFolder } from './sync.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { clearBehind, recordWrittenNames, writtenName } from '../services/labels-behind.js'
 import { statement } from '../db/statements.js'
+import { quoteIdent } from '../db/sql.js'
 
 export { STEP_COSTS, type StepCosts }
 
@@ -125,7 +126,7 @@ const MONTH_FILE = /^calendar\/(\d{4})-\d{2}\.org$/u
  */
 function whenChanged(db: Database, table: string): string {
   const columns = db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table) as string[]
-  const moved = (names: readonly string[]) => names.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')
+  const moved = (names: readonly string[]) => names.map(c => `old."${quoteIdent(c)}" IS NOT new."${quoteIdent(c)}"`).join(' OR ')
   if (table !== 'block_properties') return `WHEN ${moved(columns)}`
   return (
     `WHEN ${moved(columns.filter(c => c !== 'key' && c !== 'updated_at'))} OR (old."key" IS NOT new."key" AND (new.property_id IS NULL ` +
@@ -400,13 +401,13 @@ export class OrgWriter {
   /** Start recording what each write touches. Call once the open is done. */
   install(): void {
     const db = this.db
-    for (const table of [CHANGES, PARENTS, MOVED, TRASHED, LINKED]) db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
+    for (const table of [CHANGES, PARENTS, MOVED, TRASHED, LINKED] as const) db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
     db.exec(`CREATE TABLE IF NOT EXISTS ${GLOBALS} (name TEXT PRIMARY KEY)`)
     db.exec(`CREATE TABLE IF NOT EXISTS ${REDATED} (id TEXT PRIMARY KEY, was INTEGER NOT NULL)`)
     const trigger = (table: string, event: (typeof EVENTS)[number], body: string) =>
       db.exec(
-        `CREATE TEMP TRIGGER IF NOT EXISTS org_changes_${table}_${event} ` +
-          `AFTER ${event.toUpperCase()} ON main.${table} ${event === 'update' ? whenChanged(db, table) : ''} BEGIN ${body} END`,
+        `CREATE TEMP TRIGGER IF NOT EXISTS org_changes_${quoteIdent(table)}_${event} ` +
+          `AFTER ${event.toUpperCase()} ON main.${quoteIdent(table)} ${event === 'update' ? whenChanged(db, table) : ''} BEGIN ${body} END`,
       )
     for (const [table, ids] of WATCHED) {
       for (const [event, rows] of [
@@ -455,13 +456,13 @@ export class OrgWriter {
   uninstall(): void {
     for (const table of [...WATCHED.map(([t]) => t), ...READ_WHOLE]) {
       for (const event of EVENTS) {
-        this.db.exec(`DROP TRIGGER IF EXISTS temp.org_changes_${table}_${event}`)
+        this.db.exec(`DROP TRIGGER IF EXISTS temp.org_changes_${quoteIdent(table)}_${event}`)
       }
     }
     this.db.exec('DROP TRIGGER IF EXISTS temp.org_redated')
     this.db.exec('DROP TRIGGER IF EXISTS temp.org_unfiled')
     this.anyChange = null
-    for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) this.db.exec(`DROP TABLE IF EXISTS ${table}`)
+    for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED] as const) this.db.exec(`DROP TABLE IF EXISTS ${table}`)
     this.reset('the writer stopped')
   }
 
@@ -1116,7 +1117,7 @@ export class OrgWriter {
     const db = this.db
     const { recorded } = asked
     const back = (table: string, ids: readonly string[]) => {
-      const insert = statement(db, `INSERT OR IGNORE INTO ${table} (id) VALUES (?)`)
+      const insert = statement(db, `INSERT OR IGNORE INTO ${quoteIdent(table)} (id) VALUES (?)`)
       for (const id of ids) insert.run(id)
     }
     back(CHANGES, recorded.changed)
@@ -1133,7 +1134,7 @@ export class OrgWriter {
   /** Read what the triggers recorded, and leave it. */
   private peek(): Recorded {
     const db = this.db
-    const ids = (table: string) => db.prepare(`SELECT id FROM ${table}`).pluck().all() as string[]
+    const ids = (table: string) => db.prepare(`SELECT id FROM ${quoteIdent(table)}`).pluck().all() as string[]
     return {
       changed: ids(CHANGES),
       parents: ids(PARENTS),
@@ -1149,7 +1150,7 @@ export class OrgWriter {
   private drain(): Recorded {
     const db = this.db
     const recorded = this.peek()
-    for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED]) db.prepare(`DELETE FROM ${table}`).run()
+    for (const table of [CHANGES, PARENTS, GLOBALS, MOVED, TRASHED, LINKED, REDATED] as const) statement(db, `DELETE FROM ${table}`).run()
     return recorded
   }
 }
@@ -1289,12 +1290,8 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // their names, on the tag's heading: `:TASK_FIELD:`, `:TASK_DONE:` and
   // `:TASK_TODO:` (F1, EA15b part 2d).
   if (recorded.changed.length > 0) {
-    for (const id of db
-      .prepare(
-        'SELECT tag_id FROM tag_tasks WHERE field_id IN (SELECT value FROM json_each(@ids)) ' +
-          'OR done_id IN (SELECT value FROM json_each(@ids)) OR todo_id IN (SELECT value FROM json_each(@ids))',
-      )
-      .pluck()
+    for (const id of statement(db, 'SELECT tag_id FROM tag_tasks WHERE field_id IN (SELECT value FROM json_each(@ids)) ' +
+          'OR done_id IN (SELECT value FROM json_each(@ids)) OR todo_id IN (SELECT value FROM json_each(@ids))', { pluck: true })
       .all({ ids: json(recorded.changed) }) as string[]) {
       blocks.add(id)
     }
@@ -1302,9 +1299,7 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // A block's `:TEMPLATE_DELETED:` line reads the text of each Template row
   // it names (docs/plans/template-rows-you-delete.md).
   if (recorded.changed.length > 0) {
-    for (const id of db
-      .prepare('SELECT block_id FROM block_template_declines WHERE source_id IN (SELECT value FROM json_each(?))')
-      .pluck()
+    for (const id of statement(db, 'SELECT block_id FROM block_template_declines WHERE source_id IN (SELECT value FROM json_each(?))', { pluck: true })
       .all(json(recorded.changed)) as string[]) {
       blocks.add(id)
     }
@@ -1313,9 +1308,7 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // the trash left or joined, its places' parents.
   const lists = new Set(recorded.parents)
   if (recorded.trashed.length > 0) {
-    for (const id of db
-      .prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL')
-      .pluck()
+    for (const id of statement(db, 'SELECT DISTINCT parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL', { pluck: true })
       .all(json(recorded.trashed)) as string[]) {
       lists.add(id)
     }
@@ -1325,12 +1318,9 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // changed, and one placed elsewhere too may have its home there now.
   const unreached = new Set([...recorded.moved, ...recorded.trashed])
   if (unreached.size > 0) {
-    for (const r of db
-      .prepare(
-        'WITH RECURSIVE under(id) AS (SELECT p.block_id FROM placements p WHERE p.parent_id IN (SELECT value FROM json_each(?)) ' +
+    for (const r of statement(db, 'WITH RECURSIVE under(id) AS (SELECT p.block_id FROM placements p WHERE p.parent_id IN (SELECT value FROM json_each(?)) ' +
           'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) ' +
-          'SELECT id, (SELECT COUNT(*) FROM placements q WHERE q.block_id = under.id AND q.parent_id IS NOT NULL) AS places FROM under',
-      )
+          'SELECT id, (SELECT COUNT(*) FROM placements q WHERE q.block_id = under.id AND q.parent_id IS NOT NULL) AS places FROM under')
       .all(json(unreached)) as Array<{ id: string; places: number }>) {
       unreached.add(r.id)
       if (r.places > 1) blocks.add(r.id)
@@ -1340,9 +1330,7 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // The links a block into or out of the trash makes stop or start counting.
   const linked = new Set(recorded.linked)
   if (recorded.trashed.length > 0) {
-    for (const id of db
-      .prepare('SELECT target FROM block_links WHERE source_id IN (SELECT value FROM json_each(?))')
-      .pluck()
+    for (const id of statement(db, 'SELECT target FROM block_links WHERE source_id IN (SELECT value FROM json_each(?))', { pluck: true })
       .all(json(recorded.trashed)) as string[]) {
       linked.add(id)
     }
@@ -1361,13 +1349,9 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
     definitions = moved.length > 0
     if (moved.length > 0) {
       const named = json(moved)
-      for (const id of db
-        .prepare(
-          'SELECT block_id FROM block_hidden_fields WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
+      for (const id of statement(db, 'SELECT block_id FROM block_hidden_fields WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
             'UNION SELECT v.block_id FROM block_views v, json_each(@named) d ' +
-            'WHERE v.sort_property_id = d.value OR v.group_property_id = d.value OR instr(v.show_fields, d.value) > 0',
-        )
-        .pluck()
+            'WHERE v.sort_property_id = d.value OR v.group_property_id = d.value OR instr(v.show_fields, d.value) > 0', { pluck: true })
         .all({ named }) as string[]) {
         blocks.add(id)
       }
@@ -1382,24 +1366,16 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // first, by what depends on them alone, so a node many values name with a
   // place of its own reads none of its holders (EA15b part 9: 10.2 ms
   // against 0.02 at 500k, a node 56,484 values name).
-  for (const id of db
-    .prepare(
-      'WITH f(id) AS (SELECT j.value FROM json_each(@facts) j WHERE j.value IN (SELECT value FROM json_each(@moved)) ' +
+  for (const id of statement(db, 'WITH f(id) AS (SELECT j.value FROM json_each(@facts) j WHERE j.value IN (SELECT value FROM json_each(@moved)) ' +
         'OR NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = j.value AND p.parent_id IS NOT NULL)) ' +
         'SELECT DISTINCT bp.block_id FROM f CROSS JOIN block_property_values v ON v.ref_block_id = f.id ' +
-        'JOIN block_properties bp ON bp.id = v.property_id',
-    )
-    .pluck()
+        'JOIN block_properties bp ON bp.id = v.property_id', { pluck: true })
     .all({ facts: json([...blocks, ...linked, ...lists]), moved: json(recorded.moved) }) as string[]) {
     blocks.add(id)
   }
-  for (const id of db
-    .prepare(
-      'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+  for (const id of statement(db, 'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
         'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL ' +
-        'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL)',
-    )
-    .pluck()
+        'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL)', { pluck: true })
     .all(json(recorded.changed)) as string[]) {
     blocks.add(id)
   }
@@ -1446,13 +1422,9 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // above each: a day emptied may empty its month, and a month its year.
   const asked = new Set([...blocks, ...linked, ...lists, ...recorded.trashed])
   if (asked.size > 0) {
-    for (const id of db
-      .prepare(
-        'WITH RECURSIVE up(id, depth) AS (SELECT value, 0 FROM json_each(?) ' +
+    for (const id of statement(db, 'WITH RECURSIVE up(id, depth) AS (SELECT value, 0 FROM json_each(?) ' +
           'UNION SELECT p.parent_id, up.depth + 1 FROM up JOIN placements p ON p.block_id = up.id WHERE up.depth < 3 AND p.parent_id IS NOT NULL) ' +
-          'SELECT id FROM up',
-      )
-      .pluck()
+          'SELECT id FROM up', { pluck: true })
       .all(json(asked)) as string[]) {
       asked.add(id)
     }

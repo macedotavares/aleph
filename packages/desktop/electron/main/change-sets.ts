@@ -29,6 +29,7 @@ import { settleCounts } from './services/kept-counts.js'
 import { settlePins } from './services/place-pins.js'
 import { settleGraph } from './services/graph-kept.js'
 import { deferredLabelsFrom } from './services/labels.js'
+import { quoteIdent } from './db/sql.js'
 
 /**
  * A change set as the drain names it; the sender numbers it and names its
@@ -236,7 +237,7 @@ const WATCHED: readonly Watch[] = [
 /** An update's condition: a column changed. One that writes what was there records nothing. */
 function whenChanged(db: Database, table: string): string {
   const columns = db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table) as string[]
-  return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
+  return `WHEN ${columns.map(c => `old."${quoteIdent(c)}" IS NOT new."${quoteIdent(c)}"`).join(' OR ')}`
 }
 
 /**
@@ -251,7 +252,7 @@ function record({ kind, id, when }: Name): string {
   )
 }
 
-const triggerName = (table: string, event: string) => `change_set_${table}_${event}`
+const triggerName = (table: string, event: string) => `change_set_${quoteIdent(table)}_${quoteIdent(event)}`
 
 /** Ids as one JSON list, for `json_each`. */
 const list = (ids: Iterable<string>) => JSON.stringify([...ids])
@@ -529,7 +530,7 @@ export class ChangeSets {
         const names = [...rows.flatMap(r => watch.names(r)), ...(watch[event] ?? [])]
         db.exec(
           `CREATE TEMP TRIGGER IF NOT EXISTS ${triggerName(watch.table, event)} ` +
-            `AFTER ${event.toUpperCase()} ON main.${watch.table} ${event === 'update' ? whenChanged(db, watch.table) : ''} ` +
+            `AFTER ${event.toUpperCase()} ON main.${quoteIdent(watch.table)} ${event === 'update' ? whenChanged(db, watch.table) : ''} ` +
             `BEGIN ${names.map(record).join(' ')} END`,
         )
       }

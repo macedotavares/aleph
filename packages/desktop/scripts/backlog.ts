@@ -79,6 +79,7 @@ import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
 import { readIndexZone } from '../electron/main/org-file-state.js'
 import { flag } from './flags.js'
+import { statement } from '../electron/main/db/statements.js'
 
 // ✅ Tasks and the lists that stay under it (Next Up, Open and Parked left on
 // 2026-12-02, with the items, for the issues).
@@ -247,7 +248,7 @@ function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions, named: Map<string, str
   for (const row of rows) {
     if (only !== null && !only.has(row.block_id)) continue
     if (counts.get(row.block_id)?.places !== 1 || !isFileable(ctx.db, row.block_id)) continue
-    const text = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(row.block_id) as string
+    const text = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(row.block_id) as string
     // A row whose node is a link already: a link row as it is.
     if (/^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(text.trim())) continue
     const under = rowsUnder.get(row.block_id) as number
@@ -256,14 +257,11 @@ function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions, named: Map<string, str
       continue
     }
     const link = reifyPlacementToWrapper(ctx, row.id)
-    ctx.db.prepare('UPDATE placements SET is_reference = 0 WHERE id = ?').run(row.id)
+    statement(ctx.db, 'UPDATE placements SET is_reference = 0 WHERE id = ?').run(row.id)
     const moved: string[] = []
     if (under > 0) {
-      const children = ctx.db
-        .prepare(
-          `SELECT p.id, p.position, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
-            WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`,
-        )
+      const children = statement(ctx.db, `SELECT p.id, p.position, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
+            WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`)
         .all(row.block_id) as Array<{ id: string; position: string; content: string }>
       for (const child of children) {
         movePlacement(ctx, child.id, link.block.id, child.position)

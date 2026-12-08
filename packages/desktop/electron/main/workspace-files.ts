@@ -505,7 +505,7 @@ function writeCopy<R>(
 
 /** The function the triggers call, and what each table's change marks. */
 const CHANGED = 'aleph_copy_changed'
-const HEARD: readonly string[] = ['asset_widths', 'workspace_settings']
+const HEARD = ['asset_widths', 'workspace_settings'] as const
 const EVENTS = ['insert', 'update', 'delete'] as const
 
 /** The Graph's places' 64 files (`graph-places.ts`), as the copies' writer drives them. */

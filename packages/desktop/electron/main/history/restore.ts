@@ -36,6 +36,8 @@ import { readShowFields, writeViewRow } from '../services/views.js'
 import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
 import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
+import { statement } from '../db/statements.js'
+import { placeholders, quoteIdent } from '../db/sql.js'
 
 /**
  * Live blocks under `rootId`, itself included: through every row, and
@@ -102,7 +104,7 @@ function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<stri
 function insertRows(db: Database, table: string, rows: Array<Record<string, unknown>>): void {
   for (const row of rows) {
     const cols = Object.keys(row)
-    db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
+    statement(db, `INSERT INTO ${quoteIdent(table)} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})`).run(
       ...cols.map(c => row[c] as never),
     )
   }
@@ -117,20 +119,18 @@ function applySnapshot(db: Database, blocks: readonly string[], parents: readonl
     db.prepare(
       `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
     ).run(b)
-    for (const t of BLOCK_TABLES) db.prepare(`DELETE FROM ${t} WHERE block_id ${IN}`).run(b)
+    for (const t of BLOCK_TABLES) statement(db, `DELETE FROM ${t} WHERE block_id ${IN}`).run(b)
     // A block's row is updated in place: deleting it would take its places
     // outside the page with it.
     const kept = new Set<string>()
     for (const row of snap['blocks'] ?? []) {
       const cols = Object.keys(row)
-      db.prepare(
-        `INSERT INTO blocks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
-         ON CONFLICT(id) DO UPDATE SET ${cols.filter(c => c !== 'id').map(c => `${c} = excluded.${c}`).join(', ')}`,
-      ).run(...cols.map(c => row[c] as never))
+      statement(db, `INSERT INTO blocks (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})
+         ON CONFLICT(id) DO UPDATE SET ${cols.filter(c => c !== 'id').map(c => `${quoteIdent(c)} = excluded.${quoteIdent(c)}`).join(', ')}`).run(...cols.map(c => row[c] as never))
       kept.add(row['id'] as string)
     }
     // What the snapshot doesn't hold was made since: only the page holds it.
-    for (const id of blocks) if (!kept.has(id)) db.prepare('DELETE FROM blocks WHERE id = ?').run(id)
+    for (const id of blocks) if (!kept.has(id)) statement(db, 'DELETE FROM blocks WHERE id = ?').run(id)
     insertRows(db, 'placements', snap['placements'] ?? [])
     for (const t of BLOCK_TABLES) insertRows(db, t, snap[t] ?? [])
     insertRows(db, 'block_property_values', snap['block_property_values'] ?? [])
@@ -267,7 +267,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
       }
       if (exists(c) && trashed(c)) {
         // Its places outside the page would come back with it: a copy instead.
-        const outside = (live.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(c) as Array<
+        const outside = (statement(live, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(c) as Array<
           string | null
         >).some(p => p !== null && p !== LIBRARY_BLOCK_ID && p !== parent && !page.has(p))
         if (outside) {
@@ -295,7 +295,7 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   // to where it was leaves the page parent it moved to.
   const pageParents = new Set<string>(lists.keys())
   for (const c of claimed) {
-    for (const p of live.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(c) as string[]) {
+    for (const p of statement(live, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true }).all(c) as string[]) {
       if (page.has(p)) pageParents.add(p)
     }
   }
@@ -333,24 +333,21 @@ export function restoreVersion(ctx: Ctx, version: Database, pageId: string): Res
   const namedBefore = valueTargets(live, [...blocks])
 
   live.transaction(() => {
-    for (const id of untrash) live.prepare('DELETE FROM trash WHERE block_id = ?').run(id)
+    for (const id of untrash) statement(live, 'DELETE FROM trash WHERE block_id = ?').run(id)
     for (const id of writeOwn) copyOwnRows(version, live, id, id, now)
     for (const [fresh, from] of copies) copyOwnRows(version, live, from, fresh, now)
     for (const [parent, list] of finalLists) {
       const existing = new Map(
-        (live.prepare('SELECT block_id, id FROM placements WHERE parent_id = ?').all(parent) as Array<{ block_id: string; id: string }>).map(
+        (statement(live, 'SELECT block_id, id FROM placements WHERE parent_id = ?').all(parent) as Array<{ block_id: string; id: string }>).map(
           r => [r.block_id, r.id],
         ),
       )
       // Trashed rows keep their placement, so a restore from the trash still finds it.
-      live.prepare('DELETE FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)').run(parent)
+      statement(live, 'DELETE FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)').run(parent)
       list.forEach((c, i) => {
-        live
-          .prepare(
-            `INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference)
+        statement(live, `INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference)
              VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT(block_id, parent_id) DO UPDATE SET position = excluded.position`,
-          )
+             ON CONFLICT(block_id, parent_id) DO UPDATE SET position = excluded.position`)
           .run(existing.get(c.id) ?? randomUUID(), c.id, parent, indexToKey(i), now, c.isReference ? 1 : 0)
       })
     }
@@ -393,39 +390,32 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   const cols = Object.keys(row)
   live
     .prepare(
-      `INSERT INTO blocks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
-       ON CONFLICT(id) DO UPDATE SET ${cols.filter(c => c !== 'id' && c !== 'created_at').map(c => `${c} = excluded.${c}`).join(', ')}`,
+      `INSERT INTO blocks (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})
+       ON CONFLICT(id) DO UPDATE SET ${cols.filter(c => c !== 'id' && c !== 'created_at').map(c => `${quoteIdent(c)} = excluded.${quoteIdent(c)}`).join(', ')}`,
     )
     .run(...cols.map(c => (row as Record<string, unknown>)[c] as never))
 
   live.prepare('DELETE FROM block_tags WHERE block_id = ?').run(to)
-  for (const t of version.prepare('SELECT * FROM block_tags WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
-    live.prepare('INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'], t['created_at'])
+  for (const t of statement(version, 'SELECT * FROM block_tags WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
+    statement(live, 'INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'], t['created_at'])
   }
 
   const definition = (id: unknown) =>
     id === null || live.prepare('SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
   live.prepare('DELETE FROM block_properties WHERE block_id = ?').run(to)
-  for (const p of version.prepare('SELECT * FROM block_properties WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
+  for (const p of statement(version, 'SELECT * FROM block_properties WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
     // A field whose definition is gone since has nothing to bind to.
     if (!definition(p['property_id'])) continue
     const propId = from === to ? (p['id'] as string) : randomUUID()
-    live
-      .prepare(
-        `INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
+    statement(live, `INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(propId, to, p['key'], p['value'], p['source'], (p['property_id']) ?? null, p['created_at'], now)
-    for (const v of version
-      .prepare('SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
+    for (const v of statement(version, 'SELECT * FROM block_property_values WHERE property_id = ? ORDER BY position')
       .all(p['id']) as Array<Record<string, unknown>>) {
       const ref = v['ref_block_id'] as string | null
-      const refLive = ref !== null && live.prepare('SELECT 1 FROM blocks WHERE id = ?').get(ref) !== undefined ? ref : null
-      live
-        .prepare(
-          `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        )
+      const refLive = ref !== null && statement(live, 'SELECT 1 FROM blocks WHERE id = ?').get(ref) !== undefined ? ref : null
+      statement(live, `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`)
         .run(from === to ? (v['id']) : randomUUID(), propId, v['value'], refLive, v['position'], v['created_at'], now)
     }
   }
@@ -445,15 +435,14 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
   }
 
   live.prepare('DELETE FROM block_hidden_fields WHERE block_id = ?').run(to)
-  for (const h of version.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ?').pluck().all(from) as string[]) {
-    if (definition(h)) live.prepare('INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(to, h, now)
+  for (const h of statement(version, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ?', { pluck: true }).all(from) as string[]) {
+    if (definition(h)) statement(live, 'INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(to, h, now)
   }
   // The Template rows taken out of it, each while its row is in the index
   // (docs/plans/template-rows-you-delete.md).
   live.prepare('DELETE FROM block_template_declines WHERE block_id = ?').run(to)
-  for (const s of version.prepare('SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY created_at, rowid').pluck().all(from) as string[]) {
-    live
-      .prepare('INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)')
+  for (const s of statement(version, 'SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(from) as string[]) {
+    statement(live, 'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)')
       .run(to, s, now, s)
   }
 

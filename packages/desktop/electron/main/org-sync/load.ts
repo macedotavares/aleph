@@ -63,6 +63,7 @@ import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type F
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
+import { quoteIdent } from '../db/sql.js'
 
 export interface LoadOptions {
   /**
@@ -221,7 +222,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
       'org_preamble',
       ...(linksTable ? ['block_links', 'file_nodes'] : []),
     ]) {
-      db.prepare(`DELETE FROM ${table}`).run()
+      statement(db, `DELETE FROM ${quoteIdent(table)}`).run()
     }
     // The lines before the first heading, which belong to no block. The
     // writer puts them back first.
@@ -1209,18 +1210,14 @@ export function settleUnheadedBlocks(
   //    never a placement, so every "NOT IN trash" filter keeps hiding it.
   {
     const contentLinked = new Map<string, string>()
-    for (const row of db
-      .prepare('SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (kind IS NULL OR kind != ?)')
+    for (const row of statement(db, 'SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (kind IS NULL OR kind != ?)')
       .all(CODE_KIND) as Array<{ content: string }>) {
       for (const [uuid, label] of extractInlineLinks(row.content)) {
         if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
       }
     }
     const propLinked = new Map<string, string>()
-    for (const row of db
-      .prepare(
-        'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL',
-      )
+    for (const row of statement(db, 'SELECT ref_block_id, value FROM block_property_values WHERE ref_block_id IS NOT NULL')
       .all() as Array<{ ref_block_id: string; value: string }>) {
       if (!propLinked.has(row.ref_block_id)) propLinked.set(row.ref_block_id, row.value)
     }

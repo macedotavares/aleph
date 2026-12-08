@@ -45,6 +45,7 @@ import {
   type FileRecord,
   type FoundText,
 } from './workspace-files.js'
+import { statement } from './db/statements.js'
 
 /** The folder of `.aleph/` the groups' files sit in. */
 const PLACES_DIR = 'graph-places'
@@ -94,9 +95,7 @@ export function renderPlaceGroups(db: Database, groups: readonly number[]): Arra
     )
     // The own places of nodes the graph draws no more, kept for when they come back: few.
     const undrawn = new Map<number, Place[]>()
-    for (const [id, x, y] of db
-      .prepare('SELECT node_id, x, y FROM graph_node_positions WHERE node_id NOT IN (SELECT id FROM graph_nodes)')
-      .raw()
+    for (const [id, x, y] of statement(db, 'SELECT node_id, x, y FROM graph_node_positions WHERE node_id NOT IN (SELECT id FROM graph_nodes)', { raw: true })
       .all() as Place[]) {
       const g = placeGroup(id)
       const held = undrawn.get(g)

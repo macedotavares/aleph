@@ -109,6 +109,7 @@ import {
   type FolderListing,
   type FolderTexts,
 } from './workspace-folder.js'
+import { placeholders, quoteIdent } from './db/sql.js'
 
 /**
  * How the open went. `kept`: the index as it was. `recovered`: the open
@@ -866,7 +867,7 @@ export function carryLocalState(db: Database, from: Database): void {
       db.prepare('DELETE FROM block_views WHERE block_id = ?').run(LIBRARY_BLOCK_ID)
       if (libraryView !== undefined) {
         const columns = Object.keys(libraryView)
-        db.prepare(`INSERT INTO block_views (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(...columns.map(c => libraryView[c]))
+        db.prepare(`INSERT INTO block_views (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders(columns.length)})`).run(...columns.map(c => libraryView[c]))
       }
     })()
   } finally {

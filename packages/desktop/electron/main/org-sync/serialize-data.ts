@@ -41,6 +41,7 @@ import { readShowFields, viewDrawerValues } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { shownLabel } from '../services/value-labels.js'
+import { quoteIdent } from '../db/sql.js'
 
 /** A web link in Org's form, `[[https://…]` or `[[http://…]`, which a value's label alone would lose. */
 const WEB_LINK_IN = /\[\[https?:\/\//
@@ -323,7 +324,7 @@ export class SerializeModel {
     if (scope.size === 0) return model
     fillScope(db, SCOPE, scope)
     fillScope(db, SCOPE_PARENTS, scope)
-    for (const id of db.prepare(`SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`).pluck().all() as string[]) {
+    for (const id of statement(db, `SELECT id FROM blocks WHERE id IN (SELECT id FROM ${SCOPE})`, { pluck: true }).all() as string[]) {
       model.ids.add(id)
     }
     model.readBlocks(db, true)
@@ -478,12 +479,8 @@ export class SerializeModel {
       }
     }
     // The values their drawers write: `ownLine` reads their rows and lists.
-    for (const ref of db
-      .prepare(
-        'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-          'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL',
-      )
-      .pluck()
+    for (const ref of statement(db, 'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+          'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL', { pluck: true })
       .all(JSON.stringify([...blocks])) as string[]) {
       blocks.add(ref)
       parents.add(ref)
@@ -504,8 +501,8 @@ export class SerializeModel {
   }
 
   private readAll(db: Database): void {
-    for (const id of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) this.ids.add(id)
-    for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) this.trashed.add(id)
+    for (const id of statement(db, 'SELECT id FROM blocks', { pluck: true }).all() as string[]) this.ids.add(id)
+    for (const id of statement(db, 'SELECT block_id FROM trash', { pluck: true }).all() as string[]) this.trashed.add(id)
     this.readBlocks(db, false)
     this.readChildren(db, null)
 
@@ -998,9 +995,10 @@ export function globalsChanged(before: Globals, after: Globals): Set<string> {
 }
 
 function fillScope(db: Database, table: string, ids: Iterable<string>): void {
-  db.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY)`)
-  db.exec(`DELETE FROM ${table}`)
-  statement(db, `INSERT OR IGNORE INTO ${table} (id) SELECT value FROM json_each(?)`).run(JSON.stringify([...ids]))
+  const name = quoteIdent(table)
+  db.exec(`CREATE TABLE IF NOT EXISTS ${name} (id TEXT PRIMARY KEY)`)
+  db.exec(`DELETE FROM ${name}`)
+  statement(db, `INSERT OR IGNORE INTO ${name} (id) SELECT value FROM json_each(?)`).run(JSON.stringify([...ids]))
 }
 
 /** The tags or definitions a read takes: the live ones, or the trashed ones in the scope table (EA4). */
@@ -1110,14 +1108,11 @@ function readTagSettings(
   // which the org file leaves out and the trash file writes (EA4); a blank
   // row has no heading to carry one.
   const tagColors = new Map<string, string>()
-  for (const r of db
-    .prepare(
-      'SELECT c.tag_id AS tag_id, c.color AS color FROM tag_colors c ' +
+  for (const r of statement(db, 'SELECT c.tag_id AS tag_id, c.color AS color FROM tag_colors c ' +
         'JOIN placements p ON p.block_id = c.tag_id ' +
         'JOIN blocks b ON b.id = c.tag_id ' +
         "WHERE p.parent_id = ? AND b.content != '' " +
-        `AND ${among('b.id', which)}`,
-    )
+        `AND ${among('b.id', which)}`)
     .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; color: string }>) {
     if (isTagColorValue(r.color)) tagColors.set(r.tag_id, r.color)
   }
@@ -1132,12 +1127,9 @@ function readTagSettings(
     const label = liveContent.get(id) as string | undefined
     return label === undefined ? null : formatOrgLink(id, label)
   }
-  for (const r of db
-    .prepare(
-      'SELECT t.tag_id AS tag_id, t.mode AS mode, t.field_id AS field_id, t.done_id AS done_id, t.todo_id AS todo_id ' +
+  for (const r of statement(db, 'SELECT t.tag_id AS tag_id, t.mode AS mode, t.field_id AS field_id, t.done_id AS done_id, t.todo_id AS todo_id ' +
         'FROM tag_tasks t JOIN placements p ON p.block_id = t.tag_id ' +
-        `WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`,
-    )
+        `WHERE p.parent_id = ? AND ${among('t.tag_id', which)}`)
     .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; mode: string; field_id: string | null; done_id: string | null; todo_id: string | null }>) {
     // Done and Not done are options of the field: with the field gone (its
     // definition in the trash, kept in the index for undo), the file names
@@ -1190,12 +1182,9 @@ export function readGlobals(db: Database): Globals {
   // schema's column order as the user arranged it.
   const tagProps: Array<readonly [string, Array<readonly [string, string]>]> = []
   let currentTag: string | null = null
-  for (const r of db
-    .prepare(
-      'SELECT tp.tag AS tag, tp.property_id AS property_id, b.content AS name ' +
+  for (const r of statement(db, 'SELECT tp.tag AS tag, tp.property_id AS property_id, b.content AS name ' +
         'FROM tag_properties tp JOIN blocks b ON b.id = tp.property_id ' +
-        'ORDER BY tp.tag ASC, tp.position ASC',
-    )
+        'ORDER BY tp.tag ASC, tp.position ASC')
     .all() as Array<{ tag: string; property_id: string; name: string }>) {
     if (currentTag !== r.tag) {
       currentTag = r.tag
@@ -1211,16 +1200,13 @@ export function readGlobals(db: Database): Globals {
   // key its values carry in a drawer (`rating`), so the line reads in Emacs;
   // a definition the index doesn't know keeps its id.
   const requiredByContainer = new Map<string, string[]>()
-  for (const r of db
-    .prepare(
-      'SELECT fields.id AS container_id, tp.property_id AS property_id ' +
+  for (const r of statement(db, 'SELECT fields.id AS container_id, tp.property_id AS property_id ' +
         'FROM tag_properties tp ' +
         'JOIN placements tagp ON tagp.parent_id = ? ' +
         'JOIN blocks tagb ON tagb.id = tagp.block_id AND tagb.content = tp.tag ' +
         'JOIN placements fp ON fp.parent_id = tagb.id ' +
         'JOIN blocks fields ON fields.id = fp.block_id AND fields.kind = ? ' +
-        'WHERE tp.required = 1 ORDER BY tp.position ASC',
-    )
+        'WHERE tp.required = 1 ORDER BY tp.position ASC')
     .all(TAGS_BLOCK_ID, FIELDS_KIND) as Array<{ container_id: string; property_id: string }>) {
     const name = propDefNames.get(r.property_id)
     const key = name === undefined ? r.property_id : propertyDrawerKey(r.property_id, name, slugIndex)
@@ -1234,15 +1220,12 @@ export function readGlobals(db: Database): Globals {
   // out, so deleting a tag takes it out of every `:EXTENDS:` that named it;
   // the link stays in the index for undo.
   const tagExtends = new Map<string, string[]>()
-  for (const r of db
-    .prepare(
-      'SELECT e.tag_id AS tag_id, b.content AS name FROM tag_extends e ' +
+  for (const r of statement(db, 'SELECT e.tag_id AS tag_id, b.content AS name FROM tag_extends e ' +
         'JOIN blocks b ON b.id = e.parent_id ' +
         'JOIN placements p ON p.block_id = e.parent_id ' +
         "WHERE p.parent_id = ? AND b.content != '' " +
         'AND e.parent_id NOT IN (SELECT block_id FROM trash) ' +
-        'ORDER BY e.tag_id, e.position ASC',
-    )
+        'ORDER BY e.tag_id, e.position ASC')
     .all(TAGS_BLOCK_ID) as Array<{ tag_id: string; name: string }>) {
     const list = tagExtends.get(r.tag_id)
     if (list) list.push(r.name)

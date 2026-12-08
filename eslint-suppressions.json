@@ -464,12 +464,6 @@
     }
   },
   "packages/desktop/electron/main/change-set-check.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -490,7 +484,7 @@
   },
   "packages/desktop/electron/main/change-sets.ts": {
     "aleph/no-sql-interpolation": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -720,9 +714,6 @@
     "@typescript-eslint/require-await": {
       "count": 1
     },
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -733,17 +724,11 @@
     }
   },
   "packages/desktop/electron/main/history/restore.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 21
-    },
-    "aleph/no-sql-interpolation": {
-      "count": 3
-    },
     "complexity": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 3
@@ -896,9 +881,6 @@
     "@typescript-eslint/unbound-method": {
       "count": 1
     },
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -928,9 +910,6 @@
   "packages/desktop/electron/main/org-sync/compact.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/org-sync/file-scope.ts": {
@@ -946,12 +925,6 @@
   },
   "packages/desktop/electron/main/org-sync/load.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 3
-    },
-    "aleph/no-sql-interpolation": {
       "count": 1
     },
     "complexity": {
@@ -985,11 +958,8 @@
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
-    "aleph/no-prepare-in-loop": {
-      "count": 10
-    },
     "aleph/no-sql-interpolation": {
-      "count": 7
+      "count": 1
     },
     "complexity": {
       "count": 3
@@ -1066,12 +1036,6 @@
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 4
     },
-    "aleph/no-prepare-in-loop": {
-      "count": 9
-    },
-    "aleph/no-sql-interpolation": {
-      "count": 3
-    },
     "complexity": {
       "count": 3
     },
@@ -1121,9 +1085,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/trash-render.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -2073,9 +2034,6 @@
     }
   },
   "packages/desktop/electron/main/workspace-files.ts": {
-    "aleph/no-sql-interpolation": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     }
@@ -2121,11 +2079,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/workspace-trash.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/writer-role.test.ts": {
     "@vitest/expect-expect": {
       "count": 1
@@ -2137,9 +2090,6 @@
     }
   },
   "packages/desktop/scripts/backlog.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 3
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

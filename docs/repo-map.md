@@ -131,10 +131,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1411, most imported first.
+Showing 60 of 1413, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 89 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 96 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 46 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -179,6 +179,7 @@ Showing 60 of 1411, most imported first.
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 7 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
@@ -192,7 +193,6 @@ Showing 60 of 1411, most imported first.
 - `loadFiles` (function) packages/desktop/electron/main/org-sync/load-files.ts, 6 files
 - `loro` (const) packages/desktop/electron/main/document/loro.ts, 6 files
 - `pathParentId` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 6 files
-- `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 6 files
 
 ## packages/desktop/src
 

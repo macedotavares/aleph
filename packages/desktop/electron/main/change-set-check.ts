@@ -14,6 +14,8 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync } from 'node:fs'
 import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import type { RawChanges, RawKind } from './change-sets.js'
+import { statement } from './db/statements.js'
+import { quoteIdent } from './db/sql.js'
 
 /** Every table a window shows, by its key's columns. */
 const TABLES: Record<string, readonly string[]> = {
@@ -49,7 +51,7 @@ function readTables(db: Database): Tables {
   const tables: Tables = new Map()
   for (const [table, keys] of Object.entries(TABLES)) {
     const rows = new Map<string, Row>()
-    for (const row of db.prepare(`SELECT * FROM main.${table}`).all() as Row[]) {
+    for (const row of statement(db, `SELECT * FROM main.${quoteIdent(table)}`).all() as Row[]) {
       rows.set(JSON.stringify(keys.map(k => row[k])), row)
     }
     tables.set(table, rows)

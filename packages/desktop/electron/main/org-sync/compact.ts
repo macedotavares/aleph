@@ -43,6 +43,7 @@ import { reconcileLibraryFiling } from '../services/library-filing.js'
 import { fieldsOfGoneDefinitions, settleOwedFields } from '../services/tag-fields.js'
 import { readShowFields } from '../services/views.js'
 import { settleUnheadedBlocks } from './load.js'
+import { statement } from '../db/statements.js'
 
 /** Every foreign key to a block or a field that Delete for good settles. */
 export const GONE_KEYS = [
@@ -163,7 +164,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
         `DELETE FROM property_definitions WHERE id ${IN}`,
         `DELETE FROM blocks WHERE id ${IN}`,
       ]) {
-        db.prepare(sql).run()
+        statement(db, sql).run()
       }
       // A view's sort or group on a field gone goes, in this session, so the record hears it.
       if (definitions.length > 0) settleViews(db)
@@ -230,8 +231,7 @@ function settleViews(db: Database): void {
   db.prepare(`UPDATE block_views SET group_property_id = NULL WHERE ${gone('group_property_id')}`).run()
   const defined = db.prepare('SELECT 1 FROM property_definitions WHERE id = ?').pluck()
   const setShown = db.prepare('UPDATE block_views SET show_fields = ? WHERE block_id = ?')
-  for (const r of db
-    .prepare('SELECT block_id, sort_by, sort_property_id, show_fields FROM block_views WHERE show_fields IS NOT NULL')
+  for (const r of statement(db, 'SELECT block_id, sort_by, sort_property_id, show_fields FROM block_views WHERE show_fields IS NOT NULL')
     .all() as Array<{ block_id: string; sort_by: string | null; sort_property_id: string | null; show_fields: string }>) {
     const sort = r.sort_by === 'field' && r.sort_property_id !== null ? { by: 'field' as const, propertyId: r.sort_property_id, desc: false } : null
     const fields = (readShowFields(r.show_fields) ?? []).filter(id => defined.get(id) !== undefined)

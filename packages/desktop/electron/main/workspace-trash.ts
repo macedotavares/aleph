@@ -23,6 +23,7 @@ import { renderTrash, type Carried, type RenderedTrash } from './org-sync/trash-
 import type { RenderedOrg, Touched } from './org-sync/org-writer.js'
 import { forgetFile, readRecords, readText, recordFile, writeCopyText, type FileRecord, type FoundText } from './workspace-files.js'
 import { present } from '@aleph/shared'
+import { statement } from './db/statements.js'
 
 export const TRASH_FILE = 'trash.org'
 
@@ -103,7 +104,7 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
  */
 export function unwrittenBeside(db: Database, leftOut: readonly string[], trash: RenderedTrash): string[] {
   const out = new Set(leftOut.filter(id => !trash.held.has(id)))
-  for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) {
+  for (const id of statement(db, 'SELECT block_id FROM trash', { pluck: true }).all() as string[]) {
     if (!trash.held.has(id)) out.add(id)
   }
   return [...out]
@@ -147,18 +148,14 @@ export function unwrittenAfter(
   const asked = new Set([...out.asked, ...(db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])])
   const gone = out.moved.filter(id => !out.carries.has(id))
   if (gone.length > 0) {
-    for (const id of db
-      .prepare(
-        'WITH RECURSIVE under(id) AS (SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
-          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) SELECT id FROM under',
-      )
-      .pluck()
+    for (const id of statement(db, 'WITH RECURSIVE under(id) AS (SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ' +
+          'UNION SELECT p.block_id FROM placements p JOIN under ON p.parent_id = under.id) SELECT id FROM under', { pluck: true })
       .all(JSON.stringify(gone)) as string[]) {
       asked.add(id)
     }
   }
   if (trash !== before) {
-    for (const id of db.prepare('SELECT block_id FROM trash').pluck().all() as string[]) asked.add(id)
+    for (const id of statement(db, 'SELECT block_id FROM trash', { pluck: true }).all() as string[]) asked.add(id)
     for (const id of trash.held) asked.add(id)
     for (const id of before?.held ?? []) asked.add(id)
   }
