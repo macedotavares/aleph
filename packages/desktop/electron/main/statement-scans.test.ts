@@ -151,7 +151,7 @@ function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<str
 function listWalks(sql: string, db: Database, args: unknown[], parentId: string): string[] {
   if (!args.includes(parentId)) return []
   const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>
-  return plan.map((row) => row.detail).filter((detail) => /INDEX idx_placements_parent_position \(parent_id=\?\)$/.test(detail))
+  return plan.map((row) => row.detail).filter((detail) => detail.endsWith('INDEX idx_placements_parent_position (parent_id=?)'))
 }
 
 /**
@@ -171,13 +171,13 @@ function builtLists(sql: string, db: Database, args: unknown[]): string[] {
   const children = new Map<number, typeof plan>()
   for (const row of plan) children.set(row.parent, [...(children.get(row.parent) ?? []), row])
   const below = (id: number): typeof plan => (children.get(id) ?? []).flatMap((row) => [row, ...below(row.id)])
-  const walksUp = (detail: string) => /INDEX uq_placements_block_parent \(block_id=\?/.test(detail)
+  const walksUp = (detail: string) => detail.includes('INDEX uq_placements_block_parent (block_id=?')
   // A recursive walk reads the rows it found so far, under its own name.
   const walks = new Set([...sql.matchAll(/WITH RECURSIVE (\w+)\s*\(/gi)].map((m) => present(m[1])))
   const fromTables = (detail: string) => {
     const read = /^(?:SCAN|SEARCH) (\w+)/.exec(detail)
     if (read === null || walks.has(present(read[1]))) return false
-    return !detail.includes('json_each') && !/search_words VIRTUAL TABLE/.test(detail) && !walksUp(detail)
+    return !detail.includes('json_each') && !detail.includes('search_words VIRTUAL TABLE') && !walksUp(detail)
   }
   // A list inside a correlated subquery is one row's: the walk up from it.
   const parentOf = new Map(plan.map((row) => [row.id, row.parent]))
@@ -389,7 +389,7 @@ describe("the statements a gesture's services run", () => {
     const walks = byTime.flatMap(([sql, { db, args }]) =>
       (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>)
         .map((row) => row.detail)
-        .filter((detail) => /INDEX idx_placements_parent_position \(parent_id=\?\)$/.test(detail))
+        .filter((detail) => detail.endsWith('INDEX idx_placements_parent_position (parent_id=?)'))
         .map((walk) => `${walk}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
     )
     expect(walks).toEqual([])
@@ -554,7 +554,7 @@ describe("the statements a gesture's services run", () => {
     // The clone rule's count (`clone-rule.ts`) takes the Library's id to
     // leave its places out, and its search of a row's own rows is by that
     // row: no walk of the Library's list.
-    const leavesOut = (sql: string) => /parent_id IS NOT \?/.test(sql)
+    const leavesOut = (sql: string) => sql.includes('parent_id IS NOT ?')
     const scans = [...ran].flatMap(([sql, { db, args }]) =>
       [...wholeScans(sql, db, args, partial), ...(leavesOut(sql) ? [] : listWalks(sql, db, args, LIBRARY))].map(
         (scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`,

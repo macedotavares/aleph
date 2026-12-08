@@ -33,7 +33,7 @@ export const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
  * (`soleLinkTarget`), a file node's.
  */
 export function textLinks(text: string | null | undefined): TextLink[] {
-  if (text === null || text === undefined || text.indexOf('[[') === -1) return []
+  if (!text?.includes('[[')) return []
   const out: TextLink[] = []
   const seen = new Set<string>()
   for (const [prefix, kind] of PREFIXES) {

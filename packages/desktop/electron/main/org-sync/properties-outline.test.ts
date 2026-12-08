@@ -162,7 +162,7 @@ describe('a Properties outline at load', () => {
 
   it('gives a value heading its own times', () => {
     const text = corpusText().replace(
-      /^(\*+)( Meeting  :event:\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n)/mu,
+      /^(\*+)( Meeting {2}:event:\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n)/mu,
       '$1$2$1* Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n$1** remark\n$1*** seen twice\n:PROPERTIES:\n:ID: 01a1f600-0000-7a00-a000-0000000000f1\n:CREATED: [2026-11-02 Mon 08:15]\n:UPDATED: [2026-11-03 Tue 09:30]\n:END:\n',
     )
     expect(text).toContain('seen twice')

@@ -221,7 +221,7 @@ describe('a large write of your own in a session', () => {
     expect(pastedIn(home())).toBe(300)
     expect(marked(s)).toBe(false)
     expect(log.mock.calls.filter(call => /^\[org\] saved \d+ files? /u.test(String(call[0])))).toHaveLength(1)
-    expect(log.mock.calls.filter(call => /^\[org\] a large write \(add, 300\) ran in 301 slices/u.test(String(call[0])))).toHaveLength(1)
+    expect(log.mock.calls.filter(call => String(call[0]).startsWith('[org] a large write (add, 300) ran in 301 slices'))).toHaveLength(1)
     // And the idle check finds every file as the index would write it.
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)

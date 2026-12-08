@@ -263,7 +263,7 @@ export async function cornerCut(page: Page, box: { x: number; y: number }): Prom
   // comes later. Sub-pixel: the three pixels round the step hold the part of the way from what is outside it to
   // what is just inside, and that part says where in them the edge falls.
   const win = along.slice(0, Math.round(15 * scale))
-  let star = win.findIndex((v, k) => k > 0 && v - present(win[k - 1]) >= 8 / Math.max(1, scale / 2))
+  const star = win.findIndex((v, k) => k > 0 && v - present(win[k - 1]) >= 8 / Math.max(1, scale / 2))
   if (star < 1) return NaN
   const before = present(win[Math.max(0, star - 2)])
   const after = Math.max(present(win[star]), present(win[star + 1]), present(win[Math.min(win.length - 1, star + 2)]))

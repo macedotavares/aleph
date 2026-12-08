@@ -75,7 +75,7 @@ async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remo
       // mount of it again would.
       queueMicrotask(() => {
         const el = document.activeElement as HTMLElement | null
-        if (el === null || away === 'blur') return void el?.blur()
+        if (el === null || away === 'blur') { el?.blur(); return }
         // Its editor swapped for a copy: the editor the row would mount
         // again. React keeps the first, put back before the new row's caret.
         const copy = el.cloneNode(true) as HTMLElement

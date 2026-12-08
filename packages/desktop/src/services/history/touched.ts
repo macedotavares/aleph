@@ -127,8 +127,7 @@ export function touchedBy(commands: readonly Command[]): Touched {
         break
       default: {
         // A new command kind says what it touches here.
-        const unhandled: never = c
-        void unhandled
+        c satisfies never
       }
     }
   }

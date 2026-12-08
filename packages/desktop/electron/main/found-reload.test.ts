@@ -466,7 +466,7 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(contentOf(s, NOTE)).toBe('Edited in Emacs')
     // Asked once: the read after the failure was made here.
     expect(jobs.founds()).toHaveLength(1)
-    expect(error.mock.calls.filter(call => /the read of 1 changed file in the jobs process failed; they are read here/u.test(String(call[0])))).toHaveLength(1)
+    expect(error.mock.calls.filter(call => String(call[0]).includes('the read of 1 changed file in the jobs process failed; they are read here'))).toHaveLength(1)
     expect(reloads(log)).toHaveLength(1)
     expect(reloads(log)[0]).not.toMatch(AWAY)
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))

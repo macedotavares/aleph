@@ -95,9 +95,9 @@ test.describe('the apply-tag prompt', () => {
 
       await expect(page.locator('.property-field-required-hint')).toHaveCount(0)
       const file = org(ws)
-      expect(file).toMatch(/\* Buy milk  :task:\n/)
+      expect(file).toMatch(/\* Buy milk {2}:task:\n/)
       // The value, in the row's Properties outline (docs/plans/fields-as-rows.md).
-      expect(propertyTexts(file, 'status').some(t => /waiting/u.test(t))).toBe(true)
+      expect(propertyTexts(file, 'status').some(t => t.includes('waiting'))).toBe(true)
     } finally {
       await ws.close()
     }

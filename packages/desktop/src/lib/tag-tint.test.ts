@@ -59,7 +59,7 @@ describe('haloGradient', () => {
 
   it('keeps the tags in the order they stand on the row, one stop each', () => {
     const stops = present(haloGradient(['a', 'b', 'c', 'd', 'e'])).split(oklchFrom).slice(1)
-    expect(stops.map((s) => present(s.match(/^(\w)/))[1])).toEqual(['a', 'b', 'c', 'd', 'e', 'a'])
+    expect(stops.map((s) => present(/^(\w)/.exec(s))[1])).toEqual(['a', 'b', 'c', 'd', 'e', 'a'])
   })
 })
 

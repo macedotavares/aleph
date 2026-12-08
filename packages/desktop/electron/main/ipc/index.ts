@@ -759,7 +759,7 @@ export function registerIpc(deps: IpcDeps): void {
   // link's preview, read for a card a window shows. They are the workspace's
   // settings: a change made in one window, quick capture's included, shows
   // in all (2026-10-11).
-  handleFromApp('aleph:set_preview_site', (_e, site: string, answer: boolean | null) =>
+  handleFromApp('aleph:set_preview_site', (_e, site: string, answer: unknown) =>
     inTurn(() => {
       const dir = openDir()
       if (dir === null || typeof site !== 'string' || site === '') return null
@@ -778,7 +778,7 @@ export function registerIpc(deps: IpcDeps): void {
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   handleFromApp('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
   // Settings › Previews' switch (docs/plans/web-link-pill.md): a link gets its preview automatically, from every site not switched off.
-  handleFromApp('aleph:set_previews_on', (_e, on: boolean) =>
+  handleFromApp('aleph:set_previews_on', (_e, on: unknown) =>
     inTurn(() => {
       const dir = openDir()
       if (dir === null) return null

@@ -167,7 +167,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Keep me
     // The user empties this one.
     await row('Drop me').click()
     await page.keyboard.press('End')
-    for (let i = 0; i < 'Drop me'.length; i++) await page.keyboard.press('Backspace')
+    for (const key of Array.from('Drop me', () => 'Backspace')) await page.keyboard.press(key)
     await row('Anchor').click()
     await page.waitForTimeout(1500)
     const home = homeOf(ws)

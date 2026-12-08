@@ -189,7 +189,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
     inPage(getSelection()).removeAllRanges()
     inPage(getSelection()).addRange(range)
   })
-  for (let i = 0; i < from.length; i++) await page.keyboard.press('Backspace')
+  for (const key of Array.from(from, () => 'Backspace')) await page.keyboard.press(key)
   await page.keyboard.type(to)
   await page.keyboard.press('Escape')
 }
@@ -220,7 +220,7 @@ test('the places keep their field, their tag and their names through your rename
     await rename(page, 'place', 'lugar')
     await gotoSection(page, 'Library')
     await rename(page, 'Lisboa', 'Lisbon')
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\* Lisbon  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:ALIASES: Lisboa\n/)
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\* Lisbon {2}:lugar:\n:PROPERTIES:\n(?:.*\n)*?:ALIASES: Lisboa\n/)
 
     // A note across the river, outside Lisboa's circle: its place joins the chain by the renamed field and tag.
     await page.evaluate(() => (window as unknown as { aleph: { placeReading(r: unknown): Promise<void> } }).aleph.placeReading({ lat: 38.7486, lon: -8.97, accuracy: 15 }))
@@ -233,7 +233,7 @@ test('the places keep their field, their tag and their names through your rename
     // name as renamed (docs/plans/fields-as-rows.md).
     await expect
       .poll(() => workspaceText(ws.dir))
-      .toMatch(/^\*+ Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:END:\n\*+ Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n\*+ \[\[id:[^\]]+\]\[Pertence a\]\]\n\*+ \[\[id:[^\]]+\]\[Lisbon\]\]$/m)
+      .toMatch(/^\*+ Montijo {2}:lugar:\n:PROPERTIES:\n(?:.*\n)*?:END:\n\*+ Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n\*+ \[\[id:[^\]]+\]\[Pertence a\]\]\n\*+ \[\[id:[^\]]+\]\[Lisbon\]\]$/m)
     const text = workspaceText(ws.dir)
     expect(text).not.toMatch(/^\* within$/m)
     expect(text).not.toMatch(/^(?::place:|\*+ place$)/mu)

@@ -44,7 +44,7 @@ export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWi
   // holders asked for again (a write between two may have let them go),
   // and between two lists. Another list's windows are read together, its
   // list once for all of them, as `readEntriesWindows` reads them.
-  const out: Array<ListWindow<ReferenceEntry>> = new Array(reads.length)
+  const out = new Array<ListWindow<ReferenceEntry>>(reads.length)
   const byList = new Map<string, number[]>()
   reads.forEach((read, i) => {
     const key = JSON.stringify(read.list)
@@ -107,7 +107,7 @@ export async function readInverseRelationsKept(ctx: Ctx, blockId: string, limit:
  * once for all its windows, its length or its entries' places with them.
  */
 export function readEntriesWindows(ctx: Ctx, reads: readonly EntriesWindowRead[]): Array<ListWindow<ReferenceEntry>> {
-  const out: Array<ListWindow<ReferenceEntry>> = new Array(reads.length)
+  const out = new Array<ListWindow<ReferenceEntry>>(reads.length)
   const byList = new Map<string, { list: EntriesList; at: number[] }>()
   reads.forEach((read, i) => {
     const key = JSON.stringify(read.list)

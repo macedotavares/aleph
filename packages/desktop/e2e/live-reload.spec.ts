@@ -278,10 +278,10 @@ test('a change of many nodes made outside lands in slices: the line counts them,
     expect(counts).toEqual([...counts].sort((a, b) => a - b))
     // The reload's toast took the line's place as the last slice landed: the line, then the toast, and nothing else.
     const shown = seen.filter(s => s !== '(none)')
-    const toastAt = shown.findIndex(s => /\|Updated from the file: 61 headings$/u.test(s))
+    const toastAt = shown.findIndex(s => s.endsWith('|Updated from the file: 61 headings'))
     expect(toastAt).toBeGreaterThan(3)
     expect(shown.slice(0, toastAt).every(s => /^toast toast--status\|Reading \d+ of 60 nodes changed outside Aleph…$/u.test(s))).toBe(true)
-    expect(shown.slice(toastAt).every(s => !s.includes('toast--status') && /\|Updated from the file: 61 headings$/u.test(s))).toBe(true)
+    expect(shown.slice(toastAt).every(s => !s.includes('toast--status') && s.endsWith('|Updated from the file: 61 headings'))).toBe(true)
     // The caret is back in the row it was in: a key types there.
     await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
     await page.keyboard.type(' typed after')
@@ -393,7 +393,7 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
     const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
     // The line from its first word to the reload's toast: reading, then counting, and never gone between the two.
     const from = seen.indexOf(`toast toast--status|${READING}`)
-    const toastAt = seen.findIndex(s => /\|Updated from the file: 62 headings$/u.test(s))
+    const toastAt = seen.findIndex(s => s.endsWith('|Updated from the file: 62 headings'))
     expect(from).toBeGreaterThanOrEqual(0)
     expect(toastAt).toBeGreaterThan(from + 3)
     const line = seen.slice(from, toastAt).map(s => s.split('|'))

@@ -344,9 +344,9 @@ function orderedByFill(
 function differences(
   window: Map<string, BlockWithPlacement[]>,
   read: Map<string, BlockWithPlacement[]>,
-  leave: Set<string> = new Set(),
+  leave = new Set<string>(),
   touched: { placements: Set<string>; blocks: Set<string>; moved: Set<string> } | null = null,
-  later: Set<string> = new Set(),
+  later = new Set<string>(),
 ) {
   const out: Array<{ key: string; rows: unknown }> = []
   // A link's tint blends its node's tags in equal shares, so their order

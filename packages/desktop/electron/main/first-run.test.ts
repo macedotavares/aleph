@@ -81,7 +81,7 @@ describe('firstRunOrg', () => {
     // The files reach every computer the workspace is on, whatever its
     // system (docs/voice-and-words.md, Keys; your word of 2026-12-01).
     const other = (mac: string): string => {
-      const mods = present(mac.match(/^[⌃⌥⇧⌘]*/u))[0]
+      const mods = present(/^[⌃⌥⇧⌘]*/u.exec(mac))[0]
       const named = [...new Set(Array.from(mods).filter(m => m !== '⇧').map(m => (m === '⌥' ? 'Alt' : 'Ctrl')))]
         .sort((a, b) => (a === 'Ctrl' ? -1 : b === 'Ctrl' ? 1 : 0))
       return `${named.join('+')}+${mods.includes('⇧') ? '⇧' : ''}${mac.slice(mods.length)}`

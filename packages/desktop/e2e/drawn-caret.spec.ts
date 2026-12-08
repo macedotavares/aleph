@@ -153,7 +153,7 @@ function linesOf(page: Page) {
     for (let i = 0; i < text.length; i++) {
       r.setStart(text, i)
       r.setEnd(text, i + 1)
-      const b = inPage([...r.getClientRects()].filter((q) => q.height > 0)[0])
+      const b = inPage([...r.getClientRects()].find((q) => q.height > 0))
       const line = lines[lines.length - 1]
       if (!line || Math.abs(b.top - line.top) > 2) lines.push({ start: i, top: b.top, right: b.right })
       else line.right = b.right

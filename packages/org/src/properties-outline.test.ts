@@ -170,7 +170,7 @@ describe('a Properties outline, written', () => {
         `**** [[id:${DEF_DUE}][due]]\n***** <2026-11-26 Thu>\n` +
         `:PROPERTIES:\n:ID: ${DUE}\n:CREATED: [2026-11-24 Tue 09:00]\n:UPDATED: [2026-11-24 Tue 09:03]\n:END:\n` +
         `**** rating\n***** 4\n${d(RATING)}out of five\n****** a row under the value\n` +
-        `${d('01a00000-0000-7000-8000-0000000000e4')}` +
+        d('01a00000-0000-7000-8000-0000000000e4') +
         '**** Mood\n***** calm\n***** bright\n' +
         `*** a row of notes\n`,
     )

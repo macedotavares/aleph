@@ -112,8 +112,7 @@ function buildGraph(db: Database): TagGraph {
 function walk(start: string, next: (id: string) => string[]): Array<{ id: string; depth: number }> {
   const out: Array<{ id: string; depth: number }> = [{ id: start, depth: 0 }]
   const seen = new Set([start])
-  for (let i = 0; i < out.length; i++) {
-    const { id, depth } = present(out[i])
+  for (const { id, depth } of out) {
     for (const n of next(id)) {
       if (seen.has(n)) continue
       seen.add(n)

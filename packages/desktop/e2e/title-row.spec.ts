@@ -188,7 +188,7 @@ test('deleting the only row leaves the caret in the title', async () => {
 
     // A click right of the text leaves the caret at its end.
     await text(page, 'Only child').click()
-    for (let i = 0; i < 'Only child'.length; i++) await page.keyboard.press('Backspace')
+    for (const key of Array.from('Only child', () => 'Backspace')) await page.keyboard.press(key)
     // Backspace on the empty row deletes it.
     await page.keyboard.press('Backspace')
     await expect(page.locator('.app-main .outline-item-row[data-row-key]')).toHaveCount(0)
