@@ -152,7 +152,8 @@ describe('writing emphasis', () => {
         let text = ''
         for (let c = 1 + rand(5); c > 0; c--) text += ALPHABET[rand(ALPHABET.length)]
         const em = STYLES.filter(() => rand(3) === 0)
-        if (rand(8) === 0) pieces.push({ kind: 'raw', text: '[[id:x][A]]', em })
+        const raw = rand(8) === 0
+        if (raw) pieces.push({ kind: 'raw', text: '[[id:x][A]]', em })
         else if (rand(8) === 0) pieces.push({ kind: 'code', text: text.replace(/[~=]/g, 'c'), mark: '~', em })
         else pieces.push({ kind: 'text', text, em })
       }
