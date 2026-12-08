@@ -225,7 +225,7 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
   const after = sim.getPointPositionsArray()
   let zeros = 0
   for (let i = 0; i < after.length; i++) if (after[i] === 0) zeros++
-  log(`layout ${size} ${handoff} space ${SPACE} step gpu ${JSON.stringify(stats(stepGpu))} wall ${stepWall.toFixed(1)} nan ${nans(after)} zeros ${zeros} lost ${simGl.isContextLost()} sample ${Array.from(after.slice(0, 4)).map(v => v.toFixed(1))}`)
+  log(`layout ${size} ${handoff} space ${SPACE} step gpu ${JSON.stringify(stats(stepGpu))} wall ${stepWall.toFixed(1)} nan ${nans(after)} zeros ${zeros} lost ${String(simGl.isContextLost())} sample ${String(Array.from(after.slice(0, 4)).map(v => v.toFixed(1)))}`)
   // Each pass of a step alone, by the clock: a one-pixel read waits for it
   // (shared only: the read is on the drawing's context, which runs it).
   if (q.get('passes') && handoff === 'shared') {
@@ -255,7 +255,7 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
     if (typeof lo.runPass === 'function') {
       // Each link pass ten times between two reads: ANGLE defers work to the
       // pass that reads it, so one pass alone reads roughly.
-      log(`layout ${size} the busiest node's links, in ${li.maxPointDegree}, out ${lo.maxPointDegree}`)
+      log(`layout ${size} the busiest node's links, in ${String(li.maxPointDegree)}, out ${String(lo.maxPointDegree)}`)
       const tenTimes: Record<string, number> = {}
       // Waits on a fence for the GPU's queue to empty: WebGL signals one only
       // between tasks, so it's polled from a timer.
@@ -302,7 +302,7 @@ export async function appLayout(g: Graph, size: string): Promise<void> {
       }
     }
     const medians = Object.fromEntries(Object.entries(times).map(([k, v]) => [k, stats(v.slice(1)).median]))
-    log(`layout ${size} passes ${JSON.stringify(medians)} levels ${mb.levels} nearFieldSlots ${mb.nearFieldSlots} read ${read}`)
+    log(`layout ${size} passes ${JSON.stringify(medians)} levels ${String(mb.levels)} nearFieldSlots ${String(mb.nearFieldSlots)} read ${read}`)
   }
   if (seconds === 0) {
     result({ handoff, cfg: q.get('cfg'), stepGpu: stats(stepGpu) })

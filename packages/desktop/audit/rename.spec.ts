@@ -406,14 +406,14 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       heapAfter: after.memory?.heap ?? null,
     }
     Object.assign(out, summary)
-    console.log(`[probe] the node's page: main held ${summary.opened.held} ms, felt ${summary.opened.felt} ms`)
-    console.log(`[probe] End on its page: main held ${summary.ended.held} ms, felt ${summary.ended.felt} ms`)
-    console.log(`[probe] typing: main held ${summary.typing.held} ms, first commit ${summary.typing.firstCommitAfterKey} ms after its key`)
-    console.log(`[probe] edit ended (${how}) and the catch-up: main held ${held} ms at most (${summary.editEnd.itsOwn} ms until first quiet, ${summary.editEnd.after} ms after)`)
+    console.log(`[probe] the node's page: main held ${String(summary.opened.held)} ms, felt ${summary.opened.felt} ms`)
+    console.log(`[probe] End on its page: main held ${String(summary.ended.held)} ms, felt ${summary.ended.felt} ms`)
+    console.log(`[probe] typing: main held ${String(summary.typing.held)} ms, first commit ${String(summary.typing.firstCommitAfterKey)} ms after its key`)
+    console.log(`[probe] edit ended (${how}) and the catch-up: main held ${String(held)} ms at most (${String(summary.editEnd.itsOwn)} ms until first quiet, ${String(summary.editEnd.after)} ms after)`)
     console.log(
       `[probe] catch-up: ${catchUp.steps} steps (${Object.entries(catchUp.kinds).map(([k, n]) => `${n} ${k}`).join(', ')}) among ${catchUp.saves} saves; ` +
-        `main per step median ${catchUp.main.median} ms, slowest ${catchUp.main.slowest} ms, ${catchUp.main.over} over ${STEP_MS} ms; ` +
-        `to its landing median ${catchUp.landed.median} ms, slowest ${catchUp.landed.slowest} ms, ${catchUp.landed.over} over ${STEP_MS} ms; ` +
+        `main per step median ${String(catchUp.main.median)} ms, slowest ${String(catchUp.main.slowest)} ms, ${catchUp.main.over} over ${STEP_MS} ms; ` +
+        `to its landing median ${String(catchUp.landed.median)} ms, slowest ${String(catchUp.landed.slowest)} ms, ${catchUp.landed.over} over ${STEP_MS} ms; ` +
         `${catchUp.nothingToWrite} with nothing to write`,
     )
     console.log(
@@ -423,29 +423,29 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     console.log(
       `[probe] catch-up: ${catchUp.filesWritten} files written by its landings; ${(written.bytes / 1_048_576).toFixed(1)} MB landed in the folder in ${written.writes} writes` +
         (written.byFile[0] === undefined ? '; ' : `, ${written.byFile[0].path} (${(written.byFile[0].size / 1_048_576).toFixed(1)} MB) ${written.byFile[0].writes} times; `) +
-        `at most ${catchUp.filesRendered.most} files rendered and ${catchUp.rowsRead.most} rows read a landing; ` +
-        `${catchUp.totalMs} ms from the first step to the last landing, ${catchUp.fromEditEndMs} ms from the edit's end`,
+        `at most ${String(catchUp.filesRendered.most)} files rendered and ${String(catchUp.rowsRead.most)} rows read a landing; ` +
+        `${String(catchUp.totalMs)} ms from the first step to the last landing, ${String(catchUp.fromEditEndMs)} ms from the edit's end`,
     )
     console.log(
       `[probe] the catch-up's heap: from ${catchUp.heap.startMB} MB to a peak of ${catchUp.heap.peakUsedMB} MB used, ${catchUp.heap.peakTotalMB} MB allocated (${catchUp.heap.samples} samples)`,
     )
-    console.log(`[probe] a step rendered ${catchUp.drawn.median} M characters, ${catchUp.drawn.most} at most`)
+    console.log(`[probe] a step rendered ${String(catchUp.drawn.median)} M characters, ${String(catchUp.drawn.most)} at most`)
     console.log(
       '[probe] catch-up: each large month written: ' +
         largeMonths.map(m => [m.path, String(m.writes), 'times (at most', String(m.most) + ')'].join(' ')).join(', '),
     )
     console.log('[probe] the longest wait from a rendered step to its landing: ' + String(lagMs) + ' ms')
     console.log("[probe] the heap's peak came " + String(peakAfterLanding) + ' ms after the landing before it')
-    console.log(`[probe] heap after: main ${summary.heapAfter?.main} MB, window ${summary.heapAfter?.window} MB`)
+    console.log(`[probe] heap after: main ${String(summary.heapAfter?.main)} MB, window ${String(summary.heapAfter?.window)} MB`)
     for (const x of steps) {
       const what =
         x.kind === 'rendered'
-          ? `${x.holders} holders rendered, ${x.ahead} files ahead${x.drawn === undefined ? '' : `, ${x.drawn} M characters rendered`}`
+          ? `${String(x.holders)} holders rendered, ${String(x.ahead)} files ahead${x.drawn === undefined ? '' : `, ${x.drawn} M characters rendered`}`
           : x.kind === 'landed'
-            ? `${x.files} files written, ${x.rendered} rendered, ${x.rows} rows read`
+            ? `${x.files} files written, ${String(x.rendered)} rendered, ${String(x.rows)} rows read`
             : x.kind === 'gathered'
-              ? `${x.holders} holders read`
-              : `${x.path} (${x.mb} MB)`
+              ? `${String(x.holders)} holders read`
+              : `${String(x.path)} (${String(x.mb)} MB)`
       console.log(`[probe]   ${x.at} ${x.kind}: ${what}; ${x.main} ms main, ${x.took} ms to its landing`)
     }
 

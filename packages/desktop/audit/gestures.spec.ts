@@ -100,7 +100,7 @@ test('the gestures', async () => {
       await s.measure(name, act, opts)
     } catch (err) {
       failed.push(name)
-      console.log(`${name}: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      console.log(`${name}: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
       await s.page.keyboard.press('Escape').catch(() => {})
     }
   }
@@ -357,7 +357,7 @@ test('the gestures', async () => {
       }
     } catch (err) {
       failed.push('a second computer')
-      console.log(`a second computer: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      console.log(`a second computer: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
     }
     // The Graph last: its layout held the window for minutes after it at the
     // larger sizes, inside the gestures that followed (E3). Leaving it is a

@@ -117,7 +117,7 @@ test('the Library filter', async () => {
       out.push(rec)
       console.log(`[probe] ${filter}: ${name}: acted ${rec.acted} ms, longest hold ${rec.longestHold} ms; answer ${JSON.stringify(answer ?? null)}`)
     } catch (err) {
-      console.log(`[probe] ${filter}: ${name}: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      console.log(`[probe] ${filter}: ${name}: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
     }
   }
 

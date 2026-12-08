@@ -47,4 +47,4 @@ async function main() {
   log(`loaded ${g.n} nodes, ${g.m} edges in ${Math.round(performance.now() - t0)} ms`)
   await tests[params['test']!]!(g, size, params['layout'])
 }
-main().catch(e => log(`ERROR ${e?.stack ?? e}`)).finally(done)
+main().catch(e => log(`ERROR ${String(e?.stack ?? e)}`)).finally(done)

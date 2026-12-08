@@ -272,7 +272,7 @@ test('large writes of your own', async () => {
       console.log(`[probe] ${name}: peak MB ${JSON.stringify(rec.peakMB)}; statements ${JSON.stringify(rec.statements)}`)
       for (const f of rec.failures.slice(0, 4)) console.log(`[probe] ${name}: app said: ${f}`)
     } catch (err) {
-      console.log(`[probe] ${name}: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      console.log(`[probe] ${name}: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
       await s.page.keyboard.press('Escape').catch(() => {})
     }
   }

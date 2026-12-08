@@ -343,7 +343,7 @@ test('a large file changed outside Aleph', async () => {
       for (const o of heard.other.slice(0, 4)) console.log(`[probe] ${gesture}: app: ${o}`)
       for (const f of rec.failures.slice(0, 4)) console.log(`[probe] ${gesture}: app said: ${f}`)
     } catch (err) {
-      console.log(`[probe] ${gesture}: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      console.log(`[probe] ${gesture}: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
     }
   }
 

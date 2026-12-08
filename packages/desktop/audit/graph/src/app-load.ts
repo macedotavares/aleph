@@ -235,7 +235,7 @@ async function check(
   let startApart = 0
   for (let k = 0; k < 2 * n; k++) if (at0.own[k] !== at0.mine[k]) startApart++
   const stepsSame = JSON.stringify(own.random.state) === JSON.stringify(mine.random.state)
-  log(`check: ${n} nodes, ${links.length / 2} links, ${steps} steps; start apart ${startApart}; after: ${apart} coordinates apart, most ${most}; ${moved} moved; random same after load ${loadSame}, after steps ${stepsSame}`)
+  log(`check: ${n} nodes, ${links.length / 2} links, ${steps} steps; start apart ${startApart}; after: ${apart} coordinates apart, most ${most}; ${moved} moved; random same after load ${String(loadSame)}, after steps ${String(stepsSame)}`)
   result({ test: 'app-load', check: steps, nodes: n, links: links.length / 2, startApart, apart, most, moved, loadSame, stepsSame })
   own.sim.destroy()
   mine.sim.destroy()

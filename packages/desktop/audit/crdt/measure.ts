@@ -284,7 +284,7 @@ function step(runtime: 'node' | 'electron', stepArgs: string[]): Record<string, 
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   })
-  if (r.status !== 0) throw new Error(`${stepArgs[0]} failed (${r.status ?? r.signal}):\n${r.stderr}`)
+  if (r.status !== 0) throw new Error(`${String(stepArgs[0])} failed (${String(r.status ?? r.signal)}):\n${r.stderr}`)
   const line = present(r.stdout.trim().split('\n').at(-1))
   return JSON.parse(line) as Record<string, unknown>
 }
@@ -374,7 +374,7 @@ function nativeLoads(snapshot: string, name: DocumentName, sampleArg: string, ru
   const loads: Record<string, unknown>[] = []
   for (let i = 0; i < runs; i++) {
     const r = spawnSync(swift, ['load', snapshot, name, sampleArg], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    if (r.status !== 0) throw new Error(`native load failed (${r.status ?? r.signal}):\n${r.stderr}`)
+    if (r.status !== 0) throw new Error(`native load failed (${String(r.status ?? r.signal)}):\n${r.stderr}`)
     loads.push(JSON.parse(present(r.stdout.trim().split('\n').at(-1))) as Record<string, unknown>)
   }
   return loads
@@ -455,7 +455,7 @@ function grow(): void {
     const snapshot = join(outDir, `${name}.snapshot`)
     const shallow = join(outDir, `${name}.shallow`)
     const m = spawnSync(swift, ['merge', snapshot, shallow, base, ...updates], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    if (m.status !== 0) throw new Error(`merge failed (${m.status ?? m.signal}):\n${m.stderr}`)
+    if (m.status !== 0) throw new Error(`merge failed (${String(m.status ?? m.signal)}):\n${m.stderr}`)
     const merge = JSON.parse(present(m.stdout.trim().split('\n').at(-1))) as Record<string, unknown>
     for (const u of updates) rmSync(u)
     const snap = readFileSync(snapshot)
@@ -487,7 +487,7 @@ function grow(): void {
       const mem = (step: string) => median(ok.map(l => present((l['memory'] as Record<string, Memory>)[step]).wasm))
       console.log(`  WASM: load ${median(ms('loadMs')).toFixed(1)} ms, first write ${median(ms('firstWriteMs')).toFixed(1)} ms, read every block ${median(ms('readAllMs')).toFixed(0)} ms; WASM loaded ${mb(mem('loaded'))}, written ${mb(mem('written'))}, every block read ${mb(mem('readAll'))}`)
     }
-    if (ok.length < loads.length) console.log(`  WASM: ${loads.length - ok.length} of ${loads.length} loads failed: ${String(present(loads.find(l => l['failed'] !== undefined))['failed']).split('\n')[0]}`)
+    if (ok.length < loads.length) console.log(`  WASM: ${loads.length - ok.length} of ${loads.length} loads failed: ${String(String(present(loads.find(l => l['failed'] !== undefined))['failed']).split('\n')[0])}`)
   }
 }
 
@@ -1204,7 +1204,7 @@ function bucketsMerge(): void {
 function bucketsReport(): void {
   const [label, ...ns] = args.slice(2)
   const read = (name: string) => {
-    const file = join(results, `crdt-buckets-${label}-${name}.json`)
+    const file = join(results, `crdt-buckets-${String(label)}-${name}.json`)
     if (!existsSync(file) || readFileSync(file, 'utf8').trim() === '') return null
     return JSON.parse(readFileSync(file, 'utf8')) as Record<string, any>
   }
@@ -1212,7 +1212,7 @@ function bucketsReport(): void {
   const s = (x: number) => `${(x / 1000).toFixed(1)} s`
   const crdt = (w: Record<string, number>) => present(w['readMs']) + present(w['loadMs']) + present(w['opsMs']) + present(w['commitMs'])
 
-  console.log(`\n${label}: a bucket\n`)
+  console.log(`\n${String(label)}: a bucket\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
   const runs = ns.map(n => read(n))
@@ -1228,7 +1228,7 @@ function bucketsReport(): void {
   row('A new device reads every bucket', r => `${s(r['every']['totalMs'])}, ${s(r['electronEvery']['totalMs'])} in Electron`)
   row('Its peak WASM', r => mb(r['every']['memory']['end']['wasm']))
 
-  console.log(`\n${label}: a write, its CRDT work (median; cold, then warm)\n`)
+  console.log(`\n${String(label)}: a write, its CRDT work (median; cold, then warm)\n`)
   console.log(`| Gesture | ${ns.map(n => `${n} buckets`).join(' | ')} | Buckets it changes | Bytes |`)
   console.log(`|---|${ns.map(() => '---|').join('')}---|---|`)
   const writes = ns.map(n => read(`${n}-writes`)?.['writes'] as Record<string, any>[] | undefined)
@@ -1245,7 +1245,7 @@ function bucketsReport(): void {
     console.log(`| ${g} | ${cells.join(' | ')} | ${sample.length > 0 ? median(sample.map(w => w['buckets'].length)) : '–'} | ${sample.length > 0 ? median(sample.map(w => w['bytes'])) : '–'} |`)
   }
 
-  console.log(`\n${label}: a day of 5,000 writes, and another device taking it\n`)
+  console.log(`\n${String(label)}: a day of 5,000 writes, and another device taking it\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
   const days = ns.map(n => read(`${n}-day`))
@@ -1255,22 +1255,22 @@ function bucketsReport(): void {
   drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i])['crdtMs']['median'], 2)} / ${ms(present(days[i])['crdtMs']['p95'])} / ${ms(present(days[i])['crdtMs']['p99'])} / ${ms(present(days[i])['crdtMs']['max'])}`))
   drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i])['crdtMs']['total'])))
   drow('Buckets it changed', i => (days[i] === null ? '–' : String(present(days[i])['buckets'])))
-  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${present(days[i])['updates']} (${mb(present(days[i])['bytes'])})`))
+  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${String(present(days[i])['updates'])} (${mb(present(days[i])['bytes'])})`))
   drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(present(days[i])['memory']['wasm'])))
   drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(present(takes[i])['totalMs'] - present(takes[i])['compactMs'])} (loads ${s(present(takes[i])['loadMs'])}, imports ${s(present(takes[i])['importMs'])})`))
   drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(present(etakes[i])['totalMs'])))
   drow('Compacting what it took', i => (takes[i] === null ? '–' : s(present(takes[i])['compactMs'])))
   drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(present(takes[i])['memory']['end']['wasm'])))
 
-  console.log(`\n${label}: two devices, half a day each, merged\n`)
+  console.log(`\n${String(label)}: two devices, half a day each, merged\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
   const merges = ns.map(n => read(`${n}-merge`))
   const mrow = (name: string, f: (m: Record<string, any>) => string) => console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`)
-  mrow('Each takes the other\'s', m => `${s(m['macTakes']['ms'])} and ${s(m['phoneTakes']['ms'])} (${m['macTakes']['buckets']} and ${m['phoneTakes']['buckets']} buckets)`)
-  mrow('Repairs found (moved two ways, cycles, texts)', m => `${m['repairs']['mac']['found']['movedTwoWays']}, ${m['repairs']['mac']['found']['cycles']}, ${m['repairs']['mac']['found']['texts'] + m['repairs']['phone']['found']['texts']}`)
-  mrow('Repairs written, by whose write lost', m => `${m['repairs']['mac']['written']} on the Mac, ${m['repairs']['phone']['written']} on the phone, in ${ms(m['repairs']['mac']['ms'] + m['repairs']['phone']['ms'])}`)
-  mrow('Buckets that differ after', m => `${m['differ']} of ${m['changedBuckets']}`)
+  mrow('Each takes the other\'s', m => `${s(m['macTakes']['ms'])} and ${s(m['phoneTakes']['ms'])} (${String(m['macTakes']['buckets'])} and ${String(m['phoneTakes']['buckets'])} buckets)`)
+  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs']['mac']['found']['movedTwoWays'])}, ${String(m['repairs']['mac']['found']['cycles'])}, ${String(m['repairs']['mac']['found']['texts'] + m['repairs']['phone']['found']['texts'])}`)
+  mrow('Repairs written, by whose write lost', m => `${String(m['repairs']['mac']['written'])} on the Mac, ${String(m['repairs']['phone']['written'])} on the phone, in ${ms(m['repairs']['mac']['ms'] + m['repairs']['phone']['ms'])}`)
+  mrow('Buckets that differ after', m => `${String(m['differ'])} of ${String(m['changedBuckets'])}`)
 }
 
 function buckets(): void {

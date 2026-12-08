@@ -132,7 +132,7 @@ test('long lists', async () => {
   const text = s.text()
   const t = findTargets(text)
   const searchNode = /^\*+ .*\n:PROPERTIES:\n:ID: (\S+)\n(?:(?!:END:).*\n)*?:KIND: search\n:QUERY: .*"kind":"tag"/m.exec(text)?.[1] ?? null
-  console.log(`[probe] ${s.run.blocks} blocks; tag #${t.tag.name} (${t.tag.rows}); search node ${searchNode}`)
+  console.log(`[probe] ${s.run.blocks} blocks; tag #${t.tag.name} (${t.tag.rows}); search node ${String(searchNode)}`)
   mkdirSync(outDir, { recursive: true })
   await install(s)
   const out: Array<Record<string, unknown>> = []
@@ -214,7 +214,7 @@ test('long lists', async () => {
       const top = rec.sql[0]?.[0]
       if (top !== undefined) console.log(`[probe]    top statement ${top.ms} ms x${top.count}: ${top.sql.slice(0, 150)}`)
     } catch (err) {
-      console.log(`[probe] ${name}: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+      console.log(`[probe] ${name}: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
       await s.page.keyboard.press('Escape').catch(() => {})
     }
   }

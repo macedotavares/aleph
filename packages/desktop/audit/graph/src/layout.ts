@@ -30,7 +30,7 @@ export async function layoutWorker(kind: 'd3' | 'fa2', g: Graph, size: string): 
           gl.finish()
           land.push(performance.now() - s)
         }
-        if (d.tick % 10 === 0) log(`${kind} ${size} tick ${d.tick} ${Math.round(d.ms)} ms${d.alpha ? ` alpha ${d.alpha.toFixed(3)}` : ''}`)
+        if (d.tick % 10 === 0) log(`${kind} ${size} tick ${String(d.tick)} ${Math.round(d.ms)} ms${d.alpha ? ` alpha ${String(d.alpha.toFixed(3))}` : ''}`)
       } else {
         w.terminate()
         resolve({ ...d, firstTickMs: first, wallMs: performance.now() - t0 })

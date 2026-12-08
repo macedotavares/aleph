@@ -57,7 +57,7 @@ function stampOf(line: string): number | null {
   const m = /^(\d\d:\d\d:\d\d\.\d\d\d)/.exec(line)
   if (m === null) return null
   const now = Date.now()
-  let at = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T${m[1]}Z`)
+  let at = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T${String(m[1])}Z`)
   if (at > now + 1000) at -= 86_400_000
   return at
 }
@@ -206,12 +206,12 @@ test("another computer's changes taken", async () => {
         }
         out.push(rec)
         const big = holds.filter(h => h.ms >= 40)
-        console.log(`[probe] taken: ${name}: held ${rec.held} ms; longest hold ${rec.longestHold} ms; ${big.length} holds of 40 ms or more: ${big.map(h => `${h.ms}@${h.after}`).join(', ')}`)
+        console.log(`[probe] taken: ${name}: held ${String(rec.held)} ms; longest hold ${rec.longestHold} ms; ${big.length} holds of 40 ms or more: ${big.map(h => `${h.ms}@${h.after}`).join(', ')}`)
         console.log(`[probe] taken: ${name}: scopes ${JSON.stringify(scopes)}`)
         console.log(`[probe] taken: ${name}: statements ${JSON.stringify(rec.statements)}; window ${JSON.stringify(rec.window)}`)
         for (const l of log.filter(x => /\[document\]|\[role\]/.test(x)).slice(0, 8)) console.log(`[probe] taken: ${name}: it said: ${l.slice(0, 260)}`)
       } catch (err) {
-        console.log(`[probe] taken: ${name}: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+        console.log(`[probe] taken: ${name}: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
       }
     }
 
@@ -264,12 +264,12 @@ test("another computer's changes taken", async () => {
           console.log(
             `[probe] the role passed (${name}), the ${part}: hand-over ${rec.handOverMs ?? '?'} ms; longest hold ${side.before.longest} ms before the take ` +
               `(${side.before.over100} over 100, ${side.before.over250} over 250), ${side.after.longest} ms after (${side.after.over250} over 250); ` +
-              `held ${side.held} ms; git ${JSON.stringify(side.git)}; heap ${side.heap} MB`,
+              `held ${side.held} ms; git ${JSON.stringify(side.git)}; heap ${String(side.heap)} MB`,
           )
         }
         for (const l of rec.log.slice(0, 12)) console.log(`[probe] the role passed (${name}): it said: ${l.slice(0, 260)}`)
       } catch (err) {
-        console.log(`[probe] the role passed (${name}): FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
+        console.log(`[probe] the role passed (${name}): FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
       }
     }
 

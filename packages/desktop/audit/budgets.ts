@@ -73,7 +73,7 @@ function valueOf(name: string): string | undefined {
 }
 const KNOWN = new Set(['--workspaces', '--from', '--again', '--read', '--set'])
 for (let i = 0; i < args.length; i++) {
-  if (!KNOWN.has(present(args[i]))) stop(`usage: pnpm test:budgets [--workspaces [--from <folder>] [--again]] [--read] [--set]; "${args[i]}" is none of them`)
+  if (!KNOWN.has(present(args[i]))) stop(`usage: pnpm test:budgets [--workspaces [--from <folder>] [--again]] [--read] [--set]; "${String(args[i])}" is none of them`)
   if (args[i] === '--from') i++
 }
 
@@ -109,7 +109,7 @@ function makeWorkspaces(): void {
     },
   })
   const grow = spawnSync('pnpm', ['grow-workspace', '--from', small, '--blocks', String(GROWN_BLOCKS), '--out', grown], { cwd: DESKTOP, stdio: 'inherit' })
-  if (grow.status !== 0) stop(`pnpm grow-workspace stopped (exit ${grow.status ?? grow.signal}); ${grown} is left as it stopped`)
+  if (grow.status !== 0) stop(`pnpm grow-workspace stopped (exit ${String(grow.status ?? grow.signal)}); ${grown} is left as it stopped`)
   console.log(`made ${small} (${blocksIn(small).toLocaleString('en')} blocks) and ${grown} (${blocksIn(grown).toLocaleString('en')} blocks)`)
 }
 
@@ -157,7 +157,7 @@ function runCatalogue(size: Size, app: string): void {
   const ran = spawnSync(join(DESKTOP, 'node_modules', '.bin', 'playwright'), ['test', '--config', 'audit/playwright.config.ts'], { cwd: DESKTOP, env, stdio: 'inherit' })
   const saved = join(RESULTS, `${LABEL[size]}.json`)
   const fresh = existsSync(saved) && statSync(saved).mtimeMs >= started
-  if (ran.status !== 0 || !fresh) stop(`the catalogue stopped on the ${size} workspace (exit ${ran.status ?? ran.signal}${fresh ? '' : ', no run saved'})`)
+  if (ran.status !== 0 || !fresh) stop(`the catalogue stopped on the ${size} workspace (exit ${String(ran.status ?? ran.signal)}${fresh ? '' : ', no run saved'})`)
 }
 
 function readRun(size: Size): RunOf {
