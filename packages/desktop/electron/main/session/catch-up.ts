@@ -179,7 +179,10 @@ export function installCatchUp(s: SessionOpen): void {
           `${(chars / 1_048_576).toFixed(1)} M characters; ${(drawn / 1_048_576).toFixed(1)} M characters rendered)`,
       )
     } else if (step === 'gathered') console.log(`[org] a step of a rename's catch-up read ${rows} of its holders in ${ms} ms`)
-    else console.log(`[org] a step of a rename's catch-up read ${path}${step === 'primed' ? ' (cut)' : ''} (${(bytes / 1_048_576).toFixed(1)} MB) in ${ms} ms`)
+    else
+      console.log(
+        `[org] a step of a rename's catch-up read ${String(path)}${step === 'primed' ? ' (cut)' : ''} (${(bytes / 1_048_576).toFixed(1)} MB) in ${ms} ms`,
+      )
   }
 
   /**

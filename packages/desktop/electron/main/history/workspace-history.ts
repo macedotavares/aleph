@@ -907,7 +907,7 @@ export class WorkspaceHistory implements HistoryPort {
     if (path.startsWith(`${LIBRARY_DIR}/`)) return [ROOT_BLOCK_ID]
     const month = /^calendar\/(\d{4})-\d{2}\.org$/u.exec(path)
     if (month === null) return [DAYS_BLOCK_ID, ROOT_BLOCK_ID]
-    const yearPath = `${CALENDAR_DIR}/${month[1]}.org`
+    const yearPath = `${CALENDAR_DIR}/${String(month[1])}.org`
     const blob = tree.get(yearPath)
     if (blob === undefined) return [DAYS_BLOCK_ID, ROOT_BLOCK_ID]
     let year = this.nodes.get(blob)

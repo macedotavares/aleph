@@ -67,7 +67,7 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   if (imageUrl !== null) {
     try {
       const got = await readWebBody(new URL(imageUrl, url).toString(), IMAGE_LIMIT, 'image/*')
-      if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) image = `data:${got.type.split(';')[0]};base64,${got.bytes.toString('base64')}`
+      if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) image = `data:${String(got.type.split(';')[0])};base64,${got.bytes.toString('base64')}`
     } catch {
       // why: an image that can't be fetched leaves the preview without one.
       image = null

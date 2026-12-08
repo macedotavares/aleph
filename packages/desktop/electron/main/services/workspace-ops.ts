@@ -203,7 +203,7 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       const value: FieldValue | undefined = op.ref !== undefined ? { ref: op.ref } : op.value
       if (value === undefined) throw new Error('a field op takes a value or a ref')
       addFieldValue(ctx, id, op.field, value, named, aliases)
-      return `${op.field} of ${id}: ${op.value ?? op.ref}`
+      return `${op.field} of ${id}: ${String(op.value ?? op.ref)}`
     }
     case 'unfield': {
       const id = ref(op.id)
@@ -273,7 +273,7 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
         ...(op.multi === undefined ? {} : { multi: op.multi }),
         ...(op.partOf === undefined ? {} : { partOf: op.partOf }),
       })
-      return `${op.field}: multi ${after.multi}, part of ${after.partOf === true}`
+      return `${op.field}: multi ${String(after.multi)}, part of ${String(after.partOf === true)}`
     }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)

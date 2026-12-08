@@ -74,7 +74,7 @@ export function createGit(binary: string, gitDir: string): Git {
           (err, stdout, stderr) => {
             running.delete(child)
             auditGit(args, performance.now() - start, (input?.length ?? 0) + stdout.length)
-            if (err) reject(new Error(`git ${args[0]}: ${stderr.trim() || err.message}`))
+            if (err) reject(new Error(`git ${String(args[0])}: ${stderr.trim() || err.message}`))
             else resolve(stdout)
           },
         )
@@ -93,7 +93,7 @@ export function createGit(binary: string, gitDir: string): Git {
       })
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
-      if (out.status !== 0) throw new Error(`git ${args[0]}: ${out.stderr.trim()}`)
+      if (out.status !== 0) throw new Error(`git ${String(args[0])}: ${out.stderr.trim()}`)
       return out.stdout
     },
     runSyncBytes(args, input) {
@@ -105,7 +105,7 @@ export function createGit(binary: string, gitDir: string): Git {
       })
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
-      if (out.status !== 0) throw new Error(`git ${args[0]}: ${out.stderr.toString('utf8').trim()}`)
+      if (out.status !== 0) throw new Error(`git ${String(args[0])}: ${out.stderr.toString('utf8').trim()}`)
       return out.stdout
     },
     stopAll() {

@@ -452,7 +452,7 @@ export function installSave(s: SessionOpen): void {
     const how =
       (step ? "a rename's catch-up landing: " : '') +
       (out.full === null
-        ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
+        ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${String(out.rows)} rows read`
         : `everything rendered: ${out.full}`)
     const texts = new Map<string, SavedText | null>()
     // The texts' length stands in for their bytes: a save that flies has

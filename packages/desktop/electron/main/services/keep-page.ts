@@ -50,7 +50,7 @@ const today = () => {
 /** Today in the words a day's name uses: "17 November 2026". */
 const todayInWords = () => {
   const d = new Date()
-  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`
+  return `${d.getDate()} ${String(MONTH_NAMES[d.getMonth()])} ${d.getFullYear()}`
 }
 
 /**

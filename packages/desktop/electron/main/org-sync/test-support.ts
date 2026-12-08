@@ -176,7 +176,7 @@ export function graphOf(db: Database) {
        LEFT JOIN block_properties bp ON bp.id = v.property_id`,
   )
     .map(r => {
-      const source = r.source_kind === 'value' ? `a value of ${r.holder}` : `${r.source_kind} ${stamps.has(r.source_id) ? 'a stamp' : r.source_id}`
+      const source = r.source_kind === 'value' ? `a value of ${String(r.holder)}` : `${r.source_kind} ${stamps.has(r.source_id) ? 'a stamp' : r.source_id}`
       return `${source}: ${r.kind} ${r.target}${r.sole === 1 ? ' (sole)' : ''}`
     })
     .sort()

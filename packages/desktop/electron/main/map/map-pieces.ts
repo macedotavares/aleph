@@ -99,7 +99,7 @@ export function pieceOf(url: string): PieceKey | null {
   }
   if (parsed.host === 'fonts') {
     const m = /^([^/]+)\/(\d+-\d+)\.pbf$/.exec(path)
-    return m === null ? null : { kind: 'file', path: `fonts/${m[1]}/${m[2]}.pbf` }
+    return m === null ? null : { kind: 'file', path: `fonts/${String(m[1])}/${String(m[2])}.pbf` }
   }
   if (parsed.host === 'sprites') {
     return /^ofm(@2x)?\.(json|png)$/.test(path) ? { kind: 'file', path: `sprites/${path}` } : null

@@ -652,7 +652,7 @@ export class HeldFile {
     this.read = { rows: scope.blocks.size, lists: scope.parents.size }
     const model = SerializeModel.loadFiles(this.db, scope, globals)
     // A request a page, each with its own trace, all taking subtrees from the same cuts.
-    const keyOf = (i: number) => `${this.path}#${pageIds[i]}`
+    const keyOf = (i: number) => `${this.path}#${String(pageIds[i])}`
     const requests: FileRequest[] = []
     const caches = new Map<string, CutSet>()
     const traces = new Map<string, CutTrace>()
@@ -1004,7 +1004,7 @@ class FileScopeWalk extends IndexWalk {
     }
     const page = LIBRARY_FILE.exec(path)
     // Only the spelling `libraryFile` writes: another is a file the writer never makes.
-    if (page !== null && path === `library/${Number(page[1])}-${page[2]}.org`) {
+    if (page !== null && path === `library/${Number(page[1])}-${String(page[2])}.org`) {
       this.root()
       let pages: readonly string[] | undefined = only ?? this.pages.get(path)
       if (pages === undefined) {

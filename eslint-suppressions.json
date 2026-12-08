@@ -2714,7 +2714,7 @@
       "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/desktop/electron/main/history/restore.ts": {
@@ -2795,7 +2795,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 4
@@ -2985,9 +2985,6 @@
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     }
@@ -3052,7 +3049,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 5
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -3206,7 +3203,7 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 1
     },
     "complexity": {
       "count": 3
@@ -3575,7 +3572,7 @@
   },
   "packages/desktop/electron/main/org-sync/test-support.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 13
+      "count": 12
     },
     "max-lines-per-function": {
       "count": 1
@@ -4295,7 +4292,7 @@
   },
   "packages/desktop/electron/main/services/keep-page.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/desktop/electron/main/services/kept-counts.test.ts": {
@@ -4609,9 +4606,6 @@
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
     },
     "complexity": {
       "count": 2
@@ -5301,9 +5295,6 @@
     }
   },
   "packages/desktop/electron/main/services/trash-view.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -5445,7 +5436,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 2
     },
     "complexity": {
       "count": 1
@@ -5504,7 +5495,7 @@
       "count": 9
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 6
     },
     "complexity": {
       "count": 1
@@ -5640,7 +5631,7 @@
       "count": 6
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 21
+      "count": 20
     },
     "complexity": {
       "count": 5

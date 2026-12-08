@@ -102,7 +102,7 @@ function trashGroups(ctx: Ctx): Array<{ ids: string[]; at: number }> {
   for (const t of entries) {
     const f = facts.get(t.id)
     if (f === undefined) continue
-    const key = f.children === 0 ? `${f.parent}\u0000${f.content}` : `own\u0000${t.id}`
+    const key = f.children === 0 ? `${String(f.parent)}\u0000${f.content}` : `own\u0000${t.id}`
     const group = groups.get(key)
     if (group === undefined) groups.set(key, { ids: [t.id], at: t.at })
     else group.ids.push(t.id)
