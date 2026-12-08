@@ -985,6 +985,14 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/org-sync/reload-trash.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/org-sync/reload.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -1019,7 +1027,7 @@
       "count": 2
     },
     "complexity": {
-      "count": 6
+      "count": 5
     },
     "max-depth": {
       "count": 12
@@ -1034,7 +1042,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 10
+      "count": 9
     },
     "sonarjs/no-duplicated-branches": {
       "count": 1
