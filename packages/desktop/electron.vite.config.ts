@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 // @ts-expect-error: a plain script, with no types of its own.
 import { alephVersion } from './scripts/aleph-version.mjs'
 import { emojiDataPlugin } from './scripts/emoji-data.js'
+import { packagedCspPlugin } from './scripts/packaged-csp.js'
 
 // Aleph's version, read once a build (the repo's root package.json, git's
 // count of commits and the commit): the main process's About panel and
@@ -72,7 +73,9 @@ export default defineConfig({
     root: '.',
     // `virtual:aleph-emoji`, the emoji panel's data in six languages, joined
     // once a build from emojibase's (docs/plans/emoji-panel.md).
-    plugins: [react(), emojiDataPlugin()],
+    // `packagedCspPlugin` drops `ws:` from the page's policy in a production
+    // build; `electron-vite dev` keeps it for the hot reload (S8).
+    plugins: [react(), emojiDataPlugin(), packagedCspPlugin()],
     define: VERSION,
     build: {
       rollupOptions: { input: 'index.html' },

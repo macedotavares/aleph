@@ -533,8 +533,8 @@ kept in the scratchpad (`docs/testing.md`, The user's Aleph):
    `'self'` alone, `object-src`, `base-uri` and `form-action` are `'none'`, no
    directive names a wildcard, an `http:` source, `'unsafe-eval'`, or
    (outside `style-src`) `'unsafe-inline'`, `frame-src` names the two video
-   hosts, and `connect-src` names no source beyond the four it names today
-   (security finding S8);
+   hosts, and `connect-src` names no source beyond the three it needs, with no
+   websocket (security finding S8);
 4. the app loads from its `app.asar`, and each fuse of the binary (read back with
    `@electron/fuses`) is in the state the app wants or in the state it held on
    2026-12-02, so none is weaker than it was. Today seven of the eight fuses are at

@@ -13,8 +13,9 @@
 // app wants, this spec fails once, naming the fuse: its `today` is set to its
 // `wanted` state in the same commit, and the fuse cannot go back unseen (a
 // fuse in a state weaker than its `today` fails). The policy's `connect-src`
-// may name the sources it names today and no others, so S8's fix (no `ws:` in
-// the packaged app) passes without an edit.
+// may name the four sources the app needs and no others: it names no websocket
+// source (S8, fixed 2026-12-08: the production build drops the `ws:` that
+// index.html keeps for the development server's reload).
 //
 // Run against a build kept in the scratchpad (docs/testing.md, The user's Aleph).
 
@@ -74,8 +75,8 @@ const FUSES: Fuse[] = [
   },
 ]
 
-/** `connect-src` may name these and no others (S8: `ws:` is for the development server's reload alone). */
-const CONNECT_SOURCES = ["'self'", 'ws:', 'aleph-asset:', 'aleph-map:']
+/** `connect-src` may name these and no others: the packaged policy names no websocket source (S8). */
+const CONNECT_SOURCES = ["'self'", 'aleph-asset:', 'aleph-map:']
 
 function directives(policy: string): Map<string, string[]> {
   const out = new Map<string, string[]>()
