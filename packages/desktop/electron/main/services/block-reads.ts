@@ -3,10 +3,10 @@
 // the index still holds (docs/plans/split-blocks.md, seam 5).
 
 import { pluckGet, rawAll } from './sql-rows.js'
-import type { Block, ContentKind } from '@aleph/shared'
+import type { Block } from '@aleph/shared'
 import { readNames } from './names.js'
 import { getBlockView } from './views.js'
-import { AppError, type Ctx } from './context.js'
+import { AppError, blockOfColumns, type Ctx } from './context.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { countBlockMentions, batchUnlistedPlacements, batchTaggedCounts } from './complete-rows.js'
 import { fieldCount, firstLiveFieldHolder } from './node-places.js'
@@ -96,14 +96,7 @@ export function getBlock(ctx: Ctx, id: string): Block {
   if (row === undefined) {
     throw AppError.notFound(id)
   }
-  const block: Block = {
-    id: row[0] as string,
-    content: row[1] as string,
-    type: row[2] as ContentKind | null,
-    kind: row[5] as Block['kind'],
-    createdAt: row[3] as number,
-    updatedAt: row[4] as number,
-  }
+  const block: Block = blockOfColumns(row)
   const note = row[6] as string
   if (note !== '') block.note = note
   const task = row[7] as string | null

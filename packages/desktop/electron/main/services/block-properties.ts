@@ -25,11 +25,10 @@ import {
   type ReboundValue,
   type HiddenBlockField,
   type Block,
-  type ContentKind,
   type ValuesMode,
 } from '@aleph/shared'
 import { matchQuery, PICKER_SCOPE } from './search-match.js'
-import { nowMs, AppError, type Ctx } from './context.js'
+import { nowMs, AppError, blockOfColumns, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { stripOrgLinks } from './org-links.js'
 import { reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
@@ -467,14 +466,7 @@ export function propertyValueSuggestions(ctx: Ctx, propertyDefId: string, query:
   // better-sqlite3 binds positionally, so each repeat is supplied again.
   const match = matchQuery(typedWords(query), PICKER_SCOPE)
   const rows = rawAll(ctx.db, PROPERTY_VALUE_SUGGESTIONS_SQL, propertyDefId, excludeBlockId, excludeBlockId, query, match, match ?? '')
-  return rows.map((row) => ({
-    id: row[0] as string,
-    content: row[1] as string,
-    type: row[2] as ContentKind | null,
-    kind: row[5] as Block['kind'],
-    createdAt: row[3] as number,
-    updatedAt: row[4] as number,
-  }))
+  return rows.map((row) => blockOfColumns(row))
 }
 
 /**

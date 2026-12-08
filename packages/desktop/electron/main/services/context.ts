@@ -365,6 +365,22 @@ export interface PlacementRow {
 // --- mappers ---------------------------------------------------------------
 
 /**
+ * The block of a positional row (`rawAll`, `rawGet`) whose first six columns
+ * are `id, content, type, created_at, updated_at, kind`, in that order. A
+ * search's row has its own layout (`blockOfRow` in `result-rows.ts`).
+ */
+export function blockOfColumns(row: readonly unknown[]): Block {
+  return {
+    id: row[0] as string,
+    content: row[1] as string,
+    type: row[2] as ContentKind | null,
+    kind: row[5] as BlockKind | null,
+    createdAt: row[3] as number,
+    updatedAt: row[4] as number,
+  }
+}
+
+/**
  * SQLite gives snake_case columns; the shared types are camelCase and are the
  * contract the renderer already programs against. Mapping in one place keeps
  * every service honest about that boundary.

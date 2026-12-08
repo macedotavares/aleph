@@ -88,3 +88,8 @@ Each commit adds its line here.
 - **A** (2026-12-08): `holds(op, c)` and its `ComparisonOp`, in
   `shared/src/formula/values.ts` beside `compareValues`; the criterion and the
   evaluator import it. The formula tests: 283 passed.
+- **B** (2026-12-08): `blockOfColumns(row)` in `services/context.ts`, beside
+  `toBlock`: the block of a positional row whose first six columns are `id,
+  content, type, created_at, updated_at, kind`. `getBlock`, the unlinked
+  mention's link, a value's suggestions and the two clone conversions take
+  it. The 68 test files that import the four services: 1,548 passed.
