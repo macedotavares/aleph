@@ -273,7 +273,7 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
         ...(op.multi === undefined ? {} : { multi: op.multi }),
         ...(op.partOf === undefined ? {} : { partOf: op.partOf }),
       })
-      return `${op.field}: multi ${String(after.multi)}, part of ${String(after.partOf === true)}`
+      return `${op.field}: multi ${String(after.multi)}, part of ${String(after.partOf)}`
     }
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)

@@ -37,7 +37,7 @@ export function readWindowState(dir: string): WindowState | null {
   try {
     const raw = JSON.parse(readFileSync(path.join(dir, FILE), 'utf8')) as Record<string, unknown>
     if (!isRectOfNumbers(raw)) return null
-    const s = raw as unknown as WindowState
+    const s = raw as unknown as Rect & { maximized?: unknown }
     if (s.width <= 0 || s.height <= 0) return null
     return { x: s.x, y: s.y, width: s.width, height: s.height, maximized: s.maximized === true }
   } catch {

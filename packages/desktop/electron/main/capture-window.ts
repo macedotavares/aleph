@@ -285,7 +285,7 @@ export function installQuickCapture(d: QuickCaptureDeps): void {
   })
   // The pointer over the clear part of the window: clicks go through to the
   // app below, and moves still arrive, to say when it is back over the box.
-  handleFromApp('aleph:capture_mouse', (event, through: boolean) => {
+  handleFromApp('aleph:capture_mouse', (event, through: unknown) => {
     const w = BrowserWindow.fromWebContents(event.sender)
     if (!isCaptureWindow(w) || w === null) return
     w.setIgnoreMouseEvents(through === true, { forward: true })
