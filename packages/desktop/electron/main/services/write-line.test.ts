@@ -122,9 +122,9 @@ function hooked(over: Partial<WriteLineHooks> = {}) {
   const seen = { begun: 0, ended: [] as boolean[], changed: 0, progress: [] as LongWriteProgress[], ready: true }
   const hooks: WriteLineHooks = {
     ready: () => seen.ready,
-    begin: () => void seen.begun++,
+    begin: () => { seen.begun++ },
     end: (committed) => void seen.ended.push(committed),
-    changed: () => void seen.changed++,
+    changed: () => { seen.changed++ },
     progress: (p) => void seen.progress.push(p),
     ...over,
   }

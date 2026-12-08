@@ -19,7 +19,7 @@ export async function layoutWorker(kind: 'd3' | 'fa2', g: Graph, size: string): 
     const w = new Worker(`out/${kind}worker.js`)
     const t0 = performance.now()
     let first = 0
-    w.onmessage = (ev: MessageEvent<any>) => {
+    w.onmessage = (ev: MessageEvent) => {
       const d = ev.data
       if (d.kind === 'tick') {
         if (!first) first = performance.now() - t0

@@ -602,9 +602,8 @@ export function useBlockEditor({
 
   // Strips the `#query` text from content, saves, and closes the tag popup.
   // The caller is responsible for calling addTag with the selected tag name.
-  const applyTag = useCallback(
-    (tag: string) => {
-      void tag // tag is used by caller; we only strip the trigger text here
+  const applyTag = useCallback<(tag: string) => void>(
+    () => {
       const el = divRef.current
       if (!el || !takeOutQuery(el, tagAnchorRef.current)) return
       closeTag()
