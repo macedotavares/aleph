@@ -31,7 +31,9 @@ function freePort(): Promise<number> {
     const probe = createServer()
     probe.listen(0, '127.0.0.1', () => {
       const { port } = probe.address() as { port: number }
-      probe.close(() => resolve(port))
+      probe.close(() => {
+        resolve(port)
+      })
     })
   })
 }
@@ -132,7 +134,12 @@ beforeEach(() => {
 afterEach(async () => {
   connections?.stop()
   delete process.env['ALEPH_API_PORT']
-  if (holder !== null) await new Promise<void>((resolve) => present(holder).close(() => resolve()))
+  if (holder !== null)
+    await new Promise<void>((resolve) =>
+      present(holder).close(() => {
+        resolve()
+      }),
+    )
   for (const { db, dir } of opened) {
     db.close()
     rmSync(dir, { recursive: true, force: true })
@@ -159,7 +166,11 @@ describe('the local API on a port', () => {
     expect(blocked.api).toBe(true)
     expect(blocked.apiBlocked).toBe(true)
 
-    await new Promise<void>((resolve) => present(holder).close(() => resolve()))
+    await new Promise<void>((resolve) =>
+      present(holder).close(() => {
+        resolve()
+      }),
+    )
     holder = null
     expect((await c.set({ api: true })).apiBlocked).toBe(false)
   })

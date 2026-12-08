@@ -75,7 +75,7 @@ export function acquireWorkspaceLock(folder: string, lockDir = DEFAULT_LOCK_DIR,
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err
       const owner = readOwner(file)
-      if (owner === pid) return { held: true, release: () => rmSync(file, { force: true }) }
+      if (owner === pid) return { held: true, release: () => { rmSync(file, { force: true }) } }
       if (isAlive(owner)) return { held: false, ownerPid: owner }
       rmSync(file, { force: true })
     } finally {

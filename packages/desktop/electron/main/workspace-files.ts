@@ -555,14 +555,14 @@ export class WorkspaceCopies {
     /** The Graph's places' files, told when a change is heard; none in tests that write no places. */
     places?: (heard: () => void) => PlacesFiles,
   ) {
-    this.places = places?.(() => this.heardLayout()) ?? null
+    this.places = places?.(() => { this.heardLayout() }) ?? null
   }
 
   /** Start hearing changes. Call once the open is done. */
   install(): void {
     this.places?.install()
     if (this.places?.changed() === true) this.heardLayout()
-    this.db.function(CHANGED, () => this.heardLayout())
+    this.db.function(CHANGED, () => { this.heardLayout() })
     for (const table of HEARD) {
       for (const event of EVENTS) {
         this.db.exec(
@@ -682,9 +682,9 @@ export class WorkspaceCopies {
   /** The layout's files, a wait from now; a wait that ends while the session holds them back starts again. */
   private armLayout(): void {
     if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = setTimeout(() => auditScope('layout-copies', () => {
-      if (!this.closed && this.role?.paused?.() === true) return this.armLayout()
+    this.timer = setTimeout(() => { auditScope('layout-copies', () => {
+      if (!this.closed && this.role?.paused?.() === true) { this.armLayout(); return }
       this.flushLayout()
-    }), LAYOUT_DEBOUNCE_MS)
+    }) }, LAYOUT_DEBOUNCE_MS)
   }
 }

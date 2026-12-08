@@ -550,7 +550,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash, behind), { ...local, ...seedCopies(local, settled(), copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(), copyRules) })
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }

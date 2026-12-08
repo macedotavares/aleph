@@ -41,7 +41,7 @@ const api = {
    * (EA6, `main/ipc/graph-changed.ts`). Returns the unsubscribe.
    */
   onGraphChanged(callback: (change: ChangeSet) => void): () => void {
-    const listener = (_e: unknown, change: ChangeSet) => callback(change)
+    const listener = (_e: unknown, change: ChangeSet) => { callback(change) }
     ipcRenderer.on('aleph:graph-changed', listener)
     return () => ipcRenderer.removeListener('aleph:graph-changed', listener)
   },
@@ -51,7 +51,7 @@ const api = {
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */
   onWorkspaceReloaded(callback: (reload: { changed: string[]; headings: number; conflicts: number }) => void): () => void {
-    const listener = (_e: unknown, reload: { changed: string[]; headings: number; conflicts: number }) => callback(reload)
+    const listener = (_e: unknown, reload: { changed: string[]; headings: number; conflicts: number }) => { callback(reload) }
     ipcRenderer.on('aleph:workspace-reloaded', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-reloaded', listener)
   },
@@ -62,7 +62,7 @@ const api = {
    * unsubscribe.
    */
   onWorkspaceStatusChanged(callback: (status: unknown) => void): () => void {
-    const listener = (_e: unknown, status: unknown) => callback(status)
+    const listener = (_e: unknown, status: unknown) => { callback(status) }
     ipcRenderer.on('aleph:workspace-status-changed', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-status-changed', listener)
   },
@@ -72,7 +72,7 @@ const api = {
    * 3, `main/services/write-line.ts`). Returns the unsubscribe.
    */
   onLongWrite(callback: (progress: unknown) => void): () => void {
-    const listener = (_e: unknown, progress: unknown) => callback(progress)
+    const listener = (_e: unknown, progress: unknown) => { callback(progress) }
     ipcRenderer.on('aleph:long-write', listener)
     return () => ipcRenderer.removeListener('aleph:long-write', listener)
   },
@@ -84,7 +84,7 @@ const api = {
    * `main/workspace-session.ts`). Returns the unsubscribe.
    */
   onWorkspaceLeftOut(callback: (files: string[]) => void): () => void {
-    const listener = (_e: unknown, files: string[]) => callback(files)
+    const listener = (_e: unknown, files: string[]) => { callback(files) }
     ipcRenderer.on('aleph:workspace-left-out', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-left-out', listener)
   },
@@ -109,18 +109,18 @@ const api = {
 
   /** Tabs and windows (W1): the app menu's New Tab and Close Tab, this window's id, closing it. */
   onNewTab(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:new-tab', listener)
     return () => ipcRenderer.removeListener('aleph:new-tab', listener)
   },
   onCloseTab(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:close-tab', listener)
     return () => ipcRenderer.removeListener('aleph:close-tab', listener)
   },
   /** An aleph://id/<uuid> link opened outside the app (packages/shared/src/url-scheme.ts): the block to open. */
   onOpenBlock(callback: (blockId: string) => void): () => void {
-    const listener = (_e: unknown, blockId: string) => callback(blockId)
+    const listener = (_e: unknown, blockId: string) => { callback(blockId) }
     ipcRenderer.on('aleph:open-block', listener)
     return () => ipcRenderer.removeListener('aleph:open-block', listener)
   },
@@ -142,12 +142,12 @@ const api = {
   captureMouse: (through: boolean): Promise<void> => ipcRenderer.invoke('aleph:capture_mouse', through),
   captureKeyStatus: (): Promise<unknown> => ipcRenderer.invoke('aleph:capture_key_status'),
   onCaptureBegin(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:capture-begin', listener)
     return () => ipcRenderer.removeListener('aleph:capture-begin', listener)
   },
   onCapturePause(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:capture-pause', listener)
     return () => ipcRenderer.removeListener('aleph:capture-pause', listener)
   },
@@ -157,7 +157,7 @@ const api = {
    * the OS handles before the window sees the key. Returns the unsubscribe.
    */
   onOpenSettings(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:open-settings', listener)
     return () => ipcRenderer.removeListener('aleph:open-settings', listener)
   },
@@ -182,14 +182,14 @@ const api = {
    * window sees the key (main/menu.ts). Returns the unsubscribe.
    */
   onSelectAll(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:select-all', listener)
     return () => ipcRenderer.removeListener('aleph:select-all', listener)
   },
 
   /** Hear the Edit menu's Paste as Clones (Shift+Cmd+V). Returns the unsubscribe. */
   onPasteAsClones(callback: () => void): () => void {
-    const listener = () => callback()
+    const listener = () => { callback() }
     ipcRenderer.on('aleph:paste-as-clones', listener)
     return () => ipcRenderer.removeListener('aleph:paste-as-clones', listener)
   },
@@ -253,7 +253,7 @@ const api = {
     ipcRenderer.invoke('aleph:begin_theme', preference),
   /** The theme set in any window (W1): every window takes it at once. Returns the unsubscribe. */
   onThemeChanged(callback: (preference: string) => void): () => void {
-    const listener = (_e: unknown, preference: string) => callback(preference)
+    const listener = (_e: unknown, preference: string) => { callback(preference) }
     ipcRenderer.on('aleph:theme-changed', listener)
     return () => ipcRenderer.removeListener('aleph:theme-changed', listener)
   },
@@ -273,7 +273,7 @@ const api = {
     ipcRenderer.invoke('aleph:set_workspace_settings', patch),
   /** A change to them in any window. Returns the unsubscribe. */
   onWorkspaceSettingsChanged(callback: (settings: unknown) => void): () => void {
-    const listener = (_e: unknown, settings: unknown) => callback(settings)
+    const listener = (_e: unknown, settings: unknown) => { callback(settings) }
     ipcRenderer.on('aleph:workspace-settings-changed', listener)
     return () => ipcRenderer.removeListener('aleph:workspace-settings-changed', listener)
   },
@@ -281,7 +281,7 @@ const api = {
   getKeymap: (): Promise<Record<string, string | null>> => ipcRenderer.invoke('aleph:get_keymap'),
   setKeymap: (keymap: Record<string, string | null>): Promise<void> => ipcRenderer.invoke('aleph:set_keymap', keymap),
   onKeymapChanged(callback: (keymap: Record<string, string | null>) => void): () => void {
-    const listener = (_e: unknown, keymap: Record<string, string | null>) => callback(keymap)
+    const listener = (_e: unknown, keymap: Record<string, string | null>) => { callback(keymap) }
     ipcRenderer.on('aleph:keymap-changed', listener)
     return () => ipcRenderer.removeListener('aleph:keymap-changed', listener)
   },
@@ -296,7 +296,7 @@ const api = {
   getMapSettings: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_map_settings'),
   setMapSettings: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_map_settings', patch),
   onMapSettingsChanged(callback: (settings: unknown) => void): () => void {
-    const listener = (_e: unknown, settings: unknown) => callback(settings)
+    const listener = (_e: unknown, settings: unknown) => { callback(settings) }
     ipcRenderer.on('aleph:map-settings-changed', listener)
     return () => ipcRenderer.removeListener('aleph:map-settings-changed', listener)
   },
@@ -305,13 +305,13 @@ const api = {
   getFeatures: (): Promise<unknown> => ipcRenderer.invoke('aleph:get_features'),
   setFeatures: (patch: unknown): Promise<unknown> => ipcRenderer.invoke('aleph:set_features', patch),
   onFeaturesChanged(callback: (features: unknown) => void): () => void {
-    const listener = (_e: unknown, features: unknown) => callback(features)
+    const listener = (_e: unknown, features: unknown) => { callback(features) }
     ipcRenderer.on('aleph:features-changed', listener)
     return () => ipcRenderer.removeListener('aleph:features-changed', listener)
   },
   mapOffline: (): Promise<boolean> => ipcRenderer.invoke('aleph:map_offline'),
   onMapOffline(callback: (offline: boolean) => void): () => void {
-    const listener = (_e: unknown, offline: boolean) => callback(offline)
+    const listener = (_e: unknown, offline: boolean) => { callback(offline) }
     ipcRenderer.on('aleph:map-offline', listener)
     return () => ipcRenderer.removeListener('aleph:map-offline', listener)
   },
@@ -324,7 +324,7 @@ const api = {
   keptPagesOf: (url: string): Promise<unknown> => ipcRenderer.invoke('aleph:kept_pages_of', url),
   siteIcon: (site: string): Promise<unknown> => ipcRenderer.invoke('aleph:site_icon', site),
   onKeepPageProgress(callback: (progress: unknown) => void): () => void {
-    const listener = (_e: unknown, progress: unknown) => callback(progress)
+    const listener = (_e: unknown, progress: unknown) => { callback(progress) }
     ipcRenderer.on('aleph:keep-page-progress', listener)
     return () => ipcRenderer.removeListener('aleph:keep-page-progress', listener)
   },
@@ -334,7 +334,7 @@ const api = {
   newConnectionToken: (): Promise<unknown> => ipcRenderer.invoke('aleph:new_connection_token'),
   /** A connection's write, as a step for the window's undo. */
   onConnectionStep(callback: (step: unknown) => void): () => void {
-    const listener = (_e: unknown, step: unknown) => callback(step)
+    const listener = (_e: unknown, step: unknown) => { callback(step) }
     ipcRenderer.on('aleph:connection-step', listener)
     return () => ipcRenderer.removeListener('aleph:connection-step', listener)
   },

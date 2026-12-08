@@ -44,7 +44,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-history-'))
   clock = Date.UTC(2026, 9, 8, 9, 0, 0)
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
 describe('a workspace’s history', () => {
   it('starts with the file as it is, then names what each version changed', async () => {

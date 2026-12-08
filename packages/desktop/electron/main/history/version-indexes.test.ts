@@ -33,7 +33,7 @@ let root: string
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-version-indexes-'))
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
 describe('a version opened for reading', () => {
   it('reads the page as it was, with the removed row back as a ghost, and marks', async () => {
@@ -42,7 +42,7 @@ describe('a version opened for reading', () => {
     history.record(splitText(AFTER, hostTimeZone()), 'aleph')
     await history.settled()
     const [newest] = await history.versionsOf(PAGE)
-    const versions = new VersionIndexes(history, (db, text) => loadWorkspace(db, text), 'w')
+    const versions = new VersionIndexes(history, (db, text) => { loadWorkspace(db, text) }, 'w')
     const opened = await versions.openVersion(present(newest).commit, PAGE)
     expect(opened.exists).toBe(true)
     expect(opened.marks.changed).toContain(KEPT)

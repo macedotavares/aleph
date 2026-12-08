@@ -81,9 +81,9 @@ function heldBuild(): { start: (job: RebuildJob) => RebuildBehind; go: () => voi
         inner.stop = run.stop
         return run.done
       })
-      return { done, stop: () => inner.stop() }
+      return { done, stop: () => { inner.stop() } }
     },
-    go: () => release(),
+    go: () => { release() },
     started: () => began,
   }
 }

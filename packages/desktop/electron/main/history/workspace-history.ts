@@ -667,7 +667,7 @@ export class WorkspaceHistory implements HistoryPort {
   bundleEvery(ms: number): void {
     if (this.closed || this.opts.bundles === undefined) return
     if (this.bundleTimer !== null) clearInterval(this.bundleTimer)
-    this.bundleTimer = setInterval(() => auditScope('history-bundle', () => this.bundle()), ms)
+    this.bundleTimer = setInterval(() => { auditScope('history-bundle', () => { this.bundle() }) }, ms)
     this.bundleTimer.unref()
   }
 

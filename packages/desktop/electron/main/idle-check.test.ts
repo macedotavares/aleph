@@ -120,7 +120,7 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
             try {
               if (job.kind === 'check') {
                 const check = runCheckJob(job)
-                if (gate.held) gate.waiting.push(() => resolve({ ok: true, check }))
+                if (gate.held) gate.waiting.push(() => { resolve({ ok: true, check }) })
                 else resolve({ ok: true, check })
               } else if (job.kind === 'open') resolve({ ok: true, opened: runOpenJob(job, () => {}) })
               else throw new Error(`no ${job.kind} jobs in this test`)

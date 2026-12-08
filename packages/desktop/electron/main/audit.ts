@@ -432,14 +432,14 @@ export function auditSend(channel: string, payload: unknown): void {
 function patchIpc(app: App, ipcMain: IpcMain): void {
   const handle = ipcMain.handle.bind(ipcMain)
   ipcMain.handle = (channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown) =>
-    handle(channel, (event, ...args) => {
+    { handle(channel, (event, ...args) => {
       const start = performance.now()
       return settle(listener(event, ...args), value => {
         const t = tally(state.trips, channel, () => ({ count: 0, ms: 0, bytesIn: 0, bytesOut: 0 }), performance.now() - start)
         t.bytesIn += size(args)
         t.bytesOut += size(value)
       })
-    })
+    }) }
   const on = ipcMain.on.bind(ipcMain)
   ipcMain.on = ((channel: string, listener: (event: Electron.IpcMainEvent, ...args: unknown[]) => void) =>
     on(channel, (event, ...args) => {

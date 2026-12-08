@@ -129,7 +129,7 @@ const UNCHECKED: Record<string, Handler> = {
   settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
   keep_device_text: (c, x) => textCopy.keepOtherDeviceText(c, a(x, 'id'), a(x, 'text')),
   take_relabel_receipt: (c, x) => labels.takeRelabelReceipt(c.db, a(x, 'id')),
-  restore_labels: (c, x) => labels.restoreLabels(c, a<RelabelReceipt>(x, 'receipt')),
+  restore_labels: (c, x) => { labels.restoreLabels(c, a<RelabelReceipt>(x, 'receipt')) },
   may_have_other_names: (c, x) => otherNames.mayHaveOtherNames(c, a(x, 'id')),
   set_other_names: (c, x) =>
     otherNames.setOtherNames(c, a(x, 'id'), a<string[]>(x, 'names'), a<Array<{ from: string; to: string }>>(x, 'renamed')),
@@ -140,16 +140,16 @@ const UNCHECKED: Record<string, Handler> = {
   get_block_tags: (c, x) => tagBlocks.getBlockTags(c, a(x, 'blockId')),
   add_tag: (c, x) => tagEdits.addTag(c, a(x, 'blockId'), a(x, 'tag')),
   remove_tag: (c, x) => tagEdits.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
-  rename_tag: (c, x) => tagEdits.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
+  rename_tag: (c, x) => { tagEdits.renameTag(c, a(x, 'oldName'), a(x, 'newName')) },
   delete_tag: (c, x) => tagEdits.deleteTag(c, a(x, 'tag')),
   // A tag's delete redone and undone, a call each (EA15b part 3).
   remove_tag_from_blocks: (c, x) => tagEdits.removeTagFromBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
-  put_tag_back_on_blocks: (c, x) => tagEdits.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')),
+  put_tag_back_on_blocks: (c, x) => { tagEdits.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')) },
   // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
   clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),
-  restore_template_marks: (c, x) => tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')),
-  unbind_typed_field_row: (c, x) => typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound')),
+  restore_template_marks: (c, x) => { tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')) },
+  unbind_typed_field_row: (c, x) => { typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound')) },
   get_tag_usage: (c, x) => tagEdits.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => tagBlocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
@@ -158,12 +158,12 @@ const UNCHECKED: Record<string, Handler> = {
   list_file_nodes: c => assetLinks.listFileNodes(c),
   list_calendar_days: c => calendarBlocks.calendarDays(c),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
-  set_tag_color: (c, x) => tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')),
+  set_tag_color: (c, x) => { tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')) },
   get_clippings_tag: c => tagClippings.getClippingsTag(c),
-  set_clippings_tag: (c, x) => tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')),
-  set_own_tag_role: (c, x) => ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId')),
+  set_clippings_tag: (c, x) => { tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')) },
+  set_own_tag_role: (c, x) => { ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId')) },
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
-  set_tag_child_tag: (c, x) => tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')),
+  set_tag_child_tag: (c, x) => { tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')) },
   child_places: (c, x) => childRows.childPlaces(c, a(x, 'parentId')),
   // What a row made under each block takes from its tags, read ahead for
   // Enter, a paste and a Duplicate at the key (P4): null where it takes nothing.
@@ -173,9 +173,9 @@ const UNCHECKED: Record<string, Handler> = {
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),
   get_tag_task: (c, x) => tagTasks.getTagTask(c, a(x, 'tagId')),
   set_tag_task: (c, x) => tagTasks.setTagTask(c, a(x, 'tagId'), a(x, 'setting')),
-  undo_tag_task: (c, x) => tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt')),
-  restore_task_fields: (c, x) => tagTasks.restoreTaskFields(c, a(x, 'snapshots')),
-  undo_repeat: (c, x) => taskRepeat.undoRepeat(c, a(x, 'receipt')),
+  undo_tag_task: (c, x) => { tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt')) },
+  restore_task_fields: (c, x) => { tagTasks.restoreTaskFields(c, a(x, 'snapshots')) },
+  undo_repeat: (c, x) => { taskRepeat.undoRepeat(c, a(x, 'receipt')) },
   search_blocks: (c, x) => blockSearch.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blockSearch.recentBlocks(c),
   find_property_owner: (c, x) => blockReads.findPropertyOwner(c, a(x, 'blockId')),
@@ -188,9 +188,9 @@ const UNCHECKED: Record<string, Handler> = {
   add_tag_property: (c, x) => tagSchema.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
   remove_tag_property: (c, x) => tagSchema.removeTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
   update_tag_property_required: (c, x) =>
-    tagSchema.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required')),
+    { tagSchema.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required')) },
   reorder_tag_properties: (c, x) =>
-    tagSchema.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')),
+    { tagSchema.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')) },
   get_missing_required_props: (c, x) =>
     tagSchema.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blockProperties.getBlockProperties(c, a(x, 'blockId')),
@@ -206,7 +206,7 @@ const UNCHECKED: Record<string, Handler> = {
   add_property_value: (c, x) =>
     blockProperties.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a<string | undefined>(x, 'id')),
   set_date_property_value: (c, x) =>
-    dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat')),
+    { dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat')) },
   // Whether a tick can happen on a block, so its Date values offer a repeat (DT4).
   can_tick: (c, x) => tagTasks.canTick(c.db, a(x, 'blockId')),
   rebind_property_value_ref: (c, x) =>
@@ -215,10 +215,10 @@ const UNCHECKED: Record<string, Handler> = {
   restore_removed_value: (c, x) =>
     valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) => blockProperties.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
-  show_block_field: (c, x) => blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
-  unhide_block_field: (c, x) => blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')),
+  show_block_field: (c, x) => { blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')) },
+  unhide_block_field: (c, x) => { blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')) },
   reorder_property_values: (c, x) =>
-    blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
+    { blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')) },
   get_block_row: (c, x) => resultRows.getBlockRow(c, a(x, 'blockId')),
   get_property_value_counts: (c, x) => search.getPropertyValueCounts(c, a(x, 'propertyId')),
   get_property_value_suggestions: (c, x) =>
@@ -234,11 +234,11 @@ const UNCHECKED: Record<string, Handler> = {
   // blocks already tagged (TASKS.md, your answer of 2026-10-13).
   count_field_default_fill: (c, x) => fieldDefaults.countFieldDefaultFill(c, a(x, 'propertyId')),
   fill_field_default: (c, x) => fieldDefaults.fillFieldDefault(c, a(x, 'propertyId')),
-  delete_property_definition: (c, x) => propertyDefinitions.deletePropertyDefinition(c, a(x, 'id')),
+  delete_property_definition: (c, x) => { propertyDefinitions.deletePropertyDefinition(c, a(x, 'id')) },
   get_options_container: (c, x) => propertyDefinitions.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => typedFieldRows.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
   promote_adhoc_key: (c, x) => adhoc.promoteAdhocKey(c, a(x, 'key')),
-  unpromote_adhoc_key: (c, x) => adhoc.unpromoteAdhocKey(c, a(x, 'receipt')),
+  unpromote_adhoc_key: (c, x) => { adhoc.unpromoteAdhocKey(c, a(x, 'receipt')) },
   search_field_candidates: (c, x) => typedFieldRows.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
   get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
@@ -255,7 +255,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_child_under: (c, x) => childRows.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => childRows.getChildrenOf(c, a(x, 'parentIds')),
   read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads')),
-  hold_filter_row: (c, x) => listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row')),
+  hold_filter_row: (c, x) => { listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row')) },
   // A connection's step undone or redone (docs/plans/mcp-and-api.md): an
   // undo as you, a redo as its app.
   apply_connection_ops: (c, x) => connectionTools.applyStepOps(c, a(x, 'ops'), a<string | null>(x, 'app')),
@@ -266,7 +266,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_named_places: (c) => places.namedPlaces(c),
   // The Map's pins (docs/plans/map-section.md, part 2): all, or those a change set named.
   map_pins: (c, x) => placePins.readPins(c, (x as { ids?: string[] } | undefined)?.ids),
-  set_place_quiet: (c, x) => places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')),
+  set_place_quiet: (c, x) => { places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')) },
   placements_under: (c, x) => childRows.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => childRows.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
@@ -286,7 +286,7 @@ const UNCHECKED: Record<string, Handler> = {
         ...(typeof x['unfill'] === 'string' ? { unfill: x['unfill'] } : {}),
       },
     ),
-  remove_placement: (c, x) => placementEdits.removePlacement(c, a(x, 'placementId')),
+  remove_placement: (c, x) => { placementEdits.removePlacement(c, a(x, 'placementId')) },
   // A row's gesture as the window made it at the key (P4): one transaction, refused whole.
   apply_outline_edit: (c, x) => outlineEdit.applyOutlineEdit(c, a(x, 'edit')),
   // The lists as they would read after an edit, written and rolled back: read ahead (P4).
@@ -295,11 +295,11 @@ const UNCHECKED: Record<string, Handler> = {
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   delete_renderings: (c, x) => deleteRenderings(c, a(x, 'placementIds')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
-  undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
+  undissolve_library_node: (c, x) => { libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')) },
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). The copy is
   // the synchronous 'aleph:copy-rows-sync' in ./index.ts.
   paste_rows: (c, x) => pasteRows.pasteRows(c, a(x, 'request')),
-  undo_paste_rows: (c, x) => pasteRows.undoPasteRows(c, a(x, 'receipt')),
+  undo_paste_rows: (c, x) => { pasteRows.undoPasteRows(c, a(x, 'receipt')) },
   redo_paste_rows: (c, x) => pasteRows.redoPasteRows(c, a(x, 'receipt')),
   duplicate_rows: (c, x) => pasteRows.duplicateRows(c, a(x, 'request')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
@@ -327,25 +327,25 @@ const UNCHECKED: Record<string, Handler> = {
   get_block_ancestors: (c, x) => breadcrumbs.getBlockAncestors(c, a(x, 'blockId')),
   get_block_breadcrumbs: (c, x) => breadcrumbs.getBlockBreadcrumbs(c, a(x, 'blockId')),
   pin_block: (c, x) => favorites.pinBlock(c, a(x, 'blockId')),
-  unpin_block: (c, x) => favorites.unpinBlock(c, a(x, 'blockId')),
+  unpin_block: (c, x) => { favorites.unpinBlock(c, a(x, 'blockId')) },
   get_pinned_blocks: c => favorites.getPinnedBlocks(c),
 
   // --- trash ----------------------------------------------------------------
-  trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),
+  trash_block: (c, x) => { trash.trashBlock(c, a(x, 'blockId')) },
   // From the trash, or made again from what an undo took away (take-away.ts).
   restore_block: (c, x) => takeAway.bringBack(c, a(x, 'blockId')),
   take_away_made: (c, x) => {
     takeAway.beginTaking(c.db)
     return takeAway.takeAwayMade(c, a(x, 'blockId'))
   },
-  restore_template_declines: (c, x) => templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')),
-  trash_blocks: (c, x) => trash.trashBlocks(c, a(x, 'blockIds')),
-  restore_blocks: (c, x) => trash.restoreBlocks(c, a(x, 'blockIds')),
-  restore_removed_row: (c, x) => clones.restoreRemovedRow(c, a(x, 'row')),
+  restore_template_declines: (c, x) => { templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')) },
+  trash_blocks: (c, x) => { trash.trashBlocks(c, a(x, 'blockIds')) },
+  restore_blocks: (c, x) => { trash.restoreBlocks(c, a(x, 'blockIds')) },
+  restore_removed_row: (c, x) => { clones.restoreRemovedRow(c, a(x, 'row')) },
   // The Trash view (TV1): what the trash holds, from the index (EA4).
   read_trash_windows: (c, x) => trashView.readTrashWindows(c, a(x, 'windows')),
-  delete_for_good: (c, x) => trashView.deleteForGood(c, a(x, 'ids')),
-  empty_trash: c => trashView.emptyTrash(c),
+  delete_for_good: (c, x) => { trashView.deleteForGood(c, a(x, 'ids')) },
+  empty_trash: c => { trashView.emptyTrash(c) },
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),
 
   // --- graph ----------------------------------------------------------------
@@ -355,24 +355,24 @@ const UNCHECKED: Record<string, Handler> = {
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
   save_graph_places: (c, x) => saveGraphPlaces(c, a<GraphPlaces>(x, 'places'), everythingSeq()),
-  clear_graph_positions: c => graphKept.clearGraphPositions(c),
+  clear_graph_positions: c => { graphKept.clearGraphPositions(c) },
 
   // --- attachments (A2, docs/plans/attachments.md) ---------------------------
   get_asset_width: (c, x) => assetWidths.getAssetWidth(c, a(x, 'blockId'), a(x, 'path')),
   set_asset_width: (c, x) =>
-    assetWidths.setAssetWidth(c, a(x, 'blockId'), a(x, 'path'), x['width'] as number | null),
+    { assetWidths.setAssetWidth(c, a(x, 'blockId'), a(x, 'path'), x['width'] as number | null) },
 
   // --- search nodes ---------------------------------------------------------
-  set_block_kind: (c, x) => search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')),
+  set_block_kind: (c, x) => { search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')) },
   // --- code blocks (C3) ------------------------------------------------------
-  set_code_header: (c, x) => codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header')),
+  set_code_header: (c, x) => { codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header')) },
   // --- clippings from a PDF (MD2) --------------------------------------------
   clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place'), a(x, 'path')),
   list_clippings: (c, x) => clippings.listClippings(c, a(x, 'path'), a<string | null>(x, 'hostId')),
   list_clipping_ids: c => clippings.listClippingIds(c),
   get_search_query: (c, x) => searchQueries.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
-    searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+    { searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')) },
   // --- Cmd+F (S3): Matches, then By meaning ----------------------------------
   // Cmd+F's one list: the text search and the meaning index, merged.
   search_all: (c, x) => globalSearch.searchAll(c, a(x, 'query'), a(x, 'limit')),
@@ -384,7 +384,7 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- a list's view (V1, docs/plans/views.md) --------------------------------
   get_block_view: (c, x) => views.getBlockView(c.db, a(x, 'blockId')),
-  set_block_view: (c, x) => views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view')),
+  set_block_view: (c, x) => { views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view')) },
   view_field_ids: (c, x) => viewFields.viewFieldIds(c, a(x, 'blockId')),
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
@@ -425,8 +425,8 @@ const UNCHECKED: Record<string, Handler> = {
       version.close()
     }
   },
-  history_undo_restore: (c, x) => nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before'),
-  history_redo_restore: (c, x) => nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after'),
+  history_undo_restore: (c, x) => { nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before') },
+  history_redo_restore: (c, x) => { nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after') },
 }
 
 /**

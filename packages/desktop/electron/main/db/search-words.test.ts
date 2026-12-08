@@ -124,13 +124,14 @@ function withCtx(fn: (ctx: Ctx) => void): void {
 }
 
 describe('the one full-text index', () => {
-  it('holds every row as the rule cuts it after a load', () =>
+  it('holds every row as the rule cuts it after a load', () => {
     withCtx((ctx) => {
       expectAgree(ctx, 'the load')
       // A link's address is no word of the row, and its label is.
       expect(byIndex(ctx, 'pedido da marta', 'text names')).toHaveLength(1)
       expect(byIndex(ctx, 'sw000000', 'text names note')).toEqual([])
-    }))
+    })
+  })
 
   // The walk compares the table with the rule read in code, and both cut words and
   // read a word's other forms through the same functions, so a change to how words
@@ -169,7 +170,7 @@ describe('the one full-text index', () => {
     })
   })
 
-  it('follows every write, by its triggers and its bulk path', () =>
+  it('follows every write, by its triggers and its bulk path', () => {
     withCtx((ctx) => {
       const rand = mulberry(20261027)
       const pick = <T>(xs: readonly T[]) => present(xs[Math.floor(rand() * xs.length)])
@@ -211,14 +212,16 @@ describe('the one full-text index', () => {
       expect(QUERIES.filter((q) => byIndex(ctx, q, 'text names note').length > 0).length).toBeGreaterThan(12)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks WHERE aliases IS NOT NULL').pluck().get()).toBeGreaterThan(1)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBeGreaterThan(made.length + 10)
-    }))
+    })
+  })
 
-  it("keeps its dictionary of the rows' words", () =>
+  it("keeps its dictionary of the rows' words", () => {
     withCtx((ctx) => {
       const terms = ctx.db.prepare("SELECT DISTINCT term FROM search_dictionary WHERE col = 'text'").pluck().all() as string[]
       expect(terms).toEqual(expect.arrayContaining(searchWords('pedido da Marta Miranda Reuniões de equipa')))
       expect(terms).not.toContain('sw000000')
-    }))
+    })
+  })
 })
 
 describe('the one full-text index, after a row is deleted, changes kind or comes back from the Trash (ME1, W18)', () => {

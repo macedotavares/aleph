@@ -135,7 +135,7 @@ describe("a save's bytes through the thread pool", () => {
     expect(home()).not.toContain('Through the pool')
     expect(marked(s)).toBe(true)
 
-    await landed(() => expect(home()).toContain('Through the pool'))
+    await landed(() => { expect(home()).toContain('Through the pool') })
     const text = home()
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(text))
     expect(marked(s)).toBe(false)
@@ -149,12 +149,12 @@ describe("a save's bytes through the thread pool", () => {
     typeAndSave(s, 'First, in flight')
     updateBlock(ctx(s), NOTE, 'Second, typed meanwhile', null)
 
-    await landed(() => expect(home()).toContain('First, in flight'))
+    await landed(() => { expect(home()).toContain('First, in flight') })
     // The index holds an edit the files lack: an open after a crash knows it.
     expect(marked(s)).toBe(true)
 
     vi.advanceTimersByTime(1_000)
-    await landed(() => expect(home()).toContain('Second, typed meanwhile'))
+    await landed(() => { expect(home()).toContain('Second, typed meanwhile') })
     expect(marked(s)).toBe(false)
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(home()))
   })
@@ -167,7 +167,7 @@ describe("a save's bytes through the thread pool", () => {
     s.close()
     session = null
     expect(home()).toContain('Typed just before the quit')
-    await landed(() => expect(readdirSync(orgWriteStaging(indexDir))).toEqual([]))
+    await landed(() => { expect(readdirSync(orgWriteStaging(indexDir))).toEqual([]) })
   })
 
   it('a row left while it flies cuts the version that holds the row’s edit', async () => {
@@ -178,7 +178,7 @@ describe("a save's bytes through the thread pool", () => {
 
     typeAndSave(s, 'Left while its save flew')
     present(ctx(s).cutVersion)()
-    await landed(() => expect(home()).toContain('Left while its save flew'))
+    await landed(() => { expect(home()).toContain('Left while its save flew') })
     await present(ctx(s).history).settled()
     expect(subjects()).toHaveLength(before + 1)
     expect(headText()).toContain('Left while its save flew')
@@ -187,11 +187,11 @@ describe("a save's bytes through the thread pool", () => {
     typeAndSave(s, 'Third, in flight')
     updateBlock(ctx(s), NOTE, 'Fourth, then the row left', null)
     present(ctx(s).cutVersion)()
-    await landed(() => expect(home()).toContain('Third, in flight'))
+    await landed(() => { expect(home()).toContain('Third, in flight') })
     await present(ctx(s).history).settled()
     expect(subjects()).toHaveLength(before + 1)
     vi.advanceTimersByTime(1_000)
-    await landed(() => expect(home()).toContain('Fourth, then the row left'))
+    await landed(() => { expect(home()).toContain('Fourth, then the row left') })
     await present(ctx(s).history).settled()
     expect(subjects()).toHaveLength(before + 2)
     expect(headText()).toContain('Fourth, then the row left')
@@ -234,7 +234,7 @@ describe("a save's bytes through the thread pool", () => {
     typeAndSave(s, long)
     expect(home()).not.toContain('A note of two mebibytes')
 
-    await vi.waitFor(() => expect(home()).toContain('A note of two mebibytes'), { interval: 5, timeout: 10_000 })
+    await vi.waitFor(() => { expect(home()).toContain('A note of two mebibytes') }, { interval: 5, timeout: 10_000 })
     const text = home()
     expect(Buffer.byteLength(text)).toBeGreaterThan(2 << 20)
     expect(text).toContain(long)
@@ -260,7 +260,7 @@ describe("a save's bytes through the thread pool", () => {
     writeFileSync(staging, 'in the way')
 
     typeAndSave(s, 'Typed while app data was in the way')
-    await landed(() => expect(errors.mock.calls.some(call => String(call[0]).startsWith('[org] a save failed'))).toBe(true))
+    await landed(() => { expect(errors.mock.calls.some(call => String(call[0]).startsWith('[org] a save failed'))).toBe(true) })
     expect(home()).not.toContain('Typed while app data was in the way')
     expect(marked(s)).toBe(true)
 
@@ -297,7 +297,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     const log = vi.spyOn(console, 'log')
     flyThenEditOutside(s)
 
-    await landed(() => expect(home()).toContain('* Typed in Aleph\n'))
+    await landed(() => { expect(home()).toContain('* Typed in Aleph\n') })
     expect(home()).toContain('* A second note, edited outside\n')
     expect(content(s, OTHER)).toBe('A second note, edited outside')
     expect(content(s, NOTE)).toBe('Typed in Aleph')
@@ -307,7 +307,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(home()))
     expect(new LastWritten(lastWrittenDir(present(ctx(s).indexDir))).rendered('home.org')).toBe(home())
     expect(inStep(s)).toBe(true)
-    await landed(() => expect(staged(s)).toEqual([]))
+    await landed(() => { expect(staged(s)).toEqual([]) })
   })
 
   it('keeps its edit when a quit lands the save: the two merge as at any quit, and the next launch loads both', async () => {
@@ -343,7 +343,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     expect(inStep(s)).toBe(true)
     expect(headText()).toContain('* A second note, edited outside\n')
     expect(headText()).toContain('* Typed in Aleph\n')
-    await landed(() => expect(staged(s)).toEqual([]))
+    await landed(() => { expect(staged(s)).toEqual([]) })
   })
 
   it('still being written outside as the save lands is waited for, then loaded, and nothing lands over it', async () => {
@@ -354,7 +354,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     const edited = home().replace('* A second note\n', '* A second note, edited outside\n')
     writeFileSync(join(folder(), 'home.org'), edited.slice(0, -1))
     const log = vi.spyOn(console, 'log')
-    await landed(() => expect(logged(log, MET)).toBe(1))
+    await landed(() => { expect(logged(log, MET)).toBe(1) })
     // Nothing landed: the file waits as it is, and the index keeps its mark.
     expect(home()).toBe(edited.slice(0, -1))
     expect(marked(s)).toBe(true)
@@ -362,7 +362,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     // The write outside ends: the file loads, merged, and the save writes both.
     writeFileSync(join(folder(), 'home.org'), edited)
     vi.advanceTimersByTime(1_100)
-    await landed(() => expect(home()).toContain('* Typed in Aleph\n'))
+    await landed(() => { expect(home()).toContain('* Typed in Aleph\n') })
     expect(home()).toContain('* A second note, edited outside\n')
     expect(content(s, OTHER)).toBe('A second note, edited outside')
     expect(marked(s)).toBe(false)
@@ -377,16 +377,16 @@ describe('a file edited outside Aleph while a save flies', () => {
     // January's file, which the edit never reaches, is edited in another app meanwhile.
     writeFileSync(join(folder(), JANUARY), january().replace('* A page of January\n', '* A page, edited outside\n'))
 
-    await landed(() => expect(home()).toContain('* Typed in Aleph\n'))
+    await landed(() => { expect(home()).toContain('* Typed in Aleph\n') })
     expect(logged(log, /^\[org\] a save found /u)).toBe(0)
     expect(january()).toContain('* A page, edited outside\n')
     // The watch's reload takes the edit in, with nothing of Aleph's pending.
     await vi.advanceTimersByTimeAsync(6_000)
-    await landed(() => expect(content(s, PAGE)).toBe('A page, edited outside'))
+    await landed(() => { expect(content(s, PAGE)).toBe('A page, edited outside') })
     expect(logged(log, /merged with an unsaved edit/u)).toBe(0)
     expect(january()).toContain('* A page, edited outside\n')
     expect(home()).toContain('* Typed in Aleph\n')
-    await landed(() => expect(marked(s)).toBe(false))
+    await landed(() => { expect(marked(s)).toBe(false) })
     expect(inStep(s)).toBe(true)
   })
 })

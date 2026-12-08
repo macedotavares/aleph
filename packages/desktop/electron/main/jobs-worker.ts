@@ -14,7 +14,7 @@ import { runSaveJob } from './save-job.js'
 import type { JobReply, JobRequest, JobResult, WorkspaceJob } from './workspace-jobs.js'
 
 const port = process.parentPort
-const reply = (message: JobReply) => port.postMessage(message)
+const reply = (message: JobReply) => { port.postMessage(message) }
 
 function run(job: WorkspaceJob): JobResult {
   switch (job.kind) {
@@ -22,9 +22,9 @@ function run(job: WorkspaceJob): JobResult {
       buildBehind(job)
       return { ok: true }
     case 'open':
-      return { ok: true, opened: runOpenJob(job, progress => reply({ type: 'progress', progress })) }
+      return { ok: true, opened: runOpenJob(job, progress => { reply({ type: 'progress', progress }) }) }
     case 'take':
-      return { ok: true, take: (job.rejoin === undefined ? runTakeImport : runRejoinImport)(job, progress => reply({ type: 'progress', progress })) }
+      return { ok: true, take: (job.rejoin === undefined ? runTakeImport : runRejoinImport)(job, progress => { reply({ type: 'progress', progress }) }) }
     case 'check':
       return { ok: true, check: runCheckJob(job) }
     case 'scan':

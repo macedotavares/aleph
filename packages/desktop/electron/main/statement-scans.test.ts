@@ -326,8 +326,8 @@ describe("the statements a gesture's services run", () => {
   })
 
   for (const [name, gesture] of [
-    ['a tag renamed', () => renameTag(ctx, 'task', 'chore')],
-    ['a tag renamed back', () => renameTag(ctx, 'chore', 'task')],
+    ['a tag renamed', () => { renameTag(ctx, 'task', 'chore') }],
+    ['a tag renamed back', () => { renameTag(ctx, 'chore', 'task') }],
   ] as const) {
     it(`${name} reads no table whole`, () => {
       ran.clear()
@@ -745,7 +745,7 @@ describe('an open on the kept index', () => {
   let root: string
   let folder: string
   const opts = {
-    load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }),
+    load: (db: Database, content: string, trash: string) => { loadWorkspace(db, content, { trash }) },
     loadVersion: 'scans',
     zone: hostTimeZone(),
   }
@@ -758,7 +758,7 @@ describe('an open on the kept index', () => {
     const db = opened.db
     const copies = new WorkspaceCopies(db, folder, undefined, (heard) => new PlacesCopy(db, folder, placesHere(() => db), heard))
     copies.install()
-    act({ db, requestOrgSync: () => markIndexDirty(db) })
+    act({ db, requestOrgSync: () => { markIndexDirty(db) } })
     writeWorkspaceFiles(db, folder, indexDir(), 'scans', Date.now(), readOrgFileRecords(db), false)
     copies.close()
     db.close()

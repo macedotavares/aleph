@@ -35,9 +35,9 @@ function liveSession(): Electron.Session {
   const s = session.fromPartition(LIVE_PARTITION)
   if (!liveReady) {
     liveReady = true
-    s.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+    s.setPermissionRequestHandler((_wc, _permission, callback) => { callback(false) })
     s.setPermissionCheckHandler(() => false)
-    s.on('will-download', (event) => event.preventDefault())
+    s.on('will-download', (event) => { event.preventDefault() })
   }
   return s
 }
@@ -49,7 +49,7 @@ function readingSession(): Electron.Session {
     sessionReady = true
     // Its own scripts never run: requests for them are refused, and the
     // page is told it may run none, inline ones included.
-    s.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => callback({ cancel: details.resourceType === 'script' }))
+    s.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => { callback({ cancel: details.resourceType === 'script' }) })
     s.webRequest.onHeadersReceived((details, callback) => {
       const headers = { ...details.responseHeaders }
       if (details.resourceType === 'mainFrame') headers['Content-Security-Policy'] = ["script-src 'none'"]

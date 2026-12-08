@@ -229,7 +229,7 @@ export function placesThread(options: { workerPath: string; indexPath: string; d
       waiting.delete(reply.id)
       answer(reply)
     })
-    thread.on('error', err => console.error('[places] the places thread failed:', err))
+    thread.on('error', err => { console.error('[places] the places thread failed:', err) })
     thread.once('exit', code => {
       if (worker === thread) worker = null
       for (const answer of waiting.values()) answer(null)

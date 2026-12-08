@@ -205,7 +205,7 @@ describe('which computer writes the files', () => {
       const held = reserve.call(this, kind)
       return {
         id: held.id,
-        release: () => held.release(),
+        release: () => { held.release() },
         pause: () => {
           turns++
           return held.pause().then(() => opened)
@@ -552,7 +552,7 @@ describe("a rename's catch-up as the role passes (EA15b part 2c)", () => {
     // its file says so. The second opens again and leaves the files to it.
     const another = join(folder, '.aleph', 'devices', 'aa000000-0000-4000-a000-0000000000ff', 'device.json')
     mkdirSync(dirname(another), { recursive: true })
-    const say = (seen: number) => writeFileSync(another, JSON.stringify({ name: 'Another computer', kind: 'desktop', seen, used: Date.now(), writes: null }))
+    const say = (seen: number) => { writeFileSync(another, JSON.stringify({ name: 'Another computer', kind: 'desktop', seen, used: Date.now(), writes: null })) }
     say(Date.now())
     const b = await computer('b')
     expect(b.writesFiles()).toBe(false)

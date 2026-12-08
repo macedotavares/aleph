@@ -118,7 +118,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
     progress({ phase: 'load' })
     testPause()
     const opened = openWorkspaceIndex(job.dir, job.folder, {
-      load: (db, content, trash, behind) => loadFiles(db, content, { zone: job.zone, trash, behind }),
+      load: (db, content, trash, behind) => { loadFiles(db, content, { zone: job.zone, trash, behind }) },
       loadVersion: LOAD_STAMP,
       zone: job.zone,
       rebuild: job.rebuild,
@@ -152,7 +152,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
           dir: job.dir,
           folder: job.folder,
           zone: job.zone,
-          later: fn => fn(),
+          later: fn => { fn() },
           writes: () => !anotherWrites,
         })
         try {

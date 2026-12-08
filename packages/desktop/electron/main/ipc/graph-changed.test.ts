@@ -75,7 +75,7 @@ describe('the change sets every window hears', () => {
   })
 
   it('sends nothing for a call that wrote nothing, or wrote what was there', async () => {
-    asWindow(7, () => sendChangeSet())
+    asWindow(7, () => { sendChangeSet() })
     // Told of a write the drain finds nothing of.
     asWindow(7, () => {
       notifyGraphChanged()
@@ -96,7 +96,7 @@ describe('the change sets every window hears', () => {
 
   it('numbers the last change set sent, for a call\'s answer to name', () => {
     const before = changeSeq()
-    asWindow(7, () => sendChangeSet())
+    asWindow(7, () => { sendChangeSet() })
     // A call that wrote nothing sent nothing: its answer names none.
     expect(changeSeq()).toBe(before)
     asWindow(7, () => {

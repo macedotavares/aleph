@@ -206,7 +206,7 @@ describe('a pass by change', () => {
     trashHeld.install()
     const changes = new ChangeSets(db)
     changes.install()
-    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
     const store = openVectorStore(join(dir, `vectors-${Math.random().toString(36).slice(2)}.db`), { id: 'fake', dimensions: 8 })
     const index = new VectorIndex(8)
     await runWhole(ctx, store, index, fakeEmbedder().embed)
@@ -469,9 +469,9 @@ describe('a pass by change', () => {
           .pluck()
           .all() as string[]
       ops.push(
-        () => trashBlock(s.ctx, pick(live())),
+        () => { trashBlock(s.ctx, pick(live())) },
         () => setTagExtends(s.ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
-        () => renameTag(s.ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+        () => { renameTag(s.ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])) },
         () => updatePropertyDefinition(s.ctx, STATUS, { name: pick(['status', 'state']) }),
       )
       for (at.n = 0; at.n < STEPS; at.n++) {

@@ -157,7 +157,7 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
         }
         land(writer.render())
         catchUp(label)
-        return sameAsFull(label)
+        sameAsFull(label); return
       }
       tally.away++
       const full = renderFolder(db)
@@ -221,7 +221,7 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
 describe("a large save's render in the jobs process gives what a full render writes", () => {
   for (const [name, run] of SCENARIOS) {
     it(name, async () => {
-      await withWorkspace(ws => run(ws.ctx, ws.check))
+      await withWorkspace(ws => { run(ws.ctx, ws.check) })
       tally.cases++
     })
   }

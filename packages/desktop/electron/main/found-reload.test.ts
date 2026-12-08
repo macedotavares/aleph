@@ -174,10 +174,10 @@ function hostHere(opts: { fail?: boolean } = {}) {
         } catch (err) {
           result = { ok: false, error: err instanceof Error ? err.message : String(err) }
         }
-        if (job.kind === 'found' && gate.held) gate.waiting.push(() => answer(result))
+        if (job.kind === 'found' && gate.held) gate.waiting.push(() => { answer(result) })
         else answer(result)
       })
-      return { done, stop: () => answer({ ok: false, error: 'stopped' }) }
+      return { done, stop: () => { answer({ ok: false, error: 'stopped' }) } }
     },
     stop() {},
   }
@@ -210,8 +210,8 @@ const ctxOf = (s: WorkspaceSession) => present(s.getCtx())
 const contentOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const contentsOf = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]
 const home = () => readFileSync(org, 'utf8')
-const editHome = (from: string, to: string) => writeFileSync(org, home().replace(from, to))
-const editMonth = (from: string, to: string) => writeFileSync(month, readFileSync(month, 'utf8').replace(from, to))
+const editHome = (from: string, to: string) => { writeFileSync(org, home().replace(from, to)) }
+const editMonth = (from: string, to: string) => { writeFileSync(month, readFileSync(month, 'utf8').replace(from, to)) }
 const lines = (log: { mock: { calls: unknown[][] } }) => log.mock.calls.map(call => String(call[0]))
 const reloads = (log: { mock: { calls: unknown[][] } }) => lines(log).filter(line => line.startsWith('[org] reloaded '))
 /** What a found job staged and no reload took or removed. */

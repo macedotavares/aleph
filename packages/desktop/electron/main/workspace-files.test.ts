@@ -156,7 +156,7 @@ describe('the copies’ files', () => {
     // A rename that fails takes its temporary file with it.
     mkdirSync(fileOf('settings.json'))
     writeFileSync(join(fileOf('settings.json'), 'in the way'), '')
-    expect(() => writeCopyText(root, 'settings.json', '{}\n')).toThrow()
+    expect(() => { writeCopyText(root, 'settings.json', '{}\n') }).toThrow()
     expect(readdirSync(join(root, '.aleph')).sort()).toEqual(['settings.json', WIDTHS.name].sort())
     // A copy in a folder of `.aleph/` has its folder made (EA14d, part 5).
     writeCopyText(root, 'graph-places/00.json', '{}\n')

@@ -98,7 +98,7 @@ function openCapture(): void {
     win.webContents.send('aleph:capture-begin')
   }
   place(win)
-  if (!deps.background && win.webContents.isLoading()) win.once('ready-to-show', () => showCapture())
+  if (!deps.background && win.webContents.isLoading()) win.once('ready-to-show', () => { showCapture() })
   else if (!deps.background) showCapture()
 }
 
@@ -263,10 +263,10 @@ function writeDraft(draft: unknown): void {
 export function installQuickCapture(d: QuickCaptureDeps): void {
   deps = d
   refreshCaptureKey()
-  app.on('will-quit', () => globalShortcut.unregisterAll())
+  app.on('will-quit', () => { globalShortcut.unregisterAll() })
 
   // The palette's "Quick capture", in any window.
-  handleFromApp('aleph:open_capture', () => openCapture())
+  handleFromApp('aleph:open_capture', () => { openCapture() })
   // The capture window's renderer is up: whether a capture waits for it.
   handleFromApp('aleph:capture_ready', event => {
     if (!isCaptureWindow(BrowserWindow.fromWebContents(event.sender))) return false

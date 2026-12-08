@@ -90,8 +90,8 @@ function childHost(): WorkspaceJobs {
           resolve(r)
         }
       })
-      child.once('message', m => settle(m as JobResult))
-      child.once('exit', code => settle({ ok: false, error: `the child stopped (${String(code)})` }))
+      child.once('message', m => { settle(m as JobResult) })
+      child.once('exit', code => { settle({ ok: false, error: `the child stopped (${String(code)})` }) })
       return { done, stop: () => void child.kill() }
     },
     stop() {},
@@ -129,7 +129,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the open holds the main process to 
         session = s
         s.open({ path: join(folder, 'home.org'), dir: folder, status: 'ready' })
         expect(s.getStatus().status).toBe('opening')
-        await vi.waitFor(() => expect(s.getStatus().status).toBe('ready'), { timeout: 240_000, interval: 250 })
+        await vi.waitFor(() => { expect(s.getStatus().status).toBe('ready') }, { timeout: 240_000, interval: 250 })
         // A beat of the open session, so the first reads and ticks count too.
         await new Promise(resolve => setTimeout(resolve, 1_000))
         peak = Math.max(peak, process.memoryUsage().heapUsed)

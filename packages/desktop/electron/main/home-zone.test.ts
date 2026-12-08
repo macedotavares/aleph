@@ -86,7 +86,7 @@ function withFolder<T>(fn: (root: string, folder: string) => T): T {
 
 function options(zone: string): OpenOptions {
   return {
-    load: (db, content, trash) => loadWorkspace(db, content, { trash, zone }),
+    load: (db, content, trash) => { loadWorkspace(db, content, { trash, zone }) },
     reload: (db, before, after) => reloadByHeading(db, before, after),
     loadVersion: 'b',
     zone,
@@ -136,7 +136,7 @@ describe('a workspace written in Lisbon, opened on Cape Verde time', () => {
       expect(alone?.get('library/2026-10.org') ?? null).toBe(full.get('library/2026-10.org') ?? null)
 
       // An edit writes its own row's time, and leaves every other as it was.
-      updateBlock({ db: opened.db, requestOrgSync: () => markIndexDirty(opened.db) }, MEETING, 'Meeting with Ana and Rui', null, { at: Date.UTC(2026, 10, 4, 17, 0) })
+      updateBlock({ db: opened.db, requestOrgSync: () => { markIndexDirty(opened.db) } }, MEETING, 'Meeting with Ana and Rui', null, { at: Date.UTC(2026, 10, 4, 17, 0) })
       writeWorkspaceFiles(opened.db, folder, join(root, 'index'), 'b', Date.now(), readOrgFileRecords(opened.db), false)
       opened.db.close()
       const after = filesOf(folder)
@@ -153,7 +153,7 @@ describe('a workspace written in Lisbon, opened on Cape Verde time', () => {
       const first = open(index, folder, CAPE_VERDE)
       expect(times(first.db, MEETING).created_at).toBe(MEETING_AT + 2 * 3_600_000)
       // An edit the files don't have yet: Aleph stopped within a second of it.
-      updateBlock({ db: first.db, requestOrgSync: () => markIndexDirty(first.db) }, MEETING, 'Meeting with Ana and Rui', null)
+      updateBlock({ db: first.db, requestOrgSync: () => { markIndexDirty(first.db) } }, MEETING, 'Meeting with Ana and Rui', null)
       markIndexDirty(first.db)
       first.db.close()
       const before = filesOf(folder)
@@ -184,7 +184,7 @@ describe('the times a session writes and reads, on Cape Verde time', () => {
     try {
       withFolder((root, folder) => {
         const opened = open(join(root, 'index'), folder, LISBON)
-        trashBlock({ db: opened.db, requestOrgSync: () => markIndexDirty(opened.db) }, MEETING)
+        trashBlock({ db: opened.db, requestOrgSync: () => { markIndexDirty(opened.db) } }, MEETING)
         writeWorkspaceFiles(opened.db, folder, join(root, 'index'), 'b', Date.now(), readOrgFileRecords(opened.db), false)
         opened.db.close()
         expect(readFileSync(join(folder, '.aleph', 'trash.org'), 'utf8')).toContain(':TRASHED: [2026-11-04 Wed 17:30]')
