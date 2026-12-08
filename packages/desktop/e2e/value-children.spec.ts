@@ -2,8 +2,6 @@
 // value makes its first child, the file holds it under the value's heading,
 // and a relaunch reads it back.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'

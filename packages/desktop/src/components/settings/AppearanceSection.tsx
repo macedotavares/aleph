@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react'
+import { useCallback, type ReactElement } from 'react'
 import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import { useEffectiveTheme, useTheme, type ThemePreference } from '../../hooks/useTheme.js'
 import { sameAppearance, type useAppearance } from '../../hooks/useAppearance.js'

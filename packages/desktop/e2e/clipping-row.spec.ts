@@ -3,7 +3,7 @@
 // what is under it from under its bullet, beside its passage, however many
 // lines the passage runs to (the Inbox, 2026-10-17).
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'

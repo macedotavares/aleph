@@ -8,7 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { APP, gotoSection, launchWith, workspaceText, workspaceFiles, quitApp } from './workspace.js'
 import { present } from '@aleph/shared'

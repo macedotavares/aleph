@@ -366,31 +366,20 @@ export function useRowEditor(
   // Tag and mention popups: results, selection and key capture, shared with
   // the value cell through `useMentionTagPopups`. What is left here is the
   // composition — popups first, then the editor's own keys.
-  const {
-    mentionResults,
-    pickMention,
-    slashResults,
-    selectedSlashIndex,
-    pickSlash,
-    selectedMentionIndex,
-    setSelectedMentionIndex,
-    tagResults,
-    selectedTagIndex,
-    setSelectedTagIndex,
-    handlePopupKeys,
-  } = useMentionTagPopups({
-    blockId: item.block.id,
-    ...(fieldHolderId !== undefined ? { alsoLeaveOut: fieldHolderId } : {}),
-    mentionQuery,
-    tagQuery,
-    tagWordStart,
-    insertMention: insertMentionAndReread,
-    applyTagAndAdd,
-    createTagFromQuery,
-    createAndMentionBlock,
-    slashQuery,
-    removeSlashQuery,
-  })
+  const { mentionResults, pickMention, slashResults, selectedSlashIndex, pickSlash, selectedMentionIndex, tagResults, selectedTagIndex, handlePopupKeys } =
+    useMentionTagPopups({
+      blockId: item.block.id,
+      ...(fieldHolderId !== undefined ? { alsoLeaveOut: fieldHolderId } : {}),
+      mentionQuery,
+      tagQuery,
+      tagWordStart,
+      insertMention: insertMentionAndReread,
+      applyTagAndAdd,
+      createTagFromQuery,
+      createAndMentionBlock,
+      slashQuery,
+      removeSlashQuery,
+    })
 
   const handleKeyDownWithMention = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {

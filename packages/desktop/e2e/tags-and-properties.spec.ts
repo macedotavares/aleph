@@ -4,8 +4,6 @@
 // Library and the Trash. A tag's or a property's page starts its crumbs at
 // its section's icon, which opens the section's top level.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'

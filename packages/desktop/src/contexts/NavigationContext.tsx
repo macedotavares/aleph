@@ -15,7 +15,6 @@ import { historyScope } from '../lib/history-scope.js'
 import { reportActivity } from '../services/activity.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
-import { useDataVersion } from './DataVersion.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
 export type Section = 'home' | 'calendar' | 'library' | 'tags' | 'properties' | 'graph' | 'map' | 'trash'

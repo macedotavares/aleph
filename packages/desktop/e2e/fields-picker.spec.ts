@@ -3,8 +3,6 @@
 // docs/plans/fields-property-picker.md. The fixture's `task` tag binds
 // `status`; `notes` exists and is bound to nothing.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

@@ -15,8 +15,8 @@ vi.mock('electron', () => ({ dialog: {}, shell: { showItemInFolder } }))
 const { createWorkspace, forgetRecentWorkspace, listRecentWorkspaces, openWorkspaceDir, resolveWorkspace, revealWorkspace, statusForDir } =
   await import('./workspace.js')
 const { loadConfig, saveConfig } = await import('./config.js')
-const { workspaceKey } = await import('./workspace-index.js')
-const { DB_FILENAME } = await import('./db/index.js')
+await import('./workspace-index.js')
+await import('./db/index.js')
 
 function withRoot<T>(fn: (root: string, data: string) => T): T {
   // Canonical from the start: recents and keys store canonical paths, and

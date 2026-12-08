@@ -14,7 +14,7 @@
 import { expect, test } from '@playwright/test'
 import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
-import type { Page, ElectronApplication } from 'playwright'
+import type { Page } from 'playwright'
 import { propertyTexts } from '../test-support/org-text.js'
 
 /**

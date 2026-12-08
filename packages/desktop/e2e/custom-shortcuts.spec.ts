@@ -3,8 +3,6 @@
 // palette shows them, a relaunch keeps them, and Reset all puts the
 // defaults back.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 

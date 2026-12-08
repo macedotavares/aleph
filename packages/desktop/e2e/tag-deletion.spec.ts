@@ -129,8 +129,6 @@ ${drawer('rt000000-0000-4000-a000-000000000003', ':KIND: search\n:QUERY: {"filte
 ${drawer('00000000-0000-0000-0000-000000000004')}*** album
 ${drawer('rt000000-0000-4000-a000-000000000011', ':COLOR: red\n')}*** disco
 ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
-  const { readFileSync } = await import('node:fs')
-  const { join } = await import('node:path')
   const org = () => workspaceText(ws.dir)
   try {
     const page = ws.page

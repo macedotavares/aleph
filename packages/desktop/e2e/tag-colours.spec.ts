@@ -11,8 +11,6 @@
 // Every colour is compared against a probe element carrying the same CSS
 // expression, so the assertions hold whatever the tokens' values are.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { elementInk, inkIn } from './ink.js'
 import { graphNode, graphScene, waitForGraph } from './graph.js'

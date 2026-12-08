@@ -2,8 +2,6 @@
 // found 2026-09-29 by U3a's drop test). The node's own placement came back
 // as a reference, `[[ref:…]]` in the file where it had been `[[id:…]]`.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { CLONE_ROW, gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

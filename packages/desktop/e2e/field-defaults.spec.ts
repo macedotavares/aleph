@@ -3,8 +3,6 @@
 // defaults; a Date set by Block created shows the block's own time and
 // writes nothing.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { elementInk, textInk } from './ink.js'

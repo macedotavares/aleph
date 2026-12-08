@@ -1130,13 +1130,6 @@ function SingleValueEditor({
   value: TypedValue | null
   onChange: (v: TypedValue | null) => void
 }) {
-  const display =
-    value?.dateConstant === 'today'
-      ? 'today'
-      : value?.dateConstant === 'now'
-        ? 'now'
-        : value?.raw ?? ''
-
   const setRaw = (raw: string) => {
     if (raw === '') onChange(null)
     else onChange({ type: propType, raw })

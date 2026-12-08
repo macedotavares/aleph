@@ -5,8 +5,6 @@
 // step.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'

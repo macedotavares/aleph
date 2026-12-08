@@ -5,8 +5,6 @@
 // box with the selection, and a page's title has no Link. Highlight reaches
 // the file as `==text==`, split around a pill.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'

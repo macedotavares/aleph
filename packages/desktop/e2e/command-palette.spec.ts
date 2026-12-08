@@ -3,8 +3,6 @@
 // on the row the palette opened over, the caret given back; `/` where a
 // word starts offers the row's actions under the caret, and its text goes.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'

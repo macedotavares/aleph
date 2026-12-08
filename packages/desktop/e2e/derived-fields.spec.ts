@@ -4,8 +4,6 @@
 // on a tag field hides it on that block and the file records it, and the
 // order is the tag's.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'

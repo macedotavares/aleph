@@ -5,8 +5,6 @@
 // (docs/plans/rows-on-the-clipboard.md).
 
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import type { ElectronApplication, Page } from 'playwright'

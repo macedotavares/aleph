@@ -4,8 +4,6 @@
 // Emacs filed in another language is read by its date, opened, never
 // doubled, and keeps its words.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { MONTH_NAMES, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

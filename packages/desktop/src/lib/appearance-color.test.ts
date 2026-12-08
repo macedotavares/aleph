@@ -9,7 +9,6 @@ import { DEFAULT_APPEARANCE, type AppearanceSettings } from '@aleph/shared'
 import {
   CHROME_SURFACES,
   accentCeiling,
-  accentChroma,
   accentColour,
   accentFloor,
   appearanceToCss,

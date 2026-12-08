@@ -2,8 +2,6 @@
 // row: a first child, and the checkbox (TASKS.md, filed 2026-09-29). They
 // fell to the plain Enter and made a sibling.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { CLONE_ROW, gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

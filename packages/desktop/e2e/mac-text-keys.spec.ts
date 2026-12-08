@@ -6,8 +6,6 @@
 // text, then rows; Opt+↑/↓ go by paragraph, a row being one. On the Mac,
 // Ctrl keeps its Emacs-style keys.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

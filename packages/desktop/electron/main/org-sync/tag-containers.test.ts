@@ -92,17 +92,6 @@ function bindings(ctx: Ctx, tag = 'album'): string[] {
   ).map(r => r.property_id)
 }
 
-function containerChildren(ctx: Ctx, kind: string): string[] {
-  return (
-    ctx.db
-      .prepare(
-        'SELECT b.content AS content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-          'WHERE p.parent_id = (SELECT id FROM blocks WHERE kind = ?) ORDER BY p.position ASC',
-      )
-      .all(kind) as Array<{ content: string }>
-  ).map(r => r.content)
-}
-
 describe('a tag typed in Emacs', () => {
   it('takes its Fields, and a heading under it goes into Template', () => {
     const out = withCtx((ctx) => {

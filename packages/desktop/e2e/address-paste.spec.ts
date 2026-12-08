@@ -8,8 +8,6 @@
 // Paste as Clones is clicked in the Edit menu, as the OS does with its key:
 // Playwright's keys reach the page alone.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'

@@ -130,10 +130,6 @@ function escapeText(s: string): string {
     .replace(/>/g, '&gt;')
 }
 
-function escapeAttr(s: string): string {
-  return escapeText(s).replace(/"/g, '&quot;')
-}
-
 /** Replace `el`'s children with the nodes `content` draws as: text, code, pills, chips. */
 export function setEditorContent(el: HTMLElement, content: string): void {
   if (isCodeEditor(el)) {

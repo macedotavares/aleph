@@ -3,8 +3,6 @@
 // Create made a node named with the space and a label carrying it, and a
 // pick dropped the space, so the next word joined the link.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

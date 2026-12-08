@@ -6,8 +6,6 @@
 // Edit menu, so Select All and Paste as Clones are clicked in the menu, as
 // the OS does with their keys.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { ElectronApplication, Page } from 'playwright'

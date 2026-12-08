@@ -10,8 +10,6 @@
 // read, held as its length and the windows around the view and the caret
 // (EA10, docs/plans/ea10-long-lists-by-window.md, §3 and §4).
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'

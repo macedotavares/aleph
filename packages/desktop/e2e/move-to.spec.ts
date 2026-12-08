@@ -2,8 +2,6 @@
 // block, with Today and Notebook first, then the blocks edited most recently. Picking one sends the row to
 // the end of that block's children, as one undoable step.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

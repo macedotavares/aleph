@@ -4,8 +4,6 @@
 // value's node opens onto its own fields, and a node already up the chain
 // opens none. A new tag starts with its Fields.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

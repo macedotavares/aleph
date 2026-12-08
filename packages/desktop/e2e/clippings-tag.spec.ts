@@ -3,7 +3,7 @@
 // tag in the file as `:CLIPPINGS: on`; the clippings made before keep their
 // tags.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'

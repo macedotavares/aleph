@@ -5,8 +5,6 @@
 // A part-of field (`:PART_OF: t`) lists its holders as Parts, and the Part
 // of clause follows the chain.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { elementInk } from './ink.js'

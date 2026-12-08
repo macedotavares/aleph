@@ -1,4 +1,3 @@
-import { displayTagName } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useState } from 'react'
 import { useCollapseContext } from '../contexts/CollapseContext.js'

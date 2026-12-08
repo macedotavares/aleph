@@ -1,8 +1,6 @@
 // The visual bell: a gesture that does nothing on purpose shakes its row
 // (`lib/row-bell.ts`), and changes nothing else.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

@@ -1,8 +1,6 @@
 // Task blocks (O8, docs/plans/o8-task-blocks.md): a checkbox on a row, kept
 // as Org's TODO / DONE keyword, and a count of finished tasks on the parent.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'

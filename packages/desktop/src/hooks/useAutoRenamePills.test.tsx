@@ -22,7 +22,7 @@ vi.mock('../services/local-data-service.js', () => ({
     isBlockTrashed: vi.fn(async (id: string) => trashed.has(id)),
   },
   rawLocalDataService: {
-    updateBlock: vi.fn(async (blockId: string, content: string, _kind: unknown) => {
+    updateBlock: vi.fn(async (blockId: string, content: string) => {
       updateCalls.push({ blockId, content })
     }),
   },

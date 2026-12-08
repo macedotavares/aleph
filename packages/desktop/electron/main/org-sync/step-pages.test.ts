@@ -489,7 +489,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
   }, 60_000)
 
   it("the pages kept ahead land once they pass their bound, before the month's end", () => {
-    const pages = Array.from({ length: 300 }, (_, n) => ({ month: 3, rows: 2, holders: [1] }))
+    const pages = Array.from({ length: 300 }, () => ({ month: 3, rows: 2, holders: [1] }))
     const heldAt = (n: number) => new Date(2026, 4, 1, 8, 0).getTime() + n * 60_000
     workspace(
       run => {

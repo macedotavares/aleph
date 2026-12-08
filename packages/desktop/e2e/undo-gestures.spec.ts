@@ -133,31 +133,6 @@ function allHeadings(roots: Heading[]): Heading[] {
   return out
 }
 
-/**
- * Home as the file has it, in the same form as `screen`. A heading that is
- * only a link is a place of the node it names (a filed node is written in
- * full in the Library), so it reads as that node, children and all. A
- * node's Properties outline is its values, no rows (docs/plans/fields-as-rows.md).
- */
-function fileHome(ws: Workspace): string[] {
-  const roots = parseOrg(readOrg(ws))
-  const byId = new Map<string, Heading>()
-  for (const h of allHeadings(roots)) if (h.id) byId.set(h.id, h)
-  const home = allHeadings(roots).find((h) => h.id === '00000000-0000-0000-0000-000000000008')
-  const lines: string[] = []
-  const values = (h: Heading) => h.id === null && h.drawer.includes(':KIND: properties')
-  const label = (s: string) => s.replace(/\[\[(?:id|ref):[^\]]+\]\[((?:[^\]]|\](?!\]))*)\]\]/g, '[$1]').replace(/\u200B/g, '')
-  const render = (h: Heading, depth: number) => {
-    const sole = /^\[\[id:([^\]]+)\]\[[^\]]*\]\]$/.exec(h.title)
-    const target = sole && h.id === null ? byId.get(present(sole[1])) : undefined
-    const node = target ?? h
-    lines.push('  '.repeat(depth) + label(node.title) + node.tags.map((t) => ` #${t}`).join(''))
-    for (const c of node.children) if (!values(c)) render(c, depth + 1)
-  }
-  for (const c of home?.children ?? []) if (!values(c)) render(c, 0)
-  return lines
-}
-
 /** The labels of the values of `key` of the block with `id`, in its Properties outline (docs/plans/fields-as-rows.md). */
 function fileValues(ws: Workspace, id: string, key: string): string[] {
   return writtenValues(readOrg(ws), id)
@@ -1245,7 +1220,7 @@ test.describe('values', () => {
   })
 
   test('a value added to an empty field comes off', async () => {
-    await withHome(async (page, ws) => {
+    await withHome(async (page) => {
       // Plans takes #pessoa, so it has an empty `role`.
       await caretIn(page, 'Plans for May', 'end')
       await page.keyboard.type(' #pes')

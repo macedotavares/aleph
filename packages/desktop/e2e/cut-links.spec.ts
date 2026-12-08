@@ -3,8 +3,6 @@
 // input path (saved, and undone as typing), and a paste lands live. A native
 // cut dropped the pill from the clipboard altogether (TASKS.md, Outliner).
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

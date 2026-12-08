@@ -6,8 +6,6 @@
 // Done back. Picking Done in the field ticks the box. Taking one block's box
 // off keeps its tag, across a reopen.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

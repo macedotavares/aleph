@@ -5,8 +5,6 @@
 // edited.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { present, type SemanticStatus } from '@aleph/shared'
 import { colourDistance, mainColour } from './ink.js'
