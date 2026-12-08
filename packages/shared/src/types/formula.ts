@@ -146,12 +146,12 @@ export type FormulaSlot = 'value' | 'list' | 'either'
 /** A function's signature, which the picker and the signature hint read (FX3). */
 export interface FormulaSignature {
   readonly name: string
-  readonly args: readonly {
+  readonly args: ReadonlyArray<{
     readonly name: string
     readonly slot: FormulaSlot
     readonly optional?: true
     readonly repeat?: true
-  }[]
+  }>
   /** What it gives, for the picker's filter. */
   readonly gives: 'number' | 'date' | 'boolean' | 'value'
 }

@@ -22,7 +22,7 @@ function laidOut(n: number, seed: number) {
   for (let i = 0; i < n; i++) r[i] = 3 + rand() * 8
   type N = SimulationNodeDatum & { i: number }
   const nodes: N[] = Array.from({ length: n }, (_, i) => ({ i, x: (rand() - 0.5) * 2000, y: (rand() - 0.5) * 2000 }))
-  const edges: SimulationLinkDatum<N>[] = []
+  const edges: Array<SimulationLinkDatum<N>> = []
   for (let e = 0; e < links.length; e += 2) edges.push({ source: present(links[e]), target: present(links[e + 1]) })
   const sim = forceSimulation(nodes)
     .stop()
@@ -42,7 +42,7 @@ function laidOut(n: number, seed: number) {
 function wholeSettle(g: { x: Float64Array; y: Float64Array; r: Float64Array; links: Int32Array }, free: Set<number>, anchorK: Map<number, number>, alpha: number, theta = 0.9) {
   type N = SimulationNodeDatum & { i: number }
   const nodes: N[] = Array.from(g.x, (x, i) => (free.has(i) ? { i, x, y: present(g.y[i]) } : { i, x, y: present(g.y[i]), fx: x, fy: present(g.y[i]) }))
-  const edges: SimulationLinkDatum<N>[] = []
+  const edges: Array<SimulationLinkDatum<N>> = []
   for (let e = 0; e < g.links.length; e += 2) edges.push({ source: present(g.links[e]), target: present(g.links[e + 1]) })
   const ax = Float64Array.from(g.x)
   const ay = Float64Array.from(g.y)

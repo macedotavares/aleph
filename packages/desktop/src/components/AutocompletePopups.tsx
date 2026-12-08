@@ -535,7 +535,7 @@ export function ActionAutocomplete({
   onPick: (action: PaletteAction) => void
   anchorOffset?: number | null
 }) {
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   useEffect(() => {
     itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
   }, [selectedIndex])

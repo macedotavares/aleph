@@ -14,36 +14,12 @@
       "count": 1
     }
   },
-  "packages/api/src/trpc.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 1
-    }
-  },
-  "packages/desktop/audit/crdt/automerge.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 4
-    }
-  },
-  "packages/desktop/audit/crdt/buckets.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
   "packages/desktop/audit/crdt/documents.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 10
-    },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
     }
   },
   "packages/desktop/audit/crdt/measure.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 32
-    },
-    "@typescript-eslint/dot-notation": {
-      "count": 49
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 8
     },
@@ -79,9 +55,6 @@
     }
   },
   "packages/desktop/audit/crdt/writes.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 14
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 8
     },
@@ -167,9 +140,6 @@
     }
   },
   "packages/desktop/audit/graph/src/app-levels.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 7
-    },
     "@typescript-eslint/no-dynamic-delete": {
       "count": 1
     },
@@ -199,9 +169,6 @@
     }
   },
   "packages/desktop/audit/graph/src/app-load.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 3
-    },
     "@typescript-eslint/no-dynamic-delete": {
       "count": 1
     },
@@ -213,9 +180,6 @@
     }
   },
   "packages/desktop/audit/graph/src/app-tune.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 4
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 27
     },
@@ -548,9 +512,6 @@
     }
   },
   "packages/desktop/e2e/active-path.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -692,9 +653,6 @@
     }
   },
   "packages/desktop/e2e/drawn-caret.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 5
-    },
     "@typescript-eslint/prefer-find": {
       "count": 1
     }
@@ -710,11 +668,6 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/field-clear.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/field-content-disc.spec.ts": {
@@ -758,9 +711,6 @@
     }
   },
   "packages/desktop/e2e/graph-drag.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     },
@@ -768,15 +718,7 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/graph-labels.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/graph-levels.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -1056,9 +998,6 @@
     }
   },
   "packages/desktop/e2e/pill-row-box.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -1267,9 +1206,6 @@
     }
   },
   "packages/desktop/e2e/settings-appearance.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 2
     }
@@ -1343,9 +1279,6 @@
     }
   },
   "packages/desktop/e2e/tag-wave.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/consistent-type-definitions": {
       "count": 1
     },
@@ -1380,9 +1313,6 @@
     }
   },
   "packages/desktop/e2e/text-fields.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     }
@@ -1477,11 +1407,6 @@
   },
   "packages/desktop/e2e/value-children.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "packages/desktop/e2e/value-suggest-flicker.spec.ts": {
-    "@typescript-eslint/array-type": {
       "count": 2
     }
   },
@@ -1622,11 +1547,6 @@
       "count": 8
     },
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/connections.ts": {
-    "@typescript-eslint/dot-notation": {
       "count": 1
     }
   },
@@ -2105,11 +2025,6 @@
       "count": 3
     }
   },
-  "packages/desktop/electron/main/home-zone.test.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 4
-    }
-  },
   "packages/desktop/electron/main/idle-check.test.ts": {
     "@typescript-eslint/no-empty-function": {
       "count": 1
@@ -2410,9 +2325,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/org-writer.test.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 4
-    },
     "@typescript-eslint/prefer-string-starts-ends-with": {
       "count": 1
     },
@@ -2757,9 +2669,6 @@
     }
   },
   "packages/desktop/electron/main/semantic/related-vector.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
     }
@@ -2799,9 +2708,6 @@
     }
   },
   "packages/desktop/electron/main/services/ancestor-paths.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 2
     }
@@ -2890,9 +2796,6 @@
     }
   },
   "packages/desktop/electron/main/services/child-rows.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 3
     }
@@ -3073,9 +2976,6 @@
     }
   },
   "packages/desktop/electron/main/services/graph-kept.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
@@ -3124,9 +3024,6 @@
     }
   },
   "packages/desktop/electron/main/services/holders-kept.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
     },
@@ -3571,9 +3468,6 @@
     }
   },
   "packages/desktop/electron/main/services/references.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     },
@@ -4669,9 +4563,6 @@
     }
   },
   "packages/desktop/src/components/AutocompletePopups.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -4770,9 +4661,6 @@
     }
   },
   "packages/desktop/src/components/CommandPalette.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -4809,9 +4697,6 @@
     }
   },
   "packages/desktop/src/components/GlobalSearch.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -4860,9 +4745,6 @@
     }
   },
   "packages/desktop/src/components/OutlineItem.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 11
     },
@@ -4947,9 +4829,6 @@
     }
   },
   "packages/desktop/src/components/PropertySettingsRows.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 11
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     },
@@ -5064,9 +4943,6 @@
     }
   },
   "packages/desktop/src/components/TagSettingsRows.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 3
-    },
     "complexity": {
       "count": 1
     },
@@ -5196,9 +5072,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/frames.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
@@ -5707,9 +5580,6 @@
     }
   },
   "packages/desktop/src/contexts/DataVersion.test.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 8
-    },
     "@typescript-eslint/require-await": {
       "count": 26
     },
@@ -5718,9 +5588,6 @@
     }
   },
   "packages/desktop/src/contexts/DataVersion.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -5827,9 +5694,6 @@
     }
   },
   "packages/desktop/src/hooks/useAutoRenamePills.test.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     },
@@ -5935,9 +5799,6 @@
     }
   },
   "packages/desktop/src/hooks/useChildren.test.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 7
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -5962,9 +5823,6 @@
     }
   },
   "packages/desktop/src/hooks/useDayPreload.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -5981,9 +5839,6 @@
     }
   },
   "packages/desktop/src/hooks/useDrawnCaret.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -6332,11 +6187,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/day-years.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/edge-scroll.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -6421,9 +6271,6 @@
     }
   },
   "packages/desktop/src/lib/graph-canvas.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
@@ -6440,9 +6287,6 @@
     }
   },
   "packages/desktop/src/lib/graph-gl.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 7
-    },
     "@typescript-eslint/consistent-type-definitions": {
       "count": 2
     },
@@ -6497,9 +6341,6 @@
     }
   },
   "packages/desktop/src/lib/graph-layout.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
     },
@@ -6523,9 +6364,6 @@
     }
   },
   "packages/desktop/src/lib/graph-levels.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 3
-    },
     "@vitest/no-conditional-expect": {
       "count": 8
     }
@@ -6577,24 +6415,9 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/graph-names.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/graph-scene.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/graph-seeds.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/src/lib/graph-settle.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
     }
   },
   "packages/desktop/src/lib/graph-settle.ts": {
@@ -6666,9 +6489,6 @@
     }
   },
   "packages/desktop/src/lib/ipc.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 44
     },
@@ -6826,11 +6646,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/settings-catalog.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/sort-off.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
@@ -6865,9 +6680,6 @@
     }
   },
   "packages/desktop/src/services/history/history-store.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 3
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 3
     },
@@ -6891,9 +6703,6 @@
     }
   },
   "packages/desktop/src/services/history/history-store.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 9
     },
@@ -6922,9 +6731,6 @@
     }
   },
   "packages/desktop/src/services/history/recorded-data-service.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -6957,9 +6763,6 @@
     }
   },
   "packages/desktop/src/services/local-data-service.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -6971,9 +6774,6 @@
     }
   },
   "packages/desktop/src/styles/building-blocks.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 4
-    },
     "@typescript-eslint/prefer-string-starts-ends-with": {
       "count": 1
     }
@@ -7042,11 +6842,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "packages/org/src/home-zone.test.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 4
     }
   },
   "packages/org/src/inline-code-crosscheck.test.ts": {
@@ -7258,9 +7053,6 @@
     }
   },
   "packages/shared/src/formula/oracle/oracle.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@vitest/no-conditional-expect": {
       "count": 2
     }
@@ -7310,9 +7102,6 @@
     }
   },
   "packages/shared/src/outline-edits.test.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
     },
@@ -7367,9 +7156,6 @@
     }
   },
   "packages/shared/src/snapshot-format.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 31
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -7387,11 +7173,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/shared/src/time-zone.test.ts": {
-    "@typescript-eslint/dot-notation": {
-      "count": 4
     }
   },
   "packages/shared/src/time-zone.ts": {
@@ -7412,21 +7193,6 @@
   "packages/shared/src/types/capture.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    }
-  },
-  "packages/shared/src/types/change-set.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/types/formula.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/types/graph.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 3
     }
   },
   "packages/shared/src/types/property-capabilities.ts": {
@@ -7453,15 +7219,7 @@
       "count": 1
     }
   },
-  "packages/site/e2e/cms.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    }
-  },
   "packages/site/e2e/drawings.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -7520,15 +7278,7 @@
     }
   },
   "packages/site/src/lib/graph-layout.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 4
-    },
     "max-params": {
-      "count": 1
-    }
-  },
-  "packages/site/src/lib/nav.ts": {
-    "@typescript-eslint/array-type": {
       "count": 1
     }
   },

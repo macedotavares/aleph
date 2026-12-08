@@ -60,17 +60,17 @@ CLOSED: [2026-09-15 Tue 11:30]
 :END:
 `
 
-const was = process.env['TZ']
+const was = process.env.TZ
 beforeEach(() => {
-  process.env['TZ'] = CAPE_VERDE
+  process.env.TZ = CAPE_VERDE
   // The computer on Cape Verde time, an hour behind Lisbon's in November and two in September, as Date and Intl
   // read it. A TZ that did not take fails here: a case could pass on a computer whose zone gives Lisbon's offset at
   // the moment it holds, holding nothing (MD5, docs/test-audit.md).
   expect({ offset: new Date(Date.UTC(2026, 10, 4, 17, 30)).getTimezoneOffset(), zone: hostTimeZone() }).toEqual({ offset: 60, zone: CAPE_VERDE })
 })
 afterEach(() => {
-  if (was === undefined) delete process.env['TZ']
-  else process.env['TZ'] = was
+  if (was === undefined) delete process.env.TZ
+  else process.env.TZ = was
 })
 
 function withFolder<T>(fn: (root: string, folder: string) => T): T {

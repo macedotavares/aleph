@@ -9,7 +9,7 @@
 import type { RankInput } from '@aleph/shared'
 
 /** The rank vector: `own + Σ decay^d · mean(level d)`, as a unit vector. */
-export function rankVector(own: Float32Array, levels: ReadonlyArray<ReadonlyArray<Float32Array>>, decay: number): Float32Array {
+export function rankVector(own: Float32Array, levels: ReadonlyArray<readonly Float32Array[]>, decay: number): Float32Array {
   const out = Float32Array.from(own)
   let weight = 1
   for (const level of levels) {

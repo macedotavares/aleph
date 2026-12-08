@@ -52,7 +52,7 @@ export interface PrimeOptions {
    */
   readAt?: number
 }
-type FetchLists = (parentIds: (string | null)[]) => Promise<BlockWithPlacement[][]>
+type FetchLists = (parentIds: Array<string | null>) => Promise<BlockWithPlacement[][]>
 /** Windows of lists, each with its list's length (EA10, `read_children_windows`). */
 type FetchWindows = (reads: ChildrenWindowRead[]) => Promise<ListWindow[]>
 /** Each block's row under each parent, alone; null for one no longer there. */

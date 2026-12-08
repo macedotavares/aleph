@@ -65,7 +65,7 @@ async function farthest(page: Page, area: { x: number; y: number; width: number;
     const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const data = g.getImageData(0, 0, bitmap.width, bitmap.height).data
-    const out: [number, number, number][] = []
+    const out: Array<[number, number, number]> = []
     for (let i = 0; i < data.length; i += 4) out.push([inPage(data[i]), inPage(data[i + 1]), inPage(data[i + 2])])
     return out
   }, png.toString('base64'))

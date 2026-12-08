@@ -50,7 +50,7 @@ export function snapshotProblems(v: unknown): string[] {
   }
   if (!obj(s.tags)) out.push('tags is not an object')
   else for (const [name, t] of Object.entries(s.tags)) {
-    if (!obj(t) || typeof t['id'] !== 'string') out.push(`tags.${name} has no id`)
+    if (!obj(t) || typeof t.id !== 'string') out.push(`tags.${name} has no id`)
   }
   if (s.siteIcons !== undefined) {
     if (!obj(s.siteIcons)) out.push('siteIcons is not an object')
@@ -60,42 +60,42 @@ export function snapshotProblems(v: unknown): string[] {
   }
   if (!obj(s.fields)) out.push('fields is not an object')
   else for (const [id, f] of Object.entries(s.fields)) {
-    if (!obj(f) || typeof f['name'] !== 'string' || typeof f['multi'] !== 'boolean' || !TYPES.has(String(f['type']))) out.push(`fields.${id} is not a field`)
+    if (!obj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(String(f.type))) out.push(`fields.${id} is not a field`)
   }
   for (const [id, n] of Object.entries(nodes)) {
     const at = `nodes.${id}`
     if (!obj(n)) { out.push(`${at} is not an object`); continue }
-    if (typeof n['title'] !== 'string') out.push(`${at}.title is not a string`)
-    if (typeof n['created'] !== 'number' || typeof n['updated'] !== 'number') out.push(`${at} has no times`)
-    if (n['kind'] !== undefined && !KINDS.has(String(n['kind']))) out.push(`${at}.kind is ${String(n['kind'])}`)
-    if (n['task'] !== undefined && !TASKS.has(String(n['task']))) out.push(`${at}.task is ${String(n['task'])}`)
-    if (n['runs'] !== undefined) {
-      if (!Array.isArray(n['runs'])) out.push(`${at}.runs is not a list`)
-      else (n['runs'] as unknown[]).forEach((r, i) => {
+    if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
+    if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
+    if (n.kind !== undefined && !KINDS.has(String(n.kind))) out.push(`${at}.kind is ${String(n.kind)}`)
+    if (n.task !== undefined && !TASKS.has(String(n.task))) out.push(`${at}.task is ${String(n.task)}`)
+    if (n.runs !== undefined) {
+      if (!Array.isArray(n.runs)) out.push(`${at}.runs is not a list`)
+      else (n.runs as unknown[]).forEach((r, i) => {
         if (!obj(r) || typeof r['s'] !== 'string' || !RUNS.has(String(r['t']))) out.push(`${at}.runs[${i}] is not a run`)
         else if (r['t'] === 'link') known(r['id'], `${at}.runs[${i}]`)
       })
     }
-    if (n['rows'] !== undefined) {
-      if (!Array.isArray(n['rows'])) out.push(`${at}.rows is not a list`)
-      else (n['rows'] as unknown[]).forEach((r, i) => { known(obj(r) ? r['id'] : undefined, `${at}.rows[${i}]`) })
+    if (n.rows !== undefined) {
+      if (!Array.isArray(n.rows)) out.push(`${at}.rows is not a list`)
+      else (n.rows as unknown[]).forEach((r, i) => { known(obj(r) ? r['id'] : undefined, `${at}.rows[${i}]`) })
     }
-    if (n['results'] !== undefined) {
-      if (!Array.isArray(n['results'])) out.push(`${at}.results is not a list`)
-      else (n['results'] as unknown[]).forEach((r, i) => { known(r, `${at}.results[${i}]`) })
+    if (n.results !== undefined) {
+      if (!Array.isArray(n.results)) out.push(`${at}.results is not a list`)
+      else (n.results as unknown[]).forEach((r, i) => { known(r, `${at}.results[${i}]`) })
     }
-    if (n['filter'] !== undefined) {
-      const f = n['filter']
-      if (!obj(f) || typeof f['matched'] !== 'number' || typeof f['total'] !== 'number' || !obj(f['shown'])) out.push(`${at}.filter is not a filter`)
-      else for (const [parent, ids] of Object.entries(f['shown'])) {
+    if (n.filter !== undefined) {
+      const f = n.filter
+      if (!obj(f) || typeof f.matched !== 'number' || typeof f.total !== 'number' || !obj(f.shown)) out.push(`${at}.filter is not a filter`)
+      else for (const [parent, ids] of Object.entries(f.shown)) {
         known(parent, `${at}.filter.shown`)
         if (!Array.isArray(ids)) out.push(`${at}.filter.shown[${parent}] is not a list`)
         else (ids as unknown[]).forEach((r, i) => { known(r, `${at}.filter.shown[${parent}][${i}]`) })
       }
     }
-    if (n['fields'] !== undefined) {
-      if (!Array.isArray(n['fields'])) out.push(`${at}.fields is not a list`)
-      else (n['fields'] as unknown[]).forEach((f, i) => {
+    if (n.fields !== undefined) {
+      if (!Array.isArray(n.fields)) out.push(`${at}.fields is not a list`)
+      else (n.fields as unknown[]).forEach((f, i) => {
         if (!obj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)
         else if (!f['field'].startsWith('key:') && obj(s.fields) && !(f['field'] in s.fields)) out.push(`${at}.fields[${i}] names no field: ${f['field']}`)
       })

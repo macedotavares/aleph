@@ -332,7 +332,7 @@ function TaskRows({ tagId }: { tagId: string }) {
   const follows = info.own === null
 
   type Mode = 'follow' | 'on' | 'off'
-  const modeChoices: Choice<Mode>[] = parent !== null
+  const modeChoices: Array<Choice<Mode>> = parent !== null
     ? [
         {
           value: 'follow',
@@ -350,12 +350,12 @@ function TaskRows({ tagId }: { tagId: string }) {
 
   const on = eff?.mode === 'on'
   const field = on && eff.fieldId !== null ? info.fields.find(f => f.id === eff.fieldId) ?? null : null
-  const fieldChoices: Choice<string>[] = [
+  const fieldChoices: Array<Choice<string>> = [
     { value: '', label: 'Nothing' },
     ...info.fields.map(f => ({ value: f.id, label: f.name })),
   ]
   const options = field?.options ?? []
-  const optionChoices: Choice<string>[] = options.map(o => ({ value: o.id, label: o.label }))
+  const optionChoices: Array<Choice<string>> = options.map(o => ({ value: o.id, label: o.label }))
   const done = eff?.doneId ?? options[options.length - 1]?.id ?? ''
   const todo = eff?.todoId ?? options[0]?.id ?? ''
 

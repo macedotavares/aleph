@@ -149,7 +149,7 @@ function linesOf(page: Page) {
     const el = inPage(document.querySelector<HTMLElement>('.block-editor-input'))
     const text = el.firstChild as Text
     const r = document.createRange()
-    const lines: { start: number; top: number; right: number }[] = []
+    const lines: Array<{ start: number; top: number; right: number }> = []
     for (let i = 0; i < text.length; i++) {
       r.setStart(text, i)
       r.setEnd(text, i + 1)
@@ -409,7 +409,7 @@ test.describe('the drawn caret', () => {
 
       // After each paint, read where the caret was drawn.
       await page.evaluate(() => {
-        const w = window as unknown as { painted: { atStart: boolean }[] }
+        const w = window as unknown as { painted: Array<{ atStart: boolean }> }
         w.painted = []
         const channel = new MessageChannel()
         channel.port1.onmessage = () => {
@@ -432,7 +432,7 @@ test.describe('the drawn caret', () => {
         await page.keyboard.press(i % 2 === 0 ? 'ArrowUp' : 'ArrowDown')
         await page.waitForTimeout(120)
       }
-      const painted = await page.evaluate(() => (window as unknown as { painted: { atStart: boolean }[] }).painted)
+      const painted = await page.evaluate(() => (window as unknown as { painted: Array<{ atStart: boolean }> }).painted)
       expect(painted.length).toBeGreaterThan(30)
       expect(painted.filter((f) => f.atStart)).toHaveLength(0)
     } finally {
@@ -451,8 +451,8 @@ test.describe('the drawn caret', () => {
 
       // Each frame: the caret's centre against the selection's box.
       const sample = (ms: number) =>
-        page.evaluate((ms) => new Promise<{ dx: number; dy: number; top: number }[]>((resolve) => {
-          const out: { dx: number; dy: number; top: number }[] = []
+        page.evaluate((ms) => new Promise<Array<{ dx: number; dy: number; top: number }>>((resolve) => {
+          const out: Array<{ dx: number; dy: number; top: number }> = []
           const t0 = performance.now()
           const tick = () => {
             const c = document.querySelector<HTMLElement>('.drawn-caret')

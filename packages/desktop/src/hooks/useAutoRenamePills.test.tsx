@@ -9,7 +9,7 @@ import { useAutoRenamePills } from './useAutoRenamePills.js'
 // records its args so we can assert the write-back fired.
 const blockContent = new Map<string, string>()
 const trashed = new Set<string>()
-const updateCalls: { blockId: string; content: string }[] = []
+const updateCalls: Array<{ blockId: string; content: string }> = []
 
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {

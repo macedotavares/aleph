@@ -136,7 +136,7 @@ export interface WriteCost {
   opsMs: number
   commitMs: number
   bytes: number
-  updates: [bucket: number, update: Uint8Array][]
+  updates: Array<[bucket: number, update: Uint8Array]>
 }
 
 type Raw = Map<string, Set<string>>
@@ -197,7 +197,7 @@ export class Translator {
 
   /** What the triggers recorded since the last call, by kind, and forgotten; `value` from the buckets' own trigger. */
   private raw(): Raw {
-    const rows = (this.db.prepare(`SELECT kind, id FROM temp.change_set WHERE kind != 'value'`).raw().all() as [string, string][]).concat(
+    const rows = (this.db.prepare(`SELECT kind, id FROM temp.change_set WHERE kind != 'value'`).raw().all() as Array<[string, string]>).concat(
       (this.db.prepare('SELECT id FROM temp.crdt_values').pluck().all() as string[]).map(id => ['value', id] as [string, string]),
     )
     this.db.prepare('DELETE FROM temp.change_set').run()
@@ -243,7 +243,7 @@ export class Translator {
     const lists = new Map<string, Entry[]>()
     for (const parent of get('list')) {
       if (parent === LIBRARY_BLOCK_ID) continue
-      const rows = (parent === ROOTS ? this.roots.all() : this.children.all(parent)) as { block_id: string; is_reference: number }[]
+      const rows = (parent === ROOTS ? this.roots.all() : this.children.all(parent)) as Array<{ block_id: string; is_reference: number }>
       lists.set(parent, rows.map(r => (r.is_reference ? { b: r.block_id, r: 1 } : { b: r.block_id })))
     }
     const settings = this.readSettings(raw)
@@ -270,7 +270,7 @@ export class Translator {
 
     // The commits, and what each bucket sends.
     const t2 = now()
-    const updates: [number, Uint8Array][] = []
+    const updates: Array<[number, Uint8Array]> = []
     for (const [b, t] of touched) {
       t.doc.commit()
       if (t.doc.cmpFrontiers(t.frontiers, t.doc.oplogFrontiers()) !== 0) {
@@ -297,12 +297,12 @@ export class Translator {
   /** The settings rows the writes named, by the block they belong to, each table's rows whole. */
   private readSettings(raw: Raw): Map<string, Map<string, SettingsRows>> {
     const out = new Map<string, Map<string, SettingsRows>>()
-    const add = (table: string, owner: string, rows: Record<string, unknown>[]) => {
+    const add = (table: string, owner: string, rows: Array<Record<string, unknown>>) => {
       let byTable = out.get(owner)
       if (byTable === undefined) out.set(owner, (byTable = new Map()))
       byTable.set(table, rows.map(r => settingsRow(table, r, this.reader.tagIds)))
     }
-    const by = (table: string, col: string, id: string) => this.db.prepare(`SELECT * FROM ${table} WHERE ${col} = ?`).all(id) as Record<string, unknown>[]
+    const by = (table: string, col: string, id: string) => this.db.prepare(`SELECT * FROM ${table} WHERE ${col} = ?`).all(id) as Array<Record<string, unknown>>
     for (const id of raw.get('definition') ?? []) add('property_definitions', id, by('property_definitions', 'id', id))
     for (const id of raw.get('trash') ?? []) add('trash', id, by('trash', 'block_id', id))
     for (const id of raw.get('query') ?? []) {
@@ -318,8 +318,8 @@ export class Translator {
     if (raw.has('global')) {
       // A tag's colour, clippings mark or children's tag: small tables, read whole.
       for (const table of ['tag_colors', 'tag_clippings', 'tag_children']) {
-        const byOwner = new Map<string, Record<string, unknown>[]>()
-        for (const r of this.db.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[]) {
+        const byOwner = new Map<string, Array<Record<string, unknown>>>()
+        for (const r of this.db.prepare(`SELECT * FROM ${table}`).all() as Array<Record<string, unknown>>) {
           const owner = String(r['tag_id'])
           byOwner.set(owner, [...(byOwner.get(owner) ?? []), r])
         }
@@ -335,7 +335,7 @@ export class Translator {
    * this write is a move: its new entry names the parent it left.
    */
   private reconcileLists(lists: Map<string, Entry[]>, docFor: (id: string) => Loro.LoroDoc): void {
-    const plans: { parent: string; list: Loro.LoroMovableList; target: Entry[] }[] = []
+    const plans: Array<{ parent: string; list: Loro.LoroMovableList; target: Entry[] }> = []
     const left = new Map<string, string>()
     for (const [parent, target] of lists) {
       const doc = docFor(parent)
@@ -360,7 +360,7 @@ export class Translator {
   }
 }
 
-type SettingsRows = ReturnType<typeof settingsRow>[]
+type SettingsRows = Array<ReturnType<typeof settingsRow>>
 
 /** The block's map set to what the index holds; null for a block gone for good. Whether its text changed. */
 function reconcileBlock(doc: Loro.LoroDoc, id: string, data: BlockData | null, filed: boolean | undefined): boolean {
@@ -481,7 +481,7 @@ export const GESTURES = ['enter', 'type', 'tab', 'shiftTab', 'tick', 'tag', 'pas
 export type Gesture = (typeof GESTURES)[number]
 
 /** A heavy day's mix (the plan's step 4): 5,000 writes. */
-export const DAY: [Gesture, number][] = [
+export const DAY: Array<[Gesture, number]> = [
   ['enter', 600],
   ['type', 3000],
   ['tab', 150],
@@ -525,7 +525,7 @@ export class Gestures {
   readonly today: string
   private readonly random: () => number
   /** The rows made today, in order, with their text. */
-  private readonly rows: { id: string; text: string }[] = []
+  private readonly rows: Array<{ id: string; text: string }> = []
   private readonly trashed: string[] = []
   private readonly todos: string[]
   private readonly tags = ['tarefa', 'bug', 'improvement', 'feature']
@@ -564,8 +564,8 @@ export class Gestures {
     return this.ctx.db.prepare('SELECT id, position, parent_id FROM placements WHERE block_id = ? AND parent_id != ? ORDER BY rowid LIMIT 1').get(blockId, LIBRARY_BLOCK_ID) as Place & { parent_id: string }
   }
 
-  private childrenOf(parentId: string): (Place & { block_id: string })[] {
-    return this.ctx.db.prepare('SELECT id, position, block_id FROM placements WHERE parent_id = ? ORDER BY position').all(parentId) as (Place & { block_id: string })[]
+  private childrenOf(parentId: string): Array<Place & { block_id: string }> {
+    return this.ctx.db.prepare('SELECT id, position, block_id FROM placements WHERE parent_id = ? ORDER BY position').all(parentId) as Array<Place & { block_id: string }>
   }
 
   /** A row made today and still in the outline under the day itself. */

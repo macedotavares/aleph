@@ -655,7 +655,7 @@ describe('historyStore', () => {
 
   describe('replay resilience', () => {
     it('continues past a stale command and still moves the batch between stacks', async () => {
-      const calls: { method: string; ok: boolean }[] = []
+      const calls: Array<{ method: string; ok: boolean }> = []
       const flaky: ProxyHandler<LocalDataService> = {
         get: (_, prop) => {
           const method = String(prop)
@@ -750,7 +750,7 @@ describe('historyStore', () => {
   })
 
   describe('typing that meant a command', () => {
-    const past = () => (historyStore as any).past as { label: string; commands: Command[] }[]
+    const past = () => (historyStore as any).past as Array<{ label: string; commands: Command[] }>
 
     it("gives way to it: a tag row's new name is one rename step", () => {
       historyStore.record('typing', [updateCommand('tag-row', 'pessoa', 'pessoal')], 'tag-row')
@@ -838,7 +838,7 @@ describe('historyStore', () => {
   })
 
   describe('a blank row the latest step made', () => {
-    const past = () => (historyStore as any).past as { label: string; commands: Command[] }[]
+    const past = () => (historyStore as any).past as Array<{ label: string; commands: Command[] }>
 
     it('goes with that step when the step made nothing else', async () => {
       historyStore.run({ kind: 'createBlock', blockId: 'blank' })

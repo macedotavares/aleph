@@ -30,7 +30,7 @@ const ORG = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n$
 /** The nodes drawn now, without reading their names. */
 function drawn(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const view = document.querySelector('.graph-view') as (HTMLElement & { __graphNow?: () => { nodes: { hidden: boolean }[] } }) | null
+    const view = document.querySelector('.graph-view') as (HTMLElement & { __graphNow?: () => { nodes: Array<{ hidden: boolean }> } }) | null
     if (!view?.__graphNow) return -1
     return view.__graphNow().nodes.filter(n => !n.hidden).length
   })

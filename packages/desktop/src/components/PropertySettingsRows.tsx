@@ -60,21 +60,21 @@ function choiceText<T>(choice: Choice<T> | undefined): string {
   return typeof choice.label === 'string' ? choice.label : String(choice.value)
 }
 
-const TYPE_CHOICES: Choice<PrimitiveType>[] = (
+const TYPE_CHOICES: Array<Choice<PrimitiveType>> = (
   Object.entries(PROPERTY_TYPE_LABELS) as Array<[PrimitiveType, string]>
 ).map(([value, label]) => ({ value, label }))
 
-const MULTI_CHOICES: Choice<boolean>[] = [
+const MULTI_CHOICES: Array<Choice<boolean>> = [
   { value: false, label: 'Single' },
   { value: true, label: 'Multiple' },
 ]
 
-const VALUES_CHOICES: Choice<ValuesMode>[] = (['freeform', 'fixed', 'nodes'] as const).map((value) => ({
+const VALUES_CHOICES: Array<Choice<ValuesMode>> = (['freeform', 'fixed', 'nodes'] as const).map((value) => ({
   value,
   label: VALUES_MODE_LABELS[value],
 }))
 
-const ON_OFF_CHOICES: Choice<boolean>[] = [
+const ON_OFF_CHOICES: Array<Choice<boolean>> = [
   { value: true, label: 'On' },
   { value: false, label: 'Off' },
 ]
@@ -106,7 +106,7 @@ function ChoiceButton<T>({
 }: {
   label: string
   value: T
-  choices: Choice<T>[]
+  choices: Array<Choice<T>>
   onPick: (next: T) => void | Promise<void>
   emptyLabel?: string
   searchable?: boolean
@@ -194,7 +194,7 @@ export function SettingRow<T>({
   /** What the row draws for its label, when a tag's name is in it (`TagName`); `label` stays its text. */
   labelContent?: ReactNode
   value: T
-  choices: Choice<T>[]
+  choices: Array<Choice<T>>
   onPick: (next: T) => void | Promise<void>
   /** A list that grows with the workspace (`ChoiceButton`). */
   searchable?: boolean
@@ -211,18 +211,18 @@ export function SettingRow<T>({
 
 // A Date's default is a system variable, copied when the tag goes on
 // (docs/plans/system-variables.md): Today, Now, Block created.
-const DATE_DEFAULTS: Choice<string | null>[] = [
+const DATE_DEFAULTS: Array<Choice<string | null>> = [
   { value: null, label: 'None' },
   ...defaultVariablesFor('date').map(v => ({ value: v.id as string | null, label: v.label })),
 ]
 
 // Who sets a Date: the user, or a system variable shown live.
-const SET_BY_CHOICES: Choice<SystemVariableId | null>[] = [
+const SET_BY_CHOICES: Array<Choice<SystemVariableId | null>> = [
   { value: null, label: 'You' },
   ...liveVariablesFor('date').map(v => ({ value: v.id as SystemVariableId | null, label: v.label })),
 ]
 
-const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
+const BOOLEAN_DEFAULTS: Array<Choice<string | null>> = [
   { value: null, label: 'None' },
   { value: 'true', label: 'Yes' },
   { value: 'false', label: 'No' },
@@ -269,7 +269,7 @@ function DefaultRow({
   if (type === 'date') return row(<ChoiceButton label="Default" value={value} choices={DATE_DEFAULTS} onPick={onSet} />)
   if (type === 'boolean') return row(<ChoiceButton label="Default" value={value} choices={BOOLEAN_DEFAULTS} onPick={onSet} />)
   if (fixed) {
-    const choices: Choice<string | null>[] = [
+    const choices: Array<Choice<string | null>> = [
       { value: null, label: 'None' },
       ...options.map((o) => {
         const label = contentToPlainText(o.block.block.content)
@@ -421,7 +421,7 @@ function TagSettingRow({
   }
   const label = `Listed on the value as, for ${setting.tag}`
   const switchLabel = `A ${setting.tag} is part of its ${contentToPlainText(def.name)}`
-  const choices: Choice<boolean | null>[] = [
+  const choices: Array<Choice<boolean | null>> = [
     { value: null, label: `As the field (${def.partOf ? 'On' : 'Off'})` },
     { value: true, label: 'On' },
     { value: false, label: 'Off' },

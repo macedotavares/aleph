@@ -125,7 +125,7 @@ export function pathParentId(ctx: Ctx, blockId: string, parentId: string | null)
  * Build ancestor breadcrumb paths for a set of placement parent ids.
  * Returns a map from parent_id → AncestorEntry[] (root → parent order).
  */
-export function buildAncestorPaths(ctx: Ctx, parentIds: (string | null)[]): Map<string, AncestorEntry[]> {
+export function buildAncestorPaths(ctx: Ctx, parentIds: Array<string | null>): Map<string, AncestorEntry[]> {
   // Each ancestor's parent where it lives, so the breadcrumb walks the same
   // trail whichever clone the entry points to, and names a node's place
   // outside the Library when it has one (LOCATION_ORDER). A trashed parent is

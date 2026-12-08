@@ -47,7 +47,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
   const [query, setQuery] = useState(initialQuery)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   // The scrim, and the field on it, fade out together.
   const backdropRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(backdropRef)

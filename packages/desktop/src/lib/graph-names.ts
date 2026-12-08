@@ -96,7 +96,7 @@ export class GraphNames {
       let slots = [...batch.slots]
       while (slots.length > 0) {
         const at = new Map(slots.map(slot => [slot, this.epoch.get(slot) ?? 0]))
-        const calls: Promise<NamesAnswer>[] = []
+        const calls: Array<Promise<NamesAnswer>> = []
         for (let i = 0; i < slots.length; i += PER_CALL) calls.push(this.read(slots.slice(i, i + PER_CALL)))
         const again: number[] = []
         for (const answer of await Promise.all(calls)) {

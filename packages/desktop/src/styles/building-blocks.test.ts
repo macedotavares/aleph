@@ -166,8 +166,8 @@ function literal(attrs: string, prop: string): string | null {
   return m ? (m[1] ?? m[2] ?? '') : null
 }
 
-function rawInputs(): { file: string; className: string; type: string | null }[] {
-  const out: { file: string; className: string; type: string | null }[] = []
+function rawInputs(): Array<{ file: string; className: string; type: string | null }> {
+  const out: Array<{ file: string; className: string; type: string | null }> = []
   for (const { file, text } of sources) {
     if (file === 'components/buttons/TextInput.tsx') continue
     for (const attrs of tagsOf(text, 'input')) {
@@ -387,8 +387,8 @@ describe('a dropdown is drawn by Select', () => {
 describe('an empty state is drawn by EmptyState', () => {
   const isEmptyClass = (c: string) => /(-empty|-none)$/.test(c) && !/(^is-|--)(empty|none)$/.test(c)
 
-  function emptyClasses(): { file: string; tag: string; token: string }[] {
-    const out: { file: string; tag: string; token: string }[] = []
+  function emptyClasses(): Array<{ file: string; tag: string; token: string }> {
+    const out: Array<{ file: string; tag: string; token: string }> = []
     for (const { file, text } of sources) {
       for (const m of text.matchAll(/<([A-Za-z][\w.]*)(?=[\s/])/g)) {
         const tag = present(m[1])

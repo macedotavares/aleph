@@ -784,7 +784,7 @@ describe('a redo of rows made at the key', () => {
   })
 
   it('brings a plain Duplicate of a row with rows back with its rows under it', () => {
-    const node = (content: string, children: import('./outline-edits.js').PastedNode[] = []) => ({ content, note: '', task: null, closedAt: null, links: {}, children })
+    const node = (content: string, children: Array<import('./outline-edits.js').PastedNode> = []) => ({ content, note: '', task: null, closedAt: null, links: {}, children })
     const made = present(rowsEdit(slot, [node('s', [node('k', [node('kk')])])], ids, 1))
     const redo = redoOf(present(made.rows))
     const own = restoredOwnLists(redo, present(made.rows))

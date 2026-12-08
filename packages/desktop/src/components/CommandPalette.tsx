@@ -23,7 +23,7 @@ export function CommandPalette({
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   useOverlayLeave(backdropRef)
 
   const shown = useMemo(() => matchActions(actions, query), [actions, query])

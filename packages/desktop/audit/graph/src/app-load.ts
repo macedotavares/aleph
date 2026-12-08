@@ -17,7 +17,7 @@ import { buildLoad, LayoutRandom, type LoadData } from '../../../src/lib/graph-l
 import { log, params, result, seedPositions, type Graph } from './common.js'
 
 interface PreparedSim {
-  loadPrepared(data: LoadData, alpha: number, bandBytes: number): { bytes: number; run(): void }[]
+  loadPrepared(data: LoadData, alpha: number, bandBytes: number): Array<{ bytes: number; run(): void }>
   store: { random: LayoutRandom }
 }
 
@@ -78,7 +78,7 @@ export async function appLoad(g: Graph, size: string): Promise<void> {
   const so = sim as unknown as Record<string, Record<string, unknown>>
   const timeNamed = (obj: Record<string, unknown> | undefined, label: string, names: string[]) => {
     if (!obj) return () => {}
-    const restore: (() => void)[] = []
+    const restore: Array<() => void> = []
     const proto = Object.getPrototypeOf(obj) as Record<string, unknown>
     for (const name of names) {
       const f = proto[name]
@@ -94,7 +94,7 @@ export async function appLoad(g: Graph, size: string): Promise<void> {
     return () => { for (const r of restore) r() }
   }
 
-  const loads: Record<string, number>[] = []
+  const loads: Array<Record<string, number>> = []
   for (let k = 0; k < repeat; k++) {
     parts = {}
     const positions = new Float32Array(2 * n)

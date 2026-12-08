@@ -163,8 +163,8 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
       await page.waitForTimeout(300)
       // Each frame: the thread's last part, and how far the row is drawn
       // from where the layout puts it, where the thread ends.
-      const sampling = page.evaluate(() => new Promise<{ opacity: number; off: number }[]>((resolve) => {
-        const out: { opacity: number; off: number }[] = []
+      const sampling = page.evaluate(() => new Promise<Array<{ opacity: number; off: number }>>((resolve) => {
+        const out: Array<{ opacity: number; off: number }> = []
         const start = performance.now()
         const step = () => {
           const row = [...document.querySelectorAll('.outline-item')].find((el) =>
