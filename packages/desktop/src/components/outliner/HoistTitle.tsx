@@ -305,7 +305,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               }
               handleAutoLinkClick(e)
               if (e.defaultPrevented) return
-              handleMouseDown(e)
+              void handleMouseDown(e)
             }}
             onPaste={(e) => {
               // Titles are single-line. Strip formatting AND collapse newlines
@@ -444,7 +444,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
               onOpen={() => {
                 navigateToTag(tag)
               }}
-              onRemove={() => removeTag(tag)}
+              onRemove={() => {
+                void removeTag(tag)
+              }}
             />
           ))}
           {tagInputOpen && (

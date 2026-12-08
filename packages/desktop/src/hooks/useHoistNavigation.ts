@@ -284,5 +284,38 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
     [navigateToBlock],
   )
 
-  return { hoistedBlockId, hoistStack, pathFrom, hoist, navigateTo, navigateToDate, navigateAbsolute, hoistFocusedBlock, unhoistOneLevel, refreshHoistPath }
+  // The page hands these to its rows, crumbs and titles as handlers, which
+  // start a move and never wait for it: each returns nothing, as
+  // `hoistFocusedBlock` does, and stays as stable as the call it starts.
+  const startHoist = useCallback(
+    (requestedId: string, ancestorIds: string[], fullPath?: string[]) => {
+      void hoist(requestedId, ancestorIds, fullPath)
+    },
+    [hoist],
+  )
+  const startNavigateTo = useCallback(
+    (index: number) => {
+      void navigateTo(index)
+    },
+    [navigateTo],
+  )
+  const startRefreshHoistPath = useCallback(
+    (destinationId: string) => {
+      void refreshHoistPath(destinationId)
+    },
+    [refreshHoistPath],
+  )
+
+  return {
+    hoistedBlockId,
+    hoistStack,
+    pathFrom,
+    hoist: startHoist,
+    navigateTo: startNavigateTo,
+    navigateToDate,
+    navigateAbsolute,
+    hoistFocusedBlock,
+    unhoistOneLevel,
+    refreshHoistPath: startRefreshHoistPath,
+  }
 }
