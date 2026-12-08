@@ -45,7 +45,9 @@ const PROPOSALS = {
   '3': { proposed: 'With no name: one line.\nWith a dot: “another”, said "twice".', why: 'Two cases, a line each.' },
 }
 
-type Record = { [column: string]: string }
+interface Record {
+  [column: string]: string
+}
 
 const exported = (): string => review.writeCsv(review.exportRecords(AUDIT, 1, PROPOSALS))
 

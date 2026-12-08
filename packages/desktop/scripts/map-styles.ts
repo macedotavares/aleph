@@ -22,8 +22,8 @@ const OUT = join(here, '..', 'src', 'map', 'styles')
 const TOKENS = join(here, '..', 'src', 'styles', 'tokens.css')
 
 type Theme = 'light' | 'dark'
-type Layer = { id: string; type: string; source?: string; filter?: unknown; paint?: Record<string, unknown>; layout?: Record<string, unknown> }
-type Style = { version: number; name?: string; sources: Record<string, unknown>; sprite: string; glyphs: string; layers: Layer[]; metadata?: Record<string, unknown> }
+interface Layer { id: string; type: string; source?: string; filter?: unknown; paint?: Record<string, unknown>; layout?: Record<string, unknown> }
+interface Style { version: number; name?: string; sources: Record<string, unknown>; sprite: string; glyphs: string; layers: Layer[]; metadata?: Record<string, unknown> }
 
 /** Splits a CSS argument list at its top-level commas. */
 function args(text: string): string[] {

@@ -25,7 +25,7 @@ import { namesColumn, readNames } from './names.js'
 import { labelFollows, shownLabel } from './value-labels.js'
 
 /** One label's change: a block's text, or a value's label, before and after. */
-type Change = { id: string; before: string; after: string }
+interface Change { id: string; before: string; after: string }
 
 /**
  * Every `[[id:<id>][from]]` in another block's text, as `[[id:<id>][to]]`.
@@ -103,7 +103,7 @@ export function followRenamedLabels(db: Database, id: string, toContent: string,
 }
 
 /** A trail's end, `:FROM:` or `:TO:`, whose label changed. */
-type TrailChange = { id: string; end: 'from' | 'to'; before: string; after: string }
+interface TrailChange { id: string; end: 'from' | 'to'; before: string; after: string }
 
 /**
  * The trails whose question names `id` labelled `from` take `to`, as a

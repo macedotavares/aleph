@@ -73,7 +73,7 @@ function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet
   const typed = typedWords(query)
   if (typed.words.length === 0) return null
   const { clause, args } = scoped(scope, 'b.id')
-  type Found = { id: string; content: string; kind: string | null; aliases?: string | null }
+  interface Found { id: string; content: string; kind: string | null; aliases?: string | null }
   const ranked = (match: string): Found[] =>
     ctx.db
       .prepare(

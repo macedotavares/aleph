@@ -199,7 +199,7 @@ function outsideIsland(range: Range, root: HTMLElement): void {
   range.collapse(true)
 }
 
-type Segment = { kind: 'text' | 'url'; value: string }
+interface Segment { kind: 'text' | 'url'; value: string }
 
 /** Adjacent text segments as one, empty ones dropped. An empty link stays,
  * so a span the browser emptied is noticed and removed. */
@@ -1368,7 +1368,7 @@ export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'r
   const { read, s, e } = reading
 
   // The text as units: each character, code span and link whole, with its styles.
-  type Unit = { piece: ReadPiece; ch: string | null; at: number; len: number; em: Emphasis[] }
+  interface Unit { piece: ReadPiece; ch: string | null; at: number; len: number; em: Emphasis[] }
   const units: Unit[] = []
   let at = 0
   for (const p of read.pieces) {
@@ -1762,7 +1762,7 @@ function isAtom(p: ReadPiece): boolean {
   return p.kind === 'link' || p.kind === 'file' || p.kind === 'web'
 }
 
-type CharUnit = { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
+interface CharUnit { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
 type Unit = CharUnit | { kind: 'island'; piece: ReadPiece; at: number; len: number }
 
 /**

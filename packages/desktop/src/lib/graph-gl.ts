@@ -495,7 +495,7 @@ void main() {
   o = vec4(p.x * uMap.x + uMap.y, p.y * uMap.x + uMap.z, 0.0, 1.0);
 }`
 
-type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
+interface Program { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   const program = gl.createProgram()
@@ -587,7 +587,7 @@ export interface GraphLod {
   nodeMs: number
 }
 
-type TimerExt = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }
+interface TimerExt { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }
 
 /** The scene's bulk, drawn on a WebGL2 canvas. One per build of the scene. */
 export class GraphLayer {

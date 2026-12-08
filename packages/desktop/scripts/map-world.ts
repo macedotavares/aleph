@@ -152,7 +152,7 @@ function buildWorld(): void {
   console.log(`map:world: ${target}, ${mb.toFixed(1)} MB`)
 }
 
-type Drawer = { source: string; min: number; max: number; filter: ReturnType<typeof featureFilter> }
+interface Drawer { source: string; min: number; max: number; filter: ReturnType<typeof featureFilter> }
 
 /** A tile of zoom `z` with only the features some layer draws between `z` and the next zoom, gzipped. */
 function drawnAt(gzipped: Buffer, z: number, drawers: Drawer[]): Buffer {

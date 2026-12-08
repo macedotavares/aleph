@@ -66,7 +66,7 @@ async function watchWaves(page: Page) {
   })
 }
 
-type Wave = { text: string; tint: string; gradientWidth: number; textWidth: number; lines: number; clip: string }
+interface Wave { text: string; tint: string; gradientWidth: number; textWidth: number; lines: number; clip: string }
 const waves = (page: Page) =>
   page.evaluate(() => (window as unknown as { waves: Wave[] }).waves)
 

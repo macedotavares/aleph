@@ -49,7 +49,7 @@ function reads(ctx: Ctx) {
   }
 }
 
-type Def = { type: PrimitiveType; default_value: string | null; set_by: string | null; values_mode: string | null }
+interface Def { type: PrimitiveType; default_value: string | null; set_by: string | null; values_mode: string | null }
 
 /** The field's default, when it has one a block can take. */
 function defaultOf(r: ReturnType<typeof reads>, propertyId: string): Def | null {

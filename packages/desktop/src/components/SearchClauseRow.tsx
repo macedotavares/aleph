@@ -34,7 +34,7 @@ import { TextInput } from './buttons/TextInput.js'
 // switches a clause's property to a different type and the current op
 // isn't valid for the new type, the editor falls back to a sane
 // default (the first option for that type).
-type OpOption = { value: PropertyOp; label: string }
+interface OpOption { value: PropertyOp; label: string }
 
 const COMPARABLE_OPS: OpOption[] = [
   { value: 'eq', label: 'is' },
@@ -105,7 +105,7 @@ const RANGE_OPS: ReadonlySet<PropertyOp> = new Set(['lt', 'lte', 'gt', 'gte'])
 // What a tag clause can say. The select shows one entry per (op, not) pair
 // so the negation reads as part of the verb, as it does for properties.
 // "is none of" is the old `is not` toggle, widened to a list.
-type TagChoice = { key: string; label: string; op: TagOp; not: boolean }
+interface TagChoice { key: string; label: string; op: TagOp; not: boolean }
 
 const TAG_CHOICES: TagChoice[] = [
   { key: 'one-of', label: 'is one of', op: 'has-any', not: false },
@@ -413,7 +413,7 @@ const RELATIONS: Array<{ value: SearchRelation; label: string; notLabel: string 
 
 // Each relation, then each negated, as the task row lists its choices: Not
 // is one of the choices, so the row reads as a sentence (2026-11-13).
-type RelationChoice = { key: string; label: string; relation: SearchRelation; not: boolean }
+interface RelationChoice { key: string; label: string; relation: SearchRelation; not: boolean }
 
 const RELATION_CHOICES: RelationChoice[] = [
   ...RELATIONS.map((r) => ({ key: r.value, label: r.label, relation: r.value, not: false })),
@@ -641,7 +641,7 @@ function MeaningClauseEditor({
 // tag row, so the row reads as a sentence.
 // ---------------------------------------------------------------------------
 
-type TaskChoice = { key: string; label: string; state: TaskFilterState; not: boolean }
+interface TaskChoice { key: string; label: string; state: TaskFilterState; not: boolean }
 
 const TASK_CHOICES: TaskChoice[] = [
   { key: 'open', label: 'is open', state: 'todo', not: false },
