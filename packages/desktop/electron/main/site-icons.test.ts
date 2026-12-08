@@ -79,6 +79,22 @@ describe('a site’s icon, read and kept', () => {
     expect(existsSync(join(dir, 'site-icons.json.tmp'))).toBe(false)
   })
 
+  it('leaves out an icon named at a file or a private address, and loads a public https one', async () => {
+    const name = site()
+    web({
+      [front(name)]: {
+        type: 'text/html',
+        body: '<link rel="icon" href="file:///etc/hosts" sizes="64x64"><link rel="icon" href="http://192.168.1.1/f.png" sizes="64x64"><link rel="icon" href="https://cdn.example.org/f.svg">',
+      },
+      'http://192.168.1.1/f.png': { type: 'image/svg+xml', body: '<svg id="lan"/>' },
+      'https://cdn.example.org/f.svg': { type: 'image/svg+xml', body: '<svg/>' },
+    })
+    expect(await siteIcon(dir, ON, name)).toBe(dataUrl('image/svg+xml', '<svg/>'))
+    const asked = fetchMock.mock.calls.map((c) => c[0])
+    expect(asked).not.toContain('file:///etc/hosts')
+    expect(asked).not.toContain('http://192.168.1.1/f.png')
+  })
+
   it('reads a site once: the next ask answers from what is kept', async () => {
     const name = site()
     web({

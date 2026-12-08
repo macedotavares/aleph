@@ -16,7 +16,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { nativeImage } from 'electron'
 import { siteIconShows, type PreviewSettings } from '@aleph/shared'
-import { readWebBody, type WebBody } from './web-read.js'
+import { pageNamedAddress, readWebBody, type WebBody } from './web-read.js'
 
 const FILE = 'site-icons.json'
 const PAGE_LIMIT = 1_000_000
@@ -69,13 +69,9 @@ export function iconLinks(html: string, base: string): string[] {
     if (!/(^|\s)(icon|apple-touch-icon)(\s|$)/.test(rel)) continue
     const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]
     if (href === undefined) continue
-    let url: string
-    try {
-      url = new URL(href.replace(/&amp;/g, '&'), base).toString()
-    } catch {
-      // why: an href that won't parse is no icon.
-      continue
-    }
+    const url = pageNamedAddress(href.replace(/&amp;/g, '&'), base)
+    // why: an href that won't parse, or names a file or a private address, is no icon.
+    if (url === null) continue
     const sizes = /\bsizes\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? ''
     const side = /svg/i.test(tag) || sizes === 'any' ? SIDE : Math.max(0, ...[...sizes.matchAll(/(\d+)x\d+/gi)].map((m) => Number(m[1])))
     // Unsized: an apple-touch-icon is 180 px, an icon most often 16 or 32.
@@ -111,7 +107,14 @@ async function read(site: string): Promise<string | null> {
     const got = await readIconBody(url, ICON_LIMIT, 'image/*')
     if (got === null) continue
     // A server that names no type: a .ico is an icon, a .svg a drawing.
-    const type = got.type !== '' && got.type !== 'application/octet-stream' ? got.type : /\.ico(\?|$)/i.test(url) ? 'image/x-icon' : /\.svg(\?|$)/i.test(url) ? 'image/svg+xml' : ''
+    const type =
+      got.type !== '' && got.type !== 'application/octet-stream'
+        ? got.type
+        : /\.ico(\?|$)/i.test(url)
+          ? 'image/x-icon'
+          : /\.svg(\?|$)/i.test(url)
+            ? 'image/svg+xml'
+            : ''
     const data = asDataUrl(got.bytes, type)
     if (data !== null) return data
   }

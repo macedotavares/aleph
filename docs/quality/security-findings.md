@@ -222,6 +222,16 @@ local network (a router's page). Nothing read leaves the Mac.
 Fix: refuse any resolved address that isn't http(s), and any host on the
 loopback or a private network, in both readers.
 
+Fixed 2026-12-08 (backlog 124): `pageNamedAddress` in `electron/main/web-read.ts`
+resolves the address a page names and returns null unless it is http or https
+and its host is no loopback, link-local or private-network one (10/8,
+172.16/12, 192.168/16, 169.254/16, localhost, ::1, fc00::/7, fe80::/10, and
+IPv4-mapped forms). Both readers use it (`link-preview.ts`, `site-icons.ts`).
+A picture on the page's own host is allowed, since the page was reached there
+(the icon tests' stand-in server is a local one). Held by `web-read.test.ts`
+and a case in each reader's test. Not covered: a public name that resolves to
+a private address, and a redirect that leads there.
+
 Backlog: `01a22dc3-0684`, Outliner.
 
 ### S7, low: the attachments' gate reads a path by its letters
