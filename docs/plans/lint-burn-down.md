@@ -642,6 +642,6 @@ touched, prettier on files that were clean at HEAD, the commit hook (knip,
 jscpd, depcruise, ratchet), and the unit tests of the touched modules (desktop in
 batches with `pnpm test:guarded`, shared and org with their own vitest). A scratch
 build of the head (scratchpad, model not set aside, `ALEPH_BACKGROUND=1`) ran 17
-e2e specs that read the changed components. No timing run: no Graph kernel and no
+e2e specs (90 tests, all passed) that read the changed components. No timing run: no Graph kernel and no
 typing-path file changed (`editor-dom.ts`, `render-links.ts` and `graph-*` were
 skipped for that reason).
