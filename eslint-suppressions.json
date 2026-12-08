@@ -1,9 +1,4 @@
 {
-  "packages/api/src/index.ts": {
-    "no-console": {
-      "count": 1
-    }
-  },
   "packages/api/src/services/blocks.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
@@ -466,9 +461,6 @@
     },
     "@typescript-eslint/unbound-method": {
       "count": 1
-    },
-    "no-console": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/change-set-check.ts": {
@@ -649,9 +641,6 @@
     "max-lines": {
       "count": 1
     },
-    "no-console": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 8
     }
@@ -712,9 +701,6 @@
     },
     "complexity": {
       "count": 2
-    },
-    "no-console": {
-      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
@@ -868,9 +854,6 @@
     "max-lines": {
       "count": 1
     },
-    "no-console": {
-      "count": 4
-    },
     "sonarjs/cognitive-complexity": {
       "count": 4
     },
@@ -1000,9 +983,6 @@
     },
     "max-params": {
       "count": 2
-    },
-    "no-console": {
-      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
@@ -1207,9 +1187,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "no-console": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 3
     }
@@ -1298,9 +1275,6 @@
   },
   "packages/desktop/electron/main/semantic/worker.ts": {
     "complexity": {
-      "count": 1
-    },
-    "no-console": {
       "count": 1
     }
   },
@@ -2210,9 +2184,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "no-console": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -2223,9 +2194,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-console": {
-      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2248,9 +2216,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-console": {
-      "count": 5
     }
   },
   "packages/desktop/electron/main/session/kept.ts": {
@@ -2279,9 +2244,6 @@
     "max-lines-per-function": {
       "count": 2
     },
-    "no-console": {
-      "count": 3
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     }
@@ -2294,9 +2256,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-console": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
@@ -2313,9 +2272,6 @@
     "max-params": {
       "count": 1
     },
-    "no-console": {
-      "count": 5
-    },
     "sonarjs/cognitive-complexity": {
       "count": 5
     },
@@ -2331,9 +2287,6 @@
   "packages/desktop/electron/main/session/swap.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-console": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/session/versions.ts": {
@@ -2343,9 +2296,6 @@
   },
   "packages/desktop/electron/main/session/watch.ts": {
     "max-lines-per-function": {
-      "count": 1
-    },
-    "no-console": {
       "count": 1
     }
   },
@@ -2413,9 +2363,6 @@
     },
     "max-params": {
       "count": 1
-    },
-    "no-console": {
-      "count": 4
     },
     "sonarjs/cognitive-complexity": {
       "count": 1

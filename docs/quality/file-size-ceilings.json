@@ -5,7 +5,7 @@
     "packages/desktop/audit/crdt/measure.ts": 1306,
     "packages/desktop/e2e/attachments.spec.ts": 1066,
     "packages/desktop/e2e/undo-gestures.spec.ts": 1585,
-    "packages/desktop/electron/main/document/devices.test.ts": 1609,
+    "packages/desktop/electron/main/document/devices.test.ts": 1608,
     "packages/desktop/electron/main/document/document.ts": 1633,
     "packages/desktop/electron/main/history/workspace-history.ts": 1245,
     "packages/desktop/electron/main/org-sync/file-scope.ts": 1176,

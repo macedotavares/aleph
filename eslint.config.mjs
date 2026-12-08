@@ -181,6 +181,12 @@ export default defineConfig([
   },
 
   {
+    // The main process and the server have no logger module: `console.log` and `console.info` carry their startup and progress lines, and tests and the audit read that stream.
+    files: ['packages/desktop/electron/main/**', 'packages/api/**'],
+    rules: { 'no-console': ['error', { allow: ['log', 'info', 'warn', 'error'] }] },
+  },
+
+  {
     files: ['**/*.test.{ts,tsx}'],
     plugins: { '@vitest': vitest },
     rules: {
