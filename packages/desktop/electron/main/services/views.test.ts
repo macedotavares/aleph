@@ -99,7 +99,7 @@ describe("a list's view", () => {
   })
 
   it('places rows by group in its options order, then by the sort, the done task left out', () => {
-    withWorkspace((ctx, db) => {
+    withWorkspace((ctx) => {
       const rows = getChildren(ctx, LIST)
       // Your order is kept; the done task is gone.
       expect(rows.map(r => r.block.content)).toEqual(['Pear', 'Apple', 'Date'])

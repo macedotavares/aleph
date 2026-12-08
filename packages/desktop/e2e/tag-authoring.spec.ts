@@ -9,8 +9,6 @@
 // + row, Template is drawn while there is none, Enter on either makes a row
 // inside, Enter at the tag's end rings, and nothing leaves them for the tag.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

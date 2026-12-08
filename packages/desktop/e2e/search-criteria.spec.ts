@@ -1,8 +1,6 @@
 // Search node criteria (O2b): node, text and date clauses, and the property
 // clause's value picker, driven through the real panel.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

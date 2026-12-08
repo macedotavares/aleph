@@ -2,8 +2,6 @@
 // on, the box stays to do, `:LAST_REPEAT:` records the tick, and one undo
 // puts it all back.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 

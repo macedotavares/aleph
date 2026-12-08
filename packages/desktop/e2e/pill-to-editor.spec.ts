@@ -10,8 +10,6 @@
 // which makes both rows clones, and the mention goes: the typed row is the
 // node's one place again, and goes from pill to editor.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 

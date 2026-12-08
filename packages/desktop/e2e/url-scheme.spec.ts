@@ -3,8 +3,6 @@
 // open-url event; the main process gives the window the block, which opens
 // it as a link would. "Copy link" on a row's menu writes such a link.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

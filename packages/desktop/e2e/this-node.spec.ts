@@ -1,8 +1,6 @@
 // "This node" in a clause (FD2, docs/plans/fields.md): a Node clause can
 // name the block the search node sits under, kept as words in the file.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'

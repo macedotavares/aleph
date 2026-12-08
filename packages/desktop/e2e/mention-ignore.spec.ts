@@ -3,8 +3,6 @@
 // after it opens the menu again, across the row's remounts; a new `@` opens
 // it as before.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

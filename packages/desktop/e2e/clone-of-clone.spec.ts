@@ -12,8 +12,6 @@
 // in the org file naming the block rather than a rendering of it.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { CANONICAL_AND_WRAPPER, CLONE_IDS, gotoSection, launchWith, workspaceText } from './workspace.js'
 
 test.describe('mentioning a block that has a wrapper', () => {

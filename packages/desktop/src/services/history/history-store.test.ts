@@ -660,7 +660,7 @@ describe('historyStore', () => {
         get: (_, prop) => {
           const method = String(prop)
           if (method === 'recordActivityEvent') return () => Promise.resolve()
-          return (..._args: unknown[]) => {
+          return () => {
             // Make `removePlacement` fail (e.g. the placement was already gone).
             if (method === 'removePlacement') {
               calls.push({ method, ok: false })

@@ -4,8 +4,6 @@
 // page, wanted on screen, is read around and scrolled to; a long list open
 // inside a row shows its first 500 rows, then "Show 500 more" until it is whole.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clearInvokedCalls, gotoSection, invokedCalls, launchWith, tapInvokes, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'

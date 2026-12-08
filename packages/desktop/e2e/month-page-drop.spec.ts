@@ -3,8 +3,6 @@
 // heading that is no day (filed 2026-10-16). The drag refuses it, as it
 // refuses a drop under Calendar itself in the continuous calendar (VZ2).
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launchWith, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'

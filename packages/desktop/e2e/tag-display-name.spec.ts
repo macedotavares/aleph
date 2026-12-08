@@ -3,8 +3,6 @@
 // save that spaced text as the tag's name: fields made under it then bound to
 // a tag nothing carried, and the next launch listed the tag twice.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

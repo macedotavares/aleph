@@ -8,8 +8,6 @@
 // the inherited fields first, marked with their tag; the parent's References
 // lists the child; the picker refuses a tag below.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

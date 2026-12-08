@@ -3,8 +3,6 @@
 // the file keeps your order, so Tab indents under the row shown above, and a
 // move by hand in a sorted list asks to turn the sort off.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

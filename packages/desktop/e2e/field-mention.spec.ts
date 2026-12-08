@@ -2,8 +2,6 @@
 // lists the row's fields that accept its node; picking one sets the value,
 // one undo step, and the pill stays in the text.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { valueLines } from '../test-support/org-text.js'

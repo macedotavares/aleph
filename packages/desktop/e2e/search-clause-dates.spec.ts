@@ -3,8 +3,6 @@
 // and the live Today and Now, from buttons in the picker or the bare words
 // typed, where the quick picks used to be. A day picked stays put.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

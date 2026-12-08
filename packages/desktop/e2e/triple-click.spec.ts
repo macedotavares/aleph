@@ -4,8 +4,6 @@
 // row's start, after it the tail alone was selected. The row, and the
 // hoisted title, select their whole contents themselves.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

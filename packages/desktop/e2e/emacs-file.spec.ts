@@ -4,8 +4,6 @@
 // column zero with its id.
 
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 

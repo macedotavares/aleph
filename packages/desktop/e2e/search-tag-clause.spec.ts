@@ -2,8 +2,6 @@
 // (O2, [190]): "is one of" / "is all of" / "is none of" / "has a tag" /
 // "has no tag", replacing a free-text box with an is/is-not toggle.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

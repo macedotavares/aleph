@@ -9,8 +9,6 @@
 // the key until well after it, and every frame has to read as the outline
 // before the edit or after it, in that order. Undo is checked the same way.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

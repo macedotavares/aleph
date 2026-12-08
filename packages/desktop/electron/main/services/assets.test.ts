@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pastedAssetName } from '@aleph/shared'
-import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset } from './assets.js'
+import { copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset } from './assets.js'
 
 function withWorkspace<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-assets-'))

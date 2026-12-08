@@ -10,8 +10,6 @@
 // (docs/plans/exact-clones.md, revised 2026-11-19). The Library entry stays
 // out of counts.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'

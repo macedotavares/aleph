@@ -9,7 +9,6 @@
 
 import { dialog, shell } from 'electron'
 import type { WorkspaceStatus, RecentWorkspace } from '@aleph/shared'
-import { workspaceName } from '@aleph/shared'
 import {
   existsSync,
   mkdirSync,

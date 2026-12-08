@@ -8,8 +8,6 @@
 // menu opens; a composition beside a mark shows; and the file reads back
 // the same.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'

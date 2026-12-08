@@ -117,7 +117,7 @@ describe('a kept page', () => {
 
   // CLAUDE.md, rule 12 (docs/plans/own-tags-and-fields.md).
   it('keeps its tag and fields under the names you give them', () => {
-    const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
+    createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME))
     makeKeptPage(ctx(), { url: 'https://example.com/a', title: 'A', blocks: null, copy: null, archived: [] })
     const named = (name: string) => db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().all(name) as string[]
     const tag = db.prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.content = ?').pluck().get(TAGS_BLOCK_ID, 'page') as string
@@ -153,7 +153,7 @@ describe('a kept page', () => {
   // docs/plans/web-link-pill.md: a link's toolbar shows Open page once its
   // address has a kept page, and keeping it again adds today's version beside it.
   it('is found by its address, the newest first, and today\'s version beside it is dated', () => {
-    const row = createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME)).block.id
+    createBlock(ctx(), 'https://example.com/a', null, HOME, positionAfterLast(db, HOME))
     expect(keptPagesOf(ctx(), 'https://example.com/a')).toEqual([])
     const first = makeKeptPage(ctx(), { url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a'] })
     expect(first.title).toBe('Example')

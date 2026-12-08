@@ -3,8 +3,6 @@
 // row, "@next friday" offers that day first and Enter links it, the day made
 // when it has none yet.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { MONTH_NAMES, dateValueLabel, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

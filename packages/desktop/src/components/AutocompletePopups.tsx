@@ -1,4 +1,4 @@
-import { canonicalTagName, displayTagName } from '@aleph/shared'
+import { canonicalTagName } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { TextInput } from './buttons/TextInput.js'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'

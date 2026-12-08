@@ -5,8 +5,6 @@
 // @-mention is a clone"; a value cell's own ladder is covered in
 // `property-value-editing.spec.ts` and `value-children.spec.ts`.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

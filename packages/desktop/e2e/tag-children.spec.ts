@@ -2,8 +2,6 @@
 // answers of 2026-10-16 and 18): set on the tag's page, it goes on a row
 // made under one of the tag's blocks, and not on the rows already there.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'

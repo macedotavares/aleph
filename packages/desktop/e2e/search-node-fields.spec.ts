@@ -4,8 +4,6 @@
  * lands in its drawer beside its query (2026-10-11: a search node tagged
  * #pesquisa showed no Properties).
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'

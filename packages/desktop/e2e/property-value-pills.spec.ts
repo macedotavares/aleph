@@ -5,8 +5,6 @@
 // nothing, and the context menu was the only way to correct a value picked
 // from Options.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { CLONE_ROW, gotoSection, launchWith, VALUE_PILLS, type Workspace, workspaceText } from './workspace.js'

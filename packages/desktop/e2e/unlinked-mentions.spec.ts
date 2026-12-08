@@ -1,8 +1,6 @@
 // References' Unlinked mentions (spec §11.14): a row naming the page in
 // plain text is listed, and "Link this" turns the words into a link to it.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

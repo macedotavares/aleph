@@ -2,8 +2,6 @@
 // (TASKS.md, found 2026-09-29 by the spec audit). It became a clone of the
 // ancestor under its own descendant, a cycle a move refuses.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 

@@ -4,8 +4,6 @@
 // text (`*** Ana Soares   :pessoa:`), and a new tag joined its words with `-`,
 // which Org, Emacs and uniorg read as part of the heading's title.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

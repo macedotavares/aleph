@@ -2,8 +2,6 @@
 // a closing marker typed makes it, the shortcuts make and unmake it, the
 // file holds Org's markup, and a reopen draws it again.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 

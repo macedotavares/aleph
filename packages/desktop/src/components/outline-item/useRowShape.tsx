@@ -282,7 +282,7 @@ export function useRowShape(props: OutlineItemProps) {
     if (editor.offsetParent !== null) return editor
     return editor.closest('.block-title-cell')?.querySelector<HTMLElement>('.pill-widget') ?? null
   })
-  const { navigateToTag, navigateToGraphFocused, jumpToBlock } = useNavigationContext()
+  const { navigateToTag, jumpToBlock } = useNavigationContext()
   // The bullet's colour (docs/plans/tag-colours.md): a tag's own row takes
   // its colour; a tagged row blends its tags' colours in oklab, leaving out
   // a tag with none yet; a row with no tags that a template seeded takes the

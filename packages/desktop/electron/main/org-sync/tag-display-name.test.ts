@@ -11,12 +11,10 @@ import { describe, expect, it } from 'vitest'
 import { updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
-import { serializeWorkspace } from './sync.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const SERVINGS = 'a1000000-0000-4000-a000-000000000011'
-const SPACED = 'b1000000-0000-4000-a000-000000000001'
 const TWIN = 'b1000000-0000-4000-a000-000000000002'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 
@@ -29,13 +27,6 @@ ${drawer('00000000-0000-0000-0000-000000000004')}`
 const TAIL = `** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** servings
 ${drawer(SERVINGS, ':TYPE: number\n:MULTI: false\n')}`
-
-/** The shape the bug left: the spaced block holds the fields, the twin is bare. */
-const HIT = `${HEAD}*** recipe book
-${drawer(SPACED)}**** Fields
-${drawer('cc000000-0000-4000-a000-000000000001', ':KIND: fields\n')}***** [[ref:${SERVINGS}][servings]]
-*** recipe_book
-${drawer(TWIN)}${TAIL}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
   return withIndex(null, fn)

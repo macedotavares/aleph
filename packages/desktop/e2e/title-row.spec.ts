@@ -2,7 +2,7 @@
 // arrow keys, and its right-click menu is the row's menu — the same
 // component, acting on the block's row in the parent view.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'

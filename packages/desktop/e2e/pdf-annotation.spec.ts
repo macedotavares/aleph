@@ -7,9 +7,9 @@
 // hoisted PDF lists its clippings as references; the find field counts its
 // matches; zoom and thumbnails work; Escape closes.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { clip, pdfOf } from './pdf-fixture.js'
 import { present } from '@aleph/shared'

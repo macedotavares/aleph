@@ -5,8 +5,7 @@
 // filed there and leaves when it is down to one, and an orphan carries a
 // chip and can be listed alone.
 
-import { readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'

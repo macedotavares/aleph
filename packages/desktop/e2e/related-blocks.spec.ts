@@ -7,8 +7,6 @@
 // are counted by the page's own places in the outline (the answer of
 // 2026-11-21).
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { fileHolding, gotoSection, launchWith, workspaceText } from './workspace.js'
 

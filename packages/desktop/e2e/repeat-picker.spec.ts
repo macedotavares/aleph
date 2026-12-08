@@ -6,8 +6,6 @@
 // words say a repeat needs a task. A `++` set in Emacs shows as it is and
 // survives a new pick.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { writtenValues } from '../test-support/org-text.js'

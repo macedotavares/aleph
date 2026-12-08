@@ -4,10 +4,8 @@
 // empty opens the row it was applied on and sends the caret to the field's
 // + row. Typing starts the value; Escape hands the caret back to the row.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
+import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { propertyTexts } from '../test-support/org-text.js'
 

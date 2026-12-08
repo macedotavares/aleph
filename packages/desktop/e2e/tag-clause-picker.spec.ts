@@ -3,8 +3,6 @@
 // every `PickerPopover`; and a tag not made yet is offered last, as
 // "Create" and the name, which makes the tag and names it in the clause.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'

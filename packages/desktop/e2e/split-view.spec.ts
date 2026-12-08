@@ -5,8 +5,6 @@
 // row dragged from the page into the pane lands there, and only the pane
 // under the pointer draws the drop line.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { dayHeading, monthHeading, present } from '@aleph/shared'

@@ -1,8 +1,6 @@
 // Block notes (O6, docs/plans/o6-block-notes.md): plain text under a row,
 // written as body lines under its heading. Alt+Enter opens and leaves one.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'

@@ -3,8 +3,6 @@
 // typing filters its options, a new name can be added to them, and nothing
 // else is saved.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, type Workspace, workspaceText } from './workspace.js'
 import { valueLines } from '../test-support/org-text.js'
