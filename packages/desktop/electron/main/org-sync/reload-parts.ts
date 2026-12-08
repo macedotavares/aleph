@@ -1,6 +1,29 @@
 // A reload's parts of a file (split of reload.ts, docs/plans/split-reload.md, seam 2): which files are never read in part, and how the changed files
 // of a reload by file are cut down to the headings that differ and the ones above them (EA15b part 4, `@aleph/org`'s `readInPart`), a list that
 // changed at one end by its window (part 4c).
+//
+// In part (EA15b part 4, docs/plans/ea15-the-budgets.md): each changed file
+// is cut down to the headings that differ and the ones above them
+// (`textsInPart`, `@aleph/org`'s `readInPart`). A heading kept with children
+// left out is `ajar`: the comparison holds it to be one heading under one
+// parent in both texts and writes no list of it. Where it would read what a
+// part leaves out (a heading the index holds there, a place of a block
+// placed again, a text linking a stub, a row a trash entry names), it asks
+// for the file, which is read whole from then on.
+//
+// By window (EA15b part 4c): a list whose children changed at one end is
+// read without the alike children at its start and its end, but for the
+// neighbour on each side (`windowed`). It is written between those two, as
+// any list is; where the index gives no keys between them, its file is read
+// whole, since written whole it would drop the children left out. And what
+// the comparison needs of a file it can name by heading it asks by heading
+// (`NeedFiles`' headings): a row a trash entry names, a place a block
+// placed again holds in a file the read leaves out, a text linking a
+// heading gone. That file, changed or not, is cut down to those headings
+// and the ones above them. A try asks for everything the index can name at
+// once (step 4): the Trash's asks are followed to their end, a row asked
+// for counting as held, and where they are by heading alone the comparison
+// runs beside them and its asks join theirs.
 import { LIBRARY_DIR, LIBRARY_BLOCK_ID, readInPart, type PartRead } from '@aleph/org'
 import type { Headings } from './reload-types.js'
 

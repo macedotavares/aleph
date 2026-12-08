@@ -974,6 +974,20 @@
       "count": 7
     }
   },
+  "packages/desktop/electron/main/org-sync/reload-files.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
   "packages/desktop/electron/main/org-sync/reload-parts.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1057,20 +1071,6 @@
     },
     "max-lines": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/org-sync/reload.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 4
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/org-sync/serialize-data.ts": {

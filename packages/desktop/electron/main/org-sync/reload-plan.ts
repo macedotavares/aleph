@@ -1,6 +1,27 @@
 // A reload by heading (split of reload.ts, docs/plans/split-reload.md, seam 6; EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md):
 // the two reads and the comparison, and the writes as steps still to run (`planReload`), driven in one go inside a transaction
 // (`reloadByHeading`) or a slice a tick (EA15b part 4, step 7). A comparison in pieces ends a task between them (part 4b, step 7b).
+//
+// The index holds what a load of `before` builds (P1's guarantee). A reload
+// brings it to what a load of `after` builds by writing only what differs:
+// both texts are read by the load's own walks (`./load.ts`), each with the
+// trash file grafted in as the load reads it, and compared heading by
+// heading. A heading whose own rows read differently is written again; the
+// places under a parent whose list reads differently are written again,
+// each keeping the id it had (the windows key rows by it); a heading gone
+// takes its rows with it. The load's repair passes then run, and the
+// session's triggers record every write: the next save writes back what the
+// passes changed, and the windows hear a change set naming what changed.
+//
+// A text it can't make exactly returns a reason, and the caller rebuilds.
+// `reload.test.ts` holds the result equal to a full load of `after`, over
+// random edits.
+//
+// In slices (EA15b part 4, step 7): the comparison and the writes are apart
+// (`planReload`). The writes are steps, a generator with no transaction of
+// its own, which a reload in one go drives to its end inside one
+// (`reloadByHeading`), and the session's write line a slice a tick when
+// they are many (`reloadByFilesLong`, `services/write-line.ts`).
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { ANCHOR_IDS, HOME_FILE, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, indexToKey, parsePreamble } from '@aleph/org'
