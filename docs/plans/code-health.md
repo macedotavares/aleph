@@ -184,7 +184,8 @@ approval that blocking needs.
    `contextIsolation` on, `sandbox` on), a CSP, `window.require` undefined,
    and the fuses. It runs with the rest of the e2e suite and uses the
    scratchpad build (`E2E_APP`). `electronegativity` runs once as a scan only,
-   since its maintenance is in doubt.
+   since its maintenance is in doubt (run 2026-12-08, no new finding:
+   `docs/quality/security-findings.md`, The Electronegativity scan).
 7. **A session reads less, finds more.** CH2's tools exist because the cause
    of most pitfalls is a session that could not see the code that already
    exists.
