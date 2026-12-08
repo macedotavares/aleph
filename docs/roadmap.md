@@ -630,9 +630,9 @@ macedotavares/aleph-backlog#1248, `testing.md`, On every push).
 
 | Stage | What | Size | Status |
 |---|---|---|---|
-| CH0 | The security audit and the baseline: twelve measures per package and folder, the hotspot order, the count of files to split | M | planned 2026-11-30 |
-| CH1 | The gates: ESLint 10 with typescript-eslint strict-type-checked and Aleph's own rules, knip, dependency-cruiser, jscpd, the ratchet script, lefthook, Claude Code hooks, the packaged-app Electron check | L | planned 2026-11-30 |
-| CH2 | Tools for the next session: a repo map, `find-similar`, a README in each folder, the scoreboard at session start | S–M | planned 2026-11-30 |
+| CH0 | The security audit and the baseline: twelve measures per package and folder, the hotspot order, the count of files to split | M | ✅ shipped 2026-12-08 |
+| CH1 | The gates: ESLint 10 with typescript-eslint strict-type-checked and Aleph's own rules, knip, dependency-cruiser, jscpd, the ratchet script, lefthook, Claude Code hooks, the packaged-app Electron check | L | ✅ shipped 2026-12-08 |
+| CH2 | Tools for the next session: a repo map, `find-similar`, a README in each folder, the scoreboard at session start | S–M | ✅ shipped 2026-12-08 |
 | CH3 | The burn-down: the codebase's cleanup (backlog 01a2053f-d96d-7c), its findings from CH0's baseline; security findings go as items of their own | L | queued 2026-11-22, after the test audit |
 | CH4 | Mutation testing, inside the test suite's audit (backlog 01a2053f-d965), as scoped 2026-11-22 | M | queued 2026-11-22 |
 

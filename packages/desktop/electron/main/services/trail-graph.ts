@@ -18,6 +18,7 @@ import {
   TAGS_BLOCK_ID,
   TRAIL_CONFIG,
   TRAIL_KIND,
+  addToSet,
   inverseSectionName,
   plainInline,
   type BlockKind,
@@ -87,8 +88,8 @@ export function readTrailGraph(ctx: Ctx): TrailGraph {
     const cost = TRAIL_CONFIG.cost[kind]
     push(edges, from, { to, kind, reason: forward, cost })
     push(edges, to, { to: from, kind, reason: back, cost })
-    link(neighbours, from, to)
-    link(neighbours, to, from)
+    addToSet(neighbours, from, to)
+    addToSet(neighbours, to, from)
   }
 
   const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
@@ -226,12 +227,6 @@ export function push<T>(map: Map<string, T[]>, key: string, value: T): void {
   const list = map.get(key)
   if (list === undefined) map.set(key, [value])
   else list.push(value)
-}
-
-function link(map: Map<string, Set<string>>, from: string, to: string): void {
-  const set = map.get(from)
-  if (set === undefined) map.set(from, new Set([to]))
-  else set.add(to)
 }
 
 /** Code-unit order: the same on every machine, whatever its locale. */

@@ -1,45 +1,20 @@
-import { useSyncExternalStore } from 'react'
 import type { BlockView } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { oneQuestion } from './one-question.js'
 
 // A row moved by hand in a sorted list can't show where it went, so the move
 // asks first (V1, docs/plans/views.md): turn the sort off, and the list shows
 // your order with the move in it; or leave both as they are. One question at
 // a time, asked by `SortOffDialog`, mounted once.
 
-export interface SortOffQuestion {
+interface SortOffQuestion {
   /** What the list is sorted by, as the question names it. */
   by: string
 }
 
-let asking: { question: SortOffQuestion; resolve: (yes: boolean) => void } | null = null
-const listeners = new Set<() => void>()
-const changed = () => listeners.forEach(l => l())
-
-export function useSortOffQuestion(): SortOffQuestion | null {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l)
-      return () => listeners.delete(l)
-    },
-    () => asking?.question ?? null,
-  )
-}
-
-export function answerSortOff(yes: boolean): void {
-  const a = asking
-  asking = null
-  changed()
-  a?.resolve(yes)
-}
-
-function ask(question: SortOffQuestion): Promise<boolean> {
-  asking?.resolve(false)
-  return new Promise((resolve) => {
-    asking = { question, resolve }
-    changed()
-  })
-}
+const sortOff = oneQuestion<SortOffQuestion>()
+export const useSortOffQuestion = sortOff.useQuestion
+export const answerSortOff = sortOff.answer
 
 /** What a sort is by, in words. */
 async function sortWords(view: BlockView): Promise<string> {
@@ -68,7 +43,7 @@ async function sortWords(view: BlockView): Promise<string> {
 export async function moveIntoSortedList(parentId: string): Promise<boolean> {
   const view = await localDataService.getBlockView(parentId)
   if (view === null || view.sort === null) return true
-  if (!(await ask({ by: await sortWords(view) }))) return false
+  if (!(await sortOff.ask({ by: await sortWords(view) }))) return false
   await localDataService.setBlockView(parentId, { ...view, sort: null })
   return true
 }

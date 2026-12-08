@@ -293,7 +293,14 @@ that raises a number without `ratchet:` is refused; the `Stop` hook returns
 control to the session on a failing check (shown by running it against a
 seeded violation); the full gate run's time is written in the baseline.
 
-### CH2: tools for the next session (1 session)
+### CH2: tools for the next session (1 session) (built 2026-12-08)
+
+Built: `pnpm find-similar` 2026-12-02; the repo map, the README check and the
+folder READMEs, the scoreboard and the reminder 2026-12-08
+([`ch2-readmes-and-repo-map.md`](./ch2-readmes-and-repo-map.md)). Two choices
+differ from the text below: the repo map is read with the TypeScript compiler
+the repo already holds (no tree-sitter), and the README import rule is generated
+into `docs/quality/readme-rules.json` for dependency-cruiser.
 
 The cause of duplication is that a session cannot see what exists. These put
 it in reach:

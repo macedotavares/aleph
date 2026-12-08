@@ -84,7 +84,7 @@ import {
   type OrgBlock,
   type PartRead,
 } from '@aleph/org'
-import { CODE_KIND, generateNKeysBetween, present } from '@aleph/shared'
+import { CODE_KIND, addToSet, generateNKeysBetween, present } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
@@ -222,13 +222,6 @@ class NeedFiles extends Error {
   ) {
     super(need === 'all' ? 'every file' : [...new Set([...need, ...headings.keys()])].join(', '))
   }
-}
-
-/** `id`'s heading asked of `file`, among `asks`. */
-function askHeading(asks: Map<string, Set<string>>, file: string, id: string): void {
-  const ids = asks.get(file)
-  if (ids === undefined) asks.set(file, new Set([id]))
-  else ids.add(id)
 }
 
 /** The files of `paths` outside `scope`'s, or none with no scope. */
@@ -689,7 +682,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
                 if (looked++ > 0 && looked % PIECE_IDS === 1) yield
                 if (inMiddle.has(id) || a.order.has(id) || b.order.has(id)) continue
                 const file = reads.where.headingFile(id)
-                if (file !== null && reads.parts.has(file)) askHeading(runAsks, file, id)
+                if (file !== null && reads.parts.has(file)) addToSet(runAsks, file, id)
               }
             }
           }
@@ -747,14 +740,14 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) === true ||
         (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
       if (inLibraryNow) continue
-      for (const file of beyond(reads, reads.where.placeFiles(id))) askHeading(need, file, id)
+      for (const file of beyond(reads, reads.where.placeFiles(id))) addToSet(need, file, id)
       // A place the index holds in the part of a file the texts leave
       // out, under a parent neither text shows it under: a heading left
       // out, or a list's window that leaves the place out (`windowed`).
       if (reads.parts !== undefined) {
         const held = new Set([...(b.placesOf.get(id)?.split('\n') ?? []), ...(a.placesOf.get(id)?.split('\n') ?? [])])
         for (const place of reads.where.placeParents(id)) {
-          if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) askHeading(need, place.file, id)
+          if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) addToSet(need, place.file, id)
         }
       }
       // Its heading, where neither text holds it and no place of its own
@@ -765,7 +758,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       // order a load makes their blocks, which its heading's place says.
       if (!a.order.has(id) && !b.order.has(id)) {
         const file = reads.where.headingFile(id)
-        if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) askHeading(need, file, id)
+        if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) addToSet(need, file, id)
       }
     }
     return need
@@ -775,7 +768,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
   // place under it as one in a file of 1970, which nothing needs.
   {
     const need = yield* placedNeeds()
-    for (const [file, ids] of runAsks) for (const id of ids) askHeading(need, file, id)
+    for (const [file, ids] of runAsks) for (const id of ids) addToSet(need, file, id)
     // And the texts that link a heading gone, which the stub pass reads
     // once the heading's row went (`settleNamedSteps`): a text in a file
     // the read leaves out, or in one read in part, asked by its heading.
@@ -791,7 +784,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         for (const source of linkers.all(id) as string[]) {
           if (a.order.has(source) || went.has(source)) continue
           const file = reads.where.headingFile(source)
-          if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) askHeading(need, file, source)
+          if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) addToSet(need, file, source)
         }
       }
     }
@@ -1334,7 +1327,7 @@ function* settleNamedSteps(
         if (a.order.has(source)) continue
         const file = scope.where.headingFile(source)
         if (file === null || (scope.files.has(file) && scope.parts?.has(file) !== true)) continue
-        askHeading(needed, file, source)
+        addToSet(needed, file, source)
         asks++
       }
     }
@@ -1642,7 +1635,7 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
             yield* asTurns(planReloadSteps(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, { ...opts, scope }))
           } catch (err) {
             if (!(err instanceof NeedFiles)) throw err
-            for (const [path, ids] of err.headings) for (const id of ids) askHeading(headings, path, id)
+            for (const [path, ids] of err.headings) for (const id of ids) addToSet(headings, path, id)
           }
         }
         ask(kept.need ?? [], headings, kept.open)
@@ -1923,7 +1916,7 @@ function trashRead(
       for (const id of [...places, ...ids]) {
         const file = outside(id)
         if (file === null) continue
-        askHeading(headings, file, id)
+        addToSet(headings, file, id)
         asks++
       }
       for (const p of from) {
@@ -1931,7 +1924,7 @@ function trashRead(
         // the graft reads the list the entry stood in.
         const out = outside(p.parentId)
         if (out !== null) {
-          askHeading(open, out, p.parentId)
+          addToSet(open, out, p.parentId)
           continue
         }
         // The Library held with pages left out, and an entry that reads
@@ -1944,8 +1937,8 @@ function trashRead(
         // with its rows, by its heading. The Library, whose rows are every
         // month's pages, and a parent asked so already, bring the file whole.
         if (p.parentId !== LIBRARY_BLOCK_ID && wantedRows.get(file)?.has(p.parentId) !== true) {
-          askHeading(headings, file, p.parentId)
-          askHeading(open, file, p.parentId)
+          addToSet(headings, file, p.parentId)
+          addToSet(open, file, p.parentId)
         } else need.add(file)
         asks++
       }

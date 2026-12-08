@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 616, most imported first.
+Showing 50 of 618, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 251 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 80 files
@@ -49,18 +49,18 @@ Showing 50 of 616, most imported first.
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
-- `readDayHeading` (function) packages/shared/src/calendar-names.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 10 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 10 files
-- `readMonthHeading` (function) packages/shared/src/calendar-names.ts, 10 files
+- `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 9 files
 - `OwnTagRole` (type) packages/shared/src/types/own-roles.ts, 9 files
 - `TRAIL_KIND` (const) packages/shared/src/types/block.ts, 9 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 9 files
+- `ContentKind` (type) packages/shared/src/types/block.ts, 8 files
 
 ## packages/org
 
@@ -196,7 +196,7 @@ Showing 60 of 1410, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1600, most imported first.
+Showing 60 of 1601, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 133 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 50 files
