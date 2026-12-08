@@ -244,7 +244,7 @@ test('a large file changed outside Aleph', async () => {
             // Connected already.
           }
           session.post('Profiler.enable', () =>
-            session.post('Profiler.setSamplingInterval', { interval: 500 }, () => session.post('Profiler.start', (err: unknown) => (err ? rej(err) : res()))),
+            session.post('Profiler.setSamplingInterval', { interval: 500 }, () => session.post('Profiler.start', (err: Error | null) => (err ? rej(err) : res()))),
           )
         }),
     )
@@ -256,7 +256,7 @@ test('a large file changed outside Aleph', async () => {
         new Promise<void>((res, rej) => {
           const g = globalThis as unknown as { __prof: any }
           const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
-          g.__prof.post('Profiler.stop', (err: unknown, got: { profile: unknown }) => {
+          g.__prof.post('Profiler.stop', (err: Error | null, got: { profile: unknown }) => {
             if (err) return rej(err)
             fs.writeFileSync(path, JSON.stringify(got.profile))
             res()
