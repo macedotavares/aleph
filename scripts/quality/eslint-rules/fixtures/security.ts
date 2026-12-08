@@ -10,11 +10,22 @@ declare const db: Db
 declare const shell: { openExternal(url: string): Promise<void> }
 declare const element: { innerHTML: string; insertAdjacentHTML(where: string, html: string): void }
 
+/** A builder of SQL: checked only when the call gives it a checked argument. */
+function where(column: string): string {
+  return `WHERE ${column} = 1`
+}
+
 export function risky(table: string, url: string, html: string, keys: string[]): void {
   // seed: aleph/no-sql-interpolation
   db.prepare(`SELECT * FROM ${table}`)
   // seed: aleph/no-sql-interpolation
   db.exec('DELETE FROM ' + table)
+  // seed: aleph/no-sql-interpolation
+  db.prepare(`SELECT ${keys.join(', ')} FROM blocks`)
+  // seed: aleph/no-sql-interpolation
+  db.prepare(`SELECT 1 ${where(table)}`)
+  // seed: aleph/no-sql-interpolation
+  db.prepare(`INSERT INTO t (${keys.map((k) => `${k} = 1`).join(', ')}) VALUES (1)`)
   // seed: aleph/no-open-external
   void shell.openExternal(url)
   // seed: no-unsanitized/property

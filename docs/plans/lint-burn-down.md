@@ -645,3 +645,43 @@ build of the head (scratchpad, model not set aside, `ALEPH_BACKGROUND=1`) ran 17
 e2e specs (90 tests, all passed) that read the changed components. No timing run: no Graph kernel and no
 typing-path file changed (`editor-dom.ts`, `render-links.ts` and `graph-*` were
 skipped for that reason).
+
+
+## Pass 6: `aleph/no-sql-interpolation` and `aleph/no-prepare-in-loop` (started 2026-12-08)
+
+293 findings of `no-sql-interpolation` in 90 files, 112 of `no-prepare-in-loop` in 31.
+
+### The design decision: a rule that knows what is checked
+
+The rule flagged every template literal with an expression and every non-static `+`
+in SQL position. Its own header said such strings go "through a helper that
+checks it", and it had no notion of one. By construction, most of the 293 were safe:
+a table or column name from a code constant, a trigger body from a same-file builder,
+a fragment chosen by a condition, a list of `?` sized by an array. Freezing 293 sites
+until each was rewritten would have kept the signal at zero (nothing could tell the
+safe from the unsafe) and asked a rewrite of 227 sites for no gain in safety.
+
+From scratch, the rule states what is checked and reports the rest. A part of a SQL
+string is checked when it is one of:
+
+1. a literal, or a template, `+`, `??` or condition over checked parts;
+2. an expression the TypeScript checker types as literals (`'blocks' | 'placements'`,
+   the type of `const TABLE = 'blocks'`) or as a number or boolean. This follows
+   imports, so a constant from `@aleph/shared` counts. A type is the compiler's own
+   proof; a `string` is not one;
+3. a `const` whose initializer is checked, in this file or another;
+4. a call to `placeholders(n)` or `quoteIdent(name)` (`electron/main/db/sql.ts`),
+   which check their argument when they run (a whole count; a plain identifier);
+5. a call to a function whose every `return` is checked when its parameters are,
+   given checked arguments (`block('NEW.block_id')`, `ownFieldsBelowArm('held')`);
+6. a string method of a checked part with checked arguments, and `.join(sep)` of an
+   array literal or of `items.map(callback)` whose callback returns checked parts
+   (`cols.map(() => '?')`, `cols.map((c) => `${quoteIdent(c)} = ?`)`).
+
+A number counts as checked since it prints as digits for every value but `NaN`,
+which SQLite rejects. A value that changes the SQL's meaning (a name, a kind)
+still has to be bound or pass through `quoteIdent`. The fixtures
+(`scripts/quality/eslint-rules/fixtures/{clean,security}.ts`) hold both sides.
+
+Result of the rule change alone: 293 findings fell to 63 (the 63 are classified in
+the sections below).
