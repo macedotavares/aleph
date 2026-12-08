@@ -173,7 +173,6 @@ describe("the Library's filter", () => {
   })
 
   it('catches up with the writes made while the search thread ran it', async () => {
-    let filters: ListFilters
     const writer = new OrgWriter(db)
     writer.install()
     const changes = new ChangeSets(db)
@@ -182,7 +181,7 @@ describe("the Library's filter", () => {
     let ctx: Ctx = base
     // The thread's run: the matches it read, then a write lands before its answer.
     let wrote = false
-    filters = new ListFilters(() => {}, {
+    const filters: ListFilters = new ListFilters(() => {}, {
       runs: async (filter, limit) => {
         const older = matchBlocks(ctx, present(await compileQuery(ctx, filter)), new Set(), limit, { kept: true })
         if (!wrote) {

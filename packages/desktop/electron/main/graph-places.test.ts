@@ -336,7 +336,7 @@ describe('the session’s places', () => {
 
   it('takes a group another computer wrote at a check, and leaves one changed here first', async () => {
     const { db, ctx } = index()
-    let writes = false
+    const writes = false
     const c = copies(db, { writes: () => writes, named: () => true, wroteAll: () => {} })
     const g = placeGroup(id(8))
     const group = nodes(db).map(([, i]) => i).filter(i => placeGroup(i) === g)
