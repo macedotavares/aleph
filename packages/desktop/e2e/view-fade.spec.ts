@@ -12,14 +12,13 @@ import { dayHeading, monthHeading, present } from '@aleph/shared'
 import { pixelsDiffer } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { drawer } from '../test-support/org-headings.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
 // (test-support/away-from-midnight.ts, docs/test-audit.md, EC7).
 await awayFromMidnight()
 
-const STAMP = '[2026-10-05 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const BRAVO = 'vf000000-0000-4000-a000-000000000001'
 const now = new Date()
 

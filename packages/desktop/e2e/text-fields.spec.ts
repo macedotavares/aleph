@@ -25,6 +25,7 @@ import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from '.
 import { waitForGraph } from './graph.js'
 import { pdfOf } from './pdf-fixture.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const THEMES = ['light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
@@ -422,7 +423,7 @@ test('the PDF\'s find is a regular search field', async () => {
 
 test('the link menu\'s search is a regular search field', async () => {
   const stamp = '[2026-11-21 Sat 09:00]'
-  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+  const { drawer } = madeAt(stamp)
   const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** read the docs now
@@ -467,7 +468,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** read the docs now
 
 test('the date picker\'s "Type a date" is a regular field', async () => {
   const stamp = '[2026-10-06 Tue 09:00]'
-  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n${extra}:END:\n`
+  const { drawer } = madeAt(stamp)
   const MEETING = 'dv000000-0000-4000-a000-000000000001'
   const WHEN = 'dv000000-0000-4000-a000-000000000002'
   const SOURCE = `* Root

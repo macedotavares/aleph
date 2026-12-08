@@ -7,9 +7,10 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-04 Sun 10:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP, STAMP)
 const LONG =
   'A long note about the trip to the north in May: the train from Lisbon, two nights in Porto, ' +
   'a day on the Douro, and back through Coimbra to see the old university and the library'

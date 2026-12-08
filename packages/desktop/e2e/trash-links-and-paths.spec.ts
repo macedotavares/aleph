@@ -6,12 +6,13 @@
 // struck through (the question the same day, on disabling links in trashed rows).
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
+import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const TARGET = 'tl000000-0000-4000-a000-000000000001'
 const GONE = 'tl000000-0000-4000-a000-000000000002'
 const PARKED = 'tl000000-0000-4000-a000-000000000003'
@@ -28,17 +29,12 @@ ${drawer(ROW)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** feature
 ${drawer('tl000000-0000-4000-a000-000000000005')}`
 
-const trash = (page: Page, blockId: string) => page.evaluate(
-  (id) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: id }),
-  blockId,
-)
-
 test('an entry under a page the Library holds alone starts its path with the Library’s icon, which opens the Library', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await trash(page, ROW)
+    await trashBlock(page, ROW)
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
     await expect(entry).toHaveCount(1)
@@ -76,8 +72,8 @@ test('a link in a trashed row opens its target, Back returns to the Trash, and a
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await trash(page, GONE)
-    await trash(page, ROW)
+    await trashBlock(page, GONE)
+    await trashBlock(page, ROW)
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry').filter({ hasText: 'a row linking' })
     await expect(entry).toHaveCount(1)

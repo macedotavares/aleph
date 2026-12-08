@@ -11,9 +11,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-14 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const LINK = '[[https://example.com/a][the site]]'
 
 const SOURCE = `* Root

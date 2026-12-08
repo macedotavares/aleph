@@ -10,9 +10,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { pixelsIn } from './ink.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-23 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Reading list

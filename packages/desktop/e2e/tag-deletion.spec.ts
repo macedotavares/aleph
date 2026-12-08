@@ -10,21 +10,12 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import { centreBelow, elementInk } from './ink.js'
 import type { Page } from 'playwright'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { madeAt } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 /** Right-click the tag's row and choose Delete. */
 async function askToDelete(page: Page, tag: string) {
-  await row(page, tag).click({ button: 'right' })
+  await rowWithText(page, tag).click({ button: 'right' })
   await page.waitForTimeout(400)
   await page.locator('.block-context-menu').getByText('Delete', { exact: false }).first().click()
   await page.waitForTimeout(600)
@@ -38,7 +29,7 @@ test.describe('deleting a tag', () => {
 
       // The fixture's `Write the thing` carries #task.
       await gotoSection(page, 'Library')
-      await expect(row(page, 'Write the thing')).toBeVisible()
+      await expect(rowWithText(page, 'Write the thing')).toBeVisible()
       await expect(page.locator('.block-tag-name', { hasText: 'task' }).first()).toBeVisible()
 
       await gotoSection(page, 'Tags')
@@ -56,7 +47,7 @@ test.describe('deleting a tag', () => {
       await page.waitForTimeout(900)
 
       // Gone from the Tags page…
-      await expect(row(page, 'task')).toHaveCount(0)
+      await expect(rowWithText(page, 'task')).toHaveCount(0)
       // …and off the block that carried it.
       await gotoSection(page, 'Library')
       await expect(page.locator('.block-tag-name', { hasText: 'task' })).toHaveCount(0)
@@ -64,7 +55,7 @@ test.describe('deleting a tag', () => {
       // The half that was broken: a reload rebuilds SQLite from the org file.
       page = await ws.reopen()
       await gotoSection(page, 'Tags')
-      await expect(row(page, 'task')).toHaveCount(0)
+      await expect(rowWithText(page, 'task')).toHaveCount(0)
       await gotoSection(page, 'Library')
       await expect(page.locator('.block-tag-name', { hasText: 'task' })).toHaveCount(0)
     } finally {
@@ -81,7 +72,7 @@ test.describe('deleting a tag', () => {
       await page.locator('.confirm-dialog').getByRole('button', { name: 'Cancel' }).click()
       await page.waitForTimeout(500)
       await expect(page.locator('.confirm-dialog')).toHaveCount(0)
-      await expect(row(page, 'task')).toBeVisible()
+      await expect(rowWithText(page, 'task')).toBeVisible()
       await gotoSection(page, 'Library')
       await expect(page.locator('.block-tag-name', { hasText: 'task' }).first()).toBeVisible()
     } finally {
@@ -100,12 +91,12 @@ test.describe('deleting a tag', () => {
       await askToDelete(page, 'task')
       await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete tag' }).click()
       await page.waitForTimeout(900)
-      await expect(row(page, 'task')).toHaveCount(0)
+      await expect(rowWithText(page, 'task')).toHaveCount(0)
 
       await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(1200)
 
-      await expect(row(page, 'task')).toBeVisible()
+      await expect(rowWithText(page, 'task')).toBeVisible()
       await gotoSection(page, 'Library')
       await expect(page.locator('.block-tag-name', { hasText: 'task' }).first()).toBeVisible()
     } finally {
@@ -119,7 +110,7 @@ test.describe('deleting a tag', () => {
 // undo step.
 test('Replace with… merges the tag into another, and one undo brings it back', async () => {
   const STAMP = '[2026-10-19 Mon 09:00]'
-  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  const { drawer } = madeAt(STAMP)
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Album one  :album:
@@ -168,7 +159,7 @@ ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
 // typing there keeps it.
 test('Replace with… shows the new link in an editor open in the side pane, and typing there keeps it', async () => {
   const STAMP = '[2026-10-19 Mon 09:00]'
-  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  const { drawer } = madeAt(STAMP)
   const ALBUM = 'rt000000-0000-4000-a000-000000000011'
   const DISCO = 'rt000000-0000-4000-a000-000000000012'
   const SEEING = 'rt000000-0000-4000-a000-000000000021'
@@ -245,7 +236,7 @@ test("a deleted tag's field is marked after its name, on its line, its name in t
     await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete tag' }).click()
     await page.waitForTimeout(900)
     await gotoSection(page, 'Library')
-    await row(page, 'Write the thing').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Write the thing').locator('.outline-item-bullet').first().dblclick()
     const marked = page.locator('.property-table-row', { has: page.locator('.property-table-key-trashed') })
     const other = page.locator('.property-table-row', { hasNot: page.locator('.property-table-key-trashed') }).first()
     await expect(marked).toHaveCount(1)

@@ -3,8 +3,9 @@
 // as a reference, `[[ref:…]]` in the file where it had been `[[id:…]]`.
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
 import { CLONE_ROW, gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
+import { editorWithText } from './rows.js'
 
 const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
 const org = (ws: Workspace) => workspaceText(ws.dir)
@@ -40,8 +41,6 @@ test('Tab under a clone, then undo: the place is the node\'s own again', async (
   }
 })
 
-const STAMP = '[2026-10-26 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const MIRA = 'a1000000-0000-4000-a000-0000000000d1'
 const WRAPPER = 'a1000000-0000-4000-a000-0000000000d2'
 
@@ -57,9 +56,6 @@ ${drawer(WRAPPER)}***** a row of its own
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Mira
 ${drawer(MIRA)}`
 
-const editorOf = (page: Page, text: string) =>
-  page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
-
 test('a wrapper that stands elsewhere too stays there when its last row leaves it here', async () => {
   const ws = await launchWith(WRAPPER_TWICE)
   try {
@@ -67,17 +63,17 @@ test('a wrapper that stands elsewhere too stays there when its last row leaves i
     await gotoSection(page, 'Notebook')
     // Notes and the wrapper in it open, the wrapper's own row in view. The
     // wrapper's row is a pill, found by its block.
-    const notes = page.locator('.outline-item-row').filter({ has: editorOf(page, 'Notes') }).first()
+    const notes = page.locator('.outline-item-row').filter({ has: editorWithText(page, 'Notes') }).first()
     const wrapper = page.locator(`.outline-item-row[data-row-block-id="${WRAPPER}"]`).first()
     if (!(await wrapper.isVisible())) {
       await notes.locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(400)
     }
-    if (!(await editorOf(page, 'a row of its own').isVisible())) {
+    if (!(await editorWithText(page, 'a row of its own').isVisible())) {
       await wrapper.locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(400)
     }
-    await editorOf(page, 'a row of its own').click()
+    await editorWithText(page, 'a row of its own').click()
     await page.keyboard.press('Shift+Tab')
     await page.waitForTimeout(1500)
     // The wrapper keeps its heading (filed in the Library, with two places),
@@ -102,9 +98,9 @@ test('a row nested under a clone and deleted leaves the clone as it was, and tha
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    const coisas = editorOf(page, 'coisas')
+    const coisas = editorWithText(page, 'coisas')
     if (!(await coisas.isVisible())) {
-      await page.locator('.outline-item-row').filter({ has: editorOf(page, 'mais coisas') }).first().locator('.outline-item-bullet').first().click()
+      await page.locator('.outline-item-row').filter({ has: editorWithText(page, 'mais coisas') }).first().locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(400)
     }
     await coisas.click()

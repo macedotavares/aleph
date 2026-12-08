@@ -8,9 +8,11 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
+import { editorWithText } from './rows.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const PROJECT = 'w1000000-0000-4000-a000-000000000001'
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -19,7 +21,6 @@ ${drawer(PROJECT)}**** A step
 ${drawer('w1000000-0000-4000-a000-000000000002')}*** Notes
 ${drawer('w1000000-0000-4000-a000-000000000003')}`
 
-const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
 const tabs = (page: Page) => page.locator('.titlebar-tab .titlebar-tab-title')
 
 test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × closes', async () => {
@@ -29,7 +30,7 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await gotoSection(page, 'Notebook')
     await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
 
-    await text(page, 'Project').click({ button: 'right' })
+    await editorWithText(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     await expect(page.locator('.hoist-title')).toHaveText('Project')
@@ -43,7 +44,7 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await page.keyboard.press('Control+Tab')
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notebook')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
-    await expect(text(page, 'Notes')).toBeVisible()
+    await expect(editorWithText(page, 'Notes')).toBeVisible()
 
     // Anywhere on a tab shows it: its corner, clear of its title's text.
     const other = present(await page.locator('.titlebar-tab').nth(1).boundingBox())
@@ -94,7 +95,7 @@ test('a tab shows as active from the press, while the page fades to it', async (
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Project').click({ button: 'right' })
+    await editorWithText(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     // The bar's active tab, read at the click and a frame on: the press is
@@ -125,13 +126,13 @@ test('a row opened in a new tab keeps the path it has where it stands', async ()
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Project').click()
+    await editorWithText(page, 'Project').click()
     await page.keyboard.press('ControlOrMeta+Period')
     await expect(page.locator('.hoist-title')).toHaveCount(1)
     await expect(page.locator('.hoist-title')).toHaveText('Project')
     // From its row menu: the step walked to, Home › Project above it, as a
     // hoist from here would show it (the Inbox, 2026-10-17).
-    await text(page, 'A step').click({ button: 'right' })
+    await editorWithText(page, 'A step').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('A step')
     await expect(page.locator('.hoist-title')).toHaveCount(1)
@@ -155,7 +156,7 @@ test("the File menu's New Tab (Cmd+T) opens the search box too, and Cmd+Shift+T 
     await page.keyboard.press('Escape')
     await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
 
-    await text(page, 'Notes').click()
+    await editorWithText(page, 'Notes').click()
     await page.keyboard.press('ControlOrMeta+Shift+t')
     await expect(page.locator('.block-tag-input')).toBeFocused()
   } finally {
@@ -176,13 +177,13 @@ test('a second window sees what the first writes', async () => {
     const second = await next
     await second.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await gotoSection(second, 'Notebook')
-    await expect(text(second, 'Notes')).toBeVisible()
+    await expect(editorWithText(second, 'Notes')).toBeVisible()
 
     // An edit in the first window reaches the second.
-    await text(page, 'Notes').click()
+    await editorWithText(page, 'Notes').click()
     await page.keyboard.press('End')
     await page.keyboard.type(' for Friday')
-    await expect(text(second, 'Notes for Friday')).toBeVisible({ timeout: 10_000 })
+    await expect(editorWithText(second, 'Notes for Friday')).toBeVisible({ timeout: 10_000 })
 
     // The theme is the app's (the answer of 2026-10-09): set in the second
     // window, the first takes it at once, page and sidebar, and its own
@@ -226,10 +227,10 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
   try {
     const { page, app } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'alpha').click()
+    await editorWithText(page, 'alpha').click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
-    await expect(text(page, "alpha's child")).toBeVisible()
-    await page.locator('.outline-item-row', { has: text(page, 'beta') }).locator('.block-reference-count').first().click()
+    await expect(editorWithText(page, "alpha's child")).toBeVisible()
+    await page.locator('.outline-item-row', { has: editorWithText(page, 'beta') }).locator('.block-reference-count').first().click()
     await expect(page.locator('.block-reference-count.is-active')).toHaveCount(1)
     await page.evaluate(() => {
                                 const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop = 600 })
@@ -260,7 +261,7 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
     const first = present(await page.locator('.titlebar-tab').first().boundingBox())
     await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2)
     await expect(page.locator('.hoist-title')).toHaveCount(0)
-    await expect(text(page, "alpha's child")).toBeVisible()
+    await expect(editorWithText(page, "alpha's child")).toBeVisible()
     await expect(page.locator('.block-reference-count.is-active')).toHaveCount(1)
     await expect.poll(scrollTop).toBe(left)
   } finally {
@@ -275,7 +276,7 @@ test('a tab fades in as it comes, and the tabs after a closed one move up as it 
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Project').click({ button: 'right' })
+    await editorWithText(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     // Each tab's opacity and left edge on every frame for `ms`.
@@ -292,10 +293,10 @@ test('a tab fades in as it comes, and the tabs after a closed one move up as it 
 
     // Back on Home's tab, whose Notes opens the third, after it.
     await page.keyboard.press('Control+Tab')
-    await expect(text(page, 'Notes')).toBeVisible()
+    await expect(editorWithText(page, 'Notes')).toBeVisible()
     await page.waitForTimeout(400)
     let sampled = frames(600)
-    await text(page, 'Notes').click({ button: 'right' })
+    await editorWithText(page, 'Notes').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     // Three tabs, the new one after Home: on some frame it is part-way in.
     expect((await sampled).some((f) => f.length === 3 && present(f[1])[0] > 0.05 && present(f[1])[0] < 0.95)).toBe(true)
@@ -321,7 +322,7 @@ test('a tab drags to a new place, and the drag is no click', async () => {
     const { page } = ws
     await gotoSection(page, 'Notebook')
     for (const name of ['Project', 'Notes']) {
-      await text(page, name).click({ button: 'right' })
+      await editorWithText(page, name).click({ button: 'right' })
       await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
       await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText(name)
       await page.locator('.titlebar-tab', { hasText: 'Notebook' }).click()

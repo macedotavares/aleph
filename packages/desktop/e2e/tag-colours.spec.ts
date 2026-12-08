@@ -17,9 +17,10 @@ import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 
 const ALPHA_ROW = 'ab000000-0000-4000-a000-000000000001'
 const BETA_ROW = 'ab000000-0000-4000-a000-000000000002'

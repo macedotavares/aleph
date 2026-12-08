@@ -4,12 +4,14 @@
 // move by hand in a sorted list asks to turn the sort off.
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
+import { editorWithText, rowOf } from './rows.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 const FRUIT = 'v1000000-0000-4000-a000-000000000001'
 const CHORES = 'v1000000-0000-4000-a000-000000000002'
 const DATE = 'v1000000-0000-4000-a000-000000000003'
@@ -44,12 +46,10 @@ const drawerOf = (ws: Workspace, blockId: string) => {
   const at = text.indexOf(`:ID: ${blockId}`)
   return at === -1 ? '' : text.slice(at, text.indexOf(':END:', at))
 }
-const row = (page: Page, blockId: string) => page.locator(`.outline-item-row[data-row-block-id="${blockId}"]`).first()
 /** A row's view line: under its Properties, right above its list (2026-10-11). */
 const chipLine = (blockId: string) =>
   `.outline-item:has(> .outline-item-row[data-row-block-id="${blockId}"]) > .outline-item-children .row-view`
 const chipOf = (page: Page, blockId: string) => page.locator(chipLine(blockId)).first()
-const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
 
 /** What a list under a row shows, in order: heads, labels and rows' text. */
 function shown(page: Page, blockId: string): Promise<string[]> {
@@ -71,7 +71,7 @@ function shown(page: Page, blockId: string): Promise<string[]> {
 }
 
 async function open(page: Page, blockId: string): Promise<void> {
-  await row(page, blockId).locator('.outline-item-bullet').first().click()
+  await rowOf(page, blockId).locator('.outline-item-bullet').first().click()
 }
 
 test('a grouped, sorted list shows each group under its value, and says so on its row', async () => {
@@ -85,7 +85,7 @@ test('a grouped, sorted list shows each group under its value, and says so on it
     await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveAttribute('title', 'Sorted by text, A to Z. Grouped by status.')
 
     // Tab indents under the row shown above, whatever your order says.
-    await text(page, 'Pear').click()
+    await editorWithText(page, 'Pear').click()
     await page.keyboard.press('Tab')
     await expect(page.locator(`.outline-item-row[data-row-block-id="${DATE}"]`).locator('xpath=..').getByText('Pear')).toBeVisible()
     await expect.poll(() => org(ws)).toMatch(/\*\*\*\* Date\n(?:.*\n)*?\*\*\*\*\* Pear/)
@@ -103,7 +103,7 @@ test("a row's view shows under its text, right above its list, and only while th
     const { page } = ws
     await gotoSection(page, 'Notebook')
     const chip = chipOf(page, FRUIT).locator('.view-chip')
-    await expect(row(page, FRUIT)).toBeVisible()
+    await expect(rowOf(page, FRUIT)).toBeVisible()
     await expect(chip).toHaveCount(0)
     await open(page, FRUIT)
     await expect(chip).toHaveText('Text ↑ · By status')
@@ -130,7 +130,7 @@ test('View… follows an undo made while it is open', async () => {
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Fruit').click({ button: 'right' })
+    await editorWithText(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
     const groupBy = panel.getByLabel('Group by')
@@ -156,13 +156,13 @@ test('View… names the field a view groups by after the field goes to the trash
   try {
     const { page } = ws
     await gotoSection(page, 'Properties')
-    await text(page, 'status').click({ button: 'right' })
+    await editorWithText(page, 'status').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
     const confirm = page.getByRole('alertdialog')
     if (await confirm.isVisible().catch(() => false)) await confirm.getByRole('button', { name: /Delete|Move/ }).click()
-    await expect(text(page, 'status')).toHaveCount(0)
+    await expect(editorWithText(page, 'status')).toHaveCount(0)
     await gotoSection(page, 'Notebook')
-    await text(page, 'Fruit').click({ button: 'right' })
+    await editorWithText(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const groupBy = page.locator('.view-panel').getByLabel('Group by')
     await expect(groupBy).toHaveValue(STATUS)
@@ -177,7 +177,7 @@ test("View… offers the fields the list's rows have, and no others", async () =
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Fruit').click({ button: 'right' })
+    await editorWithText(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const sortBy = page.locator('.view-panel').getByLabel('Sort by')
     await expect(sortBy.locator('option')).toHaveText(['Your order', 'Text', 'Date created', 'Date edited', 'status'])
@@ -213,13 +213,13 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
     await expect.poll(() => shown(page, FRUIT)).toEqual(['Pear', 'Apple', 'Date', 'Fig'])
     await expect.poll(() => drawerOf(ws, FRUIT)).not.toMatch(/:SORT:|:GROUP:/)
     await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveCount(0)
-    await text(page, 'Pear').click()
+    await editorWithText(page, 'Pear').click()
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
     await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':SORT: text\n:GROUP: field status\n')
 
     // And in View….
-    await text(page, 'Fruit').click({ button: 'right' })
+    await editorWithText(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
     await panel.getByRole('button', { name: 'Clear' }).click()
@@ -250,7 +250,7 @@ test('Clear sits centred beside the chip, on the row and under the title', async
     await open(page, FRUIT)
     await expect(chipOf(page, FRUIT).locator('.view-chip-clear')).toBeVisible()
     expect(await apart(chipLine(FRUIT))).toBeLessThanOrEqual(0.5)
-    await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title-view .view-chip-clear')).toBeVisible()
     expect(await apart('.hoist-title-view')).toBeLessThanOrEqual(0.5)
   } finally {
@@ -264,7 +264,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     const { page } = ws
     await gotoSection(page, 'Notebook')
     // Fruit has a view: the dot. Chores has none.
-    await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
     const button = page.locator('.page-view-button')
     await expect(button).toHaveAttribute('aria-label', 'View, set')
     await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
@@ -276,7 +276,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     await button.click()
     await expect(page.locator('.view-panel')).toHaveCount(0)
     await page.keyboard.press('ControlOrMeta+[')
-    await row(page, CHORES).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, CHORES).locator('.outline-item-bullet').first().dblclick()
     await expect(button).toHaveAttribute('aria-label', 'View')
     await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
     await page.mouse.move(5, 5)
@@ -294,7 +294,7 @@ test('View… hides completed tasks, kept in the file, and undo shows them again
     await open(page, CHORES)
     await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Dishes', 'Laundry'])
 
-    await text(page, 'Chores').click({ button: 'right' })
+    await editorWithText(page, 'Chores').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
     await expect(panel).toBeVisible()
@@ -305,7 +305,7 @@ test('View… hides completed tasks, kept in the file, and undo shows them again
 
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
-    await text(page, 'Shopping').click()
+    await editorWithText(page, 'Shopping').click()
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Dishes', 'Laundry'])
     await expect.poll(() => drawerOf(ws, CHORES)).not.toContain(':FILTER:')
@@ -320,14 +320,14 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
     const { page } = ws
     await gotoSection(page, 'Notebook')
     await open(page, CHORES)
-    await text(page, 'Chores').click({ button: 'right' })
+    await editorWithText(page, 'Chores').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     await page.locator('.view-panel').getByLabel('Sort by').selectOption({ label: 'Text' })
     await expect.poll(() => shown(page, CHORES)).toEqual(['Dishes', 'Laundry', 'Shopping'])
     await expect.poll(() => drawerOf(ws, CHORES)).toContain(':SORT: text\n')
     await page.keyboard.press('Escape')
 
-    await text(page, 'Laundry').click()
+    await editorWithText(page, 'Laundry').click()
     await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Turn the sort off?')
@@ -402,7 +402,7 @@ ${drawer(SUBJECT, ':TYPE: free\n:MULTI: false\n')}`)
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await row(page, PAGE).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, PAGE).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title-view .view-chip')).toBeVisible()
     await expect(page.locator('.property-table')).toBeVisible()
     const box = (sel: string) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)
@@ -442,27 +442,27 @@ ${drawer(DEF, ':TYPE: free\n:MULTI: false\n')}`)
     const { page } = ws
     const viewItem = page.locator('.block-context-menu-item', { hasText: 'View…' })
     const noViewIn = async (label: string) => {
-      await text(page, label).click({ button: 'right' })
+      await editorWithText(page, label).click({ button: 'right' })
       await expect(page.locator('.block-context-menu-item').first()).toBeVisible()
       await expect(viewItem).toHaveCount(0)
       await page.keyboard.press('Escape')
     }
     // A plain row offers it, as the control.
     await gotoSection(page, 'Notebook')
-    await text(page, 'Pear').click({ button: 'right' })
+    await editorWithText(page, 'Pear').click({ button: 'right' })
     await expect(viewItem).toHaveCount(1)
     await page.keyboard.press('Escape')
 
     await gotoSection(page, 'Tags')
     await noViewIn('recipe')
-    await row(page, TAG).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, TAG).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('recipe')
     await expect(page.locator('.page-view-button')).toHaveCount(0)
     await noViewIn('Fields')
 
     await gotoSection(page, 'Properties')
     await noViewIn('time')
-    await row(page, DEF).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, DEF).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('time')
     await expect(page.locator('.page-view-button')).toHaveCount(0)
   } finally {
@@ -498,7 +498,7 @@ ${drawer(TEMPO, ':TYPE: number\n:MULTI: false\n')}*** data
 ${drawer(DATA, ':TYPE: date\n:MULTI: false\n')}`
 
 const detailsOf = (page: Page, label: string) =>
-  page.locator('.outline-item-row', { has: text(page, label) }).locator('.row-details')
+  page.locator('.outline-item-row', { has: editorWithText(page, label) }).locator('.row-details')
 
 test("a sorted list shows its field on each row; Show adds one and takes the sort's off, in the file, and undo puts it back", async () => {
   const ws = await launchWith(SHOW_SOURCE)
@@ -526,7 +526,7 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
     expect(arroz).toEqual({ line: true, edge: true, after: true })
     expect(drawerOf(ws, RECIPES)).not.toContain(':SHOW:')
 
-    await text(page, 'Recipes').click({ button: 'right' })
+    await editorWithText(page, 'Recipes').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
     await panel.getByLabel('Show a field').selectOption({ label: 'data' })
@@ -552,10 +552,10 @@ test("a search node's Paths puts each result's path above it, in the file, and a
     const { page } = ws
     await gotoSection(page, 'Notebook')
     await open(page, CITIES)
-    await expect(text(page, 'Lisbon')).toBeVisible()
+    await expect(editorWithText(page, 'Lisbon')).toBeVisible()
     await expect(page.locator('.row-path')).toHaveCount(0)
 
-    await text(page, 'Cities').click({ button: 'right' })
+    await editorWithText(page, 'Cities').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const paths = page.locator('.view-panel').getByRole('switch', { name: "Show each result's path" })
     await paths.click()
@@ -589,7 +589,7 @@ ${drawer(id(24))}***${' '}
 ${drawer(id(25), ':FILTER: hide-done\n')}**** DONE Paid the rent
 ${drawer(id(26))}`
 
-async function caretAtStart(page: Page, locator: ReturnType<typeof text>): Promise<void> {
+async function caretAtStart(page: Page, locator: Locator): Promise<void> {
   await locator.click()
   await page.evaluate(() => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
@@ -608,9 +608,9 @@ test('a merge takes the done tasks a view hides with the row, into the row it jo
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await caretAtStart(page, text(page, 'Errands'))
+    await caretAtStart(page, editorWithText(page, 'Errands'))
     await page.keyboard.press('Backspace')
-    await expect(text(page, 'GroceriesErrands')).toBeVisible()
+    await expect(editorWithText(page, 'GroceriesErrands')).toBeVisible()
     // Bank, done and hidden there, is under the joined row in the file, out of the trash.
     await expect.poll(() => org(ws)).toMatch(/\*\*\* GroceriesErrands\n[^*]*:END:\n\*\*\*\* Post office\n[^*]*:END:\n\*\*\*\* DONE Bank\n/)
   } finally {
@@ -623,15 +623,15 @@ test('Backspace on an empty row whose view hides its done tasks keeps the row, w
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    const blank = row(page, id(25)).locator('.block-editor-input').first()
+    const blank = rowOf(page, id(25)).locator('.block-editor-input').first()
     await blank.click()
     await page.keyboard.press('Backspace')
     await page.waitForTimeout(600)
-    await expect(row(page, id(25))).toHaveCount(1)
+    await expect(rowOf(page, id(25))).toHaveCount(1)
     // And left with the caret elsewhere, it stays too.
-    await text(page, 'Groceries').click()
+    await editorWithText(page, 'Groceries').click()
     await page.waitForTimeout(1500)
-    await expect(row(page, id(25))).toHaveCount(1)
+    await expect(rowOf(page, id(25))).toHaveCount(1)
     expect(org(ws)).toContain('**** DONE Paid the rent')
     expect(org(ws)).toContain(`:ID: ${id(25)}`)
   } finally {
@@ -655,10 +655,10 @@ test('a row made where a done task hides takes a position of its own', async () 
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await row(page, id(30)).locator('.outline-item-toggle').first().click()
-    await expect(text(page, 'Post office')).toBeVisible()
+    await rowOf(page, id(30)).locator('.outline-item-toggle').first().click()
+    await expect(editorWithText(page, 'Post office')).toBeVisible()
     const enterAfterPostOffice = async (typed: string) => {
-      await text(page, 'Post office').click()
+      await editorWithText(page, 'Post office').click()
       await page.keyboard.press('End')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
@@ -669,7 +669,7 @@ test('a row made where a done task hides takes a position of its own', async () 
     // Ticked done: the view hides it.
     await page.keyboard.press('ControlOrMeta+Enter')
     await page.keyboard.press('ControlOrMeta+Enter')
-    await expect(text(page, 'Stamps')).toHaveCount(0)
+    await expect(editorWithText(page, 'Stamps')).toHaveCount(0)
     await page.waitForTimeout(800)
     await enterAfterPostOffice('Envelopes')
     await page.waitForTimeout(800)
@@ -706,7 +706,7 @@ test('a row tabbed into a closed row whose view hides its done tasks takes a pos
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Buy bread').click()
+    await editorWithText(page, 'Buy bread').click()
     await page.keyboard.press('End')
     // The read ahead of the row above, which the caret's arrival starts.
     await page.waitForTimeout(400)

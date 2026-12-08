@@ -4,16 +4,10 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
+import { trashBlock } from './trash.js'
 
 /** The row the fixture gives a `status` value. */
 const WRITE = 'aa000000-0000-4000-a000-000100000001'
-
-async function trash(page: Page, blockId: string): Promise<void> {
-  await page.evaluate(
-    (target) => (window as Window & { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: target }),
-    blockId,
-  )
-}
 
 /** The row's own page, where its fields show. */
 async function openWrite(page: Page): Promise<void> {
@@ -29,7 +23,7 @@ const inProgress = (page: Page) => page.locator('.property-field-values', { hasT
 test('a field in the Trash stays off its row across a relaunch, and Restore brings it back with its value', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
-    await trash(ws.page, IDS.STATUS)
+    await trashBlock(ws.page, IDS.STATUS)
     await expect.poll(() => workspaceText(ws.dir)).not.toContain(`:ID: ${IDS.STATUS}`)
     const page = await ws.relaunch()
     await openWrite(page)

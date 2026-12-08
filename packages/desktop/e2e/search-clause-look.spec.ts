@@ -5,9 +5,10 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-11 Sun 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 const SEARCH = 'sl000000-0000-4000-a000-000000000001'
 const QUERY = JSON.stringify({
   filter: {

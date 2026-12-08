@@ -7,9 +7,7 @@
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
-
-const STAMP = '[2026-12-04 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+import { drawer } from '../test-support/org-headings.js'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

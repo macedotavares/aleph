@@ -13,11 +13,11 @@
 // a 5 and a 7 keep: the 5th read 1px off where the 6th read 0.75 (backlog
 // #1371, checked on every day of a month with the clock set).
 
-
 import { expect, test, type Page } from '@playwright/test'
 import { launchWith, type Workspace } from './workspace.js'
 import { elementInk, textInk, type Ink } from './ink.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -72,7 +72,7 @@ async function digitsMiddle(page: Page, el: ReturnType<Page['locator']>, digits:
 const middleBelow = (ink: Ink, y: number): number => (ink.top + ink.bottom) / 2 - y
 
 const STAMP = '[2026-10-28 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}** Calendar

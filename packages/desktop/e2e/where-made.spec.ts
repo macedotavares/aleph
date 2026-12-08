@@ -11,9 +11,8 @@ import { createServer, type Server } from 'node:http'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { elementInk, textInk } from './ink.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-16 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** A first row

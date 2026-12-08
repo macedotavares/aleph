@@ -16,9 +16,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
-
-const STAMP = '[2026-10-09 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+import { drawer } from '../test-support/org-headings.js'
 
 // A 1×1 PNG.
 const PNG = Buffer.from(

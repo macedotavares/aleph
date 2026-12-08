@@ -8,9 +8,10 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, invokedCalls, launchWith, tapInvokes } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-21 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const TAGS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']
 
 const SOURCE =

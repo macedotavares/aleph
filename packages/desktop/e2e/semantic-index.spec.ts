@@ -11,9 +11,11 @@ import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { present, type BlockWithPlacement, type SemanticStatus } from '@aleph/shared'
 import { launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
-const block = (id: string, text: string) => `*** ${text}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { heading } = madeAt(STAMP)
+const block = (id: string, text: string) => heading(3, text, id)
 const TIRED_EN = 'bb000000-0000-4000-a000-000000000001'
 const TIRED_PT = 'bb000000-0000-4000-a000-000000000002'
 const COD = 'bb000000-0000-4000-a000-000000000003'
