@@ -121,7 +121,7 @@ describe('firstRunOrg', () => {
 
         const known = db.prepare('SELECT 1 FROM blocks WHERE id = ?')
         for (const [, id] of text.matchAll(/\[\[(?:id|ref):([0-9a-f-]+)\]/g)) {
-          expect(known.get(id), `link target ${id}`).toBeDefined()
+          expect(known.get(id), `link target ${String(id)}`).toBeDefined()
         }
       } finally {
         db.close()

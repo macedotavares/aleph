@@ -356,7 +356,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     return false
   }
   for (const id of both) {
-    if (before.fields.get(id) !== after.fields.get(id) && !fieldsNamed(id)) out.push(`the fields of ${id}: ${before.fields.get(id)} → ${after.fields.get(id)}`)
+    if (before.fields.get(id) !== after.fields.get(id) && !fieldsNamed(id)) out.push(`the fields of ${id}: ${String(before.fields.get(id))} → ${String(after.fields.get(id))}`)
     if (before.ticks.get(id) !== after.ticks.get(id) && !fieldsNamed(id) && !facts(id) && !listAbove(id)) out.push(`whether ${id} can be ticked`)
     const references = [present(before.references.get(id)), present(after.references.get(id))] as const
     entryRowsNamed(`the References of ${id}`, ...references)

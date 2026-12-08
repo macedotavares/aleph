@@ -589,7 +589,7 @@ describe('a large save renders in the jobs process', () => {
     const held = g.runSync(['ls-tree', '-r', '--name-only', present(after[0])]).split('\n').filter(p => p.endsWith('.org')).sort()
     const now = files()
     expect(held).toEqual(Object.keys(now).sort())
-    for (const path of held) expect(g.runSync(['cat-file', 'blob', `${after[0]}:${path}`]), path).toBe(now[path])
+    for (const path of held) expect(g.runSync(['cat-file', 'blob', `${String(after[0])}:${path}`]), path).toBe(now[path])
     expect(tagLines(now)).toBe(0)
     // The quiet stretch after it has nothing more to commit.
     await vi.advanceTimersByTimeAsync(40_000)

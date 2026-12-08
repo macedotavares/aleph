@@ -236,7 +236,7 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
     const added = () => ctx.db.prepare("SELECT id FROM blocks WHERE content = 'Added outside'").pluck().all() as string[]
     expect(added()).toHaveLength(1)
     expect(home()).toContain('* Added outside\n')
-    expect(home()).toContain(`:ID: ${added()[0]}`)
+    expect(home()).toContain(`:ID: ${String(added()[0])}`)
     expect(home()).toContain('Typed again')
     // And the next quiet stretch finds the record and the file in step.
     await vi.advanceTimersByTimeAsync(40_000)

@@ -166,7 +166,7 @@ describe('a row with no link or address takes the index match (EA15b part 10, E8
     `see www.example.org and ${name}`,
     `HTTP://example.org then ${name}`,
     `[[https://example.org][${name} guide]]`,
-    `${name.split(' ')[0]} and then ${name.split(' ').slice(1).join(' ')}`,
+    `${String(name.split(' ')[0])} and then ${name.split(' ').slice(1).join(' ')}`,
   ]
 
   for (const name of NAMES) {

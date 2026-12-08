@@ -145,7 +145,7 @@ const EDITS: Record<string, Edit> = {
   retitle(lines, pick, n) {
     const h = pick(headings(lines).filter(h => h.id !== null && !isAnchor(h)))
     lines[h.at] = headingLine(h, `${h.title} edited ${n}`, h.tags)
-    return `retitle ${h.id}`
+    return `retitle ${String(h.id)}`
   },
   addSibling(lines, pick, n) {
     const h = pick(rows(lines))
@@ -234,7 +234,7 @@ const EDITS: Record<string, Edit> = {
     const target = pick(headings(lines).filter(t => t.id !== null && !isAnchor(t) && t.id !== h.id))
     let at = h.at + 1
     while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
-    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${String(target.id)}][${target.title.replace(/[[\]]/gu, '')}]]`)
     return `place ${target.title} under ${h.title}`
   },
   bareLink(lines, pick) {
@@ -244,7 +244,7 @@ const EDITS: Record<string, Edit> = {
     const target = pick(headings(lines).filter(t => t.id !== null && !isAnchor(t) && t.id !== h.id))
     let at = h.at + 1
     while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
-    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[${pick(['id', 'ref'])}:${target.id}]]`)
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[${pick(['id', 'ref'])}:${String(target.id)}]]`)
     return `place ${target.title} under ${h.title} with no label`
   },
   unlink(lines, pick) {
@@ -255,7 +255,7 @@ const EDITS: Record<string, Edit> = {
   task(lines, pick) {
     const h = pick(rows(lines).filter(h => h.id !== null))
     const m = /^(TODO|DONE) (.*)$/u.exec(h.title)
-    const title = m === null ? `TODO ${h.title}` : m[1] === 'TODO' ? `DONE ${m[2]}` : present(m[2])
+    const title = m === null ? `TODO ${h.title}` : m[1] === 'TODO' ? `DONE ${String(m[2])}` : present(m[2])
     lines[h.at] = headingLine(h, title, h.tags)
     return `task ${title}`
   },
@@ -272,7 +272,7 @@ const EDITS: Record<string, Edit> = {
   bind(lines, pick) {
     const fields = pick(below(lines, TAGS).filter(h => h.level === 4 && h.title === 'Fields'))
     const def = pick(below(lines, PROPERTIES).filter(h => h.level === 3 && h.id !== null))
-    lines.splice(fields.end, 0, `***** [[ref:${def.id}][${def.title}]]`)
+    lines.splice(fields.end, 0, `***** [[ref:${String(def.id)}][${def.title}]]`)
     return `bind ${def.title}`
   },
   templateRow(lines, pick, n) {
@@ -287,7 +287,7 @@ const EDITS: Record<string, Edit> = {
     const d = 1 + (n % 27)
     const date = new Date(Number(m[1]), Number(m[2]) - 1, d)
     const name = date.toLocaleDateString('en-US', { weekday: 'long' })
-    lines.splice(month.end, 0, `***** ${m[1]}-${m[2]}-${String(d).padStart(2, '0')} ${name}`, `****** On that day, ${n}`)
+    lines.splice(month.end, 0, `***** ${String(m[1])}-${String(m[2])}-${String(d).padStart(2, '0')} ${name}`, `****** On that day, ${n}`)
     return `a day typed in ${month.title}`
   },
   trashRow(lines, pick, n, trash) {
@@ -348,7 +348,7 @@ const EDITS: Record<string, Edit> = {
     )
     const m = present(/^(\*+) \[\[id:([^\]]+)\]\[(.*)\]\]$/u.exec(present(lines[at])))
     const title = present(m[3]).replaceAll('\u200b', '')
-    lines.splice(at, 1, `${m[1]} ${title}`, ':PROPERTIES:', `:PROPERTY: ${m[2]}`, ':END:')
+    lines.splice(at, 1, `${String(m[1])} ${title}`, ':PROPERTIES:', `:PROPERTY: ${String(m[2])}`, ':END:')
     return `property ${title} with a drawer`
   },
   freeTypeOn(lines, pick) {
@@ -380,7 +380,7 @@ const EDITS: Record<string, Edit> = {
     const h = pick(rows(lines).filter(h => h.id !== null && h.id !== target.id && (h.at < target.at || h.at >= target.end)))
     let at = h.at + 1
     while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
-    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${String(target.id)}][${target.title.replace(/[[\]]/gu, '')}]]`)
     return `place the value ${target.title} under ${h.title}`
   },
 }
@@ -618,7 +618,7 @@ function oneEditAtSixSeeds(name: string, compare: (change: (before: WorkspaceTex
       return { text: lines.join('\n'), trash: trash.join('\n') }
     })
     if (what !== null) applied.push(what)
-    if (what !== null && diff !== '') failures.push(`seed ${seed}, ${what}:\n${diff}`)
+    if (what !== null && diff !== '') failures.push(`seed ${seed}, ${String(what)}:\n${diff}`)
   }
   return { applied: applied.length, failures: failures.slice(0, 2).join('\n\n') }
 }
@@ -1153,7 +1153,7 @@ const removed = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.
 /** A heading one level deeper, with what is under it: a row of the row before it. */
 const demoted = (id: string) =>
   atHeading(id, (lines, h) => {
-    for (let i = h.at; i < h.end; i++) if (/^\*+ /u.test(present(lines[i]))) lines[i] = `*${lines[i]}`
+    for (let i = h.at; i < h.end; i++) if (/^\*+ /u.test(present(lines[i]))) lines[i] = `*${String(lines[i])}`
   })
 
 /** A trash entry for a row that went from under Pasted task, after the row under it. */
@@ -1796,7 +1796,7 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
             lines.splice(present(kids[1]).end - moved.length, 0, ...moved)
             done.push(`the first row of ${target} moved after the second`)
           } else if (kind === 5 && kids.length > 0) {
-            lines[present(kids[0]).at] = `${lines[present(kids[0]).at]}, edited`
+            lines[present(kids[0]).at] = `${String(lines[present(kids[0]).at])}, edited`
             done.push(`a word changed in a row of ${target}`)
           } else {
             const last = headings(lines).find(h => h.id === pageId(1, 30, 0))

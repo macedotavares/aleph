@@ -704,7 +704,7 @@ describe('with two computers on the folder', () => {
     expect(heard).toHaveLength(1)
     expect(heardB).toHaveLength(0)
     // The other took the edit as operations, and the file as the writer named it.
-    await until(() => home().includes(`:ID: ${idsOf(a, 'Added in Emacs')[0]}`), 20_000)
+    await until(() => home().includes(`:ID: ${String(idsOf(a, 'Added in Emacs')[0])}`), 20_000)
     await until(() => readOrgFileRecords(ctxOf(b).db).get('home.org')?.blob === blobId(home()), 20_000)
     expect(b.writesFiles()).toBe(false)
     expect(stagedLeft('app-a')).toEqual([])

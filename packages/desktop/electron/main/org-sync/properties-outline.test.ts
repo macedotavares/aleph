@@ -102,7 +102,7 @@ function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { 
         // A value heading carries its times, as the writer writes one: an id
         // that holds none takes its holder's creation, as the drawer's read does.
         else if (link !== null) {
-          out.push(`${s}** ${link[2]}`, ':PROPERTIES:', `:ID: ${link[1]}`)
+          out.push(`${s}** ${String(link[2])}`, ':PROPERTIES:', `:ID: ${String(link[1])}`)
           if (createdOfId(present(link[1])) === null && created !== null) out.push(created)
           out.push(':END:')
         }
@@ -233,7 +233,7 @@ describe('a line naming a value’s node, typed under a row', () => {
     const names: Record<string, string> = { [TYPED]: 'A slow first act', [UNDER]: 'the kitchen scene' }
     for (const target of [TYPED, UNDER]) {
       const bare = loaded(film(`**** [[id:${target}]]\n`))
-      const labelled = loaded(film(`**** [[id:${target}][${names[target]}]]\n`))
+      const labelled = loaded(film(`**** [[id:${target}][${String(names[target])}]]\n`))
       expect(bare.index).toEqual(labelled.index)
       expect(bare.index.underList).toEqual([[target, names[target]]])
       // The save writes the name in.

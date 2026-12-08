@@ -35,7 +35,7 @@ const stamp = (ms: number) => {
   const d = new Date(ms)
   const p = (n: number) => String(n).padStart(2, '0')
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]
-  return `[${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${day} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}]`
+  return `[${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${String(day)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}]`
 }
 const at = (iso: string) => Date.parse(iso)
 

@@ -121,7 +121,7 @@ describe('which computer writes the files', () => {
     expect(idsOf(a, 'Added in Emacs')).toEqual(idsOf(b, 'Added in Emacs'))
     expect(idsOf(b, 'Added in Emacs')).toHaveLength(1)
     // The writer wrote its id back, and the other took that file as written.
-    await until(() => file().includes(`:ID: ${idsOf(a, 'Added in Emacs')[0]}`))
+    await until(() => file().includes(`:ID: ${String(idsOf(a, 'Added in Emacs')[0])}`))
     await sleep(1500)
     expect(idsOf(a, 'Added in Emacs')).toHaveLength(1)
     expect(idsOf(b, 'Added in Emacs')).toHaveLength(1)
@@ -173,7 +173,7 @@ describe('which computer writes the files', () => {
     await until(() => idsOf(a, 'Added in Emacs').length > 0)
     // And the edit the first held reaches the files through its log.
     await until(() => file().includes('Held unsaved on the first') && file().includes('Typed on the second at the hand-over'))
-    await until(() => file().includes(`:ID: ${idsOf(b, 'Added in Emacs')[0]}`))
+    await until(() => file().includes(`:ID: ${String(idsOf(b, 'Added in Emacs')[0])}`))
     await sleep(1500)
     expect(idsOf(a, 'Added in Emacs')).toHaveLength(1)
     expect(idsOf(b, 'Added in Emacs')).toEqual(idsOf(a, 'Added in Emacs'))
@@ -237,7 +237,7 @@ describe('which computer writes the files', () => {
       expect(idsOf(a, 'Added in Emacs')).toHaveLength(1)
       expect(idsOf(b, 'Added in Emacs')).toEqual(idsOf(a, 'Added in Emacs'))
       expect(file().match(/^\* Added in Emacs$/gmu)).toHaveLength(1)
-      expect(file()).toContain(`:ID: ${idsOf(a, 'Added in Emacs')[0]}`)
+      expect(file()).toContain(`:ID: ${String(idsOf(a, 'Added in Emacs')[0])}`)
     } finally {
       gate()
       vi.restoreAllMocks()

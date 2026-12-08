@@ -91,7 +91,7 @@ describe('findGraphNodes', () => {
   it("finds every node the window's rank over every label found", () => {
     const rows = db.prepare('SELECT slot, id FROM graph_nodes ORDER BY slot').raw().all() as Array<[number, string]>
     const labels = graphNames(ctx, rows.map(([slot]) => slot)).labels
-    const nodes = rows.map(([, id], i) => ({ id, name: id.startsWith('tag:') ? `${labels[i]} ${id.slice(4).replace(/_/g, ' ')}` : present(labels[i]) }))
+    const nodes = rows.map(([, id], i) => ({ id, name: id.startsWith('tag:') ? `${String(labels[i])} ${id.slice(4).replace(/_/g, ' ')}` : present(labels[i]) }))
     const queries = new Set<string>()
     for (const n of nodes) {
       for (const w of searchWords(n.name)) {

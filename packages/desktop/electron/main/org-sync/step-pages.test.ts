@@ -161,7 +161,7 @@ function sameAsFull(label: string, db: Database, folder: ReadonlyMap<string, str
     const a = saved.split('\n')
     const b = text.split('\n')
     const i = a.findIndex((line, k) => line !== b[k])
-    expect.fail(`${label}: ${path} differs from a full render at line ${i + 1}\n  saved: ${a[i]}\n  full:  ${b[i]}`)
+    expect.fail(`${label}: ${path} differs from a full render at line ${i + 1}\n  saved: ${String(a[i])}\n  full:  ${String(b[i])}`)
   }
 }
 

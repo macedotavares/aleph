@@ -166,7 +166,7 @@ describe('every row keeps its ID and its times', () => {
     const tag = present(drawerUnder(first, 'person'))
     withCtx(first, ctx => {
       expect(idOf(ctx, 'person')).toBe(tag[1])
-      expect(getChildren(ctx, HOME).some(c => c.block.content === `see [[id:${tag[1]}][person]]`)).toBe(true)
+      expect(getChildren(ctx, HOME).some(c => c.block.content === `see [[id:${String(tag[1])}][person]]`)).toBe(true)
     })
   })
 

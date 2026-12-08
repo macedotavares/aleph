@@ -90,7 +90,7 @@ function kept(db: Database): Shape {
     .prepare('SELECT n.id, n.kind, t.tag FROM graph_nodes n LEFT JOIN graph_tags t ON t.idx = n.tag')
     .raw()
     .all() as Array<[string, number, string | null]>) {
-    nodes.set(id, `${KIND[kind]} ${tag ?? ''}`)
+    nodes.set(id, `${String(KIND[kind])} ${tag ?? ''}`)
   }
   const edges = new Set(
     (
@@ -129,13 +129,13 @@ function held(graph: HeldGraph): { nodes: Map<number, string>; edges: Map<number
     const at = slot * GRAPH_NODE_WORDS
     if (graph.nodes[at] === 0) continue
     const place = (v: number) => (Number.isNaN(v) ? 'NaN' : String(v))
-    nodes.set(slot, `${graph.nodes[at]} ${graph.nodes[at + 1]} ${place(present(graph.places[at + 2]))} ${place(present(graph.places[at + 3]))}`)
+    nodes.set(slot, `${String(graph.nodes[at])} ${String(graph.nodes[at + 1])} ${place(present(graph.places[at + 2]))} ${place(present(graph.places[at + 3]))}`)
   }
   const edges = new Map<number, string>()
   for (let slot = 0; slot < graph.edgeSlots; slot++) {
     const at = slot * GRAPH_EDGE_WORDS
     if (graph.edges[at + 2] === 0) continue
-    edges.set(slot, `${graph.edges[at]} ${graph.edges[at + 1]} ${graph.edges[at + 2]}`)
+    edges.set(slot, `${String(graph.edges[at])} ${String(graph.edges[at + 1])} ${String(graph.edges[at + 2])}`)
   }
   return { nodes, edges }
 }

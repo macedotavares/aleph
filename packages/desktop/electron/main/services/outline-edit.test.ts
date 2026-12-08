@@ -595,7 +595,7 @@ const DATED = [
   ['TODO Water the plants', 'SCHEDULED: <2026-11-23 Mon +1w>', 'fd100000-0000-4000-a000-000000000002'],
   ['Hand in the form', 'DEADLINE: <2026-11-27 Fri>', 'fd100000-0000-4000-a000-000000000003'],
 ]
-  .map(([title, planning, id]) => `*** ${title}\n${planning}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-30 Wed 12:00]\n:END:\n`)
+  .map(([title, planning, id]) => `*** ${String(title)}\n${String(planning)}\n:PROPERTIES:\n:ID: ${String(id)}\n:CREATED: [2026-09-30 Wed 12:00]\n:END:\n`)
   .join('')
 
 describe('a gesture made at the key', () => {
@@ -1767,7 +1767,7 @@ describe('a configuration row at the key', () => {
         if (childTagsUnder(ctx, row.block.id).length > 0) continue
         // Half the time closed: the window holds no list of it.
         key = slotEdit(row, random() < 0.5 ? (before.get(listKey(row.block.id)) ?? []) : null, ids, hiddenOf)
-        label = `slot ${kindOf(row.block.id)}`
+        label = `slot ${String(kindOf(row.block.id))}`
       } else {
         const where = pick(['above', 'after', 'after', 'first'] as const)
         if (childTagsUnder(ctx, where === 'first' ? row.block.id : present(row.placement.parentId)).length > 0) continue

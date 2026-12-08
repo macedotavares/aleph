@@ -160,7 +160,7 @@ describe('a kept page', () => {
     db.prepare('UPDATE blocks SET created_at = created_at - 60000 WHERE id = ?').run(first.pageId)
     const second = makeKeptPage(ctx(), { url: 'https://example.com/a', title: 'Example', blocks: null, copy: null, archived: ['https://web.archive.org/a2'] })
     const d = new Date()
-    expect(second.title).toBe(`Example (${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()})`)
+    expect(second.title).toBe(`Example (${d.getDate()} ${String(MONTH_NAMES[d.getMonth()])} ${d.getFullYear()})`)
     expect(keptPagesOf(ctx(), 'https://example.com/a')).toEqual([
       { id: second.pageId, title: second.title },
       { id: first.pageId, title: 'Example' },

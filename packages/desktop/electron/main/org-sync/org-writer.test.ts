@@ -153,7 +153,7 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
       // The same, its heading one link to its definition (docs/plans/leaner-files.md).
       if (properties.has(i) && was !== null && now !== null && was[1] === now[1] && was[2] === now[2] && behind.has(present(now[2]))) continue
       if (!valueLine || now === null || present(was)[1] !== now[1] || present(was)[2] !== now[2] || !behind.has(present(present(was)[2]))) {
-        expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${a[i]}\n  full:  ${b[i]}`)
+        expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${String(a[i])}\n  full:  ${String(b[i])}`)
       }
     }
   }
@@ -410,7 +410,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           const id = /^:ID: (\S+)$/u.exec(l)
           if (id === null || line === null) continue
           if (where.headingFile(present(id[1])) !== path) {
-            expect.fail(`${label}: the heading of ${id[1]} (${line}, level ${level}) is in ${path}, and the index names ${where.headingFile(present(id[1]))}`)
+            expect.fail(`${label}: the heading of ${String(id[1])} (${line}, level ${level}) is in ${path}, and the index names ${String(where.headingFile(present(id[1])))}`)
           }
           line = null
         }

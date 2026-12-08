@@ -55,7 +55,7 @@ const STEPS = Number(process.env['FIELDS_STEPS'] ?? 60)
 function source(): string {
   let rows = ''
   for (let n = 1; n <= ROWS; n++) {
-    const tag = n % 6 === 0 ? '' : `  :${TAGS[n % 4]}:`
+    const tag = n % 6 === 0 ? '' : `  :${String(TAGS[n % 4])}:`
     // Rows 9 and 17 carry #sub and hold a stage, which #kind binds: once #sub extends #kind, the stage is its tag's, and it changes with #kind's block.
     const values = (n % 2 === 0 || n === 9 || n === 17 ? ':stage: one\n' : '') + (n % 3 === 0 ? ':owner: two\n' : '') + (n % 5 === 0 ? ':extra: three\n' : '')
     rows += `*** Row ${n}${tag}\n${drawer(id(n), values)}`

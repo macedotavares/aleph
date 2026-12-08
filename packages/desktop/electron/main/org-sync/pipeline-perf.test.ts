@@ -87,7 +87,7 @@ function taggedOrg(n: number): string {
   for (let i = 0; i < n; i++) {
     const r = i % 10
     const t = r < 4 ? 0 : r < 7 ? 1 : r < 9 ? 2 + (i % 18) : null
-    const value = t !== null && i % 3 === 0 ? `:${fieldsOf(t)[0]}: v${i % 7}\n` : ''
+    const value = t !== null && i % 3 === 0 ? `:${String(fieldsOf(t)[0])}: v${i % 7}\n` : ''
     out.push(`*** Block ${i}${t !== null ? `  :t${t}:` : ''}\n${drawer(uuid(i), value)}`)
   }
   out.push(`** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}`)
