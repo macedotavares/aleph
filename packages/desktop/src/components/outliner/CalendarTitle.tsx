@@ -53,7 +53,9 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
     const rect = e.currentTarget.getBoundingClientRect()
     setPickerAnchor((prev) => (prev ? null : rect))
   }, [])
-  const closePicker = useCallback(() => setPickerAnchor(null), [])
+  const closePicker = useCallback(() => {
+    setPickerAnchor(null)
+  }, [])
 
   // A year's, a month's or a day's title has the row's menu (Miguel's
   // answer of 2026-10-08: a day is a block), with what its row in the
@@ -61,7 +63,9 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
   // delete. The Calendar's own title is an anchor's and has none.
   const titleRef = useRef<HTMLDivElement>(null)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
-  const closeMenu = useCallback(() => setMenuPos(null), [])
+  const closeMenu = useCallback(() => {
+    setMenuPos(null)
+  }, [])
   const hasMenu = calendarDepth >= 1
   const handleTitleContextMenu = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -163,14 +167,20 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
             <Button
               className="calendar-nav-btn"
               disabled={inPast && pastPrev === undefined}
-              onClick={() => (inPast ? goToPastDay(pastPrev) : void navigateByOffset(-1))}
+              onClick={() => {
+                if (inPast) goToPastDay(pastPrev)
+                else void navigateByOffset(-1)
+              }}
             >
               Previous day
             </Button>
           )}
           <Button
             className="calendar-nav-btn calendar-nav-today"
-            onClick={() => (inPast ? goToPastDay(isoOf(new Date())) : void navigateToToday())}
+            onClick={() => {
+              if (inPast) goToPastDay(isoOf(new Date()))
+              else void navigateToToday()
+            }}
             disabled={isViewingToday || (inPast && !pastToday)}
           >
             Today
@@ -179,7 +189,10 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
             <Button
               className="calendar-nav-btn"
               disabled={inPast && pastNext === undefined}
-              onClick={() => (inPast ? goToPastDay(pastNext) : void navigateByOffset(1))}
+              onClick={() => {
+                if (inPast) goToPastDay(pastNext)
+                else void navigateByOffset(1)
+              }}
             >
               Next day
             </Button>

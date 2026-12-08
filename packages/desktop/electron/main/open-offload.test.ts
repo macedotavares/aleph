@@ -79,14 +79,14 @@ function hostHere(runs: Array<(job: WorkspaceJob, progress: (p: JobProgress) => 
             results.push(result)
             resolve(result)
           }
-          if (stopped) return settle({ ok: false, error: 'stopped' })
+          if (stopped) { settle({ ok: false, error: 'stopped' }); return }
           const planted = runs.shift()
           if (planted !== undefined) {
-            return settle(
+            settle(
               planted(job, p => {
                 onProgress?.(p)
               }),
-            )
+            ); return
           }
           try {
             if (job.kind === 'open') settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
@@ -142,7 +142,7 @@ function sessionOn(host: WorkspaceJobs, statuses: WorkspaceStatus[], rebuilt: bo
 }
 
 const ready = async (s: WorkspaceSession) => {
-  await vi.waitFor(() => expect(s.getStatus().status).toBe('ready'), { timeout: 5000 })
+  await vi.waitFor(() => { expect(s.getStatus().status).toBe('ready') }, { timeout: 5000 })
 }
 
 describe('the first open through the jobs process', () => {
@@ -238,7 +238,7 @@ describe('the first open through the jobs process', () => {
     const made = createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME)).block.id
     a.flush()
     const docFolder = new DocumentFolder(folder, 'probe')
-    await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+    await vi.waitFor(() => { expect(docFolder.latestBase()).not.toBeNull() }, { timeout: 10_000 })
     a.close()
     session = null
     // Computer C: its own app data, no index and no document. The job builds
@@ -333,7 +333,7 @@ describe('the first open through the jobs process', () => {
     await ready(a)
     a.flush()
     const docFolder = new DocumentFolder(folder, 'probe')
-    await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+    await vi.waitFor(() => { expect(docFolder.latestBase()).not.toBeNull() }, { timeout: 10_000 })
     a.close()
     session = null
     const sC = sessionOn(hostHere().host, [], [], join(root, 'app-c'))
@@ -370,7 +370,7 @@ describe('the first open through the jobs process', () => {
     await ready(a)
     a.flush()
     const docFolder = new DocumentFolder(folder, 'probe')
-    await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+    await vi.waitFor(() => { expect(docFolder.latestBase()).not.toBeNull() }, { timeout: 10_000 })
     a.close()
     session = null
     const cApp = join(root, 'app-c')
@@ -401,7 +401,7 @@ describe('the first open through the jobs process', () => {
     const s = sessionOn(host, statuses)
     session = s
     s.open(status())
-    await vi.waitFor(() => expect(s.getStatus().status).toBe('unreadable'), { timeout: 5000 })
+    await vi.waitFor(() => { expect(s.getStatus().status).toBe('unreadable') }, { timeout: 5000 })
     expect(readFileSync(join(folder, 'home.org'), 'utf8')).toBe(before)
     expect(statuses.map(x => x.status)).toEqual(['opening', 'unreadable'])
     expect(s.getStatus().failedIn).toBeUndefined()
@@ -444,7 +444,7 @@ describe('the first open through the jobs process', () => {
       createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME))
       a.flush()
       const docFolder = new DocumentFolder(folder, 'probe')
-      await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+      await vi.waitFor(() => { expect(docFolder.latestBase()).not.toBeNull() }, { timeout: 10_000 })
       // The base has not reached computer C: it seeds its own document.
       const documentDir = join(folder, '.aleph', 'document')
       renameSync(documentDir, join(root, 'held-base'))

@@ -178,7 +178,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     createTagFromQuery,
   })
 
-  const handleMouseDown = useLinkClickHoist(useCallback((id: string) => onHoist(id, []), [onHoist]))
+  const handleMouseDown = useLinkClickHoist(
+    useCallback(
+      (id: string) => {
+        onHoist(id, [])
+      },
+      [onHoist],
+    ),
+  )
   // Cmd+click on a web link in the title opens it in the browser, as it does
   // in a row (`useAutoLinkClick`).
   const handleAutoLinkClick = useAutoLinkClick()
@@ -335,7 +342,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             clipPlace={block?.clipPlace}
             clipDocument={block?.clipDocument}
             ancestorIds={ancestorIds}
-            onOpen={(hostId, path, label) => setClipPdf({ hostId, path, label })}
+            onOpen={(hostId, path, label) => {
+              setClipPdf({ hostId, path, label })
+            }}
           />
         )}
       </BlockTitleText>
@@ -346,7 +355,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           hostId={clipPdf.hostId}
           place={noterPage(block?.clipPlace) ?? undefined}
           passage={block?.content}
-          onClose={() => setClipPdf(null)}
+          onClose={() => {
+            setClipPdf(null)
+          }}
         />
       )}
       {hasMenu && !isCode && takesView && (
@@ -358,7 +369,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
       {otherNames.length > 0 && (
         // The node's other names (docs/plans/other-names.md); a click opens
         // the editor under the line.
-        <button type="button" ref={alsoRef} className="hoist-title-also" onClick={() => setNamesOpen(true)}>
+        <button
+          type="button"
+          ref={alsoRef}
+          className="hoist-title-also"
+          onClick={() => {
+            setNamesOpen(true)
+          }}
+        >
           <span className="hoist-title-also-word">Also</span>
           {otherNames.map((name, i) => (
             <Fragment key={name}>
@@ -372,7 +390,16 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           ))}
         </button>
       )}
-      {namesOpen && <OtherNamesEditor blockId={blockId} anchorEl={alsoRef.current} trigger={alsoRef.current} onClose={() => setNamesOpen(false)} />}
+      {namesOpen && (
+        <OtherNamesEditor
+          blockId={blockId}
+          anchorEl={alsoRef.current}
+          trigger={alsoRef.current}
+          onClose={() => {
+            setNamesOpen(false)
+          }}
+        />
+      )}
       {noteSlot.show && (
         <BlockNote
           blockId={blockId}
@@ -385,7 +412,9 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             block?.kind === 'search'
               ? undefined
               : isTagTitle || isTagBlock
-                ? () => ringRowBell(ref.current)
+                ? () => {
+                    ringRowBell(ref.current)
+                  }
                 : () => {
                     void addFirstChild()
                   }
@@ -409,7 +438,14 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
       {(tags.length > 0 || tagInputOpen) && (
         <div className="hoist-title-tags">
           {tags.map((tag) => (
-            <TagChip key={tag} tag={tag} onOpen={() => navigateToTag(tag)} onRemove={() => removeTag(tag)} />
+            <TagChip
+              key={tag}
+              tag={tag}
+              onOpen={() => {
+                navigateToTag(tag)
+              }}
+              onRemove={() => removeTag(tag)}
+            />
           ))}
           {tagInputOpen && (
             <BlockTagInput
@@ -441,8 +477,12 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           protectedBlock={false}
           // The page shows the title's list: "View…" sets how (V1).
           listView={takesView}
-          onKindChanged={() => bump()}
-          onAddTag={() => setTagInputOpen(true)}
+          onKindChanged={() => {
+            bump()
+          }}
+          onAddTag={() => {
+            setTagInputOpen(true)
+          }}
           onEditNote={openNote}
           hasNote={note !== ''}
           onAttachFile={decoration.editors && decoration.contentCell === null ? () => void attachFiles() : undefined}

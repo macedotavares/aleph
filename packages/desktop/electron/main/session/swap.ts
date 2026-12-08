@@ -97,12 +97,18 @@ export function installSwap(s: SessionOpen): void {
     void job.done.then((result) => {
       if (s.behind !== job) return
       s.behind = null
-      if (s.stopped || s.indexLoad === LOAD_STAMP) return removeIndex(s.dir, `${DB_FILENAME}.behind`)
+      if (s.stopped || s.indexLoad === LOAD_STAMP) {
+        removeIndex(s.dir, `${DB_FILENAME}.behind`)
+        return
+      }
       if (!result.ok) {
         console.error('[org] the rebuild behind the window failed; the index serves as it is, and the next open tries again:', result.error)
-        return removeIndex(s.dir, `${DB_FILENAME}.behind`)
+        removeIndex(s.dir, `${DB_FILENAME}.behind`)
+        return
       }
-      auditScope('rebuild-behind', () => swapBehind(files, started))
+      auditScope('rebuild-behind', () => {
+        swapBehind(files, started)
+      })
     })
   }
 
@@ -118,7 +124,8 @@ export function installSwap(s: SessionOpen): void {
     // It goes, and the next open rebuilds behind again.
     if (s.taking) {
       console.log('[org] the index built behind the window met a take landing; it goes, and the next open tries again')
-      return removeIndex(s.dir, name)
+      removeIndex(s.dir, name)
+      return
     }
     // A large write of your own in slices (EA15b part 3), changed files
     // being read in the jobs process (part 4) or a reload in turns (part
@@ -126,7 +133,10 @@ export function installSwap(s: SessionOpen): void {
     if (s.writing || s.reloading()) {
       s.swapTimer = setTimeout(() => {
         s.swapTimer = null
-        if (!s.stopped && s.db.open) auditScope('rebuild-behind', () => swapBehind(files, started))
+        if (!s.stopped && s.db.open)
+          auditScope('rebuild-behind', () => {
+            swapBehind(files, started)
+          })
       }, SWAP_RETRY_MS)
       return
     }
@@ -139,14 +149,18 @@ export function installSwap(s: SessionOpen): void {
     } else if (s.dirty) {
       s.saveOrMerge()
     }
-    if (s.stopped) return removeIndex(s.dir, name)
+    if (s.stopped) {
+      removeIndex(s.dir, name)
+      return
+    }
     const swapStart = performance.now()
     let fresh: Database
     try {
       fresh = openDatabase(s.dir, name)
     } catch (err) {
       console.error('[org] the index built behind the window would not open; the index serves as it is:', err)
-      return removeIndex(s.dir, name)
+      removeIndex(s.dir, name)
+      return
     }
     try {
       const liveId = s.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
@@ -169,7 +183,8 @@ export function installSwap(s: SessionOpen): void {
         // why: the index built behind the window is closed only to be removed below; the failure that led here is logged next, and the live index serves as it is.
       }
       console.error('[org] the index built behind the window could not catch up; the index serves as it is:', err)
-      return removeIndex(s.dir, name)
+      removeIndex(s.dir, name)
+      return
     }
     // Built from what the folder's files hold: without the role, or with
     // files held back, they lack edits the document holds (EA13b).

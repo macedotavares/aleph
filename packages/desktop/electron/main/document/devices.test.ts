@@ -1020,7 +1020,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       expect(text).not.toContain('A row the saved files leave out')
       const trash = renderTrash(a.ctx.db, saved.written).text
       const recordFiles = (db: Ctx['db'], content: string) =>
-        recordOrgFiles(db, new Map([['home.org', { blob: blobId(content), size: content.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
+        { recordOrgFiles(db, new Map([['home.org', { blob: blobId(content), size: content.length, mtimeMs: 0 }]]), [], { all: [] }, 'test') }
       recordFiles(a.ctx.db, text)
       a.doc.rendered()
       const held = a.doc.held()

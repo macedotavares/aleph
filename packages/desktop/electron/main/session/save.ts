@@ -310,7 +310,8 @@ export function installSave(s: SessionOpen): void {
         if (saved === undefined || saved.files === null || saved.trash === null || saved.unwritten === null) {
           if (!result.ok) console.error('[org] a large save failed in the jobs process; it renders here:', result.error)
           else if (saved !== undefined) from.reset("a file a render alone can't scope")
-          return here()
+          here()
+          return
         }
         const { files, trash, unwritten } = saved
         // A file the landing would write, changed outside Aleph while the
@@ -355,7 +356,8 @@ export function installSave(s: SessionOpen): void {
             // Written down, and the folder rendered whole here (`divergence` resets the writer).
             for (const path of apart) s.divergence(path, savedText(path), full.files.get(path) ?? '')
             unstage(staged)
-            return here()
+            here()
+            return
           }
         }
         const changes = new Map<string, EncodedText | null>()
@@ -620,7 +622,10 @@ export function installSave(s: SessionOpen): void {
     if (s.stopped) return
     // A large write that waited for the landing starts; the save owed follows its end.
     s.line.resume()
-    if (!s.saveOwed) return s.armCatchUp()
+    if (!s.saveOwed) {
+      s.armCatchUp()
+      return
+    }
     s.saveOwed = false
     if (s.timer === null) s.armSave(0)
   }
@@ -670,7 +675,10 @@ export function installSave(s: SessionOpen): void {
           // left in its caller's task.
           const log = (): void => {
             if (s.stopped || s.taking || s.writing || s.document === null) return
-            if (s.document.backlog() > DOCUMENT_BACKLOG) return s.document.whenCaughtUp(log)
+            if (s.document.backlog() > DOCUMENT_BACKLOG) {
+              s.document.whenCaughtUp(log)
+              return
+            }
             s.document.saved()
           }
           log()
@@ -701,39 +709,40 @@ export function installSave(s: SessionOpen): void {
    */
   s.armSave = function armSave(ms: number): void {
     if (s.timer !== null) clearTimeout(s.timer)
-    s.timer = setTimeout(
-      () =>
-        auditScope('org-save', () => {
-          s.timer = null
-          if (s.stopped) return
-          // Changed files being read in the jobs process (EA15b part 4), or a reload in turns (part 4b): the save follows their landing.
-          if (s.flight !== null || s.taking || s.writing || s.reloading()) {
-            s.saveOwed = true
-            return
-          }
-          // The document's records first, read by its ticks: the tick that
-          // empties its queue calls the save back, with no timer (E25).
-          if (s.document !== null && s.document.backlog() > DOCUMENT_BACKLOG) {
-            s.saveOwed = true
-            s.document.whenCaughtUp(s.afterTaking)
-            return
-          }
-          try {
-            // Large files changed outside Aleph are read in the jobs process,
-            // as the watch reads them (EA15b part 4b, E59): the reload that
-            // lands them takes the edit this save was for.
-            const listing = s.listFolder()
-            if (s.jobs !== undefined && s.role.writing && !s.readHere) {
-              const moved = s.movedIn(listing)
-              if (moved.paths.length > 0 && moved.bytes >= s.foundJobBytes) return s.readAway(listing, moved.paths, 0)
+    s.timer = setTimeout(() => {
+      auditScope('org-save', () => {
+        s.timer = null
+        if (s.stopped) return
+        // Changed files being read in the jobs process (EA15b part 4), or a reload in turns (part 4b): the save follows their landing.
+        if (s.flight !== null || s.taking || s.writing || s.reloading()) {
+          s.saveOwed = true
+          return
+        }
+        // The document's records first, read by its ticks: the tick that
+        // empties its queue calls the save back, with no timer (E25).
+        if (s.document !== null && s.document.backlog() > DOCUMENT_BACKLOG) {
+          s.saveOwed = true
+          s.document.whenCaughtUp(s.afterTaking)
+          return
+        }
+        try {
+          // Large files changed outside Aleph are read in the jobs process,
+          // as the watch reads them (EA15b part 4b, E59): the reload that
+          // lands them takes the edit this save was for.
+          const listing = s.listFolder()
+          if (s.jobs !== undefined && s.role.writing && !s.readHere) {
+            const moved = s.movedIn(listing)
+            if (moved.paths.length > 0 && moved.bytes >= s.foundJobBytes) {
+              s.readAway(listing, moved.paths, 0)
+              return
             }
-            s.saveOrMerge(false, listing)
-          } catch (err) {
-            console.error('[org] background sync failed:', err)
           }
-        }),
-      ms,
-    )
+          s.saveOrMerge(false, listing)
+        } catch (err) {
+          console.error('[org] background sync failed:', err)
+        }
+      })
+    }, ms)
   }
 
   /**

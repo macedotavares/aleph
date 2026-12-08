@@ -74,15 +74,24 @@ export function installDevices(s: SessionOpen): void {
     if (s.taking || s.writing || s.reloading()) return
     // A take the jobs process imported that nobody applied (a crash, a
     // quit mid-landing): applied now, in ticks.
-    if (s.document.pendingTake()) return applyTake()
+    if (s.document.pendingTake()) {
+      applyTake()
+      return
+    }
     // A writer handing the role over takes no other device's log meanwhile: its last writes land, then the role passes (E103).
     if (s.role.handingOver) return
     if (rejoinOrHold(s.document)) return
-    if (s.jobs !== undefined && s.document.takeBytesWaiting() >= s.takeJobBytes) return startTakeJob()
+    if (s.jobs !== undefined && s.document.takeBytesWaiting() >= s.takeJobBytes) {
+      startTakeJob()
+      return
+    }
     // A one-pass take first reads into the document everything this device
     // wrote and the translator has yet to read, in its own task: behind
     // many records it follows the translator's ticks, as a save does (part 7).
-    if (s.document.backlog() > DOCUMENT_BACKLOG) return s.document.whenCaughtUp(s.takeFromDevices)
+    if (s.document.backlog() > DOCUMENT_BACKLOG) {
+      s.document.whenCaughtUp(s.takeFromDevices)
+      return
+    }
     const start = performance.now()
     let applied: ReturnType<WorkspaceDocument['take']>
     try {
@@ -268,15 +277,13 @@ export function installDevices(s: SessionOpen): void {
   }
   s.devicesSoon = () => {
     if (s.devicesTimer !== null) clearTimeout(s.devicesTimer)
-    s.devicesTimer = setTimeout(
-      () =>
-        auditScope('devices', () => {
-          s.devicesTimer = null
-          if (s.stopped || s.current?.ctx.db !== s.db) return
-          s.takeFromDevices()
-          if (s.flight === null && !s.taking && !s.writing && s.slicing === null) s.role.tick()
-        }),
-      DEVICES_SETTLE_MS,
-    )
+    s.devicesTimer = setTimeout(() => {
+      auditScope('devices', () => {
+        s.devicesTimer = null
+        if (s.stopped || s.current?.ctx.db !== s.db) return
+        s.takeFromDevices()
+        if (s.flight === null && !s.taking && !s.writing && s.slicing === null) s.role.tick()
+      })
+    }, DEVICES_SETTLE_MS)
   }
 }

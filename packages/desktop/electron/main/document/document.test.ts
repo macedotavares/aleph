@@ -493,7 +493,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
     // The session's `later`, a tick at a time; and a clock that moves 10 ms a read.
     const ticks: Array<() => void> = []
     const clock = { ms: 0 }
-    const tick = () => present(ticks.shift())()
+    const tick = () => { present(ticks.shift())() }
     let doc: WorkspaceDocument | null = null
     try {
       loadWorkspace(db, phaseSource(99, () => ''), { zone })
