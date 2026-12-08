@@ -177,3 +177,10 @@ Each commit adds its line here.
   the pill's list takes the first; both as before.
 - **L** (2026-12-08): the clause operators' lists built from their shared
   parts in `components/SearchClauseRow.tsx`, in the same order.
+- **Where it stands** (2026-12-08, end of the cloud's pass): every group
+  under Merge is one helper, A to L, and each clone under Look again has its
+  answer above. jscpd finds 12 clones, 103 lines, 0.06% (36, 407 lines and
+  0.22% at the start). Left: group M, the request threads' one supervisor;
+  the lanes' clones (OutlineItem 15 and 18, session 14, document 34,
+  outline-edits 29 and 31 to 33), handed over on the board; and the gates
+  session's `jscpd --update-baseline` and lower threshold.
