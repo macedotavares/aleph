@@ -322,7 +322,7 @@ describe('the kept counts', () => {
       // Settled every few steps, as a change set settles a call's writes.
       if (at.n % 3 === 2) {
         const diff = differences(`step ${at.n}`)
-        if (diff !== '') expect(diff).toBe('')
+        expect(diff).toBe('')
       }
     }
     expect(differences('at the end')).toBe('')

@@ -203,7 +203,7 @@ describe("a row's facts are the reads they replace", () => {
       const ctx = ctxOf()
       const check: Check = (label) => {
         const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
-        if (wrong.length > 0) expect.fail(`${label}:\n  ${wrong.join('\n  ')}`)
+        expect(wrong, label).toEqual([])
       }
       run(ctx, check)
     })
@@ -223,7 +223,7 @@ describe("a row's facts are the reads they replace", () => {
         // A refused operation changes nothing, or rolls back what it began.
       }
       const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
-      if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+      expect(wrong, `step ${at.n}`).toEqual([])
     }
     expect([...seen].sort()).toEqual(['held', 'none', 'shown'])
   }, 300_000)
@@ -236,7 +236,7 @@ describe("a row's facts are the reads they replace", () => {
     const fills = () => present(getChildrenOf(ctx, [HOME])[0]).find(r => r.block.id === WRITE)?.facts?.fills
     const check = (label: string) => {
       const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
-      if (wrong.length > 0) expect.fail(`${label}:\n  ${wrong.join('\n  ')}`)
+      expect(wrong, label).toEqual([])
     }
     // #task binds status, which the row holds, and director, empty.
     addTagProperty(ctx, 'task', DIRECTOR)
@@ -264,7 +264,7 @@ describe("a row's facts are the reads they replace", () => {
     stampMadeAt(ctx, [STEP], place)
     expect(present(getChildrenOf(ctx, [PROJECT])[0]).find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
     const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
-    if (wrong.length > 0) expect.fail(wrong.join('\n  '))
+    expect(wrong).toEqual([])
   })
 })
 

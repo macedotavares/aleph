@@ -310,7 +310,7 @@ describe('a list read by window', () => {
       // Every list of entries of a few nodes, and the Trash.
       for (const id of [PERSON, TODO, DONE, city, pick(live())]) wrong.push(...wrongEntryWindows(ctx, id, random))
       wrong.push(...wrongTrashWindows(ctx, random))
-      if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+      expect(wrong, `step ${at.n}`).toEqual([])
     }
     expect([...seen].sort()).toEqual(['done hidden', 'field', 'fields shown', 'grouped', 'mentions', 'named', 'orphans', 'sorted', 'trash', 'unlinked'])
   }, 180_000)
@@ -342,7 +342,7 @@ describe('a list read by window', () => {
       await filters.ready(ctx, LIBRARY_BLOCK_ID)
       expect(filters.library.get(), `step ${at.n}`).not.toBeNull()
       const wrong = [...wrongWindows(ctx, LIBRARY_BLOCK_ID, false, random, true), ...wrongWindows(ctx, LIBRARY_BLOCK_ID, true, random, true)]
-      if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+      expect(wrong, `step ${at.n}`).toEqual([])
       const shown = present(filters.library.get()).matched.size
       if (shown > 0 && shown < getChildren(ctx, LIBRARY_BLOCK_ID).length) cut++
     }
@@ -363,7 +363,7 @@ describe('a list read by window', () => {
     for (const view of VIEWS) {
       if (view !== null) setBlockView(ctx, list, view)
       const wrong = Array.from({ length: 5 }, () => wrongWindows(ctx, list, false, random)).flat()
-      if (wrong.length > 0) expect.fail(`${JSON.stringify(view)}:\n  ${wrong.join('\n  ')}`)
+      expect(wrong, JSON.stringify(view)).toEqual([])
     }
   }, 60_000)
 

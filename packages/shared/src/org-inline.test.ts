@@ -169,9 +169,8 @@ describe('writing emphasis', () => {
       ))
       const got = styledChars(again)
       expect(got.map(c => c.ch).join(''), JSON.stringify(pieces)).toBe(want.map(c => c.ch).join(''))
-      want.forEach((c, i) => {
-        if (c.ch.trim() !== '') expect(present(got[i]).em, `${JSON.stringify(pieces)} at ${i}`).toBe(c.em)
-      })
+      const slips = want.flatMap((c, i) => (c.ch.trim() !== '' && !Object.is(present(got[i]).em, c.em) ? [i] : []))
+      expect(slips, `${JSON.stringify(pieces)}: the characters whose emphasis moved`).toEqual([])
     }
   })
 })

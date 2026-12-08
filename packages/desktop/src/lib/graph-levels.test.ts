@@ -51,14 +51,13 @@ describe('layoutLevels', () => {
       const total = shown.reduce((a, b) => a + b, 0)
       expect(levels.order.length).toBe(total)
       expect(new Set(levels.order).size).toBe(total)
+      const slips: string[] = []
       for (let i = 0; i < n; i++) {
         if (shown[i] === 0) {
-          expect(levels.rank[i]).toBe(-1)
-          expect(levels.parent[i]).toBe(-1)
-        } else {
-          expect(levels.order[present(levels.rank[i])]).toBe(i)
-        }
+          if (levels.rank[i] !== -1 || levels.parent[i] !== -1) slips.push(`hidden node ${i} was ranked or given a parent`)
+        } else if (levels.order[present(levels.rank[i])] !== i) slips.push(`node ${i} is not at its rank`)
       }
+      expect(slips).toEqual([])
       // A node's parent is a shown neighbour taken before it.
       const degree = (i: number) => {
         let d = 0
@@ -79,20 +78,24 @@ describe('layoutLevels', () => {
       expect(degree(present(levels.order[0]))).toBe(most)
       // Joined as the graph is: every node of a level but its components'
       // first has its parent in that level.
+      slips.length = 0
       for (const end of levels.ends) {
         for (let k = 0; k < end; k++) {
           const p = present(levels.parent[present(levels.order[k])])
-          if (p !== -1) expect(present(levels.rank[p])).toBeLessThan(end)
+          if (p !== -1 && !(present(levels.rank[p]) < end)) slips.push(`parent ${p} of the node at ${k} is past its level's end ${end}`)
         }
       }
+      expect(slips).toEqual([])
       // A component's first node: no neighbour of it was taken before it.
+      slips.length = 0
       for (const i of levels.order) {
         if (levels.parent[i] !== -1) continue
         for (let k = present(first[i]); k < present(first[i + 1]); k++) {
           const j = present(nb[k])
-          if (shown[j] !== 0) expect(present(levels.rank[j])).toBeGreaterThan(present(levels.rank[i]))
+          if (shown[j] !== 0 && !(present(levels.rank[j]) > present(levels.rank[i]))) slips.push(`neighbour ${j} of the component's first ${i} came before it`)
         }
       }
+      expect(slips).toEqual([])
       expect(levels.ends[levels.ends.length - 1]).toBe(total)
     })
   }
@@ -140,6 +143,7 @@ describe('placeLevel', () => {
     const spread = 35
     const hash = (i: number) => Math.imul(i + 1, 0x9e3779b1) >>> 0
     let from = 0
+    const slips: string[] = []
     for (const to of levels.ends) {
       // The placed reach before the level.
       let cx = 0, cy = 0, reach = 0
@@ -156,15 +160,16 @@ describe('placeLevel', () => {
           if (present(levels.rank[j]) < k) { sx += present(x[j]); sy += present(y[j]); c++ }
         }
         if (c > 0) {
-          expect(Math.hypot(present(x[i]) - sx / c, present(y[i]) - sy / c)).toBeLessThanOrEqual(spread + 1e-9)
+          if (!(Math.hypot(present(x[i]) - sx / c, present(y[i]) - sy / c) <= spread + 1e-9)) slips.push(`node ${i} is past the spread from its placed neighbours`)
         } else if (k === 0) {
-          expect([x[i], y[i]]).toEqual([0, 0])
-        } else if (from > 0) {
+          if (!Object.is(x[i], 0) || !Object.is(y[i], 0)) slips.push(`the first node ${i} is not at the origin`)
+        } else if (from > 0 && !(Math.hypot(present(x[i]) - cx, present(y[i]) - cy) >= reach - 1e-9)) {
           // Outside what the levels before placed.
-          expect(Math.hypot(present(x[i]) - cx, present(y[i]) - cy)).toBeGreaterThanOrEqual(reach - 1e-9)
+          slips.push(`node ${i} is inside what the levels before placed`)
         }
       }
       from = to
     }
+    expect(slips).toEqual([])
   })
 })

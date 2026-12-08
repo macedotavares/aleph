@@ -173,8 +173,9 @@ describe('a group’s file taken', () => {
         .raw()
         .get(i) as [number | null, number | null]
     expect(place(id(1))).toEqual([100, 200])
-    if (g2 !== g1) expect(place(id(2))).toEqual([null, null])
-    for (const i of groupIds(g1)) if (i !== id(1)) expect(place(i)).toEqual([9, 9])
+    expect(g2 !== g1 ? place(id(2)) : [null, null]).toEqual([null, null])
+    const others = groupIds(g1).filter(i => i !== id(1))
+    expect(others.map(place)).toEqual(others.map(() => [9, 9]))
     // Each recorded: taken again, nothing changes.
     expect(readRecords(db).get(placesFile(g1))?.sha256).toBe(hashText(readFileSync(fileOf(g1), 'utf8')))
     expect(takePlaces(db, readPlaceFiles(root), undefined, readRecords(db), 11)).toEqual([])

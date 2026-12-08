@@ -588,7 +588,7 @@ describe('the snapshot’s cadence', () => {
       edit(`Step, edit ${k}`)
       s.saved()
       await after(5_000)
-      if (k < 11) expect(written()).toBeNull()
+      expect(k < 11 ? written() : null).toBeNull()
     }
     // The twelfth save was at 55 s: the snapshot came at 60 s, with it.
     const snapshot = present(written())

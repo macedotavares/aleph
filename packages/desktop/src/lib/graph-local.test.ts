@@ -113,7 +113,7 @@ describe('localShape', () => {
             expect(local.hop[k]).toBe(plain.hop.get(i))
             expect(local.degree[k]).toBe(shape.degree[i])
             expect(local.more[k]).toBe(plain.more.get(i) ?? 0)
-            if (k > 0) expect(wholeOf(k)).toBeGreaterThan(wholeOf(k - 1))
+            expect(k === 0 || wholeOf(k) > wholeOf(k - 1), `node ${k} follows the one before it`).toBe(true)
           }
           const named = (a: number, b: number, kind: number) => `${a}-${b}-${kind}`
           const got = Array.from(local.source, (a, e) => named(wholeOf(a), wholeOf(present(local.target[e])), present(local.edgeKind[e])))
@@ -123,13 +123,11 @@ describe('localShape', () => {
           expect(local.order[0]).toBe(local.focus)
           const before = new Set<number>()
           for (const k of local.order) {
-            if (k !== local.focus) {
-              let joined = false
-              for (let q = present(local.firstNeighbour[k]); q < present(local.firstNeighbour[k + 1]); q++) {
-                if (before.has(present(local.neighbours[q]))) joined = true
-              }
-              expect(joined).toBe(true)
+            let joined = k === local.focus
+            for (let q = present(local.firstNeighbour[k]); q < present(local.firstNeighbour[k + 1]); q++) {
+              if (before.has(present(local.neighbours[q]))) joined = true
             }
+            expect(joined).toBe(true)
             before.add(k)
           }
         }

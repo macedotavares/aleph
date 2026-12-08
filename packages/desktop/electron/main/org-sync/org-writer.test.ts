@@ -1304,13 +1304,13 @@ describe('a random walk over the same operations', () => {
       expect(clipboardSteps()).toBeGreaterThan(100)
       // Some checks left a catch-up's steps rendered and not written, for
       // the walk's next write and its save to meet (EA15b part 2e).
-      if (seed === 0) expect(left.checks).toBeGreaterThan(0)
+      expect(seed !== 0 || left.checks > 0, 'some checks left a catch-up rendered').toBe(true)
       // And some of them rendered a Library month by its pages (E107).
-      if (seed === 0) expect(left.pages).toBeGreaterThan(0)
+      expect(seed !== 0 || left.pages > 0, 'some checks rendered a month by its pages').toBe(true)
       // The idle check rendered the files alone nearly always: on this seed's
       // walk; another may keep a shape no file alone holds (two years under
       // one heading) for hundreds of steps.
-      if (seed === 0) expect(unscoped.whole).toBeLessThan(unscoped.checks / 20)
+      expect(seed !== 0 || unscoped.whole < unscoped.checks / 20, 'the idle check rendered the files alone nearly always').toBe(true)
       // And the links table kept through all of it, as a parse of every text reads them (EA5).
       const links = linkRows(ctx.db)
       expect(links.table).toEqual(links.texts)

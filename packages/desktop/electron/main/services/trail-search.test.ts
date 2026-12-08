@@ -477,9 +477,8 @@ describe("Connect…'s picker: what a question reaches", () => {
       const all = ctx.db.prepare('SELECT id FROM blocks').pluck().all() as string[]
       for (const from of [CAROL, X, P, LONE, DAY_ROW_1, FAN_FROM, NEAR_FROM, present(CHAIN[0]), ACME]) {
         const reach = reachable(graph, from)
-        for (const to of all) {
-          if (to !== from) expect([from, to, reach.has(to)]).toEqual([from, to, cheapestPath(graph, from, to) !== null])
-        }
+        const others = all.filter((to) => to !== from)
+        expect(others.map((to) => [from, to, reach.has(to)])).toEqual(others.map((to) => [from, to, cheapestPath(graph, from, to) !== null]))
       }
     }))
 

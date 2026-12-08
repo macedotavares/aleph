@@ -82,15 +82,13 @@ describe('the pins grouped by zoom', () => {
         expect(touching).toEqual([])
         // Each finer level's group sits inside one group of this level: zooming out only joins.
         const owner = new Map(groups.flatMap((g) => g.members.map((m) => [m.id, present(g.members[0]).id] as const)))
-        if (finer !== null) {
-          const byFiner = new Map<string, Set<string>>()
-          for (const [id, lead] of finer) {
-            const set = byFiner.get(lead) ?? new Set<string>()
-            set.add(present(owner.get(id)))
-            byFiner.set(lead, set)
-          }
-          for (const set of byFiner.values()) expect(set.size).toBe(1)
+        const byFiner = new Map<string, Set<string>>()
+        for (const [id, lead] of finer ?? []) {
+          const set = byFiner.get(lead) ?? new Set<string>()
+          set.add(present(owner.get(id)))
+          byFiner.set(lead, set)
         }
+        expect(Array.from(byFiner.values(), (set) => set.size).filter((n) => n !== 1)).toEqual([])
         finer = owner
       }
     })

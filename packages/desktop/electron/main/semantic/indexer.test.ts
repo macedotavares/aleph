@@ -485,7 +485,7 @@ describe('a pass by change', () => {
         if (random() < 0.4) {
           await s.pass()
           const diff = s.differences(`step ${at.n}`)
-          if (diff !== '') expect(diff).toBe('')
+          expect(diff).toBe('')
         }
       }
       await s.pass()

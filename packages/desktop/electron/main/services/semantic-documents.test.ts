@@ -257,7 +257,7 @@ describe('semantic documents by id', () => {
           // A refused operation changes nothing, or rolls back what it began.
         }
         const diff = differences(ctx, `step ${at.n}`, random)
-        if (diff !== '') expect(diff).toBe('')
+        expect(diff).toBe('')
       }
     } finally {
       db.close()

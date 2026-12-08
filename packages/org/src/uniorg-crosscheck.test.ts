@@ -191,10 +191,8 @@ describe('uniorg cross-check on the committed corpus', () => {
         const uniUser = fromUni.map(([k, v]) => [k.replace(/\+$/u, ''), v] as [string, string]).filter(([k]) => !RESERVED_KEYS.includes(k))
         expect(mineUser, `${name} block ${i} user properties`).toEqual(uniUser)
 
-        if (m.id !== null) {
-          const uniId = u.props.find(([k]) => k === 'ID')
-          expect(uniId?.[1], `${name} block ${i} :ID:`).toBe(m.id)
-        }
+        const uniId = u.props.find(([k]) => k === 'ID')?.[1]
+        expect(m.id === null ? null : uniId, `${name} block ${i} :ID:`).toBe(m.id)
         expect(reconstructed.length).toBeLessThanOrEqual(u.props.length + 1)
       }
     })

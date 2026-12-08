@@ -221,7 +221,7 @@ describe('the document (EA13a)', () => {
         const state = documentState(doc.store)
         expect(differences(state, indexState(ctx.db)), label).toEqual([])
         if (label === loadsOtherwise) seeding = false
-        if (seeding) expect(differences(seedOfSaved(ctx.db), state), `seed after ${label}`).toEqual([])
+        expect(seeding ? differences(seedOfSaved(ctx.db), state) : [], `seed after ${label}`).toEqual([])
       })
     })
     // A seed of the saved files at each step.

@@ -272,7 +272,7 @@ describe.each([
     for (const parent of new Set([...before.keys(), ...kept.shownIn.keys()])) {
       const was = [...(before.get(parent) ?? [])].sort().join()
       const now = [...(kept.shownIn.get(parent) ?? [])].sort().join()
-      if (was !== now) expect(named.has(parent), `${parent} not named`).toBe(true)
+      expect(was === now || named.has(parent), `${parent} not named`).toBe(true)
     }
   }, 60_000)
 })
@@ -346,7 +346,7 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
       for (const parent of new Set([...before.keys(), ...kept.shownIn.keys()])) {
         const was = [...(before.get(parent) ?? [])].sort().join()
         const now = [...(kept.shownIn.get(parent) ?? [])].sort().join()
-        if (was !== now) expect(named.has(parent), `step ${at.n}: ${parent} not named`).toBe(true)
+        expect(was === now || named.has(parent), `step ${at.n}: ${parent} not named`).toBe(true)
       }
     }
   }, 300_000)
@@ -458,7 +458,7 @@ describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => 
       // The Library was named whenever the nodes it shows changed, for a window to read it again.
       if (bodies.length === 0 || letGone) continue
       const same = before.size === present(kept).matched.size && [...before].every((id) => present(kept).matched.has(id))
-      if (!same) expect(new Set(bodies.flatMap((b) => b.lists)).has(LIBRARY), `step ${at.n}: the Library not named`).toBe(true)
+      expect(same || new Set(bodies.flatMap((b) => b.lists)).has(LIBRARY), `step ${at.n}: the Library not named`).toBe(true)
     }
   }, 300_000)
 })

@@ -248,7 +248,7 @@ describe('a change of many headings made outside Aleph', () => {
     // Nothing reaches the files while the slices run, past the save's own second of quiet.
     for (let ms = 0; ms < 400; ms += 100) {
       await vi.advanceTimersByTimeAsync(100)
-      if (ctx(s).db.inTransaction) expect(home()).toBe(found)
+      expect(ctx(s).db.inTransaction ? home() : found).toBe(found)
     }
     await untilLanded(s)
     await typed

@@ -486,8 +486,8 @@ describe('a Template row deleted for good', () => {
       // The untouched copy is a Trash entry of its own: Empty takes it, and
       // a Delete for good of the row alone leaves it there, untied.
       for (const copy of [websiteCopy, shopInner]) {
-        if (how === 'Empty Trash') expect(held(s, copy)).toBe(false)
-        else expect(marks(s, copy)).toEqual({ tag: null, source: null })
+        const emptied = how === 'Empty Trash'
+        expect(emptied ? held(s, copy) : marks(s, copy)).toEqual(emptied ? false : { tag: null, source: null })
       }
       // The copy and its rows stand, untied.
       expect(marks(s, shopCopy)).toEqual({ tag: null, source: null })

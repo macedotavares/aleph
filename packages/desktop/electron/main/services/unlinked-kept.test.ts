@@ -175,7 +175,7 @@ describe("a page's kept Unlinked mentions", () => {
             if (unlinked.keptOf(page) !== null) kept++
             wrong.push(...wrongFor(ctx, whole, unlinked, page, random))
           }
-          if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+          expect(wrong, `step ${at.n}`).toEqual([])
           // Every tenth step, every page asked for again.
           if (at.n % 10 === 9) for (const page of pages) await unlinked.ready(ctx, page)
         }

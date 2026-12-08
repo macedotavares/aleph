@@ -113,12 +113,10 @@ describe('the oracle', () => {
       const result = evaluateText(aleph(entry.formula), world(), DOT)
       expect(result).not.toBeNull()
       const v = present(result).value
-      if (entry.aleph !== undefined) {
-        expect(show(v), entry.why).toBe(entry.aleph)
-        expect(matches(v, answer), `LibreOffice agrees, so ${entry.formula} needs no answer of its own`).toBe(false)
-        return
-      }
-      expect(matches(v, answer), `Aleph ${show(v)}, LibreOffice ${JSON.stringify(answer)}`).toBe(true)
+      // An entry with an answer of its own says what Aleph shows, and LibreOffice must differ.
+      expect(show(v), entry.why).toBe(entry.aleph ?? show(v))
+      const why = entry.aleph === undefined ? `Aleph ${show(v)}, LibreOffice ${JSON.stringify(answer)}` : `LibreOffice agrees, so ${entry.formula} needs no answer of its own`
+      expect(matches(v, answer), why).toBe(entry.aleph === undefined)
     },
   )
 })

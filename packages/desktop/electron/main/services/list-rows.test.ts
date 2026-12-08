@@ -202,7 +202,7 @@ describe('the kept list counts', () => {
       else write()
       expect(slices.filter((x) => x !== '')).toEqual([])
       const diff = apart(ctx, `step ${at.n}`)
-      if (diff !== '') expect(diff).toBe('')
+      expect(diff).toBe('')
     }
     expect(apart(ctx, 'at the end')).toBe('')
 

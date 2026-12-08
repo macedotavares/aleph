@@ -537,7 +537,7 @@ describe("a long list's kept order", () => {
         const orphans = [...lists.orphans(ctx)].sort()
         const fresh = [...libraryOrphans(db)].sort()
         if (JSON.stringify(orphans) !== JSON.stringify(fresh)) wrong.push(`orphans: kept ${orphans.join(' ')}, now ${fresh.join(' ')}`)
-        if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+        expect(wrong, `step ${at.n}`).toEqual([])
         before = keptNow(ctx, lists)
       }
       // The walk moved rows in kept orders, and let some go.

@@ -333,10 +333,9 @@ describe('labelZooms', () => {
           const placed = labelZooms(after, floor)
           sites.forEach((_, i) => {
             expect(placed[i]).toBeGreaterThanOrEqual(present(whole[i]))
-            if (Math.max(present(whole[i]), floor) <= zoom) {
-              expect(known[i], `site ${i} can show by ${zoom}`).toBe(1)
-              expect(placed[i]).toBe(whole[i])
-            }
+            const canShow = Math.max(present(whole[i]), floor) <= zoom
+            expect(canShow ? known[i] : 1, `site ${i} can show by ${zoom}`).toBe(1)
+            expect(canShow ? placed[i] : whole[i]).toBe(whole[i])
           })
         }
       }

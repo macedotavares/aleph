@@ -187,7 +187,7 @@ function catchUp(run: Run, between: (n: number) => void = () => {}): { rendered:
   let rendered = 0
   const holders: number[] = []
   for (let n = 0; ; n++) {
-    if (n > 200) expect.fail("the catch-up doesn't end")
+    expect(n, "the catch-up doesn't end").toBeLessThanOrEqual(200)
     between(n)
     const kind = writer.stepLabels()
     if (kind === null) break
@@ -234,7 +234,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
       let done = 0
       let rendered = 0
       for (let n = 0; ; n++) {
-        if (n > 200) expect.fail("the catch-up doesn't end")
+        expect(n, "the catch-up doesn't end").toBeLessThanOrEqual(200)
         const kind = writer.stepLabels()
         if (kind === null) break
         if (kind === 'landing') land(writer.render())
@@ -344,7 +344,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
           byPages += present(step).byPages
           expect(renderHeld([wholeFile]), `seed ${seed}, batch ${batch}`).not.toBeNull()
           expect(pagesFile.length, `seed ${seed}, batch ${batch}: the length`).toBe(present(wholeFile.text).length)
-          if (batch % 3 === 0) expect(pagesFile.text === wholeFile.text, `seed ${seed}, batch ${batch}: the text`).toBe(true)
+          expect(batch % 3 !== 0 || pagesFile.text === wholeFile.text, `seed ${seed}, batch ${batch}: the text`).toBe(true)
         }
         expect(byPages, `seed ${seed}: the batches rendered by pages`).toBeGreaterThan(20)
       })
@@ -380,12 +380,13 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
       expect(wholeFile.text === want, 'the whole render').toBe(true)
       expect(pagesFile.length).toBe(want.length)
       const got = present(pagesFile.text)
-      if (got !== want) {
+      const differs = (): string => {
         const a = got.split('\n')
         const b = want.split('\n')
         const i = a.findIndex((line, k) => line !== b[k])
-        expect.fail(`the pages' text differs from the whole render at line ${i + 1}\n  pages: ${a.slice(i - 2, i + 3).join(' / ')}\n  whole: ${b.slice(i - 2, i + 3).join(' / ')}`)
+        return `the pages' text differs from the whole render at line ${i + 1}\n  pages: ${a.slice(i - 2, i + 3).join(' / ')}\n  whole: ${b.slice(i - 2, i + 3).join(' / ')}`
       }
+      expect(got === want ? '' : differs()).toBe('')
     })
   }, 60_000)
 
@@ -423,7 +424,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         rename(run)
         const kinds: Array<{ kind: string; path: string | null; holding: string[]; ahead: number }> = []
         for (let n = 0; ; n++) {
-          if (n > 200) expect.fail("the catch-up doesn't end")
+          expect(n, "the catch-up doesn't end").toBeLessThanOrEqual(200)
           const kind = writer.stepLabels()
           if (kind === null) break
           if (kind === 'landing') {
@@ -468,7 +469,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         expect(big).toBeGreaterThan(bound)
         const drawn: number[] = []
         for (let n = 0; ; n++) {
-          if (n > 400) expect.fail("the catch-up doesn't end")
+          expect(n, "the catch-up doesn't end").toBeLessThanOrEqual(400)
           const kind = writer.stepLabels()
           if (kind === null) break
           if (kind === 'rendered') drawn.push(writer.stepRead.chars)
@@ -498,7 +499,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         // The landings owed while the month still had holders to render: by size.
         let bySize = 0
         for (let n = 0; ; n++) {
-          if (n > 400) expect.fail("the catch-up doesn't end")
+          expect(n, "the catch-up doesn't end").toBeLessThanOrEqual(400)
           const kind = writer.stepLabels()
           if (kind === null) break
           if (kind === 'rendered' && writer.landOwed()) {

@@ -189,7 +189,7 @@ describe("a node's kept holders", () => {
             if (holders.keptOf(node) !== null) kept++
             wrong.push(...wrongFor(ctx, whole, holders, node, random))
           }
-          if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+          expect(wrong, `step ${at.n}`).toEqual([])
           // Every tenth step, every node asked for again.
           if (at.n % 10 === 9) for (const node of namedNodes()) await holders.ready(ctx, node)
         }

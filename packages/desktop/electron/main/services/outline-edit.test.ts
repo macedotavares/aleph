@@ -8,9 +8,8 @@
 // (`previewOutlineEdit`), a row made under a block whose tags give its rows
 // a tag dressed as the main process reads such a row ahead (`madeUnder`),
 // then applied here (`applyOutlineEdit`): every list read again equals the
-// window's, row for row, facts included. And an edit
-// whose rows have moved since, or that a write would put elsewhere, is
-// refused whole, with nothing written.
+// window's, row for row, facts included. And an edit whose rows have moved
+// since, or that a write would put elsewhere, is refused whole, with nothing written.
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
@@ -100,6 +99,7 @@ import { getBlockView, setBlockView } from './views.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'
+import { drifted } from '../../../test-support/walk-drift.js'
 
 let dir: string
 let db: Database
@@ -1050,7 +1050,7 @@ describe('a gesture made at the key', () => {
             const read = preview?.[0]?.find((r) => r.placement.id === op.newPlacementId)
             if (read !== undefined) unwrap = { op, row: read }
             // The preview wrote nothing.
-            expect(differences(before, everyList(ctx))).toEqual([])
+            refusals.push(...drifted(`step ${step}: the preview wrote`, differences(before, everyList(ctx))))
           }
           const grandparentRows = present(before.get(listKey(parentRow.placement.parentId)))
           // As the window does: a wrapper it can't read unwrapped ahead (a
@@ -1096,7 +1096,7 @@ describe('a gesture made at the key', () => {
         if (!(String(err).includes('cannot move inside itself') && edit.ops.some((op) => op.kind === 'move' && hiddenUnder(op.blockId)))) {
           refusals.push(`step ${step}: ${String(err)}`)
         }
-        expect(differences(before, everyList(ctx))).toEqual([])
+        refusals.push(...drifted(`step ${step}: a refusal wrote`, differences(before, everyList(ctx))))
         continue
       }
       made++
@@ -1282,7 +1282,7 @@ describe('a gesture made at the key', () => {
       const boxOff = met.some((r) => (r.block.task ?? null) === null && (r.tags ?? []).some((t) => t === 'task' || t === 'note'))
       const fills = met.some((r) => r.facts?.fills === true)
       if (hiding || fills) {
-        expect(made_, `step ${step}: a row the rules leave to the main process`).toBeNull()
+        refusals.push(...drifted(`step ${step}: a row the rules leave to the main process`, made_ === null ? [] : ['made an edit']))
         if (hiding) counts.hiding++
         if (fills) counts.fills++
         continue
@@ -1294,7 +1294,7 @@ describe('a gesture made at the key', () => {
         applyOutlineEdit(ctx, edit)
       } catch (err) {
         refusals.push(`step ${step}: ${String(err)}`)
-        expect(differences(before, everyList(ctx))).toEqual([])
+        refusals.push(...drifted(`step ${step}: a refusal wrote`, differences(before, everyList(ctx))))
         continue
       }
       const copies = [...present(made_.rows).values()]
@@ -1755,7 +1755,7 @@ describe('a configuration row at the key', () => {
         } catch {
           // Refused, as the window foresaw.
         }
-        expect(differences(before, everyList(ctx)), `step ${step}: ${kind} ${gesture}`).toEqual([])
+        failures.push(...drifted(`step ${step}: ${kind} ${gesture}`, differences(before, everyList(ctx))))
         refused[`${kind} ${gesture}`] = (refused[`${kind} ${gesture}`] ?? 0) + 1
         continue
       }
@@ -1778,7 +1778,7 @@ describe('a configuration row at the key', () => {
         // nothing (your answer of 2026-11-20), and the main process refuses
         // the split, made as a split anywhere else is, if it arrives.
         if (cut !== content.length && (kind === 'tag' || kind === 'definition')) {
-          expect(configSplitRefused(kind, content.slice(0, cut), content.slice(cut)), `step ${step}: ${kind} split`).toBe(true)
+          failures.push(...drifted(`step ${step}: ${kind} split went through the key`, configSplitRefused(kind, content.slice(0, cut), content.slice(cut)) ? [] : [true]))
           const i = list.findIndex((r) => r.placement.id === row.placement.id)
           let position: string
           try {
@@ -1799,11 +1799,11 @@ describe('a configuration row at the key', () => {
           } catch {
             // Refused, as the window foresaw.
           }
-          expect(differences(before, everyList(ctx)), `step ${step}: ${kind} split`).toEqual([])
+          failures.push(...drifted(`step ${step}: ${kind} split`, differences(before, everyList(ctx))))
           refused[`${kind} split`] = (refused[`${kind} split`] ?? 0) + 1
           continue
         }
-        if (kind === 'tag' || kind === 'definition') expect(configSplitRefused(kind, where === 'above' ? '' : content, where === 'above' ? content : ''), `step ${step}: ${kind} ${where}`).toBe(false)
+        failures.push(...drifted(`step ${step}: ${kind} ${where} refused at the key`, (kind === 'tag' || kind === 'definition') && configSplitRefused(kind, where === 'above' ? '' : content, where === 'above' ? content : '') ? [true] : []))
         key = configSplitEdit(kind, {
           row,
           list,
@@ -1819,7 +1819,7 @@ describe('a configuration row at the key', () => {
         // What keeps the main process's way: a name split, a first row, a
         // definition, a Template's row, a list a view orders.
         if (where === 'first' || cut !== content.length || kind === 'definition' || kind === 'in-template' || row.view !== undefined) {
-          expect(key, `step ${step}: ${kind} ${where}`).toBeNull()
+          failures.push(...drifted(`step ${step}: ${kind} ${where} made an edit the main process keeps`, key === null ? [] : ['made an edit']))
           if (row.view !== undefined && kind === 'tag') leftBySort++
           continue
         }
@@ -1831,7 +1831,7 @@ describe('a configuration row at the key', () => {
         applyOutlineEdit(ctx, key.edit)
       } catch (err) {
         failures.push(`step ${step}: ${label} refused: ${String(err)}`)
-        expect(differences(before, everyList(ctx))).toEqual([])
+        failures.push(...drifted(`step ${step}: ${label} refused and wrote`, differences(before, everyList(ctx))))
         continue
       }
       // A row made in a tag's subtree brings the tag's Template to each block

@@ -522,7 +522,7 @@ describe('the upkeep a merge needs, on the computer that writes the files (EA13b
             .all(kept)
           expect(bound).toEqual([STATUS, DIRECTOR].sort())
           const text = d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(MENTION) as string
-          if (kept !== theirs) expect(text).toContain(`[[id:${kept}]`)
+          expect(kept === theirs || text.includes(`[[id:${kept}]`), 'the mention names the kept tag').toBe(true)
         }
         same(a, b, 'after')
       },
@@ -772,7 +772,7 @@ describe('another device (EA13b)', () => {
         roundHolds(a, b, label)
         // The files the writer saves load back as its index (EA13d's probe),
         // by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
-        if (LOAD_EACH_ROUND) expect(loadsAsSaved(a.ctx.db), `${label}, a load of a's files`).toEqual([])
+        expect(LOAD_EACH_ROUND ? loadsAsSaved(a.ctx.db) : [], `${label}, a load of a's files`).toEqual([])
       }
     }, [true, false])
   }, 300_000)
@@ -1026,10 +1026,8 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       const held = a.doc.held()
       expect(held?.base).toBe(base)
       a.doc.folder.writeDevice({ name: 'a', kind: 'desktop', seen: a.clock.now, used: 0, writes: { since: 0, yielded: null, files: {}, trash: null, heard: {}, held: present(held) } })
-      if (files === 'named with an older base') {
-        rebase()
-        expect(a.doc.held(), 'no files saved since the newer base').toBeNull()
-      }
+      if (files === 'named with an older base') rebase()
+      expect(files === 'named with an older base' ? a.doc.held() : null, 'no files saved since the newer base').toBeNull()
       // Writes past those files on both, each taking the other's.
       updateBlock(a.ctx, PERSON, 'Written after the save', null)
       settled(a)
@@ -1496,8 +1494,9 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
         // b writes as the import starts, its document yet to read it, and between the landing's steps.
         write(b)
         const ask = b.doc.takeImportAsk()
-        if (runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported) {
-          expect(b.doc.beginTakeApply()).toBe(true)
+        const imported = runTakeImport({ kind: 'take', dir: present(b.dir), folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported
+        expect(imported ? b.doc.beginTakeApply() : true).toBe(true)
+        if (imported) {
           for (let n = 0; !b.doc.takeStep(2, 0).done; n++) {
             if (n % 3 !== 1) continue
             write(b)

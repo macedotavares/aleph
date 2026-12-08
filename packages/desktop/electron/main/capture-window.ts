@@ -61,7 +61,7 @@ let listening = false
  * Aleph (Electron shows and focuses one without it), so that app is still the
  * active one and takes its keys back by itself.
  */
-let returnTo: BrowserWindow | null = null
+let returnTo: Electron.BrowserWindow | null = null
 let status: CaptureKeyStatus = { keys: QUICK_CAPTURE_KEYS, registered: false }
 let held: string | null = null
 
@@ -70,12 +70,12 @@ let held: string | null = null
  * loses the keys, so open means in front: the Edit menu's Select All and
  * Paste as Clones go to it (2026-10-11: they went to the main window).
  */
-export function captureInFront(): BrowserWindow | null {
+export function captureInFront(): Electron.BrowserWindow | null {
   return capturing && win !== null && !win.isDestroyed() ? win : null
 }
 
 /** Whether `w` is the capture window, which no app-wide lookup should pick. */
-export function isCaptureWindow(w: BrowserWindow | null | undefined): boolean {
+export function isCaptureWindow(w: Electron.BrowserWindow | null | undefined): boolean {
   return w !== null && w !== undefined && w === win
 }
 

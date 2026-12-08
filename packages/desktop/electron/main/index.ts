@@ -118,12 +118,12 @@ let mapCuts: ReturnType<typeof startTileCuts> | null = null
  * call that asked returns, so its answer still arrives.
  */
 /** The app's windows, the quick-capture panel left out (W2). */
-function appWindows(): BrowserWindow[] {
+function appWindows(): Electron.BrowserWindow[] {
   return BrowserWindow.getAllWindows().filter(w => !isCaptureWindow(w))
 }
 
 /** The focused window, when it is one of the app's; else the first of them. */
-function frontWindow(): BrowserWindow | undefined {
+function frontWindow(): Electron.BrowserWindow | undefined {
   const focused = BrowserWindow.getFocusedWindow()
   return focused !== null && !isCaptureWindow(focused) ? focused : appWindows()[0]
 }
