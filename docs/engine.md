@@ -1376,7 +1376,10 @@ development and the built `index.html` at any hash in the packaged app
   (a web address goes to the browser, anything else nowhere), a `will-redirect` handler
   that refuses a main-frame redirect away, and a window-open handler that sends a web
   address to the browser and opens no window. Keep page's windows load the web by
-  design, each in its own session with no preload, and are left out by their session.
+  design, in a session of their own with no preload, and are left out by their session.
+  Each runs the page with every check on; its copy is folded by the main process,
+  which reads only the public http(s) stylesheets and images it names (S2,
+  `keep-page.ts`).
   Electron's windows load no dropped link or file (`navigateOnDragDrop` off by default),
   and no window turns it on.
 - **Every channel answers Aleph's page alone** (`ipc/guard.ts`). Channels are registered

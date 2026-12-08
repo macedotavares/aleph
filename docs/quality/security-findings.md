@@ -63,7 +63,7 @@ its backlog item writes first.
 | # | Severity | Where | In one line |
 |---|---|---|---|
 | S1 | critical | `electron/main/index.ts:249` | the window can be led to a web page, which then holds Aleph's whole bridge |
-| S2 | high | `electron/main/keep-page.ts:161`, `:207` | Keep page loads a web page's HTML from a local file with the browser's checks off |
+| S2 | high | `electron/main/keep-page.ts:161`, `:207` | Keep page loads a web page's HTML from a local file with the browser's checks off (fixed 2026-12-08) |
 | S3 | medium | `electron/main/ipc/index.ts:473` | a click on an attachment runs it when it is a program (fixed 2026-12-08) |
 | S4 | medium | `electron-builder.yml:54` | the packaged app keeps Electron's debug switches and runs without the hardened runtime |
 | S5 | low | `electron/main/ipc/registry.ts:81` | what a window sends is used as sent; a past version's id reaches git as an argument |
@@ -116,6 +116,25 @@ players' frames (S11). An e2e spec drops a link on the sidebar and checks the
 window still shows Aleph. Backlog: `01a22dc3-065f`, App & settings, critical.
 
 ### S2, high: Keep page folds a web page with the browser's checks off
+
+**Fixed 2026-12-08** (macedotavares/aleph-backlog#120). The test page
+(`e2e/keep-page.spec.ts`, the copy that runs none of its code) reproduced the
+file read on the old build: a stylesheet and an image naming a `file:`
+address put that file's text into the kept copy, once as a `<style>` and once
+as an image's data. Its handler and its frame, which read the same file and
+send it to the page's server, sent nothing in that run, so the handler's run
+stays unconfirmed. The fix goes past the one below: the second window is gone.
+The live window, with every check on, copies what the page drew into a tree
+that is never attached, so nothing in it loads or runs, and takes out its
+scripts, frames, plugins, `<base>`, meta refresh and policies, every `on…`
+handler and `srcdoc`, then puts a `Content-Security-Policy` meta tag with
+`script-src 'none'` first in its head (`drawnScript`). The main process reads
+each stylesheet and image the copy names through `net.fetch`, only when
+`pageNamedAddress` (S6) allows it: http(s), and no local or private host but
+the page's own (`foldDrawn`). The estimate's image sizes take the same check.
+`aleph:keep_page` and `aleph:keep_page_estimate` already refused an address
+that isn't http(s) before any window loads it (S5). Held by
+`electron/main/keep-page.test.ts` and the e2e above.
 
 Keep page's copy loads the page twice (`electron/main/keep-page.ts`). The
 first window runs the page with every check on. What it drew (`DRAWN`,

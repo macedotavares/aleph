@@ -5,8 +5,8 @@ import { app, session, shell, type WebContents } from 'electron'
 import { isWebAddress, navigationVerdict } from './app-page.js'
 
 function guard(contents: WebContents): void {
-  // Keep page's windows (./keep-page.ts) load the web by design, each in a
-  // session of its own with no preload.
+  // Keep page's windows (./keep-page.ts) load the web by design, in a session
+  // of their own with no preload.
   if (contents.session !== session.defaultSession) return
   contents.on('will-navigate', (event) => {
     const verdict = navigationVerdict(event.url)
