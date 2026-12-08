@@ -78,7 +78,7 @@ function plainRow(page: Page, index: number): Promise<{ x: number; y: number } |
 }
 
 async function openUrl(s: Session, url: string): Promise<void> {
-  await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), url)
+  await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, u), url)
 }
 
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms)

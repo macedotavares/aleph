@@ -187,7 +187,7 @@ function hostHere(opts: { fail?: boolean } = {}) {
       })
       return { done, stop: () => { answer({ ok: false, error: 'stopped' }) } }
     },
-    stop() {},
+    stop() { /* a stand-in job: nothing to stop */ },
   }
   return {
     host,

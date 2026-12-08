@@ -61,7 +61,7 @@ vi.mock('node:fs', async original => {
             on() {
               return this
             },
-            close() {},
+            close() { /* a stand-in watcher: nothing to close */ },
           } as unknown as ReturnType<typeof fs.watch>)
         : fs.watch(...args),
   })
@@ -179,7 +179,7 @@ function hostHere(opts: { fail?: boolean } = {}) {
       })
       return { done, stop: () => { answer({ ok: false, error: 'stopped' }) } }
     },
-    stop() {},
+    stop() { /* a stand-in job: nothing to stop */ },
   }
   return {
     host,

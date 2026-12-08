@@ -154,4 +154,4 @@ function useStaysPresent(): ContextType<typeof PresenceContext> {
   )
 }
 
-function noop(): void {}
+function noop(): void { /* a handler that deliberately does nothing */ }

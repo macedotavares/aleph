@@ -183,7 +183,7 @@ export function arriveAsSpace(el: HTMLElement): () => void {
   }
 }
 
-function noop(): void {}
+function noop(): void { /* a handler that deliberately does nothing */ }
 
 /** The row's ancestors with a class, outermost first, up to <body>. */
 function ancestorsOf(el: HTMLElement): HTMLElement[] {

@@ -136,7 +136,7 @@ test('long lists', async () => {
   mkdirSync(outDir, { recursive: true })
   await install(s)
   const out: Array<Record<string, unknown>> = []
-  const openUrl = (url: string) => s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), url)
+  const openUrl = (url: string) => s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, u), url)
   const profStart = async () => {
     if (!profiled) return
     await s.app.evaluate(

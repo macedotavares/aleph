@@ -94,7 +94,7 @@ function childHost(): WorkspaceJobs {
       child.once('exit', code => { settle({ ok: false, error: `the child stopped (${String(code)})` }) })
       return { done, stop: () => void child.kill() }
     },
-    stop() {},
+    stop() { /* a stand-in job: nothing to stop */ },
   }
 }
 
