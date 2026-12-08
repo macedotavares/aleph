@@ -150,15 +150,15 @@ describe('promoteAdhocKey', () => {
     // the definition to "Energy level" first makes both the same property.
     withCtx((ctx) => {
       ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Energy level', ENERGY)
-      const before = present(getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0]).values.length
+      const before = present(getBlockProperties(ctx, MONDAY).find(p => p.propertyId === ENERGY)).values.length
       const r = promoteAdhocKey(ctx, 'Energy level')
       expect(r.definitionId).toBe(ENERGY)
       expect(r.movedValues).toHaveLength(1)
-      const merged = present(getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0])
+      const merged = present(getBlockProperties(ctx, MONDAY).find(p => p.propertyId === ENERGY))
       expect(merged.values.length).toBe(before + 1)
 
       unpromoteAdhocKey(ctx, r)
-      const split = present(getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0])
+      const split = present(getBlockProperties(ctx, MONDAY).find(p => p.propertyId === ENERGY))
       expect(split.values.length).toBe(before)
     }, SOURCE.replace(':energy: low\n', ':energy: low\n').replace(':Energy level: high\n', ':Energy level: high\n:energy: medium\n'))
   })
