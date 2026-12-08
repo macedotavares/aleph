@@ -60,7 +60,7 @@ export const PROPERTY_TYPE_CAPABILITIES: Readonly<
 
 /** Unknown types degrade to Free's capabilities, which is the permissive read. */
 export function capabilitiesFor(type: PrimitiveType | undefined): PropertyTypeCapabilities {
-  return PROPERTY_TYPE_CAPABILITIES[type as PrimitiveType] ?? PROPERTY_TYPE_CAPABILITIES.free
+  return PROPERTY_TYPE_CAPABILITIES[type ?? 'free'] ?? PROPERTY_TYPE_CAPABILITIES.free
 }
 
 /** Does a `fixed` declaration bind on this type? */

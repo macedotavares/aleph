@@ -297,7 +297,7 @@ describe('file chips', () => {
   it('renderEditorHtml emits the chip and serializeEditorDOM reads it back', () => {
     const el = document.createElement('div')
     el.innerHTML = renderEditorHtml(content)
-    const chip = el.querySelector('.file-chip') as HTMLElement
+    const chip = present(el.querySelector<HTMLElement>('.file-chip'))
     expect(chip).not.toBeNull()
     expect(chip.getAttribute('contenteditable')).toBe('false')
     expect(chip.dataset['filePath']).toBe('assets/shot.png')

@@ -115,7 +115,7 @@ async function run(page: Page, chip: Locator, go: () => Promise<void>, times: nu
       resolve(all.map((a) => {
         const e = a.effect as KeyframeEffect
         return {
-          target: ((e.target as Element).getAttribute('class') ?? '').split(' ').find((c) => c.startsWith('block-tag')) ?? '',
+          target: (inPage(e.target).getAttribute('class') ?? '').split(' ').find((c) => c.startsWith('block-tag')) ?? '',
           pseudo: e.pseudoElement,
           property: a.transitionProperty,
           duration: Number(e.getTiming().duration),

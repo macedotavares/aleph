@@ -42,7 +42,8 @@ async function settled(page: Page): Promise<void> {
 
 async function jumpTo(page: Page, lng: number, lat: number, zoom: number): Promise<void> {
   await page.evaluate(([lng, lat, zoom]) => {
-    const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { jumpTo(o: object): void } }).__map
     map.jumpTo({ center: [lng, lat], zoom })
   }, [lng, lat, zoom] as const)
   await settled(page)
@@ -167,7 +168,7 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
     await settled(page)
     await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
     await jumpTo(page, -9.14, 38.72, 6)
-    const held = () => page.evaluate(() => (document.querySelector('.map-canvas') as HTMLElement & { __map?: unknown }).__map !== undefined)
+    const held = () => page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map?: unknown }).__map !== undefined })
 
     // A short look elsewhere finds it whole.
     await gotoSection(page, 'Notebook')
@@ -181,7 +182,8 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
     await gotoSection(page, 'Map')
     await settled(page)
     const centre = await page.evaluate(() => {
-      const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { getCenter(): { lng: number; lat: number }; getZoom(): number } }).__map
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { getCenter(): { lng: number; lat: number }; getZoom(): number } }).__map
       return { ...map.getCenter(), zoom: map.getZoom() }
     })
     expect(centre.lng).toBeCloseTo(-9.14, 1)
@@ -330,7 +332,8 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+          const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
           return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
         }),
       )
@@ -360,7 +363,8 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+          const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
           return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
         }),
       )
@@ -371,7 +375,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     // (The side pane covers the map's right: closed first.)
     await page.getByRole('button', { name: 'Close the side pane' }).click()
     await expect(pane).toHaveCount(0)
-    await page.evaluate(() => { (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map.jumpTo({ zoom: 6 }) })
+    await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { jumpTo(o: object): void } }).__map.jumpTo({ zoom: 6 }) })
     await settled(page)
     await pin(page, PORTUGAL).dblclick()
     await expect(page.locator('.app-main .hoist-title', { hasText: 'Portugal' }).first()).toBeVisible()
@@ -499,7 +503,8 @@ ${drawer(NEAR_VIGO, ':GEO: 42.33,-8.55\n:RADIUS: 1000\n')}`
 /** Whether the map placed a name of its own, as drawn now. */
 async function named(page: Page, name: string): Promise<boolean> {
   return page.evaluate((name) => {
-    const map = (document.querySelector('.map-canvas') as HTMLElement & {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & {
       __map: { getStyle(): { layers: Array<{ id: string; type: string }> }; queryRenderedFeatures(o: object): Array<{ properties: Record<string, unknown> }> }
     }).__map
     const layers = map.getStyle().layers.filter((l) => l.type === 'symbol' && !l.id.startsWith('aleph-')).map((l) => l.id)
@@ -528,7 +533,7 @@ test('a name the map writes under a pin hides while the pin covers it, and shows
     // The check reads the map's own placement: without the pins' room, the
     // map writes Porto under its pin.
     await page.evaluate(() =>
-      { (document.querySelector('.map-canvas') as HTMLElement & { __map: { setLayoutProperty(l: string, k: string, v: string): void } }).__map.setLayoutProperty(
+      { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { setLayoutProperty(l: string, k: string, v: string): void } }).__map.setLayoutProperty(
         'aleph-pin-room',
         'visibility',
         'none',
@@ -623,7 +628,8 @@ test('with no network, an area never seen draws its coast cut from the built-in 
     await page.waitForTimeout(300)
     // A piece that fails to load fires the map's error; a cut one loads.
     await page.evaluate(() => {
-      const host = document.querySelector('.map-canvas') as HTMLElement & { __map: { on(e: string, f: (ev: { error?: Error }) => void): void } }
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const host = inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { on(e: string, f: (ev: { error?: Error }) => void): void } }
       const w = window as unknown as { __mapErrors: string[] }
       w.__mapErrors = []
       host.__map.on('error', (ev) => w.__mapErrors.push(String(ev.error?.message ?? ev.error)))

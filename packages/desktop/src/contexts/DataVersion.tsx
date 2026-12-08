@@ -893,7 +893,7 @@ export function DataVersionProvider({
     const merged = new Map<string, ShownEntries>()
     for (const [topic, regs] of entries.current) {
       if (regs.size === 1) {
-        merged.set(topic, regs.values().next().value as ShownEntries)
+        merged.set(topic, present(regs.values().next().value))
         continue
       }
       const blocks = new Set<string>()

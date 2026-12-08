@@ -29,9 +29,9 @@ Showing 50 of 618, most imported first.
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 20 files
-- `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
+- `SearchQuery` (interface) packages/shared/src/types/search.ts, 19 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 18 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
