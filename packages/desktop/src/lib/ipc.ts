@@ -636,7 +636,7 @@ export function getNamedPlaces(): Promise<Array<{ id: string; name: string; radi
 }
 
 export function setPlaceQuiet(id: string, quiet: boolean): Promise<void> {
-  return invoke<void>('set_place_quiet', { id, quiet })
+  return invoke<undefined>('set_place_quiet', { id, quiet })
 }
 
 /** Keep page's size before you commit (docs/plans/keep-page.md). */
@@ -858,7 +858,7 @@ export async function takeRelabelReceipt(id: string): Promise<RelabelReceipt | n
 
 /** Put back what a rename's relabel changed. */
 export async function restoreLabels(receipt: RelabelReceipt): Promise<void> {
-  return invoke<void>('restore_labels', { receipt })
+  return invoke<undefined>('restore_labels', { receipt })
 }
 
 // A node's other names (docs/plans/other-names.md), and the labels a typed
@@ -919,7 +919,7 @@ export async function getListCounts(ids: string[]): Promise<Record<string, { chi
  * (`row` null): docs/plans/view-filter.md.
  */
 export async function holdFilterRow(list: string, row: string | null): Promise<void> {
-  await invoke<void>('hold_filter_row', { list, row })
+  await invoke<undefined>('hold_filter_row', { list, row })
 }
 
 /** A filtered list's count of the rows its filter matches, of all its rows; the Library's of its orphans alone with `orphansOnly`. */
@@ -1002,11 +1002,11 @@ export async function deleteRenderings(placementIds: string[]): Promise<Array<De
 
 /** Several blocks to the trash, and back, in one call each: a selection's Delete redone and undone. */
 export async function trashBlocks(blockIds: string[]): Promise<void> {
-  return invoke<void>('trash_blocks', { blockIds })
+  return invoke<undefined>('trash_blocks', { blockIds })
 }
 
 export async function restoreBlocks(blockIds: string[]): Promise<void> {
-  return invoke<void>('restore_blocks', { blockIds })
+  return invoke<undefined>('restore_blocks', { blockIds })
 }
 
 export async function deleteRendering(placementId: string): Promise<DeletedRendering> {
@@ -1015,7 +1015,7 @@ export async function deleteRendering(placementId: string): Promise<DeletedRende
 
 /** A row taken away for good, made again as it was: an undo's. */
 export async function restoreRemovedRow(row: RemovedRow): Promise<void> {
-  return invoke<void>('restore_removed_row', { row })
+  return invoke<undefined>('restore_removed_row', { row })
 }
 
 /** Delete a Library row, leaving plain text where it was used. */
@@ -1024,7 +1024,7 @@ export async function dissolveLibraryNode(blockId: string, everywhere = false): 
 }
 
 export async function undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void> {
-  return invoke<void>('undissolve_library_node', { receipt })
+  return invoke<undefined>('undissolve_library_node', { receipt })
 }
 
 // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md).
@@ -1045,7 +1045,7 @@ export async function pasteRows(request: PasteRowsRequest): Promise<PastedRows> 
 
 /** Take a paste or a Duplicate back. */
 export async function undoPasteRows(receipt: PasteReceipt): Promise<void> {
-  return invoke<void>('undo_paste_rows', { receipt })
+  return invoke<undefined>('undo_paste_rows', { receipt })
 }
 
 /** Put a paste back with the same IDs; returns the receipt with the placements it made afresh. */
@@ -1123,7 +1123,7 @@ export async function reifyPlacementToWrapper(
 }
 
 export async function trashBlock(blockId: string): Promise<void> {
-  return invoke<void>('trash_block', { blockId })
+  return invoke<undefined>('trash_block', { blockId })
 }
 
 export async function pinBlock(blockId: string): Promise<Placement> {
@@ -1131,7 +1131,7 @@ export async function pinBlock(blockId: string): Promise<Placement> {
 }
 
 export async function unpinBlock(blockId: string): Promise<void> {
-  await invoke<void>('unpin_block', { blockId })
+  await invoke<undefined>('unpin_block', { blockId })
 }
 
 export async function getPinnedBlocks(): Promise<BlockWithPlacement[]> {
@@ -1139,7 +1139,7 @@ export async function getPinnedBlocks(): Promise<BlockWithPlacement[]> {
 }
 
 export async function removePlacement(placementId: string): Promise<void> {
-  return invoke<void>('remove_placement', { placementId })
+  return invoke<undefined>('remove_placement', { placementId })
 }
 
 export async function restoreBlock(blockId: string): Promise<RestoredBlock> {
@@ -1151,7 +1151,7 @@ export async function restoreBlock(blockId: string): Promise<RestoredBlock> {
  * the undo of the tag coming on afresh (docs/plans/template-rows-you-delete.md).
  */
 export async function restoreTemplateDeclines(blockId: string, sources: readonly string[]): Promise<void> {
-  return invoke<void>('restore_template_declines', { blockId, sources })
+  return invoke<undefined>('restore_template_declines', { blockId, sources })
 }
 
 /** A made row an undo takes away: for good, its rows held for a redo, or to the trash when something else holds it. */
@@ -1166,11 +1166,11 @@ export async function readTrashWindows(windows: ReadonlyArray<readonly [number, 
 
 /** Trashed blocks gone for good: not undoable. */
 export async function deleteForGood(ids: string[]): Promise<void> {
-  return invoke<void>('delete_for_good', { ids })
+  return invoke<undefined>('delete_for_good', { ids })
 }
 
 export async function emptyTrash(): Promise<void> {
-  return invoke<void>('empty_trash')
+  return invoke<undefined>('empty_trash')
 }
 
 /** Set a block's note (O6). Returns the note as stored, normalised. */
@@ -1189,11 +1189,11 @@ export async function setTaskState(id: string, state: TaskState | null): Promise
 /** Put fields back as a tick found them: its undo (T9). */
 /** Put back what a repeating tick moved (docs/plans/datetime.md, DT3). */
 export async function undoRepeat(receipt: RepeatReceipt): Promise<void> {
-  return invoke<void>('undo_repeat', { receipt })
+  return invoke<undefined>('undo_repeat', { receipt })
 }
 
 export async function restoreTaskFields(snapshots: TaskFieldSnapshot[]): Promise<void> {
-  return invoke<void>('restore_task_fields', { snapshots })
+  return invoke<undefined>('restore_task_fields', { snapshots })
 }
 
 /** A tag's task rows (T9, docs/plans/t9-tag-driven-tasks.md). */
@@ -1207,7 +1207,7 @@ export async function setTagTask(tagId: string, setting: TagTaskSetting | null):
 
 /** The undo of a task setting, or of any change that gave or took boxes. */
 export async function undoTagTask(tagId: string | null, receipt: SetTagTaskResult): Promise<void> {
-  return invoke<void>('undo_tag_task', { tagId, receipt })
+  return invoke<undefined>('undo_tag_task', { tagId, receipt })
 }
 
 export async function isBlockTrashed(blockId: string): Promise<boolean> {
@@ -1262,7 +1262,7 @@ export async function listCalendarDays(): Promise<CalendarDay[]> {
 }
 
 export async function setTagColor(tagId: string, color: string): Promise<void> {
-  return invoke<void>('set_tag_color', { tagId, color })
+  return invoke<undefined>('set_tag_color', { tagId, color })
 }
 
 /** The tag a tag's blocks' new children take, or null (Properties & tags). */
@@ -1271,7 +1271,7 @@ export async function getTagChildTag(tagId: string): Promise<NamedTag | null> {
 }
 
 export async function setTagChildTag(tagId: string, childId: string | null): Promise<void> {
-  return invoke<void>('set_tag_child_tag', { tagId, childId })
+  return invoke<undefined>('set_tag_child_tag', { tagId, childId })
 }
 
 /** The tag every new clipping takes, or null (Settings › PDFs). */
@@ -1280,17 +1280,17 @@ export async function getClippingsTag(): Promise<ClippingsTag | null> {
 }
 
 export async function setClippingsTag(tagId: string | null): Promise<void> {
-  return invoke<void>('set_clippings_tag', { tagId })
+  return invoke<undefined>('set_clippings_tag', { tagId })
 }
 
 /** Gives one of Aleph's own roles to a tag alone, or to none (CLAUDE.md, rule 12): a replace's undo hands it back. */
 export async function setOwnTagRole(role: OwnTagRole, tagId: string | null): Promise<void> {
-  return invoke<void>('set_own_tag_role', { role, tagId })
+  return invoke<undefined>('set_own_tag_role', { role, tagId })
 }
 
 /** An event for the activity log. Nothing comes back. */
 export async function recordActivityEvent(report: ActivityReport): Promise<void> {
-  return invoke<void>('record_activity_event', { report })
+  return invoke<undefined>('record_activity_event', { report })
 }
 
 /** Settings › Storage › Record activity. */
@@ -1299,7 +1299,7 @@ export async function getRecordActivity(): Promise<boolean> {
 }
 
 export async function setRecordActivity(on: boolean): Promise<void> {
-  return invoke<void>('set_record_activity', { on })
+  return invoke<undefined>('set_record_activity', { on })
 }
 
 /** The last `limit` distinct nodes opened, the latest first: the sidebar's Recent. */
@@ -1322,11 +1322,11 @@ export async function getInheritedTagFields(tag: string): Promise<InheritedTagFi
 }
 
 export async function renameTag(oldName: string, newName: string): Promise<void> {
-  return invoke<void>('rename_tag', { oldName, newName })
+  return invoke<undefined>('rename_tag', { oldName, newName })
 }
 
 export async function unbindTypedFieldRow(bound: BoundFieldRow): Promise<void> {
-  return invoke<void>('unbind_typed_field_row', { bound })
+  return invoke<undefined>('unbind_typed_field_row', { bound })
 }
 
 export async function deleteTag(tag: string): Promise<DeletedTag> {
@@ -1339,7 +1339,7 @@ export async function removeTagFromBlocks(tag: string, blockIds: string[]): Prom
 }
 
 export async function putTagBackOnBlocks(tag: string, items: TagBackItem[]): Promise<void> {
-  return invoke<void>('put_tag_back_on_blocks', { tag, items })
+  return invoke<undefined>('put_tag_back_on_blocks', { tag, items })
 }
 
 /** The named sections under a block's Properties (inverse relations). */
@@ -1398,7 +1398,7 @@ export async function clearTemplateMarks(blockIds: string[]): Promise<ClearedTem
 }
 
 export async function restoreTemplateMarks(marks: ClearedTemplateMark[]): Promise<void> {
-  return invoke<void>('restore_template_marks', { marks })
+  return invoke<undefined>('restore_template_marks', { marks })
 }
 
 export async function getTagUsage(tag: string): Promise<TagUsage> {
@@ -1475,14 +1475,14 @@ export async function updateTagPropertyRequired(
   propertyId: string,
   required: boolean,
 ): Promise<void> {
-  return invoke<void>('update_tag_property_required', { tag, propertyId, required })
+  return invoke<undefined>('update_tag_property_required', { tag, propertyId, required })
 }
 
 export async function reorderTagProperties(
   tag: string,
   orderedPropertyIds: string[],
 ): Promise<void> {
-  return invoke<void>('reorder_tag_properties', { tag, orderedPropertyIds })
+  return invoke<undefined>('reorder_tag_properties', { tag, orderedPropertyIds })
 }
 
 export async function getMissingRequiredProps(
@@ -1507,7 +1507,7 @@ export async function addPropertyValue(
 
 /** A Date value, as its value string, or '' for none (docs/plans/datetime.md). */
 export async function setDatePropertyValue(valueId: string, value: string, repeat?: string): Promise<void> {
-  return invoke<void>('set_date_property_value', repeat === undefined ? { valueId, value } : { valueId, value, repeat })
+  return invoke<undefined>('set_date_property_value', repeat === undefined ? { valueId, value } : { valueId, value, repeat })
 }
 
 /** Whether a tick can happen on the block, so its Date values offer a repeat (DT4). */
@@ -1544,15 +1544,15 @@ export async function hideBlockField(blockId: string, propertyId: string): Promi
 }
 
 export async function unhideBlockField(receipt: HiddenBlockField): Promise<void> {
-  return invoke<void>('unhide_block_field', { receipt })
+  return invoke<undefined>('unhide_block_field', { receipt })
 }
 
 export async function showBlockField(blockId: string, propertyId: string): Promise<void> {
-  return invoke<void>('show_block_field', { blockId, propertyId })
+  return invoke<undefined>('show_block_field', { blockId, propertyId })
 }
 
 export async function reorderPropertyValues(propertyId: string, valueIds: string[]): Promise<void> {
-  return invoke<void>('reorder_property_values', { propertyId, valueIds })
+  return invoke<undefined>('reorder_property_values', { propertyId, valueIds })
 }
 
 export async function getBlockRow(blockId: string): Promise<BlockWithPlacement | null> {
@@ -1607,7 +1607,7 @@ export async function fillFieldDefault(propertyId: string): Promise<string[]> {
 }
 
 export async function deletePropertyDefinition(id: string): Promise<void> {
-  return invoke<void>('delete_property_definition', { id })
+  return invoke<undefined>('delete_property_definition', { id })
 }
 
 /**
@@ -1624,7 +1624,7 @@ export async function promoteAdhocKey(key: string): Promise<PromotedAdhocKey> {
 }
 
 export async function unpromoteAdhocKey(receipt: PromotedAdhocKey): Promise<void> {
-  return invoke<void>('unpromote_adhoc_key', { receipt })
+  return invoke<undefined>('unpromote_adhoc_key', { receipt })
 }
 
 /** What a tag's Fields picker lists for `query`. */
@@ -1730,17 +1730,17 @@ export async function saveGraphPlaces(places: GraphPlaces): Promise<number> {
 }
 
 export async function clearGraphPositions(): Promise<void> {
-  return invoke<void>('clear_graph_positions')
+  return invoke<undefined>('clear_graph_positions')
 }
 
 // Search-node commands
 export async function setBlockKind(blockId: string, kind: BlockKind | null): Promise<void> {
-  return invoke<void>('set_block_kind', { blockId, kind })
+  return invoke<undefined>('set_block_kind', { blockId, kind })
 }
 
 // A code block's header (C3): its language, then what else Emacs gave it.
 export async function setCodeHeader(blockId: string, header: string | null): Promise<void> {
-  return invoke<void>('set_code_header', { blockId, header })
+  return invoke<undefined>('set_code_header', { blockId, header })
 }
 
 // A passage clipped from a PDF (MD2): a quote block under the host, in page order.
@@ -1758,7 +1758,7 @@ export async function getSearchQuery(blockId: string): Promise<SearchQuery | nul
 }
 
 export async function setSearchQuery(blockId: string, query: SearchQuery): Promise<void> {
-  return invoke<void>('set_search_query', { blockId, query })
+  return invoke<undefined>('set_search_query', { blockId, query })
 }
 
 /** The definitions of a block's fields that accept a node as a value (FD1, docs/plans/fields.md). */
@@ -1777,7 +1777,7 @@ export async function getBlockView(blockId: string): Promise<BlockView | null> {
 }
 
 export async function setBlockView(blockId: string, view: BlockView | null): Promise<void> {
-  return invoke<void>('set_block_view', { blockId, view })
+  return invoke<undefined>('set_block_view', { blockId, view })
 }
 
 /** The fields that apply to the rows the list under a block shows. */
@@ -1800,11 +1800,11 @@ export function historyTodayBlock(id: string): Promise<Block | null> {
 }
 
 export function historyCut(): Promise<void> {
-  return invoke<void>('history_cut')
+  return invoke<undefined>('history_cut')
 }
 
 export function historyClose(): Promise<void> {
-  return invoke<void>('history_close')
+  return invoke<undefined>('history_close')
 }
 
 export function historyRestore(scope: string, blockId: string): Promise<RestoreReceipt> {
@@ -1812,11 +1812,11 @@ export function historyRestore(scope: string, blockId: string): Promise<RestoreR
 }
 
 export function historyUndoRestore(receipt: RestoreReceipt): Promise<void> {
-  return invoke<void>('history_undo_restore', { receipt })
+  return invoke<undefined>('history_undo_restore', { receipt })
 }
 
 export function historyRedoRestore(receipt: RestoreReceipt): Promise<void> {
-  return invoke<void>('history_redo_restore', { receipt })
+  return invoke<undefined>('history_redo_restore', { receipt })
 }
 
 export async function executeSearchQuery(

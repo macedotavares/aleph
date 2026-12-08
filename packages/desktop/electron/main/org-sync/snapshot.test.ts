@@ -555,7 +555,7 @@ describe('the snapshot’s cadence', () => {
       s.close()
     })
 
-    it('builds nothing at a switch or a quit, and writes the marker', async () => {
+    it('builds nothing at a switch or a quit, and writes the marker', () => {
       process.env['ALEPH_SNAPSHOT_MAX_BLOCKS'] = '1'
       const s = snapshots()
       edit('A step past the limit')

@@ -1063,9 +1063,6 @@
     }
   },
   "packages/desktop/electron/main/history/workspace-history.test.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 1
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -1105,9 +1102,6 @@
   "packages/desktop/electron/main/index.ts": {
     "@typescript-eslint/no-unsafe-class-instance-assignment": {
       "count": 4
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
     },
     "max-lines-per-function": {
       "count": 3
@@ -1253,9 +1247,6 @@
     }
   },
   "packages/desktop/electron/main/org-file-state.ts": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -1453,9 +1444,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/snapshot.test.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 1
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -1539,9 +1527,6 @@
     }
   },
   "packages/desktop/electron/main/save-pool.test.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 1
-    },
     "@typescript-eslint/unbound-method": {
       "count": 1
     }
@@ -1966,9 +1951,6 @@
   },
   "packages/desktop/electron/main/services/list-kept.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
     "aleph/no-sql-interpolation": {
@@ -2934,9 +2916,6 @@
     }
   },
   "packages/desktop/src/components/AutocompletePopups.tsx": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     },
@@ -4532,9 +4511,6 @@
     }
   },
   "packages/desktop/src/lib/ipc.ts": {
-    "@typescript-eslint/no-invalid-void-type": {
-      "count": 44
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
@@ -4928,9 +4904,6 @@
   },
   "packages/shared/src/formula/functions.ts": {
     "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {

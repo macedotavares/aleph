@@ -316,7 +316,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
 })
 
 describe('surviving the recents', () => {
-  it('the prune forgets the index and keeps the history', async () => {
+  it('the prune forgets the index and keeps the history', () => {
     const data = join(root, 'data')
     const dir = join(data, 'workspaces', workspaceKey(join(root, 'Gone')))
     mkdirSync(dir, { recursive: true })

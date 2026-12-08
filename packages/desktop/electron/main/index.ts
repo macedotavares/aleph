@@ -559,7 +559,7 @@ void app.whenReady().then(() => {
   electronSession.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: ['https://www.youtube-nocookie.com/*'] },
     (details, callback) => {
-      if (details.requestHeaders['Referer'] === undefined) details.requestHeaders['Referer'] = 'https://aleph.local/'
+      details.requestHeaders['Referer'] ??= 'https://aleph.local/'
       callback({ requestHeaders: details.requestHeaders })
     },
   )

@@ -139,7 +139,7 @@ export function PortaledAutocomplete({
     if (!target) return
     // Explicit anchors position against the element itself; contentEditable
     // surfaces position against the caret inside them.
-    const reference = anchorEl ? anchorEl : editorReference(target, anchorOffset)
+    const reference = anchorEl ?? editorReference(target, anchorOffset)
 
     // Watches scroll ancestors, resizes of *both* elements, and layout
     // shifts — which is what makes the async-results case correct without

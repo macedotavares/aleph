@@ -43,7 +43,7 @@ export function toNumber(v: FormulaValue, mark: '.' | ','): number | ErrorValue 
       return 0
     case 'text': {
       const n = readNumber(v.value, mark)
-      return n === null ? ERRORS.notNumber : n
+      return n ?? ERRORS.notNumber
     }
     case 'date':
       return ERRORS.wrongType

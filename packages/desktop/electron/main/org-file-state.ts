@@ -108,7 +108,7 @@ export class EncodedText {
 
   /** Its blob id, hashed in the thread pool. */
   async blob(): Promise<string> {
-    if (this.id === null) this.id = Buffer.from(await webcrypto.subtle.digest('SHA-1', this.encoded())).toString('hex')
+    this.id ??= Buffer.from(await webcrypto.subtle.digest('SHA-1', this.encoded())).toString('hex')
     return this.id
   }
 

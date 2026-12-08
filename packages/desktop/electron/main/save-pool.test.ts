@@ -310,7 +310,7 @@ describe('a file edited outside Aleph while a save flies', () => {
     await landed(() => { expect(staged(s)).toEqual([]) })
   })
 
-  it('keeps its edit when a quit lands the save: the two merge as at any quit, and the next launch loads both', async () => {
+  it('keeps its edit when a quit lands the save: the two merge as at any quit, and the next launch loads both', () => {
     vi.useFakeTimers()
     const s = start()
     flyThenEditOutside(s)
