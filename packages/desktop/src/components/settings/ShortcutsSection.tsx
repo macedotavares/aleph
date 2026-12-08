@@ -40,7 +40,7 @@ const nameOf = (id: string) => catalogAction(id)?.name ?? id
 /** The modifiers a key that works in every app needs, as this system writes them: "⌘, ⌃ or ⌥" on the Mac, "Ctrl or Alt" elsewhere. */
 const GLOBAL_MODIFIERS = (() => {
   const names = [...new Set(['Mod', 'Ctrl', 'Alt'].map(formatKeys))]
-  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+  return `${names.slice(0, -1).join(', ')} or ${String(names[names.length - 1])}`
 })()
 
 export function ShortcutsSection() {

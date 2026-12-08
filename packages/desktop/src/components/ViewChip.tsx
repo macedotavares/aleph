@@ -180,7 +180,7 @@ function ShownNames({ ids, lead }: { ids: readonly string[]; lead: boolean }) {
     const def = definitions.find((d) => d.block.id === id)
     return (def === undefined ? '' : contentToPlainText(def.block.content).trim()) || 'a property'
   })
-  const listed = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  const listed = names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${String(names[names.length - 1])}`
   return (
     <span title={`Each node shows ${listed} at the end of its line.`}>
       {lead ? ' · ' : ''}Shows {names.join(', ')}

@@ -56,7 +56,7 @@ function trashDay(at: number, now = Date.now()): string {
   if (days === 1) return "Yesterday";
   const year =
     d.getFullYear() === new Date(now).getFullYear() ? "" : ` ${d.getFullYear()}`;
-  return `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}${year}`;
+  return `${String(DAY_NAMES[d.getDay()])}, ${d.getDate()} ${String(MONTH_NAMES[d.getMonth()])}${year}`;
 }
 
 /** The Trash's windows, read in one call. */

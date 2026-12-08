@@ -6319,9 +6319,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -6331,7 +6328,7 @@
       "count": 11
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -6427,7 +6424,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/desktop/src/components/InheritedFieldRows.tsx": {
@@ -6769,11 +6766,6 @@
       "count": 2
     }
   },
-  "packages/desktop/src/components/SuggestionRow.tsx": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    }
-  },
   "packages/desktop/src/components/TabBar.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
@@ -6851,7 +6843,7 @@
       "count": 6
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 3
     },
     "max-lines-per-function": {
       "count": 1
@@ -6860,9 +6852,6 @@
   "packages/desktop/src/components/ViewChip.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
     },
     "complexity": {
       "count": 1
@@ -7052,7 +7041,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -7083,9 +7072,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/snapshot.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -7131,9 +7117,6 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
     },
     "complexity": {
       "count": 1
@@ -7353,7 +7336,7 @@
       "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -7654,9 +7637,6 @@
   },
   "packages/desktop/src/components/settings/ShortcutsSection.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -8529,7 +8509,7 @@
   },
   "packages/desktop/src/lib/app-version.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/desktop/src/lib/appearance-color.test.ts": {
@@ -8602,7 +8582,7 @@
   },
   "packages/desktop/src/lib/device-line.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/desktop/src/lib/drawn-caret.ts": {
@@ -8626,9 +8606,6 @@
     },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
     },
     "no-irregular-whitespace": {
       "count": 2
@@ -8809,7 +8786,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/desktop/src/lib/graph-layout.ts": {
@@ -9475,7 +9452,7 @@
   },
   "packages/desktop/src/styles/type-tokens.test.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/desktop/src/test-setup.ts": {

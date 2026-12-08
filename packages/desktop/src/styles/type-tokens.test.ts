@@ -33,7 +33,7 @@ describe('type tokens', () => {
         // A size of 0 draws no text: a run whose spaces only part what it
         // holds, as wide as its `word-spacing` (a row's inline tags, D115).
         if (value.includes('var(') || KEYWORDS.has(value) || (m[1] === 'font-size' && value === '0')) return
-        literals.push(`${name}:${i + 1} ${m[1]}: ${value}`)
+        literals.push(`${name}:${i + 1} ${String(m[1])}: ${value}`)
       })
     }
     expect(literals).toEqual([])

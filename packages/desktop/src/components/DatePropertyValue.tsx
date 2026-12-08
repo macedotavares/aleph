@@ -133,7 +133,7 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
   // A repeating value says so beside its pill, the words in the tooltip;
   // a click opens the picker, as the calendar's does (DT4).
   const repeater = repeat === undefined ? null : repeaterOf(repeat)
-  const repeatWords = repeater === null ? '' : `${repeaterWords(repeater)} (${repeat})`
+  const repeatWords = repeater === null ? '' : `${repeaterWords(repeater)} (${String(repeat)})`
   const repeatIcon = repeater !== null && (
     <button
       type="button"

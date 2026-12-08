@@ -18,7 +18,7 @@ function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undef
   // Drop middle crumbs first — the rightmost (immediate parent) is the
   // most disambiguating signal and the leftmost gives the root context.
   if (labels.length >= 3) {
-    const compact = `${labels[0]} › … › ${labels[labels.length - 1]}`
+    const compact = `${String(labels[0])} › … › ${String(labels[labels.length - 1])}`
     if (compact.length <= 60) return compact
   }
   return joined.slice(0, 60) + '…'

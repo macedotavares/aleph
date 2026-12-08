@@ -52,7 +52,7 @@ export function installLabels(run: GraphRun): () => void {
     const measure = measureOf(i)
     const lines = wrapLabel(label, measure)
     // A busy node's count, a line of its own under its label (EA14e).
-    if (Number(scene.more[i]) > 0) lines.push(`+${scene.more[i]}`)
+    if (Number(scene.more[i]) > 0) lines.push(`+${String(scene.more[i])}`)
     scene.lines[i] = lines
     scene.width[i] = Math.max(...lines.map(measure))
     known[i] = 1

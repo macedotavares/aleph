@@ -95,7 +95,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
   } else if (calendarDepth === 2) {
     // "September 2026", from the month's heading.
     const month = readMonthHeading(hoistedBlock.content)
-    titleText = month === null ? hoistedBlock.content : `${MONTH_NAMES[month.m - 1]} ${month.y}`
+    titleText = month === null ? hoistedBlock.content : `${String(MONTH_NAMES[month.m - 1])} ${month.y}`
   } else if (calendarDepth === 3) {
     const formatted = calendarLabel('day', hoistedBlock.content) ?? hoistedBlock.content
     // The date alone; a marker beside it says it is today (`TodayMarker`).

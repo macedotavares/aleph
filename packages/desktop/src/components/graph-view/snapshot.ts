@@ -50,7 +50,7 @@ export function installSnapshot(run: GraphRun): () => void {
         if (known[i] === 0) {
           const measure = run.measureOf(i)
           lines = wrapLabel(name?.label ?? '', measure)
-          if (Number(scene.more[i]) > 0) lines.push(`+${scene.more[i]}`)
+          if (Number(scene.more[i]) > 0) lines.push(`+${String(scene.more[i])}`)
           width = Math.max(...lines.map(measure))
         }
         const w = width * ms.labelScale

@@ -23,5 +23,5 @@ export function versionLine(v: AppVersion): string {
 export function versionStage(version: string): string | null {
   const m = /^0\.(\d+)\.(\d+)$/.exec(version)
   if (m === null) return null
-  return `Phase ${m[1]} of 5, stage ${m[2]}, before the first public release (1.0).`
+  return `Phase ${String(m[1])} of 5, stage ${String(m[2])}, before the first public release (1.0).`
 }

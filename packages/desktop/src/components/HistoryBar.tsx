@@ -19,7 +19,7 @@ function dayOf(ms: number): string {
   if (same(d, today)) return 'Today'
   if (same(d, yesterday)) return 'Yesterday'
   const year = d.getFullYear() === today.getFullYear() ? '' : ` ${d.getFullYear()}`
-  return `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}${year}`
+  return `${String(DAY_NAMES[d.getDay()])}, ${d.getDate()} ${String(MONTH_NAMES[d.getMonth()])}${year}`
 }
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })

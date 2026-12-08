@@ -82,7 +82,7 @@ const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 function shortDay(p: DateTime): string {
-  return `${SHORT_DAYS[new Date(p.y, p.m - 1, p.d).getDay()]} ${p.d} ${SHORT_MONTHS[p.m - 1]}`
+  return `${String(SHORT_DAYS[new Date(p.y, p.m - 1, p.d).getDay()])} ${p.d} ${String(SHORT_MONTHS[p.m - 1])}`
 }
 
 function asDate(p: DateTime): Date {

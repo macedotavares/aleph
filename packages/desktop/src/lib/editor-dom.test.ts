@@ -227,8 +227,8 @@ describe('syncAutoLinks', () => {
   // The editor's children as `text` and `[link]`, for compact assertions.
   function shape(el: HTMLElement): string {
     return Array.from(el.childNodes).map(n =>
-      (n as HTMLElement).classList?.contains('auto-link') ? `[${n.textContent}]`
-        : (n as HTMLElement).classList?.contains('inline-link') ? `<${n.textContent}>`
+      (n as HTMLElement).classList?.contains('auto-link') ? `[${String(n.textContent)}]`
+        : (n as HTMLElement).classList?.contains('inline-link') ? `<${String(n.textContent)}>`
         : n.textContent,
     ).join('|')
   }
