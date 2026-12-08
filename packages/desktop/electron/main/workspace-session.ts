@@ -30,7 +30,7 @@ import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgres
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { applyLibraryView } from './services/views.js'
-import { reloadByHeading } from './org-sync/reload.js'
+import { reloadByHeading } from './org-sync/reload-plan.js'
 import type { Ctx } from './services/context.js'
 import { sendEverything, setChangeSource } from './ipc/graph-changed.js'
 import { joinWaiting } from './document/document.js'

@@ -23,7 +23,7 @@ import { openDatabase } from '../db/index.js'
 import type { Ctx } from '../services/context.js'
 import { recentBlocks } from '../services/block-search.js'
 import { loadWorkspace } from './load.js'
-import { reloadByHeading } from './reload.js'
+import { reloadByHeading } from './reload-plan.js'
 import { renderWorkspace } from './sync.js'
 
 /** A minute's start, as a `:CREATED:` line holds a time. */

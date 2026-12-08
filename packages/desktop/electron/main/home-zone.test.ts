@@ -14,7 +14,7 @@ import { markIndexDirty, readIndexZone, readOrgFileRecords } from './org-file-st
 import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
 import { updateBlock } from './services/block-edits.js'
 import { trashBlock } from './services/trash.js'
-import { reloadByHeading } from './org-sync/reload.js'
+import { reloadByHeading } from './org-sync/reload-plan.js'
 import { renderFiles } from './org-sync/file-scope.js'
 import { renderFolder } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'

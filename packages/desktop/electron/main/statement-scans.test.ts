@@ -17,7 +17,7 @@ import { partialIndexes, planOf, WALK_BY_CHANGE, wholeScans as wholeOf } from '.
 import { loadWorkspace } from './org-sync/load.js'
 import { loadBroadcast } from './org-sync/load-files.js'
 import { OrgWriter } from './org-sync/org-writer.js'
-import { reloadByHeading } from './org-sync/reload.js'
+import { reloadByHeading } from './org-sync/reload-plan.js'
 import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import { listFileNodes } from './services/asset-links.js'

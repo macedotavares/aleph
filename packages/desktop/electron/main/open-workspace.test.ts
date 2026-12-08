@@ -14,7 +14,7 @@ import { DEFAULT_WORKSPACE_SETTINGS, hostTimeZone, present } from '@aleph/shared
 import { loadWorkspace } from './org-sync/load.js'
 import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordIndexZone } from './org-file-state.js'
 import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
-import { reloadByHeading } from './org-sync/reload.js'
+import { reloadByHeading } from './org-sync/reload-plan.js'
 import type { Ctx } from './services/context.js'
 import { getOrCreateDate } from './services/calendar-dates.js'
 import { createBlock, updateBlock } from './services/block-edits.js'

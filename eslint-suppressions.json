@@ -985,6 +985,32 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/org-sync/reload-plan.ts": {
+    "@typescript-eslint/prefer-optional-chain": {
+      "count": 1
+    },
+    "aleph/no-prepare-in-loop": {
+      "count": 1
+    },
+    "aleph/no-sql-interpolation": {
+      "count": 2
+    },
+    "complexity": {
+      "count": 3
+    },
+    "max-depth": {
+      "count": 6
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-duplicated-branches": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/org-sync/reload-settle.ts": {
     "complexity": {
       "count": 1
@@ -1034,32 +1060,17 @@
     }
   },
   "packages/desktop/electron/main/org-sync/reload.ts": {
-    "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
-    "aleph/no-sql-interpolation": {
-      "count": 2
-    },
     "complexity": {
-      "count": 4
+      "count": 1
     },
     "max-depth": {
-      "count": 10
-    },
-    "max-lines": {
-      "count": 1
+      "count": 4
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 6
-    },
-    "sonarjs/no-duplicated-branches": {
-      "count": 1
+      "count": 2
     }
   },
   "packages/desktop/electron/main/org-sync/serialize-data.ts": {
