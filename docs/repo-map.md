@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 620, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 254 files
+- `present` (function) packages/shared/src/present.ts, 255 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 75 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 74 files
@@ -131,9 +131,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1436, most imported first.
+Showing 60 of 1440, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 119 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 102 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 46 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files

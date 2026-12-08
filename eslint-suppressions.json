@@ -1367,17 +1367,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/holders-kept.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/kept-counts.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -1809,17 +1798,6 @@
   "packages/desktop/electron/main/services/typed-field-rows.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/unlinked-kept.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/services/value-labels.test.ts": {

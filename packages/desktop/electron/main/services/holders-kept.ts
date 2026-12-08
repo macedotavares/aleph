@@ -25,18 +25,7 @@ import { LIST_FIRST_WINDOW, type ChangeSet, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx, HolderEntry, HoldersPort } from './context.js'
 import { compareHolders, holdersAmong, readHolders } from './holders.js'
-
-/** Nodes kept at most: each change set tests its holders against every one. */
-const KEPT_NODES = 4
-
-/** Entries kept across every node, at most: about 150 bytes each, so 75 MB at most, within EA15c's heap line. */
-const KEPT_ENTRIES = 500_000
-
-/** The holders a change set moves in a node's list, at most: past them, the list is let go and sorted again at its next ask. */
-const MOVED_HOLDERS = 2_000
-
-/** Entries moved one by one: past them, the list is rebuilt in one pass. */
-const SPLICED = 16
+import { KeptEntries, type KeptBuild, type KeptList } from './kept-entries.js'
 
 /** What a change set names that a kept list of holders reads. */
 export type HolderChanges = Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'refs' | 'globals' | 'all'>
@@ -66,7 +55,7 @@ export function holderColumns(ctx: Ctx, nodeId: string): HolderColumns {
   }
 }
 
-function entriesOf(columns: HolderColumns): HolderEntry[] {
+function entriesOfColumns(columns: HolderColumns): HolderEntry[] {
   return columns.holders.map((holder, i) => ({
     key: present(columns.keys[i]),
     propertyId: columns.propertyIds[i] ?? null,
@@ -78,32 +67,8 @@ function entriesOf(columns: HolderColumns): HolderEntry[] {
   }))
 }
 
-interface Kept {
-  entries: HolderEntry[]
-  /** How many entries each holder has in the list. */
-  perHolder: Map<string, number>
-  asked: number
-}
-
-/** A sort out, and the ids the writes touched since it began. */
-interface Build {
-  since: Set<string>
-  /** A write let the list go while it ran: it sorts again. */
-  again: boolean
-  done: Promise<boolean>
-}
-
-export class HolderKeeper implements HoldersPort {
-  private readonly kept = new Map<string, Kept>()
-  private readonly builds = new Map<string, Build>()
-  /** One more each time the index is built again, which drops the sorts out. */
-  private generation = 0
-  private clock = 0
-  private readonly build: ((nodeId: string) => Promise<HolderColumns | null>) | null
+export class HolderKeeper extends KeptEntries<'holder', HolderEntry, HolderColumns, KeptList<HolderEntry>, KeptBuild> implements HoldersPort {
   private readonly from: number
-  /** Resolved once the large write that holds the thread's sorts back has ended; null with none running. */
-  private held: Promise<void> | null = null
-  private unheld: (() => void) | null = null
 
   /**
    * `build`: where a whole read and sort goes, the search thread; without
@@ -112,48 +77,8 @@ export class HolderKeeper implements HoldersPort {
    * node).
    */
   constructor({ build = null, from = LIST_FIRST_WINDOW }: { build?: ((nodeId: string) => Promise<HolderColumns | null>) | null; from?: number } = {}) {
-    this.build = build
+    super('holder', compareHolders, build)
     this.from = from
-  }
-
-  /** As `ListKeeper.hold`: no sort starts on the search thread until a large write of your own ends. */
-  hold(): void {
-    if (this.held !== null) return
-    this.held = new Promise((resolve) => (this.unheld = resolve))
-  }
-
-  unhold(): void {
-    const go = this.unheld
-    this.held = null
-    this.unheld = null
-    go?.()
-  }
-
-  /** The node's holders, kept: its entries in References' order, as they are now; null when none are kept. */
-  keptOf(nodeId: string): readonly HolderEntry[] | null {
-    const kept = this.kept.get(nodeId)
-    if (kept === undefined) return null
-    kept.asked = ++this.clock
-    return kept.entries
-  }
-
-  /**
-   * The node's holders read, sorted and kept, when it has enough values and
-   * they aren't kept already; true when they are kept, false for a node too
-   * light to keep or one the sort couldn't keep, which a read reads whole.
-   */
-  async ready(ctx: Ctx, nodeId: string): Promise<boolean> {
-    for (let tries = 0; tries < 3; tries++) {
-      if (this.kept.has(nodeId)) return true
-      const out = this.builds.get(nodeId)
-      if (out !== undefined) {
-        await out.done
-        continue
-      }
-      if (valuesNaming(ctx, nodeId) < this.from) return false
-      if (!(await this.sort(ctx, nodeId))) return false
-    }
-    return false
   }
 
   /**
@@ -162,14 +87,9 @@ export class HolderKeeper implements HoldersPort {
    * end names, whose entries a rename's labels never move.
    */
   take(ctx: Ctx, changes: HolderChanges, followers: readonly string[] = []): void {
-    if (changes.all === true) {
-      this.clear()
-      return
-    }
-    if (this.kept.size === 0 && this.builds.size === 0) return
+    if (this.nothingToMove(changes)) return
     if (changes.globals.includes('definitions') || changes.globals.includes('tag-settings')) {
-      this.kept.clear()
-      for (const build of this.builds.values()) build.again = true
+      this.dropAll()
       return
     }
     const touched = new Set<string>([...changes.blocks, ...changes.fields, ...changes.tags, ...changes.places])
@@ -192,144 +112,36 @@ export class HolderKeeper implements HoldersPort {
         ).get(JSON.stringify(changes.blocks)) === 1
       return unplaced
     }
-    for (const nodeId of [...this.kept.keys()]) {
-      if (mentionedAnew(nodeId) || touched.size > MOVED_HOLDERS) this.kept.delete(nodeId)
-      else this.move(ctx, nodeId, present(this.kept.get(nodeId)), touched)
-    }
-    for (const [nodeId, build] of this.builds) {
-      for (const id of touched) build.since.add(id)
-      if (mentionedAnew(nodeId) || touched.size > MOVED_HOLDERS) build.again = true
-    }
+    this.moveAll(ctx, touched, mentionedAnew)
   }
 
-  /** Nothing kept: the index was built again. A sort out answers nothing. */
-  clear(): void {
-    this.generation++
-    this.kept.clear()
-    this.builds.clear()
+  /** A node with enough direct values: its holders are kept. */
+  protected heavy(ctx: Ctx, nodeId: string): KeptBuild | null {
+    if (valuesNaming(ctx, nodeId) < this.from) return null
+    return { since: new Set(), again: false, done: Promise.resolve(false) }
   }
 
-  /** Reads and sorts the node's holders whole and keeps them; false when it can't. */
-  private sort(ctx: Ctx, nodeId: string): Promise<boolean> {
-    const generation = this.generation
-    const build: Build = { since: new Set(), again: false, done: Promise.resolve(false) }
-    // Out before it starts: a sort made here ends before its first await.
-    this.builds.set(nodeId, build)
-    build.done = (async () => {
-      try {
-        for (let tries = 0; tries < 3; tries++) {
-          // A sort on the thread waits for a large write to end (`hold`).
-          while (this.build !== null && this.held !== null) await this.held
-          if (generation !== this.generation) return false
-          build.again = false
-          build.since.clear()
-          const columns = this.build === null ? null : await this.build(nodeId)
-          if (generation !== this.generation) return false
-          if (build.again) continue
-          const kept: Kept = { entries: columns === null ? readHolders(ctx, nodeId) : entriesOf(columns), perHolder: new Map(), asked: ++this.clock }
-          for (const e of kept.entries) kept.perHolder.set(e.holder, (kept.perHolder.get(e.holder) ?? 0) + 1)
-          this.kept.set(nodeId, kept)
-          // The writes made while it ran, which its read may have missed.
-          if (columns !== null && build.since.size > 0) {
-            if (build.since.size > MOVED_HOLDERS) {
-              this.kept.delete(nodeId)
-              continue
-            }
-            this.move(ctx, nodeId, kept, build.since)
-            if (!this.kept.has(nodeId)) continue
-          }
-          this.evict()
-          return true
-        }
-        return false
-      } finally {
-        if (this.builds.get(nodeId) === build) this.builds.delete(nodeId)
-      }
-    })()
-    return build.done
+  protected readHere(ctx: Ctx, nodeId: string): HolderEntry[] {
+    return readHolders(ctx, nodeId)
   }
 
-  /** The node's entries of the holders among `touched` read again and placed, as many as hold it now. */
-  private move(ctx: Ctx, nodeId: string, kept: Kept, touched: ReadonlySet<string>): void {
-    if (touched.size === 0) return
-    const ids = [...touched]
-    let leaving = 0
-    for (const id of ids) leaving += kept.perHolder.get(id) ?? 0
-    const coming = holdersAmong(ctx, nodeId, ids)
-    if (leaving === 0 && coming.length === 0) return
-    if (leaving + coming.length > MOVED_HOLDERS) {
-      this.kept.delete(nodeId)
-      return
-    }
-    // Out of their places: one by one, or in one pass.
-    if (leaving > 0) {
-      const out = new Set(ids.filter((id) => kept.perHolder.has(id)))
-      if (leaving <= SPLICED) {
-        for (let i = kept.entries.length - 1; i >= 0 && leaving > 0; i--) {
-          if (out.has(present(kept.entries[i]).holder)) {
-            kept.entries.splice(i, 1)
-            leaving--
-          }
-        }
-      } else {
-        kept.entries = kept.entries.filter((e) => !out.has(e.holder))
-      }
-      for (const id of out) kept.perHolder.delete(id)
-    }
-    if (coming.length === 0) return
-    // Into theirs, by a binary search each.
-    const placed = coming.map((entry) => ({ entry, at: indexFor(kept.entries, entry) }))
-    if (placed.length <= SPLICED) {
-      // Each insert moves the places after it: the last place first.
-      placed.sort((a, b) => b.at - a.at || compareHolders(b.entry, a.entry))
-      for (const { entry, at } of placed) kept.entries.splice(at, 0, entry)
-    } else {
-      placed.sort((a, b) => a.at - b.at || compareHolders(a.entry, b.entry))
-      const merged: HolderEntry[] = []
-      let next = 0
-      for (let i = 0; i <= kept.entries.length; i++) {
-        while (next < placed.length) {
-          const p = present(placed[next])
-          if (p.at !== i) break
-          merged.push(p.entry)
-          next++
-        }
-        if (i < kept.entries.length) merged.push(present(kept.entries[i]))
-      }
-      kept.entries = merged
-    }
-    for (const { entry } of placed) kept.perHolder.set(entry.holder, (kept.perHolder.get(entry.holder) ?? 0) + 1)
+  protected entriesOf(columns: HolderColumns): HolderEntry[] {
+    return entriesOfColumns(columns)
   }
 
-  /** The nodes asked least lately go, past the nodes and entries kept. */
-  private evict(): void {
-    let entries = 0
-    for (const kept of this.kept.values()) entries += kept.entries.length
-    const byAge = [...this.kept].sort((a, b) => a[1].asked - b[1].asked)
-    for (const [nodeId, kept] of byAge) {
-      if (entries <= KEPT_ENTRIES && this.kept.size <= KEPT_NODES) break
-      if (this.kept.size === 1) break
-      this.kept.delete(nodeId)
-      entries -= kept.entries.length
-    }
+  protected made(_build: KeptBuild, entries: HolderEntry[], asked: number): KeptList<HolderEntry> {
+    return { entries, per: new Map(), asked }
+  }
+
+  /** The node's entries of the holders among `ids`, read again starting from each one. */
+  protected among(ctx: Ctx, nodeId: string, _kept: KeptList<HolderEntry>, ids: string[]): HolderEntry[] {
+    return holdersAmong(ctx, nodeId, ids)
   }
 }
 
 /** How many values name the node, from the kept count of its fields (`value_fields`): one row a definition, whatever the count. */
 function valuesNaming(ctx: Ctx, nodeId: string): number {
   return statement(ctx.db, 'SELECT coalesce(sum(count), 0) FROM value_fields WHERE node = ?', { pluck: true }).get(nodeId) as number
-}
-
-/** Where `entry` goes: past every entry that comes before it. */
-function indexFor(entries: readonly HolderEntry[], entry: HolderEntry): number {
-  let lo = 0
-  let hi = entries.length
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1
-    if (compareHolders(present(entries[mid]), entry) < 0) lo = mid + 1
-    else hi = mid
-  }
-  return lo
 }
 
 /** The nodes' holders kept, those heavy enough, before a read of them: nothing without a keeper. */

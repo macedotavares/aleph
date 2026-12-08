@@ -54,6 +54,38 @@ Numbers are jscpd's order, largest first, on main at cb55c8d.
 | 34 | `document/document.ts` | `document/*`, the same |
 | 29, 31 to 33 | `shared/src/outline-edits.ts` | the row gestures' engine (`docs/engine.md`, The row gestures): merged once that area's tests are read, with the walk run after |
 
+### The answers (2026-12-08)
+
+- **23 and 35: merge, as group M.** Five supervisors of a request thread are
+  written by hand, in two families. Three answer `null` when the thread
+  fails and start it again up to three times: the search thread
+  (`services/search-runs.ts`), the places thread (`graph-places.ts`) and the
+  snapshot thread (`org-sync/snapshot-builds.ts`, which jscpd misses: its
+  names differ). Two reject the waiting answers and leave the thread unref'd:
+  the tile cuts (`map/tile-cuts.ts`) and the save's bytes (`save-bytes.ts`).
+  One `requestThread` in `electron/main/threads.ts`, its failure mode a
+  parameter, serves both: started on the first ask, answers by id, every
+  waiting answer settled when the thread fails, `stop`. The search thread is
+  the kept lists' hot path, so the merge keeps its message per ask and its
+  audit line, and the three restarting threads' e2e specs run after it.
+- **11: merge.** Both stretches write what goes under a heading after its
+  drawer, or with none: a code block's source block, a quote block's passage,
+  then the note's lines. Same by intent; one local writer in `serialize.ts`,
+  byte for byte the same, which `serialize.test.ts`'s round trips hold.
+- **7: left to the clause row's split.** The clone is the end of the Shape
+  editor's select and the start of the Kind editor's. `SearchClauseRow.tsx`
+  is 1,254 lines with nineteen `Select`s, several of them a list of
+  `{ key, label }` choices picked by key (Relation, Task, Shape); one choice
+  select for those is the split's to make, not a merge to do inside a file
+  over its ceiling.
+- **28: to the design system.** The two viewers share their close button, a
+  ghost chrome `Button` around the `dismiss` icon. Twelve components draw a
+  dismiss button of their own; whether one close-button primitive serves them
+  is `docs/design-system.md`'s question, not a two-file merge.
+- **36: merge.** `org-inline.ts` joins neighbouring text pieces of one style
+  twice, after a parse and after the highlight settles: one local
+  `joinNeighbours`.
+
 ## Method
 
 - **Behaviour stays the same.** A merge moves code; the merged helper does
@@ -111,3 +143,13 @@ Each commit adds its line here.
   reach it; a run against a workspace is the Mac's. Their frozen
   `require-await` findings went with the stubs (`pnpm lint:prune`, with
   `trash.ts`'s from D).
+- **E and F** (2026-12-08), one commit, since a change to either keeper alone
+  re-cuts their clones into new ones the gate refuses: `WriteHold` in
+  `services/write-hold.ts`, the hold the five keepers (lists, searches,
+  holders, Unlinked, days) each kept a copy of; and `KeptEntries` in
+  `services/kept-entries.ts`, the base the holders' and Unlinked keepers
+  extend, with the lists, the reads out, the move and the eviction once. The
+  hold adds no call per row; the move keeps its loops, the entry's block read
+  by its key (`holder`, `block`), not through a call. A read that runs here
+  still ends before its first await. Both stay inside `services/`. jscpd: 20
+  clones, none new.
