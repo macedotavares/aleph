@@ -1195,8 +1195,9 @@ it starts.
 ### Where it starts
 
 `packages/api` is a one-procedure tRPC skeleton: Express and tRPC with a
-`blocks.health` query, a Supabase client, no schema, no auth, no
-signatures. `packages/shared` has no signed-block types. The desktop has no
+`blocks.health` query, no database client, no schema, no auth, no
+signatures (the Supabase client and its token-check stub, left from Draft 16,
+went on 2026-12-08 with CH3's dead code). `packages/shared` has no signed-block types. The desktop has no
 key pair, no publish UI, no tRPC client and no resolver.
 
 ### Order
@@ -1244,8 +1245,7 @@ signed over `{ id, content, type, parent_id, created_at, updated_at }`.
 
 ### N3 — API rebuild (L)
 
-**Scope**: replace the Supabase scaffolding with a real schema and
-auth-by-signature. Spec §18.5.
+**Scope**: build on the skeleton a real schema and auth-by-signature. Spec §18.5.
 
 **Files**:
 - `packages/api/migrations/`: per-version files (CLAUDE.md rule §6).

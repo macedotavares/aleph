@@ -234,8 +234,7 @@ planned. `packages/mobile` (phase 2, 2026-10-21) holds the iPhone app's
 Xcode project, with no `package.json`, so pnpm and Turborepo pass it by.
 
 `packages/api` is a skeleton today: Express and tRPC with one
-`blocks.health` query and a Supabase client left from Draft 16. Phase 3
-rebuilds it.
+`blocks.health` query. Phase 3 rebuilds it.
 
 ### 3.2 The Org Files Are the Source of Truth
 
@@ -4638,8 +4637,7 @@ the signature. No password, no session token, no third-party provider.
 
 Backing up the key is the user's responsibility; exporting an encrypted key
 bundle, and recovery from a lost passphrase, come later. Nothing is built.
-The instance skeleton's placeholder token check, from the Supabase era, goes
-in stage N3.
+The instance skeleton has no auth check; stage N3 adds the signature's.
 
 ---
 
@@ -4728,8 +4726,8 @@ behind one interface, and nothing committed without the user's approval.
 Aleph is hosted by its author and open to any user, and self-hosting is
 supported and documented. Self-hosted deployment is Docker Compose, running
 the same `packages/api`. The desktop app needs no server at all; an instance
-matters only to publishing. Today's `docker-compose.yml` still points at the
-Supabase-era skeleton and gets rebuilt in stage N3.
+matters only to publishing. Today's `docker-compose.yml` runs the skeleton
+beside a development Postgres and gets rebuilt in stage N3.
 
 ### 17.2 Open Block Format
 

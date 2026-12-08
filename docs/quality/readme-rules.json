@@ -7,19 +7,6 @@
     ]
   },
   {
-    "folder": "packages/api/src/db",
-    "forbids": [
-      "packages/api/src/routers",
-      "packages/api/src/services"
-    ]
-  },
-  {
-    "folder": "packages/api/src/routers",
-    "forbids": [
-      "packages/api/src/db"
-    ]
-  },
-  {
     "folder": "packages/api/src/services",
     "forbids": [
       "packages/api/src/routers"

@@ -111,11 +111,11 @@ Showing 40 of 109, most imported first.
 
 Showing 7 of 7, most imported first.
 
-- `config` (const) packages/api/src/config.ts, 2 files
 - `router` (const) packages/api/src/trpc.ts, 2 files
 - `appRouter` (const) packages/api/src/routers/_app.ts, 1 file
 - `blocksRouter` (const) packages/api/src/routers/blocks.ts, 1 file
 - `blocksService` (const) packages/api/src/services/blocks.ts, 1 file
+- `config` (const) packages/api/src/config.ts, 1 file
 - `createContext` (function) packages/api/src/trpc.ts, 1 file
 - `publicProcedure` (const) packages/api/src/trpc.ts, 1 file
 
