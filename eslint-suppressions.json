@@ -29,7 +29,7 @@
   },
   "packages/desktop/audit/budgets.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 4
     }
   },
   "packages/desktop/audit/crdt/automerge.ts": {
@@ -103,7 +103,7 @@
       "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 35
+      "count": 15
     },
     "max-lines": {
       "count": 1
@@ -143,7 +143,7 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 8
+      "count": 6
     }
   },
   "packages/desktop/audit/graph/src/app-draw.ts": {
@@ -166,7 +166,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 4
     }
   },
   "packages/desktop/audit/graph/src/app-gpu-layout.ts": {
@@ -212,7 +212,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 20
+      "count": 14
     }
   },
   "packages/desktop/audit/graph/src/app-levels.ts": {
@@ -264,7 +264,7 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 13
+      "count": 11
     }
   },
   "packages/desktop/audit/graph/src/app-tune.ts": {
@@ -387,7 +387,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/desktop/audit/graph/src/open.ts": {
@@ -424,7 +424,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
@@ -458,7 +458,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 27
+      "count": 26
     }
   },
   "packages/desktop/audit/large-write.spec.ts": {
@@ -490,7 +490,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 29
+      "count": 28
     }
   },
   "packages/desktop/audit/library-filter.spec.ts": {
@@ -501,7 +501,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
+      "count": 5
     },
     "unicorn/prefer-structured-clone": {
       "count": 1
@@ -542,7 +542,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 10
+      "count": 8
     }
   },
   "packages/desktop/audit/outside-reload.spec.ts": {
@@ -577,7 +577,7 @@
       "count": 7
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 36
+      "count": 35
     }
   },
   "packages/desktop/audit/relaunch.spec.ts": {
@@ -617,7 +617,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 55
+      "count": 29
     },
     "no-useless-assignment": {
       "count": 1
@@ -660,7 +660,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 23
+      "count": 18
     }
   },
   "packages/desktop/audit/targets.ts": {
@@ -716,9 +716,6 @@
     },
     "@typescript-eslint/require-await": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
     },
     "max-lines": {
       "count": 1
@@ -797,7 +794,7 @@
   },
   "packages/desktop/e2e/collapse-all.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 5
     }
   },
   "packages/desktop/e2e/command-palette.spec.ts": {
@@ -834,7 +831,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 23
+      "count": 18
     }
   },
   "packages/desktop/e2e/corners.spec.ts": {
@@ -862,7 +859,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/desktop/e2e/day-bars.spec.ts": {
@@ -987,9 +984,6 @@
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
     }
   },
   "packages/desktop/e2e/graph-drag.spec.ts": {
@@ -1006,7 +1000,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/desktop/e2e/graph-frames.spec.ts": {
@@ -1025,9 +1019,6 @@
   "packages/desktop/e2e/graph-ink.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
     }
   },
   "packages/desktop/e2e/graph-labels.spec.ts": {
@@ -1087,7 +1078,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 10
+      "count": 6
     }
   },
   "packages/desktop/e2e/history.spec.ts": {
@@ -1171,7 +1162,7 @@
   },
   "packages/desktop/e2e/keep-page.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/desktop/e2e/keep-trail.spec.ts": {
@@ -1257,7 +1248,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 19
+      "count": 18
     },
     "no-irregular-whitespace": {
       "count": 1
@@ -1293,7 +1284,7 @@
       "count": 9
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/desktop/e2e/media-figures.spec.ts": {
@@ -1321,7 +1312,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 8
+      "count": 5
     }
   },
   "packages/desktop/e2e/move-to.spec.ts": {
@@ -1430,22 +1421,16 @@
   "packages/desktop/e2e/pill-fill.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
     }
   },
   "packages/desktop/e2e/pill-modified-enter.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
     }
   },
   "packages/desktop/e2e/pill-row-arrows.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 2
     },
     "no-irregular-whitespace": {
       "count": 2
@@ -1483,7 +1468,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 3
     }
   },
   "packages/desktop/e2e/property-value-editing.spec.ts": {
@@ -1702,9 +1687,6 @@
     },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 2
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/settings-resize-corner.spec.ts": {
@@ -1774,7 +1756,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 3
     }
   },
   "packages/desktop/e2e/tag-clause-picker.spec.ts": {
@@ -1928,12 +1910,12 @@
   },
   "packages/desktop/e2e/trash-scroll.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/desktop/e2e/trash-view.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/desktop/e2e/trigger-menus.spec.ts": {
@@ -2016,9 +1998,6 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/view-fade.spec.ts": {
@@ -2066,7 +2045,7 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/desktop/e2e/welcome.spec.ts": {
@@ -5920,7 +5899,7 @@
   },
   "packages/desktop/scripts/grow-workspace.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 27
+      "count": 20
     }
   },
   "packages/desktop/scripts/map-styles.ts": {
@@ -5928,7 +5907,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
+      "count": 2
     },
     "sonarjs/no-duplicate-string": {
       "count": 1
@@ -9439,11 +9418,6 @@
       "count": 1
     }
   },
-  "packages/desktop/test-support/audit-budgets.test.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    }
-  },
   "packages/desktop/test-support/counted.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
@@ -9451,12 +9425,7 @@
   },
   "packages/desktop/test-support/link-rows.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 7
-    }
-  },
-  "packages/desktop/test-support/list-rows.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 14
+      "count": 2
     }
   },
   "packages/desktop/test-support/named-node.ts": {

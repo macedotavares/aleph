@@ -16,13 +16,16 @@ export function listRowsCounted(db: Database): string[] {
       )
       .all() as Array<Record<string, string | number>>
   )
-    .map((r) => `${r['id']} ${r['a']} ${r['b']} ${r['c']} ${r['d']} ${r['e']} ${r['f']}`)
+    .map((r) => `${String(r['id'])} ${String(r['a'])} ${String(r['b'])} ${String(r['c'])} ${String(r['d'])} ${String(r['e'])} ${String(r['f'])}`)
     .sort()
 }
 
 export function listRowsKept(db: Database): string[] {
   return (db.prepare('SELECT parent_id, rows, tasks, done, held, held_tasks, held_done FROM list_rows').all() as Array<Record<string, string | number>>)
-    .map((r) => `${r['parent_id']} ${r['rows']} ${r['tasks']} ${r['done']} ${r['held']} ${r['held_tasks']} ${r['held_done']}`)
+    .map(
+      (r) =>
+        `${String(r['parent_id'])} ${String(r['rows'])} ${String(r['tasks'])} ${String(r['done'])} ${String(r['held'])} ${String(r['held_tasks'])} ${String(r['held_done'])}`,
+    )
     .sort()
 }
 

@@ -114,7 +114,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
     .filter(({ l, i }) => i > calendar && i < calendarEnd && level(l) === 3)
   const yearAt = present(years.at(-1)).i
   const year = Number(present(lines[yearAt]).slice(4).trim())
-  if (!Number.isInteger(year)) throw new Error(`the calendar's last year is not a year: ${lines[yearAt]}`)
+  if (!Number.isInteger(year)) throw new Error(`the calendar's last year is not a year: ${String(lines[yearAt])}`)
   const yearRows = lines.slice(yearAt, subtreeEnd(yearAt))
 
   const base = blocks(lines)
@@ -131,7 +131,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
       const day = /^(\*+ )(\d{4})-(\d{2})-(\d{2}) \w+$/.exec(next)
       if (day !== null) {
         const weekday = WEEKDAYS[new Date(Date.UTC(to, Number(day[3]) - 1, Number(day[4]))).getUTCDay()]
-        return `${day[1]}${to}-${day[3]}-${day[4]} ${weekday}`
+        return `${String(day[1])}${to}-${String(day[3])}-${String(day[4])} ${String(weekday)}`
       }
       next = next.replace(new RegExp(`^(\\*+ )${year}(-\\d{2} \\w+)?$`), (_m, stars: string, month?: string) => `${stars}${to}${month ?? ''}`)
       return next
@@ -235,7 +235,7 @@ function grownMessage(message: string, defined: Set<string>, copies: number): st
     if (m === null) continue
     const ids = present(m[2]).split(' ').filter(s => s !== '')
     const all = ids.flatMap(id => (defined.has(id) ? [id, ...Array.from({ length: copies }, (_, c) => copyId(c + 1, id))] : [id]))
-    lines[i] = `${m[1]}: ${all.join(' ')}`
+    lines[i] = `${String(m[1])}: ${all.join(' ')}`
     if (m[1] === 'Blocks') blocksNamed = all.length
   }
   if (blocksNamed !== null) {
@@ -358,7 +358,7 @@ export async function growHistory(opts: { from: string; out: string; last: numbe
     await write('done\n')
     importer.stdin.end()
     const code = await exited
-    if (code !== 0) throw new Error(`git fast-import exited with ${code}`)
+    if (code !== 0) throw new Error(`git fast-import exited with ${String(code)}`)
     const grownBundle = monthBundle(Date.now(), hostTimeZone())
     mkdirSync(historyBundleDir(outDir), { recursive: true })
     git(grownRepo, ['bundle', 'create', '--quiet', join(historyBundleDir(outDir), grownBundle), 'refs/heads/main'])

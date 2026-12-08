@@ -46,7 +46,7 @@ function args(text: string): string[] {
 function mapColour(css: string): string {
   if (/^#[0-9a-f]{6}$/i.test(css)) return css.toLowerCase()
   const m = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\s*\)$/.exec(css)
-  if (m) return `rgba(${m[1]},${m[2]},${m[3]},${m[4]})`
+  if (m) return `rgba(${String(m[1])},${String(m[2])},${String(m[3])},${String(m[4])})`
   throw new Error(`map:styles: ${css} is neither hex nor rgb(r g b / a)`)
 }
 

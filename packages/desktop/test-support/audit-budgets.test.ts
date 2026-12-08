@@ -306,7 +306,7 @@ describe('check, the catalogue (decision 13)', () => {
       run('budget-grown', 28_000, [made('Home'), made('Tags')]),
     )
     expect(rulesOf(r).every(x => x === 'catalogue')).toBe(true)
-    const said = r.failures.map(f => `${f.gesture}: ${f.message}`)
+    const said = r.failures.map(f => `${String(f.gesture)}: ${f.message}`)
     expect(said.some(s => s.startsWith('a new view'))).toBe(true)
     expect(said.some(s => s.startsWith('the Map') && s.includes('grown'))).toBe(true)
     expect(said.some(s => s.startsWith('Tags') && s.includes('quiet'))).toBe(true)

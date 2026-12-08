@@ -7,7 +7,7 @@ import { queryTargets, textLinks } from '../electron/main/db/links.js'
 
 export function linkRows(db: Database): { table: string[]; texts: string[] } {
   const table = (db.prepare('SELECT source_kind, source_id, kind, target, sole FROM block_links').all() as Array<Record<string, unknown>>).map(
-    (r) => `${r['source_kind']} ${r['source_id']} ${r['kind']} ${r['target']} ${r['sole']}`,
+    (r) => `${String(r['source_kind'])} ${String(r['source_id'])} ${String(r['kind'])} ${String(r['target'])} ${String(r['sole'])}`,
   )
   const texts: string[] = []
   for (const { id, content } of db.prepare('SELECT id, content FROM blocks').all() as Array<{ id: string; content: string }>) {
