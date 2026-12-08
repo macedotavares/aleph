@@ -21,7 +21,7 @@ Showing 50 of 620, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
-- `TaskState` (type) packages/shared/src/types/block.ts, 24 files
+- `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 22 files
 - `Block` (interface) packages/shared/src/types/block.ts, 22 files
@@ -82,12 +82,11 @@ Showing 40 of 109, most imported first.
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `normalizeNote` (function) packages/org/src/note.ts, 4 files
+- `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 3 files
-- `TagInverse` (interface) packages/org/src/tag-field-settings.ts, 3 files
-- `TagPartOf` (interface) packages/org/src/tag-field-settings.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -102,10 +101,11 @@ Showing 40 of 109, most imported first.
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
 - `unescapeOrgLabel` (const) packages/org/src/links.ts, 3 files
-- `OrgTagTask` (interface) packages/org/src/types.ts, 2 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 2 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
 - `PropertyValues` (interface) packages/org/src/serialize-types.ts, 2 files
+- `RESERVED_KEYS` (const) packages/org/src/types.ts, 2 files
+- `SubtreeCache` (interface) packages/org/src/serialize-types.ts, 2 files
 
 ## packages/api
 

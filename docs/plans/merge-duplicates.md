@@ -153,3 +153,10 @@ Each commit adds its line here.
   by its key (`holder`, `block`), not through a call. A read that runs here
   still ends before its first await. Both stay inside `services/`. jscpd: 20
   clones, none new.
+- **G** (2026-12-08): `plainOrgBlock(content, level, task)` moved to
+  `org/src/types.ts`, beside `OrgBlock`, the one maker of a block's empty
+  fields. The parser starts each heading's block from it and keeps its own
+  reading state (the note's lines, the planning line, the code and the
+  quote) in a `Reading` apart, so the block it fills is the one it pushes,
+  with no copy of fifty fields; the fragment reader and the trash's lines
+  make theirs with it. The org tests: 405 passed.

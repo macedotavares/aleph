@@ -10,7 +10,7 @@
 import { CODE_KIND, parseOutlineText, pasteIsOrg, present, textToContent, type OutlineNode } from '@aleph/shared'
 import { parse, parsePreamble } from './parse.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
-import type { OrgBlock } from './types.js'
+import { plainOrgBlock, type OrgBlock } from './types.js'
 
 export interface FragmentNode {
   block: OrgBlock
@@ -63,68 +63,6 @@ function readDrawerlessCode(block: OrgBlock): void {
   block.codeHeader = begin.header
   block.content = lines.slice(1, end).map(line => readSrcLine(line, begin.indent)).join('\n')
   block.note = lines.slice(end + 1).join('\n').trim()
-}
-
-/** A heading the fragment didn't write, made from a line of text: what an outline paste reads into. */
-export function plainOrgBlock(content: string, level: number, task: OrgBlock['task'] = null): OrgBlock {
-  return {
-    level,
-    content,
-    codeHeader: null,
-    clipPlace: null,
-    clipDocument: null,
-    origin: null,
-    changedBy: null,
-    madeAt: null,
-    geo: null,
-    radius: null,
-    quiet: false,
-    role: null,
-    propertyOf: null,
-    id: null,
-    aliases: [],
-    tags: [],
-    createdAt: null,
-    updatedAt: null,
-    properties: [],
-    propType: null,
-    propMulti: null,
-    propValuesMode: null,
-    propSuggest: null,
-    propDefault: null,
-    propSetBy: null,
-    propInverse: null,
-    propPartOf: false,
-    propFromParent: false,
-    propInverseFor: [],
-    propPartOfFor: [],
-    requiredIds: [],
-    hiddenKeys: [],
-    templateDeleted: [],
-    kind: null,
-    queryJson: null,
-    trailFrom: null,
-    trailTo: null,
-    viewSort: null,
-    viewGroup: null,
-    viewFilter: null,
-    viewWhere: null,
-    viewShow: null,
-    templateTag: null,
-    templateSourceId: null,
-    color: null,
-    extends: [],
-    tagChildren: null,
-    tagTask: null,
-    tagClippings: false,
-    note: '',
-    task,
-    closedAt: null,
-    planning: null,
-    lastRepeat: null,
-    trashedAt: null,
-    trashedFrom: [],
-  }
 }
 
 /**
