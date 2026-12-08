@@ -383,7 +383,13 @@ export function ReferenceSubsection({
             />
           ))}
           {showLoadMore && (
-            <Button variant="text" className="references-load-more" onClick={onLoadMore}>
+            <Button
+              variant="text"
+              className="references-load-more"
+              onClick={() => {
+                void onLoadMore?.()
+              }}
+            >
               Show more…
             </Button>
           )}
@@ -524,7 +530,13 @@ function ClonedInSubsection({
             />
           ))}
           {showLoadMore && (
-            <Button variant="text" className="references-load-more" onClick={onLoadMore}>
+            <Button
+              variant="text"
+              className="references-load-more"
+              onClick={() => {
+                void onLoadMore()
+              }}
+            >
               Show more…
             </Button>
           )}
