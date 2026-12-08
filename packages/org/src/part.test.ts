@@ -403,7 +403,7 @@ describe('a list read by its window, and the headings asked for (EA15b part 4c)'
   })
 
   it('keeps the holder of an asked value its Properties outline writes in full', () => {
-    const value = `**** A value\n:PROPERTIES:\n:ID: v1\n:END:\n***** ${'a row of the value'}\n:PROPERTIES:\n:ID: v1-r\n:END:\n`
+    const value = `**** A value\n:PROPERTIES:\n:ID: v1\n:END:\n***** a row of the value\n:PROPERTIES:\n:ID: v1-r\n:END:\n`
     const text =
       file(3, 2) +
       row(1, 'holder', 'A page with a value') +

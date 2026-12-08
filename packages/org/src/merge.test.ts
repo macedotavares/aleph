@@ -42,8 +42,8 @@ describe('mergeOrg', () => {
   })
 
   it('keeps a row added on each side under the same parent, Aleph’s first', () => {
-    const ours = BASE.replace(`${drawer('e2')}`, `${drawer('e2')}**** typed in Aleph\n${drawer('mine')}`)
-    const theirs = BASE.replace(`${drawer('e2')}`, `${drawer('e2')}**** appended by Claude\n`)
+    const ours = BASE.replace(drawer('e2'), `${drawer('e2')}**** typed in Aleph\n${drawer('mine')}`)
+    const theirs = BASE.replace(drawer('e2'), `${drawer('e2')}**** appended by Claude\n`)
     const { text } = merge(BASE, ours, theirs)
     expect(text).toContain(`**** second entry\n${drawer('e2')}**** typed in Aleph\n${drawer('mine')}**** appended by Claude\n*** Meeting`)
   })

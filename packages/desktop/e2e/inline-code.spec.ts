@@ -118,7 +118,7 @@ test('the closing backtick adds a space after the code, and the next word starts
     const back = await state(page)
     expect(back.html).toBe(`first a ${code('code')}word`)
     expect(back.caret).toBe('first a `code`'.length)
-    await expect.poll(() => headings(ws.dir)).toContain(`*** first a ~code~${'\u200B'}word`)
+    await expect.poll(() => headings(ws.dir)).toContain(`*** first a ~code~\u200Bword`)
 
     // A space already after the caret is the only one: no second is added.
     await row(page, 'run npm now').click()
