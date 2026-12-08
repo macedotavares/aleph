@@ -111,7 +111,7 @@ function wrongFor(ctx: Ctx, whole: Ctx, holders: HolderKeeper, nodeId: string, r
   const out: string[] = []
   const fresh = readHolders(whole, nodeId)
   if (JSON.stringify(kept) !== JSON.stringify(fresh)) out.push(`${nodeId} kept ${JSON.stringify(kept)}\n    whole ${JSON.stringify(fresh)}`)
-  const lists: EntriesWindowRead['list'][] = [
+  const lists: Array<EntriesWindowRead['list']> = [
     ...fieldGroups(fresh).map((g) => ({ kind: 'field' as const, blockId: nodeId, name: g.name })),
     ...namedSections(fresh).map((s) => ({ kind: 'named' as const, blockId: nodeId, name: s.name })),
   ]

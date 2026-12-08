@@ -905,7 +905,7 @@ export async function getChildUnder(parentId: string, blockId: string): Promise<
 }
 
 export async function getChildrenOf(
-  parentIds: (string | null)[],
+  parentIds: Array<string | null>,
 ): Promise<BlockWithPlacement[][]> {
   return invoke<BlockWithPlacement[][]>('get_children_of', { parentIds })
 }

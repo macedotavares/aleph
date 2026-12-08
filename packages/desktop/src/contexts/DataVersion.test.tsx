@@ -47,7 +47,7 @@ afterEach(() => {
 const rowsOf = async (pairs: Array<[string, string]>) => pairs.map(([parent, id]) => listOf(parent).find((r) => r.block.id === id) ?? null)
 
 function mount() {
-  const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+  const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
   const fetchRows = vi.fn(rowsOf)
   const seen: string[] = []
   const api: { bump: ReturnType<typeof useDataVersion>['bump']; upTo: number; blockX: number } = { bump: () => {}, upTo: 0, blockX: 0 }
@@ -150,7 +150,7 @@ describe('a change set lands on what the window shows', () => {
 
   it('reads whole a list a view orders when one of its rows changes', async () => {
     const viewed = (id: string) => ({ ...row(id), view: { rank: 0, group: null, sorted: true } }) as BlockWithPlacement
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((key) => (store[key ?? 'null'] ?? []).map(viewed)))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map((key) => (store[key ?? 'null'] ?? []).map(viewed)))
     getChildren.mockImplementation(async (id) => (store[id ?? 'null'] ?? []).map(viewed))
     const fetchRows = vi.fn(rowsOf)
     const seen: string[] = []
@@ -185,7 +185,7 @@ describe('a change set lands on what the window shows', () => {
 
   it('holds the bumps made inside an open step, and lands them as one when it closes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     const seen: string[] = []
     let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
     let open = false
@@ -227,7 +227,7 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it('holds a list that begins reading inside an open step for the landing, and reads it alone if none comes', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     let open = false
     const closers = new Set<() => void>()
     const steps = { open: () => open, onClose: (fn: () => void) => { closers.add(fn); return () => { closers.delete(fn) } } }
@@ -298,7 +298,7 @@ describe('an edit made at the key', () => {
     ids.map((id, i) => blockRow(id, { parentId, position: `a${i}` }))
   let lists: Record<string, BlockWithPlacement[]>
 
-  function mountEdits(fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => lists[p ?? 'null'] ?? []))) {
+  function mountEdits(fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map((p) => lists[p ?? 'null'] ?? []))) {
     getChildren.mockImplementation(async (id) => lists[id ?? 'null'] ?? [])
     const seen: string[] = []
     const api: { ctx: ReturnType<typeof useEditApi> | null } = { ctx: null }
@@ -339,7 +339,7 @@ describe('an edit made at the key', () => {
 
   it('brings a read sent before it up to it, so the row stays where the edit put it', async () => {
     const gate: { open: () => void } = { open: () => {} }
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => {
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => {
       // Read now, from before the edit; answered once the gate opens.
       const read = parentIds.map((p) => lists[p ?? 'null'] ?? [])
       await new Promise<void>((resolve) => { gate.open = resolve })
@@ -404,7 +404,7 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
   function mountLong() {
     whole = Array.from({ length: N }, (_, i) => placedRow(`r${i}`, i))
     getChildren.mockImplementation(async (id) => (id === 'a' ? whole : []))
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => (p === 'a' ? whole : [])))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map((p) => (p === 'a' ? whole : [])))
     const api: { a: ReturnType<typeof useChildren> | null; ctx: ReturnType<typeof useEditApi> | null } = { a: null, ctx: null }
     function Probe() {
       api.a = useChildren('a')
@@ -455,7 +455,7 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
     const x = blockRow('x', { parentId: 'top', position: 'a0', facts: { children: N } })
     const y = blockRow('y', { parentId: 'top', position: 'a1' })
     getChildren.mockImplementation(async (id) => (id === 'top' ? [x, y] : id === 'x' ? rows : []))
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => (p === 'top' ? [x, y] : p === 'x' ? rows : [])))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map((p) => (p === 'top' ? [x, y] : p === 'x' ? rows : [])))
     const api: { top: ReturnType<typeof useChildren> | null; x: ReturnType<typeof useChildren> | null; ctx: ReturnType<typeof useEditApi> | null } = { top: null, x: null, ctx: null }
     let openX: (open: boolean) => void = () => {}
     function Probe() {

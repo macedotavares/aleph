@@ -72,7 +72,7 @@ export function writeBucketBlock(m: Loro.LoroMap, data: BlockData, filed: boolea
 // --- the settings -----------------------------------------------------------------
 
 /** Each settings table, its key's columns, and the column naming the block it belongs to. */
-export const SETTINGS: [table: string, key: string[], owner: string | null][] = [
+export const SETTINGS: Array<[table: string, key: string[], owner: string | null]> = [
   ['property_definitions', ['id'], 'id'],
   ['tag_properties', ['tag', 'property_id'], 'tag'],
   ['tag_colors', ['tag_id'], 'tag_id'],

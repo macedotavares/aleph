@@ -974,7 +974,7 @@ function sameShallow(a: object | undefined, b: object | undefined): boolean {
 }
 
 function sameRowProps(prev: OutlineItemProps, next: OutlineItemProps): boolean {
-  const keys = Object.keys(next) as (keyof OutlineItemProps)[]
+  const keys = Object.keys(next) as Array<keyof OutlineItemProps>
   if (keys.length !== Object.keys(prev).length) return false
   for (const key of keys) {
     switch (key) {

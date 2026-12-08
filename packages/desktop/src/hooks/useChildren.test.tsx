@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe('useChildren and the one-commit bump', () => {
   it('hands two lists over in one render', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     const seen: string[] = []
     let bump: (t?: string[]) => void = () => {}
     function Probe() {
@@ -68,7 +68,7 @@ describe('useChildren and the one-commit bump', () => {
   })
 
   it('refreshes every mounted list on a refresh of everything, in one call', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     const { result } = renderHook(
       () => ({ a: useChildren('a'), b: useChildren('b'), bump: useDataVersion().refreshEverything }),
       { wrapper: ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists}>{children}</DataVersionProvider> },
@@ -90,7 +90,7 @@ describe('useChildren and the one-commit bump', () => {
   it("reads a change set's list only where it is on screen; one that mounts later reads for itself", async () => {
     // The Library's filing after a move: off screen, its 700 rows and their
     // rows four levels down were read once a move (2026-10-10).
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider fetchLists={fetchLists} answered={() => 1}>{children}</DataVersionProvider>
     const { result } = renderHook(
       () => ({ a: useChildren('a'), bump: useDataVersion().bump }),
@@ -119,7 +119,7 @@ describe('useChildren and the one-commit bump', () => {
   })
 
   it('shows a row that appears with its children in the same render', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     const seen: string[] = []
     let bump: (t?: string[]) => void = () => {}
     function Row({ id }: { id: string }) {
@@ -219,7 +219,7 @@ describe('useChildren and the one-commit bump', () => {
   })
 
   it('opens a primed list full on its first render', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     let prime: (key: string, items: BlockWithPlacement[]) => void = () => {}
     const seen: string[] = []
     function List() {
@@ -244,7 +244,7 @@ describe('useChildren and the one-commit bump', () => {
   // The continuous calendar's read ahead (`useDayPreload`): a month's list
   // primed once serves each of its days as it mounts.
   it('serves a shared prime to every list that mounts while it lasts', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     let prime: (key: string, items: BlockWithPlacement[], options?: PrimeOptions) => void = () => {}
     const seen: string[] = []
     function List({ name }: { name: string }) {
@@ -269,7 +269,7 @@ describe('useChildren and the one-commit bump', () => {
   })
 
   it('refuses a prime read before the list changed', async () => {
-    const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
+    const fetchLists = vi.fn(async (parentIds: Array<string | null>) => parentIds.map(listOf))
     let prime: (key: string, items: BlockWithPlacement[], options?: PrimeOptions) => void = () => {}
     let bump: (t?: string[]) => void = () => {}
     let versionOf: (topic: string) => number = () => 0

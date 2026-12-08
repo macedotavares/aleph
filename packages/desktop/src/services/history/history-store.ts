@@ -482,8 +482,8 @@ class HistoryStore {
    * merge never shows a row's old text beside a row that hasn't come back
    * or gone yet (docs/plans/u3a-one-commit-edits.md).
    */
-  private async replayHoldingText(commands: Command[], dir: 'undo' | 'redo'): Promise<(() => void)[]> {
-    const writes: (() => void)[] = []
+  private async replayHoldingText(commands: Command[], dir: 'undo' | 'redo'): Promise<Array<() => void>> {
+    const writes: Array<() => void> = []
     heldDomWrites = writes
     try {
       await this.replay(commands, dir)
@@ -499,7 +499,7 @@ class HistoryStore {
    * notified, write the held text into its editors and put the caret back,
    * before the frame paints. Then mark what the step changed.
    */
-  private land(batch: Batch, writes: (() => void)[], dir: 'undo' | 'redo'): Promise<void> {
+  private land(batch: Batch, writes: Array<() => void>, dir: 'undo' | 'redo'): Promise<void> {
     return new Promise((resolve) => {
       this.bumpFn(undefined, () => {
         try {
@@ -1320,7 +1320,7 @@ async function applyCommand(
 }
 
 /** While a replay runs, its editor writes wait here for `land`. */
-let heldDomWrites: (() => void)[] | null = null
+let heldDomWrites: Array<() => void> | null = null
 
 function setBlockDomContent(blockId: string, content: string): void {
   if (heldDomWrites !== null) {

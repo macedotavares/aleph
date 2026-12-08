@@ -83,7 +83,7 @@ export type EdgeStep =
   | { kind: 'draw'; start: number; count: number }
   | { kind: 'clear' }
   | { kind: 'cover'; start: number; count: number; channel: number }
-  | { kind: 'lay'; layers: { stroke: string; alpha: number }[] }
+  | { kind: 'lay'; layers: Array<{ stroke: string; alpha: number }> }
 
 /** The groups a coverage pass gathers: a texture's four channels. */
 const CHANNELS = 4
@@ -91,7 +91,7 @@ const CHANNELS = 4
 export function edgeSteps(groups: readonly EdgeGroup[], searching: boolean): EdgeStep[] {
   const steps: EdgeStep[] = []
   let run: { kind: 'draw'; start: number; count: number } | null = null
-  let lay: { kind: 'lay'; layers: { stroke: string; alpha: number }[] } | null = null
+  let lay: { kind: 'lay'; layers: Array<{ stroke: string; alpha: number }> } | null = null
   const closeLay = () => {
     if (lay) steps.push(lay)
     lay = null
@@ -112,7 +112,7 @@ export function edgeSteps(groups: readonly EdgeGroup[], searching: boolean): Edg
       steps.push({ kind: 'clear' })
       lay = { kind: 'lay', layers: [] }
     }
-    const current: { kind: 'lay'; layers: { stroke: string; alpha: number }[] } = lay
+    const current: { kind: 'lay'; layers: Array<{ stroke: string; alpha: number }> } = lay
     steps.push({ kind: 'cover', start: group.start, count: group.count, channel: current.layers.length })
     current.layers.push({ stroke: group.stroke, alpha })
     if (current.layers.length === CHANNELS) closeLay()
@@ -134,7 +134,7 @@ export interface NodeLists {
   nodes: Uint32Array
   tags: { offset: number; count: number }
   /** The blocks of `radius` or more, the largest `radius` first. */
-  from: { radius: number; offset: number; count: number }[]
+  from: Array<{ radius: number; offset: number; count: number }>
 }
 
 export function nodeLists(scene: GraphScene): NodeLists {
@@ -150,7 +150,7 @@ export function nodeLists(scene: GraphScene): NodeLists {
     least = Math.min(least, Number(scene.r[i]))
   }
   const lists: number[][] = [tags]
-  const from: { radius: number; offset: number; count: number }[] = []
+  const from: Array<{ radius: number; offset: number; count: number }> = []
   let offset = tags.length
   for (let radius = most / 1.25; radius > least; radius /= 1.25) {
     const list: number[] = []
@@ -627,7 +627,7 @@ export class GraphLayer {
   private coverW = 0
   private coverH = 0
   private timer: TimerExt | null = null
-  private timings: { query: WebGLQuery; kind: 'measure' | 'links' | 'nodes'; fill: number }[] = []
+  private timings: Array<{ query: WebGLQuery; kind: 'measure' | 'links' | 'nodes'; fill: number }> = []
   private linkMs = 0
   private nodeMs = 0
   // The drawing the link budget is measured on, made at the first measure.
@@ -1155,7 +1155,7 @@ export class GraphLayer {
     gl.uniform1f(uniform(gl, np, 'uPointMost'), pointMost)
     const accent = this.rgba(paints.accent)
     gl.uniform4f(uniform(gl, np, 'uAccent'), accent[0] / 255, accent[1] / 255, accent[2] / 255, accent[3])
-    const units: [string, WebGLTexture][] = [['uRadius', this.nodeRadius], ['uFill', this.nodeFill], ['uTag', this.nodeTag], ['uFlags', this.nodeFlagTexture]]
+    const units: Array<[string, WebGLTexture]> = [['uRadius', this.nodeRadius], ['uFill', this.nodeFill], ['uTag', this.nodeTag], ['uFlags', this.nodeFlagTexture]]
     units.forEach(([name, t], k) => {
       gl.activeTexture(gl.TEXTURE2 + k)
       gl.bindTexture(gl.TEXTURE_2D, t)

@@ -313,7 +313,7 @@ test.describe('settings appearance', () => {
       // Every section, at the window's own size: some fit, some scroll.
       const rows = page.locator('.settings-pane-nav .sidebar-item')
       const names = await rows.allTextContents()
-      const seen: { name: string; scrolls: boolean; left: number; right: number }[] = []
+      const seen: Array<{ name: string; scrolls: boolean; left: number; right: number }> = []
       for (const name of names) {
         await rows.filter({ hasText: name }).click()
         await expect(page.locator('.settings-pane-title')).toHaveText(name)

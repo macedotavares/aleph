@@ -65,7 +65,7 @@ function todaysRun(g: Graph, x: Float64Array, y: Float64Array, shown: Shown, alp
   type N = SimulationNodeDatum & { i: number }
   const nodes: N[] = []
   for (let i = 0; i < g.n; i++) nodes.push(shown.node[i] ? { i, x: x[i], y: y[i] } : { i, x: x[i], y: y[i], fx: x[i], fy: y[i] })
-  const links: { source: number; target: number }[] = []
+  const links: Array<{ source: number; target: number }> = []
   for (let e = 0; e < shown.links.length; e += 2) links.push({ source: shown.links[e]!, target: shown.links[e + 1]! })
   const sim = forceSimulation(nodes)
     .stop()
@@ -91,12 +91,12 @@ function collideFinish(g: Graph, x: Float64Array, y: Float64Array, shown: Shown,
   const t0 = performance.now()
   const sim = forceSimulation(nodes).stop().force('collide', forceCollide<N>().radius(d => radius(g, d.i) + pad).iterations(2)).alpha(1).alphaDecay(0)
   if (mode === 'both') {
-    const links: { source: number; target: number }[] = []
+    const links: Array<{ source: number; target: number }> = []
     for (let e = 0; e < shown.links.length; e += 2) links.push({ source: at.get(shown.links[e]!)!, target: at.get(shown.links[e + 1]!)! })
     sim.force('link', forceLink(links).distance(70).strength(Number(new URLSearchParams(location.search).get('linkStrength') ?? 0.4)))
   }
   if (mode === 'today') {
-    const links: { source: number; target: number }[] = []
+    const links: Array<{ source: number; target: number }> = []
     for (let e = 0; e < shown.links.length; e += 2) links.push({ source: at.get(shown.links[e]!)!, target: at.get(shown.links[e + 1]!)! })
     sim.force('link', forceLink(links).distance(70).strength(0.4))
       .force('charge', forceManyBody().strength(-30 * 7.3).distanceMax(400))
@@ -106,7 +106,7 @@ function collideFinish(g: Graph, x: Float64Array, y: Float64Array, shown: Shown,
     sim.force('link', null).force('charge', null)
   }
   if (mode === 'link') {
-    const links: { source: number; target: number }[] = []
+    const links: Array<{ source: number; target: number }> = []
     for (let e = 0; e < shown.links.length; e += 2) links.push({ source: at.get(shown.links[e]!)!, target: at.get(shown.links[e + 1]!)! })
     sim.force('link', forceLink(links).distance(70).strength(0.4)).alpha(0.3).alphaDecay(0.06).alphaMin(0.01)
     while (sim.alpha() >= sim.alphaMin()) sim.tick()

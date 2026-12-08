@@ -162,7 +162,7 @@ async function bandByLine(page: Page, el: ReturnType<typeof editorOf>) {
       ink: bytes(root.style.getPropertyValue('--wave-ink')),
     }
   })
-  const out: { inkRight: number | null; band: number | null }[] = []
+  const out: Array<{ inkRight: number | null; band: number | null }> = []
   for (const r of lines.rects) {
     const clip = { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.width), height: Math.ceil(r.height) }
     const png = await page.screenshot({ clip, scale: 'device', animations: 'allow', caret: 'hide' })

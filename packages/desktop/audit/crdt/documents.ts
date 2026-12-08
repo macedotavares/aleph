@@ -90,7 +90,7 @@ export interface BlockData {
 }
 
 /** Each small table the document keeps whole, with its key's columns. */
-const SETTINGS: [table: string, key: string[]][] = [
+const SETTINGS: Array<[table: string, key: string[]]> = [
   ['property_definitions', ['id']],
   ['tag_properties', ['tag', 'property_id']],
   ['tag_colors', ['tag_id']],
@@ -130,17 +130,17 @@ export class IndexReader {
   block(id: string): BlockData | null {
     const row = this.blockStmt.get(id) as BlockRow | undefined
     if (row === undefined) return null
-    const tags = (this.tagsStmt.all(id) as { tag: string }[]).map(t => this.tagIds.get(t.tag) ?? `name:${t.tag}`)
+    const tags = (this.tagsStmt.all(id) as Array<{ tag: string }>).map(t => this.tagIds.get(t.tag) ?? `name:${t.tag}`)
     const fields = new Map<string, Field>()
-    for (const f of this.fieldsStmt.all(id) as { id: string; field: string; value: string; source: string }[]) {
-      const values = (this.valuesStmt.all(f.id) as { value: string; ref_block_id: string | null }[]).map((v): FieldValue =>
+    for (const f of this.fieldsStmt.all(id) as Array<{ id: string; field: string; value: string; source: string }>) {
+      const values = (this.valuesStmt.all(f.id) as Array<{ value: string; ref_block_id: string | null }>).map((v): FieldValue =>
         v.ref_block_id !== null ? { ref: v.ref_block_id } : v.value,
       )
       if (values.length === 0 && f.value !== '') values.push(f.value)
       if (values.length === 0) continue
       fields.set(f.field, f.source === 'tag' ? { v: values } : { v: values, s: f.source })
     }
-    const hidden = (this.hiddenStmt.all(id) as { property_id: string }[]).map(h => h.property_id)
+    const hidden = (this.hiddenStmt.all(id) as Array<{ property_id: string }>).map(h => h.property_id)
     return { row, tags, fields, hidden }
   }
 }
@@ -208,17 +208,17 @@ export class Growth {
     readonly copies: number,
   ) {
     const children = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?')
-    const anchors = db.prepare(`SELECT id FROM blocks WHERE id LIKE '00000000-0000-0000-0000-0000000000%'`).all() as { id: string }[]
+    const anchors = db.prepare(`SELECT id FROM blocks WHERE id LIKE '00000000-0000-0000-0000-0000000000%'`).all() as Array<{ id: string }>
     for (const { id } of anchors) this.shared.add(id)
     const queue = [TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID]
     for (let i = 0; i < queue.length; i++) {
-      for (const { block_id } of children.all(queue[i]) as { block_id: string }[]) {
+      for (const { block_id } of children.all(queue[i]) as Array<{ block_id: string }>) {
         if (this.shared.has(block_id)) continue
         this.shared.add(block_id)
         queue.push(block_id)
       }
     }
-    for (const { id } of db.prepare('SELECT id FROM property_definitions').all() as { id: string }[]) this.shared.add(id)
+    for (const { id } of db.prepare('SELECT id FROM property_definitions').all() as Array<{ id: string }>) this.shared.add(id)
   }
 
   /**
@@ -370,7 +370,7 @@ function buildLists(db: Database, doc: Loro.LoroDoc, reader: IndexReader, { grow
  * entry next, then its earliest placement. Only blocks with two places.
  */
 function homes(db: Database): Map<string, string> {
-  const defs = new Set((db.prepare('SELECT id FROM property_definitions').all() as { id: string }[]).map(r => r.id))
+  const defs = new Set((db.prepare('SELECT id FROM property_definitions').all() as Array<{ id: string }>).map(r => r.id))
   const rows = db.prepare(`SELECT id, block_id, parent_id FROM placements WHERE block_id IN
     (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1) ORDER BY block_id, rowid`).all() as PlaceRow[]
   const home = new Map<string, string>()
@@ -397,7 +397,7 @@ function buildTree(db: Database, doc: Loro.LoroDoc, reader: IndexReader, { growt
   let sample: Built['sample'] = { block: '', node: null }
 
   // Blocks whose nodes exist and whose children are to place, a level at a time.
-  const queue: { block: string; copy: number }[] = []
+  const queue: Array<{ block: string; copy: number }> = []
   let head = 0
   const make = (id: string, k: number, under: string | undefined) => {
     const data = growth.block(k, present(reader.block(id)))

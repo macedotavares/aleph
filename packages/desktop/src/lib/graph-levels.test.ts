@@ -7,7 +7,7 @@ import { layoutLevels, levelEnds, placeLevel } from './graph-levels'
 import { present } from '@aleph/shared'
 
 /** Each node's neighbours, once each, from pairs. */
-function adjacency(n: number, pairs: [number, number][]): { first: Int32Array; nb: Int32Array } {
+function adjacency(n: number, pairs: Array<[number, number]>): { first: Int32Array; nb: Int32Array } {
   const lists: number[][] = Array.from({ length: n }, () => [])
   for (const [a, b] of pairs) {
     if (a === b || present(lists[a]).includes(b)) continue
@@ -20,10 +20,10 @@ function adjacency(n: number, pairs: [number, number][]): { first: Int32Array; n
 }
 
 /** A random graph: a few hubs, most nodes linking one or two others, some small components apart. */
-function randomGraph(n: number, seed: number): [number, number][] {
+function randomGraph(n: number, seed: number): Array<[number, number]> {
   let s = seed
   const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
-  const pairs: [number, number][] = []
+  const pairs: Array<[number, number]> = []
   const main = Math.floor(n * 0.8)
   for (let i = 1; i < main; i++) {
     const hub = Math.floor(rand() * Math.min(i, 8))

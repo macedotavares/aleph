@@ -100,7 +100,7 @@ export class RecordedLocalDataService implements LocalDataService {
   setAssetWidth(blockId: string, path: string, width: number | null) { return this.raw.setAssetWidth(blockId, path, width) }
   getChildren(parentId: string | null) { return this.raw.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return this.raw.getChildUnder(parentId, blockId) }
-  getChildrenOf(parentIds: (string | null)[]) { return this.raw.getChildrenOf(parentIds) }
+  getChildrenOf(parentIds: Array<string | null>) { return this.raw.getChildrenOf(parentIds) }
   readChildrenWindows(reads: ChildrenWindowRead[]) { return this.raw.readChildrenWindows(reads) }
   getListCounts(ids: string[]) { return this.raw.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return this.raw.holdFilterRow(list, row) }

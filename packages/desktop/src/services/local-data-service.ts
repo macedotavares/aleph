@@ -137,7 +137,7 @@ export interface LocalDataService {
   /** One block's row under `parentId`, as its children list it, without listing them; null if it has no place there. */
   getChildUnder(parentId: string, blockId: string): Promise<BlockWithPlacement | null>
   /** Several parents' children in one round trip, in the order asked. */
-  getChildrenOf(parentIds: (string | null)[]): Promise<BlockWithPlacement[][]>
+  getChildrenOf(parentIds: Array<string | null>): Promise<BlockWithPlacement[][]>
   /** Windows of several nodes' rows, each with its list's length (EA10, docs/plans/ea10-long-lists-by-window.md). */
   readChildrenWindows(reads: ChildrenWindowRead[]): Promise<ListWindow[]>
   /** Each list's count of its rows and its tasks, by its block (EA10). */
@@ -528,7 +528,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   getChildren(parentId: string | null) { return ipc.getChildren(parentId) }
   getChildUnder(parentId: string, blockId: string) { return ipc.getChildUnder(parentId, blockId) }
-  getChildrenOf(parentIds: (string | null)[]) { return ipc.getChildrenOf(parentIds) }
+  getChildrenOf(parentIds: Array<string | null>) { return ipc.getChildrenOf(parentIds) }
   readChildrenWindows(reads: ChildrenWindowRead[]) { return ipc.readChildrenWindows(reads) }
   getListCounts(ids: string[]) { return ipc.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return ipc.holdFilterRow(list, row) }

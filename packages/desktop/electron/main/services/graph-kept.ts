@@ -967,8 +967,8 @@ export function openGraph(ctx: Ctx, seq: number): GraphOpen {
 export function graphNames(ctx: Ctx, slots: readonly number[]): GraphNames {
   const db = ctx.db
   settleGraph(db)
-  const ids: (string | null)[] = []
-  const labels: (string | null)[] = []
+  const ids: Array<string | null> = []
+  const labels: Array<string | null> = []
   const read = statement(
     db,
     'SELECT n.id, n.kind, b.content, b.kind FROM graph_nodes n LEFT JOIN blocks b ON b.id = n.id WHERE n.slot = ?',

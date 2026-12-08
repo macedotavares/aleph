@@ -283,7 +283,7 @@ export function getBlockReferences(
   const blockTrashed = countOr(ctx.db, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
 
   const fieldsParents = new Set(pluckAll<string>(ctx.db, `SELECT parent_id FROM placements WHERE block_id = ? AND ${IN_FIELDS_SQL}`, blockId))
-  const cloneParentIds: (string | null)[] =
+  const cloneParentIds: Array<string | null> =
     blockTrashed > 0
       ? []
       : pluckAll<string | null>(
@@ -377,7 +377,7 @@ export function getBlockReferences(
   // canonical placement parent — since the parent itself is rendered as
   // an OutlineItem below the breadcrumb. A Library entry or a pin there
   // starts the path where the node lives instead (`pathParentId`).
-  const allParentIds: (string | null)[] = [
+  const allParentIds: Array<string | null> = [
     ...mentions.rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId)),
     ...parentsPage.map((p) => pathParentId(ctx, p.parent.block.id, p.grandparentId)),
     ...propPages.flatMap((rows) => rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))),

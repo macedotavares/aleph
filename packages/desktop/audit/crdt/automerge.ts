@@ -78,7 +78,7 @@ export function buildAutomerge(db: Database, name: AutomergeName, copies = 1, ba
 
   let count = 0
   let sample = ''
-  let pending: [string, Json][] = []
+  let pending: Array<[string, Json]> = []
   const flush = () => {
     const these = pending
     pending = []
@@ -100,7 +100,7 @@ export function buildAutomerge(db: Database, name: AutomergeName, copies = 1, ba
 
   // The lists, a parent's entries in order: a shared parent's own, then each copy's.
   let places = 0
-  let lists: [string, Am.ImmutableString[]][] = []
+  let lists: Array<[string, Am.ImmutableString[]]> = []
   let size = 0
   const flushLists = () => {
     const these = lists
@@ -118,7 +118,7 @@ export function buildAutomerge(db: Database, name: AutomergeName, copies = 1, ba
     if (size >= batch) flushLists()
   }
   const entry = (b: string, ref: number) => scalar(ref ? `r:${b}` : b)
-  const emit = (parent: string | null, group: { block_id: string; is_reference: number }[]) => {
+  const emit = (parent: string | null, group: Array<{ block_id: string; is_reference: number }>) => {
     if (parent === null || growth.shared.has(parent)) {
       const entries: Am.ImmutableString[] = []
       for (const k of ks) for (const p of group) if (k === 0 || !growth.shared.has(p.block_id)) entries.push(entry(growth.id(k, p.block_id), p.is_reference))
@@ -127,7 +127,7 @@ export function buildAutomerge(db: Database, name: AutomergeName, copies = 1, ba
       for (const k of ks) add(growth.id(k, parent), group.map(p => entry(growth.id(k, p.block_id), p.is_reference)))
     }
   }
-  let group: { block_id: string; parent_id: string | null; is_reference: number }[] = []
+  let group: Array<{ block_id: string; parent_id: string | null; is_reference: number }> = []
   for (const p of db.prepare('SELECT block_id, parent_id, is_reference FROM placements ORDER BY parent_id, position').iterate() as Iterable<{ block_id: string; parent_id: string | null; is_reference: number }>) {
     if (group.length > 0 && p.parent_id !== present(group[0]).parent_id) {
       emit(present(group[0]).parent_id, group)

@@ -120,18 +120,18 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   const innerLand = layout as unknown as { land(out: Float32Array, run: unknown): void }
   const land = innerLand.land.bind(layout)
   innerLand.land = (o, r) => { const t = performance.now(); land(o, r); const ms = performance.now() - t; if (ms > 40) slowParts.push(`land ${Math.round(ms)}`) }
-  const loadParts: Record<string, number>[] = []
+  const loadParts: Array<Record<string, number>> = []
   inner.load = (sim, run) => {
     const parts: Record<string, number> = {}
     const o = sim as Record<string, (...a: unknown[]) => unknown>
-    const kept: [string, (...a: unknown[]) => unknown][] = []
+    const kept: Array<[string, (...a: unknown[]) => unknown]> = []
     for (const name of ['setConfig', 'setPointPositions', 'setPointSizes', 'setLinks', 'setPinnedPoints', 'applyData', 'start']) {
       const f = o[name]!
       kept.push([name, f])
       o[name] = (...a: unknown[]) => { const t = performance.now(); const r = f.apply(sim, a); parts[name] = Math.round(performance.now() - t); return r }
     }
     // cosmos.gl's inner pieces, timed: the data's own steps and each force's.
-    const restore: (() => void)[] = []
+    const restore: Array<() => void> = []
     const timeAll = (obj: Record<string, unknown> | undefined, label: string, names?: string[]) => {
       if (!obj) return
       const proto = Object.getPrototypeOf(obj) as Record<string, unknown>
@@ -167,10 +167,10 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
 
   // `--why=1`: each method of the drawing and the layout timed, the calls of
   // 20 ms or more kept with when they began (from the first frame).
-  const why: [number, string, number][] = []
+  const why: Array<[number, string, number]> = []
   let whyT0 = 0
   if (q.get('why')) {
-    for (const [obj, label] of [[layer, 'layer'], [layout, 'layout']] as [object, string][]) {
+    for (const [obj, label] of [[layer, 'layer'], [layout, 'layout']] as Array<[object, string]>) {
       const proto = Object.getPrototypeOf(obj) as Record<string, unknown>
       for (const name of Object.getOwnPropertyNames(proto)) {
         const desc = Object.getOwnPropertyDescriptor(proto, name)
@@ -188,7 +188,7 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   }
   const long: number[] = []
   // Each long task's start, from the first frame, and its length.
-  const longAt: [number, number][] = []
+  const longAt: Array<[number, number]> = []
   const obs = new PerformanceObserver(list => { for (const e of list.getEntries()) { long.push(Math.round(e.duration)); longAt.push([Math.round(e.startTime), Math.round(e.duration)]) } })
   obs.observe({ type: 'longtask', buffered: false })
   const gaps: number[] = []
@@ -251,7 +251,7 @@ export async function appLevels(g: Graph, size: string): Promise<void> {
   const readApart: number[] = []
 
   const out: Record<string, unknown> = { mode, tags, n: shown.links.length / 2 }
-  const runs: Record<string, unknown>[] = []
+  const runs: Array<Record<string, unknown>> = []
   let shapeAt = 0
   if (mode === 'whole') {
     const nodes: number[] = []

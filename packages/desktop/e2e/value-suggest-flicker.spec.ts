@@ -42,7 +42,7 @@ const valueRow = (page: Page) =>
 /** Starts a per-frame recorder of the suggestion list's "+ New" row. */
 async function startRecorder(page: Page) {
   await page.evaluate(() => {
-    const w = window as unknown as { __frames: { t: number; shown: boolean }[]; __stop: boolean }
+    const w = window as unknown as { __frames: Array<{ t: number; shown: boolean }>; __stop: boolean }
     w.__frames = []
     w.__stop = false
     const t0 = performance.now()
@@ -57,7 +57,7 @@ async function startRecorder(page: Page) {
 
 async function stopRecorder(page: Page) {
   return page.evaluate(() => {
-    const w = window as unknown as { __frames: { t: number; shown: boolean }[]; __stop: boolean }
+    const w = window as unknown as { __frames: Array<{ t: number; shown: boolean }>; __stop: boolean }
     w.__stop = true
     return w.__frames
   })

@@ -353,7 +353,7 @@ export function useDrawnCaret(): void {
       schedule()
     }
 
-    const doc: [string, EventListener][] = [
+    const doc: Array<[string, EventListener]> = [
       ['selectionchange', onSelection],
       ['input', onSelection],
       ['focusin', schedule],

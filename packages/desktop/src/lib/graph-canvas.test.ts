@@ -40,7 +40,7 @@ class Recorder {
   fillText(text: string, x: number, y: number) { this.record('fillText', text, x, y, this.fillStyle, this.globalAlpha, this.font) }
   createLinearGradient(...a: unknown[]) {
     this.record('createLinearGradient', ...a)
-    const stops: [number, string][] = []
+    const stops: Array<[number, string]> = []
     const g = { stops, addColorStop: (o: number, c: string) => { stops.push([o, c]) } }
     return g as unknown as CanvasGradient
   }

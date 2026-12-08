@@ -28,7 +28,7 @@ export interface ChangeSet {
   /** Blocks whose own row changed: text, kind, task, note, other names, times. */
   blocks: string[]
   /** Parents whose child lists or views changed; null for the roots. */
-  lists: (string | null)[]
+  lists: Array<string | null>
   /** Blocks whose places changed: a placement, a stand-in's, a parent trashed or restored. */
   places: string[]
   /** Blocks whose tags changed. */

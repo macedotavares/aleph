@@ -89,8 +89,8 @@ export interface GraphFound {
 /** Node slots' ids and labels, as asked. */
 export interface GraphNames {
   slots: number[]
-  ids: (string | null)[]
-  labels: (string | null)[]
+  ids: Array<string | null>
+  labels: Array<string | null>
 }
 
 /**
@@ -122,5 +122,5 @@ export interface GraphPlaces {
 
 /** The slots of the nodes asked by id: null for an id the graph draws no node for. */
 export interface GraphSlots {
-  slots: (number | null)[]
+  slots: Array<number | null>
 }

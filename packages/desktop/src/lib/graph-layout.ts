@@ -299,7 +299,7 @@ function passesOf(sim: GraphSimulation): Passes | null {
 
 /** Patched (patches/@cosmos.gl__graph@3.5.1.patch, EA14d part 4b): a run's data built elsewhere, loaded in pieces. */
 interface Prepared {
-  loadPrepared(data: LoadData, alpha: number, bandBytes: number): { bytes: number; run(): void }[]
+  loadPrepared(data: LoadData, alpha: number, bandBytes: number): Array<{ bytes: number; run(): void }>
 }
 
 /** The simulation's prepared load and its random numbers, or null without the patch. */

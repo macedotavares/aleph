@@ -25,7 +25,7 @@ type Answer =
 const oracle = JSON.parse(readFileSync(new URL('./oracle.json', import.meta.url), 'utf8')) as {
   libreoffice: string
   today: string
-  results: { formula: string; result: Answer }[]
+  results: Array<{ formula: string; result: Answer }>
 }
 
 /** LibreOffice's own error numbers, as the spreadsheets' tokens. */

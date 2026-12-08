@@ -56,7 +56,7 @@ export function installFrames(run: GraphRun): () => void {
     const rule = paintId(scene, run.paints.ruleStrong)
     // Each tint in use, once; each tag's, by the tag's index: two tags of
     // one colour share it.
-    const tints: { tint: number; disc: number; stop: number }[] = []
+    const tints: Array<{ tint: number; disc: number; stop: number }> = []
     const tintByName = new Map<string, number>()
     const tintOfTag = shape.tags.map((tag) => {
       const name = tagColors.get(tag)

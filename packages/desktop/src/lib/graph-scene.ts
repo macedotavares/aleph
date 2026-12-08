@@ -159,7 +159,7 @@ export function clearPalette(scene: GraphScene): void {
 }
 
 /** Colours as the scene holds them: each named in its palette, null as `NO_PAINT`. */
-export function paintIds(scene: GraphScene, css: readonly (string | null)[]): Uint16Array {
+export function paintIds(scene: GraphScene, css: ReadonlyArray<string | null>): Uint16Array {
   return Uint16Array.from(css, c => (c === null ? NO_PAINT : paintId(scene, c)))
 }
 

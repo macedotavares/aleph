@@ -30,7 +30,7 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
     // coming up.
     await page.evaluate((watched) => {
       const w = window as unknown as { __log: string[]; __stop?: () => void }
-      const view = document.querySelector('.graph-view') as HTMLElement & { __graphNow: () => { nodes: { id: string; lit: boolean }[] } }
+      const view = document.querySelector('.graph-view') as HTMLElement & { __graphNow: () => { nodes: Array<{ id: string; lit: boolean }> } }
       w.__log = []
       let on = true
       let hadTip = document.querySelector('.graph-tooltip') !== null

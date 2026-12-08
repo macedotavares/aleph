@@ -79,7 +79,7 @@ async function pixelsOf(page: Page, clip: { x: number; y: number; width: number;
     return { w: bitmap.width, h: bitmap.height, d: [...g.getImageData(0, 0, bitmap.width, bitmap.height).data] }
   }, png.toString('base64'))
   const scale = raw.w / at.width
-  const hits: { x: number; y: number; size: number }[] = []
+  const hits: Array<{ x: number; y: number; size: number }> = []
   const counts = new Map<string, number>()
   for (let y = 0; y < raw.h; y++) {
     for (let x = 0; x < raw.w; x++) {

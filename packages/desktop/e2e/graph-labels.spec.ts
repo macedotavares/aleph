@@ -29,7 +29,7 @@ const ORG = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n$
 async function onScreen(page: Page) {
   const [vw, vh] = await page.evaluate(() => [innerWidth, innerHeight])
   const scene = await graphScene(page)
-  const labels: { left: number; right: number; top: number; bottom: number; px: number }[] = []
+  const labels: Array<{ left: number; right: number; top: number; bottom: number; px: number }> = []
   let nodes = 0
   for (const n of scene.nodes) {
     if (n.hidden) continue

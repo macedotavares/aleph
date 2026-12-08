@@ -340,7 +340,7 @@ export function childPlaces(ctx: Ctx, parentId: string): ChildPlace[] {
   ).map((r) => ({ placementId: r.id, blockId: r.block_id, position: r.position }))
 }
 
-export function getChildrenOf(ctx: Ctx, parentIds: (string | null)[]): BlockWithPlacement[][] {
+export function getChildrenOf(ctx: Ctx, parentIds: Array<string | null>): BlockWithPlacement[][] {
   return parentIds.map((parentId) => getChildren(ctx, parentId))
 }
 

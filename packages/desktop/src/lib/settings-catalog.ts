@@ -26,7 +26,7 @@ interface Row {
 
 /** A row of steps: an action for each step but the one it holds. */
 export interface ChoiceSetting<T extends string = string> extends Row {
-  steps: readonly SettingStep<T>[]
+  steps: ReadonlyArray<SettingStep<T>>
 }
 
 /** A switch: an action for the state it doesn't hold. */
