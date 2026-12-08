@@ -11,7 +11,6 @@
 // window's, row for row, facts included. And an edit
 // whose rows have moved since, or that a write would put elsewhere, is
 // refused whole, with nothing written.
-
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
@@ -914,7 +913,8 @@ describe('a gesture made at the key', () => {
             if (nodes === null) continue
             gestureKind = kind
             made_ = rowsEdit(slot, kind === 'duplicate' ? [nodes as PastedNode] : (nodes as PastedNode[]), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step)
-            if (made_ !== null) (kind === 'duplicate' ? duplicated++ : pasted++)
+            if (made_ !== null && kind === 'duplicate') duplicated++
+            else if (made_ !== null) pasted++
           } else if (kind === 'merge') {
             // A merge into the row above it (its sibling, or its parent when
             // it is the first) or of the row below it into it.
