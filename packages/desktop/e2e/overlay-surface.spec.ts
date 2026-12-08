@@ -46,7 +46,7 @@ function alphaOf(bg: string): number {
  */
 function isGlass(bg: string, backdropFilter: string): boolean {
   const alpha = alphaOf(bg)
-  return alpha >= 0.5 && alpha <= 0.95 && /blur\(/.test(backdropFilter)
+  return alpha >= 0.5 && alpha <= 0.95 && backdropFilter.includes('blur(')
 }
 
 test.describe('overlays are painted', () => {

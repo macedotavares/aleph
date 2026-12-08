@@ -105,7 +105,7 @@ async function read(site: string): Promise<string | null> {
   const stand = process.env['ALEPH_SITE_ICON_URL']
   const front = stand === undefined ? `https://${site}/` : `${stand}/site/${site}/`
   const page = await readIconBody(front, PAGE_LIMIT, 'text/html,application/xhtml+xml')
-  const candidates = page !== null && /html/.test(page.type) ? iconLinks(page.bytes.toString('utf8'), page.url) : []
+  const candidates = page?.type.includes('html') === true ? iconLinks(page.bytes.toString('utf8'), page.url) : []
   candidates.push(new URL('/favicon.ico', page?.url ?? front).toString())
   for (const url of candidates.slice(0, 4)) {
     const got = await readIconBody(url, ICON_LIMIT, 'image/*')

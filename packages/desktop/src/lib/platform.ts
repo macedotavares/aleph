@@ -5,8 +5,8 @@
 // Cmd on the Mac and Ctrl elsewhere; the keymap writes `Mod+`, and the menu
 // `CmdOrCtrl`.
 
-export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
-const IS_WINDOWS = typeof navigator !== 'undefined' && /Win/.test(navigator.platform)
+export const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.includes('Mac')
+const IS_WINDOWS = typeof navigator !== 'undefined' && navigator.platform.includes('Win')
 
 /** How a system draws a window's controls. */
 export type WindowControlsLook = 'lights' | 'captions' | 'rounds'
