@@ -48,7 +48,7 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
   }, [field])
 
   const dismiss = useCallback(
-    (path: TrailPath) => setDismissed((d) => [...d, path.stops]),
+    (path: TrailPath) => { setDismissed((d) => [...d, path.stops]) },
     [],
   )
 
@@ -79,7 +79,7 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
         // One Keep at a time: a second press while it runs does nothing.
         run: keeping === null ? () => void keep(path, key) : () => {},
       },
-      { label: 'Dismiss', title: 'Ask again without this path', run: () => dismiss(path) },
+      { label: 'Dismiss', title: 'Ask again without this path', run: () => { dismiss(path) } },
     ]
   }, [kept, keeping, keep, dismiss, jumpToBlock])
 
@@ -92,7 +92,7 @@ export function ConnectTool({ from, onClose }: { from: string; onClose: () => vo
           ref={setField}
           variant="text"
           className={to === null ? 'connect-question-to connect-question-to--empty' : 'connect-question-to'}
-          onClick={() => setPicking(true)}
+          onClick={() => { setPicking(true) }}
           title={to === null ? 'Choose the node to connect to' : 'Connect to another node'}
         >
           {to === null ? 'Connect to…' : toTitle}

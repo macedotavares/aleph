@@ -32,14 +32,14 @@ export function PageViewButton({
         aria-label={on ? 'View, set' : 'View'}
         aria-expanded={open}
         title="View…"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen((o) => !o)}
+        onMouseDown={(e) => { e.preventDefault() }}
+        onClick={() => { setOpen((o) => !o) }}
       >
         <Icon name="options" size={20} />
         {on && <span className="page-view-button-dot" aria-hidden="true" />}
       </Button>
       {open && (
-        <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
+        <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => { setOpen(false) }} />
       )}
     </>
   )

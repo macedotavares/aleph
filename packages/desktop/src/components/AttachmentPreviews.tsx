@@ -42,7 +42,7 @@ function preloadVideo(url: string): Promise<void> {
   return new Promise(resolve => {
     const video = document.createElement('video')
     video.preload = 'metadata'
-    const done = () => resolve()
+    const done = () => { resolve() }
     video.addEventListener('loadedmetadata', done, { once: true })
     video.addEventListener('error', done, { once: true })
     setTimeout(done, 1000)
@@ -127,7 +127,7 @@ export function AttachmentPreviews({
         img.kind === 'link' ? (
           <CollapsibleBody key={`link:${img.href}`} open={present(links).isOpen(img.href)} className="attachment-previews-body">
             <div className="web-embed" data-href={img.href}>
-              <LinkCard url={img.href} blockId={blockId} bare={present(links).bare === img.href} onRemove={() => present(links).onClose(img.href)} />
+              <LinkCard url={img.href} blockId={blockId} bare={present(links).bare === img.href} onRemove={() => { present(links).onClose(img.href) }} />
             </div>
           </CollapsibleBody>
         ) : (
@@ -141,8 +141,8 @@ export function AttachmentPreviews({
             path={img.path}
             label={img.label}
             initialWidth={prepared.get(img.path) ?? null}
-            onFullScreen={() => onOpenFullScreen(img.path, img.label)}
-            onDelete={() => onRemoveLink(img.path)}
+            onFullScreen={() => { onOpenFullScreen(img.path, img.label) }}
+            onDelete={() => { onRemoveLink(img.path) }}
             onWidthSaved={onWidthSaved}
           />
         </CollapsibleBody>

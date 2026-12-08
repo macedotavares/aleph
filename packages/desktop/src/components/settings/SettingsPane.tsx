@@ -115,7 +115,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
       }
     }
     reach()
-    return () => cancelAnimationFrame(frame)
+    return () => { cancelAnimationFrame(frame) }
   }, [at, section])
   // Appearance's colours live here, what they were when the pane opened
   // with them, so Revert outlasts a visit to another section.
@@ -131,7 +131,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
       onClose()
     }
     document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
+    return () => { document.removeEventListener('keydown', onKey, true) }
   }, [onClose])
 
   /* The title bar drags the window: the controls' line over the rail and
@@ -194,7 +194,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
               type="button"
               className={section === id ? 'sidebar-item sidebar-item--active' : 'sidebar-item'}
               aria-current={section === id ? 'page' : undefined}
-              onClick={() => setSection(id)}
+              onClick={() => { setSection(id) }}
             >
               <span className="sidebar-item-icon">{icon(section === id)}</span>
               <span className="sidebar-item-label">{label}</span>

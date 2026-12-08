@@ -137,8 +137,8 @@ export function TabStrip<T extends { id: string }>({
               useTitle={useTitle as (tab: { id: string }) => string}
               active={t.id === activeId}
               bar={bar}
-              onSwitch={() => onSwitch(t.id)}
-              onClose={() => onClose(t.id)}
+              onSwitch={() => { onSwitch(t.id) }}
+              onClose={() => { onClose(t.id) }}
             />
           ))}
         </AnimatePresence>
@@ -161,7 +161,7 @@ export function TabBar() {
       activeId={shownTabId}
       useTitle={useViewTabTitle}
       onSwitch={switchTab}
-      onClose={(id) => closeTab(id)}
+      onClose={(id) => { closeTab(id) }}
       onReorder={reorderTabs}
       label="Tabs"
     >

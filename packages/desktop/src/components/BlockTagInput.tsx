@@ -72,7 +72,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
       onCloseRef.current('away')
     }
     document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
+    return () => { document.removeEventListener('pointerdown', onPointerDown) }
   }, [])
 
   const createFromValue = () => {
@@ -94,7 +94,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
         className={`block-tag-input${inline ? ' block-tag-input--inline' : ''}`}
         value={value}
         placeholder={inline ? '' : targetCount !== undefined && targetCount > 1 ? `Tag ${targetCount.toLocaleString('en')} nodes…` : 'Add a tag…'}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => { setValue(e.target.value) }}
         onKeyDown={(e) => {
           if (stepSelection(e, setSelectedIndex, results.length)) return
           if (e.key === 'Enter') {
@@ -111,7 +111,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
         onBlur={() => {
           // Defer so a click on an autocomplete row (which preventDefaults
           // its mousedown) can still apply the chosen tag.
-          setTimeout(() => onCloseRef.current('away'), 0)
+          setTimeout(() => { onCloseRef.current('away') }, 0)
         }}
       />
       <TagAutocomplete

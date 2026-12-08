@@ -47,9 +47,9 @@ function PdfFirstPage({ path, label }: { path: string; label: string }) {
     const canvas = canvasRef.current
     const frame = canvas?.parentElement
     if (!canvas || !frame) return
-    const observer = new ResizeObserver(() => setWidth(Math.round(frame.getBoundingClientRect().width)))
+    const observer = new ResizeObserver(() => { setWidth(Math.round(frame.getBoundingClientRect().width)) })
     observer.observe(frame)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [])
   useEffect(() => {
     if (width === 0 || !canvasRef.current) return

@@ -47,7 +47,15 @@ export function PlacesHere({
   return (
     <div ref={box} className="map-places-here overlay-surface" role="menu" aria-label="Places here" style={{ left: x, top: y + 16 }}>
       {members.map((m) => (
-        <button key={m.id} type="button" role="menuitem" className="map-places-here-row" onClick={() => onPick(m.id)}>
+        <button
+          key={m.id}
+          type="button"
+          role="menuitem"
+          className="map-places-here-row"
+          onClick={() => {
+            onPick(m.id)
+          }}
+        >
           <span className="map-places-here-name">{m.name}</span>
           <span className="map-places-here-count">{m.notes === 0 ? '' : m.notes.toLocaleString()}</span>
         </button>

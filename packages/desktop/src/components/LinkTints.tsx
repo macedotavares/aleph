@@ -101,7 +101,7 @@ function useUnheldLinks(tagBlocks: ReadonlyMap<string, string>): void {
     // Read again what a change set says changed: a node retagged, or one
     // trashed or restored.
     const subscriptions = new Map<string, () => void>()
-    const again = (ids: string[]) => ask(ids.filter((id) => readLinkIds().includes(id) && !asking.has(id)))
+    const again = (ids: string[]) => { ask(ids.filter((id) => readLinkIds().includes(id) && !asking.has(id))) }
     const follow = () => {
       const ids = new Set(readLinkIds())
       for (const [id, unsubscribe] of subscriptions) {
@@ -110,10 +110,10 @@ function useUnheldLinks(tagBlocks: ReadonlyMap<string, string>): void {
         subscriptions.delete(id)
       }
       for (const id of ids) {
-        if (!subscriptions.has(id)) subscriptions.set(id, subscribe(`tags:${id}`, () => again([id])))
+        if (!subscriptions.has(id)) subscriptions.set(id, subscribe(`tags:${id}`, () => { again([id]) }))
       }
     }
-    const trash = subscribe('trash', () => again(readLinkIds()))
+    const trash = subscribe('trash', () => { again(readLinkIds()) })
     const unfollow = subscribeLinkTags(follow)
     follow()
     return () => {

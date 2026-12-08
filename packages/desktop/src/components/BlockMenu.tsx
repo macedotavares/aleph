@@ -162,7 +162,7 @@ export function BlockMenu({
   }, [at, blockId])
   const menuAt = at !== null && readFor === at ? at : null
 
-  const openMoveTo = movablePlacement ? () => setMoveToAnchor(anchorRef.current) : undefined
+  const openMoveTo = movablePlacement ? () => { setMoveToAnchor(anchorRef.current) } : undefined
   // A pill's node, into one of the row's fields (FD1).
   const setFieldEntries = useFieldMentionEntries(blockId, pill, at !== null && !batch)
   const { openInNewTab } = useNavigationContext()
@@ -184,8 +184,8 @@ export function BlockMenu({
     // One block's checkbox: a selection takes Cmd+Enter instead.
     onToggleCheckbox: batch ? undefined : onToggleCheckbox,
     // A node's names belong to one block too.
-    onOtherNames: batch || !otherNamesAllowed ? undefined : () => setNamesAnchor(anchorRef.current),
-    onView: batch || listView !== true ? undefined : () => setViewAnchor(anchorRef.current),
+    onOtherNames: batch || !otherNamesAllowed ? undefined : () => { setNamesAnchor(anchorRef.current) },
+    onView: batch || listView !== true ? undefined : () => { setViewAnchor(anchorRef.current) },
     onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
     // Inside the side pane, the other pane: the main view (your answer, 2026-11-18).
@@ -202,13 +202,13 @@ export function BlockMenu({
     // title's included, in its tab of the side pane (TQ5).
     onConnect: batch || ANCHOR_BLOCK_IDS.has(blockId) || !sidePane.available
       ? undefined
-      : () => sidePane.showTool({ kind: 'connect', from: blockId }),
+      : () => { sidePane.showTool({ kind: 'connect', from: blockId }) },
     extraItems,
     linkItems,
-    onMoveTo: batch ? () => setBatchMove({ anchor: anchorRef.current, batch }) : openMoveTo,
+    onMoveTo: batch ? () => { setBatchMove({ anchor: anchorRef.current, batch }) } : openMoveTo,
     batchCount: batch?.blockIds.length,
     onDuplicate: batch ? batch.duplicate : onDuplicate,
-    onEditLinkLabel: pill ? () => setLabelPill(pill) : undefined,
+    onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
     setFieldEntries,
     offers,
   }
@@ -230,7 +230,7 @@ export function BlockMenu({
           anchorEl={batchMove.anchor}
           blockIds={batchMove.batch.blockIds}
           parentId={null}
-          onClose={() => setBatchMove(null)}
+          onClose={() => { setBatchMove(null) }}
           onMove={(destinationId) => {
             batchMove.batch.moveTo(destinationId).catch((err: unknown) => {
               console.error('move to… refused', err)
@@ -239,16 +239,16 @@ export function BlockMenu({
         />
       )}
       {namesAnchor && (
-        <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => setNamesAnchor(null)} />
+        <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => { setNamesAnchor(null) }} />
       )}
       {viewAnchor && (
-        <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => setViewAnchor(null)} />
+        <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => { setViewAnchor(null) }} />
       )}
       {labelPill && (
         <LinkLabelEditor
           pill={labelPill}
           onSave={(label, opts) => { void editLinkLabel(labelPill, label, opts) }}
-          onClose={() => setLabelPill(null)}
+          onClose={() => { setLabelPill(null) }}
         />
       )}
       {moveToAnchor && movablePlacement && (
@@ -256,7 +256,7 @@ export function BlockMenu({
           anchorEl={moveToAnchor}
           blockIds={[blockId]}
           parentId={movablePlacement.parentId}
-          onClose={() => setMoveToAnchor(null)}
+          onClose={() => { setMoveToAnchor(null) }}
           onMove={(destinationId) => {
             moveTo(movablePlacement, destinationId).then(() => onMoved?.(destinationId), (err: unknown) => {
               // The main process refuses a destination inside the block

@@ -95,7 +95,7 @@ function ColourRow({ color, tag, onPick }: { color: TagColorValue | null; tag: s
         ref={triggerRef}
         className="settings-row-value settings-row-value--swatch"
         onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => { e.stopPropagation() }}
         aria-haspopup="listbox"
         aria-label={`Colour: ${color === null ? 'none' : colorLabel(color)}`}
       >
@@ -110,7 +110,7 @@ function ColourRow({ color, tag, onPick }: { color: TagColorValue | null; tag: s
               className={`tag-swatches-item${c === color ? ' is-current' : ''}`}
               aria-label={colorLabel(c)}
               aria-pressed={c === color}
-              onClick={() => pick(c)}
+              onClick={() => { pick(c) }}
             >
               <Swatch color={c} />
             </button>
@@ -136,13 +136,13 @@ function ColourRow({ color, tag, onPick }: { color: TagColorValue | null; tag: s
             type="button"
             className="tag-swatches-item"
             aria-label="Random colour"
-            onClick={() => pick(randomTagColor())}
+            onClick={() => { pick(randomTagColor()) }}
           >
             <span className="tag-swatch tag-swatch--tool" aria-hidden="true"><Icon name="arrow_shuffle" size={16} /></span>
           </button>
           <CollapsibleBody open={picking} className="tag-swatches-picker">
-            <div className="tag-swatches-strips" onPointerDown={follow} onPointerMove={follow} onPointerUp={() => setPointer(null)}>
-              <ColorStrip value={hue / 360} onChange={(t) => setHue(Math.min(359.99, t * 360))} onCommit={keep} colorAt={hueAt} label="Hue" valueText={`${Math.round(hue)}°`} />
+            <div className="tag-swatches-strips" onPointerDown={follow} onPointerMove={follow} onPointerUp={() => { setPointer(null) }}>
+              <ColorStrip value={hue / 360} onChange={(t) => { setHue(Math.min(359.99, t * 360)) }} onCommit={keep} colorAt={hueAt} label="Hue" valueText={`${Math.round(hue)}°`} />
               <ColorStrip value={strength} onChange={setStrength} onCommit={keep} colorAt={strengthAt} label="Strength" valueText={`${Math.round(strength * 100)}%`} />
             </div>
           </CollapsibleBody>
@@ -242,7 +242,7 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
               parents.includes(item.id) ? parents.filter(p => p !== item.id) : [...parents, item.id],
             )
           }}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false) }}
           placeholder="Search tags…"
           emptyText="No other tags."
         />
@@ -305,7 +305,7 @@ function ChildrenRow({ tagId }: { tagId: string }) {
           load={load}
           isSelected={(item) => child !== null && item.id === `tag:${child.name}`}
           onPick={(item) => { void pick(item) }}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false) }}
           placeholder="Search or create a tag…"
           emptyText="No tags yet. Type a name to create one."
         />
@@ -440,7 +440,7 @@ function TagPickerButton({
       ref={valueRef}
       className="settings-row-value settings-row-value--tags"
       onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => { e.stopPropagation() }}
       aria-haspopup="listbox"
       aria-label={label}
       title={title}

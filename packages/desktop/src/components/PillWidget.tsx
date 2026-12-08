@@ -237,7 +237,7 @@ export function PillWidget({
     const el = rootRef.current
     if (!el) return
     el.addEventListener(PILL_ENTER, handleFocus)
-    return () => el.removeEventListener(PILL_ENTER, handleFocus)
+    return () => { el.removeEventListener(PILL_ENTER, handleFocus) }
   }, [handleFocus])
 
   // A link follow that has been armed but not yet fired, so the second press

@@ -59,14 +59,25 @@ export function ToastLayer() {
     // A status whose work ended leaves now; one still holding stays.
     setLeaving(status === 'ended')
     if (id === null || asks || status !== null) return
-    const hold = window.setTimeout(() => setLeaving(true), failed ? TOAST_FAILURE_HOLD_MS : TOAST_HOLD_MS)
-    return () => window.clearTimeout(hold)
+    const hold = window.setTimeout(
+      () => {
+        setLeaving(true)
+      },
+      failed ? TOAST_FAILURE_HOLD_MS : TOAST_HOLD_MS,
+    )
+    return () => {
+      window.clearTimeout(hold)
+    }
   }, [id, asks, status, failed])
 
   useEffect(() => {
     if (!leaving || id === null) return
-    const gone = window.setTimeout(() => dismissToast(id), LEAVE_FALLBACK_MS)
-    return () => window.clearTimeout(gone)
+    const gone = window.setTimeout(() => {
+      dismissToast(id)
+    }, LEAVE_FALLBACK_MS)
+    return () => {
+      window.clearTimeout(gone)
+    }
   }, [leaving, id])
 
   // What answers a toast that asks. At the window, ahead of the rows: an
@@ -122,7 +133,9 @@ export function ToastLayer() {
           aria-hidden={action.gone === true ? true : undefined}
           aria-haspopup={action.menu !== undefined ? 'menu' : undefined}
           aria-expanded={action.menu !== undefined ? listOf === action : undefined}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            e.preventDefault()
+          }}
           onClick={() => {
             if (leaving || action.gone === true) return
             // A status's action runs, and the status holds on.
@@ -143,7 +156,14 @@ export function ToastLayer() {
         </Button>
       ))}
       {listOf?.menu !== undefined && !leaving && (
-        <ContextMenu onClose={() => setListOf(null)} anchorRef={listAnchor} placement="top" className="app-menu toast-menu">
+        <ContextMenu
+          onClose={() => {
+            setListOf(null)
+          }}
+          anchorRef={listAnchor}
+          placement="top"
+          className="app-menu toast-menu"
+        >
           <div role="menu">
             {listOf.menu.map((entry) => (
               <button

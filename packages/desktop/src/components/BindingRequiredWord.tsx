@@ -59,7 +59,7 @@ export function BindingRequiredWord({
       onClick={(e) => {
         void toggle(e)
       }}
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => { e.stopPropagation() }}
       aria-pressed={required}
       title={
         required

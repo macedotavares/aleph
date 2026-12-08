@@ -16,8 +16,8 @@ export function SortOffDialog() {
         </p>
       }
       confirmLabel="Turn sort off"
-      onConfirm={() => answerSortOff(true)}
-      onCancel={() => answerSortOff(false)}
+      onConfirm={() => { answerSortOff(true) }}
+      onCancel={() => { answerSortOff(false) }}
     />
   )
 }

@@ -203,7 +203,7 @@ export function MapPins({
           inner={motion(key)}
           group={group}
           selected={group.members.length === 1 && present(group.members[0]).id === selected}
-          onPress={() => (group.members.length === 1 ? onSelect(present(group.members[0]).id) : expand(group))}
+          onPress={() => { if (group.members.length === 1) onSelect(present(group.members[0]).id); else expand(group) }}
           onOpen={() => {
             if (group.members.length === 1) onOpen(present(group.members[0]).id)
           }}
@@ -258,7 +258,7 @@ function PinMarker({
   // double click zooms nothing.
   useEffect(() => {
     const el = marker.getElement()
-    const stop = (e: Event) => e.stopPropagation()
+    const stop = (e: Event) => { e.stopPropagation() }
     const click = (e: MouseEvent) => {
       e.stopPropagation()
       handlers.current.onPress()

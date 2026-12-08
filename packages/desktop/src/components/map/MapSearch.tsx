@@ -82,8 +82,8 @@ export function MapSearch({
     let live = true
     const timer = window.setTimeout(() => {
       void searchWorld(q, near()).then(
-        (places) => live && setFound({ query: q, places }),
-        () => live && setFound({ query: q, places: [] }),
+        (places) => { if (live) setFound({ query: q, places }) },
+        () => { if (live) setFound({ query: q, places: [] }) },
       )
     }, WORLD_PAUSE_MS)
     return () => {
@@ -103,7 +103,7 @@ export function MapSearch({
       if (!box.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('pointerdown', press, true)
-    return () => document.removeEventListener('pointerdown', press, true)
+    return () => { document.removeEventListener('pointerdown', press, true) }
   }, [open])
 
   const pick = (picked: Picked) => {
@@ -154,14 +154,14 @@ export function MapSearch({
           setActive(0)
           setOpen(true)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => { setOpen(true) }}
         onKeyDown={onKeyDown}
       />
       {open && q !== '' && (
         <div id="map-search-results" className="map-search-results overlay-surface" role="listbox" aria-label="Places">
           {yours.length === 0 && <EmptyState size="list" className="map-search-none">None of your places</EmptyState>}
           {yours.map((pin, i) => (
-            <ResultRow key={pin.id} active={i === at} onHover={() => setActive(i)} onPick={() => pick({ kind: 'yours', pin })}>
+            <ResultRow key={pin.id} active={i === at} onHover={() => { setActive(i) }} onPick={() => { pick({ kind: 'yours', pin }) }}>
               <span className="map-search-name">{pin.name}</span>
               {pin.within !== null && <span className="map-search-meta">{above(pin, byId)}</span>}
             </ResultRow>
@@ -173,10 +173,10 @@ export function MapSearch({
                 <div className="map-search-ask">
                   <p>What you type goes to Photon (komoot), with the map’s area; a place you add asks OpenStreetMap for the places around it.</p>
                   <div className="map-search-ask-actions">
-                    <Button variant="ghost" onClick={() => onAnswerWorld('off')}>
+                    <Button variant="ghost" onClick={() => { onAnswerWorld('off') }}>
                       Not now
                     </Button>
-                    <Button variant="primary" onClick={() => onAnswerWorld('on')}>
+                    <Button variant="primary" onClick={() => { onAnswerWorld('on') }}>
                       Search the world
                     </Button>
                   </div>
@@ -192,8 +192,8 @@ export function MapSearch({
                     <ResultRow
                       key={`${place.name}:${place.lat}:${place.lon}`}
                       active={i === at}
-                      onHover={() => setActive(i)}
-                      onPick={() => pick({ kind: 'world', place })}
+                      onHover={() => { setActive(i) }}
+                      onPick={() => { pick({ kind: 'world', place }) }}
                     >
                       <span className="map-search-name">{place.name}</span>
                       <span className="map-search-meta">{place.where === '' ? place.kind : `${place.kind} · ${place.where}`}</span>

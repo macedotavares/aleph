@@ -139,7 +139,7 @@ function ChoiceButton<T>({
         className="settings-row-value"
         // A second press on the word closes the list.
         onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => { e.stopPropagation() }}
         aria-haspopup="listbox"
         aria-label={`${label}: ${choiceText(current)}`}
       >
@@ -155,13 +155,13 @@ function ChoiceButton<T>({
             const choice = choices[Number(item.id)]
             if (choice) void pick(choice)
           }}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false) }}
         />
       )}
       {open && !searchable && (
         // Anchored under the word: the word is what the user aimed at, and
         // the list lines up with it.
-        <ContextMenu onClose={() => setOpen(false)} anchorRef={triggerRef} className="settings-popover">
+        <ContextMenu onClose={() => { setOpen(false) }} anchorRef={triggerRef} className="settings-popover">
           {choices.map(choice => (
             <button
               key={String(choice.value)}
@@ -257,7 +257,7 @@ function DefaultRow({
 }) {
   const { options } = useResolvedOptions(fixed ? propertyId : null, type, 'fixed')
   const [draft, setDraft] = useState(value ?? '')
-  useEffect(() => setDraft(value ?? ''), [value])
+  useEffect(() => { setDraft(value ?? '') }, [value])
   const row = (control: ReactNode) => (
     <div className="settings-row">
       <SettingsBullet />
@@ -292,7 +292,7 @@ function DefaultRow({
       aria-label="Default"
       placeholder="None"
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => { setDraft(e.target.value) }}
       onBlur={commit}
       onKeyDown={commitOnEnter(commit)}
     />,
@@ -381,7 +381,7 @@ function InverseNameRow({
         aria-label="Listed on the value as"
         placeholder={partOf ? PART_OF_SECTION_NAME : 'None'}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => { setDraft(e.target.value) }}
         onBlur={commit}
         onKeyDown={commitOnEnter(commit)}
       />
@@ -437,7 +437,7 @@ function TagSettingRow({
         aria-label={label}
         placeholder={inverseSectionName(def) ?? 'None'}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => { setDraft(e.target.value) }}
         onBlur={commit}
         onKeyDown={commitOnEnter(commit)}
       />
@@ -648,7 +648,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
             setFillOffer(null)
             void recordFillFieldDefault(propertyId)
           }}
-          onCancel={() => setFillOffer(null)}
+          onCancel={() => { setFillOffer(null) }}
         />
       )}
     </div>

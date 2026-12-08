@@ -895,7 +895,9 @@ export function useRowGestures(
   // own: Enter, a merge, Tab or a move would act on the block's real place,
   // or write a row nothing shows. The search node's results did all four.
   const listingOnly = !decoration.structural && rowGestures === undefined
-  const refuseGesture = () => ringBell()
+  const refuseGesture = () => {
+    ringBell()
+  }
   const gestureEnter = rowGestures?.onEnter
   const onEnterRow = gestureEnter ? (head: string, tail: string) => gestureEnter(head, tail, rowContextRef.current) : handleEnter
   const onMoveUpRow = rowGestures?.onMoveUp ?? handleMoveUp

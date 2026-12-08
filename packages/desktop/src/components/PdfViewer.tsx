@@ -176,7 +176,7 @@ function Thumb({ url, page, current, onClick }: { url: string; page: number; cur
       observer.disconnect()
     })
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [url, page])
   useEffect(() => {
     if (current) ref.current?.scrollIntoView({ block: 'nearest' })
@@ -303,12 +303,12 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       setScale(e.scale)
       fitsWidth.current = e.presetValue === 'page-width'
     }
-    const onCount = (e: { matchesCount: { current: number; total: number } }) => setMatches(e.matchesCount)
+    const onCount = (e: { matchesCount: { current: number; total: number } }) => { setMatches(e.matchesCount) }
     const onFindState = (e: { state: number; matchesCount: { current: number; total: number } }) => {
       setFindState(e.state)
       setMatches(e.matchesCount)
     }
-    const onTextLayer = (e: { pageNumber: number }) => paint(e.pageNumber)
+    const onTextLayer = (e: { pageNumber: number }) => { paint(e.pageNumber) }
     eventBus.on('pagesinit', onPagesInit)
     eventBus.on('pagechanging', onPage)
     eventBus.on('scalechanging', onScale)
@@ -419,7 +419,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       if (viewer && fitsWidth.current && viewer.pdfDocument) viewer.currentScaleValue = 'page-width'
     })
     observer.observe(container)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [])
 
   // Pinch (Ctrl+wheel) steps the zoom; a passive listener could not stop the page's own zoom.
@@ -442,7 +442,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       }
     }
     container.addEventListener('wheel', onWheel, { passive: false })
-    return () => container.removeEventListener('wheel', onWheel)
+    return () => { container.removeEventListener('wheel', onWheel) }
   }, [])
 
   const dispatchFind = useCallback((type: '' | 'again', findPrevious = false) => {
@@ -509,7 +509,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       }
     }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    return () => { window.removeEventListener('keydown', onKey, true) }
   }, [onClose, clearFind])
 
   const clip = useCallback(async () => {
@@ -527,7 +527,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     // Its mark, at once.
     setClippings(prev => [...prev, { id: made.block.id, passage: made.block.content, place: selected.place }])
     setClipped(true)
-    setTimeout(() => setClipped(false), CLIPPED_MS)
+    setTimeout(() => { setClipped(false) }, CLIPPED_MS)
   }, [selected, hostId, path, onClipped])
 
   const goToPage = (n: number) => {
@@ -608,7 +608,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
               title="Previous match"
               aria-label="Previous match"
               disabled={query === ''}
-              onClick={() => dispatchFind('again', true)}
+              onClick={() => { dispatchFind('again', true) }}
             >
               <Icon name="chevron_up" size={16} />
             </Button>
@@ -618,7 +618,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
               title="Next match"
               aria-label="Next match"
               disabled={query === ''}
-              onClick={() => dispatchFind('again')}
+              onClick={() => { dispatchFind('again') }}
             >
               <Icon name="chevron_down" size={16} />
             </Button>
@@ -630,7 +630,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
               inputMode="numeric"
               aria-label="Page"
               value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
+              onChange={(e) => { setPageInput(e.target.value) }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
@@ -638,7 +638,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
                   containerRef.current?.focus()
                 }
               }}
-              onBlur={() => setPageInput(String(currentPage))}
+              onBlur={() => { setPageInput(String(currentPage)) }}
             />
             <span className="pdf-viewer-page-count">/ {pageCount}</span>
           </div>
@@ -656,7 +656,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
           {rail && (
             <div className="pdf-viewer-rail" role="list" aria-label="Pages">
               {Array.from({ length: pageCount }, (_, i) => (
-                <Thumb key={i + 1} url={url} page={i + 1} current={i + 1 === currentPage} onClick={() => goToPage(i + 1)} />
+                <Thumb key={i + 1} url={url} page={i + 1} current={i + 1 === currentPage} onClick={() => { goToPage(i + 1) }} />
               ))}
             </div>
           )}
@@ -678,7 +678,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
           style={{ left: selected.x, top: selected.y }}
           title="Clip as a quote under the row"
           // The selection stays.
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => { e.preventDefault() }}
           onClick={() => void clip()}
         >
           <Icon name={clipped ? 'checkmark' : 'text_quote'} size={16} />

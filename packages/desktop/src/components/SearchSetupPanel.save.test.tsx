@@ -79,7 +79,7 @@ vi.mock('../services/local-data-service.js', () => ({
       defsCall += 1
       if (defsCall === 1) {
         return new Promise<PropertyDefinition[]>((resolve) => {
-          releaseHookDefs = () => resolve([RATING])
+          releaseHookDefs = () => { resolve([RATING]) }
         })
       }
       return Promise.resolve([RATING])
@@ -119,9 +119,9 @@ function wrapper({ children }: { children: ReactNode }) {
 /** Renders the panel and waits for the hydrate fetch to land. */
 async function openPanel() {
   render(<SearchSetupPanel blockId={BLOCK_ID} />, { wrapper })
-  await waitFor(() => expect(screen.getByText('any')).toBeTruthy())
+  await waitFor(() => { expect(screen.getByText('any')).toBeTruthy() })
   // The stored clauses are on screen, so hydration has committed.
-  await waitFor(() => expect(defsCall).toBeGreaterThanOrEqual(2))
+  await waitFor(() => { expect(defsCall).toBeGreaterThanOrEqual(2) })
 }
 
 /** Clicking `any` is the smallest real edit: all → any skips every async gate. */

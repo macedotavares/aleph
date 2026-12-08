@@ -80,7 +80,7 @@ export function DefaultTagRow({
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-label={`${label}: ${tag ? `#${displayTagName(tag.name)}` : 'None'}`}
-          onClick={() => setOpen(o => !o)}
+          onClick={() => { setOpen(o => !o) }}
           disabled={tag === undefined}
         >
           {tag ? <TagChip tag={tag.name} readOnly /> : 'None'}
@@ -93,7 +93,7 @@ export function DefaultTagRow({
           load={load}
           isSelected={(item) => tag != null && item.id === `tag:${tag.name}`}
           onPick={(item) => { void pick(item) }}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false) }}
           placeholder="Search or create a tag…"
           emptyText="No tags yet. Type a name to create one."
         />

@@ -116,10 +116,10 @@ export function FileNodeBody({ blockId, path, label }: { blockId: string; path: 
         path={path}
         label={label}
         initialWidth={width}
-        onFullScreen={() => setLightbox(true)}
-        onWidthSaved={(_, w) => setWidth(w)}
+        onFullScreen={() => { setLightbox(true) }}
+        onWidthSaved={(_, w) => { setWidth(w) }}
       />
-      {lightbox && <AttachmentLightbox path={path} label={label} hostId={blockId} onClose={() => setLightbox(false)} />}
+      {lightbox && <AttachmentLightbox path={path} label={label} hostId={blockId} onClose={() => { setLightbox(false) }} />}
     </div>
   )
 }

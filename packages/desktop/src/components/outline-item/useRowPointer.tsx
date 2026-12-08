@@ -368,15 +368,27 @@ export function useRowPointer(
       void handleBlur()
     }
     el.addEventListener(SETTLE_BLUR_EVENT, onSettle)
-    return () => el.removeEventListener(SETTLE_BLUR_EVENT, onSettle)
+    return () => {
+      el.removeEventListener(SETTLE_BLUR_EVENT, onSettle)
+    }
   }, [divRef, handleBlur])
 
   // MouseDown on a rendered inline-link span → hoist to that block.
   // Alt+mouseDown toggles an in-place portal view under this row: a fresh
   // alt-click opens, a repeat alt-click on the same pill dismisses.
   const handleLinkHoist = useLinkClickHoist(
-    useCallback((id: string) => onHoist(id, []), [onHoist]),
-    useCallback((linkBlockId: string) => togglePortal(rowKey, linkBlockId), [togglePortal, rowKey]),
+    useCallback(
+      (id: string) => {
+        onHoist(id, [])
+      },
+      [onHoist],
+    ),
+    useCallback(
+      (linkBlockId: string) => {
+        togglePortal(rowKey, linkBlockId)
+      },
+      [togglePortal, rowKey],
+    ),
   )
   const handleAutoLinkClick = useAutoLinkClick()
   // Cmd or Shift on a pill, or on a bullet's double click, opens the node in
@@ -460,7 +472,10 @@ export function useRowPointer(
         if (e.altKey) {
           const editor = e.currentTarget as HTMLElement
           void keptPagesOf(webPill.dataset['href'] ?? '').then(
-            (pages) => (pages[0] !== undefined ? togglePortal(rowKey, pages[0].id) : ringRowBell(editor)),
+            (pages) => {
+              if (pages[0] !== undefined) togglePortal(rowKey, pages[0].id)
+              else ringRowBell(editor)
+            },
             () => undefined,
           )
           return

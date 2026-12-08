@@ -113,7 +113,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
       // The object is the same on every render, so React's style diff never
       // clobbers what `float` writes.
       style={{ position: 'fixed' }}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => { e.preventDefault() }}
     >
       <div className="overlay-scroll">{children}</div>
     </div>

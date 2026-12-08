@@ -249,8 +249,8 @@ function ValuesField({
           onReorderValues={onReorderValues}
           onHoist={onHoist}
           ancestorIds={ancestorIds}
-          onLastValueRemoved={() => setFocusAddRow(true)}
-          onPicked={() => setRefocus({ id: v.id, from: v.refBlockId })}
+          onLastValueRemoved={() => { setFocusAddRow(true) }}
+          onPicked={() => { setRefocus({ id: v.id, from: v.refBlockId }) }}
           onToName={onToName}
           repeatable={repeatable}
           openPickerOnMount={isDate && v.refBlockId === pickFor}

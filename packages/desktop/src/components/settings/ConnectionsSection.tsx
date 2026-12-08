@@ -20,13 +20,13 @@ export function ConnectionsSection() {
   const [state, setState] = useState<ConnectionsState | null>(null)
   useEffect(() => {
     let live = true
-    void getConnections().then((s) => live && setState(s))
+    void getConnections().then((s) => { if (live) setState(s) })
     return () => {
       live = false
     }
   }, [])
   if (state === null) return null
-  const set = async (patch: { mcp?: boolean; api?: boolean }) => setState(await setConnections(patch))
+  const set = async (patch: { mcp?: boolean; api?: boolean }) => { setState(await setConnections(patch)) }
   return (
     <SettingsPage lead="Apps and scripts you allow here read this workspace and change it without asking first. Undo takes back each change they make, and History keeps every earlier version.">
       <SettingsGroup title="AI apps (MCP)" note="An app writes as itself. A node it makes names the app in its bullet’s tooltip, and a search by Origin finds every node an app wrote.">
@@ -37,7 +37,7 @@ export function ConnectionsSection() {
           <SettingsRow label="Set up an app" description="Paste these lines into the app’s MCP settings, then restart the app. In Claude, they go in Settings › Developer › Edit Config." stacked>
             <div className="settings-connection-config">
               <pre className="settings-code">{state.mcpConfig}</pre>
-              <Button onClick={() => copy(state.mcpConfig, 'Lines')}>
+              <Button onClick={() => { copy(state.mcpConfig, 'Lines') }}>
                 Copy
               </Button>
             </div>
@@ -53,7 +53,7 @@ export function ConnectionsSection() {
         </SettingsRow>
         {state.api && !state.apiBlocked && (
           <SettingsRow label="Address" description={`GET ${state.apiUrl}/tools lists the tools. POST ${state.apiUrl}/tools/<name> runs one.`}>
-            <Button onClick={() => copy(state.apiUrl, 'Address')}>
+            <Button onClick={() => { copy(state.apiUrl, 'Address') }}>
               Copy
             </Button>
           </SettingsRow>
@@ -62,7 +62,7 @@ export function ConnectionsSection() {
       {(state.mcp || state.api) && (
         <SettingsGroup title="Token">
           <SettingsRow label="Token" description="Every app and script sends this token to connect. A new token shuts out every app and script that uses this one, until you give them the new one.">
-            <Button onClick={() => copy(state.token, 'Token')}>
+            <Button onClick={() => { copy(state.token, 'Token') }}>
               Copy
             </Button>
             <Button variant="ghost" onClick={() => void newConnectionToken().then(setState)}>

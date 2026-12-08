@@ -55,7 +55,7 @@ export function ChipPicker({
               ref={triggerRef}
               type="button"
               className="search-clause-chip-label"
-              onClick={() => setOpen((o) => !o)}
+              onClick={() => { setOpen((o) => !o) }}
             >
               {item.label || 'Untitled'}
             </button>
@@ -66,14 +66,14 @@ export function ChipPicker({
             type="button"
             className="search-clause-chip-remove"
             aria-label={`Remove ${item.label}`}
-            onClick={() => onRemove(item)}
+            onClick={() => { onRemove(item) }}
           >
             <Icon name="dismiss" size={12} />
           </button>
         </span>
       ))}
       {showTrigger && (
-        <DashedAddButton ref={triggerRef} className="search-clause-add-value" onClick={() => setOpen((o) => !o)}>
+        <DashedAddButton ref={triggerRef} className="search-clause-add-value" onClick={() => { setOpen((o) => !o) }}>
           + {noun}
         </DashedAddButton>
       )}
@@ -95,7 +95,7 @@ export function ChipPicker({
             }
             onPick(item)
           }}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false) }}
           {...(placeholder !== undefined ? { placeholder } : {})}
           {...(emptyText !== undefined ? { emptyText } : {})}
         />

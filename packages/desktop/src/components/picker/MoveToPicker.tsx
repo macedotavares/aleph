@@ -66,7 +66,9 @@ export function MoveToPicker({
           onMove(item.id)
           return
         }
-        void localDataService.getOrCreateToday().then((path) => onMove(path.dayId))
+        void localDataService.getOrCreateToday().then((path) => {
+          onMove(path.dayId)
+        })
       }}
       onClose={onClose}
     />

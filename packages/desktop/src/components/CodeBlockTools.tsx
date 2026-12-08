@@ -34,21 +34,21 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
 
   useEffect(() => {
     if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-    return () => clearTimeout(timer)
+    const timer = setTimeout(() => { setCopied(false) }, COPIED_MS)
+    return () => { clearTimeout(timer) }
   }, [copied])
 
 
   const copy = () => {
     const el = editorRef.current
     if (!el) return
-    void navigator.clipboard.writeText(serializeEditorDOM(el)).then(() => setCopied(true))
+    void navigator.clipboard.writeText(serializeEditorDOM(el)).then(() => { setCopied(true) })
   }
 
   const named = headerLanguage(header)
   const pick = (org: string | null) => {
     onPickerOpenChange(false)
-    void setCodeLanguage(blockId, header, org).then(() => bump())
+    void setCodeLanguage(blockId, header, org).then(() => { bump() })
   }
 
   return (
@@ -61,8 +61,8 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
         aria-haspopup="menu"
         aria-expanded={pickerOpen}
         // The caret stays in the code.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => onPickerOpenChange(!pickerOpen)}
+        onMouseDown={(e) => { e.preventDefault() }}
+        onClick={() => { onPickerOpenChange(!pickerOpen) }}
       >
         {language.label ?? 'Plain text'}
         {language.detected && <span className="code-block-language-auto">auto</span>}
@@ -74,22 +74,22 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
         className="code-block-copy"
         title={copied ? 'Code copied' : 'Copy code'}
         aria-label="Copy code"
-        onMouseDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => { e.preventDefault() }}
         onClick={copy}
       >
         <Icon name={copied ? 'checkmark' : 'copy'} size={16} />
       </Button>
       {/* It opens under the language, wherever it was asked from. */}
       {pickerOpen && (
-        <ContextMenu onClose={() => onPickerOpenChange(false)} anchorRef={languageRef} className="app-menu code-language-menu">
+        <ContextMenu onClose={() => { onPickerOpenChange(false) }} anchorRef={languageRef} className="app-menu code-language-menu">
           <div role="menu" aria-label="Language">
             <button
               type="button"
               role="menuitemradio"
               aria-checked={named === null}
               className={named === null ? 'app-menu-item is-selected' : 'app-menu-item'}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(null)}
+              onMouseDown={(e) => { e.preventDefault() }}
+              onClick={() => { pick(null) }}
             >
               Auto
               {named === null && <Icon name="checkmark" size={16} className="app-menu-check" />}
@@ -104,8 +104,8 @@ export function CodeBlockTools({ blockId, header, language, editorRef, pickerOpe
                   role="menuitemradio"
                   aria-checked={selected}
                   className={selected ? 'app-menu-item is-selected' : 'app-menu-item'}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => pick(lang.org)}
+                  onMouseDown={(e) => { e.preventDefault() }}
+                  onClick={() => { pick(lang.org) }}
                 >
                   {lang.label}
                   {selected && <Icon name="checkmark" size={16} className="app-menu-check" />}

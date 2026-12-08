@@ -128,7 +128,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   group(() => {
     if (!p.onEditLinkLabel) return
     add('edit-label', 'Edit label', p.onEditLinkLabel)
-    p.setFieldEntries?.forEach((e, i) => add(`set-field-${i}`, e.label, e.run))
+    p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, e.label, e.run) })
   })
   // A web link's row: its link's own, together (your Inbox of 2026-11-17).
   group(() => {
@@ -202,7 +202,7 @@ export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextM
             key={entry.id}
             className={`block-context-menu-item${entry.destructive ? ' destructive' : ''}`}
             disabled={entry.disabled}
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => { e.preventDefault() }}
             onClick={() => {
               if (entry.disabled) return
               entry.run()

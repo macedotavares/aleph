@@ -56,7 +56,7 @@ export function PlacesSection() {
   const [naming, setNaming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const location = useLocationState()
-  const refresh = () => void getNamedPlaces().then(setNamed, () => setNamed([]))
+  const refresh = () => void getNamedPlaces().then(setNamed, () => { setNamed([]) })
   useEffect(() => {
     void getPlaces().then(setSettings)
     refresh()
@@ -115,16 +115,16 @@ export function PlacesSection() {
         note="A node made inside one of your locations links to it, ahead of the neighbourhood around it. Turn one off, and nodes made there record nothing."
         actions={
           naming === null ? (
-            <Button disabled={!settings.on} onClick={() => setNaming('')}>
+            <Button disabled={!settings.on} onClick={() => { setNaming('') }}>
               Name where you are…
             </Button>
           ) : (
             <>
-              <TextInput autoFocus aria-label="The place's name" placeholder="Name this location…" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
+              <TextInput autoFocus aria-label="The place's name" placeholder="Name this location…" value={naming} onChange={(e) => { setNaming(e.target.value) }} onKeyDown={(e) => e.key === 'Enter' && void name()} />
               <Button disabled={busy} onClick={() => void name()}>
                 {busy ? 'Reading where you are…' : 'Name it'}
               </Button>
-              <Button variant="ghost" onClick={() => setNaming(null)}>
+              <Button variant="ghost" onClick={() => { setNaming(null) }}>
                 Cancel
               </Button>
             </>

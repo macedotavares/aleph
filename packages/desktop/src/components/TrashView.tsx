@@ -74,7 +74,7 @@ export function TrashView() {
     null,
   );
   const askAbout = (t: TrashEntry) =>
-    setAsking({ ids: t.ids, all: false, label: contentToPlainText(t.entry.block.content) || "Untitled" });
+    { setAsking({ ids: t.ids, all: false, label: contentToPlainText(t.entry.block.content) || "Untitled" }) };
   const { bump } = useDataVersion();
   // What goes in or out of the trash lands its list, and an entry's block
   // changed or moved its row (EA6), or a node its text links to changed
@@ -158,7 +158,7 @@ export function TrashView() {
         className="trash-entry-action"
         aria-label="Delete for good"
         title="Delete for good…"
-        onClick={() => askAbout(t)}
+        onClick={() => { askAbout(t) }}
       >
         <Icon name="delete" size={16} />
       </Button>
@@ -187,7 +187,7 @@ export function TrashView() {
           },
           {
             label: "Delete for good…",
-            onSelect: () => askAbout(t),
+            onSelect: () => { askAbout(t) },
           },
         ]}
       />
@@ -201,7 +201,7 @@ export function TrashView() {
         <div className="section-title">Trash</div>
         {held.length > 0 && (
           <Button
-            onClick={() => setAsking({ ids: [], all: true, label: "" })}
+            onClick={() => { setAsking({ ids: [], all: true, label: "" }) }}
           >
             Empty trash
           </Button>
@@ -225,7 +225,7 @@ export function TrashView() {
             keyAt={(i) => held.at(i)?.entry.placement.id ?? `gap:${i}`}
             indexOfKey={(key) => held.held.find(([, t]) => t.entry.placement.id === key)?.[0] ?? -1}
             indexOfBlock={(blockId) => held.held.find(([, t]) => t.entry.block.id === blockId)?.[0] ?? -1}
-            onShown={(lo, hi) => held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW)}
+            onShown={(lo, hi) => { held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW) }}
             render={(i) => {
               const t = held.at(i);
               return t === undefined ? <div className="outline-window-gap" /> : renderEntry(t, i === 0 ? undefined : held.at(i - 1));
@@ -254,7 +254,7 @@ export function TrashView() {
           confirmLabel={asking.all ? "Empty trash" : "Delete for good"}
           destructive
           onConfirm={() => void gone()}
-          onCancel={() => setAsking(null)}
+          onCancel={() => { setAsking(null) }}
         />
       )}
     </div>

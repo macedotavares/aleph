@@ -31,8 +31,8 @@ const INERT: RowGestures = {
   onEnterEmpty: () => {},
   onShiftEnter: () => {},
   onBackspaceEmpty: () => {},
-  onMoveUp: () => ringRowBell(document.activeElement),
-  onMoveDown: () => ringRowBell(document.activeElement),
+  onMoveUp: () => { ringRowBell(document.activeElement) },
+  onMoveDown: () => { ringRowBell(document.activeElement) },
   onDelete: () => {},
   canDelete: false,
 }
@@ -86,7 +86,7 @@ export function InheritedFieldRows({
                     type="button"
                     className="inherited-field-source"
                     onClick={(e) => { e.stopPropagation(); navigateToTag(field.fromTag) }}
-                    onMouseDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => { e.stopPropagation() }}
                     aria-label={`From #${displayTagName(field.fromTag)}`}
                   >
                     from <TagChip tag={field.fromTag} readOnly />

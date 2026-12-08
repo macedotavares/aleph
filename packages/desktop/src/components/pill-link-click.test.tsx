@@ -22,7 +22,7 @@ const GRACE = 250
 type Props = Parameters<typeof PillWidget>[0]
 
 function renderPill(props: Partial<Props> = {}) {
-  const onLinkMouseDown = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+  const onLinkMouseDown = vi.fn((e: { preventDefault: () => void }) => { e.preventDefault() })
   const onEditCanonical = vi.fn()
   render(
     <PillWidget
@@ -117,7 +117,7 @@ describe('clicking inside a clone pill', () => {
 
   it('does not wait on a pill that cannot edit its own text', () => {
     // No `onEditCanonical`, so there is no second gesture to disambiguate.
-    const onLinkMouseDown = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    const onLinkMouseDown = vi.fn((e: { preventDefault: () => void }) => { e.preventDefault() })
     render(
       <PillWidget
         content={LINK}
@@ -134,7 +134,7 @@ describe('clicking inside a clone pill', () => {
   it('follows the link from a read-only pill too', () => {
     // The read-only variant answers every click with `selected` and returns
     // early, so the link check has to sit in front of that.
-    const onLinkMouseDown = vi.fn((e: { preventDefault: () => void }) => e.preventDefault())
+    const onLinkMouseDown = vi.fn((e: { preventDefault: () => void }) => { e.preventDefault() })
     render(
       <PillWidget content={LINK} blockId="b3" onDetach={vi.fn()} onLinkMouseDown={onLinkMouseDown} />,
     )

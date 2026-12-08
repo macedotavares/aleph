@@ -30,8 +30,8 @@ export function TagJoinDialog() {
         </p>
       }
       confirmLabel="Join"
-      onConfirm={() => answerTagJoin(true)}
-      onCancel={() => answerTagJoin(false)}
+      onConfirm={() => { answerTagJoin(true) }}
+      onCancel={() => { answerTagJoin(false) }}
     />
   )
 }

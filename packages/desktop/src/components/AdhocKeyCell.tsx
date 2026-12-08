@@ -41,16 +41,16 @@ export function AdhocKeyCell({ keyName, tags }: { keyName: string; tags: string[
         type="button"
         className="binding-required-word"
         title="No property has this name yet. Click to turn it into one."
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => { e.stopPropagation() }}
         onClick={open}
       >
         ad hoc
       </button>
       {menu && (
-        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} className="block-context-menu">
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => { setMenu(null) }} className="block-context-menu">
           <button
             className="block-context-menu-item"
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => { e.preventDefault() }}
             onClick={() => { setMenu(null); void turnIntoProperty() }}
           >
             <span className="block-context-menu-label">Turn into property</span>
@@ -59,7 +59,7 @@ export function AdhocKeyCell({ keyName, tags }: { keyName: string; tags: string[
             <button
               key={tag}
               className="block-context-menu-item"
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => { e.preventDefault() }}
               onClick={() => { setMenu(null); void recordAddToTagFields(tag, { adhocKey: keyName }) }}
             >
               <span className="block-context-menu-label">Add to <TagName tag={tag} /> fields</span>

@@ -23,7 +23,7 @@ export function SidebarSettingsSection() {
   const { settings, update } = useSidebarSettings()
   const counts = RECENT_COUNTS.map((n) => ({ id: String(n), label: String(n) }))
   const setShown = (id: SidebarSectionId, shown: boolean) =>
-    update({ ...settings, sections: settings.sections.map((s) => (s.id === id ? { ...s, shown } : s)) })
+    { update({ ...settings, sections: settings.sections.map((s) => (s.id === id ? { ...s, shown } : s)) }) }
   return (
     <SettingsPage>
       <SettingsGroup title="Lists">
@@ -34,7 +34,7 @@ export function SidebarSettingsSection() {
               setting={sidebarListSetting(s.id, NAMES[s.id]).id}
               standsInFor={s.id === 'recent' && !s.shown ? SETTINGS.recentCount.id : undefined}
             >
-              <Switch checked={s.shown} onChange={(on) => setShown(s.id, on)} label={`Show ${NAMES[s.id]}`} />
+              <Switch checked={s.shown} onChange={(on) => { setShown(s.id, on) }} label={`Show ${NAMES[s.id]}`} />
             </SettingsRow>
             {s.id === 'recent' && (
               <CollapsibleBody open={s.shown} className="settings-item-fold">
@@ -42,7 +42,7 @@ export function SidebarSettingsSection() {
                   <SegmentedControl
                     segments={counts}
                     value={String(settings.recentCount)}
-                    onChange={(n) => update({ ...settings, recentCount: Number(n) })}
+                    onChange={(n) => { update({ ...settings, recentCount: Number(n) }) }}
                     label={SETTINGS.recentCount.palette}
                   />
                 </SettingsRow>

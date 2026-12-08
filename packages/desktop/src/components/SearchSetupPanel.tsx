@@ -634,7 +634,7 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
     }
     window.addEventListener('dragover', handler, { capture: true })
-    return () => window.removeEventListener('dragover', handler, { capture: true })
+    return () => { window.removeEventListener('dragover', handler, { capture: true }) }
   }, [draggingId])
 
   // Panel-wide dragover (fallback for the gap-between-rows case kept
@@ -769,12 +769,12 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
                   propertyById={propertyById}
                   definitions={effectiveDefinitions}
                   allowedTags={allowedTags}
-                  onChange={(patch) => updateClause(clause.id, patch)}
-                  onRemove={() => removeClause(clause.id)}
+                  onChange={(patch) => { updateClause(clause.id, patch) }}
+                  onRemove={() => { removeClause(clause.id) }}
                   onValidateTags={(op, tags) => validateTagChange(clause.id, op, tags)}
                   formatPropertyName={formatPropertyName}
                   isDragging={draggingId === clause.id}
-                  onDragStart={() => beginDragging(clause.id)}
+                  onDragStart={() => { beginDragging(clause.id) }}
                   onDragEnd={endDragging}
                   onDragOverPosition={(position) => {
                     // Read the ref, not state — dragover fires between
@@ -806,26 +806,26 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
               </DashedAddButton>
               <DashedAddButton
                 onClick={() =>
-                  addClause({ id: nextDraftId(), kind: 'relation', relation: 'child-of', target: '', depth: PART_OF_DEFAULT_DEPTH, not: false })
+                  { addClause({ id: nextDraftId(), kind: 'relation', relation: 'child-of', target: '', depth: PART_OF_DEFAULT_DEPTH, not: false }) }
                 }
               >
                 + Node
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => addClause({ id: nextDraftId(), kind: 'text', text: '', exact: false, not: false })}
+                onClick={() => { addClause({ id: nextDraftId(), kind: 'text', text: '', exact: false, not: false }) }}
               >
                 + Text
               </DashedAddButton>
               <DashedAddButton
                 onClick={() =>
-                  addClause({ id: nextDraftId(), kind: 'meaning', text: '', count: MEANING_DEFAULT_COUNT, not: false })
+                  { addClause({ id: nextDraftId(), kind: 'meaning', text: '', count: MEANING_DEFAULT_COUNT, not: false }) }
                 }
               >
                 + Meaning
               </DashedAddButton>
               <DashedAddButton
                 onClick={() =>
-                  addClause({
+                  { addClause({
                     id: nextDraftId(),
                     kind: 'time',
                     field: 'created',
@@ -833,32 +833,32 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
                     date: 'today',
                     days: 7,
                     not: false,
-                  })
+                  }) }
                 }
               >
                 + Date
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => addClause({ id: nextDraftId(), kind: 'task', state: 'todo', not: false })}
+                onClick={() => { addClause({ id: nextDraftId(), kind: 'task', state: 'todo', not: false }) }}
               >
                 + Task
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => addClause({ id: nextDraftId(), kind: 'shape', shape: 'children', not: false })}
+                onClick={() => { addClause({ id: nextDraftId(), kind: 'shape', shape: 'children', not: false }) }}
               >
                 + Shape
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => addClause({ id: nextDraftId(), kind: 'block-kind', is: 'search', not: false })}
+                onClick={() => { addClause({ id: nextDraftId(), kind: 'block-kind', is: 'search', not: false }) }}
               >
                 + Kind
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => addClause({ id: nextDraftId(), kind: 'relation', relation: 'made-at', target: '', depth: 0, not: false })}
+                onClick={() => { addClause({ id: nextDraftId(), kind: 'relation', relation: 'made-at', target: '', depth: 0, not: false }) }}
               >
                 + Place
               </DashedAddButton>
-              <DashedAddButton onClick={() => addClause({ id: nextDraftId(), kind: 'origin', from: 'elsewhere', edited: 'any', not: false })}>
+              <DashedAddButton onClick={() => { addClause({ id: nextDraftId(), kind: 'origin', from: 'elsewhere', edited: 'any', not: false }) }}>
                 + Origin
               </DashedAddButton>
             </div>

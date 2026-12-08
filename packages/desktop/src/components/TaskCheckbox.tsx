@@ -16,7 +16,9 @@ export function TaskCheckbox({ state, onToggle }: { state: TaskState; onToggle: 
       aria-label={done ? 'Mark as not done' : 'Mark as done'}
       className={`task-checkbox${done ? ' is-done' : ''}`}
       // Ticking leaves the caret where it was.
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        e.preventDefault()
+      }}
       onClick={(e) => {
         e.stopPropagation()
         onToggle()

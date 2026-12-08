@@ -30,7 +30,9 @@ export function RemoveButton({ onClick, title = 'Remove', className }: RemoveBut
       // Stop the mousedown so a parent's marquee / drag / focus-take
       // gestures don't kick in on click. The actual remove fires on
       // click, which still bubbles cleanly.
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        e.stopPropagation()
+      }}
       title={title}
       aria-label={title}
     >

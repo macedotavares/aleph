@@ -120,7 +120,10 @@ export function useRowMenu(
         setMenuPos(at)
       }
       if (link === null) open([])
-      else void keptPagesOf(link).then(open, () => open([]))
+      else
+        void keptPagesOf(link).then(open, () => {
+          open([])
+        })
       setMenuMultiTagIds(selectedTagTargets(ctx.rows, rowKey, selectedIds))
       const batch = selectedIds.size > 1 && selectedIds.has(rowKey) ? (selectionActionsRef.current?.selectedBlockIds() ?? []) : []
       setMenuBatch(batch.length > 1 ? batch : null)
@@ -140,7 +143,9 @@ export function useRowMenu(
       setMenuPos,
     ],
   )
-  const closeMenu = useCallback(() => setMenuPos(null), [setMenuPos])
+  const closeMenu = useCallback(() => {
+    setMenuPos(null)
+  }, [setMenuPos])
   // `move to…` needs a placement to move: a property value has none, and
   // protected blocks stay where they are.
   const movablePlacement = decoration.structural && item.placement && !PROTECTED_IDS.has(item.block.id) ? item.placement : null
@@ -164,10 +169,14 @@ export function useRowMenu(
   const previewSwitchOf = (href: string): 'show' | 'remove' | null => (rowLinks.includes(href) ? (linkCardOpen(href) ? 'remove' : 'show') : null)
   const switchPreviewOf = (href: string) => {
     if (linkCardOpen(href)) toggleLinkCard(href)
-    else void forgetLinkPreview(href).then(() => ensureExpanded(linkCardKey(href)))
+    else
+      void forgetLinkPreview(href).then(() => {
+        ensureExpanded(linkCardKey(href))
+      })
   }
-  const keepLink = (url: string, pill: HTMLElement | null) =>
+  const keepLink = (url: string, pill: HTMLElement | null) => {
     setKeeping((was) => ({ url, title: (pill?.textContent ?? '').trim() || url, ask: (was?.ask ?? 0) + 1 }))
+  }
   const rowPill = () => divRef.current?.querySelector<HTMLElement>('.web-link[data-href], .auto-link[data-href]') ?? null
   const menuLink = menuWeb !== null && (menuWeb.pill !== null || menuWeb.url === rowLink) ? menuWeb : null
   const previewExtras: MenuExtra[] =
@@ -179,20 +188,48 @@ export function useRowMenu(
           // The address itself; Copy link, further down, is the node's own aleph:// link.
           { label: 'Copy address', onSelect: () => void navigator.clipboard.writeText(menuLink.url).then(() => showToast('Address copied')) },
           ...(menuLink.kept[0] === undefined
-            ? [{ label: 'Keep page…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) }]
+            ? [
+                {
+                  label: 'Keep page…',
+                  onSelect: () => {
+                    keepLink(menuLink.url, menuLink.pill ?? rowPill())
+                  },
+                },
+              ]
             : [
                 // The kept page, in place under the row, as a link to a node's Alt+click shows it.
                 {
                   label: portalLinkId === present(menuLink.kept[0]).id ? 'Hide page' : 'Show page',
-                  onSelect: () => togglePortal(rowKey, present(menuLink.kept[0]).id),
+                  onSelect: () => {
+                    togglePortal(rowKey, present(menuLink.kept[0]).id)
+                  },
                 },
                 { label: 'Open page', onSelect: () => void jumpToBlock(present(menuLink.kept[0]).id, 'link') },
-                { label: 'Keep today’s version…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) },
+                {
+                  label: 'Keep today’s version…',
+                  onSelect: () => {
+                    keepLink(menuLink.url, menuLink.pill ?? rowPill())
+                  },
+                },
               ]),
           ...(previewSwitchOf(menuLink.url) === 'show'
-            ? [{ label: 'Show preview', onSelect: () => switchPreviewOf(menuLink.url) }]
+            ? [
+                {
+                  label: 'Show preview',
+                  onSelect: () => {
+                    switchPreviewOf(menuLink.url)
+                  },
+                },
+              ]
             : previewSwitchOf(menuLink.url) === 'remove'
-              ? [{ label: 'Remove preview', onSelect: () => switchPreviewOf(menuLink.url) }]
+              ? [
+                  {
+                    label: 'Remove preview',
+                    onSelect: () => {
+                      switchPreviewOf(menuLink.url)
+                    },
+                  },
+                ]
               : []),
           {
             label: 'Edit link…',
@@ -240,7 +277,9 @@ export function useRowMenu(
             ? [
                 {
                   label: isImageFileName(menuChipRef.current.dataset['filePath'] ?? '') ? 'Open image page' : 'Open file page',
-                  onSelect: () => onHoist(menuChipPage, []),
+                  onSelect: () => {
+                    onHoist(menuChipPage, [])
+                  },
                 },
               ]
             : []),
@@ -257,7 +296,11 @@ export function useRowMenu(
     onEditNote: decoration.notes ? openNote : undefined,
     // A file has nowhere to go in code (C3).
     onAttachFile: decoration.editors && decoration.contentCell === null && !isCodeKind ? () => void attachFiles() : undefined,
-    onPickLanguage: isCodeKind ? () => setLanguagePickerOpen(true) : undefined,
+    onPickLanguage: isCodeKind
+      ? () => {
+          setLanguagePickerOpen(true)
+        }
+      : undefined,
     hasNote: blockNote !== '',
     onToggleCheckbox: taskable ? taskActions.toggleCheckbox : undefined,
     hasCheckbox: taskState !== null,

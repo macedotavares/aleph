@@ -22,7 +22,9 @@ export function Switch({ checked, onChange, label, disabled = false }: SwitchPro
       aria-label={label}
       disabled={disabled}
       className={checked ? 'switch is-on' : 'switch'}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        onChange(!checked)
+      }}
     >
       <span className="switch-knob" aria-hidden />
     </button>

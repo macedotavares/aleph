@@ -29,15 +29,15 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
     setPickerSelected(new Date(y, m - 1, d))
     setPickerAnchor((prev) => (prev ? null : rect))
   }, [stream])
-  const closePicker = useCallback(() => setPickerAnchor(null), [])
+  const closePicker = useCallback(() => { setPickerAnchor(null) }, [])
   return (
     // A press keeps focus where it was: a button that took it sat in the
     // scroller's top padding, and Chromium scrolled it out from under the
     // band, moving the day the press counts from.
-    <div className="calendar-nav calendar-nav--trail" onMouseDown={(e) => e.preventDefault()}>
+    <div className="calendar-nav calendar-nav--trail" onMouseDown={(e) => { e.preventDefault() }}>
       <Button
         className="calendar-nav-btn calendar-nav-icon"
-        onClick={() => step(-1)}
+        onClick={() => { step(-1) }}
         aria-label="Previous day"
         title="Previous day"
       >
@@ -51,7 +51,7 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
       </Button>
       <Button
         className="calendar-nav-btn calendar-nav-icon"
-        onClick={() => step(1)}
+        onClick={() => { step(1) }}
         aria-label="Next day"
         title="Next day"
       >

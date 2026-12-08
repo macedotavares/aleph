@@ -58,7 +58,7 @@ export function GraphNodePreview({
       style={{ left, top, width: WIDTH, transformOrigin, '--pop-dy': popDy } as CSSProperties}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => { e.preventDefault() }}
     >
       <OutlinerShell collapseStorageKey={null} defaultCollapsed className="outliner graph-preview-outline">
         <ExpandOnce collapseKey={collapseKey} />
@@ -66,13 +66,13 @@ export function GraphNodePreview({
           <RowList rank={[RANK.children]} keys={[target.item.placement.id]} />
           <OutlineItem
             item={target.item}
+            onHoist={(id) => { onHoist(id) }}
             parentBlockId={target.parentBlockId}
             parentPlacementId={null}
             grandparentBlockId={null}
             siblings={[target.item]}
             selfIndex={0}
             ancestorIds={target.ancestors}
-            onHoist={(id) => onHoist(id)}
             collapseKey={collapseKey}
             // The node also has a rendering on the canvas's source outline;
             // no shared-layout morph between the two.

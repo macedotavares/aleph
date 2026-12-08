@@ -156,14 +156,14 @@ const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailR
       transition={{ layout: SPRING.row }}
     >
       <div className="connect-result-line">
-        <DisclosureToggle expanded={open} onToggle={() => setOpen((o) => !o)} label={label} />
+        <DisclosureToggle expanded={open} onToggle={() => { setOpen((o) => !o) }} label={label} />
         {actions.length > 0 && (
           <span className="connect-result-actions">
             {actions.map((action) => (
               <Button
                 key={action.label}
                 className="references-entry-link-button connect-result-action"
-                onMouseDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => { e.preventDefault() }}
                 onClick={action.run}
                 title={action.title}
               >
@@ -192,7 +192,7 @@ const TrailResult = forwardRef<HTMLDivElement, TrailResultProps>(function TrailR
           <div className="connect-alike">
             <DisclosureToggle
               expanded={alikeOpen}
-              onToggle={() => setAlikeOpen((o) => !o)}
+              onToggle={() => { setAlikeOpen((o) => !o) }}
               label={`and ${alike.length} more like it`}
             />
             <CollapsibleBody open={alikeOpen} className="references-subsection-body">

@@ -116,7 +116,9 @@ export function TooltipLayer() {
     }
     // A press, a key or a scroll closes the tooltip, and the title stays
     // off until the pointer moves to something else.
-    const dismiss = () => close()
+    const dismiss = () => {
+      close()
+    }
 
     document.addEventListener('pointerover', onOver, true)
     document.addEventListener('pointerout', onOut, true)

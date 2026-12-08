@@ -153,7 +153,7 @@ export function DateValuePicker({
     const d = draftRef.current
     const typedLive = liveTypedRef.current
     onClose()
-    if (typedLive !== null && onLive) return onLive(typedLive)
+    if (typedLive !== null && onLive) { onLive(typedLive); return }
     if (d === null) return
     const before = initialRepeat === null ? '' : formatRepeater(initialRepeat)
     const after = repeatRef.current === null ? '' : formatRepeater(repeatRef.current)
@@ -272,8 +272,8 @@ export function DateValuePicker({
         active={active === 'start'}
         timeRef={startTimeRef}
         withTime={withTime}
-        onActivate={() => setActive('start')}
-        onTime={(t) => setTime('start', t)}
+        onActivate={() => { setActive('start') }}
+        onTime={(t) => { setTime('start', t) }}
         onEnter={finish}
       />
       {draft?.end && !single && (
@@ -283,14 +283,14 @@ export function DateValuePicker({
           active={active === 'end'}
           timeRef={endTimeRef}
           withTime={withTime}
-          onActivate={() => setActive('end')}
-          onTime={(t) => setTime('end', t)}
+          onActivate={() => { setActive('end') }}
+          onTime={(t) => { setTime('end', t) }}
           onEnter={finish}
           onRemove={dropEnd}
         />
       )}
       {repeatDraft !== null && (
-        <RepeatRow repeat={repeatDraft} onChange={setRepeat} onRemove={() => setRepeat(null)} onEnter={finish} />
+        <RepeatRow repeat={repeatDraft} onChange={setRepeat} onRemove={() => { setRepeat(null) }} onEnter={finish} />
       )}
       <div className="date-value-picker-actions">
         {!draft?.end && !single && (
@@ -304,7 +304,7 @@ export function DateValuePicker({
           </Button>
         )}
         {live.map((which) => (
-          <Button variant="text" key={which} className="date-value-picker-live" onClick={() => takeLive(which)}>
+          <Button variant="text" key={which} className="date-value-picker-live" onClick={() => { takeLive(which) }}>
             {LIVE_LABELS[which]}
           </Button>
         ))}
@@ -363,7 +363,7 @@ function EndRow({
   // On leaving the field: what it reads is written and shown whole
   // (`13` → `13:00`); what it can't read goes back to the time it had.
   const apply = (): void => {
-    if (text.trim() === '') return onTime(null)
+    if (text.trim() === '') { onTime(null); return }
     const t = readTypedTime(text)
     if (t === null) setText(shown)
     else {
@@ -387,7 +387,7 @@ function EndRow({
           autoComplete="off"
           spellCheck={false}
           onFocus={onActivate}
-          onChange={(e) => setText(maskTimeOfDay(text, e.target.value))}
+          onChange={(e) => { setText(maskTimeOfDay(text, e.target.value)) }}
           onBlur={apply}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
@@ -444,7 +444,7 @@ function RepeatRow({
                 const n = Number(text)
                 if (n >= 1) onChange({ ...repeat, n })
               }}
-              onBlur={() => setCount(String(repeat.n))}
+              onBlur={() => { setCount(String(repeat.n)) }}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return
                 e.preventDefault()
@@ -454,7 +454,7 @@ function RepeatRow({
             <Select
               aria-label="Repeat unit"
               value={repeat.unit}
-              onChange={(e) => onChange({ ...repeat, unit: e.target.value as RepeatUnit })}
+              onChange={(e) => { onChange({ ...repeat, unit: e.target.value as RepeatUnit }) }}
             >
               {REPEAT_UNITS.map(([unit, one, many]) => (
                 <option key={unit} value={unit}>

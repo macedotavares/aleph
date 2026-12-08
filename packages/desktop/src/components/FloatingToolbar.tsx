@@ -129,7 +129,9 @@ export function ToolbarButton({
       aria-pressed={pressed}
       title={keys === undefined ? name : `${name} ${keys}`}
       // What it acts on stays selected: the press never takes the focus.
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        e.preventDefault()
+      }}
       onClick={onRun}
     >
       <Icon name={icon} size={16} />

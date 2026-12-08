@@ -204,7 +204,7 @@ export function SearchClauseRow({
       // Browser captures the bitmap synchronously during dragstart.
       // Remove the offscreen clone on the next tick to keep the DOM
       // tidy — the floating preview retains the captured image.
-      setTimeout(() => clone.remove(), 0)
+      setTimeout(() => { clone.remove() }, 0)
     }
     onDragStart?.()
   }
@@ -451,7 +451,7 @@ function RelationClauseEditor({
     }
   }, [clause.target])
 
-  const removeTarget = useCallback(() => onChange({ target: '' }), [onChange])
+  const removeTarget = useCallback(() => { onChange({ target: '' }) }, [onChange])
   const removeGestures = useMemo<RowGestures>(
     () => ({ onDelete: removeTarget, deleteLabel: 'Remove from search' }),
     [removeTarget],
@@ -515,7 +515,7 @@ function RelationClauseEditor({
         ) : null}
         {!row && !isThisNode(clause.target) && (
           <div ref={addRef}>
-            <AddBlockRow label="Pick a node" onAdd={() => setPicking((p) => !p)} />
+            <AddBlockRow label="Pick a node" onAdd={() => { setPicking((p) => !p) }} />
           </div>
         )}
         {picking && (
@@ -529,7 +529,7 @@ function RelationClauseEditor({
               setPicking(false)
               onChange({ target: item.id })
             }}
-            onClose={() => setPicking(false)}
+            onClose={() => { setPicking(false) }}
           />
         )}
       </div>
@@ -546,7 +546,7 @@ function RelationClauseEditor({
             aria-label="Levels"
             placeholder="all"
             value={clause.depth > 0 ? clause.depth : ''}
-            onChange={(e) => onChange({ depth: e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))) })}
+            onChange={(e) => { onChange({ depth: e.target.value === '' ? 0 : Math.max(0, Math.floor(Number(e.target.value))) }) }}
           />
           <span className="search-clause-subject">{clause.depth === 1 ? 'level' : 'levels'}</span>
         </span>
@@ -573,7 +573,7 @@ function TextClauseEditor({
       <Select
         className="search-clause-op-select"
         value={`${clause.not ? 'not-' : ''}${clause.exact ? 'exact' : 'words'}`}
-        onChange={(e) => onChange({ exact: e.target.value.endsWith('exact'), not: e.target.value.startsWith('not-') })}
+        onChange={(e) => { onChange({ exact: e.target.value.endsWith('exact'), not: e.target.value.startsWith('not-') }) }}
       >
         <option value="words">contains</option>
         <option value="exact">contains exactly</option>
@@ -587,7 +587,7 @@ function TextClauseEditor({
         className="search-clause-input"
         value={clause.text}
         placeholder={clause.exact ? 'a phrase' : 'words'}
-        onChange={(e) => onChange({ text: e.target.value })}
+        onChange={(e) => { onChange({ text: e.target.value }) }}
       />
     </div>
   )
@@ -617,7 +617,7 @@ function MeaningClauseEditor({
         className="search-clause-input"
         value={clause.text}
         placeholder="what the blocks are about"
-        onChange={(e) => onChange({ text: e.target.value })}
+        onChange={(e) => { onChange({ text: e.target.value }) }}
       />
       <TextInput
         dense
@@ -755,7 +755,7 @@ function KindClauseEditor({
         className="search-clause-op-select"
         aria-label="Kind is or is not"
         value={clause.not ? 'is-not' : 'is'}
-        onChange={(e) => onChange({ not: e.target.value === 'is-not' })}
+        onChange={(e) => { onChange({ not: e.target.value === 'is-not' }) }}
       >
         <option value="is">is</option>
         <option value="is-not">is not</option>
@@ -764,7 +764,7 @@ function KindClauseEditor({
         className="search-clause-op-select"
         aria-label="Kind"
         value={(KIND_FILTERS as readonly string[]).includes(clause.is) ? clause.is : KIND_FILTERS[0]}
-        onChange={(e) => onChange({ is: e.target.value as KindFilter })}
+        onChange={(e) => { onChange({ is: e.target.value as KindFilter }) }}
       >
         {KIND_FILTERS.map((is) => (
           <option key={is} value={is}>{KIND_LABELS[is]}</option>
@@ -796,8 +796,8 @@ function OriginClauseEditor({
       <Select
         className="search-clause-op-select"
         aria-label="Origin is or is not"
+        onChange={(e) => { onChange({ not: e.target.value === 'is-not' }) }}
         value={clause.not ? 'is-not' : 'is'}
-        onChange={(e) => onChange({ not: e.target.value === 'is-not' })}
       >
         <option value="is">is</option>
         <option value="is-not">is not</option>
@@ -806,7 +806,7 @@ function OriginClauseEditor({
         className="search-clause-op-select"
         aria-label="Origin"
         value={(ORIGIN_FILTERS as readonly string[]).includes(clause.from) ? clause.from : ORIGIN_FILTERS[0]}
-        onChange={(e) => onChange({ from: e.target.value as OriginFilter })}
+        onChange={(e) => { onChange({ from: e.target.value as OriginFilter }) }}
       >
         {ORIGIN_FILTERS.map((from) => (
           <option key={from} value={from}>{ORIGIN_LABELS[from]}</option>
@@ -816,7 +816,7 @@ function OriginClauseEditor({
         className="search-clause-op-select"
         aria-label="Edited by you"
         value={clause.edited}
-        onChange={(e) => onChange({ edited: e.target.value as 'any' | 'yes' | 'no' })}
+        onChange={(e) => { onChange({ edited: e.target.value as 'any' | 'yes' | 'no' }) }}
       >
         <option value="any">edited or not</option>
         <option value="yes">edited by you</option>
@@ -849,7 +849,7 @@ function TimeClauseEditor({
       <Select
         className="search-clause-op-select"
         value={clause.field}
-        onChange={(e) => onChange({ field: e.target.value as TimeField })}
+        onChange={(e) => { onChange({ field: e.target.value as TimeField }) }}
       >
         <option value="created">Created</option>
         <option value="edited">Edited</option>
@@ -883,7 +883,7 @@ function TimeClauseEditor({
             min={1}
             className="search-clause-input search-clause-input-number"
             value={clause.days > 0 ? clause.days : ''}
-            onChange={(e) => onChange({ days: Math.floor(Number(e.target.value)) })}
+            onChange={(e) => { onChange({ days: Math.floor(Number(e.target.value)) }) }}
           />
           <span className="search-clause-subject">days</span>
         </>
@@ -892,8 +892,8 @@ function TimeClauseEditor({
           value={value}
           constants={clause.op === 'on' ? ['today'] : []}
           withTime={clause.op !== 'on'}
-          onChange={(v) => onChange({ date: v?.dateConstant === 'today' ? 'today' : v?.raw ?? '' })}
-          onSetConstant={() => onChange({ date: 'today' })}
+          onChange={(v) => { onChange({ date: v?.dateConstant === 'today' ? 'today' : v?.raw ?? '' }) }}
+          onSetConstant={() => { onChange({ date: 'today' }) }}
         />
       )}
     </div>
@@ -963,7 +963,7 @@ function PropertyClauseEditor({
         className="search-clause-property-select"
         value={clause.propertyId}
         onChange={(e) =>
-          onChange({ propertyId: e.target.value, values: [] })
+          { onChange({ propertyId: e.target.value, values: [] }) }
         }
       >
         {definitions.length === 0 && (
@@ -982,7 +982,7 @@ function PropertyClauseEditor({
       <Select
         className="search-clause-op-select"
         value={effectiveOp}
-        onChange={(e) => handleOpChange(e.target.value as PropertyOp)}
+        onChange={(e) => { handleOpChange(e.target.value as PropertyOp) }}
       >
         {opOptions.map((o) => (
           <option key={o.value} value={o.value}>
@@ -997,7 +997,7 @@ function PropertyClauseEditor({
           <SingleValueEditor
             propType={propType}
             value={clause.values[0] ?? null}
-            onChange={(v) => onChange({ values: v ? [v] : [] })}
+            onChange={(v) => { onChange({ values: v ? [v] : [] }) }}
           />
         ) : (
           <ValuePicker
@@ -1006,7 +1006,7 @@ function PropertyClauseEditor({
             valuesMode={def?.valuesMode}
             mode={!isSingle ? 'multi' : RANGE_OPS.has(effectiveOp) ? 'free' : 'single'}
             values={clause.values}
-            onChange={(values) => onChange({ values })}
+            onChange={(values) => { onChange({ values }) }}
           />
         )
       )}
@@ -1109,7 +1109,7 @@ function ValuePicker({
           : { type: propType, raw: textOf(item) }
         onChange(mode === 'multi' ? [...values, picked] : [picked])
       }}
-      onRemove={(item) => onChange(values.filter((v) => chipId(v) !== item.id))}
+      onRemove={(item) => { onChange(values.filter((v) => chipId(v) !== item.id)) }}
     />
   )
 }
@@ -1163,7 +1163,7 @@ function SingleValueEditor({
         className="search-clause-input search-clause-input-number"
         value={value?.raw ?? ''}
         placeholder="0"
-        onChange={(e) => setRaw(e.target.value)}
+        onChange={(e) => { setRaw(e.target.value) }}
       />
     )
   }
@@ -1172,7 +1172,7 @@ function SingleValueEditor({
       <Select
         className="search-clause-op-select"
         value={value?.raw ?? ''}
-        onChange={(e) => setRaw(e.target.value)}
+        onChange={(e) => { setRaw(e.target.value) }}
       >
         <option value="">—</option>
         <option value="true">true</option>
@@ -1189,7 +1189,7 @@ function SingleValueEditor({
       className="search-clause-input"
       value={value?.raw ?? ''}
       placeholder="value"
-      onChange={(e) => setRaw(e.target.value)}
+      onChange={(e) => { setRaw(e.target.value) }}
     />
   )
 }
@@ -1224,7 +1224,7 @@ function DateClauseValue({
     const rect = e.currentTarget.getBoundingClientRect()
     setPickerAnchor((prev) => (prev ? null : rect))
   }
-  const closePicker = () => setPickerAnchor(null)
+  const closePicker = () => { setPickerAnchor(null) }
 
   const triggerLabel = isConstant
     ? value?.dateConstant
@@ -1242,7 +1242,7 @@ function DateClauseValue({
           <button
             className="search-clause-chip-remove"
             aria-label="Remove"
-            onClick={() => onChange(null)}
+            onClick={() => { onChange(null) }}
           >
             <Icon name="dismiss" size={12} />
           </button>

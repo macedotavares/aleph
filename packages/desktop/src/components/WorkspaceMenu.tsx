@@ -33,7 +33,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
     setOpen(true)
   }, [reload])
 
-  const close = useCallback(() => setOpen(false), [])
+  const close = useCallback(() => { setOpen(false) }, [])
 
   // A failed switch happens after the menu has closed. Reopening it is what
   // puts the error in front of the user.
@@ -138,9 +138,9 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
                 key={w.path}
                 workspace={w}
                 role="menuitem"
-                onOpen={p => act(() => void switchTo(p))}
+                onOpen={p => { act(() => void switchTo(p)) }}
                 onForget={onForget}
-                onReveal={p => act(() => void reveal(p))}
+                onReveal={p => { act(() => void reveal(p)) }}
               />
             ))}
             <div className="app-menu-separator" role="separator" />
@@ -148,7 +148,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
               type="button"
               role="menuitem"
               className="app-menu-item"
-              onClick={() => act(() => void createNew())}
+              onClick={() => { act(() => void createNew()) }}
             >
               <Icon name="add" size={16} className="app-menu-icon" />
               New workspace…
@@ -157,7 +157,7 @@ export function WorkspaceMenu({ path }: { path: string | null }) {
               type="button"
               role="menuitem"
               className="app-menu-item"
-              onClick={() => act(() => void openExisting())}
+              onClick={() => { act(() => void openExisting()) }}
             >
               <Icon name="folder_open" size={16} className="app-menu-icon" />
               Open…
