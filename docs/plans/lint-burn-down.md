@@ -548,3 +548,100 @@ history, trash, pickers). 290 pass. Six fail, none from this pass: the two
 (`view-panel-layout` twice, `settings-appearance` once); the helper now sits inside
 the callback and the two specs pass (11 tests). No renderer hot-path file changed
 shape, so no timing run is owed: the braces add no work to a call.
+
+
+## Pass 4: the behaviour-sensitive rules (2026-12-08)
+
+Fifteen rules where the type says one thing and the runtime can differ. Counts at
+the start of the pass, from the frozen file after main's head of the morning:
+`no-unnecessary-condition` 396, `require-await` 237, `prefer-optional-chain` 125,
+`no-invalid-void-type` 46, `prefer-nullish-coalescing` 36, `no-irregular-whitespace` 35,
+`unbound-method` 35, `no-deprecated` 23, `require-description` (eslint-comments) 23,
+`restrict-plus-operands` 17, `use-unknown-in-catch-callback-variable` 16, and the four
+rules the quality session fixed in the same hours (`consistent-type-definitions`,
+`prefer-includes`, `prefer-string-starts-ends-with`, `prefer-for-of`), whose frozen
+entries were already stale: lint found none of them but `prefer-for-of` (9 sites on
+typed-array and timing paths, parked).
+
+### Classes and what was done
+
+| Rule | Class | Result |
+| --- | --- | --- |
+| `no-irregular-whitespace` 35 | safe-mechanical: a zero-width or no-break character inside a string, regex or template | Fixed: each written as its `\uXXXX` escape (same value). One in a comment reworded. |
+| `require-description` 23 | safe-mechanical | Fixed: each `react-hooks/exhaustive-deps` disable says why its list is as it is. |
+| `use-unknown-in-catch-callback-variable` 16 | safe-mechanical | Fixed: the callback names its error `unknown`; the bodies only print or pass it on. |
+| `restrict-plus-operands` 17 | needs-proof | 10 fixed (`charAt` for an index in range, `String(row)` in a test's row edit, `Number()` on a harness row of `any`). 7 stay: `org/src/aliases.ts` (a jscpd clone), `audit/graph/src` (timing), `org-sync/reload.test.ts` (held). |
+| `prefer-optional-chain` 125 | needs-proof | 96 fixed. Each site was typed with the TypeScript API. `a === undefined \|\| a.b !== v` and `a !== undefined && a.b === v` become `a?.b` only when `v` cannot be undefined; `a === null \|\| a.b === null`, `a !== null && a.b !== null` flip their result on a missing `a` and stay (12). The rest are in held folders (document, graph, editor-dom, outliner pieces, `org-sync/reload`, `org/src/merge.ts`). |
+| `prefer-nullish-coalescing` 36 | needs-proof | 5 fixed (`??=` on a field that holds only `null` or only `undefined`, a ternary on an object). The rest are `x \|\| null` or `x \|\| 'fallback'` on strings where `''` is meant to fall through (`link-preview`, `serialize-data`, `trail-graph`, the clipboard and dataset reads): `??` would keep the empty string. Left listed, with `connection-query.ts:292` (the value comes from a saved view in JSON, where `null` can occur). |
+| `no-invalid-void-type` 46 | needs-a-decision | 44 fixed: `invoke<void>(...)` in `ipc.ts` takes `invoke<undefined>(...)`; callers keep `Promise<void>`. 2 stay: `onUnhoist: () => boolean \| void` and `onRowsPaste`'s `Promise<boolean> \| void`; their callers return nothing, so the type change reaches `OutlinerShell.tsx`. |
+| `no-unnecessary-condition` 396 | needs-proof | 146 cleared, by three type fixes that keep every guard: (1) an Element's `textContent` is never null in the DOM, so 82 `?? ''` dropped; (2) `window.aleph` is absent in a browser page and in tests: `ipc.ts` reads it through `bridgeOrNone()` (typed possibly nothing), so its 33 chains are real; (3) `let cancelled = false` that a cleanup closure flips was narrowed to `false`: the declaration says `false as boolean` (24 flags), plus 11 casts that claimed a Map or DB read was never undefined now say `\| undefined`. 250 stay: see below. |
+| `require-await` 237 | needs-a-decision | 3 test callbacks lost their `async`. 234 stay: see below. |
+| `unbound-method` 35 | needs-proof | None changed: see below. |
+| `no-deprecated` 23 | needs-a-decision | None changed: see below. |
+
+### What stays, and the recommendation per class
+
+- **`require-await`, 234 (216 in tests, e2e and audit; 18 in sources and scripts).**
+  The test sites are stubs that implement an async interface (`async () => ({ ... })`
+  as a mock's return), `act(async () => { ... })` (whose promise React waits on) and
+  `withWorkspace(async (ctx) => ...)` helpers. Removing `async` turns a returned
+  promise into a plain value and moves a thrown error from a rejection to a throw:
+  not the same for a caller that chains `.then`. Replacing the body with
+  `Promise.resolve(...)` keeps both but lengthens each site. Recommendation: a
+  config proposal, below. The 18 source sites each implement a method of a
+  promise-typed interface; they stay async.
+- **`unbound-method`, 35.** Seven are `vi.mocked(service.method)` (the standard way
+  to read a mock) and ten are test captures of a method to patch and call later
+  with `.call(this)` (`Selection.prototype.addRange`, `WorkspaceDocument.prototype.saved`,
+  `Element.prototype.getBoundingClientRect`, a destructured `join`, and the like).
+  Eighteen are in sources: d3's `zoom.transform` passed to `selection.call`
+  (6, held graph files), four destructured context functions in
+  `useRowStructure.tsx`, four in `graph-layout.ts`, and one each in `audit.ts`
+  (main), `lib/audit.ts`, `open-workspace.ts` and `useTheme.ts`. Each is correct
+  at runtime. An `eslint-disable` raises the ratchet's counter and a wrapper per
+  site lengthens tests for no gain. Recommendation: a config proposal, below.
+- **`no-deprecated`, 22.** `document.execCommand` (15), `Navigator.platform` (5),
+  `caretRangeFromPoint` (3). `execCommand('insertText')` is the editing primitive
+  that keeps the browser's undo stack; the replacement
+  (`caretPositionFromPoint`) returns another shape, and `navigator.userAgentData`
+  is not in every engine Aleph's pages run in (the e2e pages and the website). None
+  is a drop-in. Recommendation: a config proposal, below.
+- **`no-unnecessary-condition`, 250.** Classes that remain, each needing its own
+  proof: `x !== undefined && x !== null` double checks where the type holds one of
+  them (about 40; the value is read from JSON or IPC in half, so the check stays
+  and the type is to be widened at the source, one file at a time); flags set by a
+  closure on `this` (`this.closed`, `this.over`, `s.writing`: TypeScript narrows a
+  property after its assignment); `a ?? b` on map and array reads typed without
+  `undefined`; optional chains on values the type calls present in held files
+  (`outliner/*`, `graph-view/*`, `editor-dom`, document and session). They need a
+  second pass by area, with the caller's type fixed first.
+- **`prefer-for-of`, 9.** Typed-array and kernel paths (`semantic/`, `graph-*`,
+  `onnx-embedder.ts`, `audit/graph/src`): a timing run decides them.
+
+### Config proposals (not applied; `eslint.config.mjs` is the gates session's)
+
+1. `@typescript-eslint/require-await`: `'off'` for `**/*.test.{ts,tsx}`, `e2e/**`,
+   `audit/**`. Clears about 216. Reason: a test stub that implements an async
+   interface or an `act` callback needs the keyword for its return type, and a
+   missing `await` in a test body fails nothing the test itself would not catch.
+2. `@typescript-eslint/unbound-method`: `'off'` for test files, and
+   `@vitest/unbound-method` in their place (it knows `vi.mocked`). Clears the 7
+   mock reads and the 10 captures held in tests (17 of 35). The other 18 are in
+   sources: `useRowStructure.tsx` (4) can take a local object instead of a
+   destructure, and the held graph files (d3 zoom, `graph-layout`, 10) wait for the
+   gates session's split.
+3. `@typescript-eslint/no-deprecated`: `allow` entries for `execCommand`,
+   `Navigator.platform` and `caretRangeFromPoint` (`{ from: 'lib', name: [...] }`).
+   Clears 22. Reason above; a code change waits for a replacement that keeps
+   the undo stack.
+
+### Checks that ran
+
+Per commit: eslint on the touched files, `lint:prune`, typecheck of each program
+touched, prettier on files that were clean at HEAD, the commit hook (knip,
+jscpd, depcruise, ratchet), and the unit tests of the touched modules (desktop in
+batches with `pnpm test:guarded`, shared and org with their own vitest). A scratch
+build of the head (scratchpad, model not set aside, `ALEPH_BACKGROUND=1`) ran 17
+e2e specs that read the changed components. No timing run: no Graph kernel and no
+typing-path file changed (`editor-dom.ts`, `render-links.ts` and `graph-*` were
+skipped for that reason).
