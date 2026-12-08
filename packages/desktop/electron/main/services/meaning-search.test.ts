@@ -153,7 +153,7 @@ describe('a meaning clause', () => {
     withCtx(
       async (ctx) => {
         const negated: FilterNode = { kind: 'all', children: [{ kind: 'not', child: meaning('dinner') }] }
-        expect(() => setSearchQuery(ctx, SEARCH, { filter: negated })).toThrow(/cannot sit under Not/)
+        expect(() => { setSearchQuery(ctx, SEARCH, { filter: negated }) }).toThrow(/cannot sit under Not/)
         expect(await run(ctx, negated)).toEqual([])
       },
       index([{ blockId: TIRED, score: 0.9 }]),

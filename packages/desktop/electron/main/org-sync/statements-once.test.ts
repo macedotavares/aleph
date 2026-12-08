@@ -78,10 +78,10 @@ function prepares(n: number, op?: (ctx: Ctx, n: number) => void): number {
 const OPERATIONS: Array<[string, (ctx: Ctx) => void]> = [
   ['binding a field to the tag', ctx => addTagProperty(ctx, 'work', createPropertyDefinition(ctx, 'status', 'free', false).id)],
   ['changing Extends', ctx => setTagExtends(ctx, WORK, ['base'])],
-  ['renaming the tag', ctx => renameTag(ctx, 'work', 'job')],
+  ['renaming the tag', ctx => { renameTag(ctx, 'work', 'job') }],
   ['deleting the tag', ctx => deleteTag(ctx, 'work')],
   ['adding a Template row', ctx => createBlock(ctx, 'Checklist', null, ensureTagContainer(ctx, WORK, TEMPLATE_KIND, Date.now()), 'a0')],
-  ['trashing a subtree', ctx => trashBlock(ctx, PROJECT)],
+  ['trashing a subtree', ctx => { trashBlock(ctx, PROJECT) }],
   [
     'restoring a subtree',
     ctx => {
@@ -89,7 +89,7 @@ const OPERATIONS: Array<[string, (ctx: Ctx) => void]> = [
       restoreBlock(ctx, PROJECT)
     },
   ],
-  ['reconciling a subtree’s filing', ctx => reconcileSubtree(ctx, PROJECT)],
+  ['reconciling a subtree’s filing', ctx => { reconcileSubtree(ctx, PROJECT) }],
   ['tagging one more block', ctx => addTag(ctx, PROJECT, 'work')],
   ['a full render', ctx => void serializeWorkspace(ctx.db)],
 ]
@@ -116,7 +116,7 @@ function unmake(ctx: Ctx, rows: ReturnType<typeof make>): void {
 
 const LARGE_WRITES: Array<[string, (ctx: Ctx, n: number) => void]> = [
   ['an outline edit making n rows', (ctx, n) => void make(ctx, n)],
-  ['its undo', (ctx, n) => unmake(ctx, make(ctx, n))],
+  ['its undo', (ctx, n) => { unmake(ctx, make(ctx, n)) }],
   [
     'its redo',
     (ctx, n) => {

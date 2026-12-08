@@ -19,8 +19,12 @@ export function installCopies(s: SessionOpen): void {
   s.copiesRole = {
     writes: () => s.role.writing,
     named: (name: string, hash: string) => s.role.namedCopy(name, hash),
-    wrote: (name: string, hash: string) => s.role.wroteCopy(name, hash),
-    wroteAll: (copies: ReadonlyArray<readonly [string, string]>) => s.role.wroteCopies(copies),
+    wrote: (name: string, hash: string) => {
+      s.role.wroteCopy(name, hash)
+    },
+    wroteAll: (copies: ReadonlyArray<readonly [string, string]>) => {
+      s.role.wroteCopies(copies)
+    },
     // Writing a copy records it in the index: it waits for a large write's end (EA15b part 3).
     paused: () => s.writing,
   }

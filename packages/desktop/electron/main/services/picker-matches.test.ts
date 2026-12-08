@@ -80,15 +80,15 @@ const texts = (ctx: Ctx, query: string) => searchBlocks(ctx, query).map((r) => r
 
 describe('the pickers\' matches', () => {
   it('leave out the calendar and the Date values, and keep the rows and Text values', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       const found = texts(ctx, 'mon')
       expect(found).toEqual(expect.arrayContaining(['Monday standup', 'Monday plans', 'Written on a Monday']))
       expect(found).not.toContain('2026-09-21 Monday')
       expect(found.some((t) => t.startsWith('<2026-'))).toBe(false)
-    }))
+    }) })
 
   it('leave out the Number values and the dates a digit matches', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       // The value blocks exist: only the pickers leave them out.
       const values = ctx.db
         .prepare("SELECT b.content FROM blocks b JOIN block_property_values v ON v.ref_block_id = b.id ORDER BY b.content")
@@ -97,10 +97,10 @@ describe('the pickers\' matches', () => {
       expect(values).toEqual(['12', '13', '13', '<2026-09-21 Mon>', 'Monday plans'])
       expect(texts(ctx, '12')).toEqual([])
       expect(texts(ctx, '21')).toEqual([])
-    }))
+    }) })
 
   it('name a Text value by the node and the field that hold it', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       const held = searchBlocks(ctx, '13').map((r) => ({
         text: r.block.content,
         path: r.heldIn?.path.map((a) => a.content).slice(-2),
@@ -116,45 +116,45 @@ describe('the pickers\' matches', () => {
       // A row with a place of its own keeps its own path.
       const standup = searchBlocks(ctx, 'Monday standup').find((r) => r.block.id === STANDUP)
       expect(standup?.heldIn).toBeUndefined()
-    }))
+    }) })
 
   const ids = (ctx: Ctx, query: string) => searchBlocks(ctx, query).map((r) => r.block.id)
 
   it('find a row by every word it shows, a link\'s label among them, in any order', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       expect(ids(ctx, 'pedido da')).toContain(PEDIDO)
       expect(ids(ctx, 'pedido da marta')).toContain(PEDIDO)
       expect(ids(ctx, 'pedido da marta mir')).toContain(PEDIDO)
       expect(ids(ctx, 'marta pedido')).toContain(PEDIDO)
       expect(ids(ctx, 'pedido da marta')).not.toContain(MARTA)
-    }, WORDS_ORG))
+    }, WORDS_ORG) })
 
   it('keep the block named what was typed first, however many newer rows hold its words apart', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       const found = ids(ctx, 'ana lima')
       expect(found[0]).toBe(ANA)
       expect(found).toHaveLength(20)
-    }, WORDS_ORG))
+    }, WORDS_ORG) })
 })
 
 describe("the pickers and the search rule (S5)", () => {
   const found = (ctx: Ctx, query: string) => searchBlocks(ctx, query).map((r) => ({ id: r.block.id, near: r.near }))
 
   it('match no link by its address', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       expect(searchBlocks(ctx, 'pm000000')).toEqual([])
       expect(searchBlocks(ctx, 'id')).toEqual([])
-    }, WORDS_ORG))
+    }, WORDS_ORG) })
 
   it('read no note (your answer of 2026-10-27)', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       setBlockNote(ctx, ANA, 'a Marta diz que sim')
       expect(found(ctx, 'marta diz')).toEqual([])
       expect(found(ctx, 'marta').map((r) => r.id)).not.toContain(ANA)
-    }, WORDS_ORG))
+    }, WORDS_ORG) })
 
   it('list what a typo may have meant after the rest, marked near', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       // No word starts with "sofie", and "marta" is one edit away: the node
       // is listed, marked so the picker keeps Enter from picking it.
       const sofie = found(ctx, 'sofie')
@@ -162,5 +162,5 @@ describe("the pickers and the search rule (S5)", () => {
       expect(sofie.every((r) => r.near !== undefined && r.near.includes('marta'))).toBe(true)
       // Words every row holds bring no row a typo found.
       expect(found(ctx, 'marta').every((r) => r.near === undefined)).toBe(true)
-    }, WORDS_ORG))
+    }, WORDS_ORG) })
 })

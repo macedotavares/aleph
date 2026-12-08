@@ -632,7 +632,9 @@ export function installReload(s: SessionOpen): void {
           // A file that changed again before a try read it: the save is asked for again.
           if (did === 'wait') s.requestOrgSync()
         },
-        (err) => console.error('[org] the reload from the file failed:', err),
+        (err) => {
+          console.error('[org] the reload from the file failed:', err)
+        },
       )
       return
     }

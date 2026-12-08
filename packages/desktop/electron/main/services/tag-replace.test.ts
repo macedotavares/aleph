@@ -77,7 +77,7 @@ const trashed = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT 1 FROM trash WH
 const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
 
 describe('replaceTag', () => {
-  it('puts the new tag on every carrier, once, and deletes the old', () =>
+  it('puts the new tag on every carrier, once, and deletes the old', () => {
     withCtx((ctx) => {
       const r = replaceTag(ctx, 'album', 'disco')
       expect(tagsOf(ctx, ONE)).toEqual(['disco'])
@@ -85,9 +85,10 @@ describe('replaceTag', () => {
       expect(r.added.map((a) => a.blockId)).toEqual([ONE])
       expect(trashed(ctx, ALBUM)).toBe(true)
       expect(r.deleted.carriers.sort()).toEqual([ONE, TWO].sort())
-    }))
+    })
+  })
 
-  it('trashes an unedited copy of the old Template and keeps an edited one as the row’s own', () =>
+  it('trashes an unedited copy of the old Template and keeps an edited one as the row’s own', () => {
     withCtx((ctx) => {
       const r = replaceTag(ctx, 'album', 'disco')
       expect(r.copiesTrashed).toEqual([COPY_ONE])
@@ -95,23 +96,26 @@ describe('replaceTag', () => {
       expect(trashed(ctx, COPY_TWO)).toBe(false)
       expect(r.marksCleared).toEqual([{ blockId: COPY_TWO, tag: 'album', sourceId: TRACKS }])
       expect(ctx.db.prepare('SELECT template_tag FROM blocks WHERE id = ?').pluck().get(COPY_TWO)).toBeNull()
-    }))
+    })
+  })
 
-  it('rewrites a search naming the old tag, once, and re-points a tag that extended it', () =>
+  it('rewrites a search naming the old tag, once, and re-points a tag that extended it', () => {
     withCtx((ctx) => {
       replaceTag(ctx, 'album', 'disco')
       expect(getSearchQuery(ctx, SEARCH)?.filter).toEqual({ kind: 'tag', op: 'has-any', tags: ['disco'] })
       expect(parentsOf(ctx.db, LIVE)).toEqual(['disco'])
-    }))
+    })
+  })
 
-  it('points a link at the new tag’s block and moves the clippings mark to it', () =>
+  it('points a link at the new tag’s block and moves the clippings mark to it', () => {
     withCtx((ctx) => {
       replaceTag(ctx, 'album', 'disco')
       expect(contentOf(ctx, LINK)).toBe(`See [[id:${DISCO}][disco]] for the list`)
       expect(getClippingsTag(ctx)?.tagId).toBe(DISCO)
-    }))
+    })
+  })
 
-  it('makes a tag typed as a new name, and leaves a file that loads to the same', () =>
+  it('makes a tag typed as a new name, and leaves a file that loads to the same', () => {
     withCtx((ctx) => {
       replaceTag(ctx, 'album', 'vinyl')
       expect(tagsOf(ctx, ONE)).toEqual(['vinyl'])
@@ -127,13 +131,14 @@ describe('replaceTag', () => {
         again.close()
         rmSync(againDir, { recursive: true, force: true })
       }
-    }))
+    })
+  })
 
   // A rename onto another tag's name joins them, once asked (your answer of
   // 2026-11-18, `commitTagName`): the other is replaced with this one, which
   // then takes the name. Its undo renames this one back before the other
   // comes back from the trash, which must come back as itself.
-  it('joins on a rename: #disco renamed album takes #album’s rows, and its undo leaves the trashed #album its name', () =>
+  it('joins on a rename: #disco renamed album takes #album’s rows, and its undo leaves the trashed #album its name', () => {
     withCtx((ctx) => {
       replaceTag(ctx, 'album', 'disco')
       renameTag(ctx, 'disco', 'album')
@@ -145,13 +150,14 @@ describe('replaceTag', () => {
       renameTag(ctx, 'album', 'disco')
       expect(contentOf(ctx, DISCO)).toBe('disco')
       expect(contentOf(ctx, ALBUM)).toBe('album')
-    }))
+    })
+  })
 
   // The join as the window once ran it (2026-11-18): the tag's block saved on
   // part of the new name as it was typed, so the replace found no tag of its
   // name and made one, which the rename then named as the other. The rename
   // leaves one tag of the name, whatever the steps.
-  it('leaves one tag of a name after a rename, whatever ran before it', () =>
+  it('leaves one tag of a name after a rename, whatever ran before it', () => {
     withCtx((ctx) => {
       updateBlock(ctx, DISCO, 'al', null)
       replaceTag(ctx, 'album', 'disco')
@@ -167,7 +173,8 @@ describe('replaceTag', () => {
       expect(tagsOf(ctx, ONE)).toEqual(['album'])
       expect(tagsOf(ctx, TWO)).toEqual(['album'])
       expect(contentOf(ctx, DISCO)).toBe('album')
-    }))
+    })
+  })
 
   // A field whose values pick tags holds the old tag's block (MB15): the
   // value names the new tag after the replace, its label with it.
@@ -213,9 +220,10 @@ describe('replaceTag', () => {
     })
   })
 
-  it('refuses a tag replacing itself, or one that doesn’t exist', () =>
+  it('refuses a tag replacing itself, or one that doesn’t exist', () => {
     withCtx((ctx) => {
       expect(() => replaceTag(ctx, 'album', 'album')).toThrow(/A tag can’t replace itself/)
       expect(() => replaceTag(ctx, 'nothing', 'disco')).toThrow(/NotFound: #nothing/)
-    }))
+    })
+  })
 })

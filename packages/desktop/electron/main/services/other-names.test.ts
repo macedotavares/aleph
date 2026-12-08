@@ -81,13 +81,17 @@ describe('other names in the file', () => {
       setOtherNames(ctx, MARTA, ['Sofi', 'Marta T.'], [])
       const file = serializeWorkspace(ctx.db)
       expect(file).toContain(':ALIASES: Sofi "Marta T."\n')
-      withCtx((again) => expect(getBlock(again, MARTA).aliases).toEqual(['Sofi', 'Marta T.']), file)
+      withCtx((again) => {
+        expect(getBlock(again, MARTA).aliases).toEqual(['Sofi', 'Marta T.'])
+      }, file)
     })
   })
 
   it("a tag's are dropped at load", () => {
     const source = SOURCE.replace(`*** pessoa\n${drawer(TAG)}`, `*** pessoa\n${drawer(TAG, ':ALIASES: people\n')}`)
-    withCtx((ctx) => expect(getBlock(ctx, TAG).aliases).toBeUndefined(), source)
+    withCtx((ctx) => {
+      expect(getBlock(ctx, TAG).aliases).toBeUndefined()
+    }, source)
   })
 })
 
@@ -197,7 +201,9 @@ describe('Make main', () => {
   })
 
   it('refuses a name the node does not have', () => {
-    withCtx((ctx) => expect(() => makeMainName(ctx, MARTA, 'Lola')).toThrow(/"Lola" is not one of its names/))
+    withCtx((ctx) => {
+      expect(() => makeMainName(ctx, MARTA, 'Lola')).toThrow(/"Lola" is not one of its names/)
+    })
   })
 })
 

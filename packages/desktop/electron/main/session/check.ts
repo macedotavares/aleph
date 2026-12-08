@@ -27,7 +27,10 @@ export function installCheck(s: SessionOpen): void {
     const paths = [...s.savedSince]
     s.savedSince = new Set()
     const alone = paths.length === 0 ? new Map<string, string | null>() : renderFiles(s.db, paths)
-    if (alone === null) return checkFull()
+    if (alone === null) {
+      checkFull()
+      return
+    }
     s.lastTrash = s.trashFile.check(new FilesCarry(s.db, alone))
     if (paths.length === 0) return
     const records = readOrgFileRecords(s.db)
@@ -62,38 +65,39 @@ export function installCheck(s: SessionOpen): void {
 
   s.scheduleIdleCheck = () => {
     if (s.idleTimer !== null) clearTimeout(s.idleTimer)
-    s.idleTimer = setTimeout(
-      () =>
-        auditScope('idle-check', () => {
-          s.idleTimer = null
-          if (!s.db.open) return
-          // A save on its way, or an outside edit the watcher will reload:
-          // the check waits for the next quiet stretch. Another computer
-          // writing the files checks them (EA13b). Changed files being read
-          // in the jobs process, or a reload in turns: the check follows their
-          // landing (EA15b part 4, part 4b).
-          if (s.dirty || s.stopped || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading() || !s.role.writing) return
-          // A rename being typed, or its holders not all written: the files
-          // keep the name from before it, which a render would find apart
-          // (EA15b part 2). The check runs once the catch-up is done.
-          if (labelsDeferred(s.db) || s.writer.labelsBehind()) {
-            s.checkOwed = true
-            return
-          }
-          if (s.outside().size > 0) return
-          // The render runs in the jobs process (part 8d): its cost is the
-          // files' size, and a clean check costs this process nothing.
-          if (s.jobs !== undefined) return startCheckJob()
-          try {
-            s.checkSaved()
-          } catch (err) {
-            console.error('[org] the idle check failed:', err)
-          }
-          // A quiet stretch: what the saves wrote becomes a version.
-          s.history?.commitPending()
-        }),
-      IDLE_CHECK_MS,
-    )
+    s.idleTimer = setTimeout(() => {
+      auditScope('idle-check', () => {
+        s.idleTimer = null
+        if (!s.db.open) return
+        // A save on its way, or an outside edit the watcher will reload:
+        // the check waits for the next quiet stretch. Another computer
+        // writing the files checks them (EA13b). Changed files being read
+        // in the jobs process, or a reload in turns: the check follows their
+        // landing (EA15b part 4, part 4b).
+        if (s.dirty || s.stopped || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading() || !s.role.writing) return
+        // A rename being typed, or its holders not all written: the files
+        // keep the name from before it, which a render would find apart
+        // (EA15b part 2). The check runs once the catch-up is done.
+        if (labelsDeferred(s.db) || s.writer.labelsBehind()) {
+          s.checkOwed = true
+          return
+        }
+        if (s.outside().size > 0) return
+        // The render runs in the jobs process (part 8d): its cost is the
+        // files' size, and a clean check costs this process nothing.
+        if (s.jobs !== undefined) {
+          startCheckJob()
+          return
+        }
+        try {
+          s.checkSaved()
+        } catch (err) {
+          console.error('[org] the idle check failed:', err)
+        }
+        // A quiet stretch: what the saves wrote becomes a version.
+        s.history?.commitPending()
+      })
+    }, IDLE_CHECK_MS)
   }
 
   /** The idle check's render, in the jobs process; what differs is rendered whole and committed here, as ever. */
@@ -113,8 +117,10 @@ export function installCheck(s: SessionOpen): void {
           return
         }
         // A write landed while the job read: the next quiet stretch checks again.
-        if (gen !== s.saveGen || s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading() || !s.role.writing)
-          return s.scheduleIdleCheck()
+        if (gen !== s.saveGen || s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading() || !s.role.writing) {
+          s.scheduleIdleCheck()
+          return
+        }
         if (!result.ok) {
           if (result.error !== 'stopped') console.error('[org] the idle check failed in the jobs process:', result.error)
           return

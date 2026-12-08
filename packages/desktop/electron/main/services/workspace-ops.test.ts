@@ -50,7 +50,9 @@ afterEach(() => {
 describe('a field value written from outside', () => {
   it('is refused as text by a field whose values are nodes, and writes nothing', () => {
     const blocks = db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
-    expect(() => addFieldValue(ctx(), FILM, 'director', 'Lena Varga', new Map())).toThrow(/takes a node: give it by "ref"/u)
+    expect(() => {
+      addFieldValue(ctx(), FILM, 'director', 'Lena Varga', new Map())
+    }).toThrow(/takes a node: give it by "ref"/u)
     expect(valuesOf('director')).toEqual([])
     expect(db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBe(blocks)
   })

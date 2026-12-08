@@ -92,7 +92,7 @@ function index(source = SOURCE): Opened {
 function sessionCtx(db: Database): Ctx {
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
-  return { db, requestOrgSync: () => trashHeld.settle() }
+  return { db, requestOrgSync: () => { trashHeld.settle() } }
 }
 
 /** A second index holding what `of` holds now, row for row: the twin a write in one go is made on. */
@@ -717,7 +717,7 @@ describe('a service as steps leaves what its call in one go leaves', () => {
     const ids = [...Array.from({ length: 50 }, (_, i) => row(i)), 'ee000000-0000-4000-a009-000000000000']
     const trashed = await twins(
       base,
-      (ctx) => trashBlocks(ctx, ids),
+      (ctx) => { trashBlocks(ctx, ids) },
       (ctx) => trashBlocksSteps(ctx, ids),
     )
     expectSame(trashed, 50)
@@ -771,7 +771,7 @@ describe('a service as steps leaves what its call in one go leaves', () => {
     expect(receipt.boxes.length).toBeGreaterThan(40)
     const t = await twins(
       base,
-      (ctx) => undoTagTask(ctx, WORK, receipt),
+      (ctx) => { undoTagTask(ctx, WORK, receipt) },
       (ctx) => undoTagTaskSteps(ctx, WORK, receipt),
     )
     expect(t.slices).toBeGreaterThan(1)
@@ -844,7 +844,7 @@ describe('a service as steps leaves what its call in one go leaves', () => {
     // Undone last paste first, as the window's undo goes; redone in the order made.
     for (const receipt of [one[1], one[0]]) {
       await sides(
-        (ctx) => undoPasteRows(ctx, receipt),
+        (ctx) => { undoPasteRows(ctx, receipt) },
         (ctx) => undoPasteRowsSteps(ctx, receipt),
       )
     }
@@ -923,9 +923,9 @@ function remembering(db: Database): WriteLine {
   return new WriteLine(
     {
       ready: () => true,
-      begin: () => markTaking(db),
+      begin: () => { markTaking(db) },
       end: (committed) => {
-        if (committed) return keptTaking(db)
+        if (committed) { keptTaking(db); return }
         forgetTagLineage(db)
         refusedTaking(db)
       },

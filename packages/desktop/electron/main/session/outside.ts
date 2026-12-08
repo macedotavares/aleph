@@ -122,7 +122,9 @@ export function installOutside(s: SessionOpen): void {
       readOrgFileRecords(s.db),
       namedByLayout,
       listing,
-      (path, r) => recordFound(s.db, new Map([[path, r]]), []),
+      (path, r) => {
+        recordFound(s.db, new Map([[path, r]]), [])
+      },
       blobs,
       found,
       unread,
@@ -154,7 +156,9 @@ export function installOutside(s: SessionOpen): void {
       records,
       namedByLayout,
       listing,
-      (path, r) => recordFound(s.db, new Map([[path, r]]), []),
+      (path, r) => {
+        recordFound(s.db, new Map([[path, r]]), [])
+      },
       undefined,
       undefined,
       unread,

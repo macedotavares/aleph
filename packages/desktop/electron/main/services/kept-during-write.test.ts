@@ -78,7 +78,7 @@ function gate() {
     later<T>(read: () => T): Promise<T> {
       asked.push({ inTransaction: db.inTransaction })
       const answer = read()
-      return new Promise<T>((resolve) => waiting.push(() => resolve(answer)))
+      return new Promise<T>((resolve) => waiting.push(() => { resolve(answer) }))
     },
     release(): void {
       for (const go of waiting.splice(0)) go()
@@ -112,8 +112,8 @@ function largeWrite<T>(steps: WriteSteps<T>, session: { hold(): void; unhold(): 
   const line = new WriteLine(
     {
       ready: () => true,
-      begin: () => session.hold(),
-      end: () => session.unhold(),
+      begin: () => { session.hold() },
+      end: () => { session.unhold() },
       changed: () => {
         session.take()
         at(++slice)
@@ -134,7 +134,7 @@ describe('a whole run on the search thread, through a large write', () => {
     const answers = gate()
     // As `search-worker.ts` runs one, on its own connection.
     const searches = new SearchKeeper({ runs: threadRuns(answers) })
-    const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
     const ctx: Ctx = { ...whole, searches }
     // Every row under Home whose text says "pasted": it reads past its rows, so rows placed under Home run it again.
     const filter: FilterNode = { kind: 'all', children: [{ kind: 'relation', relation: 'descendant-of', target: HOME }, { kind: 'text', text: 'pasted' }] }
@@ -153,8 +153,8 @@ describe('a whole run on the search thread, through a large write', () => {
     const written = largeWrite(
       outlineEditSteps(ctx, making(HOME, 30)),
       {
-        hold: () => searches.hold(),
-        unhold: () => searches.unhold(),
+        hold: () => { searches.hold() },
+        unhold: () => { searches.unhold() },
         take: () => {
           const body = changes.drain()
           if (body !== null) searches.take(ctx, body)
@@ -190,7 +190,7 @@ describe('a whole run on the search thread, through a large write', () => {
       // As `search-worker.ts` sorts one, on its own connection.
       orders: (parentId, view, only) => answers.later((): OrderColumns | null => sortWhole({ db: thread, requestOrgSync: () => {} }, parentId, view, only)),
     })
-    const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
     const ctx: Ctx = { ...whole, lists }
     // A list of 12 rows, sorted by a field with fixed options: an option moved among them sorts it again.
     const list = createBlock(ctx, 'A long list', null, HOME, positionAfterLast(db, HOME)).block.id
@@ -225,8 +225,8 @@ describe('a whole run on the search thread, through a large write', () => {
     await largeWrite(
       steps,
       {
-        hold: () => lists.hold(),
-        unhold: () => lists.unhold(),
+        hold: () => { lists.hold() },
+        unhold: () => { lists.unhold() },
         take: () => {
           const body = changes.drain()
           if (body !== null) lists.take(ctx, body)
@@ -257,7 +257,7 @@ describe("a node's holders on the search thread, through a large write (EA15b pa
       // As `search-worker.ts` reads them, on its own connection.
       build: (nodeId) => answers.later((): HolderColumns | null => holderColumns({ db: thread, requestOrgSync: () => {} }, nodeId)),
     })
-    const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
     const ctx: Ctx = { ...whole, holders }
     changes.drain()
 
@@ -285,8 +285,8 @@ describe("a node's holders on the search thread, through a large write (EA15b pa
     await largeWrite(
       steps,
       {
-        hold: () => holders.hold(),
-        unhold: () => holders.unhold(),
+        hold: () => { holders.hold() },
+        unhold: () => { holders.unhold() },
         take: () => {
           const body = changes.drain()
           if (body !== null) holders.take(ctx, body, body.followers ?? [])
@@ -319,7 +319,7 @@ describe("a page's Unlinked mentions on the search thread, through a large write
       // As `search-worker.ts` reads them, on its own connection.
       build: (pageId, rule) => answers.later((): UnlinkedColumns | null => unlinkedColumns({ db: thread, requestOrgSync: () => {} }, pageId, rule)),
     })
-    const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
     const ctx: Ctx = { ...whole, unlinked }
     const page = createBlock(ctx, 'Porto', null, HOME, positionAfterLast(db, HOME)).block.id
     createBlock(ctx, 'went to Porto', null, HOME, positionAfterLast(db, HOME))
@@ -346,8 +346,8 @@ describe("a page's Unlinked mentions on the search thread, through a large write
     await largeWrite(
       steps,
       {
-        hold: () => unlinked.hold(),
-        unhold: () => unlinked.unhold(),
+        hold: () => { unlinked.hold() },
+        unhold: () => { unlinked.unhold() },
         take: () => {
           const body = changes.drain()
           if (body !== null) unlinked.take(ctx, body)

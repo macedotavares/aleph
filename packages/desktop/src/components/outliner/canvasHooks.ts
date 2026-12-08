@@ -1322,7 +1322,7 @@ export function useOutlinerShortcuts(
     // levels. An expansion waits on the main process for the guard's count.
     let stepping: Promise<void> = Promise.resolve()
     const rendered = () => new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve())
+      requestAnimationFrame(() => { resolve() })
       setTimeout(resolve, 50)
     })
     function progressive(direction: 'expand' | 'collapse') {
@@ -1418,7 +1418,7 @@ export function useOutlinerShortcuts(
      */
     async function openGuarded(opening: VisibleRow[], keys: string): Promise<void> {
       if (opening.length === 0) return
-      const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: present(collapseKeyOf(row)), collapsed: false })))
+      const open = () => { ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: present(collapseKeyOf(row)), collapsed: false }))) }
       const blockIds = opening.map((row) => row.blockId).filter((id): id is string => id !== null)
       let count: number
       try {

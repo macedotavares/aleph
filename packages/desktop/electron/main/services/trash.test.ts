@@ -183,7 +183,7 @@ describe('a Template row back from the trash', () => {
   for (const [how, restore] of [
     ['Restore from the Trash', (ctx: Ctx, id: string) => void restoreBlock(ctx, id)],
     ['the Delete undone', (ctx: Ctx, id: string) => void bringBack(ctx, id)],
-    ['a selection’s Delete undone', (ctx: Ctx, id: string) => restoreBlocks(ctx, [id])],
+    ['a selection’s Delete undone', (ctx: Ctx, id: string) => { restoreBlocks(ctx, [id]) }],
   ] as const) {
     it(`${how}: the copies its Delete took come back where they were, and none other`, () => {
       withCtx((ctx) => {

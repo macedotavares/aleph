@@ -55,7 +55,7 @@ afterEach(() => {
 })
 
 const where = (filter: FilterNode): SearchQuery => ({ filter })
-const filterOn = (ctx: Ctx, list: string, filter: FilterNode) => setBlockView(ctx, list, { ...NO_VIEW, where: where(filter) })
+const filterOn = (ctx: Ctx, list: string, filter: FilterNode) => { setBlockView(ctx, list, { ...NO_VIEW, where: where(filter) }) }
 const placementOf = (block: string) => db.prepare('SELECT id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1').pluck().get(block) as string
 
 describe('a filtered list', () => {
@@ -111,7 +111,7 @@ describe('a filtered list', () => {
 // The Library's filter (docs/plans/library-filter.md, `library-filter.ts`):
 // the Library's own nodes its query matches, their rows whole.
 const LIBRARY = LIBRARY_BLOCK_ID
-const libraryOn = (ctx: Ctx, filter: FilterNode) => setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where: where(filter) })
+const libraryOn = (ctx: Ctx, filter: FilterNode) => { setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where: where(filter) }) }
 const libraryPlacementOf = (block: string) =>
   db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(block, LIBRARY) as string
 /** The Library's nodes, out of the Trash. */
@@ -234,7 +234,7 @@ describe.each([
     const changes = new ChangeSets(db)
     changes.install()
     const filters = new ListFilters()
-    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), filters }
+    const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() }, filters }
     filterOn(ctx, HOME, filter)
     const rows = rowsToChange(ctx)
     changes.drain()
@@ -289,7 +289,7 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
     const changes = new ChangeSets(db)
     changes.install()
     const filters = new ListFilters()
-    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), filters }
+    const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() }, filters }
     filterOn(ctx, list, filter)
     // Some rows the filter can match, made before the walk starts.
     for (const text of ['A step further', 'Another thing']) createBlock(ctx, text, null, list, positionAfterLast(db, list))
@@ -415,7 +415,7 @@ describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => 
     const changes = new ChangeSets(db)
     changes.install()
     const filters = new ListFilters()
-    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), filters }
+    const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() }, filters }
     // Some nodes filed before the walk starts, one with a row under it.
     addTag(ctx, PROJECT, 'task')
     addTag(ctx, PERSON, 'task')

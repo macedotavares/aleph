@@ -214,7 +214,7 @@ export function RowWindow(props: RowWindowProps) {
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(scroller.firstElementChild ?? scroller)
-    return () => observer.disconnect()
+    return () => { observer.disconnect() }
   }, [getScrollElement])
 
   // A focus request for a block nothing registered, with how long it is

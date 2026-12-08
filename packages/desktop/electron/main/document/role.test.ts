@@ -144,7 +144,9 @@ describe('two computers over one folder', () => {
     root = mkdtempSync(join(tmpdir(), 'aleph-role-'))
     clock = { now: T }
   })
-  afterEach(() => rmSync(root, { recursive: true, force: true }))
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
 
   interface Computer {
     role: WriterRole
@@ -521,7 +523,9 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'aleph-devices-list-'))
   })
-  afterEach(() => rmSync(root, { recursive: true, force: true }))
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
 
   it('lists this computer first, then the others by when they were last heard from, marking the one that writes the files', () => {
     const at = (device: string) => new DocumentFolder(join(root, 'folder'), device)

@@ -56,7 +56,7 @@ function session(): Ctx {
   writer.render()
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
-  return { db, requestOrgSync: () => trashHeld.settle() }
+  return { db, requestOrgSync: () => { trashHeld.settle() } }
 }
 
 /** Each tag's live, placed carriers, through its lineage, counted from the tables. */
@@ -223,7 +223,7 @@ describe('the kept counts', () => {
   for (const [name, run] of SCENARIOS) {
     it(`follow the writes: ${name}`, () => {
       const ctx = session()
-      run(ctx, label => expect(differences(label)).toBe(''))
+      run(ctx, label => { expect(differences(label)).toBe('') })
       expect(differences('at the end')).toBe('')
     })
   }
@@ -235,7 +235,7 @@ describe('the kept counts', () => {
     const ctx = session()
     const rows = rowsToChange(ctx)
     expect(differences('rows made')).toBe('')
-    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), () => settleCounts(db))
+    const { size, slices } = await reloadInSlices(db, text => changedOutside(text, rows), () => { settleCounts(db) })
     ctx.requestOrgSync()
     expect(size).toBeGreaterThanOrEqual(50)
     expect(slices).toBeGreaterThan(50)
@@ -302,9 +302,9 @@ describe('the kept counts', () => {
         .pluck()
         .all() as string[]
     ops.push(
-      () => trashBlock(ctx, pick(live())),
+      () => { trashBlock(ctx, pick(live())) },
       () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
-      () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+      () => { renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])) },
     )
     for (at.n = 0; at.n < STEPS; at.n++) {
       if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
@@ -317,7 +317,7 @@ describe('the kept counts', () => {
       }
       // One step in ten is a large write of three (EA15b part 3): in slices,
       // inside one transaction, the counts settled with each slice's change set.
-      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], () => settleCounts(db))
+      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], () => { settleCounts(db) })
       else write()
       // Settled every few steps, as a change set settles a call's writes.
       if (at.n % 3 === 2) {
@@ -353,7 +353,7 @@ describe('the places of a node many values name', () => {
     trashHeld.install()
     return {
       db: on,
-      ctx: { db: on, requestOrgSync: () => trashHeld.settle() },
+      ctx: { db: on, requestOrgSync: () => { trashHeld.settle() } },
       close: () => {
         on.close()
         rmSync(at, { recursive: true, force: true })

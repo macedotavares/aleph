@@ -665,7 +665,7 @@ export class SnapshotWriter {
     this.changed = new Set()
     return {
       kept: changed === 'all' || this.results === null ? null : { last: this.results, changed },
-      putBack: () => this.searchesChanged(changed),
+      putBack: () => { this.searchesChanged(changed) },
     }
   }
 

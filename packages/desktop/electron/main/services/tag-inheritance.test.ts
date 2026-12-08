@@ -131,7 +131,7 @@ describe('the file', () => {
       expect(getTagExtends(ctx, ENG).parents).toEqual(['task'])
       const once = serializeWorkspace(ctx.db)
       expect(once).toContain(':COLOR: blue\n:EXTENDS: task\n:END:')
-      await withCtx(async (again) => expect(serializeWorkspace(again.db)).toBe(once), once)
+      await withCtx(async (again) => { expect(serializeWorkspace(again.db)).toBe(once) }, once)
     })
   })
 

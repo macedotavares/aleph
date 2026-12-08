@@ -44,74 +44,81 @@ export function installWatch(s: SessionOpen): void {
         if (file !== null && !namedByLayout(file) && !listedByFolder(file)) return
         s.watchSoon(0)
       })
-      s.watcher.on('error', (err) => console.error('[org] the watch on the workspace folder failed:', err))
+      s.watcher.on('error', (err) => {
+        console.error('[org] the watch on the workspace folder failed:', err)
+      })
     } catch (err) {
       console.error('[org] the workspace folder can’t be watched; edits made outside Aleph load at the next check:', err)
     }
-    s.watchPoll = setInterval(
-      () =>
-        auditScope('watch-poll', () => {
-          // The poll reads the captures' folder too, and the other devices' logs
-          // and files, which may pass the role (EA13b).
-          s.captures.poll()
-          s.takeFromDevices()
-          // The role waits for a save in flight, a take, a large write or a reload in turns (`slicing`) to land: the
-          // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
-          if (s.flight === null && !s.taking && !s.writing && s.slicing === null) s.role.tick()
-          // The writer's versions, as its bundles land (EA13c).
-          if (!s.role.writing && !s.role.handingOver) s.history?.takeBundles()
-          if (s.watchTimer !== null || s.stopped || !s.db.open || s.flight !== null || s.reloading()) return
-          // A file that couldn't be read is read again once its wait is out, and no sooner (#1345), or a file kept online only came, came due or went (#1363, #1399).
-          const found = s.listFolder()
-          s.noticeLeftOut(s.leftOutBut(found.files))
-          if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
-          // A file held back that reads again is written, though nothing else changed.
-          if (s.held.size > 0) s.releaseHeld()
-        }),
-      WATCH_POLL_MS,
-    )
+    s.watchPoll = setInterval(() => {
+      auditScope('watch-poll', () => {
+        // The poll reads the captures' folder too, and the other devices' logs
+        // and files, which may pass the role (EA13b).
+        s.captures.poll()
+        s.takeFromDevices()
+        // The role waits for a save in flight, a take, a large write or a reload in turns (`slicing`) to land: the
+        // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
+        if (s.flight === null && !s.taking && !s.writing && s.slicing === null) s.role.tick()
+        // The writer's versions, as its bundles land (EA13c).
+        if (!s.role.writing && !s.role.handingOver) s.history?.takeBundles()
+        if (s.watchTimer !== null || s.stopped || !s.db.open || s.flight !== null || s.reloading()) return
+        // A file that couldn't be read is read again once its wait is out, and no sooner (#1345), or a file kept online only came, came due or went (#1363, #1399).
+        const found = s.listFolder()
+        s.noticeLeftOut(s.leftOutBut(found.files))
+        if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
+        // A file held back that reads again is written, though nothing else changed.
+        if (s.held.size > 0) s.releaseHeld()
+      })
+    }, WATCH_POLL_MS)
     s.watchPoll.unref()
   }
   s.watchSoon = (waited: number) => {
     if (s.watchTimer !== null) clearTimeout(s.watchTimer)
-    s.watchTimer = setTimeout(
-      () =>
-        auditScope('watch-reload', () => {
-          s.watchTimer = null
-          if (s.current?.ctx.db !== s.db || s.stopped) return
-          // Changed files are being read in the jobs process (EA15b part 4): a change since follows their landing.
-          if (s.reading !== null) {
-            s.reading.again = true
-            return
-          }
-          // A save still landing, a take (part 8c), a large write of your own (EA15b part 3) or a reload in turns
-          // (part 4b), whose tries read the files as they were found: the reload waits for it.
-          if (s.flight !== null || s.taking || s.writing || s.slicing !== null) return s.watchSoon(waited)
-          try {
-            const listing = s.listFolder()
-            s.noticeLeftOut(s.leftOutBut(listing.files))
-            // Large files are read in the jobs process, by the computer that
-            // writes the files (EA15b part 4); one whose read failed there is read here.
-            const here = s.readHere
-            s.readHere = false
-            if (s.jobs !== undefined && s.role.writing && !here) {
-              const moved = s.movedIn(listing)
-              if (moved.paths.length > 0 && moved.bytes >= s.foundJobBytes) return s.readAway(listing, moved.paths, waited)
+    s.watchTimer = setTimeout(() => {
+      auditScope('watch-reload', () => {
+        s.watchTimer = null
+        if (s.current?.ctx.db !== s.db || s.stopped) return
+        // Changed files are being read in the jobs process (EA15b part 4): a change since follows their landing.
+        if (s.reading !== null) {
+          s.reading.again = true
+          return
+        }
+        // A save still landing, a take (part 8c), a large write of your own (EA15b part 3) or a reload in turns
+        // (part 4b), whose tries read the files as they were found: the reload waits for it.
+        if (s.flight !== null || s.taking || s.writing || s.slicing !== null) {
+          s.watchSoon(waited)
+          return
+        }
+        try {
+          const listing = s.listFolder()
+          s.noticeLeftOut(s.leftOutBut(listing.files))
+          // Large files are read in the jobs process, by the computer that
+          // writes the files (EA15b part 4); one whose read failed there is read here.
+          const here = s.readHere
+          s.readHere = false
+          if (s.jobs !== undefined && s.role.writing && !here) {
+            const moved = s.movedIn(listing)
+            if (moved.paths.length > 0 && moved.bytes >= s.foundJobBytes) {
+              s.readAway(listing, moved.paths, waited)
+              return
             }
-            const result = s.reloadFiles(waited >= WATCH_WAITS, listing, false)
-            // A write still in progress outside, or a file between a delete and its write: read again shortly.
-            const after = (did: ReloadResult | null) => {
-              if (did === 'wait' || (did === 'missing' && waited < WATCH_WAITS)) s.watchSoon(waited + 1)
-            }
-            // Many headings land in slices (EA15b part 4, step 7): what follows waits for the last.
-            if (result instanceof Promise) void result.then(after, (err) => console.error('[org] the reload from the file failed:', err))
-            else after(result)
-          } catch (err) {
-            console.error('[org] the reload from the file failed:', err)
           }
-        }),
-      WATCH_SETTLE_MS,
-    )
+          const result = s.reloadFiles(waited >= WATCH_WAITS, listing, false)
+          // A write still in progress outside, or a file between a delete and its write: read again shortly.
+          const after = (did: ReloadResult | null) => {
+            if (did === 'wait' || (did === 'missing' && waited < WATCH_WAITS)) s.watchSoon(waited + 1)
+          }
+          // Many headings land in slices (EA15b part 4, step 7): what follows waits for the last.
+          if (result instanceof Promise)
+            void result.then(after, (err) => {
+              console.error('[org] the reload from the file failed:', err)
+            })
+          else after(result)
+        } catch (err) {
+          console.error('[org] the reload from the file failed:', err)
+        }
+      })
+    }, WATCH_SETTLE_MS)
   }
 
   /**
@@ -178,23 +185,31 @@ export function installWatch(s: SessionOpen): void {
     }
     void run.done.then((result) => {
       if (s.reading !== mine) return
-      if (gone()) return drop(false)
+      if (gone()) {
+        drop(false)
+        return
+      }
       const found = result.ok ? result.found : undefined
       if (found === undefined) {
         console.error(`[org] the read of ${many} in the jobs process failed; they are read here:`, result.ok ? 'no answer' : result.error)
-        return drop(true)
+        drop(true)
+        return
       }
       const ms = performance.now() - start
       /** The reload from what the job read, in its turn: behind a large write of your own, when one runs. */
-      const land = () =>
+      const land = () => {
         auditScope('watch-reload', () => {
           // Stopped while it waited its turn: whoever stopped it read the files.
           if (s.reading !== mine) return
-          if (gone()) return drop(false)
+          if (gone()) {
+            drop(false)
+            return
+          }
           // A save landed since the job started: the records and the copies it read are older ones.
           if (s.saveGen !== mine.gen) {
             console.log(`[org] a save landed while the jobs process read ${many}; its answer is dropped, and they are read again`)
-            return drop(false)
+            drop(false)
+            return
           }
           s.reading = null
           // A save that came due meanwhile is the reload's own, which takes every write so far (`afterReading`, with none).
@@ -222,6 +237,7 @@ export function installWatch(s: SessionOpen): void {
             })
           } else after(result)
         })
+      }
       void s.line.turn(land)
     })
   }

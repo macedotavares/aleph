@@ -77,7 +77,7 @@ describe('a tag’s default tag for children', () => {
       const meeting = getOrCreateTagBlock(ctx, 'meeting')
       setTagChildTag(ctx, PROJECT_TAG, meeting)
       expect(getTagChildTag(ctx, PROJECT_TAG)?.name).toBe('meeting')
-      expect(() => setTagChildTag(ctx, LOOSE, meeting)).toThrow(`NotFound: ${LOOSE}`)
+      expect(() => { setTagChildTag(ctx, LOOSE, meeting) }).toThrow(`NotFound: ${LOOSE}`)
     })
   })
 })

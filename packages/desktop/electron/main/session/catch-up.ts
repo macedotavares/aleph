@@ -49,33 +49,47 @@ export function installCatchUp(s: SessionOpen): void {
    */
   s.armCatchUp = (ms = CATCH_UP_GAP_MS) => {
     if (s.catchTimer !== null || s.stopped || !s.db.open || !s.role.writing) return
-    if (!s.writer.labelsDue() && !s.writer.ahead()) return s.caughtUp(false)
-    s.catchTimer = setTimeout(
-      () =>
-        auditScope('labels-catch-up', () => {
-          s.catchTimer = null
-          if (s.stopped || !s.db.open || s.current?.ctx.db !== s.db || !s.role.writing) return
-          // A read of changed files in the jobs process (EA15b part 4), or a reload in turns (part 4b): the next step follows its landing (`afterReading`).
-          if (s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading()) return
-          try {
-            const at = performance.now()
-            // A save that waited for the folder goes before any more steps.
-            if (s.landWaited > 0) return landSteps(at)
-            const step = s.writer.stepLabels()
-            // No holder is left to render: what the steps rendered lands.
-            if (step === null) return s.writer.ahead() ? landSteps(at) : s.caughtUp(false)
-            // A large month's steps are done: it lands before another month starts (E107).
-            if (step === 'landing') return landSteps(at)
-            logStep(step, at)
-            if (step === 'rendered' && landDue(at)) return landSteps(performance.now())
-            // A step writes nothing: the next follows.
-            s.armCatchUp()
-          } catch (err) {
-            console.error('[org] a step of the catch-up after a rename failed:', err)
+    if (!s.writer.labelsDue() && !s.writer.ahead()) {
+      s.caughtUp(false)
+      return
+    }
+    s.catchTimer = setTimeout(() => {
+      auditScope('labels-catch-up', () => {
+        s.catchTimer = null
+        if (s.stopped || !s.db.open || s.current?.ctx.db !== s.db || !s.role.writing) return
+        // A read of changed files in the jobs process (EA15b part 4), or a reload in turns (part 4b): the next step follows its landing (`afterReading`).
+        if (s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing || s.reloading()) return
+        try {
+          const at = performance.now()
+          // A save that waited for the folder goes before any more steps.
+          if (s.landWaited > 0) {
+            landSteps(at)
+            return
           }
-        }),
-      ms,
-    )
+          const step = s.writer.stepLabels()
+          // No holder is left to render: what the steps rendered lands.
+          if (step === null) {
+            if (s.writer.ahead()) landSteps(at)
+            else s.caughtUp(false)
+            return
+          }
+          // A large month's steps are done: it lands before another month starts (E107).
+          if (step === 'landing') {
+            landSteps(at)
+            return
+          }
+          logStep(step, at)
+          if (step === 'rendered' && landDue(at)) {
+            landSteps(performance.now())
+            return
+          }
+          // A step writes nothing: the next follows.
+          s.armCatchUp()
+        } catch (err) {
+          console.error('[org] a step of the catch-up after a rename failed:', err)
+        }
+      })
+    }, ms)
   }
 
   /**
@@ -156,13 +170,17 @@ export function installCatchUp(s: SessionOpen): void {
     // A write still in progress outside: the save waits for it, and no step runs before it.
     if (found === 'wait') {
       s.landWaited++
-      return s.armCatchUp(WATCH_SETTLE_MS)
+      s.armCatchUp(WATCH_SETTLE_MS)
+      return
     }
     s.landWaited = 0
     // A load that failed left the index as it was: the watch's next reload goes on.
     if (found === 'failed') return
     // The reload's own save took what they rendered; the next step follows.
-    if (found === 'reloaded') return s.armCatchUp()
+    if (found === 'reloaded') {
+      s.armCatchUp()
+      return
+    }
     if (s.writer.ahead()) s.save('aleph', false, true, at)
     else s.armCatchUp()
   }

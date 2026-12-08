@@ -319,7 +319,7 @@ describe("a tag's delete undone and redone in one call each", () => {
   function session(of: Database): Opened {
     const trashHeld = new TrashHeldWatch(of)
     trashHeld.install()
-    return { db: of, ctx: { db: of, requestOrgSync: () => trashHeld.settle() } }
+    return { db: of, ctx: { db: of, requestOrgSync: () => { trashHeld.settle() } } }
   }
 
   /** A second index holding what `of` holds now, row for row. */
@@ -349,7 +349,7 @@ describe("a tag's delete undone and redone in one call each", () => {
   /** `steps` through a write line, a slice a step, as a session runs a large write. */
   function sliced<T>(of: Opened, steps: WriteSteps<T>): Promise<T> {
     const line = new WriteLine(
-      { ready: () => true, begin: () => {}, end: () => {}, changed: () => (of.ctx.requestOrgSync(), settleCounts(of.db)), progress: () => {} },
+      { ready: () => true, begin: () => {}, end: () => {}, changed: () => { of.ctx.requestOrgSync(); settleCounts(of.db) }, progress: () => {} },
       { sliceMs: 0 },
     )
     return line.long(of.db, steps, (fn) => fn())
@@ -455,8 +455,8 @@ describe("a tag's delete undone and redone in one call each", () => {
       expect(carriers(to.db)).toBe(ROWS)
     }
     await run(base, () => sliced(base, putTagBackSteps(base.ctx, 'proj', items)))
-    await run(whole, () => putTagBackOnBlocks(whole.ctx, 'proj', items))
-    await run(byCalls, () => backByCalls(byCalls, items))
+    await run(whole, () => { putTagBackOnBlocks(whole.ctx, 'proj', items) })
+    await run(byCalls, () => { backByCalls(byCalls, items) })
     return { inSlices: base, whole, byCalls }
   }
 

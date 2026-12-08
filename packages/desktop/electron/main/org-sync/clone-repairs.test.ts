@@ -190,7 +190,7 @@ describe('the day clones among the blocks a reload touched', () => {
           .all(last) as Array<{ content: string; place: string; parent: string; position: string }>
         return { days, rows }
       })
-    const whole = made(ctx => convertDayClonesToLinks(ctx.db))
+    const whole = made(ctx => { convertDayClonesToLinks(ctx.db) })
     let order: number[] = []
     const among = made(ctx => {
       const ids = shuffled(everyBlock(ctx))

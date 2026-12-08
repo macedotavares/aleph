@@ -172,7 +172,7 @@ function session(): {
   const searches = new SearchKeeper({ margin: 2, movedRows: 3 })
   let pools = passOver(db)
   const semantic = { pool: async (text: string, limit: number) => (pools.get(text) ?? []).slice(0, limit) } as unknown as NonNullable<Ctx['semantic']>
-  const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle(), semantic }
+  const whole: Ctx = { db, requestOrgSync: () => { trashHeld.settle() }, semantic }
   const ctx: Ctx = { ...whole, searches }
   // A semantic pass: the pools as the index stands now, and the nodes whose
   // texts it names, which the session sends as a change set of their own.
@@ -394,9 +394,9 @@ describe('a search node\'s kept results', () => {
         .pluck()
         .all() as string[]
     ops.push(
-      () => trashBlock(ctx, pick(live())),
+      () => { trashBlock(ctx, pick(live())) },
       () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
-      () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+      () => { renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])) },
       () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
       () => updatePropertyDefinition(ctx, DIRECTOR, { name: pick(['director', 'directed by']) }),
       // A semantic pass over what the writes changed (P5).

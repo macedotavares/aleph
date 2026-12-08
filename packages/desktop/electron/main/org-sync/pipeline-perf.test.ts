@@ -174,7 +174,7 @@ describe('the pipeline keeps everything at size', () => {
 })
 
 describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm test:perf)', () => {
-  const report = (label: string, ms: number) => console.log(`${label}: ${ms.toFixed(0)}ms`)
+  const report = (label: string, ms: number) => { console.log(`${label}: ${ms.toFixed(0)}ms`) }
 
   it.each([
     ['parse 1000 flat blocks', () => flatOrg(1000), 500],
@@ -193,7 +193,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     ['load 5000 blocks', 5000, 10_000],
   ] as const)('%s', (label, n, budget) => {
     const org = flatOrg(n)
-    const ms = withDb((db) => time(() => loadWorkspace(db, org)).ms)
+    const ms = withDb((db) => time(() => { loadWorkspace(db, org) }).ms)
     report(label, ms)
     expect(ms).toBeLessThan(budget)
   }, 120_000)
@@ -205,7 +205,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
   // blocks took 12.6 s, 20,000 took 54.5 s. `ALEPH_PERF_BLOCKS` sets the
   // smaller size.
   const SCALE = Number(process.env['ALEPH_PERF_BLOCKS'] ?? 10_000)
-  const loadMs = (n: number) => withDb((db) => time(() => loadWorkspace(db, taggedOrg(n))).ms)
+  const loadMs = (n: number) => withDb((db) => time(() => { loadWorkspace(db, taggedOrg(n)) }).ms)
 
   it(`a load grows linearly: ${2 * SCALE} tagged blocks take under 3× ${SCALE}`, () => {
     loadMs(1000) // warm up
@@ -243,7 +243,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
     try {
       const folder = join(root, 'w')
       writeFolderText(folder, taggedOrg(SCALE))
-      const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'perf', zone: hostTimeZone() }
+      const opts = { load: (db: Database, content: string) => { loadWorkspace(db, content) }, loadVersion: 'perf', zone: hostTimeZone() }
       const open = () => {
         const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
         if (!opened.ok) throw opened.error
@@ -339,7 +339,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
       writer.render()
       updateBlock(ctx, uuid(1), 'Edited', null)
       const edit = time(() => writer.render()).ms
-      const ms = time(() => op(ctx)).ms
+      const ms = time(() => { op(ctx) }).ms
       const save = time(() => writer.render()).ms
       writer.uninstall()
       return { ms, save, edit }

@@ -68,13 +68,13 @@ function session(late = false, on: Database = db) {
   trashHeld.install()
   const changes = new ChangeSets(on)
   changes.install()
-  const whole: Ctx = { db: on, requestOrgSync: () => trashHeld.settle() }
+  const whole: Ctx = { db: on, requestOrgSync: () => { trashHeld.settle() } }
   let builds = 0
   const build = late
     ? (pageId: string, rule: Parameters<typeof unlinkedColumns>[2]) => {
         builds++
         const read = unlinkedColumns(whole, pageId, rule)
-        return new Promise<UnlinkedColumns | null>((resolve) => setImmediate(() => resolve(read)))
+        return new Promise<UnlinkedColumns | null>((resolve) => setImmediate(() => { resolve(read) }))
       }
     : null
   const unlinked = new UnlinkedKeeper({ from: 0, build })
@@ -134,7 +134,7 @@ describe("a page's kept Unlinked mentions", () => {
           () => updateBlock(ctx, pick(pages), pick(['Project', 'Text', 'Lunch with Ana', 'Plan B', 'Abc']), null),
           () => setOtherNames(ctx, pick(pages), random() < 0.4 ? [] : [pick(['Passage', 'Row of', 'Text'])], []),
           // A row made a code block, or a quote, and turned back.
-          () => setBlockKind(ctx, pick(live()), pick(['code', null] as const)),
+          () => { setBlockKind(ctx, pick(live()), pick(['code', null] as const)) },
           // A row linked by "Link this".
           () => {
             const page = pick(pages)
@@ -226,7 +226,7 @@ describe('a kept list follows', () => {
     })
 
     it(`a row trashed leaves, and comes back restored${when}`, async () => {
-      const r = await after(late, (ctx, _page, rows) => trashBlock(ctx, present(rows[1])))
+      const r = await after(late, (ctx, _page, rows) => { trashBlock(ctx, present(rows[1])) })
       expect(r.kept).toEqual(r.fresh)
       expect(present(r.kept).some((e) => e.block === r.rows[1])).toBe(false)
       restoreBlock(r.ctx, present(r.rows[1]))
@@ -237,7 +237,7 @@ describe('a kept list follows', () => {
     })
 
     it(`a row made a code block leaves${when}`, async () => {
-      const r = await after(late, (ctx, _page, rows) => setBlockKind(ctx, present(rows[0]), 'code'))
+      const r = await after(late, (ctx, _page, rows) => { setBlockKind(ctx, present(rows[0]), 'code') })
       expect(r.kept).toEqual(r.fresh)
       expect(present(r.kept).some((e) => e.block === r.rows[0])).toBe(false)
     })
@@ -257,7 +257,7 @@ describe('a kept list follows', () => {
     })
 
     it(`the page's own edit that keeps its names keeps its list${when}`, async () => {
-      const r = await after(late, (ctx, page) => setBlockKind(ctx, page, null))
+      const r = await after(late, (ctx, page) => { setBlockKind(ctx, page, null) })
       expect(r.kept).toEqual(r.fresh)
     })
   }

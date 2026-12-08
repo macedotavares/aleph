@@ -91,17 +91,17 @@ const today = () => {
 
 describe("a field's default", () => {
   it('is read from :DEFAULT: and written back', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       expect(getPropertyDefinition(ctx, WHEN).defaultValue).toBe('today')
       expect(getPropertyDefinition(ctx, STAGE).defaultValue).toBe(`[[id:${TODO}][to do]]`)
       const file = serializeWorkspace(ctx.db)
       expect(file).toContain(':DEFAULT: today\n')
       expect(file).toContain(`:DEFAULT: [[id:${TODO}][to do]]\n`)
       expect(file).toContain(':DEFAULT: por ver\n')
-    }))
+    }) })
 
   it('fills the fields a tag brings, when the block has no value', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       const added = addTag(ctx, ROW, 'tarefa')
       expect(added.defaulted).toHaveLength(6)
       const values = valuesOf(ctx, ROW)
@@ -119,30 +119,30 @@ describe("a field's default", () => {
       expect(written.find(v => v.property === 'quando')?.title).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
       expect(written.some(v => v.property === 'criado')).toBe(false)
       expect(written.find(v => v.property === 'idade')?.title).toMatch(/^(13|\[\[id:[^\]]+\]\[13\]\])$/)
-    }))
+    }) })
 
   // docs/plans/one-field-type-for-writing.md, step 12: a typed default
   // would write text into a field that takes only nodes.
   it('is left unapplied while Values is Nodes, and applies again once it is Freeform', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       updatePropertyDefinition(ctx, NOTE, { valuesMode: 'nodes' })
       addTag(ctx, ROW, 'tarefa')
       expect(valuesOf(ctx, ROW)['nota'] ?? []).toEqual([])
       updatePropertyDefinition(ctx, NOTE, { valuesMode: 'freeform' })
       addTag(ctx, OTHER, 'tarefa')
       expect(valuesOf(ctx, OTHER)['nota']).toEqual(['por ver'])
-    }))
+    }) })
 
   it("leaves a field the block already holds", () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       addTag(ctx, OTHER, 'tarefa')
       expect(valuesOf(ctx, OTHER)['estado']).toEqual(['doing'])
-    }))
+    }) })
 })
 
 describe('a field set by a system variable', () => {
   it('reads and writes :SET_BY:', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       expect(getPropertyDefinition(ctx, MADE)).toMatchObject({ type: 'date', setBy: 'created' })
       const fields = getBlockProperties(ctx, ROW)
       expect(fields.find((f) => f.propertyId === MADE)).toBeUndefined()
@@ -151,10 +151,10 @@ describe('a field set by a system variable', () => {
       const file = serializeWorkspace(ctx.db)
       expect(file).toContain(`:ID: ${MADE}\n`)
       expect(file).toMatch(/\* criado\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: created\n/)
-    }))
+    }) })
 
   it('reads :SET_BY: done, and the block carries when its task was ticked', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       updatePropertyDefinition(ctx, WHEN, { setBy: 'done' })
       expect(serializeWorkspace(ctx.db)).toMatch(/\* quando\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: done\n/)
       withWorkspace((again) => {
@@ -167,12 +167,12 @@ describe('a field set by a system variable', () => {
       expect(getChildren(ctx, HOME).find((c) => c.block.id === ROW)?.block.closedAt).toBe(closed)
       setTaskState(ctx, ROW, 'todo')
       expect(getBlock(ctx, ROW).closedAt).toBeUndefined()
-    }))
+    }) })
 
   // Filed 2026-10-19: #tarefa's criada and concluída wrote :MULTI: true and
   // showed one value, Set by hiding the Multi they had before.
   it('turns Multi off, so the file says the field holds one value', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       updatePropertyDefinition(ctx, WHEN, { multi: true })
       expect(updatePropertyDefinition(ctx, WHEN, { setBy: 'created' })).toMatchObject({ setBy: 'created', multi: false })
       expect(serializeWorkspace(ctx.db)).toMatch(/\* quando\n(?:.*\n)*?:TYPE: date\n:MULTI: false\n:SET_BY: created\n/)
@@ -180,16 +180,16 @@ describe('a field set by a system variable', () => {
       expect(updatePropertyDefinition(ctx, WHEN, { multi: true })).toMatchObject({ multi: false })
       // Back to You, it starts single.
       expect(updatePropertyDefinition(ctx, WHEN, { setBy: null })).toMatchObject({ setBy: null, multi: false })
-    }))
+    }) })
 
   it('takes no default, and goes with a type it cannot fill', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       updatePropertyDefinition(ctx, WHEN, { setBy: 'edited' })
       addTag(ctx, ROW, 'tarefa')
       expect(valuesOf(ctx, ROW)['quando']).toEqual([])
       expect(updatePropertyDefinition(ctx, WHEN, { type: 'free' })).toMatchObject({ setBy: null })
       expect(updatePropertyDefinition(ctx, WHEN, { type: 'date' })).toMatchObject({ setBy: null })
-    }))
+    }) })
 })
 
 // Your answer, 2026-10-13: setting a default offers to fill the empty fields
@@ -208,25 +208,25 @@ describe('a default filled into the blocks already tagged', () => {
     .replace('** Properties\n', `*** subtarefa\n:PROPERTIES:\n:ID: ${SUB}\n:CREATED: ${STAMP}\n:EXTENDS: tarefa\n:END:\n** Properties\n`)
 
   it('counts the empty fields, a tag extending the field\'s tag included, and none in the trash', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       trashBlock(ctx, GONE)
       expect(countFieldDefaultFill(ctx, AGE)).toBe(3)
       // "Already doing" holds a stage.
       expect(countFieldDefaultFill(ctx, STAGE)).toBe(2)
       expect(countFieldDefaultFill(ctx, BORN)).toBe(3)
-    }, TAGGED))
+    }, TAGGED) })
 
   it('offers nothing for Today, Now, a field set by a variable, or no default', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       expect(countFieldDefaultFill(ctx, WHEN)).toBe(0)
       expect(countFieldDefaultFill(ctx, AT)).toBe(0)
       expect(countFieldDefaultFill(ctx, MADE)).toBe(0)
       updatePropertyDefinition(ctx, AGE, { defaultValue: null })
       expect(countFieldDefaultFill(ctx, AGE)).toBe(0)
-    }, TAGGED))
+    }, TAGGED) })
 
   it('fills them, which the file keeps, and the values written are what an undo takes', () =>
-    withWorkspace((ctx) => {
+    { withWorkspace((ctx) => {
       trashBlock(ctx, GONE)
       const written = fillFieldDefault(ctx, AGE)
       expect(written).toHaveLength(3)
@@ -242,5 +242,5 @@ describe('a default filled into the blocks already tagged', () => {
       expect(valuesOf(ctx, OTHER)['estado']).toEqual(['doing'])
       fillFieldDefault(ctx, BORN)
       expect(valuesOf(ctx, ROW)['nascido']).toEqual(['2026-10-09T09:00'])
-    }, TAGGED))
+    }, TAGGED) })
 })

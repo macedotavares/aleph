@@ -13,7 +13,7 @@ import { loadWorkspace } from './load.js'
  * redundant: the open writes the file straight after, and a reload saves.
  */
 export const loadBroadcast = (db: Database, tag: string, now: number): void =>
-  syncTagTemplate({ db, requestOrgSync: () => {} }, tag, now)
+  { syncTagTemplate({ db, requestOrgSync: () => {} }, tag, now) }
 
 /**
  * Load `content` into `db`, its times read in the workspace's home zone,

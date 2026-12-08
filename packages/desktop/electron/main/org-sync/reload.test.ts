@@ -557,7 +557,7 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = f
       }
       const after = change(before)
       const opts = {
-        syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+        syncTagTemplate: (dd: Database, tag: string, at: number) => { syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at) },
         now: NOW,
       }
       let reloaded: Reloaded
@@ -1034,7 +1034,7 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
       trash: { before: before.trash, after: edited.trash },
     }
     const opts = {
-      syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+      syncTagTemplate: (dd: Database, tag: string, at: number) => { syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at) },
       now: NOW,
     }
     const compare = (reloaded: FilesReloaded): string => {
@@ -1903,7 +1903,7 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
       const after = { ...before, text: before.text.replace('* Row 2 of page 3000\n', '* Row 2 of page 3000, edited\n') }
       expect(after.text).not.toBe(before.text)
       const opts = {
-        syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+        syncTagTemplate: (dd: Database, tag: string, at: number) => { syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at) },
         now: NOW,
       }
       const kept = load(before, join(root, 'kept'))
@@ -1968,7 +1968,7 @@ describe('a long list and a long pass of a reload run a chunk a step (EA15b part
       const kept = load(before, join(root, 'kept'))
       try {
         const plan = planReload(kept, before, after, {
-          syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+          syncTagTemplate: (dd: Database, tag: string, at: number) => { syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at) },
           now: NOW,
         })
         if (!('steps' in plan)) throw new Error('the reload planned no steps')

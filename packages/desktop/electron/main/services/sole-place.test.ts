@@ -60,13 +60,13 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 
 describe('a jump through a node\'s one place', () => {
   it('names the place outside the Library and the pins, for a node outside the Library', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       expect(getBlockBreadcrumbs(ctx, TAREFAS).solePlace).toEqual([HOME])
       expect(getBlockBreadcrumbs(ctx, TAREFAS).solePathFrom).toBeUndefined()
-    }))
+    }) })
 
   it('is absent for a node the Library holds, whatever its other places, and a node in several places', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       // Tiago, tagged, lives in Home › People besides the Library; Planning
       // has a link line under its day; Bernardo is in the Library alone (a
       // node opened from a meeting's link showed the row it was first made
@@ -76,10 +76,10 @@ describe('a jump through a node\'s one place', () => {
         expect(getBlockBreadcrumbs(ctx, id).ancestors).toEqual([LIBRARY])
       }
       expect(getBlockBreadcrumbs(ctx, TWICE).solePlace).toBeUndefined()
-    }))
+    }) })
 
   it('stops a path at the nearest node the Library holds', () =>
-    withCtx((ctx) => {
+    { withCtx((ctx) => {
       // A row under Planning opens under Planning, as one under Bernardo under
       // Bernardo and one under Both under Both (a row opened from Recent).
       for (const [row, node] of [[ELISA, PLANNING], [NOTE, BERNARDO], [UNDER_BOTH, BOTH]] as const) {
@@ -89,5 +89,5 @@ describe('a jump through a node\'s one place', () => {
       // Deeper, the path runs from Planning down.
       expect(getBlockBreadcrumbs(ctx, UNDER_ELISA).solePlace).toEqual([LIBRARY, PLANNING, ELISA])
       expect(getBlockBreadcrumbs(ctx, UNDER_ELISA).solePathFrom).toBe(1)
-    }))
+    }) })
 })

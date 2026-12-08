@@ -144,7 +144,7 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
   const { db } = ctx
   const ref = (r: string) => resolveRef(db, r, named, aliases)
   const at = (parent: string, where: At | undefined) => positionAt(db, parent, where, named, aliases)
-  const value = (blockId: string, field: string, given: FieldValue) => addFieldValue(ctx, blockId, field, given, named, aliases)
+  const value = (blockId: string, field: string, given: FieldValue) => { addFieldValue(ctx, blockId, field, given, named, aliases) }
   switch (op.op) {
     case 'add': {
       const parent = ref(op.parent)

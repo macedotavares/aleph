@@ -189,7 +189,7 @@ test('large writes of your own', async () => {
             // Connected already.
           }
           session.post('Profiler.enable', () =>
-            session.post('Profiler.setSamplingInterval', { interval: 500 }, () => session.post('Profiler.start', (err: Error | null) => (err ? rej(err) : res()))),
+            session.post('Profiler.setSamplingInterval', { interval: 500 }, () => session.post('Profiler.start', (err: Error | null) => { if (err) rej(err); else res() })),
           )
         }),
     )
@@ -202,7 +202,7 @@ test('large writes of your own', async () => {
           const g = globalThis as unknown as { __prof: any }
           const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
           g.__prof.post('Profiler.stop', (err: Error | null, got: { profile: unknown }) => {
-            if (err) return rej(err)
+            if (err) { rej(err); return }
             fs.writeFileSync(file, JSON.stringify(got.profile))
             res()
           })

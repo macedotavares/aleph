@@ -103,7 +103,7 @@ const SOURCE =
   h(5, 'Done', DONE) +
   h(2, 'Favorites', FAVORITES)
 
-const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
+const opts = { load: (db: Database, content: string, trash: string) => { loadWorkspace(db, content, { trash }) }, loadVersion: 'b', zone: hostTimeZone() }
 
 /** The index in `dir` of the workspace folder `folder`. */
 function openIndex(dir: string, folder: string): Database {
@@ -204,7 +204,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
     writer.install()
     const copies = new WorkspaceCopies(db, root)
     copies.install()
-    const ctx: Ctx = { db, requestOrgSync: () => markIndexDirty(db) }
+    const ctx: Ctx = { db, requestOrgSync: () => { markIndexDirty(db) } }
     let fresh: Database | null = null
     try {
       // A row with a link, code, emphasis and a web link.

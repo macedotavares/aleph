@@ -189,7 +189,7 @@ function session() {
   trashHeld.install()
   const changes = new ChangeSets(db)
   changes.install()
-  const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+  const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
   let seq = 0
   // The load built the graph whole, which a window opening now holds.
   settleGraph(db)

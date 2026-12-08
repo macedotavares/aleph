@@ -65,7 +65,9 @@ export function installRole(s: SessionOpen): void {
         } else s.history?.commitPending()
         const h = handing
         h.versions = (s.history?.handOver(() => s.role.holding) ?? Promise.resolve())
-          .catch((err) => console.error('[history] the versions were not handed over:', err))
+          .catch((err) => {
+            console.error('[history] the versions were not handed over:', err)
+          })
           .then(() => {
             h.done = true
             s.devicesSoon()

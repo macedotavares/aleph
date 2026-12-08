@@ -28,7 +28,9 @@ describe('the formats a port reads and writes', () => {
     const folder = join(root, 'w')
     writeFolderText(folder, corpusText())
     const opened = openWorkspaceIndex(join(root, 'index'), folder, {
-      load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }),
+      load: (db: Database, content: string, trash: string) => {
+        loadWorkspace(db, content, { trash })
+      },
       loadVersion: 'b',
       zone: hostTimeZone(),
     })

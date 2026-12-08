@@ -114,7 +114,7 @@ async function profStart(app: ElectronApplication): Promise<void> {
           // Connected already.
         }
         session.post('Profiler.enable', () =>
-          session.post('Profiler.setSamplingInterval', { interval: 500 }, () => session.post('Profiler.start', (err: Error | null) => (err ? rej(err) : res()))),
+          session.post('Profiler.setSamplingInterval', { interval: 500 }, () => session.post('Profiler.start', (err: Error | null) => { if (err) rej(err); else res() })),
         )
       }),
   )
@@ -127,7 +127,7 @@ async function profStop(app: ElectronApplication, file: string): Promise<void> {
         const g = globalThis as unknown as { __prof: any }
         const fs = (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule('node:fs')
         g.__prof.post('Profiler.stop', (err: Error | null, got: { profile: unknown }) => {
-          if (err) return rej(err)
+          if (err) { rej(err); return }
           fs.writeFileSync(path, JSON.stringify(got.profile))
           res()
         })

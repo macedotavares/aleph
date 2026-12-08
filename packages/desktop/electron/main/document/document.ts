@@ -527,7 +527,7 @@ export class WorkspaceDocument {
    * is told by the tick itself.
    */
   whenCaughtUp(fn: () => void): void {
-    if (this.closed || !this.db.open || (this.seeding === null && this.queue.size === 0 && !this.triggers.pending())) return fn()
+    if (this.closed || !this.db.open || (this.seeding === null && this.queue.size === 0 && !this.triggers.pending())) { fn(); return }
     this.caughtUp.add(fn)
     this.schedule()
   }
@@ -556,7 +556,7 @@ export class WorkspaceDocument {
     this.scheduled = true
     this.later(() => {
       this.scheduled = false
-      auditScope('document', () => this.tick())
+      auditScope('document', () => { this.tick() })
     })
   }
 
@@ -730,7 +730,7 @@ export class WorkspaceDocument {
    * log is folded, and the base written again when it is due.
    */
   saved(): void {
-    auditScope('document-log', () => this.settleSaved())
+    auditScope('document-log', () => { this.settleSaved() })
   }
 
   private settleSaved(): void {

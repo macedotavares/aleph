@@ -557,7 +557,7 @@ export function restoreTaskFields(ctx: Ctx, snapshots: TaskFieldSnapshot[]): voi
  * the setting as it was, each box back in its state, each field as it was.
  */
 export function undoTagTask(ctx: Ctx, tagId: string | null, receipt: SetTagTaskResult): void {
-  ctx.db.transaction(() => runSteps(undoTagTaskSteps(ctx, tagId, receipt).steps))()
+  ctx.db.transaction(() => { runSteps(undoTagTaskSteps(ctx, tagId, receipt).steps) })()
   ctx.requestOrgSync()
 }
 

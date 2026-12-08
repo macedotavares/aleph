@@ -102,7 +102,7 @@ interface Files {
   zone: string
 }
 
-const load = (db: Db, files: Files) => loadFiles(db, joinFolder(files.org).text, { zone: files.zone, trash: files.trash })
+const load = (db: Db, files: Files) => { loadFiles(db, joinFolder(files.org).text, { zone: files.zone, trash: files.trash }) }
 
 /** The files as Aleph writes the index. */
 function render(db: Db): Files {

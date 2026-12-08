@@ -19,8 +19,8 @@ import type { BucketStore } from './store.js'
 export function layoutOps(ctx: Ctx, walk: { at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[] }): Array<() => void> {
   const { at, pick, live } = walk
   return [
-    () => writeGraphPositions(ctx, [[pick([...live(), 'tag:task', 'tag:area/sub']), at.n, -at.n]]),
-    () => setAssetWidth(ctx, pick(live()), pick(['assets/a.png', 'assets/sub/b.png']), at.n % 3 === 0 ? null : 100 + at.n),
+    () => { writeGraphPositions(ctx, [[pick([...live(), 'tag:task', 'tag:area/sub']), at.n, -at.n]]) },
+    () => { setAssetWidth(ctx, pick(live()), pick(['assets/a.png', 'assets/sub/b.png']), at.n % 3 === 0 ? null : 100 + at.n) },
     // A setting changed, as a window's Settings writes it (EA13c).
     () => {
       const now = settingsFromIndex(ctx.db)

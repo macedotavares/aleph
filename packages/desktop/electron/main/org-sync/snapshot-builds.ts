@@ -131,7 +131,7 @@ export function snapshotsHere(folder: string, db: () => Database | null): Snapsh
       const open = db()
       return open === null ? null : builder.build(open)
     },
-    write: async (results, sha, siteIcons, filters) => builder.write(results, sha, siteIcons, filters),
+    write: async (results, sha, siteIcons, filters) => { builder.write(results, sha, siteIcons, filters) },
     reopened: () => {},
     stop: () => {},
   }
@@ -156,15 +156,15 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
     const thread = new Worker(options.workerPath, { workerData: { indexPath: options.indexPath, folder: options.folder } })
     worker = thread
     thread.on('message', (reply: SnapshotReply) => {
-      const answer = waiting.get(reply.id)
-      if (answer === undefined) return
+      const settle = waiting.get(reply.id)
+      if (settle === undefined) return
       waiting.delete(reply.id)
-      answer(reply)
+      settle(reply)
     })
-    thread.on('error', (err) => console.error('[snapshot] the snapshot thread failed:', err))
+    thread.on('error', (err) => { console.error('[snapshot] the snapshot thread failed:', err) })
     thread.once('exit', (code) => {
       if (worker === thread) worker = null
-      for (const answer of waiting.values()) answer(null)
+      for (const settle of waiting.values()) settle(null)
       waiting.clear()
       if (!stopped) {
         restarts++

@@ -436,7 +436,7 @@ describe('a Template row deleted for good', () => {
     node(3, 'proj', TAG) +
     node(4, 'Template', TEMPLATE, ':KIND: template\n')
 
-  beforeEach(() => writeFolderText(join(root, 'workspace'), TEXT))
+  beforeEach(() => { writeFolderText(join(root, 'workspace'), TEXT) })
 
   const copyUnder = (s: WorkspaceSession, parent: string, source: string) =>
     present(s.getCtx()).db
@@ -465,8 +465,8 @@ describe('a Template row deleted for good', () => {
   }
 
   for (const [how, forGood] of [
-    ['Delete for good', (s: WorkspaceSession, row: string) => deleteForGood(present(s.getCtx()), [row])],
-    ['Empty Trash', (s: WorkspaceSession) => emptyTrash(present(s.getCtx()))],
+    ['Delete for good', (s: WorkspaceSession, row: string) => { deleteForGood(present(s.getCtx()), [row]) }],
+    ['Empty Trash', (s: WorkspaceSession) => { emptyTrash(present(s.getCtx())) }],
   ] as const) {
     it(`${how}: the copies still naming it lose the tie, keeping their text and rows`, () => {
       const s = start()

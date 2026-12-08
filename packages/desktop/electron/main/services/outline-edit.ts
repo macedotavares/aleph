@@ -202,19 +202,19 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
 function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp>): void {
   switch (op.kind) {
     case 'move':
-      return applyMove(ctx, op)
+      applyMove(ctx, op); return
     case 'reify':
-      return applyReify(ctx, op)
+      applyReify(ctx, op); return
     case 'create':
-      return applyCreate(ctx, op)
+      applyCreate(ctx, op); return
     case 'text':
-      return applyText(ctx, op)
+      applyText(ctx, op); return
     case 'trash':
-      return applyTrash(ctx, op)
+      applyTrash(ctx, op); return
     case 'note':
-      return applyNote(ctx, op)
+      applyNote(ctx, op); return
     case 'restore':
-      return applyRestore(ctx, op)
+      applyRestore(ctx, op); return
   }
 }
 

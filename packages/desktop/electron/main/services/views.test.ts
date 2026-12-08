@@ -140,7 +140,7 @@ describe("a list's view", () => {
       const drawer = drawerOf(serializeWorkspace(db), LIST)
       expect(drawer).toContain(':FILTER: hide-done\n:FILTER_QUERY: {"filter":{"kind":"text","text":"pear"}}\n')
       // A load of that file reads it back.
-      withWorkspace((_ctx, again) => expect(getBlockView(again, LIST)?.where).toEqual(where), serializeWorkspace(db))
+      withWorkspace((_ctx, again) => { expect(getBlockView(again, LIST)?.where).toEqual(where) }, serializeWorkspace(db))
       // An empty group filters nothing, and writes nothing.
       setBlockView(ctx, LIST, { ...present(getBlockView(db, LIST)), where: { filter: { kind: 'all', children: [] } } })
       expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain(':FILTER_QUERY:')
@@ -216,7 +216,7 @@ describe('what a list shows', () => {
       expect(Object.values(details(ctx)).every(d => d.length === 0)).toBe(true)
       const out = serializeWorkspace(db)
       expect(drawerOf(out, LIST)).toContain(':SHOW: none\n')
-      withWorkspace((_ctx, again) => expect(getBlockView(again, LIST)?.showFields).toEqual([]), out)
+      withWorkspace((_ctx, again) => { expect(getBlockView(again, LIST)?.showFields).toEqual([]) }, out)
     })
   })
 
@@ -241,7 +241,7 @@ describe('what a list shows', () => {
 
   it('refuses a field that is not one', () => {
     withWorkspace((ctx) => {
-      expect(() => setBlockView(ctx, LIST, { ...SORTED, showFields: [PEAR], showPath: false })).toThrow(/no such field to show/)
+      expect(() => { setBlockView(ctx, LIST, { ...SORTED, showFields: [PEAR], showPath: false }) }).toThrow(/no such field to show/)
     })
   })
 
@@ -319,7 +319,7 @@ describe('a tag, a field and their containers', () => {
       expect(options.map(r => r.block.content)).toEqual(['Slow', 'Fast'])
       expect(options.every(r => r.view === undefined)).toBe(true)
       expect(getChildren(ctx, TAGS).find(r => r.block.id === TAG)?.block.view).toBeUndefined()
-      expect(() => setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })).toThrow(/a tag, a field and their containers take no view/)
+      expect(() => { setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false }) }).toThrow(/a tag, a field and their containers take no view/)
       // A container's stays in the file as written; a tag's and a
       // definition's drawers never carried one.
       const out = serializeWorkspace(db)

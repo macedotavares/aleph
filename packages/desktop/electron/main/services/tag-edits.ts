@@ -131,7 +131,9 @@ export function removeTagFromBlocksSteps(ctx: Ctx, tag: string, blockIds: readon
  * them for a tag on as many rows.
  */
 export function putTagBackOnBlocks(ctx: Ctx, tag: string, items: readonly TagBackItem[]): void {
-  ctx.db.transaction(() => runSteps(putTagBackSteps(ctx, tag, items).steps))()
+  ctx.db.transaction(() => {
+    runSteps(putTagBackSteps(ctx, tag, items).steps)
+  })()
   ctx.requestOrgSync()
 }
 
@@ -166,7 +168,10 @@ export function putTagBackSteps(ctx: Ctx, tag: string, items: readonly TagBackIt
         // A row gone already doesn't keep the rest.
         for (const id of added.seeded) alone(() => void takeAwayMade(ctx, id))
         if ((added.undeclined?.length ?? 0) > 0) restoreTemplateDeclines(ctx, blockId, present(added.undeclined))
-        for (const id of added.defaulted ?? []) alone(() => removePropertyValue(ctx, id))
+        for (const id of added.defaulted ?? [])
+          alone(() => {
+            removePropertyValue(ctx, id)
+          })
         if (boxes !== undefined && boxes.length > 0) {
           runSteps(undoTagTaskSteps(ctx, null, { before: null, after: null, boxes, fields: [] }).steps)
         }

@@ -258,7 +258,7 @@ export function OutlinerProvider({
   const requestFocus = useCallback((blockId: string, col?: number) => {
     const fn = focusMap.current.get(blockId)
     if (fn) {
-      requestAnimationFrame(() => fn(col))
+      requestAnimationFrame(() => { fn(col) })
     } else {
       pendingFocus.current = blockId
       pendingFocusCol.current = col ?? null
@@ -314,7 +314,7 @@ export function OutlinerProvider({
       land?.()
     }
     window.addEventListener('keydown', flush, true)
-    return () => window.removeEventListener('keydown', flush, true)
+    return () => { window.removeEventListener('keydown', flush, true) }
   }, [])
 
   // Focus a navigation target. Editors get the caret placed once focus has

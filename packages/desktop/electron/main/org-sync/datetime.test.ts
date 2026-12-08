@@ -151,7 +151,7 @@ describe('a pick', () => {
         ])
         setDatePropertyValue(ctx, valueOf(ctx, LATER).id, '')
         check('cleared')
-        expect(() => setDatePropertyValue(ctx, valueOf(ctx, LATER).id, 'next friday')).toThrow(/not a date value: next friday/)
+        expect(() => { setDatePropertyValue(ctx, valueOf(ctx, LATER).id, 'next friday') }).toThrow(/not a date value: next friday/)
       } finally {
         writer.uninstall()
       }
@@ -189,7 +189,7 @@ describe('a repeat set in Aleph (DT4)', () => {
         setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-09-30', '')
         check('a repeat dropped')
         expect(valueOf(ctx, MEETING).repeat).toBeUndefined()
-        expect(() => setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-09-30', 'weekly')).toThrow(/not a repeater: weekly/)
+        expect(() => { setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-09-30', 'weekly') }).toThrow(/not a repeater: weekly/)
       } finally {
         writer.uninstall()
       }

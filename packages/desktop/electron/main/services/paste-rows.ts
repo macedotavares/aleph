@@ -229,7 +229,7 @@ export function duplicateRowsSteps(ctx: Ctx, request: DuplicateRowsRequest): Wri
 
 /** Take a paste back: its rows to the trash, its placements gone, a cut's rows back where the cut left them. */
 export function undoPasteRows(ctx: Ctx, receipt: PasteReceipt): void {
-  ctx.db.transaction(() => runSteps(undoPasteRowsSteps(ctx, receipt).steps))()
+  ctx.db.transaction(() => { runSteps(undoPasteRowsSteps(ctx, receipt).steps) })()
   ctx.requestOrgSync()
 }
 

@@ -47,7 +47,12 @@ function session(): Ctx {
   writer.render()
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
-  return { db, requestOrgSync: () => trashHeld.settle() }
+  return {
+    db,
+    requestOrgSync: () => {
+      trashHeld.settle()
+    },
+  }
 }
 
 /** Each list's length and its row's facts, read as before part 5b: counted from the tables. */
@@ -96,7 +101,9 @@ describe('the kept list counts', () => {
   for (const [name, run] of SCENARIOS) {
     it(`follow the writes: ${name}`, () => {
       const ctx = session()
-      run(ctx, (label) => expect(apart(ctx, label)).toBe(''))
+      run(ctx, (label) => {
+        expect(apart(ctx, label)).toBe('')
+      })
       expect(apart(ctx, 'at the end')).toBe('')
     })
   }
@@ -166,12 +173,18 @@ describe('the kept list counts', () => {
         .all() as string[]
     const trashed = () => db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL ORDER BY rowid').pluck().all() as string[]
     ops.push(
-      () => trashBlock(ctx, pick(live())),
-      () => trashBlock(ctx, pick(live())),
+      () => {
+        trashBlock(ctx, pick(live()))
+      },
+      () => {
+        trashBlock(ctx, pick(live()))
+      },
       () => restoreBlock(ctx, pick(trashed())),
       () => setTaskState(ctx, pick(live()), pick(['todo', 'done', null] as const)),
       () => setTaskState(ctx, pick(live()), pick(['todo', 'done', null] as const)),
-      () => setBlockView(ctx, pick(live()), random() < 0.5 ? null : { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false }),
+      () => {
+        setBlockView(ctx, pick(live()), random() < 0.5 ? null : { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
+      },
     )
     for (at.n = 0; at.n < STEPS; at.n++) {
       if (at.n % 100 === 0) await new Promise((resolve) => setImmediate(resolve))

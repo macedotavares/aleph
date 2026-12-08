@@ -295,10 +295,10 @@ test.describe('settings appearance', () => {
 
       /** Where the page sits in its scroller, and whether the scroller scrolls. */
       const read = async () => {
-        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         // A section that reads its data first draws its page a moment later.
         await expect(page.locator('.settings-pane-content .settings-page')).toBeVisible()
         return page.evaluate(() => {
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
           const content = inPage(document.querySelector('.settings-pane-content'))
           const box = content.getBoundingClientRect()
           const sheet = inPage(content.querySelector('.settings-page')).getBoundingClientRect()

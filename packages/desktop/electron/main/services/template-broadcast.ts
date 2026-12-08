@@ -188,7 +188,7 @@ export function broadcastTemplate(
           renumbered = true
           renumber.push(parent)
         }
-        run.forEach((row, i) => copy(row, parent, keys?.[i] ?? row.position))
+        run.forEach((row, i) => { copy(row, parent, keys?.[i] ?? row.position) })
         run = []
       }
       for (const row of rows) {
