@@ -175,8 +175,8 @@ async function load(win: BrowserWindow, url: string): Promise<void> {
   await Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, LOAD_MS))])
 }
 
-/** A page loaded in a hidden window with its scripts running, drawn, `use` run on it, the window closed after. */
-async function withLivePage<T>(url: string, use: (win: BrowserWindow) => Promise<T>): Promise<T> {
+/** A page loaded in a hidden window with its scripts running, drawn, `job` run on it, the window closed after. */
+async function withLivePage<T>(url: string, job: (win: BrowserWindow) => Promise<T>): Promise<T> {
   const win = new BrowserWindow({
     show: false,
     // A desktop's width, so a page lays out as it does in a browser window.
@@ -190,7 +190,7 @@ async function withLivePage<T>(url: string, use: (win: BrowserWindow) => Promise
     await load(win, url)
     await run(win, SETTLE)
     await run(win, CLEAR)
-    return await use(win)
+    return await job(win)
   } finally {
     win.destroy()
   }
@@ -198,10 +198,10 @@ async function withLivePage<T>(url: string, use: (win: BrowserWindow) => Promise
 
 /**
  * The page as it drew, loaded from a file with its scripts refused and the
- * browser's checks off, `use` run on it: its stylesheets and images, from
+ * browser's checks off, `job` run on it: its stylesheets and images, from
  * any site, fold in. Its `<base>` (`DRAWN`) keeps the page's own addresses.
  */
-async function withDrawnPage<T>(html: string, use: (win: BrowserWindow) => Promise<T>): Promise<T> {
+async function withDrawnPage<T>(html: string, job: (win: BrowserWindow) => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-keep-'))
   const file = join(dir, 'page.html')
   writeFileSync(file, html)
@@ -211,7 +211,7 @@ async function withDrawnPage<T>(html: string, use: (win: BrowserWindow) => Promi
   })
   try {
     await load(win, pathToFileURL(file).href)
-    return await use(win)
+    return await job(win)
   } finally {
     win.destroy()
     rmSync(dir, { recursive: true, force: true })

@@ -63,7 +63,7 @@ test('Link this skips a name inside a web address and leaves the address as writ
     await expect
       .poll(() => workspaceText(ws.dir))
       .toContain(`see https://porto.example/guide and [[id:${PORTO}][Porto]]`)
-    expect(await workspaceText(ws.dir)).toContain('only https://porto.example/guide')
+    expect(workspaceText(ws.dir)).toContain('only https://porto.example/guide')
   } finally {
     await ws.close()
   }

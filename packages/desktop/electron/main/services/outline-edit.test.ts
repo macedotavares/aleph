@@ -11,7 +11,6 @@
 // window's, row for row, facts included. And an edit
 // whose rows have moved since, or that a write would put elsewhere, is
 // refused whole, with nothing written.
-
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { randomUUID } from 'node:crypto'
@@ -914,7 +913,8 @@ describe('a gesture made at the key', () => {
             if (nodes === null) continue
             gestureKind = kind
             made_ = rowsEdit(slot, kind === 'duplicate' ? [nodes as PastedNode] : (nodes as PastedNode[]), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step)
-            if (made_ !== null) (kind === 'duplicate' ? duplicated++ : pasted++)
+            if (made_ !== null && kind === 'duplicate') duplicated++
+            else if (made_ !== null) pasted++
           } else if (kind === 'merge') {
             // A merge into the row above it (its sibling, or its parent when
             // it is the first) or of the row below it into it.
@@ -1566,7 +1566,7 @@ describe('a gesture made at the key', () => {
     const first = createBlock(ctx, 'first', null, HOME, next())
     const e2 = createBlock(ctx, '', null, HOME, next())
     let before = everyList(ctx)
-    let at = 1_800_000_000_000
+    const at = 1_800_000_000_000
     const onHome = (id: string) => present(present(before.get(listKey(HOME))).find((r) => r.block.id === id))
     const lands = (edit: KeyEdit | 'refused' | null): KeyEdit => {
       expect(edit).not.toBeNull()
@@ -1602,7 +1602,7 @@ describe('a gesture made at the key', () => {
 
     // Delete at the end of "first", the next row empty: it goes for good as well.
     before = everyList(ctx)
-    lands(mergeEdit({ into: onHome(first.block.id), away: onHome(e2.block.id), content: 'first', before: 'first', note: null, awayRows: [], intoRows: [], at: ++at }))
+    lands(mergeEdit({ into: onHome(first.block.id), away: onHome(e2.block.id), content: 'first', before: 'first', note: null, awayRows: [], intoRows: [], at: at + 1 }))
     expect(blockRow(e2.block.id)).toBeUndefined()
     expect(inTrash(e2.block.id)).toBeUndefined()
   })

@@ -26,6 +26,7 @@ export function parseBlockUrl(url: string): string | null {
   try {
     parsed = new URL(url)
   } catch {
+    // why: text that isn't a URL names no block.
     return null
   }
   // A scheme of our own has an opaque host, which the parser leaves in its case.
@@ -35,6 +36,7 @@ export function parseBlockUrl(url: string): string | null {
   try {
     return decodeURIComponent(segment)
   } catch {
+    // why: a malformed escape (a lone %) decodes to no id.
     return null
   }
 }

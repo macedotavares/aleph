@@ -14,7 +14,7 @@ function escape(c: string): string {
 
 /** The passage's own characters, folded: whitespace and hyphens out, case down. */
 function folded(passage: string): string[] {
-  return [...passage.toLowerCase()].filter(c => !/[\s­-]/u.test(c))
+  return Array.from(passage.toLowerCase()).filter(c => !/[\s­-]/u.test(c))
 }
 
 /**

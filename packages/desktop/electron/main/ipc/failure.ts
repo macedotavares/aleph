@@ -35,7 +35,8 @@ function summariseValue(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return `[${value.length} items]`
   try {
-    const json = JSON.stringify(value) ?? String(value)
+    // JSON gives nothing for a function or a symbol alone, which print as themselves.
+    const json = JSON.stringify(value) ?? (typeof value === 'function' || typeof value === 'symbol' ? String(value) : '')
     return json.length > MAX_VALUE ? `${json.slice(0, MAX_VALUE)}…` : json
   } catch {
     // why: a cyclic or otherwise unserialisable argument must not replace the

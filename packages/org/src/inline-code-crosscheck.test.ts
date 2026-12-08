@@ -19,7 +19,7 @@ function viaUniorg(title: string): Array<{ kind: 'text' | 'code'; text: string }
   const out: Array<{ kind: 'text' | 'code'; text: string }> = []
   for (const node of (headline['children'] as Array<Record<string, unknown>>) ?? []) {
     const kind = node['type'] === 'code' || node['type'] === 'verbatim' ? 'code' : 'text'
-    const text = String(node['value'] ?? '').replaceAll(Z, '')
+    const text = ((node['value'] as string | undefined) ?? '').replaceAll(Z, '')
     const last = out[out.length - 1]
     if (kind === 'text' && last?.kind === 'text') last.text += text
     else if (text !== '' || kind === 'code') out.push({ kind, text })

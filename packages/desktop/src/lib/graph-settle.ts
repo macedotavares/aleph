@@ -416,8 +416,8 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
             const rj = Number(r[j])
             let rr = ri + rj
             if (l >= rr * rr) continue
-            if (dx === 0) (dx = jiggle()), (l += dx * dx)
-            if (dy === 0) (dy = jiggle()), (l += dy * dy)
+            if (dx === 0) { dx = jiggle(); l += dx * dx }
+            if (dy === 0) { dy = jiggle(); l += dy * dy }
             l = Math.sqrt(l)
             l = (rr - l) / l
             dx *= l

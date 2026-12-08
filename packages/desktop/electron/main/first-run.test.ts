@@ -66,7 +66,7 @@ describe('firstRunOrg', () => {
     for (const line of marked) {
       // Every tilde opens or closes a span, so none is left as text.
       const spans = findCodeSpans(line).filter(s => s.mark === '~')
-      expect(spans.length * 2, line).toBe([...line].filter(c => c === '~').length)
+      expect(spans.length * 2, line).toBe(Array.from(line).filter(c => c === '~').length)
     }
   })
 
@@ -82,7 +82,7 @@ describe('firstRunOrg', () => {
     // system (docs/voice-and-words.md, Keys; your word of 2026-12-01).
     const other = (mac: string): string => {
       const mods = present(mac.match(/^[⌃⌥⇧⌘]*/u))[0]
-      const named = [...new Set([...mods].filter(m => m !== '⇧').map(m => (m === '⌥' ? 'Alt' : 'Ctrl')))]
+      const named = [...new Set(Array.from(mods).filter(m => m !== '⇧').map(m => (m === '⌥' ? 'Alt' : 'Ctrl')))]
         .sort((a, b) => (a === 'Ctrl' ? -1 : b === 'Ctrl' ? 1 : 0))
       return `${named.join('+')}+${mods.includes('⇧') ? '⇧' : ''}${mac.slice(mods.length)}`
     }

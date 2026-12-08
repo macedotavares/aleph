@@ -421,7 +421,7 @@ describe('the log of field rows an open settles', () => {
         const block = id(1 + Math.floor(random() * ROWS))
         const tag = pick(TAGS)
         const field = pick(Object.values(FIELDS))
-        let what = ''
+        let what: string
         try {
           if (step === 1) what = cycle()
           else if (random() < 0.3) what = straight(block, tag, field, step)

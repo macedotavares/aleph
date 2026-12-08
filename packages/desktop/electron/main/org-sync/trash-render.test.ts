@@ -50,7 +50,7 @@ const SOURCE =
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'rating', RATING, ':TYPE: number\n:MULTI: false\n')
 
-function withIndex<T>(use: (ctx: Ctx, again: (trash: string, main: string) => Database) => T): T {
+function withIndex<T>(job: (ctx: Ctx, again: (trash: string, main: string) => Database) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-trash-render-'))
   const dbs: Database[] = []
   const fresh = (name: string) => {
@@ -62,7 +62,7 @@ function withIndex<T>(use: (ctx: Ctx, again: (trash: string, main: string) => Da
     const db = fresh('first')
     loadWorkspace(db, SOURCE)
     let n = 0
-    return use({ db, requestOrgSync: () => {} }, (trash, main) => {
+    return job({ db, requestOrgSync: () => {} }, (trash, main) => {
       const again = fresh(`again-${n++}`)
       loadWorkspace(again, main, { trash })
       return again

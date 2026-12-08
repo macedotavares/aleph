@@ -21,6 +21,7 @@ async function standInTarget(blockId: string): Promise<string | null> {
     if (link === null || link.id === blockId) return null
     return (await localDataService.getChildren(blockId)).length === 0 ? link.id : null
   } catch {
+    // why: a block gone meanwhile stands in for nothing; the hoist opens the block asked for.
     return null
   }
 }
@@ -111,7 +112,7 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
             const newPlacementId = await recordConvertToClone(placementId, requestedId, blockId)
             bump(undefined, undefined, { swapped: [[placementId, newPlacementId]] })
           } catch {
-            // Refused (the parent holds the node already…): the row stays a link.
+            // why: refused (the parent holds the node already…): the row stays a link.
           }
         }
       }
@@ -151,7 +152,8 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
           newStack = place.stack
           newPathFrom = place.pathFrom
         } catch {
-          return // Trashed meanwhile: nowhere to open it.
+          // why: trashed meanwhile: nowhere to open it.
+          return
         }
       }
       // Prefetch the hoisted block's children and properties, so its list
@@ -276,7 +278,7 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
         setPathFrom(seenPathFrom(stack))
         navigateToBlock(blockId, stack, seenPathFrom(stack), 'follow')
       } catch {
-        // Gone meanwhile; nothing to follow.
+        // why: gone meanwhile; nothing to follow.
       }
     },
     [navigateToBlock],

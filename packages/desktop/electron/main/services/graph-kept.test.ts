@@ -451,7 +451,7 @@ describe('the kept graph', () => {
         } catch (err) {
           // A refused step writes nothing the graph keeps that it can't
           // settle; the graph's log refusing a write is a bug.
-          if (String((err as { message?: unknown }).message ?? '').includes('graph_')) throw err
+          if (((err as { message?: string }).message ?? '').includes('graph_')) throw err
         }
       }
       // One step in ten is a large write of three (EA15b part 3): in slices,

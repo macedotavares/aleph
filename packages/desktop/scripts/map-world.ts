@@ -60,7 +60,7 @@ async function fetchServed(): Promise<void> {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return Buffer.from(await res.arrayBuffer())
       } catch (err) {
-        if (attempt === 3) throw new Error(`${url}: ${(err as Error).message}`)
+        if (attempt === 3) throw new Error(`${url}: ${(err as Error).message}`, { cause: err })
         await new Promise((r) => setTimeout(r, 1000 * attempt))
       }
     }

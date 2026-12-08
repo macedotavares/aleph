@@ -32,7 +32,7 @@ export function loadTuning(): GraphTuning {
     const raw = globalThis.localStorage?.getItem(TUNING_KEY)
     if (raw) return { ...DEFAULT_TUNING, ...(JSON.parse(raw) as Partial<GraphTuning>) }
   } catch {
-    // Unreadable or unavailable; the defaults stand.
+    // why: unreadable or unavailable; the defaults stand.
   }
   return { ...DEFAULT_TUNING }
 }

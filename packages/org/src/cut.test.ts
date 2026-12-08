@@ -365,7 +365,8 @@ describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch
     const later = new Date(2026, 3, 9).getTime()
     for (const page of chosen) {
       const rows = present(rowsOf.get(page))
-      if (keepShape || random() < 0.5) {
+      const relabel = keepShape || random() < 0.5
+      if (relabel) {
         // A label changed: the same headings.
         const id = present([page, ...rows][Math.floor(random() * (rows.length + 1))])
         const [content] = present(data.blocks.get(id))
