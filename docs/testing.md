@@ -221,6 +221,13 @@ cloud, sees each red run and acts on it before other work. Before this rule,
   UTC (the scheduled task's prompt points here). Once
   macedotavares/aleph-backlog#1453 is built, the board's hook shows a red
   run at every session's start too, on the Mac and in the cloud.
+- **While GitHub starts no job** (a billing or spending-limit stop), nothing
+  else runs the whole suite between a stage's ends: the Mac runs a change's
+  own test files. So the morning check runs it itself, `pnpm test:guarded
+  --full` on main's head, about 40 minutes. It skips the run when main hasn't
+  moved since its last one. It writes the result, with the commit, as a
+  comment on the open note that names the stop, and a failure is a red run
+  like GitHub's.
 - **Who takes it.** The first session that meets a red run no note names,
   before other work. It posts the note first:
   - a `report`, `for:any`, titled `Red run: unit tests on GitHub, run <id>
