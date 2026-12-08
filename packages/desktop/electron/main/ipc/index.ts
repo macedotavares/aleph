@@ -56,6 +56,7 @@ import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
+import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
@@ -495,6 +496,11 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handleFromApp('aleph:open_asset', (_e, relPath: string) => {
     const file = requireAsset(deps, relPath)
+    // A program is shown, never opened: opening would run it (S3).
+    if (isProgram(file)) {
+      shell.showItemInFolder(file)
+      return ''
+    }
     return shell.openPath(file)
   })
   handleFromApp('aleph:reveal_asset', (_e, relPath: string) => {

@@ -4,7 +4,7 @@
 // by the ordinary edit path, and nothing here touches SQLite. An edit never
 // deletes bytes — cleanup is its own explicit command (A3).
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, normalize, sep } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { AssetCleanupHold, TrashedAssets } from '@aleph/shared'
@@ -92,6 +92,13 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
   const assetsDir = join(workspaceDir, ASSETS_DIR)
   const resolved = normalize(join(workspaceDir, relPath))
   if (!resolved.startsWith(assetsDir + sep)) return null
+  // A link inside assets/ may lead out of it (S7): an existing file counts by
+  // where it really is. A path with no file yet keeps its letters' answer.
+  try {
+    if (!realpathSync(resolved).startsWith(realpathSync(assetsDir) + sep)) return null
+  } catch {
+    // why: no file there yet, so there is no link to follow
+  }
   return resolved
 }
 

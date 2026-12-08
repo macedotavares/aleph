@@ -37,6 +37,25 @@ describe('a link’s preview', () => {
     fetchMock.mockReset()
   })
 
+  it('leaves out an image the page names at a file, or at a private or loopback address, and fetches a public https one', async () => {
+    for (const named of ['file:///etc/hosts', 'http://192.168.1.1/logo.png', 'http://localhost:8080/a.png', 'http://[::1]/a.png', 'http://10.0.0.2/a.png']) {
+      const url = fresh()
+      web({
+        [url]: { body: html(`<title>A</title><meta property="og:image" content="${named}">`) },
+        [named]: { type: 'image/png', body: new Uint8Array([1]) },
+      })
+      const preview = await linkPreview(url)
+      expect(preview?.image).toBeNull()
+      expect(fetchMock.mock.calls.map((c) => c[0])).not.toContain(named)
+    }
+    const url = fresh()
+    web({
+      [url]: { body: html('<title>A</title><meta property="og:image" content="https://cdn.example.org/a.png">') },
+      'https://cdn.example.org/a.png': { type: 'image/png', body: new Uint8Array([1]) },
+    })
+    expect((await linkPreview(url))?.image).toMatch(/^data:image\/png;base64,/)
+  })
+
   it('reads the title, description, site name and image from the page’s tags, the image handed over as a data URL', async () => {
     const url = fresh()
     web({

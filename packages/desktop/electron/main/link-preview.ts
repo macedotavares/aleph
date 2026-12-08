@@ -8,7 +8,7 @@
 // session.
 
 import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
-import { readWebBody } from './web-read.js'
+import { pageNamedAddress, readWebBody } from './web-read.js'
 
 const PAGE_LIMIT = 1_000_000
 const IMAGE_LIMIT = 2_000_000
@@ -46,6 +46,19 @@ function metaTags(html: string): Map<string, string> {
   return out
 }
 
+/** The image a page names, as a data URL, or null: left out when its address is no public web one (`pageNamedAddress`) or can't be read. */
+async function readImage(named: string | null, page: string): Promise<string | null> {
+  const address = named === null ? null : pageNamedAddress(named, page)
+  if (address === null) return null
+  try {
+    const got = await readWebBody(address, IMAGE_LIMIT, 'image/*')
+    if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) return `data:${String(got.type.split(';')[0])};base64,${got.bytes.toString('base64')}`
+  } catch {
+    // why: an image that can't be fetched leaves the preview without one.
+  }
+  return null
+}
+
 async function read(url: string, site: string): Promise<LinkPreview | null> {
   // A video site's player needs nothing read here: it loads in its frame.
   const player = playerUrlOf(url)
@@ -62,17 +75,7 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   const title = meta.get('og:title') ?? meta.get('twitter:title') ?? (titleTag !== undefined ? decodeEntities(titleTag).trim() : null)
   const description = meta.get('og:description') ?? meta.get('twitter:description') ?? meta.get('description') ?? null
   if (!title && !description) return null
-  let image: string | null = null
-  const imageUrl = meta.get('og:image') ?? meta.get('twitter:image') ?? null
-  if (imageUrl !== null) {
-    try {
-      const got = await readWebBody(new URL(imageUrl, url).toString(), IMAGE_LIMIT, 'image/*')
-      if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) image = `data:${String(got.type.split(';')[0])};base64,${got.bytes.toString('base64')}`
-    } catch {
-      // why: an image that can't be fetched leaves the preview without one.
-      image = null
-    }
-  }
+  const image = await readImage(meta.get('og:image') ?? meta.get('twitter:image') ?? null, url)
   return {
     url,
     site,
@@ -95,7 +98,7 @@ function cachedRead(url: string, site: string): Promise<LinkPreview | null> {
       // rejection handled nowhere.
       return null
     })
-    void known.then(p => {
+    void known.then((p) => {
       if (p === null) cache.delete(url)
     })
     cache.set(url, known)

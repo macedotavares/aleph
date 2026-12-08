@@ -64,11 +64,11 @@ its backlog item writes first.
 |---|---|---|---|
 | S1 | critical | `electron/main/index.ts:249` | the window can be led to a web page, which then holds Aleph's whole bridge |
 | S2 | high | `electron/main/keep-page.ts:161`, `:207` | Keep page loads a web page's HTML from a local file with the browser's checks off |
-| S3 | medium | `electron/main/ipc/index.ts:473` | a click on an attachment runs it when it is a program |
+| S3 | medium | `electron/main/ipc/index.ts:473` | a click on an attachment runs it when it is a program (fixed 2026-12-08) |
 | S4 | medium | `electron-builder.yml:54` | the packaged app keeps Electron's debug switches and runs without the hardened runtime |
 | S5 | low | `electron/main/ipc/registry.ts:81` | what a window sends is used as sent; a past version's id reaches git as an argument |
 | S6 | low | `electron/main/link-preview.ts:99`, `site-icons.ts:94` | a page can make Aleph read a local picture or a local-network address for its preview |
-| S7 | low | `electron/main/services/assets.ts:91` | the attachments' gate reads a path by its letters, so a link inside `assets/` leads out |
+| S7 | low | `electron/main/services/assets.ts:91` | the attachments' gate reads a path by its letters, so a link inside `assets/` leads out (fixed 2026-12-08) |
 | S8 | low | `index.html:17` | the window may open a socket to any host |
 | S9 | low | `docker-compose.yml:21`, `:25` | the development database listens on every network with a fixed password |
 | S10 | info | `electron/main/connections.ts:167`, `:209` | the local API's token check and body size |
@@ -146,7 +146,7 @@ http(s) before any window loads it.
 
 Backlog: `01a22dc3-0667`, Outliner.
 
-### S3, medium: a click on an attachment runs it when it is a program
+### S3, medium: a click on an attachment runs it when it is a program (fixed 2026-12-08)
 
 `aleph:open_asset` (`electron/main/ipc/index.ts:473-476`) hands any file in
 `assets/` to `shell.openPath`. One click on a file chip opens it
@@ -161,6 +161,12 @@ script and installer kinds macOS runs), show it in Finder (`showItemInFolder`)
 or ask first in Aleph's words; resolve the path's real target first (S7).
 
 Backlog: `01a22dc3-066b`, Outliner, with S7.
+
+Fixed 2026-12-08 (backlog #121): `isProgram` in `electron/main/services/asset-program.ts`
+(a folder or bundle, the execute bit, or a script, installer or launcher
+extension, read through links) makes `aleph:open_asset` show the file in the
+file manager and never open it. No prompt and no new words. Tests:
+`asset-program.test.ts`, `e2e/open-program.spec.ts`.
 
 ### S4, medium: Electron's debug switches stay on in the packaged app
 
@@ -222,9 +228,19 @@ local network (a router's page). Nothing read leaves the Mac.
 Fix: refuse any resolved address that isn't http(s), and any host on the
 loopback or a private network, in both readers.
 
+Fixed 2026-12-08 (backlog 124): `pageNamedAddress` in `electron/main/web-read.ts`
+resolves the address a page names and returns null unless it is http or https
+and its host is no loopback, link-local or private-network one (10/8,
+172.16/12, 192.168/16, 169.254/16, localhost, ::1, fc00::/7, fe80::/10, and
+IPv4-mapped forms). Both readers use it (`link-preview.ts`, `site-icons.ts`).
+A picture on the page's own host is allowed, since the page was reached there
+(the icon tests' stand-in server is a local one). Held by `web-read.test.ts`
+and a case in each reader's test. Not covered: a public name that resolves to
+a private address, and a redirect that leads there.
+
 Backlog: `01a22dc3-0684`, Outliner.
 
-### S7, low: the attachments' gate reads a path by its letters
+### S7, low: the attachments' gate reads a path by its letters (fixed 2026-12-08)
 
 `resolveAssetPath` (`electron/main/services/assets.ts:91-96`) normalises the
 path and checks it starts with `assets/`, which holds against `../`. A
@@ -234,6 +250,10 @@ and S3 opens it. A link can arrive by a sync tool that keeps links.
 
 Fix: compare the real paths (`realpathSync`) of the file and of `assets/`.
 Backlog: `01a22dc3-066b`, with S3.
+
+Fixed 2026-12-08 (backlog #121): `resolveAssetPath` compares the real path of an
+existing file with that of `assets/` and refuses a link that leads out
+(`asset-program.test.ts`).
 
 ### S8, low: the window may open a socket to any host (fixed 2026-12-08)
 

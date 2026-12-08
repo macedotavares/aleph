@@ -6,6 +6,54 @@ import { net } from 'electron'
 
 const TIMEOUT_MS = 6000
 
+/** Whether a dotted IPv4 address is loopback, link-local, private or unspecified. */
+function isLocalV4(a: number, b: number): boolean {
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+}
+
+/** Whether an IPv6 host is loopback, unspecified, unique-local fc00::/7 or link-local fe80::/10, or holds a local IPv4. */
+function isLocalV6(h: string): boolean {
+  const mapped = /^::ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h)
+  if (mapped?.[1] !== undefined) return isLocalHost(mapped[1])
+  if (mapped !== null) {
+    const hi = parseInt(mapped[2] ?? '0', 16)
+    return isLocalV4(hi >> 8, hi & 255)
+  }
+  return h === '::1' || h === '::' || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h)
+}
+
+/** Whether `host` (a URL's hostname) is this computer or on a private or link-local network. */
+function isLocalHost(host: string): boolean {
+  const h = host
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+    .replace(/\.$/, '')
+  if (h === 'localhost' || h.endsWith('.localhost')) return true
+  const v4 = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h)
+  if (v4 !== null) return isLocalV4(Number(v4[1]), Number(v4[2]))
+  return h.includes(':') && isLocalV6(h)
+}
+
+/**
+ * The address a page names for a picture (its `og:image`, an icon link),
+ * resolved against the page's: null unless it is http or https and its host
+ * is no loopback, link-local or private-network one. Electron's fetch reads
+ * `file:` addresses, so a page would otherwise choose what Aleph reads. A
+ * picture on the page's own host is allowed, since the page itself was
+ * reached there.
+ */
+export function pageNamedAddress(named: string, page: string): string | null {
+  try {
+    const url = new URL(named, page)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    if (isLocalHost(url.hostname) && url.hostname !== new URL(page).hostname) return null
+    return url.toString()
+  } catch {
+    // why: an address that won't parse names nothing.
+    return null
+  }
+}
+
 /** A body read: its bytes, its content type as the site sent it, and the address a redirect led to. */
 export interface WebBody {
   bytes: Buffer
