@@ -20,6 +20,33 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-08, the test audit's RA5: Settings' fold a primitive
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1463), on 2e47d7d. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`, Electron 44.12.1. The e2e
+specs ran against a Linux package of the change, and the four that failed
+ran again against ce52d45's package, without it.
+
+What ran:
+
+- **Unit tests:** settings-layout.test.ts and SettingsPane.test.tsx, 50 of
+  50. With a hand-written fold put back in a section, the layout test fails
+  again (1 of 38), as RA5 asks.
+- **E2E (1.7 min):** where-made, sidebar-recent and command-palette, the
+  specs that open the two folds: 10 of 14.
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** All four fail the same way on ce52d45, and each is listed
+  in an earlier run: command-palette.spec.ts's "Cmd+K lists the actions with
+  their keys, and runs one" and "every command with keys is in the palette"
+  (Linux's key names), where-made.spec.ts's "a row made with Places on links
+  to where it was made" (words that name the Mac) and "Settings says when the
+  system can't tell where you are" (macOS's own).
+- **To check on the Mac.** None.
+
 ## 2026-12-08, #1452: Electron 44.12.1
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note

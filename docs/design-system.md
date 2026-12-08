@@ -795,7 +795,11 @@ A two-option `SegmentedControl` over on/off or show/hide is a switch.
 ### Settings layout ✅ *(added 2026-10-14, D92)*
 
 `components/settings/SettingsLayout.tsx`: `SettingsPage` › `SettingsGroup`
-› `SettingsRow` (and `SettingsEmpty`). Every Settings section is built from
+› `SettingsRow` (and `SettingsEmpty`, and `SettingsFold`, the rows or the
+group a switch above shows, growing in and out as `CollapsibleBody` does,
+its rows ruled as any two rows are: a primitive since 2026-12-08, test
+audit RA5, where Places and Sidebar wrote it by hand; motion: the fold's,
+unchanged). Every Settings section is built from
 these and draws no row, label or note of its own; `settings-layout.test.ts`
 fails a section that does. The rules, in D92: label and description on the
 left, the control on the right; a yes-or-no a `Switch`, two to four choices

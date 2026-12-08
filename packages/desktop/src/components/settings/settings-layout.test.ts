@@ -21,11 +21,10 @@ const DIR = dirname(fileURLToPath(import.meta.url))
 const sections = readdirSync(DIR).filter((f) => f.endsWith('Section.tsx'))
 
 /**
- * The layout's own classes, which only SettingsLayout.tsx writes. A fold
- * (`settings-item-fold`, `settings-group-fold`, 2026-11-17) is a
- * CollapsibleBody's around rows the layout draws, with none of its own.
+ * The layout's own classes, which only SettingsLayout.tsx writes, its fold
+ * among them (`SettingsFold`, test audit RA5).
  */
-const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|control-row|storage)(?![-\w]*(value|actions-gap|fold))/
+const LAYOUT_CLASS = /className="[^"]*\bsettings-(page|group|item|empty|field|control-row|storage)(?![-\w]*(value|actions-gap))/
 
 describe('Settings sections', () => {
   it('finds the sections', () => {
