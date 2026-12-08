@@ -84,7 +84,7 @@ const GRAIN_RADII: ReadonlySet<number> = new Set(Object.values(GRAIN_RADIUS))
  * another grain never stands in, so a note in Areeiro, inside Lisboa's
  * circle but outside Alvalade's, asks the lookup for its neighbourhood.
  */
-function placeAround(ctx: Ctx, reading: Reading, precision: Precision): string | 'quiet' | null {
+function placeAround(ctx: Ctx, reading: Reading, precision: Precision): string | null {
   const inside = places(ctx)
     .filter((p) => (p.radius === GRAIN_RADIUS[precision] || !GRAIN_RADII.has(p.radius)) && metersBetween(p.at, reading) <= p.radius)
     .sort((a, b) => a.radius - b.radius)
