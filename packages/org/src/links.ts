@@ -38,6 +38,21 @@ const BRACKET = 0x5d // ']'
 const OPEN_BRACKET = 0x5b // '['
 
 /**
+ * Where the label of a link whose id starts at `idStart` begins: past the
+ * id's first `]` and the `[` that must follow it. Null when the id has no end
+ * or no label follows. The `id:` and `ref:` walkers share it; each counts its
+ * label's brackets its own way (below).
+ */
+function labelStartOf(bytes: Uint8Array, idStart: number): number | null {
+  let idEnd = -1
+  for (let i = idStart; i < bytes.length; i++) {
+    if (bytes[i] === BRACKET) { idEnd = i; break }
+  }
+  if (idEnd < 0 || bytes[idEnd + 1] !== OPEN_BRACKET) return null
+  return idEnd + 2
+}
+
+/**
  * Byte offsets of an `[[id:UUID][LABEL]]` starting at `start`.
  * Returns `[idStart, labelStart, labelEnd]` where
  *   uuid  = bytes[idStart .. labelStart - 2]
@@ -51,14 +66,8 @@ export function walkLink(
 ): [number, number, number] | null {
   if (!startsWithAt(bytes, start, ID_PREFIX)) return null
   const idSearchStart = start + 5
-  let idEndAbs = -1
-  for (let i = idSearchStart; i < bytes.length; i++) {
-    if (bytes[i] === BRACKET) { idEndAbs = i; break }
-  }
-  if (idEndAbs < 0) return null
-  if (bytes[idEndAbs + 1] !== OPEN_BRACKET) return null
-
-  const labelStart = idEndAbs + 2
+  const labelStart = labelStartOf(bytes, idSearchStart)
+  if (labelStart === null) return null
   let depth = 1
   let j = labelStart
   while (j < bytes.length) {
@@ -222,14 +231,8 @@ export function parseSolePlacementHeading(
   const bytes = toBytes(trimmed)
   if (!startsWithAt(bytes, 0, REF_PREFIX)) return null
   const idSearchStart = 6
-  let idEndAbs = -1
-  for (let i = idSearchStart; i < bytes.length; i++) {
-    if (bytes[i] === BRACKET) { idEndAbs = i; break }
-  }
-  if (idEndAbs < 0) return null
-  if (bytes[idEndAbs + 1] !== OPEN_BRACKET) return null
-
-  const labelStart = idEndAbs + 2
+  const labelStart = labelStartOf(bytes, idSearchStart)
+  if (labelStart === null) return null
   let depth = 1
   let j = labelStart
   while (j < bytes.length) {

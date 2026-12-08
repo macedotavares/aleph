@@ -160,3 +160,7 @@ Each commit adds its line here.
   quote) in a `Reading` apart, so the block it fills is the one it pushes,
   with no copy of fifty fields; the fragment reader and the trash's lines
   make theirs with it. The org tests: 405 passed.
+- **H** (2026-12-08): `labelStartOf(bytes, idStart)`, local to
+  `org/src/links.ts`: where an `id:` or a `ref:` link's label begins. The
+  two walkers still count their labels' brackets apart, as their comment
+  asks. Tested with G.
