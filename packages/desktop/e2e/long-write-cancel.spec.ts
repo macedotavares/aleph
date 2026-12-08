@@ -15,11 +15,10 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
 const ENV = { ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '40', ALEPH_VERIFY_CHANGES: '1', ALEPH_VERIFY_ORG_WRITES: '1' }
 
-const STAMP = '[2026-11-02 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const id = (n: number) => `1b000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
 const TAGGED = 400
 

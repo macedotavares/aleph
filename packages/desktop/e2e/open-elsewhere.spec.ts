@@ -11,9 +11,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-14 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const PROJECT = 'oe000000-0000-4000-a000-000000000001'
 const MEETING = 'oe000000-0000-4000-a000-000000000002'
 // Meeting is placed twice in Home, under Project too, so its row rests as a

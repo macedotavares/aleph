@@ -13,10 +13,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
+const { drawer } = madeAt(STAMP, STAMP)
 const ALICE = 'lh000000-0000-4000-a000-000000000001'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 
 // Alice is tagged, so the Library files her on load.
 const SOURCE = `* Root

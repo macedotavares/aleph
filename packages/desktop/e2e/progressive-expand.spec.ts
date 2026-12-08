@@ -25,6 +25,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -75,7 +76,7 @@ test('Cmd+←/→ move the caret to the ends of the line and expand nothing', as
 })
 
 const STAMP = '[2026-10-17 Sat 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const ALPHA = 'c1000000-0000-4000-a000-00000000000a'
 
 /** A node with a child, and a clone of it under a sibling: the child shows twice once both are open. */

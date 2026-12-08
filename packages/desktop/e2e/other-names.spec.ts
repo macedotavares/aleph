@@ -10,9 +10,8 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
-
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+import { drawer, STAMP } from '../test-support/org-headings.js'
+import { editorOf, rowOf } from './rows.js'
 
 const CLARA = 'ac000000-0000-4000-a000-000000000001'
 const DINNER = 'ac000000-0000-4000-a000-000000000002'
@@ -31,10 +30,6 @@ ${drawer(CLARA, claraDrawer)}`
 
 const file = (ws: Workspace) => workspaceText(ws.dir)
 
-const editor = (page: Page, id: string) => page.locator(`.block-editor-input[data-block-id="${id}"]`).first()
-const rowOf = (page: Page, id: string) =>
-  page.locator('.outline-item-row').filter({ has: editor(page, id) }).first()
-
 /** Leave whatever is focused, and give the debounced writer time to save. */
 async function settle(page: Page) {
   await page.mouse.click(1200, 900)
@@ -47,7 +42,7 @@ test('a rename typed in a row relabels once, and keeps a label typed by hand', a
   try {
     // The mentions are on Home, out of sight while she is renamed.
     await gotoSection(page, 'Library')
-    await editor(page, CLARA).click()
+    await editorOf(page, CLARA).click()
     await page.keyboard.press('End')
     for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     // Saves land while the name reads "Clara", the hand-made label's words.
@@ -73,7 +68,7 @@ test('undo of a rename typed to one of her other names puts back every label, an
   const { page } = ws
   try {
     await gotoSection(page, 'Library')
-    await editor(page, CLARA).click()
+    await editorOf(page, CLARA).click()
     await page.keyboard.press('End')
     for (const key of Array.from('clara', () => 'Backspace')) await page.keyboard.press(key)
     await page.keyboard.type('Clara', { delay: 40 })
@@ -103,7 +98,7 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
   const { page } = ws
   try {
     await gotoSection(page, 'Library')
-    await editor(page, CLARA).click({ button: 'right' })
+    await editorOf(page, CLARA).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Other names…' }).click()
     const names = page.locator('.other-names-editor')
     await expect(names).toBeVisible()
@@ -164,7 +159,7 @@ test('the @ menu lists her once where her own name matches, and finds her by ano
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await editor(page, TODAY).click()
+    await editorOf(page, TODAY).click()
     await page.keyboard.press('End')
     await page.keyboard.type(' com @cla', { delay: 40 })
     const aside = page.locator('.mention-autocomplete-item').filter({ has: page.locator('.suggestion-row-aside') })
@@ -179,7 +174,7 @@ test('the @ menu lists her once where her own name matches, and finds her by ano
     await expect(aside.locator('.suggestion-row-aside')).toHaveText('clara')
     await expect(page.locator('.mention-autocomplete-item').first().locator('.suggestion-row-title')).toHaveText('clara')
     await aside.click()
-    await expect(editor(page, TODAY).locator(`.inline-link[data-link-id="${CLARA}"]`)).toHaveText('Mãe')
+    await expect(editorOf(page, TODAY).locator(`.inline-link[data-link-id="${CLARA}"]`)).toHaveText('Mãe')
     await settle(page)
     expect(file(ws)).toContain(`*** Hoje com [[id:${CLARA}][Mãe]]`)
   } finally {
@@ -192,7 +187,7 @@ test('a link\'s label becomes one of its target\'s names from Edit label', async
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await editor(page, CALLED).locator(`.inline-link[data-link-id="${CLARA}"]`).click({ button: 'right' })
+    await editorOf(page, CALLED).locator(`.inline-link[data-link-id="${CLARA}"]`).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Edit label' }).click()
     const field = page.locator('.link-label-editor input')
     await expect(field).toBeFocused()
@@ -208,7 +203,7 @@ test('a link\'s label becomes one of its target\'s names from Edit label', async
     expect(text).toMatch(/:ALIASES: Clar\n/)
 
     // A label that is her name, or one of her names, offers nothing.
-    await editor(page, DINNER).locator(`.inline-link[data-link-id="${CLARA}"]`).click({ button: 'right' })
+    await editorOf(page, DINNER).locator(`.inline-link[data-link-id="${CLARA}"]`).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Edit label' }).click()
     await expect(field).toBeFocused()
     await expect(offer).toHaveCount(0)

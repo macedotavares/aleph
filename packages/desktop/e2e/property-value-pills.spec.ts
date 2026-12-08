@@ -9,26 +9,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { CLONE_ROW, gotoSection, launchWith, VALUE_PILLS, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
-
-async function openDraft(page: Page) {
-  await gotoSection(page, 'Library')
-  await page.waitForTimeout(500)
-  await page
-    .locator('.outline-item-row')
-    .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
-    .first()
-    .locator('.outline-item-bullet')
-    .first()
-    .click()
-  await page.waitForTimeout(600)
-}
-
-function fieldOf(page: Page, key: string) {
-  return page
-    .locator('.property-table-row')
-    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${key}$`) }) })
-    .first()
-}
+import { fieldOf, openDraftPane } from './value-cells.js'
 
 function valuesOf(page: Page, key: string) {
   // By value id: the field's + row is an `.outline-item-row` too.
@@ -62,7 +43,7 @@ function orgFile(ws: Workspace) {
 async function withDraft(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(VALUE_PILLS)
   try {
-    await openDraft(ws.page)
+    await openDraftPane(ws.page)
     await fn(ws.page, ws)
   } finally {
     await ws.close()
@@ -284,7 +265,7 @@ test.describe('other keys beside a pill value', () => {
       await expect.poll(() => orgFile(ws)).toMatch(/\]\[Anchor target\]\] zzz$/m)
 
       const reopened = await ws.reopen()
-      await openDraft(reopened)
+      await openDraftPane(reopened)
       const row = valuesOf(reopened, 'status').nth(1)
       await expect(row.locator('.block-editor-input')).toHaveText('Anchor target zzz')
       await expect(row.locator('.block-editor-input .inline-link')).toHaveText('Anchor target')

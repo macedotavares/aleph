@@ -13,19 +13,8 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
-import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { rowWithText } from './rows.js'
 
 /** The background's alpha, whatever colour syntax Chromium serialises to. */
 function alphaOf(bg: string): number {
@@ -55,7 +44,7 @@ test.describe('overlays are painted', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Properties')
-      await row(page, 'notes').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'notes').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(500)
 
       await page.locator('.settings-row-value').first().click()
@@ -92,7 +81,7 @@ test.describe('overlays are painted', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Library')
-      await row(page, 'Write the thing').click({ button: 'right' })
+      await rowWithText(page, 'Write the thing').click({ button: 'right' })
       await page.waitForTimeout(400)
 
       const menu = page.locator('.block-context-menu')
@@ -136,7 +125,7 @@ test.describe('overlays are painted', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Library')
-      await row(page, 'Write the thing').locator('.block-editor-input').first().click()
+      await rowWithText(page, 'Write the thing').locator('.block-editor-input').first().click()
       await page.keyboard.press('End')
       await page.keyboard.type(' @')
       await page.waitForTimeout(700)
@@ -171,7 +160,7 @@ test.describe('overlays are painted', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Library')
-      await row(page, 'Write the thing').click({ button: 'right' })
+      await rowWithText(page, 'Write the thing').click({ button: 'right' })
       await page.waitForTimeout(400)
       await expect(page.locator('.block-context-menu.overlay-surface')).toHaveCount(1)
     } finally {

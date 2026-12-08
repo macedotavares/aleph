@@ -6,22 +6,23 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const OLD = '[2026-09-01 Tue 09:00]'
 const NEW = '[2026-10-09 Fri 18:00]'
-const drawer = (id: string, created: string, updated: string) =>
-  `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n:UPDATED: ${updated}\n:END:\n`
+const { drawer: oldDrawer } = madeAt(OLD, OLD)
+const { drawer: newDrawer } = madeAt(NEW, NEW)
 const NOTE = 'mo000000-0000-4000-a000-000000000001'
 
 const ORG = `* Root
-${drawer('00000000-0000-0000-0000-000000000001', OLD, OLD)}** Home
-${drawer('00000000-0000-0000-0000-000000000008', OLD, OLD)}*** o email sobre a
-${drawer(NOTE, OLD, OLD)}*** Casa
-${drawer('mo000000-0000-4000-a000-000000000010', OLD, OLD)}**** Marcar a limpeza de pele da Clara Nogueira (prenda)  :tarefa:
-${drawer('mo000000-0000-4000-a000-000000000002', NEW, NEW)}**** Comprar prenda para a Clara Nogueira  :tarefa:
-${drawer('mo000000-0000-4000-a000-000000000003', NEW, NEW)}*** Clara Nogueira  :pessoa:
-${drawer('mo000000-0000-4000-a000-000000000004', OLD, OLD)}** Library
-${drawer('00000000-0000-0000-0000-000000000002', OLD, OLD)}`
+${oldDrawer('00000000-0000-0000-0000-000000000001')}** Home
+${oldDrawer('00000000-0000-0000-0000-000000000008')}*** o email sobre a
+${oldDrawer(NOTE)}*** Casa
+${oldDrawer('mo000000-0000-4000-a000-000000000010')}**** Marcar a limpeza de pele da Clara Nogueira (prenda)  :tarefa:
+${newDrawer('mo000000-0000-4000-a000-000000000002')}**** Comprar prenda para a Clara Nogueira  :tarefa:
+${newDrawer('mo000000-0000-4000-a000-000000000003')}*** Clara Nogueira  :pessoa:
+${oldDrawer('mo000000-0000-4000-a000-000000000004')}** Library
+${oldDrawer('00000000-0000-0000-0000-000000000002')}`
 
 test('the node named what was typed leads the @ menu', async () => {
   const ws = await launchWith(ORG)

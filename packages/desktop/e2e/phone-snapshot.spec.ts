@@ -11,9 +11,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { present, SNAPSHOT_FILE, type GraphSnapshot } from '@aleph/shared'
 import { gotoSection, launchWith, workspaceText, workspaceHash, quitApp } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-20 Tue 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const HOME = '00000000-0000-0000-0000-000000000008'
 const ANA = 'ps000000-0000-4000-a000-000000000001'
 const MARKED = 'ps000000-0000-4000-a000-000000000002'

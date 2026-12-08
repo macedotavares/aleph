@@ -9,9 +9,8 @@
 
 import { expect, test } from '@playwright/test'
 import { fileHolding, gotoSection, launchWith, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-19 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `re000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const PAGE = id(1)
 const DISHES = id(10)

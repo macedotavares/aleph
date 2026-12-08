@@ -20,6 +20,7 @@ import { expect, test } from '@playwright/test'
 import { freeFieldSettings } from './field-settings.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
+import { rowWithText } from './rows.js'
 
 /**
  * Every definition settings row label on screen, in order. A tag's own
@@ -38,17 +39,6 @@ async function settingsLabels(page: Page): Promise<string[]> {
  * editor where it has only one. Same block, two presentations — which is the
  * thing this file is here to keep honest.
  */
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator(
-        '.block-editor-input, .clone-pill',
-        { hasText: new RegExp(`^${text}$`) },
-      ),
-    })
-    .first()
-}
 
 /**
  * Expand a collapsed row by clicking its bullet.
@@ -58,7 +48,7 @@ function row(page: Page, text: string) {
  * after the timer, never on mouseup.
  */
 async function expand(page: Page, text: string) {
-  await row(page, text).locator('.outline-item-bullet').first().click()
+  await rowWithText(page, text).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(400)
 }
 
@@ -74,7 +64,7 @@ test.describe('a property definition shows the same settings everywhere', () => 
     try {
       // ---- 1. the Properties page -------------------------------------
       await gotoSection(page, 'Properties')
-      await expect(row(page, 'status')).toBeVisible()
+      await expect(rowWithText(page, 'status')).toBeVisible()
       // Collapsed by default: a list of fields reads as a list of names.
       expect(await settingsLabels(page)).toEqual([])
       await expand(page, 'status')
@@ -83,7 +73,7 @@ test.describe('a property definition shows the same settings everywhere', () => 
       // ---- 2. hoisted into the definition ------------------------------
       // This is the surface that was broken: the title is drawn by
       // `Outliner`, not by `OutlineItem`.
-      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(500)
       await expect(page.locator('.hoist-title')).toHaveText('status')
       expect(await settingsLabels(page)).toEqual(EXPECTED)
@@ -105,9 +95,9 @@ test.describe('a property definition shows the same settings everywhere', () => 
       // ---- 4. inside the tag's Fields container ------------------------
       await gotoSection(page, 'Tags')
       await expand(page, 'task')
-      await expect(row(page, 'Fields')).toBeVisible()
+      await expect(rowWithText(page, 'Fields')).toBeVisible()
       await expand(page, 'Fields')
-      await expect(row(page, 'status')).toBeVisible()
+      await expect(rowWithText(page, 'status')).toBeVisible()
       await expand(page, 'status')
       expect(await settingsLabels(page)).toEqual(EXPECTED)
     } finally {
@@ -127,7 +117,7 @@ test.describe('a property definition shows the same settings everywhere', () => 
       await expand(page, 'notes')
       expect(await settingsLabels(page)).toEqual(['Type', 'Multi', 'Fill from the parent', 'Default'])
 
-      await row(page, 'notes').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'notes').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(500)
       expect(await settingsLabels(page)).toEqual(['Type', 'Multi', 'Fill from the parent', 'Default'])
     } finally {
@@ -145,11 +135,11 @@ test.describe('a tag page is an outline', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Tags')
-      await expect(row(page, 'task')).toBeVisible()
+      await expect(rowWithText(page, 'task')).toBeVisible()
       await expand(page, 'task')
-      await expect(row(page, 'Fields')).toBeVisible()
+      await expect(rowWithText(page, 'Fields')).toBeVisible()
       await expand(page, 'Fields')
-      await expect(row(page, 'status')).toBeVisible()
+      await expect(rowWithText(page, 'status')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -169,8 +159,8 @@ test.describe('a definition keeps its identity away from the Properties anchor',
       // The tag's own page lists what carries it, through the same
       // `ListedBlockEntry` every references subsection uses.
       await gotoSection(page, 'Properties')
-      await expect(row(page, 'status')).toBeVisible()
-      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await expect(rowWithText(page, 'status')).toBeVisible()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
 
       // `status` is bound to #task, so its own page lists the tag under

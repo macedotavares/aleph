@@ -16,9 +16,8 @@ import type { Locator, Page } from 'playwright'
 import { inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-25 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Weekly sales 2026  :meeting:

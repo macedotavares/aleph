@@ -14,10 +14,11 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { fileHolding, gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const ICLOUD_DRIVE = join(homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs')
 const STAMP = '[2026-10-05 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const OCTOBER = 'oo000000-0000-4000-a000-000000000001'
 const SEPTEMBER = 'oo000000-0000-4000-a000-000000000002'
 const ORG =

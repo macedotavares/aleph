@@ -9,9 +9,9 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { rowOf } from './rows.js'
 
-const STAMP = '[2026-11-16 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const APP = 'og000000-0000-4000-a000-000000000001'
 const PHONE = 'og000000-0000-4000-a000-000000000002'
 const TYPED = 'og000000-0000-4000-a000-000000000003'
@@ -25,9 +25,8 @@ ${drawer(APP, ':ORIGIN: mcp Claude\n')}*** Said on the bus
 ${drawer(PHONE, ':ORIGIN: phone, edited\n')}*** Typed here
 ${drawer(TYPED)}`
 
-const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
 /** The bullet's tooltip: its times first, then the lines under them. */
-const bullet = (page: Page, id: string) => row(page, id).locator('[title^="Created"]').first()
+const bullet = (page: Page, id: string) => rowOf(page, id).locator('[title^="Created"]').first()
 
 /** The origin the files give the heading whose text is `text`, or null for none. */
 function originIn(dir: string, text: string): string | null | undefined {
@@ -74,7 +73,7 @@ test('a row from elsewhere says where it came from in its bullet’s tooltip', a
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await expect(row(page, APP)).toBeVisible()
+    await expect(rowOf(page, APP)).toBeVisible()
     await expect(bullet(page, APP)).toHaveAttribute('title', /\nWritten by Claude\.$/)
     await expect(bullet(page, PHONE)).toHaveAttribute('title', /\nCaptured on the phone, then edited by you\.$/)
     await expect(bullet(page, TYPED)).not.toHaveAttribute('title', /Written|Captured|Pasted/)

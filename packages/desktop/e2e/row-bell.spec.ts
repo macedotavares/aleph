@@ -4,9 +4,11 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { madeAt } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 
 // Alice is tagged, so the Library files her at its top level.
 const SOURCE = `* Root
@@ -17,14 +19,6 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** First
 ${drawer('rb000000-0000-4000-a000-000000000001')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 `
-
-function row(page: Page, title: string) {
-  return page
-    .locator('.outline-item-row[data-row-key]', {
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }),
-    })
-    .first()
-}
 
 /** First with a row under it, so a level can open and close. */
 const LEVELS = `* Root
@@ -75,12 +69,12 @@ test.describe('the visual bell', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      await row(page, 'First').locator('.block-editor-input').click()
+      await rowWithText(page, 'First').locator('.block-editor-input').click()
 
       await page.keyboard.press('Tab')
-      await expect(row(page, 'First')).toHaveAttribute('data-bell', '')
+      await expect(rowWithText(page, 'First')).toHaveAttribute('data-bell', '')
       // The shake ends and the row can ring again.
-      await expect(row(page, 'First')).not.toHaveAttribute('data-bell', '')
+      await expect(rowWithText(page, 'First')).not.toHaveAttribute('data-bell', '')
       await expect(page.locator('.outline-item-children .block-editor-input', { hasText: /^First$/ })).toHaveCount(0)
     } finally {
       await ws.close()
@@ -92,12 +86,12 @@ test.describe('the visual bell', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Library')
-      await row(page, 'Alice').locator('.block-editor-input').click()
+      await rowWithText(page, 'Alice').locator('.block-editor-input').click()
       await caretToEnd(page)
       const before = await page.locator('.outline-item-row[data-row-key]').count()
 
       await page.keyboard.press('Enter')
-      await expect(row(page, 'Alice')).toHaveAttribute('data-bell', '')
+      await expect(rowWithText(page, 'Alice')).toHaveAttribute('data-bell', '')
       await page.waitForTimeout(400)
       expect(await page.locator('.outline-item-row[data-row-key]').count()).toBe(before)
     } finally {
@@ -116,7 +110,7 @@ test.describe('the visual bell', () => {
         const { page } = ws
         await gotoSection(page, section)
         if (section === 'Notebook') {
-          await row(page, 'Second').locator('.block-editor-input').click()
+          await rowWithText(page, 'Second').locator('.block-editor-input').click()
           await caretToEnd(page)
           await page.keyboard.press('Enter')
         } else {
@@ -140,7 +134,7 @@ test.describe('the visual bell', () => {
       const { page } = ws
       await gotoSection(page, 'Notebook')
       const under = page.locator('.block-editor-input', { hasText: /^Under the first$/ })
-      await row(page, 'Second').locator('.block-editor-input').click()
+      await rowWithText(page, 'Second').locator('.block-editor-input').click()
       await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
       await expect(under).toBeVisible()
 
@@ -150,8 +144,8 @@ test.describe('the visual bell', () => {
       // With nothing focused, the outline's first row.
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       expect(await rang(page, 'ControlOrMeta+Alt+ArrowLeft')).toEqual(['First'])
-      await expect(row(page, 'First')).toBeVisible()
-      await expect(row(page, 'Second')).toBeVisible()
+      await expect(rowWithText(page, 'First')).toBeVisible()
+      await expect(rowWithText(page, 'Second')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -162,17 +156,17 @@ test.describe('the visual bell', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      await row(page, 'First').locator('.block-editor-input').click()
+      await rowWithText(page, 'First').locator('.block-editor-input').click()
       await page.keyboard.press('ControlOrMeta+.')
-      await expect(row(page, 'Under the first')).toBeVisible()
-      await expect(row(page, 'Second')).toHaveCount(0)
+      await expect(rowWithText(page, 'Under the first')).toBeVisible()
+      await expect(rowWithText(page, 'Second')).toHaveCount(0)
 
-      await row(page, 'Under the first').locator('.block-editor-input').click()
+      await rowWithText(page, 'Under the first').locator('.block-editor-input').click()
       expect(await rang(page, 'ControlOrMeta+Shift+.')).toEqual([])
-      await expect(row(page, 'Second')).toBeVisible()
-      await row(page, 'Second').locator('.block-editor-input').click()
+      await expect(rowWithText(page, 'Second')).toBeVisible()
+      await rowWithText(page, 'Second').locator('.block-editor-input').click()
       expect(await rang(page, 'ControlOrMeta+Shift+.')).toEqual(['Second'])
-      await expect(row(page, 'Second')).toBeVisible()
+      await expect(rowWithText(page, 'Second')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -183,10 +177,10 @@ test.describe('the visual bell', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      await row(page, 'Second').locator('.block-editor-input').click()
+      await rowWithText(page, 'Second').locator('.block-editor-input').click()
       expect(await rang(page, 'ControlOrMeta+z')).toEqual(['Second'])
       expect(await rang(page, 'ControlOrMeta+Shift+z')).toEqual(['Second'])
-      await expect(row(page, 'Second')).toBeVisible()
+      await expect(rowWithText(page, 'Second')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -216,7 +210,7 @@ test('a merge whose row holds a node already under the row above rings, and chan
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await expect(row(page, 'Bravo')).toBeVisible()
+    await expect(rowWithText(page, 'Bravo')).toBeVisible()
     const before = workspaceText(ws.dir)
     await page.locator('.block-editor-input', { hasText: /^Bravo$/ }).click()
     await page.evaluate(() => {
@@ -233,8 +227,8 @@ test('a merge whose row holds a node already under the row above rings, and chan
     })
     await page.waitForTimeout(300)
     expect(await rang(page, 'Backspace')).toEqual(['Bravo'])
-    await expect(row(page, 'Alpha')).toBeVisible()
-    await expect(row(page, 'Bravo')).toBeVisible()
+    await expect(rowWithText(page, 'Alpha')).toBeVisible()
+    await expect(rowWithText(page, 'Bravo')).toBeVisible()
     // Nothing was written: the file is as it was.
     await page.waitForTimeout(1500)
     expect(workspaceText(ws.dir)).toBe(before)

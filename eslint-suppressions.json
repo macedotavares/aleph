@@ -358,7 +358,7 @@
   },
   "packages/desktop/e2e/live-reload.spec.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/e2e/long-lists.spec.ts": {

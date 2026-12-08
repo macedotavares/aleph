@@ -4,12 +4,11 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, invokedCalls, launchWith, tapInvokes } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-26 Sat 09:00]'
 const TASKS = 'ls000000-0000-4000-a000-000000000001'
 const PLUMBING = 'ls000000-0000-4000-a000-000000000002'
 const ROOFING = 'ls000000-0000-4000-a000-000000000003'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const query = (clause: string) => `:KIND: search\n:QUERY: {"filter":{"kind":"all","children":[${clause}]}}\n`
 
 const HOME = `* Root

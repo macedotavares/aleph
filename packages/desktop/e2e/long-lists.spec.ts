@@ -7,9 +7,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clearInvokedCalls, gotoSection, invokedCalls, launchWith, tapInvokes, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const rowId = (i: number) => `ea100000-0000-4000-a000-${String(i).padStart(12, '0')}`
 const childId = (i: number) => `ea10c000-0000-4000-a000-${String(i).padStart(12, '0')}`
 const ROOT = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}`

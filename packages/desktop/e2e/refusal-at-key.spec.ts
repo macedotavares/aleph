@@ -12,9 +12,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { gotoSection, launchWith, tapInvokes, workspaceText } from './workspace.js'
-
-const STAMP = '[2026-12-03 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+import { exactly } from './rows.js'
+import { drawer } from '../test-support/org-headings.js'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -39,7 +38,6 @@ function readOutline(): string[] {
 }
 
 const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
-const exactly = (text: string) => new RegExp(`^${text}\u200B?$`)
 
 async function caretAtEnd(page: Page, text: string): Promise<void> {
   const editor = page

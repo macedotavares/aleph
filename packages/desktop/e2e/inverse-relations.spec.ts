@@ -9,9 +9,8 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { elementInk } from './ink.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-19 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const HARTWELL = 'ie000000-0000-4000-a000-000000000001'
 const COMPANY = 'ie000000-0000-4000-a000-000000000011'
 const SITE = 'ie000000-0000-4000-a000-000000000013'

@@ -13,9 +13,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { colourDistance, mainColour, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-17 Tue 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

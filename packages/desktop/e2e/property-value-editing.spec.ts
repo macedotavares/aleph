@@ -16,45 +16,38 @@ import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { propertyTexts } from '../test-support/org-text.js'
+import { fieldOf, openDraftPane } from './value-cells.js'
 
 /**
  * Open `Draft`'s properties pane, where both bound properties are empty, and
  * open both fields from the tray into the table.
  */
 async function openDraft(page: Page) {
-  await gotoSection(page, 'Library')
-  await page.waitForTimeout(500)
-  await page
-    .locator('.outline-item-row')
-    .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
-    .first()
-    .locator('.outline-item-bullet')
-    .first()
-    .click()
-  await page.waitForTimeout(600)
+  await openDraftPane(page)
   await openFieldFromTray(page, 'Status')
   await openFieldFromTray(page, 'Stage')
 }
 
 /** The value rows of the property whose key cell reads `key`. */
 function valuesOf(page: Page, key: string) {
-  return page
-    .locator('.property-table-row')
-    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${key}$`) }) })
-    .first()
-    .locator('.property-field-values .outline-item-row')
+  return fieldOf(page, key).locator('.property-field-values .outline-item-row')
 }
 
 /** Click the `+` of that property and land in the new editable cell. */
 async function addValueTo(page: Page, key: string) {
-  await page
-    .locator('.property-table-row')
-    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: new RegExp(`^${key}$`) }) })
-    .first()
+  await fieldOf(page, key)
     .locator('.outline-item-add-row')
     .first()
     .click()
   await page.waitForTimeout(500)
+}
+
+/** Types `text` into a new value of `status`, then clicks the pane's title, which leaves the value and lets it save. */
+async function typeAValue(page: Page, text: string) {
+  await addValueTo(page, 'status')
+  await page.keyboard.type(text)
+  await page.locator('.hoist-title, .section-title').first().click()
+  await page.waitForTimeout(700)
 }
 
 async function withDraft(fn: (page: Page) => Promise<void>) {
@@ -84,10 +77,7 @@ test.describe('typing in a value cell', () => {
 
   test('the value survives a blur and a reload of the pane', async () => {
     await withDraft(async (page) => {
-      await addValueTo(page, 'status')
-      await page.keyboard.type('shipped')
-      await page.locator('.hoist-title, .section-title').first().click()
-      await page.waitForTimeout(700)
+      await typeAValue(page, 'shipped')
       await expect(valuesOf(page, 'status').first()).toContainText('shipped')
     })
   })
@@ -191,10 +181,7 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
   const { page } = ws
   try {
     await openDraft(page)
-    await addValueTo(page, 'status')
-    await page.keyboard.type('Joaquim')
-    await page.locator('.hoist-title, .section-title').first().click()
-    await page.waitForTimeout(700)
+    await typeAValue(page, 'Joaquim')
     await valuesOf(page, 'status').first().locator('.block-editor-input').click()
     await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await expect(valuesOf(page, 'status').filter({ hasText: 'Joaquim' })).toHaveCount(0)
@@ -215,24 +202,11 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
-async function openDraftRow(page: Page) {
-  await gotoSection(page, 'Library')
-  await page.waitForTimeout(500)
-  await page
-    .locator('.outline-item-row')
-    .filter({ has: page.locator('.block-editor-input', { hasText: /^Draft$/ }) })
-    .first()
-    .locator('.outline-item-bullet')
-    .first()
-    .click()
-  await page.waitForTimeout(600)
-}
-
 test('a field opened from its chip takes an image pasted at once, as its value', async () => {
   const ws = await launchWith(VALUE_EDITING)
   const { page } = ws
   try {
-    await openDraftRow(page)
+    await openDraftPane(page)
     await openFieldFromTray(page, 'Status')
     // The caret blinks on the field's + row: that row holds the focus.
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row'))).toBe(true)
@@ -253,7 +227,7 @@ test('a field opened from its chip takes Cmd+V of a line of text at once, as its
   const ws = await launchWith(VALUE_EDITING)
   const { page, app } = ws
   try {
-    await openDraftRow(page)
+    await openDraftPane(page)
     await openFieldFromTray(page, 'Status')
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row'))).toBe(true)
     await app.evaluate(({ clipboard }) => clipboard.writeText('shipped'))
@@ -309,7 +283,7 @@ test.describe('a saved value picked', () => {
   )
 
   async function pickAddress(page: Page) {
-    await openDraftRow(page)
+    await openDraftPane(page)
     await openFieldFromTray(page, 'Status')
     await page.keyboard.type('arquivo')
     const popup = page.locator('.mention-autocomplete').first()
@@ -359,7 +333,7 @@ test.describe('a saved value picked', () => {
     const ws = await launchWith(WITH_ADDRESS)
     const { page } = ws
     try {
-      await openDraftRow(page)
+      await openDraftPane(page)
       await openFieldFromTray(page, 'Status')
       await page.keyboard.type('Joaquim')
       await page.locator('.hoist-title, .section-title').first().click()
@@ -408,10 +382,7 @@ test.describe('mentions and pills', () => {
 
   test('the row carries a bullet and a context menu like any block row', async () => {
     await withDraft(async (page) => {
-      await addValueTo(page, 'status')
-      await page.keyboard.type('shipped')
-      await page.locator('.hoist-title, .section-title').first().click()
-      await page.waitForTimeout(600)
+      await typeAValue(page, 'shipped')
       const row = valuesOf(page, 'status').first()
       await expect(row.locator('.outline-item-bullet')).toHaveCount(1)
       await row.click({ button: 'right' })
@@ -434,10 +405,7 @@ test.describe('a value cell is a row', () => {
     // flipped after: the first two assertions held throughout — a value has
     // no placement and never will — while the third is what the fold bought.
     await withDraft(async (page) => {
-      await addValueTo(page, 'status')
-      await page.keyboard.type('shipped')
-      await page.locator('.hoist-title, .section-title').first().click()
-      await page.waitForTimeout(600)
+      await typeAValue(page, 'shipped')
       const row = valuesOf(page, 'status').first()
       await expect(row).not.toHaveAttribute('data-placement-id', /./)
       await expect(row).toHaveAttribute('data-property-value-id', /./)

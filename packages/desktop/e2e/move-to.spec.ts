@@ -6,9 +6,8 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
-
-const STAMP = '[2026-09-25 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+import { drawer } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 const SHELF = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -21,14 +20,8 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Reading list
 // The outline's shape, with every row's property drawer taken out (docs/plans/row-ids-and-times.md).
 const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 
-function rowOf(page: Page, title: string) {
-  return page
-    .locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }) })
-    .first()
-}
-
 async function openMoveTo(page: Page, title: string) {
-  await rowOf(page, title).click({ button: 'right' })
+  await rowWithText(page, title).click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
   await expect(page.locator('.picker-popover')).toBeVisible()
   // Focus lands a frame or two after the popover is placed.

@@ -6,10 +6,9 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray } from './workspace.js'
+import { heading } from '../test-support/org-headings.js'
+import { fieldOf } from './value-cells.js'
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const NEWER = 'mr000000-0000-4000-a000-000000000001'
 const ROW = 'mr000000-0000-4000-a000-000000000002'
 const OLDER = 'mr000000-0000-4000-a000-000000000003'
@@ -17,19 +16,19 @@ const NOTE = 'mr000000-0000-4000-a000-000000000010'
 const REF = 'mr000000-0000-4000-a000-000000000011'
 
 const SOURCE =
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Kiln schedule', OLDER) +
-  h(3, 'Memo row  :memo:', ROW) +
-  h(3, 'Glaze notes', NEWER) +
-  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  h(3, 'memo', 'mr000000-0000-4000-a000-000000000020') +
-  h(4, 'Fields', 'mr000000-0000-4000-a000-000000000021', ':KIND: fields\n') +
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Kiln schedule', OLDER) +
+  heading(3, 'Memo row  :memo:', ROW) +
+  heading(3, 'Glaze notes', NEWER) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'memo', 'mr000000-0000-4000-a000-000000000020') +
+  heading(4, 'Fields', 'mr000000-0000-4000-a000-000000000021', ':KIND: fields\n') +
   `***** [[ref:${NOTE}][remark]]\n` +
   `***** [[ref:${REF}][related]]\n` +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'remark', NOTE, ':TYPE: free\n') +
-  h(3, 'related', REF, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n')
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'remark', NOTE, ':TYPE: free\n') +
+  heading(3, 'related', REF, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n')
 
 /** Zoom into the memo row, and open one of its fields from the tray. */
 async function openField(page: Page, name: string) {
@@ -41,15 +40,31 @@ async function openField(page: Page, name: string) {
 
 const items = (page: Page) => page.locator('.mention-autocomplete-item')
 
+/** Types ` @` at the end of the memo row, in the Notebook, and returns the row's editor. */
+async function atTheMemoRowsEnd(page: Page) {
+  await gotoSection(page, 'Notebook')
+  const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' @')
+  return editor
+}
+
+const relatedValues = (page: Page) => fieldOf(page, 'related').locator('.property-field-values')
+
+async function focusRelated(page: Page) {
+  await openField(page, 'Related')
+  await page.waitForTimeout(500)
+  await fieldOf(page, 'related').locator('.outline-item-add-row').first().click()
+  await page.waitForTimeout(500)
+  await expect(page.locator('.mention-autocomplete').filter({ hasText: 'Glaze notes' }).first()).toBeVisible()
+}
+
 test('a lone @ in a row lists the recent nodes, without the row itself', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
-    await editor.click()
-    await page.keyboard.press('End')
-    await page.keyboard.type(' @')
+    await atTheMemoRowsEnd(page)
     await expect(page.locator('.mention-autocomplete-create')).toHaveText('+ Create new block')
     await expect(items(page).first()).toBeVisible()
     const text = (await items(page).allTextContents()).join('|')
@@ -90,13 +105,8 @@ test('a Nodes field that takes any node lists the recent nodes with nothing type
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await openField(page, 'Related')
-    await page.waitForTimeout(500)
-    await page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^related$/ }) }).first().locator('.outline-item-add-row').first().click()
-    await page.waitForTimeout(500)
-    const list = page.locator('.mention-autocomplete').filter({ hasText: 'Glaze notes' })
-    await expect(list.first()).toBeVisible()
-    await expect(list.first()).not.toContainText('Memo row')
+    await focusRelated(page)
+    await expect(page.locator('.mention-autocomplete').filter({ hasText: 'Glaze notes' }).first()).not.toContainText('Memo row')
   } finally {
     await ws.close()
   }
@@ -107,11 +117,7 @@ async function rowLinksAfter(keys: string[]): Promise<string[]> {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
-    await editor.click()
-    await page.keyboard.press('End')
-    await page.keyboard.type(' @')
+    const editor = await atTheMemoRowsEnd(page)
     await expect(items(page).first()).toBeVisible()
     for (const k of keys) await page.keyboard.press(k)
     await expect(page.locator('.mention-autocomplete-create')).toHaveCount(0)
@@ -128,21 +134,6 @@ test('@ then Enter makes a new block and links it; @ ↓ Enter links the first r
   expect(made[0]).not.toContain('Kiln schedule')
   expect(await rowLinksAfter(['ArrowDown', 'Enter'])).toEqual(['Glaze notes'])
 })
-
-const relatedValues = (page: Page) =>
-  page
-    .locator('.property-table-row')
-    .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^related$/ }) })
-    .first()
-    .locator('.property-field-values')
-
-async function focusRelated(page: Page) {
-  await openField(page, 'Related')
-  await page.waitForTimeout(500)
-  await page.locator('.property-table-row').filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^related$/ }) }).first().locator('.outline-item-add-row').first().click()
-  await page.waitForTimeout(500)
-  await expect(page.locator('.mention-autocomplete').filter({ hasText: 'Glaze notes' }).first()).toBeVisible()
-}
 
 test('in an empty any-node cell, Enter sets no value; ↓ Enter picks the first recent node', async () => {
   const ws = await launchWith(SOURCE)
@@ -171,11 +162,7 @@ test('"@", a name typed at once and Enter never link a recent node', async () =>
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
-    await editor.click()
-    await page.keyboard.press('End')
-    await page.keyboard.type(' @')
+    const editor = await atTheMemoRowsEnd(page)
     await expect(items(page).first()).toBeVisible()
     // No wait: the search for the typed name has not answered yet.
     await page.keyboard.type('Zephyr')
