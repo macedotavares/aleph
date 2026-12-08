@@ -36,6 +36,8 @@ export function clean(run: () => void, keys: string[]): number {
   db.prepare('SELECT 1 ' + (keys.length > 0 ? 'WHERE 1' : ''))
   const select = db.prepare('SELECT ? AS value')
   for (const key of keys) select.get(key)
+  // The list a for...of walks is read once, before the first row.
+  for (const row of [db.prepare('SELECT 1').get()]) select.get(row)
   // Parts the rule checks: typed constants and unions, placeholders(n), quoteIdent, lists of them, a builder given literals.
   const deletes = WATCHED.map((table) => `DELETE FROM ${table} WHERE ${owned('block_id', "'x'")}`)
   db.prepare(deletes.join('; '))

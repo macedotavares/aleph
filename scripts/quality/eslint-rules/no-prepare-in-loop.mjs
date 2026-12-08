@@ -3,7 +3,9 @@
 // (electron/main/db/statements.ts, 2026-10-05: 3.3 GB at 100,000 blocks).
 // Code that runs per row prepares through `statement(db, sql)`. This rule
 // flags `.prepare()` inside a loop, or inside the callback of an array method
-// that is one (`forEach`, `map` and the rest).
+// that is one (`forEach`, `map` and the rest). The list a `for...of` or
+// `for...in` walks, and a `for` loop's first clause, run once: a `.prepare()`
+// there is not per row.
 
 const LOOPS = new Set(['ForStatement', 'ForInStatement', 'ForOfStatement', 'WhileStatement', 'DoWhileStatement'])
 const FUNCTIONS = new Set(['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'])
@@ -26,6 +28,10 @@ export default {
         for (let i = ancestors.length - 1; i >= 0; i--) {
           const a = ancestors[i]
           if (LOOPS.has(a.type)) {
+            const inside = ancestors[i + 1] ?? node
+            const runsOnce =
+              ((a.type === 'ForOfStatement' || a.type === 'ForInStatement') && inside === a.right) || (a.type === 'ForStatement' && inside === a.init)
+            if (runsOnce) continue
             context.report({ node, messageId: 'loop' })
             return
           }

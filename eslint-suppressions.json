@@ -568,9 +568,6 @@
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
     "complexity": {
       "count": 2
     },
@@ -657,7 +654,7 @@
       "count": 1
     },
     "aleph/no-prepare-in-loop": {
-      "count": 3
+      "count": 2
     },
     "aleph/no-sql-interpolation": {
       "count": 2
@@ -683,7 +680,7 @@
       "count": 1
     },
     "aleph/no-prepare-in-loop": {
-      "count": 3
+      "count": 2
     },
     "aleph/no-sql-interpolation": {
       "count": 2
@@ -2157,11 +2154,6 @@
   },
   "packages/desktop/scripts/map-styles.ts": {
     "sonarjs/no-duplicate-string": {
-      "count": 1
-    }
-  },
-  "packages/desktop/scripts/map-world.ts": {
-    "aleph/no-prepare-in-loop": {
       "count": 1
     }
   },
