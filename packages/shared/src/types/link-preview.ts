@@ -82,6 +82,7 @@ export function previewSiteOf(url: string): string | null {
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
     return u.hostname.replace(/^www\./, '').toLowerCase()
   } catch {
+    // why: text that isn't a URL has no site.
     return null
   }
 }
@@ -92,6 +93,7 @@ export function playerUrlOf(url: string): string | null {
   try {
     u = new URL(url)
   } catch {
+    // why: text that isn't a URL has no player.
     return null
   }
   const host = u.hostname.replace(/^www\.|^m\./, '').toLowerCase()

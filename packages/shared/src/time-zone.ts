@@ -32,6 +32,7 @@ export function isTimeZone(name: unknown): name is string {
     new Intl.DateTimeFormat('en-US', { timeZone: name })
     return true
   } catch {
+    // why: Intl throws a RangeError for a zone it doesn't know, which is this function's question.
     return false
   }
 }

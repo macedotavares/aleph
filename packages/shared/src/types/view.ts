@@ -203,6 +203,7 @@ export function parseViewWhere(text: string | null | undefined): SearchQuery | n
     const query = JSON.parse(text) as SearchQuery
     return typeof query === 'object' && query !== null && 'filter' in query ? query : null
   } catch {
+    // why: text that isn't JSON isn't a query, which the null says.
     return null
   }
 }

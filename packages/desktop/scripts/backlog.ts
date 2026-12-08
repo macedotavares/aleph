@@ -355,7 +355,8 @@ function watchInbox(folder: string): void {
       let rows: Map<string, string>
       try {
         rows = inboxRows(text())
-      } catch {
+      } catch (err) {
+        console.error(`inbox: unreadable, ${err instanceof Error ? err.message : String(err)}`)
         return
       }
       for (const [id, text] of rows) if (!seen.has(id)) console.log(`inbox: ${id} ${text}`)

@@ -707,7 +707,7 @@ function keysBetween(a: string | null, b: string | null, n: number, hidden?: rea
   try {
     return generateNKeysBetween(a, upper, n)
   } catch {
-    return null
+    return null // why: the key library throws when no key fits between the two or one isn't a key; null says no room.
   }
 }
 
@@ -1095,7 +1095,7 @@ function keyBetween(a: string | null, b: string | null, hidden?: readonly string
   try {
     return generateKeyBetween(a, upper)
   } catch {
-    return null
+    return null // why: the key library throws when no key fits between the two or one isn't a key; null says no room.
   }
 }
 

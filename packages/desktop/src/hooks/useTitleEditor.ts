@@ -242,7 +242,9 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
     settleLabels()
     flushTextEdit()
     // Leaving the title cuts a version of the history, as leaving a row does.
-    void rawLocalDataService.historyCut().catch(() => {})
+    void rawLocalDataService.historyCut().catch((e: unknown) => {
+      console.error('[history] cutting a version failed', e)
+    })
     // The tag menu closes with the title: Escape reaches the editor alone.
     if (tagAnchorRef.current !== -1) closeTag()
     // Sent after the pending save, and IPC keeps the order, so the stored

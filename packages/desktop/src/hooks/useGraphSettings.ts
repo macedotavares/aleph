@@ -64,7 +64,7 @@ export function useGraphSettings({ sceneLocalRef, localWhyRef, pictureRef }: Gra
     try {
       localStorage.setItem(SWITCHES_KEY, JSON.stringify(switches))
     } catch {
-      // Nowhere to keep them; the session still has them.
+      // why: nowhere to keep them; the session still has them.
     }
   }, [panelOpen, showTags, showOptions, showUntagged, showDays])
   useEffect(() => {
@@ -144,7 +144,7 @@ export function useGraphSettingsApplied({ settings, applySwitchesRef }: GraphSet
     try {
       localStorage.setItem(TUNING_KEY, JSON.stringify(tuning))
     } catch {
-      // Nowhere to keep it; the session still has the values.
+      // why: nowhere to keep it; the session still has the values.
     }
     applyTuningRef.current?.(forceTuneRef.current)
     forceTuneRef.current = false

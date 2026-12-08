@@ -52,7 +52,9 @@ export function useCalendarDayNav(currentDate: Date | null, onNavigateToDate: On
       .then((days) => {
         if (!cancelled) setPastDays(new Map(days.map((d) => [d.iso, d])))
       })
-      .catch(() => {})
+      .catch((e: unknown) => {
+        console.error('[calendar] reading the days of the version in view failed', e)
+      })
     return () => {
       cancelled = true
     }

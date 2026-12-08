@@ -73,7 +73,7 @@ export function loadSwitches(): GraphSwitches {
       }
     }
   } catch {
-    // Unreadable or unavailable; the defaults stand.
+    // why: unreadable or unavailable; the defaults stand.
   }
   return switches
 }
