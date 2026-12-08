@@ -3,7 +3,8 @@ import { MOST_LABELS, paintOverlay, type PaintTools } from './graph-canvas.js'
 import { NODE_VEIL } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
 import { ColorChannels, type GraphPaints } from './graph-paints.js'
-import { createScene, paintId, paintIds, type GraphScene } from './graph-scene.js'
+import { createScene, paintId, type GraphScene } from './graph-scene.js'
+import { paintIds } from '../../test-support/scene-paints.js'
 import { present } from '@aleph/shared'
 
 // A context that records what is drawn: each path as the paint it goes

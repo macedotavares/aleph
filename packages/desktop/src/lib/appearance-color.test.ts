@@ -13,12 +13,10 @@ import {
   accentFloor,
   appearanceToCss,
   chromeSurface,
-  deltaEok,
   isInGamut,
   lightDrop,
   maxChroma,
   oklchToRgb,
-  wcagContrast,
   type ChromeSurface,
   type Oklch,
   type Theme,
@@ -153,6 +151,42 @@ function luminanceOf(o: Oklch): number {
 }
 
 const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+
+// The two measures the floors are written in, kept here with the cases that
+// read them and apart from the code they measure (test audit RA11). The
+// conversion to linear sRGB uses the same OKLab constants as the code's.
+
+/** Linear sRGB of an OKLCH colour, possibly outside [0, 1] when out of gamut. */
+function linearSrgb(o: Oklch): [number, number, number] {
+  const hr = (o.h * Math.PI) / 180
+  const a = o.c * Math.cos(hr)
+  const b = o.c * Math.sin(hr)
+  const l3 = (o.l + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m3 = (o.l - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s3 = (o.l - 0.0894841775 * a - 1.291485548 * b) ** 3
+  return [
+    4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+    -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+    -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3,
+  ]
+}
+
+/** Perceptual distance in OKLab (a JND is roughly 0.02). */
+function deltaEok(a: Oklch, b: Oklch): number {
+  const ha = (a.h * Math.PI) / 180
+  const hb = (b.h * Math.PI) / 180
+  return Math.hypot(a.l - b.l, a.c * Math.cos(ha) - b.c * Math.cos(hb), a.c * Math.sin(ha) - b.c * Math.sin(hb))
+}
+
+/** WCAG 2 contrast ratio between two in-gamut OKLCH colours. */
+function wcagContrast(a: Oklch, b: Oklch): number {
+  const unit = (v: number) => Math.min(1, Math.max(0, v))
+  const lum = (o: Oklch): number => {
+    const [r, g, bl] = linearSrgb(o)
+    return 0.2126 * unit(r) + 0.7152 * unit(g) + 0.0722 * unit(bl)
+  }
+  return ratio(lum(a), lum(b))
+}
 
 describe('the floors hold over the whole control space, with nothing clamped', () => {
   const settings: AppearanceSettings[] = []

@@ -84,27 +84,6 @@ export function maxChroma(l: number, h: number): number {
   return lo
 }
 
-/** Perceptual distance in OKLab (a JND is roughly 0.02). */
-export function deltaEok(a: Oklch, b: Oklch): number {
-  const ha = (a.h * Math.PI) / 180
-  const hb = (b.h * Math.PI) / 180
-  const dl = a.l - b.l
-  const da = a.c * Math.cos(ha) - b.c * Math.cos(hb)
-  const db = a.c * Math.sin(ha) - b.c * Math.sin(hb)
-  return Math.hypot(dl, da, db)
-}
-
-/** WCAG 2 contrast ratio between two in-gamut OKLCH colours. */
-export function wcagContrast(a: Oklch, b: Oklch): number {
-  const lum = (o: Oklch): number => {
-    const [r, g, bl] = oklchToLinearSrgb(o.l, o.c, o.h).map(v => Math.min(1, Math.max(0, v)))
-    return 0.2126 * present(r) + 0.7152 * present(g) + 0.0722 * present(bl)
-  }
-  const la = lum(a)
-  const lb = lum(b)
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
-}
-
 /** WCAG 2 relative luminance of an in-gamut OKLCH colour. */
 function luminance(o: Oklch): number {
   const [r, g, b] = oklchToLinearSrgb(o.l, o.c, o.h).map(v => Math.min(1, Math.max(0, v)))
