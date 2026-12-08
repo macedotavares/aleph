@@ -67,7 +67,7 @@ export class Places {
 
   /** Before a gesture: where the rows it makes start. */
   before(ctx: Ctx): number {
-    return (ctx.db.prepare('SELECT COALESCE(MAX(rowid), 0) FROM blocks').pluck().get() as number) ?? 0
+    return (ctx.db.prepare('SELECT COALESCE(MAX(rowid), 0) FROM blocks').pluck().get() as number | undefined) ?? 0
   }
 
   /** After a gesture: its new rows stamped with the place they were made in. */

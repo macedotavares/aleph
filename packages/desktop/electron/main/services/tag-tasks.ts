@@ -145,7 +145,7 @@ function blockTaskRule(db: Database, blockId: string): BlockRule {
   const mappings: Mapping[] = []
   for (const tag of tags) {
     const { setting } = effectiveTagTask(db, tag)
-    if (setting === null || setting.mode !== 'on') continue
+    if (setting?.mode !== 'on') continue
     makesTask = true
     const m = mappingOf(db, setting)
     if (m !== null && !mappings.some(x => x.fieldId === m.fieldId)) mappings.push(m)

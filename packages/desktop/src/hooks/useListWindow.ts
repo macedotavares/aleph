@@ -72,7 +72,7 @@ export function useListWindow<T>(
 
   const complete = (h: Held<T>, chunk: number) => {
     const entries = h.chunks.get(chunk)
-    return entries !== undefined && entries.length === Math.min(ENTRIES_CHUNK, h.length - chunk * ENTRIES_CHUNK)
+    return entries?.length === Math.min(ENTRIES_CHUNK, h.length - chunk * ENTRIES_CHUNK)
   }
 
   /** The chunks given, read and held; the farthest from the view let go past `HELD_CHUNKS`. */

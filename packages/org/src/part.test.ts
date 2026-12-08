@@ -581,7 +581,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
     if (!ok) throw new Error(what())
   }
   const alike = (x: readonly string[] | undefined, y: readonly string[] | undefined): boolean =>
-    x !== undefined && y !== undefined && x.length === y.length && x.every((id, k) => id === y[k])
+    x !== undefined && x.length === y?.length && x.every((id, k) => id === y[k])
   /** The headings a part's text holds, as lists, read from its stars and its ids alone. */
   const partOf = (text: string): Outline => {
     const h = scanHeadings(text)
@@ -623,7 +623,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
       for (const [id, node] of whole.nodes) {
         if (kept.nodes.has(id)) continue
         const theirs = other.nodes.get(id)
-        hold(theirs !== undefined && theirs.parent === node.parent && theirs.title === node.title, () => `${at}: ${id} left out, and it differs`)
+        hold(theirs?.parent === node.parent && theirs.title === node.title, () => `${at}: ${id} left out, and it differs`)
         hold(alike(other.lists.get(id), whole.lists.get(id)), () => `${at}: ${id} left out, and its list differs`)
         hold(!otherKept.nodes.has(id), () => `${at}: ${id} left out of one text alone`)
       }

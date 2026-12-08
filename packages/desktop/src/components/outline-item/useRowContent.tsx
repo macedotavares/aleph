@@ -430,7 +430,7 @@ export function useRowContent(
         return
       }
       const el = divRef.current
-      if (!el || !el.contains(chip)) return
+      if (!el?.contains(chip)) return
       removeAtomFromEditor(chip)
       ensureTrailingTextNode(el)
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }))

@@ -76,7 +76,7 @@ export function setTagFieldSetting(ctx: Ctx, propertyId: string, tag: string, pa
   } else {
     const position =
       was?.position ??
-      ((db.prepare('SELECT coalesce(max(position), -1) + 1 FROM tag_field_settings WHERE property_id = ?').pluck().get(propertyId) as number) ?? 0)
+      ((db.prepare('SELECT coalesce(max(position), -1) + 1 FROM tag_field_settings WHERE property_id = ?').pluck().get(propertyId) as number | undefined) ?? 0)
     db.prepare(
       'INSERT INTO tag_field_settings (property_id, tag, inverse_name, part_of, position) VALUES (?, ?, ?, ?, ?) ' +
         'ON CONFLICT (property_id, tag) DO UPDATE SET inverse_name = excluded.inverse_name, part_of = excluded.part_of',

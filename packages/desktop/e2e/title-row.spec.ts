@@ -47,8 +47,8 @@ async function focused(page: Page): Promise<string> {
   return page.evaluate(() => {
     const a = document.activeElement as HTMLElement | null
     if (!a || a === document.body) return 'body'
-    if (a.classList.contains('hoist-title')) return `title:${a.textContent ?? ''}`
-    if (a.classList.contains('block-editor-input')) return `row:${a.textContent ?? ''}`
+    if (a.classList.contains('hoist-title')) return `title:${a.textContent}`
+    if (a.classList.contains('block-editor-input')) return `row:${a.textContent}`
     if (a.classList.contains('outline-item-add-row')) return 'add-row'
     return a.tagName
   })

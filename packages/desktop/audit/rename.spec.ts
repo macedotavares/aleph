@@ -293,7 +293,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     const heap = { start: 0, peakUsed: 0, peakTotal: 0, samples: 0, series: [] as Array<[number, number]>, peakAt: 0 }
     // Kept with the results as it goes, so a run the app quits still says its peak.
     out['heapSampled'] = heap
-    let sampling = true
+    let sampling = true as boolean
     const sampler = (async () => {
       while (sampling) {
         const [used, total] = await s.app.evaluate(() => {

@@ -53,7 +53,7 @@ function keepPages(prev: Map<string, PropertyPagination>, next: Map<string, Prop
   if (prev.size !== next.size) return next
   for (const [id, page] of next) {
     const old = prev.get(id)
-    if (old === undefined || old.entries !== page.entries || old.offset !== page.offset || old.total !== page.total) return next
+    if (old?.entries !== page.entries || old.offset !== page.offset || old.total !== page.total) return next
   }
   return prev
 }

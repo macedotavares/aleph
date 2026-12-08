@@ -906,7 +906,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         <LinkLabelEditor
           pill={webLabelAnchor}
           placeholder="Link text…"
-          href={webLabelAnchor.dataset['href'] ?? normalizeAutoLinkUrl(webLabelAnchor.textContent ?? '')}
+          href={webLabelAnchor.dataset['href'] ?? normalizeAutoLinkUrl(webLabelAnchor.textContent)}
           onSave={(label, opts) => void editLinkLabel(webLabelAnchor, label, opts)}
           onClose={() => setWebLabelAnchor(null)}
         />

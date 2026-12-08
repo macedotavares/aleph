@@ -34,7 +34,7 @@ export function installDevices(s: SessionOpen): void {
    */
   s.fileFromPhone = (file: (ctx: Ctx) => number): boolean => {
     const ctx = s.current?.ctx
-    if (s.stopped || ctx === undefined || ctx.db !== s.db || !s.db.open) return false
+    if (s.stopped || ctx?.db !== s.db || !s.db.open) return false
     // The computer that writes the files files them (EA13b); a take's
     // landing goes first (part 8c), and so does a large write of your own
     // with every call that waits behind it (EA15b part 3), and changed
@@ -68,7 +68,7 @@ export function installDevices(s: SessionOpen): void {
    */
   s.takeFromDevices = (): void => {
     const ctx = s.current?.ctx
-    if (s.stopped || s.document === null || ctx === undefined || ctx.db !== s.db || !s.db.open) return
+    if (s.stopped || s.document === null || ctx?.db !== s.db || !s.db.open) return
     // One take at a time, and none while a large write of your own runs (EA15b part 3), changed files are
     // read in the jobs process (part 4) or a reload runs in turns (part 4b), whose landing reloads the index: the next poll takes it.
     if (s.taking || s.writing || s.reloading()) return

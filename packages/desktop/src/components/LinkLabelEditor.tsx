@@ -34,7 +34,7 @@ export function LinkLabelEditor({
   const addressRef = useRef(address)
   addressRef.current = address
   // A bare address, or a label that is its address, shows no label.
-  const shown = pill.textContent ?? ''
+  const shown = pill.textContent
   const [value, setValue] = useState(href !== undefined && (shown === href || pill.classList.contains('auto-link')) ? '' : shown)
   const { block: target, main, names } = useOtherNames(pill.dataset.linkId ?? '')
   const typed = value.trim()

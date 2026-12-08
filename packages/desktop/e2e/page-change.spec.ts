@@ -146,9 +146,9 @@ test('a pinned search node opens with its results under its title, never the pag
       const w = window as unknown as { __updates: Array<{ titles: string[]; rows: string[] }> }
       w.__updates = []
       const read = () => w.__updates.push({
-        titles: [...document.querySelectorAll('.hoist-title')].map((el) => (el.textContent ?? '').trim()),
+        titles: [...document.querySelectorAll('.hoist-title')].map((el) => el.textContent.trim()),
         rows: [...document.querySelectorAll('.app-main:not(.app-main--side) .block-editor-input:not([data-title-row])')]
-          .map((el) => (el.textContent ?? '').replace(/\u200b/g, '').trim()),
+          .map((el) => el.textContent.replace(/\u200b/g, '').trim()),
       })
       new MutationObserver(read).observe(document.body, { childList: true, subtree: true, characterData: true })
     })

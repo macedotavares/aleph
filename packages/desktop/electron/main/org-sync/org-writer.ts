@@ -527,7 +527,7 @@ export class OrgWriter {
     let records: ReturnType<typeof readOrgFileRecords> | null = null
     const sizeOf = this.steps.sizeOf ?? ((path: string) => (records ??= readOrgFileRecords(db)).get(path)?.size ?? 0)
     const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
-    let marked = false
+    let marked = false as boolean
     let holdersRendered = 0
     let charsRendered = 0
     let landing = false
@@ -536,8 +536,8 @@ export class OrgWriter {
       const name = writtenName(db, id)
       let entry = this.catching.get(id)
       // Its last holder is rendered: it waits for the save that lands them.
-      if (entry !== undefined && entry.name === name && waiting.get(id) === entry) continue
-      if (entry === undefined || entry.name !== name) {
+      if (entry?.name === name && waiting.get(id) === entry) continue
+      if (entry?.name !== name) {
         entry = { name, holders: null, gathered: [], after: 0, fields: false, resolved: 0, queues: new Map(), sorted: new Set(), steps: 0 }
         this.catching.set(id, entry)
         this.named.add(id)
@@ -1412,7 +1412,7 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // An empty date is written while something links to it.
   for (const id of linked) {
     const path = where.headingFile(id)
-    if (path !== null && path.startsWith('calendar/')) paths.add(path)
+    if (path?.startsWith('calendar/')) paths.add(path)
   }
   // A page that left the Library, or whose time moved, leaves its month.
   if (lists.has(LIBRARY_BLOCK_ID)) {

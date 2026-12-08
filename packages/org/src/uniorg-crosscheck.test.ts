@@ -102,23 +102,23 @@ function viaUniorg(src: string): UniHeading[] {
         level: node['level'] as number,
         // uniorg's rawValue already has the tag suffix stripped, and its own
         // `tags` field carries them.
-        raw: ((node['rawValue'] as string) ?? '').replace(/\s+$/u, ''),
-        tags: [...((node['tags'] as string[]) ?? [])],
+        raw: ((node['rawValue'] as string | undefined) ?? '').replace(/\s+$/u, ''),
+        tags: [...((node['tags'] as string[] | undefined) ?? [])],
         props: [],
       })
     }
     if (node['type'] === 'property-drawer') {
       const target = out[out.length - 1]
       if (target) {
-        for (const c of (node['children'] as Array<Record<string, unknown>>) ?? []) {
+        for (const c of (node['children'] as Array<Record<string, unknown>> | undefined) ?? []) {
           if (c['type'] === 'node-property') {
-            target.props.push([c['key'] as string, ((c['value'] as string) ?? '').trim()])
+            target.props.push([c['key'] as string, ((c['value'] as string | undefined) ?? '').trim()])
           }
         }
       }
       return
     }
-    for (const c of (node['children'] as Array<Record<string, unknown>>) ?? []) walk(c)
+    for (const c of (node['children'] as Array<Record<string, unknown>> | undefined) ?? []) walk(c)
   }
   walk(ast)
   return out

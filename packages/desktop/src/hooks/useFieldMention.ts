@@ -44,7 +44,7 @@ export function useFieldMentionEntries(
       return
     }
     let cancelled = false
-    const label = pill.textContent ?? ''
+    const label = pill.textContent
     void Promise.all([localDataService.fieldsTakingNode(holderId, nodeId), localDataService.getBlockProperties(holderId)])
       .then(([ids, fields]) => {
         if (cancelled) return

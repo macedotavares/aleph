@@ -176,7 +176,7 @@ export function queryToDraft(
   q: SearchQuery | null,
   idByKey: (key: string) => string | undefined,
 ): PanelDraft {
-  if (!q || !q.filter) return { combinator: 'all', clauses: [] }
+  if (!q?.filter) return { combinator: 'all', clauses: [] }
   const f = q.filter
   if (f.kind === 'all' || f.kind === 'any') {
     const clauses: ClauseDraft[] = []

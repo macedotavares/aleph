@@ -253,7 +253,7 @@ export function installOutside(s: SessionOpen): void {
         else if (records.has(file.path)) out.set(file.path, null)
         continue
       }
-      if (now === undefined || now.size !== file.record.size || now.mtimeMs !== file.record.mtimeMs) {
+      if (now?.size !== file.record.size || now.mtimeMs !== file.record.mtimeMs) {
         if (file.copy !== null) rmSync(file.copy, { force: true })
         moved = true
         continue
@@ -324,7 +324,7 @@ export function installOutside(s: SessionOpen): void {
     for (const [path, stamp] of listing.files) {
       if (!namedByLayout(path)) continue
       const r = records.get(path)
-      if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
+      if (r?.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
       paths.push(path)
       bytes += stamp.size
     }

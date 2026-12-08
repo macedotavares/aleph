@@ -683,7 +683,7 @@ export function copyEdit(
     const count = present(row.facts).children
     if (count === 0) return id
     const own = held(row.block.id)
-    if (own === undefined || own.length !== count) return null
+    if (own?.length !== count) return null
     lists.set(listKey(id.blockId), [])
     const under = keysBetween(null, null, own.length)
     if (under === null) return null
@@ -1318,7 +1318,7 @@ function applyTask(
   const parents = new Map<string, BlockWithPlacement>()
   for (const key of new Set([...lists.keys(), ...out.keys()])) {
     const rows = read(key)
-    if (rows === undefined || !rows.some((r) => r.block.id === op.blockId)) continue
+    if (!rows?.some((r) => r.block.id === op.blockId)) continue
     // A list a view orders is counted, and its row left to the read.
     const inOrder = shownInOrder(rows, op.blockId)
     const next = rows.map((r) => {
@@ -1658,7 +1658,7 @@ function countRow(
   const task = row.block.task ?? null
   for (const key of new Set([...lists.keys(), ...out.keys()])) {
     const rows = read(key)
-    if (rows === undefined || !rows.some((r) => r.block.id === parentId && r.facts !== undefined)) continue
+    if (!rows?.some((r) => r.block.id === parentId && r.facts !== undefined)) continue
     out.set(
       key,
       rows.map((r) => {

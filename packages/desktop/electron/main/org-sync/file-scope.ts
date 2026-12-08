@@ -293,7 +293,7 @@ export class IndexFiles extends IndexWalk {
     const y = year !== null && this.firstDated(parent, DAYS_BLOCK_ID, other => readYearHeading(other) === year) ? year : null
     if (y === null) return null
     const m = readMonthHeading(this.content(id))
-    if (m === null || m.y !== y) return null
+    if (m?.y !== y) return null
     return this.firstDated(id, parent, other => {
       const read = readMonthHeading(other)
       return read !== null && read.y === y && read.m === m.m
@@ -983,7 +983,7 @@ class FileScopeWalk extends IndexWalk {
       // Whether the year writes a file reads its months, and their days.
       for (const month of this.children(node)) {
         const m = readMonthHeading(this.content(month))
-        if (m === null || m.y !== y || this.elsewhere(month, node)) continue
+        if (m?.y !== y || this.elsewhere(month, node)) continue
         this.blocks.add(month)
         this.parents.add(month)
         for (const day of this.children(month)) {
@@ -1054,7 +1054,7 @@ class FileScopeWalk extends IndexWalk {
     let found: string | null = null
     for (const child of this.list(yearNode)) {
       const read = readMonthHeading(this.content(child))
-      if (read === null || read.y !== y || read.m !== m || this.elsewhere(child, yearNode)) continue
+      if (read?.y !== y || read.m !== m || this.elsewhere(child, yearNode)) continue
       if (found !== null) throw new Unscoped()
       found = child
     }

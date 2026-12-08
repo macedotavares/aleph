@@ -432,7 +432,7 @@ function readTagged(): string[] {
     const editor = row.querySelector('.block-editor-input, .pill-widget')
     const box = row.querySelector('.task-checkbox')
     const mark = box === null ? '' : box.classList.contains('is-done') ? '[done]' : '[todo]'
-    const tags = [...row.querySelectorAll('.block-tag-name')].map((t) => `#${t.textContent ?? ''}`)
+    const tags = [...row.querySelectorAll('.block-tag-name')].map((t) => `#${t.textContent}`)
     const text = (editor?.textContent ?? '').replace(/\u200B/g, '').trim()
     lines.push('  '.repeat(depth) + [mark, text, ...tags].filter((part) => part !== '').join(' '))
   }

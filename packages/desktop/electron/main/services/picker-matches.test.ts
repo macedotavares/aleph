@@ -159,7 +159,7 @@ describe("the pickers and the search rule (S5)", () => {
       // is listed, marked so the picker keeps Enter from picking it.
       const sofie = found(ctx, 'sofie')
       expect(sofie.map((r) => r.id)).toEqual(expect.arrayContaining([MARTA, PEDIDO]))
-      expect(sofie.every((r) => r.near !== undefined && r.near.includes('marta'))).toBe(true)
+      expect(sofie.every((r) => r.near?.includes('marta'))).toBe(true)
       // Words every row holds bring no row a typo found.
       expect(found(ctx, 'marta').every((r) => r.near === undefined)).toBe(true)
     }, WORDS_ORG) })

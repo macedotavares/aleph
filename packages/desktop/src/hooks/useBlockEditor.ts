@@ -406,7 +406,7 @@ export function useBlockEditor({
     const el = divRef.current
     const fire = onCodePrefixRef.current
     if (!el || !fire || codeRef.current) return false
-    if ((el.textContent ?? '') !== '```' || getCursorOffset(el) !== 3) return false
+    if (el.textContent !== '```' || getCursorOffset(el) !== 3) return false
     el.textContent = ''
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -627,7 +627,7 @@ export function useBlockEditor({
       // and a pick put the space inside the link or lost it, and the next
       // word joined the label (TASKS.md, 2026-10-08).
       const caret = getCursorOffset(el)
-      const trailing = /\s+$/u.exec((el.textContent ?? '').slice(anchor, caret))?.[0] ?? ''
+      const trailing = /\s+$/u.exec(el.textContent.slice(anchor, caret))?.[0] ?? ''
       if (trailing.length > 0) setCursorAt(el, caret - trailing.length)
       insertPillAtCursor(el, id, label, anchor)
       if (trailing.length > 0) setCursorAt(el, anchor + label.length + trailing.length)
@@ -1211,7 +1211,7 @@ export function useBlockEditor({
     repairInlineCode(el, { event: e.nativeEvent })
     // Mention/tag trigger detection runs against visible text (what the user
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
-    const visible = el.textContent ?? ''
+    const visible = el.textContent
     const cursorOffset = getCursorOffset(el)
     // `?` as the only character of a plain block converts it to a search
     // node. Detected before the autocomplete logic runs so we don't try to
@@ -1368,7 +1368,7 @@ export function useBlockEditor({
     async (el: HTMLElement, address: string, nodeId: string, asClones: boolean) => {
       closeTypingRun()
       const before = serializeEditorDOM(el)
-      const visible = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
+      const visible = el.textContent.replace(/[\u200b\ufeff]/gu, '')
       const at = visible.trim() === '' ? 'replace' : getCursorOffset(el) === 0 ? 'before' : 'after'
       const range = getSelectionRange(el)
       const selected = range !== null && range.start !== range.end ? range : null
@@ -1434,7 +1434,7 @@ export function useBlockEditor({
         e.preventDefault()
         closeTypingRun()
         flushPendingSave(el)
-        const visible = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
+        const visible = el.textContent.replace(/[\u200b\ufeff]/gu, '')
         const at = visible.trim() === '' ? 'replace' : getCursorOffset(el) === 0 ? 'before' : 'after'
         void rowsPaste({ payload, text, asClones, at })
         return
@@ -1443,7 +1443,7 @@ export function useBlockEditor({
       // The rows the paste becomes, line endings from any system read alike:
       // no leading spaces where a line starts a row, and no blank rows
       // (`pasteLines`).
-      const before = (el.textContent ?? '').slice(0, getCursorOffset(el))
+      const before = el.textContent.slice(0, getCursorOffset(el))
       const lines = pasteLines(text, startsRow(before))
 
       if (lines.length === 1 || singleRowRef.current) {

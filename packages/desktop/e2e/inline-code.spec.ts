@@ -39,7 +39,7 @@ async function state(page: Page) {
     const pre = document.createRange()
     pre.selectNodeContents(el)
     pre.setEnd(inPage(sel.focusNode), sel.focusOffset)
-    return { html: el.innerHTML, text: el.textContent ?? '', caret: pre.toString().length }
+    return { html: el.innerHTML, text: el.textContent, caret: pre.toString().length }
   })
 }
 

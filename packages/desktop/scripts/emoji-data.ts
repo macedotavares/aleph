@@ -49,7 +49,7 @@ export function buildEmojiData(): EmojiData {
     const words = new Set<string>()
     for (const l of EMOJI_LANGS) for (const tag of byLang[l].get(e.hexcode)?.tags ?? []) for (const w of searchWords(tag)) words.add(w)
     const skins = e.skins?.filter((s) => typeof s.tone === 'number').sort((a, b) => (a.tone as number) - (b.tone as number)).map((s) => s.emoji)
-    emojis.push(skins !== undefined && skins.length === 5 ? [e.emoji, e.group, e.version, labels, [...words].join(' '), skins] : [e.emoji, e.group, e.version, labels, [...words].join(' ')])
+    emojis.push(skins?.length === 5 ? [e.emoji, e.group, e.version, labels, [...words].join(' '), skins] : [e.emoji, e.group, e.version, labels, [...words].join(' ')])
   }
   const groups: string[] = []
   for (const g of read<Messages>('en', 'messages.json').groups) groups[g.order] = g.order === COMPONENTS ? '' : capital(g.message)

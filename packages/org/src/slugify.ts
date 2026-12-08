@@ -146,6 +146,6 @@ export function resolveDrawerKey(
   const ids = slugToIds.get(key)
   // An ambiguous plain slug resolves to nothing — the disambiguated form is
   // what carries the answer.
-  if (ids && ids.length === 1) return present(ids[0])
+  if (ids?.length === 1) return present(ids[0])
   return null
 }

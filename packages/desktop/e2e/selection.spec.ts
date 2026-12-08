@@ -42,7 +42,7 @@ const text = (page: Page, title: string) =>
 async function selected(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll('.outline-item-row.is-selected .block-editor-input')]
-      .map((el) => (el.textContent ?? '').trim())
+      .map((el) => el.textContent.trim())
       .filter((t) => t !== ''),
   )
 }

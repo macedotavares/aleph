@@ -23,7 +23,7 @@ export function beginChipRename(
   const label = chip.querySelector<HTMLElement>('.file-chip-label')
   const from = chip.dataset['filePath']
   if (!label || !from || chip.dataset['renaming'] === 'true') return
-  const original = label.textContent ?? ''
+  const original = label.textContent
   chip.dataset['renaming'] = 'true'
   label.contentEditable = 'plaintext-only'
 
@@ -44,7 +44,7 @@ export function beginChipRename(
     if (settled) return
     settled = true
     cleanup()
-    const typed = (label.textContent ?? '').trim()
+    const typed = label.textContent.trim()
     if (typed === '' || typed === original) {
       restore()
       return

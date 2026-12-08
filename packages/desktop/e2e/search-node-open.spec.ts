@@ -51,7 +51,7 @@ test('a search node opens whole: no frame shows its body before its Search panel
         if (v === null || v === undefined) throw new Error('expected a value')
         return v
       }
-      const head = inPage([...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === 'Tasks'))
+      const head = inPage([...document.querySelectorAll('.block-editor-input')].find((el) => el.textContent.trim() === 'Tasks'))
       const own = inPage(head.closest('.outline-item'))
       const w = window as unknown as { frames: Frame[]; sampling: boolean }
       w.frames = []

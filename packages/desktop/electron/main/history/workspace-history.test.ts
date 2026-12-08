@@ -288,7 +288,7 @@ GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
     await h.settled()
     // About the file at 25,000 blocks: 10 MB.
     const big = V1 + 'A line of a long note, as a workspace of many blocks holds.\n'.repeat(170_000)
-    let busy = true
+    let busy = true as boolean
     const queries = (async () => {
       // The loop held 50 ms at a time and free between, as the snapshot's
       // queries keep it.

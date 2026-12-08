@@ -68,7 +68,7 @@ function plainRow(page: Page, index: number): Promise<{ x: number; y: number } |
       const onScreen = r.width > 0 && r.height > 0 && r.left > 260 && r.top > 60 && r.bottom < window.innerHeight - 20
       // The page's own rows: a reference below them edits its block, but Enter and Tab don't apply there.
       const own = e.closest('.references-section, .property-table') === null
-      return onScreen && own && e.children.length === 0 && (e.textContent ?? '').trim().length > 3
+      return onScreen && own && e.children.length === 0 && e.textContent.trim().length > 3
     })
     const e = i < 0 ? editors.at(i) : editors[i]
     if (e === undefined) return null

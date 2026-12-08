@@ -460,7 +460,7 @@ test('text typed after a pill row and taken back leaves a row that looks as the 
     // The letters taken back leave the space typing beside the pill brought.
     for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
     await expect(row).toHaveClass(/is-virtual-pill/)
-    expect(await editor.evaluate((el) => /\S\s+$/u.test((el.textContent ?? '').replaceAll('\u200B', '')))).toBe(true)
+    expect(await editor.evaluate((el) => /\S\s+$/u.test(el.textContent.replaceAll('\u200B', '')))).toBe(true)
     expect(Math.abs((await x(row)) - rest), 'the tag, a space after the link').toBeLessThan(0.5)
     // The space deleted, the tag stays.
     await page.keyboard.press('Backspace')

@@ -157,7 +157,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
   }, [])
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const p = press.current
-    if (p === null || p.id !== e.pointerId) return
+    if (p?.id !== e.pointerId) return
     const dx = e.clientX - p.x
     const dy = e.clientY - p.y
     if (!p.dragging) {
@@ -171,7 +171,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
   }, [show])
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     const p = press.current
-    if (p === null || p.id !== e.pointerId) return
+    if (p?.id !== e.pointerId) return
     press.current = null
     if (p.dragging) {
       ;(e.currentTarget).releasePointerCapture(e.pointerId)

@@ -194,7 +194,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     void localDataService.historyVersions(node).then((versions) => {
       const now = stateRef.current
-      if (cancelled || now === null || now.node !== s.node || versions.length === 0) return
+      if (cancelled || now?.node !== s.node || versions.length === 0) return
       let at = shown === undefined ? 0 : versions.findIndex((v) => v.commit === shown.commit)
       if (at === -1 && shown !== undefined) {
         at = versions.findIndex((v) => v.at <= shown.at)

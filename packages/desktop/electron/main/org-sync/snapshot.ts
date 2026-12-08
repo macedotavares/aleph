@@ -742,7 +742,7 @@ export class SnapshotWriter {
     if ((this.first === null && !this.running) || this.session.pending()) return
     const ctx = this.session.ctx()
     if (ctx === null) return
-    let late = false
+    let late = false as boolean
     let timer: NodeJS.Timeout | undefined
     const waited = new Promise<null>(resolve => {
       timer = setTimeout(() => {

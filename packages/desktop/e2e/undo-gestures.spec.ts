@@ -45,7 +45,7 @@ function screen(page: Page): Promise<string[]> {
       let out = ''
       for (const node of editor.childNodes) {
         if (node.nodeType === Node.TEXT_NODE) out += node.textContent ?? ''
-        else if (node instanceof HTMLElement && node.classList.contains('inline-link')) out += `[${node.textContent ?? ''}]`
+        else if (node instanceof HTMLElement && node.classList.contains('inline-link')) out += `[${node.textContent}]`
         else out += node.textContent ?? ''
       }
       return out.replace(/\u200B/g, '')
@@ -58,7 +58,7 @@ function screen(page: Page): Promise<string[]> {
         if (el.classList.contains('outline-item-children')) depth++
       }
       const editor = row.querySelector('.block-editor-input, .pill-widget')
-      const tags = [...row.querySelectorAll(':scope .block-tag-name')].map((t) => ` #${t.textContent ?? ''}`)
+      const tags = [...row.querySelectorAll(':scope .block-tag-name')].map((t) => ` #${t.textContent}`)
       lines.push('  '.repeat(depth) + (editor ? text(editor) : '') + tags.join(''))
     }
     return lines

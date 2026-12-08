@@ -331,7 +331,7 @@ export function useDrawnCaret(): void {
       intentEl = document.activeElement
       if (e.key === 'ArrowRight' && e.metaKey && !e.shiftKey && !e.altKey && !e.ctrlKey) {
         intent = { kind: 'lineEnd' }
-      } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.metaKey && !e.shiftKey && last && last.position.el === document.activeElement) {
+      } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.metaKey && !e.shiftKey && last?.position.el === document.activeElement) {
         intent = { kind: 'vertical', dir: e.key === 'ArrowUp' ? 'up' : 'down', fromTop: last.box.top - last.elTop }
       } else {
         intent = { kind: 'none' }

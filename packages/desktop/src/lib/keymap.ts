@@ -50,7 +50,7 @@ let merged: { shortcuts: Keymap; mac: Keymap; keymap: Keymap } | null = null
 /** The keys the person changed: the workspace's, and this Mac's for the global actions. */
 export function currentOverrides(): Keymap {
   const shortcuts = workspaceSettings().shortcuts
-  if (merged === null || merged.shortcuts !== shortcuts || merged.mac !== macKeys) {
+  if (merged?.shortcuts !== shortcuts || merged.mac !== macKeys) {
     merged = { shortcuts, mac: macKeys, keymap: { ...shortcuts, ...macKeys } }
   }
   return merged.keymap
@@ -166,7 +166,7 @@ let ctrlBound: { overrides: Keymap; bindings: Parsed[] } | null = null
 /** The keys in force that name Ctrl, as the person's changes leave them: theirs, else each action's default. */
 function ctrlBindings(): Parsed[] {
   const overrides = currentOverrides()
-  if (ctrlBound === null || ctrlBound.overrides !== overrides) {
+  if (ctrlBound?.overrides !== overrides) {
     const bindings: Parsed[] = []
     for (const k of effectiveAll(overrides)) if (k.ctrl) bindings.push(k)
     ctrlBound = { overrides, bindings }

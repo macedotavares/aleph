@@ -71,7 +71,7 @@ describe('WorkspaceMenu', () => {
 
   it('lists the recents, then New and Open', async () => {
     await openMenu()
-    const labels = screen.getAllByRole('menuitem').map(i => i.textContent ?? '')
+    const labels = screen.getAllByRole('menuitem').map(i => i.textContent)
     expect(labels[0]).toContain('ACME')
     expect(labels[1]).toContain('notes')
     expect(labels[2]).toContain('Not found')

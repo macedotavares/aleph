@@ -448,7 +448,7 @@ export function splitText(text: string, zone: string, now: number = Date.now()):
           yearFile(y),
           month => {
             const m = readMonthHeading(month.text)
-            if (m === null || m.y !== y || files.has(monthFile(y, m.m))) return false
+            if (m?.y !== y || files.has(monthFile(y, m.m))) return false
             node(month, monthFile(y, m.m))
             return true
           },

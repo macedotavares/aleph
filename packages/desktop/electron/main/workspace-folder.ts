@@ -341,7 +341,7 @@ export function changedFiles(
   for (const [path, stamp] of listing.files) {
     if (!only(path)) continue
     const r = records.get(path)
-    if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
+    if (r?.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
     let bytes: Buffer
     try {
       bytes = readFileSync(join(dir, path))
@@ -353,14 +353,14 @@ export function changedFiles(
       continue
     }
     let blob = blobOfBytes(bytes)
-    if (r !== undefined && blob === r.blob) {
+    if (blob === r?.blob) {
       same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
       continue
     }
     const text = bytes.toString('utf8')
     const whole = isUtf8(bytes)
     if (!whole) blob = blobId(text)
-    if (r !== undefined && blob === r.blob) {
+    if (blob === r?.blob) {
       same?.(path, { blob, size: stamp.size, mtimeMs: stamp.mtimeMs })
       continue
     }

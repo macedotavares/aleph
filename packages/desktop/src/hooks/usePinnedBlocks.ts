@@ -13,7 +13,7 @@ const PINNED_TOPIC = `children:${FAVORITES_BLOCK_ID}`
 let shared: { version: number; read: Promise<BlockWithPlacement[]>; rows: BlockWithPlacement[] | null } | null = null
 
 function readPinned(version: number): { read: Promise<BlockWithPlacement[]>; rows: BlockWithPlacement[] | null } {
-  if (shared === null || shared.version !== version) {
+  if (shared?.version !== version) {
     const entry: { version: number; read: Promise<BlockWithPlacement[]>; rows: BlockWithPlacement[] | null } = {
       version,
       read: localDataService.getPinnedBlocks(),

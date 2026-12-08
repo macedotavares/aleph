@@ -462,7 +462,7 @@ export function installReload(s: SessionOpen): void {
         attempt = null
         // On again before anything else writes: a call that waited, a save, the next try.
         on.pragma('foreign_keys = ON')
-        if (!committed || tried.result === null || !tried.result.ok) return
+        if (!committed || !tried.result?.ok) return
         landed = true
         const { plan } = tried
         landReload({ ...tried.result, conflicts: plan.conflicts, read: plan.read, whole: plan.whole, tries: plan.tries }, true)
@@ -532,7 +532,7 @@ export function installReload(s: SessionOpen): void {
     const now = stampsOf(s.folder, [...files.keys()])
     for (const [path, file] of files) {
       const stamp = now.get(path)
-      if (file === null ? stamp !== undefined : stamp === undefined || stamp.size !== file.record.size || stamp.mtimeMs !== file.record.mtimeMs) return true
+      if (file === null ? stamp !== undefined : stamp?.size !== file.record.size || stamp.mtimeMs !== file.record.mtimeMs) return true
     }
     return false
   }

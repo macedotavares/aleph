@@ -42,7 +42,7 @@ function readOutline(): string[] {
   const text = (editor: Element): string => {
     let out = ''
     for (const node of editor.childNodes) {
-      if (node instanceof HTMLElement && node.classList.contains('inline-link')) out += `[${node.textContent ?? ''}]`
+      if (node instanceof HTMLElement && node.classList.contains('inline-link')) out += `[${node.textContent}]`
       else out += node.textContent ?? ''
     }
     return out.replace(/\u200B/g, '')

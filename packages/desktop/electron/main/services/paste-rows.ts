@@ -347,7 +347,7 @@ export function copyRowsAt(ctx: Ctx, op: CopyOp): void {
   const parentOf = statement(db, 'SELECT block_id, parent_id FROM placements WHERE id = ?')
   for (const source of op.sources) {
     const at = parentOf.get(source.placementId) as { block_id: string; parent_id: string | null } | undefined
-    if (at === undefined || at.block_id !== source.blockId || at.parent_id !== op.parentId) throw AppError.invalidInput(`The row moved since the copy was made: ${source.placementId}`)
+    if (at?.block_id !== source.blockId || at.parent_id !== op.parentId) throw AppError.invalidInput(`The row moved since the copy was made: ${source.placementId}`)
   }
   assertCanHoldRows(ctx, op.parentId)
   if ((routeUnderTag(ctx, op.parentId, { id: null, kind: null }) ?? op.parentId) !== op.parentId) throw AppError.invalidInput(`Rows copied under ${op.parentId} go into its Template`)
@@ -529,7 +529,7 @@ function bringBack(
       : (statement(db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(source.placementId) as
           | { block_id: string; parent_id: string | null; position: string }
           | undefined)
-  if (cut && trashed && placement !== undefined && placement.block_id === source.blockId && source.placementId !== null) {
+  if (cut && trashed && placement?.block_id === source.blockId && source.placementId !== null) {
     restoreBlock(ctx, source.blockId)
     movePlacement(ctx, source.placementId, parentId, key)
     receipt.restored.push({

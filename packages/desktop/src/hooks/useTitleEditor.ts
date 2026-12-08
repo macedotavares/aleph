@@ -128,7 +128,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       // Detect # query at the caret. Visible text is what the user sees and
       // typed (pills resolve to their labels); offsets line up with the
       // editor-dom helpers used to strip the trigger text on apply.
-      let visible = el.textContent ?? ''
+      let visible = el.textContent
       let cursor = getCursorOffset(el)
       const makeTask = taskPrefixRef.current
       const prefix = makeTask ? typedTaskPrefix(visible, cursor) : 0
@@ -137,7 +137,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
         setCursorAt(el, 0)
         settleTextEdit(blockId, serializeEditorDOM(el))
         makeTask()
-        visible = el.textContent ?? ''
+        visible = el.textContent
         cursor = 0
       }
       // A paste is text, whatever it holds; the menu opens on typing alone,

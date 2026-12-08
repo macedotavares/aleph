@@ -1,7 +1,7 @@
 import { historyScope } from './history-scope.js'
 import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
-import type { OriginChange } from '@aleph/shared'
-import type { LongWriteProgress } from '@aleph/shared'
+import type { LongWriteProgress, OriginChange } from '@aleph/shared'
+import { bridgeOrNone } from './bridge-or-none.js'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
 import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
@@ -243,12 +243,12 @@ function flush(): void {
 
 /** Whether the window checks what it shows after each landing (EA6): the e2e harness's ALEPH_VERIFY_CHANGES. */
 export function verifiesChanges(): boolean {
-  return typeof window !== 'undefined' && window.aleph?.verifyChanges === true
+  return typeof window !== 'undefined' && bridgeOrNone()?.verifyChanges === true
 }
 
 /** What the window's check found it showed wrongly, for the e2e harness (EA6). */
 export function reportChangeMiss(text: string): void {
-  void window.aleph?.reportChangeMiss?.(text)?.catch(() => { /* why: a report to the e2e harness has no one to tell if it fails. */ })
+  void bridgeOrNone()?.reportChangeMiss?.(text)?.catch(() => { /* why: a report to the e2e harness has no one to tell if it fails. */ })
 }
 
 /** What each write in the main process changed (EA6). Returns the unsubscribe. */
@@ -261,7 +261,7 @@ export function onGraphChanged(callback: (change: ChangeSet) => void): () => voi
  * docs/plans/live-reload.md). Returns the unsubscribe; a no-op with no bridge.
  */
 export function onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void): () => void {
-  return window.aleph?.onWorkspaceReloaded?.(callback) ?? (() => {})
+  return bridgeOrNone()?.onWorkspaceReloaded?.(callback) ?? (() => {})
 }
 
 /**
@@ -269,7 +269,7 @@ export function onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void)
  * landing (EA15b part 8a). Returns the unsubscribe; a no-op with no bridge.
  */
 export function onWorkspaceStatusChanged(callback: (status: WorkspaceStatus) => void): () => void {
-  return window.aleph?.onWorkspaceStatusChanged?.(callback) ?? (() => {})
+  return bridgeOrNone()?.onWorkspaceStatusChanged?.(callback) ?? (() => {})
 }
 
 /**
@@ -278,7 +278,7 @@ export function onWorkspaceStatusChanged(callback: (status: WorkspaceStatus) => 
  * bridge.
  */
 export function onLongWrite(callback: (progress: LongWriteProgress) => void): () => void {
-  return window.aleph?.onLongWrite?.(callback) ?? (() => {})
+  return bridgeOrNone()?.onLongWrite?.(callback) ?? (() => {})
 }
 
 /** Cancel the large write `id` (EA15d part 4): true when it takes the cancel; false with no bridge. */
@@ -292,8 +292,8 @@ export function cancelLongWrite(id: number): Promise<boolean> {
  * unsubscribe; a no-op with no bridge.
  */
 export function onWorkspaceLeftOut(callback: (files: string[]) => void): () => void {
-  const off = window.aleph?.onWorkspaceLeftOut?.(callback) ?? (() => {})
-  void window.aleph?.takeLeftOutFiles?.().then(files => {
+  const off = bridgeOrNone()?.onWorkspaceLeftOut?.(callback) ?? (() => {})
+  void bridgeOrNone()?.takeLeftOutFiles?.().then(files => {
     if (files.length > 0) callback(files)
   })
   return off
@@ -328,8 +328,7 @@ export async function windowId(): Promise<number | null> {
 
 /** File › New Window, from the palette (W1); a no-op with no bridge. */
 export async function newWindow(): Promise<void> {
-  if (typeof window.aleph?.newWindow !== 'function') return
-  await window.aleph.newWindow()
+  await bridgeOrNone()?.newWindow?.()
 }
 
 export async function closeWindow(): Promise<void> {
@@ -532,7 +531,7 @@ export async function linkPreview(url: string): Promise<LinkPreview | null> {
 
 /** The main process forgets its read of `url`, so the card put back reads the page again. */
 export async function forgetLinkPreview(url: string): Promise<void> {
-  if (typeof window.aleph?.forgetLinkPreview === 'function') await window.aleph.forgetLinkPreview(url)
+  await bridgeOrNone()?.forgetLinkPreview?.(url)
 }
 
 /** The keys the person changed (K2); none under test, with no bridge. */
@@ -544,58 +543,58 @@ export interface PlacesSettings {
 }
 
 export async function getPlaces(): Promise<PlacesSettings | null> {
-  return typeof window.aleph?.getPlaces === 'function' ? window.aleph.getPlaces() : null
+  return typeof bridgeOrNone()?.getPlaces === 'function' ? window.aleph.getPlaces() : null
 }
 
 export async function setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null> {
-  return typeof window.aleph?.setPlaces === 'function' ? window.aleph.setPlaces(patch) : null
+  return typeof bridgeOrNone()?.setPlaces === 'function' ? window.aleph.setPlaces(patch) : null
 }
 
 /** The Map's switch for the web's detail, this Mac's (docs/plans/map-section.md); unasked with no bridge. */
 export async function getMapSettings(): Promise<MapSettings> {
-  return typeof window.aleph?.getMapSettings === 'function' ? window.aleph.getMapSettings() : MAP_SETTINGS_DEFAULT
+  return typeof bridgeOrNone()?.getMapSettings === 'function' ? window.aleph.getMapSettings() : MAP_SETTINGS_DEFAULT
 }
 
 export async function setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings> {
-  return typeof window.aleph?.setMapSettings === 'function' ? window.aleph.setMapSettings(patch) : { ...MAP_SETTINGS_DEFAULT, ...patch }
+  return typeof bridgeOrNone()?.setMapSettings === 'function' ? window.aleph.setMapSettings(patch) : { ...MAP_SETTINGS_DEFAULT, ...patch }
 }
 
 /** Settings › Features, this computer's (your answers of 2026-11-18); both on with no bridge. */
 export async function getFeatures(): Promise<Features> {
-  return typeof window.aleph?.getFeatures === 'function' ? window.aleph.getFeatures() : FEATURES_DEFAULT
+  return typeof bridgeOrNone()?.getFeatures === 'function' ? window.aleph.getFeatures() : FEATURES_DEFAULT
 }
 
 export async function setFeatures(patch: Partial<Features>): Promise<Features> {
-  return typeof window.aleph?.setFeatures === 'function' ? window.aleph.setFeatures(patch) : { ...FEATURES_DEFAULT, ...patch }
+  return typeof bridgeOrNone()?.setFeatures === 'function' ? window.aleph.setFeatures(patch) : { ...FEATURES_DEFAULT, ...patch }
 }
 
 /** A change to the features in any window. Returns the unsubscribe; a no-op with no bridge. */
 export function onFeaturesChanged(callback: (features: Features) => void): () => void {
-  return typeof window.aleph?.onFeaturesChanged === 'function' ? window.aleph.onFeaturesChanged(callback) : () => {}
+  return typeof bridgeOrNone()?.onFeaturesChanged === 'function' ? window.aleph.onFeaturesChanged(callback) : () => {}
 }
 
 /** A change to the map's switch in any window. Returns the unsubscribe; a no-op with no bridge. */
 export function onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void {
-  return typeof window.aleph?.onMapSettingsChanged === 'function' ? window.aleph.onMapSettingsChanged(callback) : () => {}
+  return typeof bridgeOrNone()?.onMapSettingsChanged === 'function' ? window.aleph.onMapSettingsChanged(callback) : () => {}
 }
 
 /** What this Mac keeps of the map's pieces, and its clearing. */
 export async function mapKept(): Promise<MapKept> {
-  return typeof window.aleph?.mapKept === 'function' ? window.aleph.mapKept() : { pieces: 0, bytes: 0 }
+  return typeof bridgeOrNone()?.mapKept === 'function' ? window.aleph.mapKept() : { pieces: 0, bytes: 0 }
 }
 
 /** Whether the web was out of reach at the map's last ask, and each change of it (part 5). */
 export async function mapOffline(): Promise<boolean> {
-  return typeof window.aleph?.mapOffline === 'function' ? window.aleph.mapOffline() : false
+  return typeof bridgeOrNone()?.mapOffline === 'function' ? window.aleph.mapOffline() : false
 }
 
 export function onMapOffline(callback: (offline: boolean) => void): () => void {
-  return typeof window.aleph?.onMapOffline === 'function' ? window.aleph.onMapOffline(callback) : () => {}
+  return typeof bridgeOrNone()?.onMapOffline === 'function' ? window.aleph.onMapOffline(callback) : () => {}
 }
 
 /** Places of the world a search names, near the map's centre (part 4); none with no bridge or before the yes. */
 export async function searchWorld(query: string, near: { lat: number; lon: number } | null): Promise<WorldPlace[]> {
-  return typeof window.aleph?.searchWorld === 'function' ? window.aleph.searchWorld(query, near) : []
+  return typeof bridgeOrNone()?.searchWorld === 'function' ? window.aleph.searchWorld(query, near) : []
 }
 
 /** A place of the world added to yours: its id, and the blocks the add made. */
@@ -604,12 +603,12 @@ export function addWorldPlace(pick: WorldPlace): Promise<AddedPlace> {
 }
 
 export async function clearMapKept(): Promise<MapKept> {
-  return typeof window.aleph?.clearMapKept === 'function' ? window.aleph.clearMapKept() : { pieces: 0, bytes: 0 }
+  return typeof bridgeOrNone()?.clearMapKept === 'function' ? window.aleph.clearMapKept() : { pieces: 0, bytes: 0 }
 }
 
 /** The window's reading of where the Mac is, for the rows it makes next. */
 export async function placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void> {
-  if (typeof window.aleph?.placeReading === 'function') await window.aleph.placeReading(reading)
+  if (typeof bridgeOrNone()?.placeReading === 'function') await window.aleph.placeReading(reading)
 }
 
 /** A place named where you stand (Home, Work). */
@@ -661,25 +660,25 @@ export function keptPagesOf(url: string): Promise<KeptPageRef[]> {
 }
 
 export function onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void {
-  return typeof window.aleph?.onKeepPageProgress === 'function' ? window.aleph.onKeepPageProgress(callback) : () => {}
+  return typeof bridgeOrNone()?.onKeepPageProgress === 'function' ? window.aleph.onKeepPageProgress(callback) : () => {}
 }
 
 /** Settings › Connections, this Mac's (docs/plans/mcp-and-api.md); null outside the app. */
 export async function getConnections(): Promise<ConnectionsState | null> {
-  return typeof window.aleph?.getConnections === 'function' ? window.aleph.getConnections() : null
+  return typeof bridgeOrNone()?.getConnections === 'function' ? window.aleph.getConnections() : null
 }
 
 export async function setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null> {
-  return typeof window.aleph?.setConnections === 'function' ? window.aleph.setConnections(patch) : null
+  return typeof bridgeOrNone()?.setConnections === 'function' ? window.aleph.setConnections(patch) : null
 }
 
 export async function newConnectionToken(): Promise<ConnectionsState | null> {
-  return typeof window.aleph?.newConnectionToken === 'function' ? window.aleph.newConnectionToken() : null
+  return typeof bridgeOrNone()?.newConnectionToken === 'function' ? window.aleph.newConnectionToken() : null
 }
 
 /** A connection's write, for the window's undo. */
 export function onConnectionStep(callback: (step: ConnectionStep) => void): () => void {
-  return typeof window.aleph?.onConnectionStep === 'function' ? window.aleph.onConnectionStep(callback) : () => {}
+  return typeof bridgeOrNone()?.onConnectionStep === 'function' ? window.aleph.onConnectionStep(callback) : () => {}
 }
 
 /** A connection's step undone (as you, `app` null) or redone (as its app). */
@@ -699,9 +698,8 @@ export function onKeymapChanged(callback: (keymap: Keymap) => void): () => void 
  * the defaults with no bridge.
  */
 export function workspaceSettingsSync(): WorkspaceSettings {
-  if (typeof window.aleph?.workspaceSettingsSync !== 'function') return { ...DEFAULT_WORKSPACE_SETTINGS }
   try {
-    return window.aleph.workspaceSettingsSync()
+    return bridgeOrNone()?.workspaceSettingsSync?.() ?? { ...DEFAULT_WORKSPACE_SETTINGS }
   } catch { // why: unreadable settings give the defaults.
     return { ...DEFAULT_WORKSPACE_SETTINGS }
   }
@@ -713,7 +711,7 @@ export function workspaceSettingsSync(): WorkspaceSettings {
  * window keeps what it has.
  */
 export async function getWorkspaceSettings(): Promise<WorkspaceSettings | null> {
-  if (typeof window.aleph?.getWorkspaceSettings !== 'function') return null
+  if (typeof bridgeOrNone()?.getWorkspaceSettings !== 'function') return null
   try {
     return await window.aleph.getWorkspaceSettings()
   } catch { // why: unreadable settings give none.
@@ -722,13 +720,13 @@ export async function getWorkspaceSettings(): Promise<WorkspaceSettings | null> 
 }
 
 export async function setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings | null> {
-  if (typeof window.aleph?.setWorkspaceSettings !== 'function') return null
+  if (typeof bridgeOrNone()?.setWorkspaceSettings !== 'function') return null
   return window.aleph.setWorkspaceSettings(patch)
 }
 
 /** A change to them in any window. Returns the unsubscribe; a no-op with no bridge. */
 export function onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void {
-  return typeof window.aleph?.onWorkspaceSettingsChanged !== 'function' ? () => {} : window.aleph.onWorkspaceSettingsChanged(callback)
+  return typeof bridgeOrNone()?.onWorkspaceSettingsChanged !== 'function' ? () => {} : window.aleph.onWorkspaceSettingsChanged(callback)
 }
 
 export async function getKeymap(): Promise<Keymap> {
@@ -759,7 +757,8 @@ export function onThemeChanged(callback: (preference: string) => void): () => vo
  */
 export async function beginTheme(preference: ThemePreference): Promise<{ scheme: 'light' | 'dark'; material: boolean }> {
   try {
-    if (typeof window.aleph?.beginTheme === 'function') return await window.aleph.beginTheme(preference)
+    const begun = await bridgeOrNone()?.beginTheme?.(preference)
+    if (begun !== undefined) return begun
   } catch {
     // why: fall through to the page's own answer.
   }

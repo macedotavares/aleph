@@ -29,14 +29,14 @@ export function useEditLinkLabel(
   const { bump } = useDataVersion()
   const editWeb = useCallback(async (link: HTMLElement, label: string, newHref?: string) => {
     const editor = editorRef.current
-    if (!editor || !editor.contains(link)) return
+    if (!editor?.contains(link)) return
     const bare = link.classList.contains('auto-link')
-    const was = bare ? normalizeAutoLinkUrl(link.textContent ?? '') : (link.dataset.href ?? '')
+    const was = bare ? normalizeAutoLinkUrl(link.textContent) : (link.dataset.href ?? '')
     // A new address, as a typed one reads (a scheme added); empty keeps the old.
     const typedHref = newHref?.trim() ?? ''
     const href = typedHref === '' ? was : normalizeAutoLinkUrl(typedHref)
     if (href === '') return
-    const shown = link.textContent ?? ''
+    const shown = link.textContent
     // An empty label is the address; a label that was the old address follows the new one.
     const next = label.trim() === '' || label.trim() === was ? href : label.trim()
     if (next === shown && href === was && !(bare && next !== href)) return

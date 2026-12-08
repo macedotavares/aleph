@@ -497,8 +497,7 @@ function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]
     row.isClone !== true &&
     row.placementCount === 1 &&
     (row.tags?.length ?? 0) === 0 &&
-    row.facts !== undefined &&
-    row.facts.fields === 'none' &&
+    row.facts?.fields === 'none' &&
     row.facts.dated !== true &&
     row.facts.repeats !== true &&
     (b.templateTag ?? null) === null &&
@@ -618,7 +617,7 @@ describe('a gesture made at the key', () => {
     for (const [row, option, name] of [[PROJECT, DONE, 'Done'], [STEP, TODO, 'Todo'], [PERSON, TODO, 'Todo'], [FILM, DONE, 'Done']] as const) {
       addTag(ctx, row, 'task')
       const field = getBlockProperties(ctx, row).find((p) => p.propertyId === STATUS)
-      if (field !== undefined && field.values.length === 0) addPropertyValue(ctx, field, name, option)
+      if (field?.values.length === 0) addPropertyValue(ctx, field, name, option)
     }
     let filled = 0
     // A tag whose blocks give their rows another (P4, child tags): a row made
@@ -1202,7 +1201,7 @@ describe('a gesture made at the key', () => {
     for (const [row, option, name] of [[PROJECT, DONE, 'Done'], [STEP, TODO, 'Todo'], [PERSON, TODO, 'Todo'], [FILM, DONE, 'Done']] as const) {
       addTag(ctx, row, 'task')
       const field = getBlockProperties(ctx, row).find((p) => p.propertyId === STATUS)
-      if (field !== undefined && field.values.length === 0) addPropertyValue(ctx, field, name, option)
+      if (field?.values.length === 0) addPropertyValue(ctx, field, name, option)
     }
     // A #trip seeds two rows from its Template: a tagged row's copies come with it.
     const trip = findOrCreateTagBlock(ctx, 'trip', 1_790_000_000_000)

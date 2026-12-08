@@ -513,7 +513,7 @@ function report(): void {
         continue
       }
       const size = (r['built'] as { size: Record<string, number> }).size
-      const loads = (r['loads'] as Array<Record<string, unknown>>) ?? []
+      const loads = (r['loads'] as Array<Record<string, unknown>> | undefined) ?? []
       const wasm = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => present((l['memory'] as Record<string, Memory>)[step]).wasm))
       const rss = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => present((l['memory'] as Record<string, Memory>)[step]).rss - present((l['memory'] as Record<string, Memory>)['base']).rss))
       const native = Array.isArray(r['nativeLoads']) ? (r['nativeLoads'] as Array<Record<string, unknown>>) : []
@@ -1036,7 +1036,7 @@ function repair(self: { db: Database; store: BucketStore; tr: Translator; name: 
   for (const [b, mine] of self.tr.moves) {
     // Each put under the other: neither is in reach of the roots.
     const theirs = other.moves.get(mine.to)
-    if (theirs === undefined || theirs.to !== b) continue
+    if (theirs?.to !== b) continue
     found.cycles++
     if (later(mine, theirs)) {
       const into = listOf(self.store, mine.to)

@@ -199,7 +199,7 @@ export function installRole(s: SessionOpen): void {
     for (const [path, stamp] of listing) {
       if (namedByLayout(path)) continue
       let known = leftOutBlobs.get(path)
-      if (known === undefined || known.size !== stamp.size || known.mtimeMs !== stamp.mtimeMs) {
+      if (known?.size !== stamp.size || known.mtimeMs !== stamp.mtimeMs) {
         let blob: string | null = null
         try {
           blob = blobId(readFileSync(join(s.folder, path), 'utf8'))

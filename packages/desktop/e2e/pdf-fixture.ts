@@ -65,7 +65,7 @@ export async function clip(page: Page, pageNumber: number, text: string, drag = 
       ({ pageNumber, text }) => {
         const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const spans = [...document.querySelectorAll<HTMLElement>(`.pdf-viewer-pane .page[data-page-number="${pageNumber}"] .textLayer span`)]
-        const span = spans.find(s => (s.textContent ?? '').includes(text))
+        const span = spans.find(s => s.textContent.includes(text))
         if (!span) throw new Error(`no span holding ${text}`)
         // On screen, as text a person selects is.
         span.scrollIntoView({ block: 'center' })

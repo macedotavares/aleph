@@ -450,7 +450,7 @@ const STAMPS = /<\d{4}-\d{2}-\d{2}[^<>\n]*>(?:--<\d{4}-\d{2}-\d{2}[^<>\n]*>)?/g
  * Null when no stamp in it repeats.
  */
 export function repeatOrgDates(text: string, now: Date): string | null {
-  let changed = false
+  let changed = false as boolean
   const out = text.replace(STAMPS, (stamp) => {
     const read = parseOrgDate(stamp)
     const r = read === null ? null : repeaterOf(read.cookies)

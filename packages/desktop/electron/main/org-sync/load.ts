@@ -1114,7 +1114,7 @@ export function ensureTagContainers(db: Database, now: number, among?: readonly 
       // swept rows the same keys as the existing template content; into an
       // empty container, a0… is still right.
       const last = lastChildKey.get(templateId) as string | null
-      const count = (countChildren.get(templateId) as number) ?? 0
+      const count = (countChildren.get(templateId) as number | undefined) ?? 0
       let key = last
       loose.forEach((row, i) => {
         try {

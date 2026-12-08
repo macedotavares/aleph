@@ -330,7 +330,7 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     [before, after].flatMap(s => (s.lists.get(parent) ?? []).map(placement => JSON.parse(present(s.rows.get(placement)).block).id as string))
   for (const [placement, is] of after.rows) {
     const was = before.rows.get(placement)
-    if (was === undefined || was.parent !== is.parent || !before.live.has(is.parent)) continue
+    if (was?.parent !== is.parent || !before.live.has(is.parent)) continue
     const block = JSON.parse(is.block).id as string
     if (was.block !== is.block && !has(c.blocks, block)) out.push(`the row of ${block}: ${was.block} → ${is.block}`)
     if (was.tags !== is.tags && !has(c.tags, block)) out.push(`the tags of ${block}`)

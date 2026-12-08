@@ -141,7 +141,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
       }
       // Text typed before the caret reaches the new row goes there.
       const hold = divRef.current ? holdEnterTyping(divRef.current) : null
-      let landed = false
+      let landed = false as boolean
       const landIn = (newBlockId: string, col?: number) => {
         ctx.requestFocus(newBlockId, col)
         hold?.landIn(newBlockId)

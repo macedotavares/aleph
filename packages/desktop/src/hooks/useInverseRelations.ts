@@ -12,7 +12,7 @@ import { keepUnchanged, keepUnchangedRows } from '../lib/keep-rows.js'
 // until one is named, no row asks for its sections.
 let named: { version: number; any: Promise<boolean> } | null = null
 function anyNamed(version: number): Promise<boolean> {
-  if (named === null || named.version !== version) {
+  if (named?.version !== version) {
     named = {
       version,
       any: localDataService.getPropertyDefinitions().then(

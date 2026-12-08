@@ -56,7 +56,7 @@ async function caret(page: Page) {
     }
     const box = probe.getClientRects()[0] ?? el.getBoundingClientRect()
     return {
-      text: el.isContentEditable ? (el.textContent ?? '') : null,
+      text: el.isContentEditable ? el.textContent : null,
       offset: pre.toString().length,
       line: tops.filter((t) => t <= box.top + 2).length - 1,
       lines: tops.length,
@@ -69,7 +69,7 @@ async function caret(page: Page) {
 async function selectedRows(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll('.outline-item-row.is-selected .block-editor-input')]
-      .map((el) => (el.textContent ?? '').trim()),
+      .map((el) => el.textContent.trim()),
   )
 }
 

@@ -132,7 +132,7 @@ describe('useChildren and the one-commit bump', () => {
       return <>{b.items.map((r) => <Row key={r.block.id} id={r.block.id} />)}</>
     }
     const view = render(<DataVersionProvider fetchLists={fetchLists}><Probe /></DataVersionProvider>)
-    const record = () => seen.push(view.container.textContent ?? '')
+    const record = () => seen.push(view.container.textContent)
     const observer = new MutationObserver(record)
     observer.observe(view.container, { childList: true, subtree: true, characterData: true })
 

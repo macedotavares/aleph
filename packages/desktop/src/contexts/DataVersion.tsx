@@ -1108,7 +1108,7 @@ export function DataVersionProvider({
 
   const readChildren = useCallback((parentKey: string, version: number) => {
     const s = stashes.current.get(parentKey)
-    if (s === undefined || s.version !== version || s.scope !== historyScope()) return undefined
+    if (s?.version !== version || s.scope !== historyScope()) return undefined
     if (s.kind === 'prime' && performance.now() - s.at > primeLasts(s)) return undefined
     return s.held
   }, [])
@@ -1200,7 +1200,7 @@ export function DataVersionProvider({
       return held !== undefined && isWhole(held) ? held.rows : undefined
     }
     const ahead = aheads.current.get(parentKey)
-    if (ahead === undefined || ahead.version !== getVersion(CHILDREN_PREFIX + parentKey)) return undefined
+    if (ahead?.version !== getVersion(CHILDREN_PREFIX + parentKey)) return undefined
     return isWhole(ahead.held) || (moving !== undefined && ahead.free === moving) ? ahead.rows : undefined
   }, [getVersion])
 
@@ -1547,7 +1547,7 @@ export function DataVersionProvider({
     const [window] = await fetchRef.current([
       { parentId: parentOfKey(parentKey), at: { around: blockId, index: 0, block: true }, count: READ_AROUND, ...(opts.orphansOnly === true ? { orphansOnly: true } : {}), ...(opts.within !== undefined ? { within: opts.within } : {}) },
     ])
-    if (window === undefined || !window.rows.some((row) => row.block.id === blockId)) return 'absent'
+    if (!window?.rows.some((row) => row.block.id === blockId)) return 'absent'
     // The list changed meanwhile, or since the window read it (a row an
     // Enter made, before its change set lands): landed now, the window would
     // stand for the whole list, and the rows the view holds would go. Its own
