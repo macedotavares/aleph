@@ -9,7 +9,7 @@ takes one rule per pass, the largest first, and ends when the file is empty.
 | 2 | `@typescript-eslint/restrict-template-expressions` | 2,073 |
 | 3 | `@typescript-eslint/no-confusing-void-expression` | 1,511 |
 
-This plan holds pass 1. Passes 2 and 3 get their own section when they start.
+This plan holds pass 1 and pass 2. Pass 3 gets its own section when it starts.
 
 ## Method
 
@@ -332,3 +332,102 @@ lacked the `Contents/Resources/map` folder that a worktree's build only has when
 main checkout's made files are linked in. With that folder copied from the base
 build, the head matches the base. A build for e2e in a new worktree needs
 `scripts/worktree-deps.sh` first (`docs/testing.md`, Working in a worktree).
+
+
+## Pass 2: `@typescript-eslint/restrict-template-expressions` (started 2026-12-08)
+
+### How the findings were counted
+
+`pnpm exec eslint --suppressions-location <a file holding {}> --format json packages`
+lints the whole repository with no suppression applied (about 90 s). The
+rule's messages name the type of each `${}` expression; the table groups them.
+The JSON and the scripts that read it are in the scratchpad, outside the repo.
+
+Today: 2,069 findings in 429 files (the frozen file holds 2,069 for the rule).
+The strict config sets every `allow*` option of the rule to false.
+
+### By type of the expression
+
+| Class | Findings | Source | Tests and harnesses |
+| --- | --- | --- | --- |
+| `number` (and numeric literals, `1 \| -1`, `number \| "?"`) | 1,765 | 530 | 1,235 |
+| `string \| undefined` (a regex group, an array read under `noUncheckedIndexedAccess`) | 155 | 67 | 88 |
+| `string \| null` and `string \| null \| undefined` | 30 | 4 | 26 |
+| `number \| undefined` and `number \| null` | 56 | 12 | 44 |
+| other type with `undefined` or `null` (a union of literals) | 22 | 1 | 21 |
+| `any` | 17 | 0 | 17 |
+| `boolean` | 10 | 3 | 7 |
+| `unknown` | 5 | 0 | 5 |
+| `Rgb` (a colour tuple) and `string[]` | 8 | 0 | 8 |
+| `never` | 1 | 0 | 1 |
+| Total | 2,069 | 617 | 1,452 |
+
+(`desktop/scripts` counts as source.)
+
+### By area
+
+| Area | All classes | Of which number |
+| --- | --- | --- |
+| `desktop/electron/main` (source 273, tests 556) | 829 | 761 |
+| `desktop/audit` | 373 | 297 |
+| `desktop/e2e` | 315 | 270 |
+| `desktop/src/components` | 129 | 112 |
+| `desktop/src/lib` | 97 | 88 |
+| `packages/org` | 86 | 55 |
+| `desktop/scripts` | 70 | 55 |
+| `packages/shared` | 69 | 48 |
+| `desktop/test-support` | 45 | 25 |
+| `packages/site` | 25 | 24 |
+| `desktop/src` hooks, contexts, services, styles, App, CaptureApp; `packages/api` | 31 | 30 |
+
+Largest files: `org-sync/reload.test.ts` 93, `audit/rename.spec.ts` 55,
+`audit/outside-reload.spec.ts` 36, `audit/crdt/measure.ts` 35, `audit/report.ts`
+34, `services/graph-kept.test.ts` 33, `org/src/part.test.ts` 33,
+`e2e/windowed-outline.spec.ts` 32, `services/outline-edit.test.ts` 32,
+`org-sync/org-writer.test.ts` 31.
+
+### Recommendation per class
+
+- **`number`, 1,765 findings (85%).** Recommended: a rule option, `allowNumber: true`
+  for `@typescript-eslint/restrict-template-expressions`. It clears these 1,765 and
+  nothing else (`number | undefined` and `number | null` stay reported, since
+  `allowNullish` stays false). A number in a template prints as its decimal text for
+  every value but `NaN`, which the rule cannot see in the type. The alternative is
+  `${String(n)}` or `${n.toString()}` at every site: output identical, 1,765 sites
+  touched across about 390 files, a call added to each (cheap, but present on the
+  paths of `docs/efficiency-audit.md` that print a number per row or per frame),
+  and no bug found by it. typescript-eslint's strict preset turns the option off to
+  catch `${NaN}`; the codebase has no sign of that bug class. This is a gate edit
+  and waits for the user's answer; no number site is changed until then.
+- **`string | undefined`, 155 (a regex group `m[1]`, an indexed read `NAMES[i]`).**
+  Code change, no option. `${String(m[1])}`: the same text as before for every
+  input, including `undefined` printing as `undefined`. A `?? ''` fallback would
+  print an empty string for the impossible case, a behaviour change; the group
+  exists whenever the regex matched, so both agree on real input, and `String`
+  keeps the proof trivial. `allowNullish` is not recommended: it would hide the
+  real case of a missing value printed into a path or a SQL string.
+- **`string | null`, `number | null`, `number | undefined`, other nullish, 108.**
+  Code change: `String(x)`, same text (`null` prints `null`). Where the site is
+  an error message or a probe line and the value is a pid or exit code the same
+  holds.
+- **`any`, `unknown`, 22 (audit harness rows read from JSON, `Record<string, unknown>`
+  rows in `test-support/link-rows.ts`).** `String(x)`: the same text a template
+  gives for a primitive (an object prints `[object Object]` in both). Where
+  `no-base-to-string` objects, the site reads the field's real type or stays listed.
+- **`boolean`, 10.** `String(b)`, same text. The alternative, `allowBoolean`, would
+  clear ten sites and also let a `${flag}` slip into a user-visible string later; not
+  recommended.
+- **`Rgb`, `string[]`, `never`, 9.** `String(x)` keeps the same text (an array prints
+  its elements joined by a comma, as in the template); the `never` is a dead branch
+  of a test failure message and takes `String(...)`.
+
+So the rule needs one option, `allowNumber: true`, to reach 304 findings; the
+304 take code changes, one commit per folder.
+
+### What the codemod does
+
+The ESLint JSON gives each finding's range, so the codemod wraps exactly the
+reported expression in `String(...)` and does nothing else. A site inside a
+function that a browser or the Electron main process runs (`page.evaluate`) has
+`String` there too. Hot paths: none of the 304 is per element in a render loop;
+the number class (not touched) is where those sit.
