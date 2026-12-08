@@ -93,7 +93,7 @@ let layer: { host: HTMLElement; root: ShadowRoot } | null = null
 
 /** The closed shadow root the copies play in, carrying the page's rules. */
 function leaveLayer(): ShadowRoot {
-  if (layer === null || !layer.host.isConnected) {
+  if (!layer?.host.isConnected) {
     const host = document.createElement('div')
     // No box of its own: the copies lay out as children of <body>.
     host.style.display = 'contents'

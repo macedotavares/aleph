@@ -76,7 +76,7 @@ export function copiedNode(row: BlockWithPlacement, held: (parentId: string) => 
     Object.values(facts.links).every((tags) => tags !== null)
   if (!plain) return null
   const own = facts.children === 0 ? [] : held(b.id)
-  if (own === undefined || own.length !== facts.children) return null
+  if (own?.length !== facts.children) return null
   const children: PastedNode[] = []
   for (const r of own) {
     const child = copiedNode(r, held)

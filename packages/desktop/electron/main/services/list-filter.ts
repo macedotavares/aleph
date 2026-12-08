@@ -158,7 +158,7 @@ export class ListFilters implements FiltersPort {
       return null
     }
     const kept = this.kept.get(list)
-    if (kept !== undefined && kept.query === query) return kept
+    if (kept?.query === query) return kept
     const pending = this.building.get(list)
     if (pending !== undefined) return pending
     const build = (async () => {

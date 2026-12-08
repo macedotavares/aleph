@@ -77,7 +77,7 @@ export function HistoryBar() {
       <span className="history-bar-spacer" />
       {opened !== null && !opened.exists && <span className="history-bar-note">Not in this version</span>}
       <Button
-        disabled={busy || opened === null || !opened.exists}
+        disabled={busy || !opened?.exists}
         title="Put the page back as it was in this version. Nodes added since stay."
         onClick={() => { run(restore) }}
       >

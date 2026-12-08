@@ -614,7 +614,7 @@ void app.whenReady().then(() => {
     preferences: appPreferences,
     draftFile: () => {
       const open = session?.getStatus()
-      if (open === undefined || open.status !== 'ready' || open.path === null) return null
+      if (open?.status !== 'ready' || open.path === null) return null
       return path.join(workspaceIndexDir(app.getPath('userData'), open.dir ?? path.dirname(open.path)), 'capture-draft.json')
     },
     windowOptions: { webPreferences: WEB_PREFERENCES },

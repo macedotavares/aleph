@@ -137,7 +137,7 @@ export function changedSections(before: Sections, after: Sections): Changes {
   const blocks = new Set<string>()
   for (const [id, s] of after.byId) {
     const old = before.byId.get(id)
-    if (old === undefined || old.own !== s.own || !sameList(old.children, s.children)) blocks.add(id)
+    if (old?.own !== s.own || !sameList(old.children, s.children)) blocks.add(id)
   }
   for (const id of before.byId.keys()) if (!after.byId.has(id)) blocks.add(id)
   blocks.delete(FILE_ROOT)

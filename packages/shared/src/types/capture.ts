@@ -91,7 +91,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** The date a capture's day names, `2026-10-20`; null for any other text or an impossible date. */
 export function captureDay(day: string): CalendarDate | null {
   const v = parseDateValue(day)
-  if (v === null || v.end !== null || v.start.time !== null || dayString(v.start) !== day) return null
+  if (v?.end !== null || v.start.time !== null || dayString(v.start) !== day) return null
   return { y: v.start.y, m: v.start.m, d: v.start.d }
 }
 

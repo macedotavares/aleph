@@ -92,7 +92,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
     if (at !== null) setSection(at.section)
   }, [at])
   useEffect(() => {
-    if (at === null || section !== at.section) return
+    if (section !== at?.section) return
     let frame = 0
     let tries = 0
     const reach = () => {

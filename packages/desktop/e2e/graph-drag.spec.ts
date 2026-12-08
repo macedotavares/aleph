@@ -274,7 +274,7 @@ test('a drag is no undo step, and Reset layout asks before it clears the places'
     await expect(dialog).toHaveCount(0)
     const elsewhere = () => {
       const now = savedPlaces(ws.dir).get(nodeId)
-      return now === undefined || now[0] !== dropped[0] || now[1] !== dropped[1]
+      return now?.[0] !== dropped[0] || now[1] !== dropped[1]
     }
     await expect.poll(elsewhere, { timeout: 15_000 }).toBe(true)
     await page.waitForTimeout(2500) // the new layout settles, and saves

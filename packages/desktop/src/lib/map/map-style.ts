@@ -43,7 +43,7 @@ export function nameKey(locale: string): string {
 export function mapStyle(scheme: MapScheme, detail: MapDetail, locale: string): StyleSpecification {
   const style = structuredClone(STYLES[scheme])
   const source = style.sources['openmaptiles']
-  if (source !== undefined && source.type === 'vector') source.maxzoom = detail === 'web' ? MAP_WEB_MAX_ZOOM : MAP_BUILT_IN_MAX_ZOOM
+  if (source?.type === 'vector') source.maxzoom = detail === 'web' ? MAP_WEB_MAX_ZOOM : MAP_BUILT_IN_MAX_ZOOM
   style.transition = { duration: 0, delay: 0 }
   const key = nameKey(locale)
   for (const layer of style.layers) {

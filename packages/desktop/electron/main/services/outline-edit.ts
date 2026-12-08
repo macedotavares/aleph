@@ -155,7 +155,7 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
       createBlock(quiet, '', null, parentId, 'zzzzzz', { id, placementId: randomUUID(), at })
       applyChildTags(quiet, parentId, id)
       const row = getChildUnder(quiet, parentId, id)
-      if (row === null || row.facts === undefined) throw AppError.invalidInput(`No row made under ${parentId} reads back`)
+      if (row?.facts === undefined) throw AppError.invalidInput(`No row made under ${parentId} reads back`)
       const { places, fields, fills, children, tasks } = row.facts
       return {
         tags: row.tags ?? [],
@@ -236,7 +236,7 @@ function applyRestore(ctx: Ctx, op: RestoreOp): void {
   const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
-  if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId || at.position !== op.position) {
+  if (at?.block_id !== op.blockId || at.parent_id !== op.parentId || at.position !== op.position) {
     throw AppError.invalidInput(`The row came back somewhere else than the edit put it: ${op.blockId}`)
   }
 }
@@ -252,7 +252,7 @@ function applyTrash(ctx: Ctx, op: TrashOp): void {
   const at = statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null }
     | undefined
-  if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.parentId) {
+  if (at?.block_id !== op.blockId || at.parent_id !== op.parentId) {
     throw AppError.invalidInput(`The row moved since the edit was made: ${op.placementId}`)
   }
   // The undo of its making: gone for good, or to the trash when something
@@ -319,7 +319,7 @@ function applyMove(ctx: Ctx, op: MoveOp): void {
   const at = statement(ctx.db, 'SELECT block_id, parent_id, position FROM placements WHERE id = ?').get(op.placementId) as
     | { block_id: string; parent_id: string | null; position: string }
     | undefined
-  if (at === undefined || at.block_id !== op.blockId || at.parent_id !== op.from.parentId || at.position !== op.from.position) {
+  if (at?.block_id !== op.blockId || at.parent_id !== op.from.parentId || at.position !== op.from.position) {
     throw AppError.invalidInput(`The row moved since the edit was made: ${op.placementId}`)
   }
   // An undo's move back takes away what the move filled (./field-from-parent.ts).

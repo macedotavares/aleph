@@ -23,7 +23,7 @@ export function noteDrawnLine(line: DrawnLine | null): void {
 
 /** The line, in client pixels, the caret at (`node`, `offset`) in `el` is drawn on; null when it isn't drawn there. */
 export function drawnLineAt(el: Element, node: Node, offset: number): { top: number; bottom: number } | null {
-  if (drawn === null || drawn.el !== el || drawn.node !== node || drawn.offset !== offset) return null
+  if (drawn?.el !== el || drawn.node !== node || drawn.offset !== offset) return null
   const top = el.getBoundingClientRect().top + drawn.top
   return { top, bottom: top + drawn.height }
 }

@@ -60,7 +60,7 @@ export function rekeyMorphOrigin(from: string, to: string): void {
 
 /** A fresh origin recorded under `key`, if there is one. */
 export function morphOrigin(key: string): MorphText | null {
-  if (origin === null || origin.key !== key) return null
+  if (origin?.key !== key) return null
   if (performance.now() - origin.at > FRESH_MS) return null
   return { x: origin.x, y: origin.y, fontSize: origin.fontSize }
 }

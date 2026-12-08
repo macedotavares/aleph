@@ -143,7 +143,7 @@ function selectionSpot(): CaretSpot | null {
 
 /** The x to aim for from the caret now at `x`, standing at `at` (the selection's, by default). */
 export function verticalGoalX(x: number, at: CaretSpot | null = selectionSpot()): number {
-  if (goal && at && at.node === goal.node && at.offset === goal.offset) return goal.x
+  if (goal && at?.node === goal.node && at.offset === goal.offset) return goal.x
   return x
 }
 

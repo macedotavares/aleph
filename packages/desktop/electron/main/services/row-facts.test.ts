@@ -113,7 +113,7 @@ function factsRead(ctx: Ctx, id: string) {
  */
 function fillsAsTagged(propertyId: string): boolean {
   const def = db.prepare('SELECT from_parent, default_value, set_by FROM property_definitions WHERE id = ?').get(propertyId) as { from_parent: number; default_value: string | null; set_by: string | null } | undefined
-  return def !== undefined && def.set_by === null && (def.from_parent === 1 || (def.default_value !== null && def.default_value !== ''))
+  return def?.set_by === null && (def.from_parent === 1 || (def.default_value !== null && def.default_value !== ''))
 }
 
 /** Where the block came from, who changed it (F6), and the place it was made in, by its own row. */

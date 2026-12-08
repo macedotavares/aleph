@@ -286,7 +286,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
     let p = 0
     for (let i = 0; i < count; ) {
       const page = pages[p]
-      if (page === undefined || page.at !== i) {
+      if (page?.at !== i) {
         out.starts.push(present(base.starts[i]) + delta)
         out.levels.push(present(base.levels[i]))
         out.ids.push(base.ids[i] ?? null)

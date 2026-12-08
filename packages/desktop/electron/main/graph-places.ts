@@ -192,7 +192,7 @@ export function placesHere(db: () => Database | null): PlacesTexts {
   return {
     render: async groups => {
       const open = db()
-      return open === null || !open.open ? [] : renderPlaceGroups(open, groups)
+      return !open?.open ? [] : renderPlaceGroups(open, groups)
     },
     reopened: () => {},
     stop: () => {},

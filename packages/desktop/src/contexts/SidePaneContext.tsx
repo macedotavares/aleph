@@ -120,7 +120,7 @@ export function focusInSidePane(): boolean {
 }
 
 function sameInfo(a: SideTabInfo | undefined, b: SideTabInfo): boolean {
-  return a !== undefined && a.title === b.title && a.showsPage === b.showsPage && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
+  return a?.title === b.title && a.showsPage === b.showsPage && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
 }
 
 export function SidePaneProvider({ children }: { children: React.ReactNode }) {

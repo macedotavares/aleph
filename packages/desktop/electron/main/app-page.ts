@@ -55,5 +55,5 @@ export interface SenderFrame {
 
 /** Whether a call came from Aleph's page, in a window's top frame. */
 export function fromAppPage(frame: SenderFrame | null | undefined, page: string | null = appPage): boolean {
-  return frame !== null && frame !== undefined && frame.parent === null && isAppPage(frame.url, page)
+  return frame?.parent === null && isAppPage(frame.url, page)
 }

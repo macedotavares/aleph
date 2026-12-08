@@ -182,7 +182,7 @@ export function createWorkspaceSession(
   let jobOpened: OpenedByJob | null = null
   /** The status as the window reads it, the opening's progress carried with it. */
   const statusNow = (): WorkspaceStatus =>
-    opening === null || opening.progress === undefined ? status : { ...status, progress: opening.progress }
+    opening?.progress === undefined ? status : { ...status, progress: opening.progress }
   /** The files left out that a window has heard of, or will: each is told once a session. */
   let toldLeftOut = new Set<string>()
   /** The ones no window has heard of yet, for the next to ask (`takeLeftOut`). */
@@ -386,7 +386,7 @@ export function createWorkspaceSession(
       const run = jobs.run(
         { kind: 'open', dir, folder, zone, build, gitPath, rebuild: request.rebuild === true },
         progress => {
-          if (opening === null || opening.token !== token) return
+          if (opening?.token !== token) return
           opening.progress = progress
           onStatus(statusNow())
         },
@@ -395,7 +395,7 @@ export function createWorkspaceSession(
       status = { path: homePath, dir: next.dir, status: 'opening' }
       onStatus(statusNow())
       void run.done.then(result => {
-        if (opening === null || opening.token !== token) return
+        if (opening?.token !== token) return
         const o = opening
         opening = null
         if (!result.ok) {

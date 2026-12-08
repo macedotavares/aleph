@@ -111,7 +111,7 @@ function readOutput(html: string): CodeToken[] {
     for (let i = stack.length - 1; i >= 0 && color === null; i--) color = stack[i] ?? null
     if (color !== null) {
       const last = tokens[tokens.length - 1]
-      if (last && last.end === at && last.color === color) last.end = at + length
+      if (last?.end === at && last.color === color) last.end = at + length
       else tokens.push({ start: at, end: at + length, color })
     }
     at += length
@@ -183,7 +183,7 @@ export function clearCode(el: Element): void {
 export function paintCode(el: Element, tokens: readonly CodeToken[]): void {
   clearCode(el)
   const text = el.firstChild
-  if (text === null || text.nodeType !== Node.TEXT_NODE) return
+  if (text?.nodeType !== Node.TEXT_NODE) return
   const length = (text as Text).length
   const byColor: Range[][] = CODE_COLORS.map(() => [])
   for (const t of tokens) {

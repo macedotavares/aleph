@@ -244,7 +244,7 @@ export class PhoneCaptures {
    */
   private didNotRead(name: string, stamp: string, err: unknown): void {
     const last = this.unread.get(name)
-    if (last === undefined || last.stamp !== stamp) {
+    if (last?.stamp !== stamp) {
       this.unread.set(name, { stamp, logged: false })
       return
     }

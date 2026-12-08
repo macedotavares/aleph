@@ -172,7 +172,7 @@ export class ListKeeper implements ListsPort {
     const viewText = JSON.stringify(view)
     for (let tries = 0; tries < 3; tries++) {
       const kept = this.lists.get(key)
-      if (kept !== undefined && kept.viewText === viewText) return true
+      if (kept?.viewText === viewText) return true
       if (kept !== undefined) this.drop(kept)
       const running = this.running.get(key)
       if (running !== undefined) {
@@ -194,7 +194,7 @@ export class ListKeeper implements ListsPort {
    */
   kept(ctx: Ctx, parentId: string, view: BlockView, orphansOnly: boolean, shows?: (block: string) => boolean): KeptOrder | null {
     const kept = this.lists.get(keyOf(parentId, orphansOnly))
-    if (kept === undefined || kept.viewText !== JSON.stringify(view)) return null
+    if (kept?.viewText !== JSON.stringify(view)) return null
     kept.asked = ++this.clock
     if (shows !== undefined) return this.orderOf(ctx, { ...kept, entries: kept.entries.filter((e) => shows(e.block)) })
     return this.orderOf(ctx, kept)

@@ -233,7 +233,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
   // when it is none of them (a quote made by hand, say).
   const marksOf = useCallback((list: readonly Clipping[]): Clipping[] => {
     const at = openAt.current
-    if (at === null || at.passage === undefined) return [...list]
+    if (at?.passage === undefined) return [...list]
     const named = at.passage
     if (list.some(c => c.passage === named && c.place.page === at.place.page)) return [...list]
     return [...list, { id: 'opened', passage: named, place: at.place }]

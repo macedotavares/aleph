@@ -74,7 +74,7 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
         const box = svg.getBoundingClientRect()
         const ink = (svg.querySelector('path') as SVGGraphicsElement).getBBox()
         const vb = svg.viewBox.baseVal
-        const scale = box.height / (vb && vb.height ? vb.height : box.height)
+        const scale = box.height / (vb?.height ? vb.height : box.height)
         return Math.abs(box.top + (ink.y - (vb ? vb.y : 0) + ink.height / 2) * scale - xMid)
       }) },
     )

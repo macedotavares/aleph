@@ -218,6 +218,6 @@ export function joinNotes(a: string, b: string): string {
  * nothing was read ahead, or the row has moved since.
  */
 export function viewMove(ahead: ViewAhead | undefined, placement: Placement): (KeyEdit & { overrides: Map<string, readonly BlockWithPlacement[]> }) | null {
-  if (ahead === undefined || ahead.op.from.parentId !== placement.parentId || ahead.op.from.position !== placement.position) return null
+  if (ahead?.op.from.parentId !== placement.parentId || ahead.op.from.position !== placement.position) return null
   return { edit: { ops: [ahead.op] }, lists: new Map(), overrides: new Map([[listKey(ahead.op.to.parentId), ahead.rows]]) }
 }

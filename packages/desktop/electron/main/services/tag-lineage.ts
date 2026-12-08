@@ -51,7 +51,7 @@ const cache = new WeakMap<Database, Cached>()
 function cached(db: Database): Cached {
   const stamp = statement(db, 'SELECT total_changes()', { pluck: true }).get() as number
   const hit = cache.get(db)
-  if (hit !== undefined && hit.stamp === stamp) return hit
+  if (hit?.stamp === stamp) return hit
   const fresh = { stamp, graph: buildGraph(db), inherited: new Map(), effective: new Map() }
   cache.set(db, fresh)
   return fresh

@@ -92,7 +92,7 @@ export function beginTextEdit(
 ): void {
   if (suspended) return
   if (active && active.blockId !== blockId) commit()
-  if (active && active.blockId === blockId) {
+  if (active?.blockId === blockId) {
     // Already tracking this block — keep `before` as the original snapshot.
     return
   }
@@ -116,7 +116,7 @@ export function updateTextEdit(
   afterKind: BlockKind | null = null,
 ): void {
   if (suspended) return
-  if (!active || active.blockId !== blockId) {
+  if (active?.blockId !== blockId) {
     // No run for this block: the focus event was missed, or a structural key
     // closed the run and typing went on. Another block's run is a step of its
     // own, committed first. The new run starts from what history last saw of
@@ -150,7 +150,7 @@ let pendingKind: { blockId: string; kind: InputKind; at: number } | null = null
  * ended (`lastCommittedAfter`).
  */
 export function breakTextEdit(blockId: string): void {
-  if (active && active.blockId === blockId) commit()
+  if (active?.blockId === blockId) commit()
 }
 
 /**
@@ -166,7 +166,7 @@ export function noteTextEditInput(blockId: string, inputType: string, midComposi
   const kind: InputKind | null = inputType.startsWith('delete') ? 'delete' : inputType.startsWith('insert') ? 'insert' : null
   if (kind === null) return
   const now = Date.now()
-  if (active && active.blockId === blockId) {
+  if (active?.blockId === blockId) {
     const switched = active.kind !== undefined && active.kind !== kind
     const paused = active.lastInputAt !== undefined && now - active.lastInputAt >= TYPING_PAUSE_MS
     if (!midComposition && (switched || paused)) commit()
@@ -185,7 +185,7 @@ export function noteTextEditInput(blockId: string, inputType: string, midComposi
  * changes it, so the typing is its own step, undone after the key's.
  */
 export function settleTextEdit(blockId: string, content: string): void {
-  if (active && active.blockId === blockId) active.after = content
+  if (active?.blockId === blockId) active.after = content
   flushTextEdit()
 }
 
@@ -197,7 +197,7 @@ export function settleTextEdit(blockId: string, content: string): void {
  */
 export function rebaseTextEdit(blockId: string, content: string): void {
   lastCommittedAfter.set(blockId, content)
-  if (active && active.blockId === blockId && active.after === content) active.before = content
+  if (active?.blockId === blockId && active.after === content) active.before = content
 }
 
 /**
@@ -208,7 +208,7 @@ export function rebaseTextEdit(blockId: string, content: string): void {
  */
 export function restartTextEdit(blockId: string, content: string): void {
   lastCommittedAfter.set(blockId, content)
-  if (active && active.blockId === blockId && active.before === active.after) {
+  if (active?.blockId === blockId && active.before === active.after) {
     active.before = content
     active.after = content
   }
@@ -220,7 +220,7 @@ export function restartTextEdit(blockId: string, content: string): void {
  * own.
  */
 export function attachToTextEdit(blockId: string, command: Command): void {
-  if (active && active.blockId === blockId) {
+  if (active?.blockId === blockId) {
     active.attached.push(command)
     return
   }
@@ -233,7 +233,7 @@ export function attachToTextEdit(blockId: string, command: Command): void {
  * the text the labels followed to, so a receipt never joins another step.
  */
 export function attachRelabel(blockId: string, content: string, receipt: RelabelReceipt | null): void {
-  if (active && active.blockId === blockId) {
+  if (active?.blockId === blockId) {
     if (active.after === content) active.labels = [...(active.labels ?? []), ...(receipt === null ? [] : [receipt])]
     return
   }
@@ -283,7 +283,7 @@ function commitNote() {
 /** Begin a note run from the note as it stood when the editor took focus. */
 export function beginNoteEdit(blockId: string, before: string): void {
   if (suspended) return
-  if (activeNote && activeNote.blockId === blockId) return
+  if (activeNote?.blockId === blockId) return
   commit()
   commitNote()
   activeNote = { blockId, before, after: before }
@@ -292,7 +292,7 @@ export function beginNoteEdit(blockId: string, before: string): void {
 /** The note as it stands now. Opens a run if the focus event was missed. */
 export function updateNoteEdit(blockId: string, after: string): void {
   if (suspended) return
-  if (!activeNote || activeNote.blockId !== blockId) {
+  if (activeNote?.blockId !== blockId) {
     commitNote()
     activeNote = { blockId, before: after, after }
     return
