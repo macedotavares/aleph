@@ -171,3 +171,7 @@ Each commit adds its line here.
   what goes under a heading after its drawer or with none; `joinNeighbours`,
   local to `shared/src/org-inline.ts`. The org tests and shared's: 405 and
   699 passed.
+- **K** (2026-12-08): `arrowIndex`, local to
+  `components/PropertyValueOutlineItem.tsx`: the row ↓ and ↑ highlight in a
+  value's suggestions. The typed value's list keeps ↑ from no row at no row;
+  the pill's list takes the first; both as before.
