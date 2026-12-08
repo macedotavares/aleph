@@ -158,7 +158,7 @@ export class ListKeeper implements ListsPort {
 
   /** The Library's orphans as they are now, kept from their first ask. */
   orphans(ctx: Ctx): ReadonlySet<string> {
-    if (this.orphanSet === null) this.orphanSet = libraryOrphans(ctx.db)
+    this.orphanSet ??= libraryOrphans(ctx.db)
     return this.orphanSet
   }
 
