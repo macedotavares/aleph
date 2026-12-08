@@ -2,25 +2,24 @@
 // a hidden window with its own scripts running, as a browser shows it (your
 // answer of 2026-11-17), read by Readability into an article's blocks; and
 // what it drew folded into one self-contained HTML file (its stylesheets and
-// images inside it, its scripts left out) in a second window that runs none;
-// and its address sent to a web archive. Nothing here writes the workspace:
-// the services make the kept page (`services/keep-page.ts`).
+// images inside it, its scripts left out); and its address sent to a web
+// archive. Nothing here writes the workspace: the services make the kept page
+// (`services/keep-page.ts`).
 //
-// Two windows, because folding fetches every stylesheet and image across
-// sites with the browser's checks off: the page's own scripts never run
-// there. The live window keeps every check, its session forgets all at
-// once, and it asks for nothing (no permission, no pop-up, no sound).
+// One window, with every check on: its session forgets all at once, and it
+// asks for nothing (no permission, no pop-up, no sound). The fold copies what
+// the page drew, takes out everything that could run (`DRAWN`), and the main
+// process reads the stylesheets and images it names, each a public http(s)
+// address (`pageNamedAddress`), so the page can't choose a file on the Mac
+// (docs/quality/security-findings.md, S2, fixed 2026-12-08).
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { BrowserWindow, net, session } from 'electron'
 import type { ArticleBlock, KeepEstimate } from '@aleph/shared'
+import { pageNamedAddress, readWebBody, type WebBody } from './web-read.js'
 
-/** The session the folding window uses: the page's own scripts refused. */
-const PARTITION = 'keep-page'
 /** The session the live window uses: in memory, gone with the app. */
 const LIVE_PARTITION = 'keep-page-live'
 /** A page that hasn't loaded by then is read as it stands. */
@@ -38,23 +37,6 @@ function liveSession(): Electron.Session {
     s.setPermissionRequestHandler((_wc, _permission, callback) => { callback(false) })
     s.setPermissionCheckHandler(() => false)
     s.on('will-download', (event) => { event.preventDefault() })
-  }
-  return s
-}
-
-let sessionReady = false
-function readingSession(): Electron.Session {
-  const s = session.fromPartition(PARTITION)
-  if (!sessionReady) {
-    sessionReady = true
-    // Its own scripts never run: requests for them are refused, and the
-    // page is told it may run none, inline ones included.
-    s.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => { callback({ cancel: details.resourceType === 'script' }) })
-    s.webRequest.onHeadersReceived((details, callback) => {
-      const headers = { ...details.responseHeaders }
-      if (details.resourceType === 'mainFrame') headers['Content-Security-Policy'] = ["script-src 'none'"]
-      callback({ responseHeaders: headers })
-    })
   }
   return s
 }
@@ -81,37 +63,6 @@ const EXTRACT = `(() => {
   }
   walk(box)
   return { title: article.title || document.title || location.href, blocks }
-})()`
-
-/** Folds the page into one file: stylesheets and images inside it, no scripts. */
-const FOLD = `(async () => {
-  const toData = async (url) => {
-    try {
-      const res = await fetch(url)
-      const blob = await res.blob()
-      return await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(url); r.readAsDataURL(blob) })
-    } catch { return url }
-  }
-  for (const s of [...document.querySelectorAll('script, noscript, iframe')]) s.remove()
-  for (const link of [...document.querySelectorAll('link[rel~="stylesheet"]')]) {
-    try {
-      const css = await (await fetch(link.href)).text()
-      const style = document.createElement('style')
-      style.textContent = css
-      link.replaceWith(style)
-    } catch { link.remove() }
-  }
-  for (const img of [...document.querySelectorAll('img')]) {
-    if (img.currentSrc || img.src) img.src = await toData(img.currentSrc || img.src)
-    img.removeAttribute('srcset')
-    img.removeAttribute('loading')
-  }
-  for (const el of [...document.querySelectorAll('*')]) for (const a of [...el.attributes]) if (/^on/i.test(a.name)) el.removeAttribute(a.name)
-  // The page's own address: the document's base, which in the folding window is the page's.
-  const base = document.createElement('base')
-  base.href = document.baseURI
-  document.head.prepend(base)
-  return '<!doctype html>\\n' + document.documentElement.outerHTML
 })()`
 
 /** Resolves once the page holds still for `QUIET_MS`, or after `SETTLE_MS` whatever it does. */
@@ -154,18 +105,128 @@ const CLEAR = `(() => {
   return true
 })()`
 
+/** The policy the copy carries first in its head: nothing in it runs, from any address. */
+export const COPY_POLICY = "script-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'"
+
 /**
- * What the page drew, its scripts left out, and one `<base>` holding the
- * page's own address: the document as the folding window loads it.
+ * What the page drew, ready to fold: its HTML, with each stylesheet and
+ * picture it names standing as a numbered mark (`mark`, a fresh one each
+ * fold, so no page can write one), and their addresses in order.
  */
-const DRAWN = `(() => {
+export interface Drawn {
+  html: string
+  styles: string[]
+  images: string[]
+}
+
+/**
+ * What the page drew, as a copy that can run nothing: a deep copy of the
+ * document, never attached, so nothing in it loads or runs. Out go its
+ * scripts, frames, plugins, `<base>`, meta refresh and policies, every `on…`
+ * handler and `srcdoc`; each picture keeps the address the live page chose
+ * from its `srcset`, and each stylesheet becomes an empty `<style>`, both
+ * marked for `foldDrawn`. First in its head, `COPY_POLICY`, then one `<base>`
+ * holding the page's own address.
+ */
+export const drawnScript = (mark: string): string => `(() => {
   const doc = document.documentElement.cloneNode(true)
-  for (const s of [...doc.querySelectorAll('script, noscript, base')]) s.remove()
+  // Each picture's address as the live page chose it, paired by order before anything goes.
+  const live = [...document.querySelectorAll('img')]
+  const chosen = new Map([...doc.querySelectorAll('img')].map((img, i) => [img, (live[i] && live[i].currentSrc) || img.src]))
+  const gone = 'script, noscript, base, iframe, frame, frameset, object, embed, applet, portal, picture > source, meta[http-equiv="refresh" i], meta[http-equiv="content-security-policy" i]'
+  for (const el of [...doc.querySelectorAll(gone)]) el.remove()
+  const images = []
+  for (const img of [...doc.querySelectorAll('img')]) {
+    const src = chosen.get(img)
+    for (const a of ['src', 'srcset', 'sizes', 'loading']) img.removeAttribute(a)
+    if (src) { img.setAttribute('${mark}-img', String(images.length)); images.push(src) }
+  }
+  for (const el of [doc, ...doc.querySelectorAll('*')]) for (const a of [...el.attributes]) if (/^on/i.test(a.name) || /^srcdoc$/i.test(a.name)) el.removeAttribute(a.name)
+  const styles = []
+  for (const link of [...doc.querySelectorAll('link[rel~="stylesheet" i]')]) {
+    if (!link.href) { link.remove(); continue }
+    const style = document.createElement('style')
+    style.setAttribute('${mark}-css', String(styles.length))
+    if (link.media) style.setAttribute('media', link.media)
+    styles.push(link.href)
+    link.replaceWith(style)
+  }
+  let head = doc.querySelector('head')
+  if (!head) { head = document.createElement('head'); doc.prepend(head) }
+  const policy = document.createElement('meta')
+  policy.setAttribute('http-equiv', 'Content-Security-Policy')
+  policy.setAttribute('content', ${JSON.stringify(COPY_POLICY)})
   const base = document.createElement('base')
   base.href = document.baseURI
-  ;(doc.querySelector('head') ?? doc).prepend(base)
-  return '<!doctype html>\\n' + doc.outerHTML
+  head.prepend(policy, base)
+  return { html: '<!doctype html>\\n' + doc.outerHTML, styles, images }
 })()`
+
+/** The most a stylesheet or a picture of the copy may weigh, and how long it may take. */
+const FOLD_LIMIT = 25_000_000
+const FOLD_TIMEOUT_MS = LOAD_MS
+/** How many of them are read at once: a browser's six to a host. */
+const FOLD_AT_ONCE = 6
+
+/** A stylesheet or a picture read from the web, or null: `readWebBody`, or a test's stand-in. */
+export type ReadNamed = (url: string, accept: string) => Promise<WebBody | null>
+
+const readNamed: ReadNamed = async (url, accept) => {
+  const got = await readWebBody(url, FOLD_LIMIT, accept, FOLD_TIMEOUT_MS)
+  return got === 'signIn' ? null : got
+}
+
+/** `job` on each item, `FOLD_AT_ONCE` at a time, the answers in the items' order. */
+async function inTurns<T, R>(items: readonly T[], job: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array<R>(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await job(items[i] as T)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(FOLD_AT_ONCE, items.length) }, worker))
+  return out
+}
+
+/** A value fit for a double-quoted attribute. */
+const attr = (value: string) => value.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;')
+
+/**
+ * The drawn page folded into one file: each stylesheet and picture it names
+ * read through `read` when `pageNamedAddress` allows it against `page` (the
+ * address you kept), so only a public http(s) address, or one on the page's
+ * own host, is ever read; any other is left out. A stylesheet that can't be
+ * read is left out; a picture keeps its web address. A picture already a
+ * `data:` address stays as it is.
+ */
+export async function foldDrawn(drawn: Drawn, mark: string, page: string, read: ReadNamed = readNamed): Promise<string> {
+  const styles = await inTurns(drawn.styles, async (named) => {
+    const at = pageNamedAddress(named, page)
+    const got = at === null ? null : await read(at, 'text/css,*/*;q=0.1')
+    // A stylesheet's text can't close its own `<style>`.
+    return got === null ? null : got.bytes.toString('utf8').replace(/<\/(style)/giu, '<\\/$1')
+  })
+  const images = await inTurns(drawn.images, async (named) => {
+    if (/^data:image\//iu.test(named)) return named
+    const at = pageNamedAddress(named, page)
+    if (at === null) return null
+    const got = await read(at, 'image/*')
+    if (got === null) return at
+    const type = /^[\w.+-]+\/[\w.+-]+$/u.exec((got.type.split(';')[0] ?? '').trim())?.[0] ?? 'application/octet-stream'
+    return `data:${type};base64,${got.bytes.toString('base64')}`
+  })
+  return drawn.html
+    .replace(new RegExp(`<style ${mark}-css="(\\d+)"((?: media="[^"]*")?)></style>`, 'gu'), (_m, i: string, media: string) => {
+      const css = styles[Number(i)]
+      return css === null || css === undefined ? '' : `<style${media}>${css}</style>`
+    })
+    .replace(new RegExp(` ${mark}-img="(\\d+)"`, 'gu'), (_m, i: string) => {
+      const src = images[Number(i)]
+      return src === null || src === undefined ? '' : ` src="${attr(src)}"`
+    })
+}
 
 /** Loads `url` in `win`, read as it stands after `LOAD_MS`. */
 async function load(win: BrowserWindow, url: string): Promise<void> {
@@ -196,28 +257,6 @@ async function withLivePage<T>(url: string, job: (win: BrowserWindow) => Promise
   }
 }
 
-/**
- * The page as it drew, loaded from a file with its scripts refused and the
- * browser's checks off, `job` run on it: its stylesheets and images, from
- * any site, fold in. Its `<base>` (`DRAWN`) keeps the page's own addresses.
- */
-async function withDrawnPage<T>(html: string, job: (win: BrowserWindow) => Promise<T>): Promise<T> {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-keep-'))
-  const file = join(dir, 'page.html')
-  writeFileSync(file, html)
-  const win = new BrowserWindow({
-    show: false,
-    webPreferences: { session: readingSession(), sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: false, images: true },
-  })
-  try {
-    await load(win, pathToFileURL(file).href)
-    return await job(win)
-  } finally {
-    win.destroy()
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
 /** Runs code in the page's isolated world, which the page's own scripts never see. */
 const run = <T>(win: BrowserWindow, code: string): Promise<T> => win.webContents.executeJavaScriptInIsolatedWorld(1, [{ code }]) as Promise<T>
 
@@ -226,10 +265,11 @@ export function readArticle(url: string): Promise<{ title: string; blocks: Artic
   return withLivePage(url, (win) => run(win, `${readabilitySource()}\n${EXTRACT}`))
 }
 
-/** The page as one self-contained HTML file, as it drew. */
+/** The page as one self-contained HTML file, as it drew, running nothing (`drawnScript`, `foldDrawn`). */
 export async function foldCopy(url: string): Promise<string> {
-  const drawn = await withLivePage(url, (win) => run<string>(win, DRAWN))
-  return withDrawnPage(drawn, (win) => run<string>(win, FOLD))
+  const mark = `data-aleph-fold-${randomUUID().replace(/-/gu, '')}`
+  const drawn = await withLivePage(url, (win) => run<Drawn>(win, drawnScript(mark)))
+  return foldDrawn(drawn, mark, url)
 }
 
 /** The tallest picture a page is taken in, in pixels: WebP holds 16,383 at most. */
@@ -276,8 +316,11 @@ export function estimateKeep(url: string): Promise<KeepEstimate> {
     let bytes = page.html
     await Promise.all(
       page.images.map(async (src) => {
+        // Only an address the fold would read (`foldDrawn`).
+        const at = pageNamedAddress(src, url)
+        if (at === null) return
         try {
-          const res = await net.fetch(src, { method: 'HEAD' })
+          const res = await net.fetch(at, { method: 'HEAD' })
           bytes += Number(res.headers.get('content-length') ?? 0) * 1.37 // a data URL's base64
         } catch {
           // why: an image the web won't size counts nothing.

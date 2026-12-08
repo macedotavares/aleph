@@ -1,6 +1,7 @@
 // A page or a picture read from the web for a window (a link's preview, a
-// site's icon): its body up to a size, within a time, or nothing. One reader
-// for both, so a limit and a timeout mean the same in each.
+// site's icon, a kept page's stylesheets and pictures): its body up to a
+// size, within a time, or nothing. One reader for all, so a limit and a
+// timeout mean the same in each.
 
 import { net } from 'electron'
 
@@ -62,15 +63,15 @@ export interface WebBody {
 }
 
 /**
- * The body of `url`, up to `limit` bytes. Null for a page that can't be
- * reached, sends no body, or is larger than `limit`; `signIn` for one that
- * asks you to sign in first (401 or 403).
+ * The body of `url`, up to `limit` bytes, within `timeoutMs`. Null for a
+ * page that can't be reached, sends no body, or is larger than `limit`;
+ * `signIn` for one that asks you to sign in first (401 or 403).
  */
-export async function readWebBody(url: string, limit: number, accept: string): Promise<WebBody | 'signIn' | null> {
+export async function readWebBody(url: string, limit: number, accept: string, timeoutMs = TIMEOUT_MS): Promise<WebBody | 'signIn' | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => {
     controller.abort()
-  }, TIMEOUT_MS)
+  }, timeoutMs)
   try {
     const res = await net.fetch(url, { signal: controller.signal, headers: { Accept: accept }, redirect: 'follow' })
     if (res.status === 401 || res.status === 403) return 'signIn'
