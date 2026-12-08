@@ -8306,9 +8306,6 @@
     }
   },
   "packages/org/src/part.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-template-expression": {
       "count": 1
     },
@@ -8593,9 +8590,6 @@
     "@typescript-eslint/dot-notation": {
       "count": 31
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -8704,9 +8698,6 @@
     "@typescript-eslint/array-type": {
       "count": 3
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-misused-spread": {
       "count": 1
     },
@@ -8715,9 +8706,6 @@
     }
   },
   "packages/site/e2e/pages.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     }
@@ -8799,11 +8787,6 @@
   },
   "packages/site/src/pages/favicon.svg.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/site/test/facts.test.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },

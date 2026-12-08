@@ -41,7 +41,7 @@ export function snapshotProblems(v: unknown): string[] {
   else {
     for (const k of ['home', 'library', 'calendar', 'tags'] as const) known(s.roots[k], `roots.${k}`)
     if (!Array.isArray(s.roots.pinned)) out.push('roots.pinned is not a list')
-    else s.roots.pinned.forEach((id, i) => known(id, `roots.pinned[${i}]`))
+    else s.roots.pinned.forEach((id, i) => { known(id, `roots.pinned[${i}]`) })
   }
   if (!obj(s.days)) out.push('days is not an object')
   else for (const [day, id] of Object.entries(s.days)) {
@@ -78,11 +78,11 @@ export function snapshotProblems(v: unknown): string[] {
     }
     if (n['rows'] !== undefined) {
       if (!Array.isArray(n['rows'])) out.push(`${at}.rows is not a list`)
-      else (n['rows'] as unknown[]).forEach((r, i) => known(obj(r) ? r['id'] : undefined, `${at}.rows[${i}]`))
+      else (n['rows'] as unknown[]).forEach((r, i) => { known(obj(r) ? r['id'] : undefined, `${at}.rows[${i}]`) })
     }
     if (n['results'] !== undefined) {
       if (!Array.isArray(n['results'])) out.push(`${at}.results is not a list`)
-      else (n['results'] as unknown[]).forEach((r, i) => known(r, `${at}.results[${i}]`))
+      else (n['results'] as unknown[]).forEach((r, i) => { known(r, `${at}.results[${i}]`) })
     }
     if (n['filter'] !== undefined) {
       const f = n['filter']
@@ -90,7 +90,7 @@ export function snapshotProblems(v: unknown): string[] {
       else for (const [parent, ids] of Object.entries(f['shown'])) {
         known(parent, `${at}.filter.shown`)
         if (!Array.isArray(ids)) out.push(`${at}.filter.shown[${parent}] is not a list`)
-        else (ids as unknown[]).forEach((r, i) => known(r, `${at}.filter.shown[${parent}][${i}]`))
+        else (ids as unknown[]).forEach((r, i) => { known(r, `${at}.filter.shown[${parent}][${i}]`) })
       }
     }
     if (n['fields'] !== undefined) {
