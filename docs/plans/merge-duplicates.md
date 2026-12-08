@@ -93,3 +93,10 @@ Each commit adds its line here.
   content, type, created_at, updated_at, kind`. `getBlock`, the unlinked
   mention's link, a value's suggestions and the two clone conversions take
   it. The 68 test files that import the four services: 1,548 passed.
+- **C** (2026-12-08): `definitionOfRow(ctx, row, tagSettings)`, local to
+  `services/property-definitions.ts`: the list of definitions and the one by
+  id read their rows through it, each with the per-tag settings it read. The
+  93 test files that import the Trash or the definitions: 2,101 passed, and
+  one timed out, `search-kept.test.ts`'s "follow the writes: after tags…",
+  which takes about 5 s in a cloud container and times out there on main as
+  well.
