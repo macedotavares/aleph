@@ -71,7 +71,7 @@ describe('usePortalTarget', () => {
     childrenOf.set('parent', ['target'])
 
     const { result } = renderHook(() => usePortalTarget('target'), { wrapper: wrap })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     expect(result.current.target.item.placement.id).toBe('pl-target')
     expect(isUnplacedPlacementId(result.current.target.item.placement.id)).toBe(false)
@@ -86,7 +86,7 @@ describe('usePortalTarget', () => {
     childrenOf.set(null, [])
 
     const { result } = renderHook(() => usePortalTarget('target'), { wrapper: wrap })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     expect(result.current.target.item.block.content).toBe('dana okafor d')
     expect(isUnplacedPlacementId(result.current.target.item.placement.id)).toBe(true)
@@ -98,7 +98,7 @@ describe('usePortalTarget', () => {
     childrenOf.set(null, [])
 
     const { result } = renderHook(() => usePortalTarget('target'), { wrapper: wrap })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     const { placement } = result.current.target.item
     expect(placement.id).toBe('unplaced:target')
@@ -114,11 +114,11 @@ describe('usePortalTarget', () => {
     childrenOf.set(null, [])
 
     const { result, rerender } = renderHook(() => usePortalTarget('target'), { wrapper: wrap })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     const first = result.current.target.item.placement.id
     rerender()
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     expect(result.current.target.item.placement.id).toBe(first)
   })
@@ -128,6 +128,6 @@ describe('usePortalTarget', () => {
     // the self-heal for a dangling link and is not what this change touches.
     getBlockThrows = true
     const { result } = renderHook(() => usePortalTarget('gone'), { wrapper: wrap })
-    await waitFor(() => expect(result.current.status).toBe('missing'))
+    await waitFor(() => { expect(result.current.status).toBe('missing') })
   })
 })

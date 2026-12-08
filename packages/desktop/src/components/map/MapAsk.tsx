@@ -28,10 +28,10 @@ export function MapAsk({ onAnswer }: { onAnswer: (detail: MapDetail) => void }) 
         {MAP_DETAIL_WORDS} Settings › Places changes it later.
       </p>
       <div className="map-ask-actions">
-        <Button variant="ghost" onClick={() => onAnswer('offline')}>
+        <Button variant="ghost" onClick={() => { onAnswer('offline') }}>
           Keep it offline
         </Button>
-        <Button variant="primary" onClick={() => onAnswer('web')}>
+        <Button variant="primary" onClick={() => { onAnswer('web') }}>
           Draw from the web
         </Button>
       </div>

@@ -34,8 +34,8 @@ function fakeChild() {
     child,
     sent,
     wasKilled: () => killed,
-    answer: (reply: JobReply) => onMessage(reply),
-    exit: (code: number) => onExit(code),
+    answer: (reply: JobReply) => { onMessage(reply) },
+    exit: (code: number) => { onExit(code) },
   }
 }
 

@@ -84,7 +84,7 @@ export function RecentWorkspaceRow({
           className="recent-workspace-reveal"
           aria-label={`${REVEAL}: ${name}`}
           title={REVEAL}
-          onClick={() => onReveal(path)}
+          onClick={() => { onReveal(path) }}
         >
           <Icon name="search" size={16} />
         </Button>
@@ -98,7 +98,7 @@ export function RecentWorkspaceRow({
           className="recent-workspace-forget"
           aria-label={`Remove ${name} from recent workspaces`}
           title="Remove from recent workspaces"
-          onClick={() => onForget(path)}
+          onClick={() => { onForget(path) }}
         >
           <Icon name="dismiss" size={16} />
         </Button>

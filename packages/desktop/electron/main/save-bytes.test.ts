@@ -70,7 +70,7 @@ const held = (landing: Landing) =>
     copy: readFileSync(present(present(landing.staged).copies.get(path))).toString('utf8'),
   }))
 const expected = TEXTS.map(([path, text]) => ({ path, blob: blobId(text), file: text, copy: text }))
-const landed = (of: { landings: Landing[] }) => vi.waitFor(() => expect(of.landings.length).toBeGreaterThan(0), { interval: 5, timeout: 10_000 })
+const landed = (of: { landings: Landing[] }) => vi.waitFor(() => { expect(of.landings.length).toBeGreaterThan(0) }, { interval: 5, timeout: 10_000 })
 
 describe('the save thread', () => {
   it('makes the bytes and the blob id the main process makes', async () => {
@@ -160,7 +160,7 @@ describe('the save thread', () => {
       return new Promise<Map<string, MadeBytes>>(r => void (answer = r))
     })
     f.made.fly()
-    await vi.waitFor(() => expect(asked).toBe(true))
+    await vi.waitFor(() => { expect(asked).toBe(true) })
     expect(f.landings).toHaveLength(0)
     // A settle: every text's bytes made here.
     f.made.finish()

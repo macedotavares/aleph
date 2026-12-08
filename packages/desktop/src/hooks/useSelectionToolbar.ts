@@ -36,7 +36,9 @@ export function useSelectionToolbar(): { state: SelectionToolbarState | null; hi
     stateRef.current = next
     setState(next)
   }, [])
-  const hide = useCallback(() => set(null), [set])
+  const hide = useCallback(() => {
+    set(null)
+  }, [set])
 
   useEffect(() => {
     // The editor a mouse press started in, until its release.
@@ -70,7 +72,9 @@ export function useSelectionToolbar(): { state: SelectionToolbarState | null; hi
       if (editor === null) return
       // A frame on, a double- or triple-click's selection has settled.
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => show(read(editor)))
+      frame = requestAnimationFrame(() => {
+        show(read(editor))
+      })
     }
     const onSelection = () => {
       const now = stateRef.current

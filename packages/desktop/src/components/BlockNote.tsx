@@ -125,7 +125,7 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
         onFocusChange?.(true)
         edit.begin(note)
       }}
-      onInput={(e) => edit.change(e.currentTarget.value)}
+      onInput={(e) => { edit.change(e.currentTarget.value) }}
       onBlur={(e) => {
         const empty = e.currentTarget.value.trim() === ''
         onFocusChange?.(false)
@@ -142,8 +142,8 @@ export function BlockNote({ blockId, note, focusRequest, onEmptied, onEnter, onF
       }}
       // The row reacts to clicks (a pill row takes a side-click as a reify);
       // a click in the note is the note's.
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => { e.stopPropagation() }}
+      onClick={(e) => { e.stopPropagation() }}
     />
   )
 }

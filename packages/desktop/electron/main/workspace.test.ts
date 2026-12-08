@@ -119,7 +119,7 @@ describe('createWorkspace', () => {
   it('refuses a target that already exists', () => {
     withRoot((root, data) => {
       const dir = makeWorkspace(root, 'Notes')
-      expect(() => createWorkspace(data, dir, () => {})).toThrow(
+      expect(() => { createWorkspace(data, dir, () => {}) }).toThrow(
         `Something already exists at ${dir}, and Aleph leaves it as it is. Choose another name for the new workspace.`,
       )
     })
@@ -127,14 +127,14 @@ describe('createWorkspace', () => {
 
   it('says which part of a name it refuses, a sentence for each', () => {
     withRoot((root, data) => {
-      expect(() => createWorkspace(data, join(root, '.hidden'), () => {})).toThrow(
+      expect(() => { createWorkspace(data, join(root, '.hidden'), () => {}) }).toThrow(
         '“.hidden” starts with a dot, which hides the folder. Choose another name.',
       )
       // Only the disk's root has no name of its own.
-      expect(() => createWorkspace(data, '/', () => {})).toThrow(
+      expect(() => { createWorkspace(data, '/', () => {}) }).toThrow(
         'A workspace needs a name. Type one, then choose Create.',
       )
-      expect(() => createWorkspace(data, join(root, 'gone', 'Notes'), () => {})).toThrow(
+      expect(() => { createWorkspace(data, join(root, 'gone', 'Notes'), () => {}) }).toThrow(
         `There’s no folder at ${join(root, 'gone')} to create the workspace in. Choose another folder for it.`,
       )
     })
@@ -155,7 +155,7 @@ describe('openWorkspaceDir', () => {
     withRoot((root, data) => {
       const empty = join(root, 'empty')
       mkdirSync(empty)
-      expect(() => openWorkspaceDir(data, empty, () => {})).toThrow(
+      expect(() => { openWorkspaceDir(data, empty, () => {}) }).toThrow(
         'This folder holds no home.org, so it isn’t an Aleph workspace. Choose a folder Aleph made, or create a new workspace.',
       )
     })
@@ -164,12 +164,12 @@ describe('openWorkspaceDir', () => {
   it('refuses a gone folder and a file, each with what to do next', () => {
     withRoot((root, data) => {
       const gone = join(root, 'gone')
-      expect(() => openWorkspaceDir(data, gone, () => {})).toThrow(
+      expect(() => { openWorkspaceDir(data, gone, () => {}) }).toThrow(
         `Aleph can’t find the workspace at ${gone}. Find its folder, or create a new workspace.`,
       )
       const file = join(root, 'Notes.org')
       writeFileSync(file, '', 'utf8')
-      expect(() => openWorkspaceDir(data, file, () => {})).toThrow(
+      expect(() => { openWorkspaceDir(data, file, () => {}) }).toThrow(
         `Aleph opens a workspace from its folder, and ${file} is a file. Choose a workspace folder, or create a new workspace.`,
       )
     })

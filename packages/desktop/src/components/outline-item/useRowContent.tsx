@@ -346,10 +346,20 @@ export function useRowContent(
   const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey, figuresShown])
   const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && hasFigure(soleFile.path) ? soleFile : null // an image, a PDF, audio or video (MD1)
-  const toggleChip = useCallback((path: string) => toggleCollapsedKey(figureKey(path)), [toggleCollapsedKey, figureKey])
+  const toggleChip = useCallback(
+    (path: string) => {
+      toggleCollapsedKey(figureKey(path))
+    },
+    [toggleCollapsedKey, figureKey],
+  )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const linkCardOpen = useCallback((href: string) => !isCollapsedKey(linkCardKey(href)), [isCollapsedKey, linkCardKey, figuresShown])
-  const toggleLinkCard = useCallback((href: string) => toggleCollapsedKey(linkCardKey(href)), [toggleCollapsedKey, linkCardKey])
+  const toggleLinkCard = useCallback(
+    (href: string) => {
+      toggleCollapsedKey(linkCardKey(href))
+    },
+    [toggleCollapsedKey, linkCardKey],
+  )
   // Previews added automatically (Settings › Previews, off until turned on,
   // and each site's switch): a link that lands in the row opens its card.
   // A pasted one at once, as a pasted file opens its figure: the addresses
@@ -425,10 +435,14 @@ export function useRowContent(
       ensureTrailingTextNode(el)
       el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContent' }))
     },
-    onActivate: (chip) => activateChipRef.current(chip),
+    onActivate: (chip) => {
+      activateChipRef.current(chip)
+    },
     // A press shows the toolbar (below), an arrow against the pill selects
     // it alone; any other selection, or none, takes the toolbar away.
-    onSelect: () => setLinkPill(null),
+    onSelect: () => {
+      setLinkPill(null)
+    },
   })
   // A chip's single click waits out the double-click window (the collapse
   // gesture's own grace), so a rename never flickers the figure. The wait
@@ -572,7 +586,9 @@ export function useRowContent(
         blockId={item.block.id}
         content={attachmentsContent}
         isOpen={figureOpen}
-        onOpenFullScreen={(path, label) => setLightbox({ path, label, hostId: item.block.id })}
+        onOpenFullScreen={(path, label) => {
+          setLightbox({ path, label, hostId: item.block.id })
+        }}
         onRemoveLink={removeLink}
         links={rowLinks.length > 0 ? { isOpen: linkCardOpen, onClose: toggleLinkCard, bare: bareSole } : undefined}
       />
@@ -590,7 +606,17 @@ export function useRowContent(
   const webEmbedSlot =
     keeping === null ? undefined : (
       <div className="web-embed" contentEditable={false}>
-        <KeepPage key={keeping.ask} url={keeping.url} title={keeping.title} onCancel={() => setKeeping(null)} onKept={(pageId) => openPortal(rowKey, pageId)} />
+        <KeepPage
+          key={keeping.ask}
+          url={keeping.url}
+          title={keeping.title}
+          onCancel={() => {
+            setKeeping(null)
+          }}
+          onKept={(pageId) => {
+            openPortal(rowKey, pageId)
+          }}
+        />
       </div>
     )
   // How its list shows (V1), on a line of its own right above the list, under
@@ -621,7 +647,9 @@ export function useRowContent(
         clipPlace={codeSource.clipPlace}
         clipDocument={codeSource.clipDocument}
         ancestorIds={ancestorIds}
-        onOpen={(hostId, path, label) => setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })}
+        onOpen={(hostId, path, label) => {
+          setLightbox({ path, label, hostId, place: noterPage(codeSource.clipPlace) ?? undefined, passage: liveBlockContent })
+        }}
       />
     ) : null
   // A search result's path, above it, when its search node shows paths
@@ -811,7 +839,9 @@ export function useRowContent(
           {' '}
           <TagChip
             tag={tag}
-            onOpen={() => navigateToTag(tag)}
+            onOpen={() => {
+              navigateToTag(tag)
+            }}
             onRemove={() => {
               void removeShownTag(tag)
             }}

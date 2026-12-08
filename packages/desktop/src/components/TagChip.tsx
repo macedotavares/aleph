@@ -43,7 +43,7 @@ export function TagChip({ tag, onOpen, onRemove, readOnly = false, color: shown 
     <span
       className="block-tag"
       style={style}
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => { e.preventDefault() }}
       onClick={onOpen}
     >
       <TagIcon className="block-tag-icon" />

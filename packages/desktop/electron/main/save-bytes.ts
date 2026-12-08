@@ -51,8 +51,8 @@ export function startSaveBytes(workerPath: string): SaveBytes {
       if ('error' in answer) wait.reject(new Error(answer.error))
       else wait.resolve(answer)
     })
-    made.on('error', err => fail(made, err))
-    made.on('exit', code => fail(made, new Error(`the save thread exited (${code})`)))
+    made.on('error', err => { fail(made, err) })
+    made.on('exit', code => { fail(made, new Error(`the save thread exited (${code})`)) })
     made.unref()
     worker = made
     return made

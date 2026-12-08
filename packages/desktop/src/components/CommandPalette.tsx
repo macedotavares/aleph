@@ -43,7 +43,7 @@ export function CommandPalette({
       // The pointer selects a row by moving over it, as in Cmd+F's box: a
       // row the palette opens under a resting pointer gets a mouseenter,
       // and took the selection from the first row.
-      onMouseMove={() => setSelected(i)}
+      onMouseMove={() => { setSelected(i) }}
       onMouseDown={(e) => {
         e.preventDefault()
         onClose(a)

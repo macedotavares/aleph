@@ -14,5 +14,7 @@ export function hideLeavingRow(from: Element | null | undefined): () => void {
   const row = from?.closest('.outline-item-row')
   if (!(row instanceof HTMLElement)) return () => {}
   row.setAttribute('data-leaving', '')
-  return () => row.removeAttribute('data-leaving')
+  return () => {
+    row.removeAttribute('data-leaving')
+  }
 }

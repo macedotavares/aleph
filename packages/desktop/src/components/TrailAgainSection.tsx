@@ -25,7 +25,7 @@ export function TrailAgainSection({ trailId }: { trailId: string }) {
   const [replacing, setReplacing] = useState(false)
 
   const dismiss = useCallback(
-    (path: TrailPath) => setDismissed((d) => [...d, path.stops]),
+    (path: TrailPath) => { setDismissed((d) => [...d, path.stops]) },
     [],
   )
   const keptKey = trail?.stops.join(' ') ?? ''
@@ -54,7 +54,7 @@ export function TrailAgainSection({ trailId }: { trailId: string }) {
         title: 'Keep this path in place of the trail’s',
         run: replacing ? () => {} : () => void replace(path),
       },
-      { label: 'Dismiss', title: 'Ask again without this path', run: () => dismiss(path) },
+      { label: 'Dismiss', title: 'Ask again without this path', run: () => { dismiss(path) } },
     ]
   }, [keptKey, replacing, replace, dismiss])
   const labelSuffix = useCallback((path: TrailPath) => (stopsKey(path) === keptKey ? ' · kept' : ''), [keptKey])
@@ -64,7 +64,7 @@ export function TrailAgainSection({ trailId }: { trailId: string }) {
   return (
     <div className="references-section trail-again-section">
       <div className="references-subsection">
-        <DisclosureToggle expanded={open} onToggle={() => setOpen((o) => !o)} label="Answer again" />
+        <DisclosureToggle expanded={open} onToggle={() => { setOpen((o) => !o) }} label="Answer again" />
         <CollapsibleBody open={open} className="references-subsection-body">
           <TrailAnswerView
             answer={answer}

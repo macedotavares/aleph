@@ -613,7 +613,7 @@ test.describe('rows', () => {
       await selectIn(page, 'Plans for May', 5, 9)
       await page.keyboard.press('Enter')
       // The split is on screen by the next frame: the row feels instant.
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => { done(null) })))
       const split = replace(HOME, 'Plans for May', ['Plans', 'May'])
       expect(await screen(page)).toEqual(split)
       await expectScreen(page, split)
@@ -633,7 +633,7 @@ test.describe('rows', () => {
     await withHome(async (page, ws) => {
       await selectIn(page, 'Plans for May', 0, 6)
       await page.keyboard.press('Enter')
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => { done(null) })))
       const cut = replace(HOME, 'Plans for May', ['', 'for May'])
       expect(await screen(page)).toEqual(cut)
       await expectScreen(page, cut)
@@ -646,7 +646,7 @@ test.describe('rows', () => {
     await withHome(async (page, ws) => {
       await selectIn(page, 'Plans for May', 9, 13)
       await page.keyboard.press('Enter')
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => { done(null) })))
       const cut = replace(HOME, 'Plans for May', ['Plans for', ''])
       expect(await screen(page)).toEqual(cut)
       await expectScreen(page, cut)

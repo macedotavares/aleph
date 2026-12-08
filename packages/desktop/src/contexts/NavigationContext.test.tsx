@@ -92,13 +92,13 @@ describe('seenPathFrom', () => {
 describe('a jump', () => {
   it('into the Library marks no section, and the Library still opens the Library', () => {
     const { nav } = mount()
-    act(() => nav().navigateToSection('library'))
+    act(() => { nav().navigateToSection('library') })
     expect(nav().activeSection).toBe('library')
-    act(() => nav().navigateToSection('home'))
+    act(() => { nav().navigateToSection('home') })
     // A link opens José, filed in the Library.
-    act(() => nav().navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1, 'link'))
+    act(() => { nav().navigateToBlock('jose', [LIBRARY_BLOCK_ID], 1, 'link') })
     expect(nav().activeSection).toBeNull()
-    act(() => nav().navigateToSection('library'))
+    act(() => { nav().navigateToSection('library') })
     expect(nav().view).toEqual({ type: 'section', section: 'library' })
   })
 
@@ -106,35 +106,35 @@ describe('a jump', () => {
     // A page walked to from the Library has a "Library" crumb back to the
     // list, so the Library returns there, as Home does (2026-10-06).
     const { nav } = mount()
-    act(() => nav().navigateToBlock('solaris', [LIBRARY_BLOCK_ID], 0, 'link'))
-    act(() => nav().navigateToSection('home'))
-    act(() => nav().navigateToSection('library'))
+    act(() => { nav().navigateToBlock('solaris', [LIBRARY_BLOCK_ID], 0, 'link') })
+    act(() => { nav().navigateToSection('home') })
+    act(() => { nav().navigateToSection('library') })
     expect(nav().view).toMatchObject({ type: 'block', blockId: 'solaris', pathFrom: 0 })
   })
 
   it('into Pinned marks no section', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('tarefas', [FAVORITES_BLOCK_ID], 1, 'link'))
+    act(() => { nav().navigateToBlock('tarefas', [FAVORITES_BLOCK_ID], 1, 'link') })
     expect(nav().activeSection).toBeNull()
   })
 
   it('into Home marks Home, and Home keeps returning to where you walked', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist'))
-    act(() => nav().navigateToSection('calendar'))
-    act(() => nav().navigateToBlock('aleph', [HOME_BLOCK_ID, 'projects'], 2, 'link'))
+    act(() => { nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateToSection('calendar') })
+    act(() => { nav().navigateToBlock('aleph', [HOME_BLOCK_ID, 'projects'], 2, 'link') })
     expect(nav().activeSection).toBe('home')
-    act(() => nav().navigateToSection('calendar'))
-    act(() => nav().navigateToSection('home'))
+    act(() => { nav().navigateToSection('calendar') })
+    act(() => { nav().navigateToSection('home') })
     expect(nav().view).toMatchObject({ type: 'block', blockId: 'projects', pathFrom: 0 })
   })
 
   it('to the page on screen, walked to, is a view of its own', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('jose', [HOME_BLOCK_ID], 0, 'hoist'))
-    act(() => nav().navigateToBlock('jose', [HOME_BLOCK_ID], 1, 'link'))
+    act(() => { nav().navigateToBlock('jose', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateToBlock('jose', [HOME_BLOCK_ID], 1, 'link') })
     expect(nav().view).toMatchObject({ blockId: 'jose', pathFrom: 1 })
-    act(() => nav().navigateBack())
+    act(() => { nav().navigateBack() })
     expect(nav().view).toMatchObject({ blockId: 'jose', pathFrom: 0 })
   })
 })
@@ -142,10 +142,10 @@ describe('a jump', () => {
 describe('a walk', () => {
   it('from the Library page is in the Library, and the Library returns to it', () => {
     const { nav } = mount()
-    act(() => nav().navigateToBlock('x', [LIBRARY_BLOCK_ID], 0, 'hoist'))
+    act(() => { nav().navigateToBlock('x', [LIBRARY_BLOCK_ID], 0, 'hoist') })
     expect(nav().activeSection).toBe('library')
-    act(() => nav().navigateToSection('home'))
-    act(() => nav().navigateToSection('library'))
+    act(() => { nav().navigateToSection('home') })
+    act(() => { nav().navigateToSection('library') })
     expect(nav().view).toMatchObject({ type: 'block', blockId: 'x', pathFrom: 0 })
   })
 })
@@ -154,11 +154,11 @@ describe('the activity log', () => {
   it('hears each view once, with the gesture that opened it', () => {
     reports.length = 0
     const { nav } = mount()
-    act(() => nav().navigateToSection('home'))
-    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist'))
-    act(() => nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist'))
-    act(() => nav().navigateBack())
-    act(() => nav().navigateForward())
+    act(() => { nav().navigateToSection('home') })
+    act(() => { nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateToBlock('projects', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateBack() })
+    act(() => { nav().navigateForward() })
     expect(reports.map(r => r.kind === 'view' && [r.via, r.block])).toEqual([
       ['launch', DAYS_BLOCK_ID],
       ['section', HOME_BLOCK_ID],

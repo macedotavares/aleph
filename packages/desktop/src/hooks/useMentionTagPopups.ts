@@ -104,7 +104,7 @@ export function useMentionTagPopups({
     async (row: MentionRow) => {
       if (row.result !== null) {
         noteLinkTags({ [row.result.block.id]: row.result.tags ?? [] })
-        return insertMention(row.result.block.id, row.label)
+        insertMention(row.result.block.id, row.label); return
       }
       if (row.day === undefined) return
       const path = await localDataService.getOrCreateDate(row.day.y, row.day.m, row.day.d)
@@ -137,11 +137,11 @@ export function useMentionTagPopups({
     [slashQuery, membership],
   )
   const [selectedSlashIndex, setSelectedSlashIndex] = useState(0)
-  useEffect(() => setSelectedSlashIndex(0), [slashResults])
+  useEffect(() => { setSelectedSlashIndex(0) }, [slashResults])
   const pickSlash = useCallback(
     (action: PaletteAction) => {
       removeSlashQuery()
-      requestAnimationFrame(() => action.run())
+      requestAnimationFrame(() => { action.run() })
     },
     [removeSlashQuery],
   )

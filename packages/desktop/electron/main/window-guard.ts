@@ -25,5 +25,7 @@ function guard(contents: WebContents): void {
 
 /** Guard every window made from now on, the first included. */
 export function guardWindows(): void {
-  app.on('web-contents-created', (_event, contents) => guard(contents))
+  app.on('web-contents-created', (_event, contents) => {
+    guard(contents)
+  })
 }

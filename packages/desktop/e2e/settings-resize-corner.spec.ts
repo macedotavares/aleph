@@ -13,7 +13,9 @@ for (const theme of ['light', 'dark']) {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
       await page.keyboard.press('ControlOrMeta+,')
       const pane = page.locator('.settings-pane')
       await expect(pane).toBeVisible()

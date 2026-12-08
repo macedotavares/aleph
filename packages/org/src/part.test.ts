@@ -224,9 +224,9 @@ describe('a changed file read in part (EA15b part 4)', () => {
     if (asking) expect(count.windowed).toBeGreaterThan(0)
   }
 
-  it('keeps headings that read as the whole text’s, over the corpus’s files with 40 one-line edits each', () => walkCorpus(false))
+  it('keeps headings that read as the whole text’s, over the corpus’s files with 40 one-line edits each', () => { walkCorpus(false) })
 
-  it('keeps headings that read as the whole text’s over the same edits, with a window and three headings asked for at each', () => walkCorpus(true))
+  it('keeps headings that read as the whole text’s over the same edits, with a window and three headings asked for at each', () => { walkCorpus(true) })
 })
 
 describe('a list read by its window, and the headings asked for (EA15b part 4c)', () => {

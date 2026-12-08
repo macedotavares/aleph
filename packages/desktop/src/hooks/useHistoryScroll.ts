@@ -80,6 +80,8 @@ export function useHistoryScroll(scroller: RefObject<HTMLElement | null>): void 
     if (el === null) return
     const onScroll = () => offsets.current.set(current.current, el.scrollTop)
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
+    return () => {
+      el.removeEventListener('scroll', onScroll)
+    }
   }, [scroller])
 }

@@ -182,10 +182,10 @@ function hostHere(opts: { fail?: boolean } = {}) {
         } catch (err) {
           result = { ok: false, error: err instanceof Error ? err.message : String(err) }
         }
-        if (job.kind === 'save' && gate.held) gate.waiting.push(() => answer(result))
+        if (job.kind === 'save' && gate.held) gate.waiting.push(() => { answer(result) })
         else answer(result)
       })
-      return { done, stop: () => answer({ ok: false, error: 'stopped' }) }
+      return { done, stop: () => { answer({ ok: false, error: 'stopped' }) } }
     },
     stop() {},
   }

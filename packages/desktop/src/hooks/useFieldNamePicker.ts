@@ -127,7 +127,7 @@ export function useFieldNamePicker({
       setDismissed(true)
     }
     document.addEventListener('pointerdown', onPointerDown, true)
-    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+    return () => { document.removeEventListener('pointerdown', onPointerDown, true) }
   }, [active, dismissed])
 
   const showCreate = query.trim() !== '' && !data.exactMatch

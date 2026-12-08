@@ -224,7 +224,7 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
   win.on('resized', keepState)
   win.on('close', keepState)
 
-  if (!BACKGROUND) win.once('ready-to-show', () => win.show())
+  if (!BACKGROUND) win.once('ready-to-show', () => { win.show() })
 
   // The window's focus and idle time, for the activity log.
   watchAttention(win, () => session?.getCtx()?.activity ?? null)
@@ -264,7 +264,7 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
           // process, so without one a capture run can sit there forever.
           win.destroy()
           app.quit()
-          setTimeout(() => app.exit(0), 3000)
+          setTimeout(() => { app.exit(0) }, 3000)
         })()
       }, delay)
     })
@@ -432,7 +432,7 @@ function bootstrap(): void {
     startRebuild,
     tellWindowsLeftOut,
     startSnapshots,
-    file => void shell.trashItem(file).catch(err => console.error('[org] a sync copy could not go to the Trash:', err)),
+    file => void shell.trashItem(file).catch(err => { console.error('[org] a sync copy could not go to the Trash:', err) }),
     startPlaces,
     jobs,
     // The opening state's progress and its landing reach every window (part 8a).
@@ -469,9 +469,9 @@ function bootstrap(): void {
     takeUnread: () => current.takeUnread(),
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
-    switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),
+    switchWorkspace: (dir: string) => { reopenWorkspace(s => { s.open(statusForDir(dir)) }) },
     newWindow: () => { createWindow({ primary: false }) },
-    reportWindowMiss: (text: string) => current.reportWindowMiss(text),
+    reportWindowMiss: (text: string) => { current.reportWindowMiss(text) },
     connections,
     places,
     mapPieces: () => openMapPieces?.() ?? null,
@@ -564,7 +564,7 @@ void app.whenReady().then(() => {
     },
   )
   buildAppMenu({
-    rebuildIndex: () => reopenWorkspace(s => s.open(s.getStatus(), { rebuild: true })),
+    rebuildIndex: () => { reopenWorkspace(s => { s.open(s.getStatus(), { rebuild: true }) }) },
     openSettings: () => {
       const win = frontWindow()
       win?.webContents.send('aleph:open-settings')
@@ -648,7 +648,7 @@ app.on('before-quit', event => {
   if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()
   void (session?.quit(SNAPSHOT_QUIT_WAIT_MS) ?? Promise.resolve())
-    .catch(err => console.error('[org] the quit could not close the workspace:', err))
+    .catch(err => { console.error('[org] the quit could not close the workspace:', err) })
     .finally(() => {
       quitReady = true
       // On the event loop's next turn: a quit macOS asks for (Cmd+Q, the
@@ -657,7 +657,7 @@ app.on('before-quit', event => {
       // first quit. A quit asked there would be marked cancelled by the
       // first's prevented default once both return, and the windows would
       // close with the process left running.
-      setImmediate(() => app.quit())
+      setImmediate(() => { app.quit() })
     })
 })
 

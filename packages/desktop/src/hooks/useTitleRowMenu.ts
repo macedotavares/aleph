@@ -75,8 +75,12 @@ export function useTitleRowMenu({ ref, blockId, block, ancestorIds, forwardedRef
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [menuPill, setMenuPill] = useState<HTMLElement | null>(null)
   const [tagInputOpen, setTagInputOpen] = useState(false)
-  const closeMenu = useCallback(() => setMenuPos(null), [])
-  const closeTagInput = useCallback(() => setTagInputOpen(false), [])
+  const closeMenu = useCallback(() => {
+    setMenuPos(null)
+  }, [])
+  const closeTagInput = useCallback(() => {
+    setTagInputOpen(false)
+  }, [])
   // Closed by a key or a pick, the tag input gives the caret back to the
   // title, at its end, as a row's gives it back to the row (2026-10-11).
   const giveCaretBackFromTagInput = useCallback(() => {

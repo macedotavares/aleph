@@ -150,19 +150,19 @@ export function BreadcrumbBar({ hoistStack, pathFrom, rootId, hoistedBlockId, on
   )
   const crumbs = [
     ...visible.map((c) =>
-      crumb(c.blockId, c.index, `path-${c.index}`, () => onNavigate(c.index), hoistStack[c.index - 1] === TAGS_BLOCK_ID),
+      crumb(c.blockId, c.index, `path-${c.index}`, () => { onNavigate(c.index) }, hoistStack[c.index - 1] === TAGS_BLOCK_ID),
     ),
     ...(titleOut
       ? [
-          crumb(hoistedBlockId, hoistStack.length, 'title', () => scrollToPageTop(wrapRef.current),
+          crumb(hoistedBlockId, hoistStack.length, 'title', () => { scrollToPageTop(wrapRef.current) },
             hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID),
         ]
       : []),
     ...rows.map((r, i) =>
       days
         // The days' list: its first row is a day, and the rows in it are rows.
-        ? <Crumb key={r.rowKey} blockId={r.blockId} rootId={rootId} calendarLevel={i === 0 ? 'day' : null} onClick={() => scrollToRow(wrapRef.current, r.rowKey)} />
-        : crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => scrollToRow(wrapRef.current, r.rowKey), false),
+        ? <Crumb key={r.rowKey} blockId={r.blockId} rootId={rootId} calendarLevel={i === 0 ? 'day' : null} onClick={() => { scrollToRow(wrapRef.current, r.rowKey) }} />
+        : crumb(r.blockId, hoistStack.length + 1 + i, r.rowKey, () => { scrollToRow(wrapRef.current, r.rowKey) }, false),
     ),
   ]
   const shown = crumbs.length > 0 || trailing != null

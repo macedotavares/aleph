@@ -82,7 +82,7 @@ test('a folded row\'s halo is a seamless oklab gradient through its tags\' colou
       }
     })
     const probed = await pixelsIn(page, { x: 300, y: 300, width: 100, height: 60 })
-    await page.evaluate(() => document.querySelectorAll('[id^="probe-"]').forEach((el) => el.remove()))
+    await page.evaluate(() => { document.querySelectorAll('[id^="probe-"]').forEach((el) => { el.remove() }) })
     expect(colourDistance(probed.at(350, 310), probed.at(350, 350)), 'oklab and sRGB meet red and lime in different colours').toBeGreaterThan(0.05)
 
     // The halo's fill, as the page has it: a plain disc for no tag and for
@@ -99,7 +99,7 @@ test('a folded row\'s halo is a seamless oklab gradient through its tags\' colou
     }
 
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(400)
       await page.mouse.move(2, 2)
 

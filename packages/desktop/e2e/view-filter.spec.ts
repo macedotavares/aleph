@@ -129,7 +129,7 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
   const ws = await launchWith(SOURCE.replace(`:ID: ${LIST}\n`, `:ID: ${LIST}\n:SORT: created desc\n`))
   const { page } = ws
   try {
-    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
     await page.waitForTimeout(400)
     await gotoSection(page, 'Notebook')
     await openView(page)
@@ -150,7 +150,7 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
 
     // A narrow window, the sidebar showing: the panel keeps clear of it, inside
     // the outline area and no wider than its room, its line wrapping.
-    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
     await page.waitForTimeout(400)
     await openView(page)
     b = await boxes(page)
@@ -240,13 +240,13 @@ test("the Library's filter keeps its matching nodes, with Orphans, in the settin
     // The chip's words and Clear beside it stand on one centre, both themes.
     const clear = page.locator('.hoist-title-view .view-chip-clear')
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(200)
       const dy = centreBelow(await textInk(page, chip, '2'), await textInk(page, clear, 'C'))
       console.log(`the chip's count against Clear's capital, ${theme}: ${dy.toFixed(2)}px`)
       expect(Math.abs(dy), `the chip's count against Clear's capital, ${theme}`).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
 
     // A node opened in place shows all its rows, which the filter never tests.
     await page.locator(`.outline-item-row[data-row-block-id="${lf(1)}"]`).first().locator('.outline-item-bullet').first().click()

@@ -24,9 +24,9 @@ const UNLINKED_GRACE_MS = 100
 function within<T>(read: Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms)
+    timer = setTimeout(() => { resolve(null) }, ms)
   })
-  return Promise.race([read, late]).finally(() => clearTimeout(timer))
+  return Promise.race([read, late]).finally(() => { clearTimeout(timer) })
 }
 
 interface PropertyPagination {
@@ -211,7 +211,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
             const was = shown.current.unlinkedMentions
             const next = refresh || was !== null ? keepUnchangedUnlinked(was, late) : late
             if (next === was) return
-            const show = () => setUnlinkedMentions(next)
+            const show = () => { setUnlinkedMentions(next) }
             if (travels && entriesMoved(rowsOf(null, was, new Map()), rowsOf(null, next, new Map()))) land(show)
             else show()
           }, () => {})
@@ -252,7 +252,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
   useEffect(() => {
     const tracker = trackNamed()
     named.current = tracker
-    return () => tracker.stop()
+    return () => { tracker.stop() }
   }, [blockId])
 
   // First page of unlinked entries is loaded with the initial fetch above —

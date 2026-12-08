@@ -22,7 +22,7 @@ const ROUND = 1 - Math.SQRT1_2
 const SHAPE = { squircle: 'superellipse(2)', round: 'superellipse(1)' }
 
 async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
-  await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+  await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
   await page.waitForTimeout(450)
 }
 
@@ -119,7 +119,7 @@ test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a swi
       await setTheme(page, theme)
       await expectCorner(page, 'a clear button\'s wash', clear, 'round', theme)
     }
-    await clear.evaluate((el) => el.remove())
+    await clear.evaluate((el) => { el.remove() })
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     const toggle = page.locator('.settings-pane .switch').first()
     await toggle.waitFor()

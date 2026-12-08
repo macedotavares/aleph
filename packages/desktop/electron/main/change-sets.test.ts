@@ -99,7 +99,7 @@ function session(): { ctx: Ctx; changes: ChangeSets; misses: () => string } {
   const log = join(dir, 'change-set-misses.log')
   const changes = new ChangeSets(db, log)
   changes.install()
-  const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+  const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
   return { ctx, changes, misses: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
 }
 
@@ -640,18 +640,18 @@ describe("a random walk over the writer's operations, and the rest of a change s
       // A row whose whole text is one link: a place of its node while nothing
       // is under it (docs/plans/exact-clones.md, revised 2026-11-19).
       () => updateBlock(ctx, pick(live()), `[[id:${pick(live())}][x]]`, null),
-      () => trashBlock(ctx, pick(live())),
+      () => { trashBlock(ctx, pick(live())) },
       () => setTagExtends(ctx, NOTE_TAG, random() < 0.5 ? [] : ['task']),
       () => setTagTask(ctx, TASK, random() < 0.5 ? null : { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO }),
-      () => setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', target: pick(live()) } } as never),
+      () => { setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', target: pick(live()) } } as never) },
       () =>
-        setBlockView(
+        { setBlockView(
           ctx,
           pick([HOME, ...live()]),
           random() < 0.3
             ? null
             : { sort: { by: 'field', propertyId: STATUS, desc: random() < 0.5 }, groupPropertyId: random() < 0.5 ? DIRECTOR : null, hideDone: random() < 0.5, showFields: random() < 0.5 ? [DIRECTOR] : null, showPath: false },
-        ),
+        ) },
       () => {
         const values = db.prepare('SELECT id FROM block_property_values ORDER BY rowid').pluck().all() as string[]
         if (values.length > 0) removePropertyValue(ctx, pick(values))
@@ -660,7 +660,7 @@ describe("a random walk over the writer's operations, and the rest of a change s
       // A field's fill settings: its default, and its switch to take the row above's.
       () => updatePropertyDefinition(ctx, DIRECTOR, { defaultValue: random() < 0.5 ? null : `[[id:${pick(live())}][x]]` }),
       () => updatePropertyDefinition(ctx, STATUS, { fromParent: random() < 0.5 }),
-      () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
+      () => { renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])) },
       () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'task', DIRECTOR),
     )
     for (at.n = 0; at.n < STEPS; at.n++) {

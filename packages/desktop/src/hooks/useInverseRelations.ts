@@ -72,7 +72,7 @@ export function useInverseRelations(blockId: string, enabled = true, atPage = fa
     () => (atPage ? Promise.resolve(true) : anyNamed(definitions)).then((any) => (any ? localDataService.getInverseRelations(blockId, count, atPage) : NONE)),
     sections,
   )
-  const more = useCallback(() => setLimit({ blockId, count: count + step }), [blockId, count, step])
+  const more = useCallback(() => { setLimit({ blockId, count: count + step }) }, [blockId, count, step])
   return { sections: enabled ? sections : NONE, more }
 }
 

@@ -79,7 +79,7 @@ export function bindKeys(id: string, keys: string | null | undefined): string | 
   else next[id] = keys
   if (global) {
     setMacKeys(next)
-    void setKeymap(next).catch((err: unknown) => console.error('keymap not saved', err))
+    void setKeymap(next).catch((err: unknown) => { console.error('keymap not saved', err) })
   } else {
     void changeWorkspaceSettings({ shortcuts: next })
   }

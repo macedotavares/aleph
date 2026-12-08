@@ -42,8 +42,8 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     ...switchActions(SETTINGS.graph, features.graph, (on) => void setFeature('graph', on)),
     ...switchActions(SETTINGS.map, features.map, (on) => void setFeature('map', on)),
     ...choiceActions(SETTINGS.theme, preference, setPreference),
-    ...choiceActions(SETTINGS.size, text.settings.size, (size) => text.change({ size })),
-    ...choiceActions(SETTINGS.width, text.settings.width, (width) => text.change({ width })),
+    ...choiceActions(SETTINGS.size, text.settings.size, (size) => { text.change({ size }) }),
+    ...choiceActions(SETTINGS.width, text.settings.width, (width) => { text.change({ width }) }),
     ...switchActions(SETTINGS.spellcheck, spellcheck, setSpellcheck),
     valueAction(SETTINGS.chromeHue, openAt),
     valueAction(SETTINGS.chromeVividness, openAt),
@@ -59,7 +59,7 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     ...(RECENT_COUNTS.length > 0 ? [valueAction(SETTINGS.recentCount, openAt)] : []),
     ...sidebar.settings.sections.flatMap((s) =>
       switchActions(sidebarListSetting(s.id, LIST_NAMES[s.id] ?? s.id), s.shown, (shown) =>
-        sidebar.update({ ...sidebar.settings, sections: sidebar.settings.sections.map((x) => (x.id === s.id ? { ...x, shown } : x)) }))),
+        { sidebar.update({ ...sidebar.settings, sections: sidebar.settings.sections.map((x) => (x.id === s.id ? { ...x, shown } : x)) }) })),
     ...switchActions(SETTINGS.recordActivity, recording, setRecordActivity),
     valueAction(SETTINGS.workspaceName, openAt),
   ])

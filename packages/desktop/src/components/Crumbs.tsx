@@ -54,12 +54,12 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
   // the crumbs asks for none (the continuous calendar's trail renders as
   // each row passes under its line, 2026-10-16).
   const crumbKeys = items.map(i => (isValidElement(i) ? String(i.key) : '')).join('\u0000')
-  useLayoutEffect(() => fitRef.current(), [crumbKeys, compact])
+  useLayoutEffect(() => { fitRef.current() }, [crumbKeys, compact])
   const observer = useRef<ResizeObserver | null>(null)
   useLayoutEffect(() => {
     const nav = navRef.current
     if (!nav) return
-    observer.current ??= new ResizeObserver(() => flushSync(() => fitRef.current()))
+    observer.current ??= new ResizeObserver(() => { flushSync(() => { fitRef.current() }) })
     const ro = observer.current
     ro.disconnect()
     ro.observe(nav)
@@ -80,7 +80,7 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
           aria-haspopup="menu"
           aria-expanded={menu}
           aria-label={`${folded} more`}
-          onClick={() => setMenu(m => !m)}
+          onClick={() => { setMenu(m => !m) }}
         >
           <Icon name="more_horizontal" size={16} />
         </button>
@@ -106,11 +106,11 @@ export function CrumbPath({ compact = false, children }: { compact?: boolean; ch
     <nav ref={navRef} className={compact ? 'crumbs crumbs--compact' : 'crumbs breadcrumb-bar'}>
       {row}
       {menu && folded > 0 && (
-        <ContextMenu onClose={() => setMenu(false)} anchorRef={moreRef} className="app-menu crumb-menu">
+        <ContextMenu onClose={() => { setMenu(false) }} anchorRef={moreRef} className="app-menu crumb-menu">
           {/* A pick closes the list once it has opened the place: on the way
               up, since a close on the way down unmounts the crumb before its
               own click runs. */}
-          <div role="menu" onClick={() => setMenu(false)}>
+          <div role="menu" onClick={() => { setMenu(false) }}>
             {items.slice(1, folded + 1)}
           </div>
         </ContextMenu>
@@ -175,7 +175,7 @@ export function EntryPath({
   return (
     <CrumbPath compact>
       {crumbs.map((c) => (
-        <CrumbItem key={c.blockId} label={c.label} section={anchorSection(c.blockId)} named={crumbs.length === 1} onClick={() => onNavigate(c.index)} />
+        <CrumbItem key={c.blockId} label={c.label} section={anchorSection(c.blockId)} named={crumbs.length === 1} onClick={() => { onNavigate(c.index) }} />
       ))}
     </CrumbPath>
   )

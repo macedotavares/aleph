@@ -83,8 +83,8 @@ function Body({ className, clipAlways, opening, children }: {
       exit={{ height: 0, opacity: 0 }}
       transition={tween()}
       style={clipAlways || moving ? CLIP : {}}
-      onAnimationStart={() => setMoving(true)}
-      onAnimationComplete={() => setMoving(false)}
+      onAnimationStart={() => { setMoving(true) }}
+      onAnimationComplete={() => { setMoving(false) }}
     >
       <PresenceContext.Provider value={present}>
         <RevealGateProvider value={gate}>{children}</RevealGateProvider>
@@ -123,7 +123,7 @@ function KeptBody({ open, className, clipAlways, children }: {
       transition={tween()}
       style={!open && shutAtRest ? { ...style, visibility: 'hidden' } : style}
       aria-hidden={open ? undefined : true}
-      onAnimationStart={() => setMoving(true)}
+      onAnimationStart={() => { setMoving(true) }}
       onAnimationComplete={() => {
         setMoving(false)
         if (!open) setShutAtRest(true)

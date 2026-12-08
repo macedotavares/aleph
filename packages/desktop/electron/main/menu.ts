@@ -50,7 +50,7 @@ export function buildAppMenu(actions: MenuActions): void {
         // also listens for Cmd+, itself, but on macOS a menu accelerator is
         // handled before the web contents sees the key (see the note above),
         // so the menu owns the shortcut here and tells the window.
-        { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => actions.openSettings() },
+        { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => { actions.openSettings() } },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -72,11 +72,11 @@ export function buildAppMenu(actions: MenuActions): void {
       // one when something looks wrong.
       // Tabs and windows (W1, docs/plans/tabs-and-windows.md). Close Tab
       // closes the window with its last tab.
-      { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => actions.newTab() },
-      { label: 'New Window', accelerator: 'Shift+CmdOrCtrl+N', click: () => actions.newWindow() },
-      { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => actions.closeTab() },
+      { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => { actions.newTab() } },
+      { label: 'New Window', accelerator: 'Shift+CmdOrCtrl+N', click: () => { actions.newWindow() } },
+      { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => { actions.closeTab() } },
       { type: 'separator' },
-      { label: 'Rebuild Index', click: () => actions.rebuildIndex() },
+      { label: 'Rebuild Index', click: () => { actions.rebuildIndex() } },
       ...(isMac ? [] : [{ type: 'separator' as const }, { role: 'quit' as const }]),
     ],
   })
@@ -91,11 +91,11 @@ export function buildAppMenu(actions: MenuActions): void {
       // Aleph pastes plain text only, so Paste and Match Style did what
       // Paste does; its shortcut places copied rows as clones
       // (docs/plans/rows-on-the-clipboard.md).
-      { label: 'Paste as Clones', accelerator: 'Shift+CmdOrCtrl+V', click: () => actions.pasteAsClones() },
+      { label: 'Paste as Clones', accelerator: 'Shift+CmdOrCtrl+V', click: () => { actions.pasteAsClones() } },
       { role: 'delete' },
       // The renderer decides what Select All takes: a row's text first, then
       // every row. Its Cmd+A never reaches the window (the note above).
-      { label: 'Select All', accelerator: 'CmdOrCtrl+A', click: () => actions.selectAll() },
+      { label: 'Select All', accelerator: 'CmdOrCtrl+A', click: () => { actions.selectAll() } },
     ],
   })
 

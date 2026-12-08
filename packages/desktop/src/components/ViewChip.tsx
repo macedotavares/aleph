@@ -81,8 +81,8 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
         type="button"
         className="view-chip chip chip--muted row-inline-chip"
         title={said.join(' ')}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setOpen((o) => !o)}
+        onMouseDown={(e) => { e.preventDefault() }}
+        onClick={() => { setOpen((o) => !o) }}
       >
         {parts.join(' · ')}
         {shown !== null && <ShownNames ids={shown} lead={parts.length > 0} />}
@@ -91,13 +91,13 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
         variant="text"
         className="view-chip-clear"
         title="Take the view off"
-        onMouseDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => { e.preventDefault() }}
         onClick={() => void clear()}
       >
         Clear
       </Button>
       {open && (
-        <ViewPanel blockId={blockId} anchorEl={ref.current} trigger={ref.current} onClose={() => setOpen(false)} />
+        <ViewPanel blockId={blockId} onClose={() => { setOpen(false) }} anchorEl={ref.current} trigger={ref.current} />
       )}
     </>
   )
@@ -163,9 +163,9 @@ function useFilterCounts(blockId: string, filtered: boolean, orphansOnly: boolea
   const [counts, setCounts] = useState<{ matched: number; total: number } | null>(null)
   const version = useTopicVersion(`children:${blockId}`)
   useEffect(() => {
-    if (!filtered) return setCounts(null)
+    if (!filtered) { setCounts(null); return }
     let live = true
-    void localDataService.getListFilterCounts(blockId, orphansOnly).then((c) => live && setCounts(c))
+    void localDataService.getListFilterCounts(blockId, orphansOnly).then((c) => { if (live) setCounts(c) })
     return () => {
       live = false
     }

@@ -69,7 +69,7 @@ function isEmptyRow(row: BlockWithPlacement): boolean {
 }
 
 /** A frame, after which a landing made in it has rendered. */
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => { resolve() }))
 
 export function useRowsClipboard() {
   const { bump, shownList, heldList, hiddenIn, rowWhere } = useDataVersion()

@@ -159,13 +159,13 @@ test('Settings says when the system can’t tell where you are, and where to all
     const row = page.locator('.settings-item.is-warning')
     await expect(row.locator('.settings-item-label')).toHaveText('Where you are')
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(200)
       const icon = await elementInk(page, row.locator('.settings-item-warning-icon'), 0)
       const cap = await textInk(page, row.locator('.settings-item-label'), 'W')
       expect(Math.abs((icon.top + icon.bottom) / 2 - (cap.top + cap.bottom) / 2), theme).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
     // Naming a place reads again first, and says why it can't.
     await page.getByRole('button', { name: 'Name where you are…' }).click()
     await page.getByLabel("The place's name").fill('Casa')

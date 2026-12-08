@@ -33,7 +33,7 @@ export function useWorkspaceSwitcher() {
     workspaceService
       .listRecent()
       .then(setRecents)
-      .catch((e: unknown) => console.error('Failed to load recent workspaces:', e))
+      .catch((e: unknown) => { console.error('Failed to load recent workspaces:', e) })
   }, [])
 
   useEffect(reload, [reload])

@@ -57,7 +57,9 @@ port.on('message', (message: SearchRunsRequest) => {
 })
 
 async function run(id: number, filter: FilterNode, limit: number, meaning: MeaningResolution | null): Promise<void> {
-  const reply = (answer: SearchRunReply) => port.postMessage(answer)
+  const reply = (answer: SearchRunReply) => {
+    port.postMessage(answer)
+  }
   try {
     // The thread has no semantic index: a clause by meaning comes with its pool.
     const ctx = { db, requestOrgSync: () => {} }

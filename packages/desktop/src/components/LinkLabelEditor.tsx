@@ -57,7 +57,17 @@ export function LinkLabelEditor({
   useFocusWhenPlaced(inputRef, { select: true })
 
   // A press outside, or another popover opening, saves what was typed.
-  useDismiss(surfaceRef, () => finish(true), { onEscape: () => finish(false) })
+  useDismiss(
+    surfaceRef,
+    () => {
+      finish(true)
+    },
+    {
+      onEscape: () => {
+        finish(false)
+      },
+    },
+  )
 
   return (
     <PortaledAutocomplete className="link-label-editor" anchorEl={pill} surfaceRef={surfaceRef}>
@@ -69,7 +79,9 @@ export function LinkLabelEditor({
             aria-label="Link label"
             value={value}
             placeholder={placeholder}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => {
+              setValue(e.target.value)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault()
@@ -88,7 +100,9 @@ export function LinkLabelEditor({
               className="link-label-reset"
               title={`Back to "${main}"`}
               aria-label="Back to the target's name"
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => {
+                e.preventDefault()
+              }}
               onClick={() => {
                 setValue(main)
                 inputRef.current?.focus()
@@ -106,7 +120,9 @@ export function LinkLabelEditor({
               value={address}
               placeholder="https://…"
               spellCheck={false}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => {
+                setAddress(e.target.value)
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
@@ -121,8 +137,12 @@ export function LinkLabelEditor({
             variant="text"
             className="link-label-editor-as-name"
             title={`Makes “${typed}” another name for ${main}, so typing @${typed} finds it`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => finish(true, true)}
+            onMouseDown={(e) => {
+              e.preventDefault()
+            }}
+            onClick={() => {
+              finish(true, true)
+            }}
           >
             Add as another name
           </Button>

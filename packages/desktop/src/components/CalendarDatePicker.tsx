@@ -120,7 +120,7 @@ export function CalendarDatePicker({
       onEnter?.()
     }
     document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
+    return () => { document.removeEventListener('keydown', onKeyDown, true) }
   }, [onEnter])
 
   const stepMonth = (delta: number) => {
@@ -162,7 +162,7 @@ export function CalendarDatePicker({
       ref={ref}
       className="overlay-surface calendar-date-picker"
       style={{ position: 'fixed' }}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => { e.preventDefault() }}
     >
       {header}
       <div className="calendar-date-picker-header">
@@ -171,7 +171,7 @@ export function CalendarDatePicker({
           size="small"
           iconOnly
           className="calendar-date-picker-step"
-          onClick={() => stepMonth(-1)}
+          onClick={() => { stepMonth(-1) }}
           aria-label="Previous month"
         >
           <Icon name="chevron_left" size={16} />
@@ -184,7 +184,7 @@ export function CalendarDatePicker({
           size="small"
           iconOnly
           className="calendar-date-picker-step"
-          onClick={() => stepMonth(1)}
+          onClick={() => { stepMonth(1) }}
           aria-label="Next month"
         >
           <Icon name="chevron_right" size={16} />
@@ -220,7 +220,7 @@ export function CalendarDatePicker({
               type="button"
               className={`calendar-date-picker-cell${states}`}
               disabled={!open}
-              onClick={() => onPick(viewYear, viewMonth + 1, cell.day)}
+              onClick={() => { onPick(viewYear, viewMonth + 1, cell.day) }}
             >
               <span className="calendar-date-picker-cell-num">{cell.day}</span>
               {/* Every day holds the bar's room, so the numbers line up. */}

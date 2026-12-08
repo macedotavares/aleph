@@ -239,7 +239,7 @@ function PropertyValueRow({
       if (!neighbour) onLastValueRemoved?.()
       void onRemoveValue(value.id, propertyId)
       bump()
-      if (target) requestAnimationFrame(() => focusRowEdge(target, prev ? 'right' : 'left'))
+      if (target) requestAnimationFrame(() => { focusRowEdge(target, prev ? 'right' : 'left') })
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
@@ -536,7 +536,7 @@ function PropertyValueRow({
   const openDateDay = useCallback(() => {
     const v = parseDateValue(value.value)
     if (v === null) return
-    void localDataService.getOrCreateDate(v.start.y, v.start.m, v.start.d).then(path => onHoist(path.dayId, []))
+    void localDataService.getOrCreateDate(v.start.y, v.start.m, v.start.d).then(path => { onHoist(path.dayId, []) })
   }, [value.value, onHoist])
 
   // ---- saved values and fixed options -----------------------------------
@@ -702,7 +702,7 @@ function PropertyValueRow({
   const suggestNavigated =
     moved !== null && moved.results === suggestResults && moved.outside === outsideResults && moved.start === startIndex
   const selectedSuggestIndex = suggestNavigated ? moved.index : startIndex
-  const moveTo = (index: number) => setMoved({ index, results: suggestResults, outside: outsideResults, start: startIndex })
+  const moveTo = (index: number) => { setMoved({ index, results: suggestResults, outside: outsideResults, start: startIndex }) }
 
   // A single field of fixed options opens its list at a press on its pick
   // (your Inbox, 2026-11-18), so another option replaces it with one more
@@ -1016,7 +1016,7 @@ function PropertyValueRow({
         seed={pickerSeed}
         onRemove={removeValue}
         onPrevCell={onToName}
-        onMove={(direction) => (direction === 'up' ? handleMoveUp() : handleMoveDown())}
+        onMove={(direction) => { if (direction === 'up') handleMoveUp(); else handleMoveDown() }}
         repeatable={repeatable}
         repeat={value.repeat}
       />
@@ -1119,7 +1119,7 @@ function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initia
     // Global once saved: a Boolean a tag maps the box onto ticks or unticks
     // it (T9), on a holder this cell cannot name.
     saveTimer.current = setTimeout(() => {
-      void localDataService.updateBlock(blockId, v, null).then(() => bridgeBump())
+      void localDataService.updateBlock(blockId, v, null).then(() => { bridgeBump() })
     }, 300)
   }, [blockId])
 
@@ -1130,7 +1130,7 @@ function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initia
       <input
         type="checkbox"
         checked={value === 'true'}
-        onChange={e => handleChange(e.target.checked ? 'true' : 'false')}
+        onChange={e => { handleChange(e.target.checked ? 'true' : 'false') }}
       />
     </label>
   )

@@ -24,7 +24,7 @@ export function WorldMark({ map, place, adding, onAdd }: { map: MapLibreMap; pla
   }, [map, marker])
   useEffect(() => {
     const el = marker.getElement()
-    const stop = (e: Event) => e.stopPropagation()
+    const stop = (e: Event) => { e.stopPropagation() }
     for (const type of ['mousedown', 'pointerdown', 'touchstart', 'click', 'dblclick', 'wheel']) el.addEventListener(type, stop)
     return () => {
       for (const type of ['mousedown', 'pointerdown', 'touchstart', 'click', 'dblclick', 'wheel']) el.removeEventListener(type, stop)

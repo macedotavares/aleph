@@ -44,22 +44,22 @@ const TINT = { ...DEFAULT_APPEARANCE, accentHue: 16 }
 
 describe('workspace settings', () => {
   it('reads the defaults from a folder with none', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
-    }))
+    }) })
 
   it('reads back what was written, and writes only what differs from the default', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       expect(writeWorkspaceSettings(dir, { name: 'Notas', emoji: '🦊' })).toMatchObject({ name: 'Notas', emoji: '🦊' })
       expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, name: 'Notas', emoji: '🦊' })
       writeWorkspaceSettings(dir, { emoji: null })
       expect(fileOf(dir)).toEqual({ name: 'Notas' })
       writeWorkspaceSettings(dir, { name: '  ' })
       expect(fileOf(dir)).toEqual({})
-    }))
+    }) })
 
   it('leaves a section at its default unwritten, compared by value', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       writeWorkspaceSettings(dir, {
         appearance: { ...DEFAULT_APPEARANCE },
         sidebar: { recentCount: 5, sections: [{ id: 'pinned', shown: true }, { id: 'recent', shown: true }] },
@@ -67,10 +67,10 @@ describe('workspace settings', () => {
         text: { size: 'default', width: 'wide' },
       })
       expect(fileOf(dir)).toEqual({ text: { size: 'default', width: 'wide' } })
-    }))
+    }) })
 
   it('writes stable sorted text', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       writeWorkspaceSettings(dir, {
         previews: { on: true, sites: { 'youtube.com': true, 'arxiv.org': false } },
         name: 'Notas',
@@ -87,10 +87,10 @@ describe('workspace settings', () => {
       writeWorkspaceSettings(dir, { name: 'Notas', spellcheck: true })
       expect(readFileSync(settingsPath(dir), 'utf8')).toBe(text)
       expect(statSync(settingsPath(dir)).ino).toBe(written)
-    }))
+    }) })
 
   it('reads a broken or foreign file as the defaults, and says so', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
@@ -108,10 +108,10 @@ describe('workspace settings', () => {
       }
       writeFileSync(settingsPath(dir), '{"name": 3, "emoji": "📚"}', 'utf8')
       expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, emoji: '📚' })
-    }))
+    }) })
 
   it('reads each section on its own: one not understood is its default, the others kept', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
       writeFileSync(
         settingsPath(dir),
@@ -137,10 +137,10 @@ describe('workspace settings', () => {
         shortcuts: { 'row.add-tag': 'Mod+T' },
         sidebar: DEFAULT_SIDEBAR_SETTINGS,
       })
-    }))
+    }) })
 
   it('keeps what a folder holds until a write or a read takes the file again', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       writeWorkspaceSettings(dir, { spellcheck: true })
       // A sync's change, which the folder's kept settings haven't read.
       writeFileSync(settingsPath(dir), JSON.stringify({ spellcheck: true, calendar: { continuous: true } }), 'utf8')
@@ -152,7 +152,7 @@ describe('workspace settings', () => {
       expect(workspaceSettings(dir).spellcheck).toBe(true)
       expect(readWorkspaceSettings(dir).spellcheck).toBe(false)
       expect(workspaceSettings(dir).spellcheck).toBe(false)
-    }))
+    }) })
 
   it('a write with no session open leaves a file that doesn’t read as it was', () => {
     withFolder((dir) => {
@@ -214,15 +214,15 @@ describe('workspace settings', () => {
   })
 
   it('leaves no temporary file behind', () =>
-    withFolder((dir) => {
+    { withFolder((dir) => {
       writeWorkspaceSettings(dir, { name: 'Notas' })
       expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
-    }))
+    }) })
 })
 
 describe('a folder with no settings yet', () => {
   it('starts from the open workspace’s sections, its name and emoji its own', () =>
-    withFolder((root) => {
+    { withFolder((root) => {
       const open = join(root, 'open')
       const fresh = join(root, 'fresh')
       mkdirSync(open)
@@ -231,10 +231,10 @@ describe('a folder with no settings yet', () => {
       seedWorkspaceSettings(fresh, open)
       expect(fileOf(fresh)).toEqual({ appearance: TINT, shortcuts: { 'row.add-tag': 'Mod+T' } })
       expect(readWorkspaceSettings(fresh)).toMatchObject({ name: null, emoji: null, appearance: TINT })
-    }))
+    }) })
 
   it('keeps its own once it has them, and is written even when the open workspace’s are the defaults', () =>
-    withFolder((root) => {
+    { withFolder((root) => {
       const open = join(root, 'open')
       const plain = join(root, 'plain')
       const own = join(root, 'own')
@@ -247,5 +247,5 @@ describe('a folder with no settings yet', () => {
       seedWorkspaceSettings(plain, open)
       expect(fileOf(own)).toEqual({ spellcheck: true })
       expect(fileOf(plain)).toEqual({})
-    }))
+    }) })
 })

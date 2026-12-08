@@ -50,8 +50,8 @@ export function LinkToolbar({
     let live = true
     setKept(null)
     void keptPagesOf(url).then(
-      (pages) => live && setKept(pages),
-      () => live && setKept([]),
+      (pages) => { if (live) setKept(pages) },
+      () => { if (live) setKept([]) },
     )
     return () => {
       live = false
@@ -73,9 +73,9 @@ export function LinkToolbar({
       <ToolbarButton icon="open" name="Open link" keys={AUTO_LINK_HINT.replace(/ to open$/u, '')} action="link.open" onRun={press(() => void openUrl(url))} />
       <ToolbarButton icon="copy" name="Copy address" action="link.copy" onRun={press(() => void navigator.clipboard.writeText(url).then(() => showToast('Address copied')))} />
       {itsOwnPage ? null : newest === undefined ? (
-        <ToolbarButton icon="archive" name="Keep page" action="link.keep" onRun={press(() => onKeep(url))} />
+        <ToolbarButton icon="archive" name="Keep page" action="link.keep" onRun={press(() => { onKeep(url) })} />
       ) : (
-        <ToolbarButton icon="document_arrow_right" name={shownPage === newest.id ? 'Hide page' : 'Show page'} pressed={shownPage === newest.id} action="link.page" onRun={press(() => onTogglePage(newest.id))} />
+        <ToolbarButton icon="document_arrow_right" name={shownPage === newest.id ? 'Hide page' : 'Show page'} pressed={shownPage === newest.id} action="link.page" onRun={press(() => { onTogglePage(newest.id) })} />
       )}
       {preview !== null && (
         <ToolbarButton

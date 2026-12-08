@@ -37,7 +37,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-history-scan-'))
   clock = Date.UTC(2026, 9, 8, 9, 0, 0)
 })
-afterEach(() => rmSync(root, { recursive: true, force: true }))
+afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 const body = (dir: string) => createGit(GIT, join(dir, HISTORY_REPO)).runSync(['log', '-1', '--format=%s|%b', 'main'])
 
 describe('a large version', () => {

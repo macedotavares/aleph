@@ -80,7 +80,7 @@ class HistoryStore {
     }
     this.focusBatch(batch, dir)
     const touched = touchedBy(batch.commands)
-    requestAnimationFrame(() => markTouched(touched))
+    requestAnimationFrame(() => { markTouched(touched) })
     return true
   }
 
@@ -514,7 +514,7 @@ class HistoryStore {
           this.focusBatch(batch, dir)
           // The rows a step brings back mount in the commit after this.
           const touched = touchedBy(batch.commands)
-          requestAnimationFrame(() => markTouched(touched))
+          requestAnimationFrame(() => { markTouched(touched) })
         } finally {
           resolve()
         }
@@ -889,7 +889,7 @@ async function applyCommand(
       const renamed = await svc.renameAsset(from, fileNameOf(to))
       if (dir === 'undo') cmd.from = renamed.relPath
       else cmd.to = renamed.relPath
-      mirrorBlockTexts(renamed.touched, (id, content) => historyStore.rebaseText(id, content))
+      mirrorBlockTexts(renamed.touched, (id, content) => { historyStore.rebaseText(id, content) })
       return
     }
     case 'updateBlock': {
@@ -1127,7 +1127,7 @@ async function applyCommand(
       const rows = cmd.receipt[dir === 'undo' ? 'before' : 'after']['blocks'] ?? []
       mirrorBlockTexts(
         rows.map((r) => ({ id: String(r['id']), content: typeof r['content'] === 'string' ? r['content'] : '' })),
-        (id, content) => historyStore.rebaseText(id, content),
+        (id, content) => { historyStore.rebaseText(id, content) },
       )
       return
     }
@@ -1138,7 +1138,7 @@ async function applyCommand(
       // so leaving one writes nothing back over it (01a1fc2e-e39b).
       mirrorBlockTexts(
         [...cmd.receipt.standIns, ...cmd.receipt.mentions].map((r) => ({ id: r.blockId, content: dir === 'undo' ? r.before : r.after })),
-        (id, content) => historyStore.rebaseText(id, content),
+        (id, content) => { historyStore.rebaseText(id, content) },
       )
       return
     }
@@ -1324,7 +1324,7 @@ let heldDomWrites: Array<() => void> | null = null
 
 function setBlockDomContent(blockId: string, content: string): void {
   if (heldDomWrites !== null) {
-    heldDomWrites.push(() => setBlockDomContent(blockId, content))
+    heldDomWrites.push(() => { setBlockDomContent(blockId, content) })
     return
   }
   // An editor: a clone at rest is a pill widget, which draws its text from
@@ -1351,7 +1351,7 @@ function setBlockDomContent(blockId: string, content: string): void {
  */
 function setNoteDomContent(blockId: string, note: string): void {
   if (heldDomWrites !== null) {
-    heldDomWrites.push(() => setNoteDomContent(blockId, note))
+    heldDomWrites.push(() => { setNoteDomContent(blockId, note) })
     return
   }
   document

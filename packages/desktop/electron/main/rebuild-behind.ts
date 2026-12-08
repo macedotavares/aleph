@@ -52,7 +52,7 @@ export function buildBehind(job: RebuildJob): void {
   } finally {
     kept.close()
   }
-  buildIndex(job.dir, job.name, job.text, (db, content) => loadFiles(db, content, { zone: job.zone, trash: job.trash, behind: new Map(job.behind ?? []) }), local)
+  buildIndex(job.dir, job.name, job.text, (db, content) => { loadFiles(db, content, { zone: job.zone, trash: job.trash, behind: new Map(job.behind ?? []) }) }, local)
 }
 
 /** The same build in this thread, a turn of the event loop later: tests, which have no jobs process. */
@@ -60,7 +60,7 @@ export const rebuildHere: StartRebuild = job => {
   let stopped = false
   const done = new Promise<Rebuilt>(resolve =>
     setImmediate(() => {
-      if (stopped) return resolve({ ok: false, error: 'stopped' })
+      if (stopped) { resolve({ ok: false, error: 'stopped' }); return }
       try {
         buildBehind(job)
         resolve({ ok: true })

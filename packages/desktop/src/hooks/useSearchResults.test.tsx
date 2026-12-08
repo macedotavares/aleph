@@ -54,17 +54,29 @@ beforeEach(() => {
 describe('useSearchResults', () => {
   it('reads again where a change set names the node', async () => {
     const { result } = renderSearch('named')
-    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
-    act(() => result.current.bump(['search:named']))
-    await waitFor(() => expect(execute).toHaveBeenCalledTimes(2))
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledTimes(1)
+    })
+    act(() => {
+      result.current.bump(['search:named'])
+    })
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('reads nothing for a write that names another node, or none', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { result } = renderSearch('unnamed')
-    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
-    act(() => result.current.bump([GRAPH_CHANGED_TOPIC, 'search:another']))
-    act(() => result.current.bump([GRAPH_SETTLED_TOPIC]))
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledTimes(1)
+    })
+    act(() => {
+      result.current.bump([GRAPH_CHANGED_TOPIC, 'search:another'])
+    })
+    act(() => {
+      result.current.bump([GRAPH_SETTLED_TOPIC])
+    })
     // Past the pause a landing waits for, which would read the node again.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1)
@@ -81,16 +93,24 @@ describe('useSearchResults', () => {
       }),
       { wrapper },
     )
-    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
-    act(() => result.current.bump(['search:twice']))
-    await waitFor(() => expect(execute).toHaveBeenCalledTimes(2))
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledTimes(1)
+    })
+    act(() => {
+      result.current.bump(['search:twice'])
+    })
+    await waitFor(() => {
+      expect(execute).toHaveBeenCalledTimes(2)
+    })
     await new Promise((r) => setTimeout(r, 20))
     expect(execute).toHaveBeenCalledTimes(2)
   })
 
   it('never reads for a row that is not a search node', async () => {
     const { result } = renderSearch('plain', null)
-    act(() => result.current.bump(['search:plain', GRAPH_CHANGED_TOPIC]))
+    act(() => {
+      result.current.bump(['search:plain', GRAPH_CHANGED_TOPIC])
+    })
     await new Promise((r) => setTimeout(r, 20))
     expect(execute).not.toHaveBeenCalled()
   })

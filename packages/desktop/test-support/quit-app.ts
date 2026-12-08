@@ -19,7 +19,9 @@ import type { ElectronApplication } from 'playwright'
 
 /** What the harness evaluates in the app's main process: the quit, on a turn of its own. */
 export const quitInApp = ({ app }: { app: { quit(): void } }): void => {
-  setImmediate(() => app.quit())
+  setImmediate(() => {
+    app.quit()
+  })
 }
 
 /** The app's process; null once Playwright let go of it, where asking throws. */
@@ -38,7 +40,10 @@ export async function quitApp(app: ElectronApplication): Promise<void> {
   if (child === null) return
   const ended = new Promise<void>((resolve) => {
     if (child.exitCode !== null || child.signalCode !== null) resolve()
-    else child.once('exit', () => resolve())
+    else
+      child.once('exit', () => {
+        resolve()
+      })
   })
   await app.evaluate(quitInApp).catch(() => {})
   await ended

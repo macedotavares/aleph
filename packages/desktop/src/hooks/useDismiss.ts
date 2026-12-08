@@ -48,7 +48,7 @@ export function useDismiss(
   triggerRef.current = trigger
 
   useEffect(() => {
-    const dismiss = () => dismissRef.current()
+    const dismiss = () => { dismissRef.current() }
     if (openDismiss !== null) openDismiss()
     openDismiss = dismiss
     openCount += 1
@@ -85,7 +85,7 @@ export function useDismiss(
       if (inside(e.target)) return
       dismissRef.current()
     }
-    const onResize = () => dismissRef.current()
+    const onResize = () => { dismissRef.current() }
 
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('keydown', onKeyDown, true)

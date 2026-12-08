@@ -110,7 +110,7 @@ for (const theme of ['light', 'dark'] as const) {
     const ws = await launchWith(ORG)
     try {
       const { page } = ws
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await gotoSection(page, 'Notebook')
       for (const t of ['Projects', 'Beta']) {
         await item(page, t).locator('.outline-item-bullet').first().click()

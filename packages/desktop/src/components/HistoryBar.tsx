@@ -35,7 +35,7 @@ export function HistoryBar() {
   const run = (fn: () => Promise<void>) => {
     if (busy) return
     setBusy(true)
-    void fn().finally(() => setBusy(false))
+    void fn().finally(() => { setBusy(false) })
   }
 
   // The list, newest first, under day headings.
@@ -51,7 +51,7 @@ export function HistoryBar() {
     <nav className="history-bar" aria-label="History">
       <Button
         disabled={busy || index >= versions.length - 1}
-        onClick={() => run(() => show(index + 1))}
+        onClick={() => { run(() => show(index + 1)) }}
       >
         Older
       </Button>
@@ -63,7 +63,7 @@ export function HistoryBar() {
           ref={whenRef}
           className="history-bar-when"
           title="Every version"
-          onClick={() => setList(true)}
+          onClick={() => { setList(true) }}
         >
           <span className="history-bar-date">
             {dayOf(version.at)}, {timeOf(version.at)}
@@ -71,7 +71,7 @@ export function HistoryBar() {
           <span className="history-bar-detail">{versionLine(version)}</span>
         </Button>
       )}
-      <Button disabled={busy || index === 0} onClick={() => run(() => show(index - 1))}>
+      <Button disabled={busy || index === 0} onClick={() => { run(() => show(index - 1)) }}>
         Newer
       </Button>
       <span className="history-bar-spacer" />
@@ -79,15 +79,15 @@ export function HistoryBar() {
       <Button
         disabled={busy || opened === null || !opened.exists}
         title="Put the page back as it was in this version. Nodes added since stay."
-        onClick={() => run(restore)}
+        onClick={() => { run(restore) }}
       >
         Restore
       </Button>
-      <Button disabled={busy} onClick={() => run(close)}>
+      <Button disabled={busy} onClick={() => { run(close) }}>
         Close
       </Button>
       {list && (
-        <ContextMenu onClose={() => setList(false)} anchorRef={whenRef} className="app-menu history-menu">
+        <ContextMenu onClose={() => { setList(false) }} anchorRef={whenRef} className="app-menu history-menu">
           <div role="menu">
             {days.map(({ day, entries }) => (
               <div key={day} role="group" aria-label={day}>

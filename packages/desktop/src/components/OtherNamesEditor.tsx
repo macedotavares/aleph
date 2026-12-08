@@ -27,7 +27,7 @@ export function OtherNamesEditor({
   // The lines as typed, one per name; read again whenever the names change.
   const [drafts, setDrafts] = useState<string[]>(names)
   const namesKey = JSON.stringify(names)
-  useEffect(() => setDrafts(names), [namesKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDrafts(names) }, [namesKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState('')
   const addRef = useRef<HTMLInputElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -97,18 +97,18 @@ export function OtherNamesEditor({
               className="other-names-input"
               aria-label="Other name"
               value={draft}
-              onChange={(e) => setDrafts((d) => d.map((v, j) => (j === i ? e.target.value : v)))}
+              onChange={(e) => { setDrafts((d) => d.map((v, j) => (j === i ? e.target.value : v))) }}
             />
             <span className="other-names-actions">
               <Button
                 variant="text"
                 className="other-names-make-main"
-                onMouseDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => { e.preventDefault() }}
                 onClick={() => void makeMainAt(i)}
               >
                 Make main
               </Button>
-              <RemoveButton title="Remove this name" onClick={() => removeAt(i)} />
+              <RemoveButton title="Remove this name" onClick={() => { removeAt(i) }} />
             </span>
           </div>
         ))}
@@ -120,7 +120,7 @@ export function OtherNamesEditor({
             aria-label="Add another name"
             placeholder="Add another name…"
             value={adding}
-            onChange={(e) => setAdding(e.target.value)}
+            onChange={(e) => { setAdding(e.target.value) }}
           />
         </div>
       </div>

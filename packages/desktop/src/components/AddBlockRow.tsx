@@ -116,7 +116,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
       void attachRef.current?.((e as CustomEvent<SavedAsset[]>).detail)
     }
     el.addEventListener('aleph:attach-files', onFiles)
-    return () => el.removeEventListener('aleph:attach-files', onFiles)
+    return () => { el.removeEventListener('aleph:attach-files', onFiles) }
   }, [onAttachFiles])
   const typable = onType !== undefined
   // True while the caret sits here because it was sent through `focusKey`.
@@ -129,7 +129,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
       sentRef.current = true
       rowRef.current?.focus()
     })
-    return () => ctx.unregisterBlock(focusKey)
+    return () => { ctx.unregisterBlock(focusKey) }
   }, [typable, focusKey, ctx])
 
   // A layout effect, so focus lands in the same commit that removed the row
@@ -207,7 +207,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
         tabIndex={typable ? -1 : undefined}
         data-row-stop={typable && arrowStop ? '' : undefined}
         data-attach-files={onAttachFiles !== undefined ? 'true' : undefined}
-        onMouseDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => { e.preventDefault() }}
         onClick={(e) => {
           e.stopPropagation()
           if (makesRow) {
@@ -254,10 +254,10 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
       </div>
 
       {menuAt !== null && onAttachFiles !== undefined && (
-        <ContextMenu x={menuAt.x} y={menuAt.y} onClose={() => setMenuAt(null)} className="block-context-menu">
+        <ContextMenu x={menuAt.x} y={menuAt.y} onClose={() => { setMenuAt(null) }} className="block-context-menu">
           <button
             className="block-context-menu-item"
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => { e.preventDefault() }}
             onClick={() => {
               setMenuAt(null)
               void (async () => {

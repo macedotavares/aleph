@@ -94,7 +94,7 @@ export function backgroundBand(pid: number, inside: boolean, done: (error: strin
     done(null)
     return
   }
-  execFile('/usr/sbin/taskpolicy', [inside ? '-b' : '-B', '-p', String(pid)], (err) => done(err === null ? null : err.message))
+  execFile('/usr/sbin/taskpolicy', [inside ? '-b' : '-B', '-p', String(pid)], (err) => { done(err === null ? null : err.message) })
 }
 
 /**

@@ -20,7 +20,7 @@ import { collapseAll } from '../lib/collapse-all.js'
  */
 export function useCustomShortcuts(): void {
   useEffect(() => {
-    void loadKeymap().catch((err: unknown) => console.error('keymap not read', err))
+    void loadKeymap().catch((err: unknown) => { console.error('keymap not read', err) })
     function onKeyDown(e: KeyboardEvent) {
       if (!e.isTrusted || isRecordingKeys()) return
       const changed = currentOverrides()
@@ -45,7 +45,7 @@ export function useCustomShortcuts(): void {
       }
     }
     window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
+    return () => { window.removeEventListener('keydown', onKeyDown, true) }
   }, [])
   useProvideActions('editing', () => {
     const el = document.activeElement
@@ -90,7 +90,7 @@ export function useOutlineActions(): void {
   useProvideActions('outline', () => {
     // A page's outline: the sidebar's rows (R4) are always there.
     if (document.querySelector('.app-main .outline-item-row') === null) return []
-    const press = (keys: string) => () => pressKeys(document.activeElement ?? document.body, keys)
+    const press = (keys: string) => () => { pressKeys(document.activeElement ?? document.body, keys) }
     const key = (id: string, name: string, group: 'Row' | 'Go to', keys: string): PaletteAction => ({ id, name, group, keys, run: press(keys) })
     return [
       key('outline.expand-level', 'Expand a level', 'Row', 'Mod+Alt+ArrowRight'),

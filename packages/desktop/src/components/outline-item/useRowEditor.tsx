@@ -138,7 +138,9 @@ export function useRowEditor(
     holdSplitTail: rowGestures?.onEnter === undefined,
     onEnterEmpty: rowGestures?.onEnterEmpty ?? handleEnterEmpty,
     onShiftEnter: onShiftEnterRow,
-    onAltEnter: () => openNoteRef.current(),
+    onAltEnter: () => {
+      openNoteRef.current()
+    },
     onBackspaceEmpty: rowGestures?.onBackspaceEmpty ?? (listingOnly ? refuseGesture : handleBackspaceEmpty),
     onMergeWithPrev: listingOnly ? refuseGesture : handleMergeWithPrev,
     onMergeWithNext: listingOnly ? refuseGesture : handleMergeWithNext,
@@ -191,7 +193,9 @@ export function useRowEditor(
       else void handleEnter(code, '', { below: true })
     },
     onCodeEmptyBackspace: () => {
-      void unmakeEmptyCode(item.block.id).then(() => bump())
+      void unmakeEmptyCode(item.block.id).then(() => {
+        bump()
+      })
     },
     onCodePrefix: canBecomeCode
       ? async () => {

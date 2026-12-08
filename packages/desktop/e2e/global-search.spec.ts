@@ -172,7 +172,7 @@ test('a mark stands out from its row in both themes, the selected row too', asyn
   const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   try {
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await openSearch(page, TWO_LETTERS)
       const marked = page.locator('.global-search-item:has(.suggestion-row-hit)')
       await expect.poll(() => marked.count()).toBeGreaterThanOrEqual(2)

@@ -201,12 +201,12 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
   useEffect(() => {
     if (stage !== 'choosing' || estimate !== null) return
     let live = true
-    void keepPageEstimate(url).then((e) => live && setEstimate(e), () => undefined)
+    void keepPageEstimate(url).then((e) => { if (live) setEstimate(e) }, () => undefined)
     return () => {
       live = false
     }
   }, [stage, url, estimate])
-  useEffect(() => onKeepPageProgress((p) => p.url === url && setLines((l) => ({ ...l, [p.part]: p }))), [url])
+  useEffect(() => onKeepPageProgress((p) => { if (p.url === url) setLines((l) => ({ ...l, [p.part]: p })) }), [url])
 
   const toggle = (part: keyof KeepParts) => {
     const next = { ...parts, [part]: !parts[part] }
@@ -226,7 +226,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
       // why: unreadable storage means the archive was not agreed to; it asks.
       archiveYes = false
     }
-    if (parts.archive && !archiveYes && !sure) return setAskArchive(true)
+    if (parts.archive && !archiveYes && !sure) { setAskArchive(true); return }
     setAskArchive(false)
     setStage('keeping')
     setLines(Object.fromEntries((Object.keys(PART_NAMES) as Array<keyof KeepParts>).filter((part) => parts[part]).map((part) => [part, { part, state: 'waiting' as const }])))
@@ -248,7 +248,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
         <>
           {(Object.keys(PART_NAMES) as Array<keyof KeepParts>).map((part) => (
             <label key={part} className="web-embed-keep-part">
-              <input type="checkbox" checked={parts[part]} onChange={() => toggle(part)} />
+              <input type="checkbox" checked={parts[part]} onChange={() => { toggle(part) }} />
               {part === 'archive' ? 'Send to the Wayback Machine' : part === 'article' ? 'The article, as a page of its own' : part === 'picture' ? 'A picture of the page' : 'A local copy of the page'}
             </label>
           ))}
@@ -259,7 +259,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
             <div className="web-embed-keep-ask">
               <span>Send this address to the Wayback Machine?</span>
               <Button onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* why: asked again next time */ } void keep(true) }}>Send</Button>
-              <Button variant="ghost" onClick={() => setAskArchive(false)}>Don’t send</Button>
+              <Button variant="ghost" onClick={() => { setAskArchive(false) }}>Don’t send</Button>
             </div>
           ) : (
             <div className="web-embed-keep-actions">

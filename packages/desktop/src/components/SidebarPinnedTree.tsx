@@ -125,15 +125,15 @@ function PinnedRow({
         // Its own row drags it; a row under an open pin is that row's.
         if (e.button !== 0 || (e.target instanceof Element && e.target.closest('.outline-item-children') !== null)) return
         setPressed(true)
-        window.addEventListener('pointerup', () => setPressed(false), { once: true })
-        window.addEventListener('pointercancel', () => setPressed(false), { once: true })
+        window.addEventListener('pointerup', () => { setPressed(false) }, { once: true })
+        window.addEventListener('pointercancel', () => { setPressed(false) }, { once: true })
         controls.start(e)
       }}
       onDragStart={() => {
         dragged.current = true
         onDragStart()
       }}
-      onDragEnd={() => onDrop(item.placement.id)}
+      onDragEnd={() => { onDrop(item.placement.id) }}
       onClickCapture={(e) => {
         if (!dragged.current) return
         dragged.current = false
@@ -198,7 +198,7 @@ function PinnedRows({ items }: { items: BlockWithPlacement[] }) {
       setHeld(null)
       return
     }
-    void recordMovePlacement(placementId, FAVORITES_BLOCK_ID, row.placement.position, FAVORITES_BLOCK_ID, position).catch(() => setHeld(null))
+    void recordMovePlacement(placementId, FAVORITES_BLOCK_ID, row.placement.position, FAVORITES_BLOCK_ID, position).catch(() => { setHeld(null) })
   }, [byPlacement, items])
 
   const keys = useMemo(() => shown.map((i) => i.placement.id), [shown])

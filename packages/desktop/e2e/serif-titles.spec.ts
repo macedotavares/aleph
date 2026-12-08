@@ -67,7 +67,7 @@ async function inkAgainstGeist(page: Page, el: Locator, size: string, tracking: 
   }, [size, tracking] as const)
   const twin = page.locator('#geist-twin')
   const theirs = await inkMass(page, twin)
-  await twin.evaluate((n) => n.remove())
+  await twin.evaluate((n) => { n.remove() })
   return (await inkMass(page, el)) / theirs
 }
 

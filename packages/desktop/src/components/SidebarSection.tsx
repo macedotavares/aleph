@@ -65,7 +65,9 @@ export function SidebarSection({ id, title, children }: { id: string; title: str
             }
             toggle()
           }}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            e.preventDefault()
+          }}
           onPointerDown={(e) => {
             if (drag === null || e.button !== 0) return
             drag.dragged.current = false

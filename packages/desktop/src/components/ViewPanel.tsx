@@ -150,7 +150,7 @@ export function ViewPanel({
               Sort
             </label>
             <div className="view-panel-control">
-              <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => sortBy(e.target.value)}>
+              <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => { sortBy(e.target.value) }}>
                 {/* The Library keeps its own order and is always sorted (your note of 2026-11-23). */}
                 {blockId !== LIBRARY_BLOCK_ID && <option value={NONE}>Your order</option>}
                 <option value="text">Text</option>
@@ -249,7 +249,7 @@ export function ViewPanel({
           <div className="view-panel-footer">
             <Button
               variant="ghost"
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => { e.preventDefault() }}
               onClick={() => {
                 libraryFilter?.set('all')
                 if (!isRestingView(blockId, view)) void save(restingView(blockId))
@@ -274,7 +274,7 @@ function ShownField({ id, onRemove }: { id: string; onRemove: () => void }) {
         type="button"
         className="search-clause-chip-remove"
         aria-label={`Stop showing ${name}`}
-        onMouseDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => { e.preventDefault() }}
         onClick={onRemove}
       >
         <Icon name="dismiss" size={12} />

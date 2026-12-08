@@ -166,7 +166,7 @@ test('the code is coloured; its language is detected, picked and written; the co
     await expect(language).toHaveText('Pythonauto')
     await expect.poll(() => file(ws.dir)).toContain('#+begin_src\ndef greet(name):')
 
-    await ws.app.evaluate(({ clipboard }) => clipboard.clear())
+    await ws.app.evaluate(({ clipboard }) => { clipboard.clear() })
     await codeRows(page).first().hover()
     await page.locator('.code-block-copy').first().click()
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(GREET)

@@ -131,7 +131,7 @@ export function useSearchResults(
       // that moves them, on the list already shown, lets them travel.
       const json = JSON.stringify(next)
       if (shown.current.json !== json || shown.current.key !== listKey) {
-        if (refreshed && shown.current.key === listKey) land(() => setList({ key: listKey, items: next }))
+        if (refreshed && shown.current.key === listKey) land(() => { setList({ key: listKey, items: next }) })
         else setList({ key: listKey, items: next })
       }
       shown.current = { key: listKey, items: next, json }

@@ -268,7 +268,9 @@ export function useRowShape(props: OutlineItemProps) {
   /** The pill a row resting as one draws in place of its editor: where a hoist's title flies from. */
   const pillSlotRef = useRef<HTMLDivElement>(null)
   /** The row's bell: from its editor, or from its pill when it rests as one (a pill row draws no editor). */
-  const ringBell = useCallback(() => ringRowBell(divRef.current ?? pillSlotRef.current), [])
+  const ringBell = useCallback(() => {
+    ringRowBell(divRef.current ?? pillSlotRef.current)
+  }, [])
 
   const { tags, tagsLoaded, addTag, removeTag } = useTags(item.block.id, item.tags)
   // A tag that lands sweeps its colour over the row's text (D41): the

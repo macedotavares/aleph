@@ -141,7 +141,7 @@ export function CollapseProvider({
   )
   const listeners = useRef(new Map<string, Set<() => void>>())
   const notify = useCallback((keys: Iterable<string>) => {
-    for (const key of keys) listeners.current.get(key)?.forEach(cb => cb())
+    for (const key of keys) listeners.current.get(key)?.forEach(cb => { cb() })
   }, [])
   const subscribe = useCallback((key: string, callback: () => void) => {
     let set = listeners.current.get(key)
@@ -250,7 +250,7 @@ export function useCollapsedKeys(keys: readonly string[]): string {
   const sub = useCallback(
     (cb: () => void) => {
       const offs = (joined === '' ? [] : joined.split('\u0000')).map((k) => subscribe(k, cb))
-      return () => offs.forEach((off) => off())
+      return () => { offs.forEach((off) => { off() }) }
     },
     [subscribe, joined],
   )

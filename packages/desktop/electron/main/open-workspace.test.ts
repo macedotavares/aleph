@@ -142,7 +142,7 @@ const contentOf = (db: Database, id: string) =>
   db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 
 /** A service context whose writes mark the index, as the session's does. */
-const marking = (db: Database): Ctx => ({ db, requestOrgSync: () => markIndexDirty(db) })
+const marking = (db: Database): Ctx => ({ db, requestOrgSync: () => { markIndexDirty(db) } })
 
 /** The folder's copy `name`, as JSON. */
 const copyOf = (org: string, name: string) =>
@@ -177,8 +177,8 @@ const indexOf = (org: string) => join(dirname(dirname(org)), 'index')
 const text = (org: string) => readFolderText(dirname(org))
 /** A history that notes each version asked of it, its writer and its texts. */
 const noting = (into: (writer: string, text: string) => void): NonNullable<OpenOptions['history']> => ({
-  record: (changes: FolderChanges, writer) => into(writer, [...changes.values()].join('')),
-  recordAll: (files: FolderTexts, writer) => into(writer, [...files.values()].join('')),
+  record: (changes: FolderChanges, writer) => { into(writer, [...changes.values()].join('')) },
+  recordAll: (files: FolderTexts, writer) => { into(writer, [...files.values()].join('')) },
   catchUp: () => {},
 })
 /** `id` to the trash, as a session's delete puts it, gone at `at`. */
@@ -264,7 +264,7 @@ describe('opening a workspace', () => {
           join(root, name, 'index'),
           folder,
           options({
-            load: (db, content, trash, behind) => loadWorkspace(db, content, { trash, behind }),
+            load: (db, content, trash, behind) => { loadWorkspace(db, content, { trash, behind }) },
             history: noting(writer => versions.push(writer)),
           }),
         )

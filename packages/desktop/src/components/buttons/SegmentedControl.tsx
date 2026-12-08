@@ -57,7 +57,7 @@ export function SegmentedControl<T extends string>({
     place()
     const sized = new ResizeObserver(place)
     sized.observe(group)
-    return () => sized.disconnect()
+    return () => { sized.disconnect() }
   }, [value, labels])
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -99,7 +99,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => { if (!selected) onChange(s.id) }}
             // Suppress the double-click word selection the label would
             // otherwise pick up.
-            onMouseDown={e => e.preventDefault()}
+            onMouseDown={e => { e.preventDefault() }}
           >
             {s.icon}
             {s.label}

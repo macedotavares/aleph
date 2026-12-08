@@ -276,7 +276,7 @@ export function SelectionMentionAutocomplete({
       }
     }
     take()
-    return () => cancelAnimationFrame(frame)
+    return () => { cancelAnimationFrame(frame) }
   }, [])
   const addressSelected = useRef(false)
   useEffect(() => {
@@ -287,7 +287,7 @@ export function SelectionMentionAutocomplete({
 
   // With an address, the choices are Link to it and, on a link, Remove link.
   const [removePicked, setRemovePicked] = useState(false)
-  useEffect(() => setRemovePicked(false), [address])
+  useEffect(() => { setRemovePicked(false) }, [address])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (address !== null) {
@@ -342,7 +342,7 @@ export function SelectionMentionAutocomplete({
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => { setSearchQuery(e.target.value) }}
           onKeyDown={handleKeyDown}
         />
         {address !== null ? (

@@ -54,8 +54,8 @@ const typingIsInert = () => {}
 // A Date value keeps no children: Shift+Enter, which makes one on a value
 // row, rings the bell. Tab and Shift+Tab ring too, as on every value: a
 // field's values are a set, not an outline (your answers, 2026-10-09 and 13).
-const ringOnShiftEnter = () => ringRowBell(document.activeElement)
-const ringOnIndent = () => ringRowBell(document.activeElement)
+const ringOnShiftEnter = () => { ringRowBell(document.activeElement) }
+const ringOnIndent = () => { ringRowBell(document.activeElement) }
 
 export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove, repeatable = false, repeat }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)

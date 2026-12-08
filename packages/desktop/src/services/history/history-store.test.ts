@@ -504,7 +504,7 @@ describe('historyStore', () => {
     }
 
     function cleanupEditors() {
-      document.querySelectorAll('[data-block-id]').forEach((el) => el.remove())
+      document.querySelectorAll('[data-block-id]').forEach((el) => { el.remove() })
     }
 
     it('rebuilds an inline-link pill on undo, not raw [[id:]] text', async () => {

@@ -221,7 +221,7 @@ for (const theme of ['light', 'dark'] as const) {
     const { page } = ws
     try {
       await gotoSection(page, 'Notebook')
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.mouse.move(700, 500)
       await page.waitForTimeout(300)
       const row = pinRow(page, 'NOTES 2026')

@@ -157,7 +157,7 @@ export function ShortcutsSection() {
                   aria-label={`${a.name} keys`}
                   disabled={a.fixed === true}
                   title={a.fixed === true ? 'The app menu sets these keys, so they can’t change.' : 'Record keys'}
-                  onClick={() => setRecordingId(recording ? null : a.id)}
+                  onClick={() => { setRecordingId(recording ? null : a.id) }}
                 >
                   {recording ? 'Type the keys…' : keys !== undefined ? formatKeys(keys) : 'None'}
                 </Button>

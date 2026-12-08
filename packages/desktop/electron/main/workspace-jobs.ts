@@ -79,7 +79,7 @@ export type JobFork = () => JobChild
 function electronFork(workerPath: string): JobChild {
   const child = utilityProcess.fork(workerPath, [], { serviceName: 'Aleph workspace jobs' })
   return {
-    postMessage: message => child.postMessage(message),
+    postMessage: message => { child.postMessage(message) },
     on: (event, listener) => void child.on(event as 'message', listener),
     once: (event, listener) => void child.once(event, listener),
     kill: () => void child.kill(),
@@ -129,7 +129,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
       settle(reply.result)
       child.kill()
     })
-    child.once('exit', code => settle({ ok: false, error: `the job's process stopped (${code})` }))
+    child.once('exit', status => { settle({ ok: false, error: `the job's process stopped (${status})` }) })
     child.postMessage({ job: item.job } satisfies JobRequest)
   }
 
@@ -137,7 +137,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
     if (running !== null || stopped) return
     const item = queue.shift()
     if (item === undefined) return
-    if (item.stopped) return next()
+    if (item.stopped) { next(); return }
     running = item
     let child: JobChild
     try {
@@ -146,7 +146,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
       // why: the failure settles the job: its caller gets the error.
       running = null
       item.settle({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
-      return next()
+      next(); return
     }
     item.child = child
     let done = false
@@ -167,7 +167,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
       child.kill()
     })
     // The process ends after it answers; one that ends first failed.
-    child.once('exit', code => settle({ ok: false, error: `the job's process stopped (${code})` }))
+    child.once('exit', code => { settle({ ok: false, error: `the job's process stopped (${code})` }) })
     child.postMessage({ job: item.job } satisfies JobRequest)
   }
 

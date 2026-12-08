@@ -377,7 +377,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   // The window's own paste, as the Edit menu's Paste runs it: Paste as
   // Clones marks the next paste, then asks for it.
-  handleFromApp('aleph:trigger-paste', event => event.sender.paste())
+  handleFromApp('aleph:trigger-paste', event => { event.sender.paste() })
 
   handleFromApp('aleph:get_org_path', () => deps.getOrgPath())
   handleFromApp('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
@@ -388,10 +388,10 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:take_unread_files', () => deps.takeUnread?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
   handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
-    openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()),
+    { openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
   )
   handleFromApp('aleph:create_workspace', (_e, dir: string) =>
-    createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()),
+    { createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()) },
   )
   handleFromApp('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   // The workspace's own settings, in its folder (docs/plans/workspace-settings.md,
@@ -432,10 +432,10 @@ export function registerIpc(deps: IpcDeps): void {
     }),
   )
   handleFromApp('aleph:forget_recent_workspace', (_e, path: string) =>
-    forgetRecentWorkspace(deps.appDataDir, path),
+    { forgetRecentWorkspace(deps.appDataDir, path) },
   )
   handleFromApp('aleph:reveal_workspace', (_e, path: string) =>
-    revealWorkspace(deps.appDataDir, path),
+    { revealWorkspace(deps.appDataDir, path) },
   )
   handleFromApp('aleph:reveal_startup_log', () => {
     revealStartupLog(deps.appDataDir)
@@ -503,7 +503,7 @@ export function registerIpc(deps: IpcDeps): void {
   // Clean up's files the system kept Aleph from moving, selected together
   // in the file manager, which can move them. Until R1 (docs/roadmap.md, R1).
   handleFromApp('aleph:reveal_assets', (_e, relPaths: string[]) => {
-    revealFiles(relPaths.map((relPath) => requireAsset(deps, relPath)), (file) => shell.showItemInFolder(file))
+    revealFiles(relPaths.map((relPath) => requireAsset(deps, relPath)), (file) => { shell.showItemInFolder(file) })
   })
   handleFromApp('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   handleFromApp('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
@@ -590,7 +590,7 @@ export function registerIpc(deps: IpcDeps): void {
     const dir = deps.getWorkspaceDir()
     if (ctx === null || dir === null) throw AppError.invalidInput('No workspace is open')
     const { url, parts } = request
-    const tell = (p: Omit<KeepProgress, 'url'>) => event.sender.send('aleph:keep-page-progress', { url, ...p })
+    const tell = (p: Omit<KeepProgress, 'url'>) => { event.sender.send('aleph:keep-page-progress', { url, ...p }) }
     const failed: Array<keyof KeepParts> = []
     const fail = (part: keyof KeepParts, err: unknown) => {
       failed.push(part)
@@ -774,7 +774,7 @@ export function registerIpc(deps: IpcDeps): void {
     }),
   )
   handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)))
-  handleFromApp('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
+  handleFromApp('aleph:forget_link_preview', (_e, url: string) => { forgetLinkPreview(String(url)) })
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
   handleFromApp('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
   // Settings › Previews' switch (docs/plans/web-link-pill.md): a link gets its preview automatically, from every site not switched off.

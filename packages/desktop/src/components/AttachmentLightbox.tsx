@@ -40,7 +40,9 @@ export function AttachmentLightbox({ path, label, hostId, place, passage, onClip
       }
     }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+    }
   }, [onClose, isPdf])
 
   if (isPdf) {
@@ -86,7 +88,9 @@ function ImageViewer({ path, label, onClose }: { path: string; label: string; on
         src={assetUrl(path)}
         alt={label}
         draggable={false}
-        onLoad={(e) => setImage({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+        onLoad={(e) => {
+          setImage({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })
+        }}
         onDoubleClick={zoom.onDoubleClick}
         style={
           image !== null && view !== null

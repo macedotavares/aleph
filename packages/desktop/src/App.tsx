@@ -136,7 +136,7 @@ function MainTitlebar({
       }
     }
     document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
+    return () => { document.removeEventListener('keydown', onKeyDown, true) }
   }, [navigateBack, navigateForward, cycleTab, sidePane])
 
   // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
@@ -156,8 +156,8 @@ function MainTitlebar({
   // And in the palette.
   useProvideActions('tabs', () => [
     { id: 'app.new-tab', name: 'New tab', group: 'App', keys: 'Mod+T', run: requestNewTab },
-    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => closeTab() },
-    { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => cycleTab(1) },
+    { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => { closeTab() } },
+    { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => { cycleTab(1) } },
     { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
   ])
 
@@ -280,12 +280,12 @@ function SectionButton({ section }: { section: Section }) {
   return (
     <button
       className={`sidebar-item${activeSection === section ? ' sidebar-item--active' : ''}`}
-      onClick={() => navigateToSection(section)}
+      onClick={() => { navigateToSection(section) }}
       // A click switches sections without taking focus, so the
       // outline's focus keeper can resume on the next arrow key
       // (docs/plans/keyboard-focus-continuity.md). Tab still
       // reaches the button.
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => { e.preventDefault() }}
     >
       <span className="sidebar-item-icon"><SectionIcon section={section} active={activeSection === section} /></span>
       <span className="sidebar-item-label">{SECTION_LABELS[section]}</span>
@@ -335,7 +335,7 @@ function Sidebar({
                 className={className}
                 role="button"
                 tabIndex={0}
-                onClick={() => navigateToSection(s)}
+                onClick={() => { navigateToSection(s) }}
                 // Suppress double-click word selection on the label. The
                 // sibling sections are real <button>s, which already
                 // ignore selection by default; this div doesn't, so we
@@ -450,7 +450,7 @@ function SidebarFolded({
           aria-label={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
           title={shown ? 'Fold Library, Tags, Properties and Trash' : 'Library, Tags, Properties and Trash'}
           onClick={toggle}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => { e.preventDefault() }}
         >
           <Icon name={shown ? 'chevron_down' : 'chevron_up'} size={16} />
         </Button>
@@ -463,7 +463,7 @@ function SidebarFolded({
           aria-pressed={settingsOpen}
           title={nameWithKeys('Settings', effectiveKeys('app.settings'))}
           onClick={onToggleSettings}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => { e.preventDefault() }}
         >
           <Icon name="settings" size={20} />
         </Button>
@@ -485,12 +485,12 @@ function SidebarLists() {
   const heldRef = useRef<SidebarSectionId[] | null>(null)
   heldRef.current = held
   const shown = useMemo(() => settings.sections.filter((s) => s.shown).map((s) => s.id), [settings.sections])
-  useEffect(() => setHeld(null), [settings.sections])
+  useEffect(() => { setHeld(null) }, [settings.sections])
   const order = held !== null && held.length === shown.length ? held : shown
   // Let go: the shown lists take their new order among the hidden ones' places.
   const drop = useCallback(() => {
     const next = heldRef.current
-    if (next === null || next.join() === shown.join()) return setHeld(null)
+    if (next === null || next.join() === shown.join()) { setHeld(null); return }
     const byId = new Map(settings.sections.map((s) => [s.id, s]))
     let at = 0
     update({ ...settings, sections: settings.sections.map((s) => (s.shown ? (byId.get(present(next[at++])) ?? s) : s)) })
@@ -525,8 +525,8 @@ function SidebarListItem({ id, box, onDrop, children }: { id: SidebarSectionId; 
       dragged,
       press: () => {
         setPressed(true)
-        window.addEventListener('pointerup', () => setPressed(false), { once: true })
-        window.addEventListener('pointercancel', () => setPressed(false), { once: true })
+        window.addEventListener('pointerup', () => { setPressed(false) }, { once: true })
+        window.addEventListener('pointercancel', () => { setPressed(false) }, { once: true })
       },
     }),
     [controls],
@@ -668,7 +668,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       setSearchOpen(true)
     }
     window.addEventListener(NEW_TAB_EVENT, open)
-    return () => window.removeEventListener(NEW_TAB_EVENT, open)
+    return () => { window.removeEventListener(NEW_TAB_EVENT, open) }
   }, [])
 
   // Today, from Cmd+Shift+1 and the palette. In the continuous mode (VZ2)
@@ -681,7 +681,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       return
     }
     void localDataService.getOrCreateToday().then((path) =>
-      navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day'),
+      { navigateToBlock(path.dayId, [DAYS_BLOCK_ID, path.yearId, path.monthId], 0, 'day') },
     )
   }, [navigateToBlock, navigateToSection, view])
 
@@ -739,7 +739,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       navigateToSection(section)
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('keydown', onKeyDown) }
   }, [navigateToSection, goToday, goRandom])
 
   // The palette's Go to actions (K1, docs/plans/command-palette.md); a
@@ -748,7 +748,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   useProvideActions('go-to', () => [
     ...(['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
       .filter((s) => sectionOn(s, features))
-      .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => navigateToSection(s) })),
+      .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => { navigateToSection(s) } })),
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+1', run: goToday },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
@@ -803,7 +803,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('keydown', onKeyDown) }
   }, [])
 
   // Wire the history store and install the single global Cmd+Z / Cmd+Shift+Z
@@ -841,7 +841,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
       }
     }
     document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
+    return () => { document.removeEventListener('keydown', onKeyDown, true) }
   }, [])
 
   // A right-click leaves focus, the caret and any selection where they
@@ -914,7 +914,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
           </Suspense>
         </div>
       )}
-      {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} insertTarget={insertTarget} initialQuery={searchSeed} inNewTab={searchInNewTab} />}
+      {searchOpen && <GlobalSearch onClose={() => { setSearchOpen(false) }} insertTarget={insertTarget} initialQuery={searchSeed} inNewTab={searchInNewTab} />}
       <SelectionToolbar />
       <TooltipLayer />
       <ToastLayer />
@@ -1099,7 +1099,7 @@ function SidePaneBar() {
     return (
       <div className="side-pane-bar side-pane-bar--tool">
         <span className="helper-pane-title">{name}</span>
-        <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => closeTab(only.id)} aria-label={`Close ${name}`} data-tip="Close">
+        <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => { closeTab(only.id) }} aria-label={`Close ${name}`} data-tip="Close">
           <Icon name="dismiss" size={16} />
         </Button>
       </div>
@@ -1124,9 +1124,9 @@ function SidePaneBar() {
           tabs={stripTabs}
           activeId={activeId}
           useTitle={sideTabTitle}
-          onSwitch={(id) => switchTab(id as SideTabId)}
-          onClose={(id) => closeTab(id as SideTabId)}
-          onReorder={(ids) => reorderTabs(ids as SideTabId[])}
+          onSwitch={(id) => { switchTab(id as SideTabId) }}
+          onClose={(id) => { closeTab(id as SideTabId) }}
+          onReorder={(ids) => { reorderTabs(ids as SideTabId[]) }}
           label="Side pane tabs"
         />
       </div>
@@ -1137,7 +1137,7 @@ function SidePaneBar() {
       {walks}
       {/* A page names itself under the bar, so the bar names a section alone (your answer of 2026-11-17). */}
       {info?.showsPage !== false ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{info.title}</span>}
-      <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => closeTab()} aria-label="Close the side pane" data-tip="Close">
+      <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => { closeTab() }} aria-label="Close the side pane" data-tip="Close">
         <Icon name="dismiss" size={16} />
       </Button>
     </div>
@@ -1165,7 +1165,7 @@ function SideTabFrame({ tab, active }: { tab: SideTab; active: boolean }) {
           </InsideSidePaneProvider>
         </NavigationProvider>
       ) : (
-        <SideTool key={tab.key} tool={tab.tool} onClose={() => closeTab(tab.id)} />
+        <SideTool key={tab.key} tool={tab.tool} onClose={() => { closeTab(tab.id) }} />
       )}
     </div>
   )
@@ -1192,12 +1192,12 @@ function SideView({ id }: { id: SideViewId }) {
   useEffect(() => {
     register(id, { jumpToBlock: async (b, opts) => { await jumpToBlock(b, 'link', opts) }, back: navigateBack, forward: navigateForward })
   }, [register, id, jumpToBlock, navigateBack, navigateForward])
-  useEffect(() => () => register(id, null), [register, id])
+  useEffect(() => () => { register(id, null) }, [register, id])
   const showsPage = view.type === 'block'
   useLayoutEffect(() => {
     report(id, { title, showsPage, canGoBack, canGoForward })
   }, [report, id, title, showsPage, canGoBack, canGoForward])
-  useLayoutEffect(() => () => report(id, null), [report, id])
+  useLayoutEffect(() => () => { report(id, null) }, [report, id])
   return (
     <main className="app-main app-main--side" ref={scroller}>
       <div className="app-main-inner">
@@ -1299,7 +1299,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       openSettingsAt(section, row)
     }
     window.addEventListener(OPEN_SETTINGS_EVENT, open)
-    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open)
+    return () => { window.removeEventListener(OPEN_SETTINGS_EVENT, open) }
   }, [openSettingsAt])
 
   // Cmd+K, the command palette (K1, docs/plans/command-palette.md): the
@@ -1319,7 +1319,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       if (row !== null) void refreshGraphMembership([row])
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => { document.removeEventListener('keydown', onKeyDown) }
   }, [])
   // The person's keys, and the text actions they can run (K2).
   useCustomShortcuts()
@@ -1336,13 +1336,13 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
     // lets the row go, as a click away would.
     const onRow = picked === null || picked.group === 'Row' || picked.group === 'Text'
     if (open.back !== null) givePaletteReturn(open.back, onRow)
-    if (picked !== null) requestAnimationFrame(() => picked.run())
+    if (picked !== null) requestAnimationFrame(() => { picked.run() })
   }, [])
   // The app's own actions, and those on the text being edited: an action
   // with a key presses it there, so it does what the key does.
   useProvideActions('app', () => [
-    { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', run: () => setSettingsOpen(true) },
-    { id: 'app.sidebar', name: sidebarOpen ? 'Hide sidebar' : 'Show sidebar', group: 'App', run: () => setSidebarOpen((o) => !o) },
+    { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', run: () => { setSettingsOpen(true) } },
+    { id: 'app.sidebar', name: sidebarOpen ? 'Hide sidebar' : 'Show sidebar', group: 'App', run: () => { setSidebarOpen((o) => !o) } },
     { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z', run: () => void historyStore.undo() },
     { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z', run: () => void historyStore.redo() },
     { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS, run: () => void openCapture() },
@@ -1367,7 +1367,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   useEffect(() => {
     // On macOS the app menu owns the Cmd+, accelerator and sends this
     // instead; the keydown below serves everywhere the menu doesn't.
-    const unsubscribe = onOpenSettingsFromMenu(() => setSettingsOpen(o => !o))
+    const unsubscribe = onOpenSettingsFromMenu(() => { setSettingsOpen(o => !o) })
     function onKeyDown(e: KeyboardEvent) {
       if (isModKey(e) && !e.shiftKey && !e.altKey && e.key === ',') {
         e.preventDefault()
@@ -1473,11 +1473,11 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
           onResizeStart={handleResizeStart}
           workspacePath={workspacePath}
           settingsOpen={settingsOpen}
-          onToggleSettings={() => setSettingsOpen(o => !o)}
+          onToggleSettings={() => { setSettingsOpen(o => !o) }}
         />
         <MainTitlebar
           sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen(o => !o)}
+          onToggleSidebar={() => { setSidebarOpen(o => !o) }}
           scrolled={scrolled}
         />
         {settingsOpen && (

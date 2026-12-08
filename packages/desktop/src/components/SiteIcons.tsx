@@ -81,7 +81,7 @@ function useSitesOnScreen(): ReadonlySet<string> {
       }
     })
     watch.observe(document.body, { childList: true, subtree: true })
-    return () => watch.disconnect()
+    return () => { watch.disconnect() }
   }, [])
   return sites
 }

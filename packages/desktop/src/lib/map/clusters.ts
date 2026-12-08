@@ -311,5 +311,7 @@ export function warmLevels(levels: PinLevels, onSlice?: () => void): () => void 
     if (!done) timer = window.setTimeout(slice, 0)
   }
   timer = window.setTimeout(slice, 0)
-  return () => window.clearTimeout(timer)
+  return () => {
+    window.clearTimeout(timer)
+  }
 }

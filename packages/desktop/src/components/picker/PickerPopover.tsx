@@ -129,7 +129,7 @@ export function PickerPopover({
           className="picker-search"
           value={query}
           placeholder={placeholder}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value) }}
           onKeyDown={onKeyDown}
         />
         {items !== null && list.length === 0 && (
@@ -149,7 +149,7 @@ export function PickerPopover({
                 }${item.muted ? ' is-muted' : ''}`}
                 title={item.title}
                 aria-selected={selected}
-                onMouseEnter={() => setActive(index)}
+                onMouseEnter={() => { setActive(index) }}
                 onMouseDown={(e) => {
                   // Keep focus in the search box, so a toggling picker can
                   // take several picks in a row.

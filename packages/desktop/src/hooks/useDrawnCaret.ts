@@ -116,7 +116,9 @@ export function useDrawnCaret(): void {
       if (frame !== 0) cancelAnimationFrame(frame)
       update()
     })
-    const mutations = new MutationObserver(() => schedule())
+    const mutations = new MutationObserver(() => {
+      schedule()
+    })
 
     const off = () => {
       caret.dataset.off = ''

@@ -31,7 +31,7 @@ function freePort(): Promise<number> {
     probe.on('error', reject)
     probe.listen(0, '127.0.0.1', () => {
       const { port } = probe.address() as { port: number }
-      probe.close(() => resolve(port))
+      probe.close(() => { resolve(port) })
     })
   })
 }
@@ -195,13 +195,13 @@ test('the API on while another app holds its port says so in Settings, and serve
     await expect(page.getByRole('switch', { name: 'Let scripts connect' })).not.toBeChecked()
     await expect(page.getByText('Address', { exact: true })).toHaveCount(0)
     for (const scheme of ['light', 'dark'] as const) {
-      await page.evaluate((s) => document.documentElement.setAttribute('data-theme', s), scheme)
+      await page.evaluate((s) => { document.documentElement.setAttribute('data-theme', s) }, scheme)
       const shot = `connections-blocked-${scheme}.png`
       await page.screenshot({ path: process.env['E2E_SHOTS'] ? join(process.env['E2E_SHOTS'], shot) : test.info().outputPath(shot) })
     }
 
     // The other app lets go; switching on again serves.
-    await new Promise<void>((resolve) => other.close(() => resolve()))
+    await new Promise<void>((resolve) => other.close(() => { resolve() }))
     await page.getByRole('switch', { name: 'Let scripts connect' }).click()
     await expect(page.getByRole('switch', { name: 'Let scripts connect' })).toBeChecked()
     await expect(page.getByText('Address', { exact: true })).toBeVisible()

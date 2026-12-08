@@ -92,10 +92,10 @@ function index(): void {
   mkdirSync(out, { recursive: true })
   const db = openDatabase(out)
   const [, ms] = time(() =>
-    loadWorkspace(db, text, {
-      syncTagTemplate: (dd, tag, now) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now),
+    { loadWorkspace(db, text, {
+      syncTagTemplate: (dd, tag, now) => { syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, now) },
       trash,
-    }),
+    }) },
   )
   const blocks = (db.prepare('SELECT COUNT(*) AS n FROM blocks').get() as { n: number }).n
   db.close()
@@ -104,7 +104,7 @@ function index(): void {
 
 /** One document built from the index, its snapshots written to `out`. */
 function build(): void {
-  if (AUTOMERGE.includes(need('document') as AutomergeName)) return buildAm()
+  if (AUTOMERGE.includes(need('document') as AutomergeName)) { buildAm(); return }
   const name = need('document') as DocumentName
   const out = resolve(need('out'))
   const db = openDatabase(resolve(need('index')))
@@ -169,7 +169,7 @@ function loadAm(): void {
   const base = memory()
   const [doc, loadMs] = time(() => loadHandle(bytes))
   const loaded = memory()
-  const [, firstWriteMs] = time(() => writeOnce(doc, name, block))
+  const [, firstWriteMs] = time(() => { writeOnce(doc, name, block) })
   const written = memory()
   const [read, readAllMs] = time(() => readAllAutomerge(doc))
   const readAll = memory()
@@ -202,7 +202,7 @@ function copy(): void {
  * block, which is what a rebuild of the index from the document reads.
  */
 function load(): void {
-  if (AUTOMERGE.includes(need('document') as AutomergeName)) return loadAm()
+  if (AUTOMERGE.includes(need('document') as AutomergeName)) { loadAm(); return }
   const name = need('document') as DocumentName
   const shape = SHAPES[name]
   const [block, node] = need('sample').split(':') as [string, string | undefined]
@@ -1216,7 +1216,7 @@ function bucketsReport(): void {
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
   const runs = ns.map(n => read(n))
-  const row = (name: string, f: (r: Record<string, any>) => string) => console.log(`| ${name} | ${runs.map(r => (r === null ? '–' : f(r))).join(' | ')} |`)
+  const row = (name: string, f: (r: Record<string, any>) => string) => { console.log(`| ${name} | ${runs.map(r => (r === null ? '–' : f(r))).join(' | ')} |`) }
   row('Blocks a bucket, median (largest)', r => `${median(r['buckets'].map((b: BucketInfo) => b.blocks))} (${Math.max(...r['buckets'].map((b: BucketInfo) => b.blocks))})`)
   row('Snapshots, all (zstd)', r => `${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshot, 0))} (${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshotZstd, 0))})`)
   row('A bucket\'s snapshot, median', r => mb(median(r['buckets'].map((b: BucketInfo) => b.snapshot))))
@@ -1251,7 +1251,7 @@ function bucketsReport(): void {
   const days = ns.map(n => read(`${n}-day`))
   const takes = ns.map(n => read(`${n}-take`))
   const etakes = ns.map(n => read(`${n}-take-electron`))
-  const drow = (name: string, f: (i: number) => string) => console.log(`| ${name} | ${ns.map((_, i) => f(i)).join(' | ')} |`)
+  const drow = (name: string, f: (i: number) => string) => { console.log(`| ${name} | ${ns.map((_, i) => f(i)).join(' | ')} |`) }
   drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i])['crdtMs'].median, 2)} / ${ms(present(days[i])['crdtMs'].p95)} / ${ms(present(days[i])['crdtMs'].p99)} / ${ms(present(days[i])['crdtMs'].max)}`))
   drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i])['crdtMs'].total)))
   drow('Buckets it changed', i => (days[i] === null ? '–' : String(present(days[i])['buckets'])))
@@ -1266,7 +1266,7 @@ function bucketsReport(): void {
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
   const merges = ns.map(n => read(`${n}-merge`))
-  const mrow = (name: string, f: (m: Record<string, any>) => string) => console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`)
+  const mrow = (name: string, f: (m: Record<string, any>) => string) => { console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`) }
   mrow('Each takes the other\'s', m => `${s(m['macTakes'].ms)} and ${s(m['phoneTakes'].ms)} (${String(m['macTakes'].buckets)} and ${String(m['phoneTakes'].buckets)} buckets)`)
   mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs'].mac.found.movedTwoWays)}, ${String(m['repairs'].mac.found.cycles)}, ${String(m['repairs'].mac.found.texts + m['repairs'].phone.found.texts)}`)
   mrow('Repairs written, by whose write lost', m => `${String(m['repairs'].mac.written)} on the Mac, ${String(m['repairs'].phone.written)} on the phone, in ${ms(m['repairs'].mac.ms + m['repairs'].phone.ms)}`)

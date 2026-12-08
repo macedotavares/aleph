@@ -104,7 +104,7 @@ test("a tag's ring stands on its node and its label under it, across the two can
     await page.waitForTimeout(1200)
 
     for (const theme of ['light', 'dark']) {
-      await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate(t => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(400)
       const node = await graphNode(page, TAG)
       // The ring, in its tint: the box around the node, above its label.

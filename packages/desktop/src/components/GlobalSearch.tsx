@@ -155,7 +155,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
       const label = formatBlockLabel(result.block.content, result.ancestors) || result.block.id.slice(0, 8)
       linking.current = true
       onClose()
-      requestAnimationFrame(() => insertLinkAt(insertTarget, result.block.id, label))
+      requestAnimationFrame(() => { insertLinkAt(insertTarget, result.block.id, label) })
     },
     [insertTarget, onClose, remember],
   )
@@ -216,7 +216,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         // The pointer selects a row by moving over it. A row the results
         // bring under a resting pointer gets a mouseenter too, and took the
         // selection from the best match, so Enter opened that row instead.
-        onMouseMove={() => setSelectedIndex(i)}
+        onMouseMove={() => { setSelectedIndex(i) }}
         // A click with Shift or Cmd opens as it does everywhere.
         onMouseDown={e => {
           e.preventDefault()

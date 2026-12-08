@@ -54,10 +54,14 @@ export function WorkspaceSettingsSection() {
       setFolder(place === null ? '' : workspaceName(place))
     })
   }, [])
-  useEffect(() => setDraft(settings.name ?? ''), [settings.name])
+  useEffect(() => {
+    setDraft(settings.name ?? '')
+  }, [settings.name])
   useEffect(() => {
     let live = true
-    void loadEmojiSet().then((set) => live && setEmoji(set))
+    void loadEmojiSet().then((set) => {
+      if (live) setEmoji(set)
+    })
     return () => {
       live = false
     }
@@ -87,7 +91,9 @@ export function WorkspaceSettingsSection() {
               aria-expanded={picking}
               // Opens once the panel's emoji are read: at once but for a
               // click before the page's read has landed.
-              onClick={() => setPicking((p) => !p)}
+              onClick={() => {
+                setPicking((p) => !p)
+              }}
             >
               {settings.emoji ?? 'Emoji…'}
             </Button>
@@ -100,7 +106,9 @@ export function WorkspaceSettingsSection() {
               set={emoji}
               anchorEl={emojiButton.current}
               trigger={emojiButton.current}
-              onClose={() => setPicking(false)}
+              onClose={() => {
+                setPicking(false)
+              }}
               onPick={(picked) => {
                 setPicking(false)
                 rememberEmoji(untoned(emoji, picked))
@@ -113,7 +121,9 @@ export function WorkspaceSettingsSection() {
             aria-label="Workspace name"
             value={draft}
             placeholder={folder}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value)
+            }}
             onBlur={commitName}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {

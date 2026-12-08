@@ -25,7 +25,7 @@ export function MapCredit({ offline = false }: { /** The web out of reach while 
       if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('pointerdown', fold)
-    return () => document.removeEventListener('pointerdown', fold)
+    return () => { document.removeEventListener('pointerdown', fold) }
   }, [open])
 
   return (
@@ -46,7 +46,7 @@ export function MapCredit({ offline = false }: { /** The web out of reach while 
           </a>
         ))
       ) : (
-        <button type="button" className="map-credit-link" aria-expanded={false} aria-label="Map data © OpenStreetMap. Show every credit" onClick={() => setOpen(true)}>
+        <button type="button" className="map-credit-link" aria-expanded={false} aria-label="Map data © OpenStreetMap. Show every credit" onClick={() => { setOpen(true) }}>
           © OpenStreetMap
         </button>
       )}

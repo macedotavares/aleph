@@ -174,7 +174,7 @@ export class PhoneCaptures {
     this.running = true
     try {
       const found = await this.read()
-      if (found.length > 0 && !this.stopped) auditScope('captures', () => this.fileAll(found))
+      if (found.length > 0 && !this.stopped) auditScope('captures', () => { this.fileAll(found) })
     } catch (err) {
       // A save that failed leaves the files: the next pass finds them filed, and its save carries them.
       console.error('[captures] the pass failed; the next one tries again:', err)

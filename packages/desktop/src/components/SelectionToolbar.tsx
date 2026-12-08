@@ -79,7 +79,7 @@ function Toolbar({ state, hide }: { state: SelectionToolbarState; hide: () => vo
         keys={keys === undefined ? undefined : formatKeys(keys)}
         pressed={isOn(b)}
         action={b.id}
-        onRun={() => run(b)}
+        onRun={() => { run(b) }}
       />
     )
   }

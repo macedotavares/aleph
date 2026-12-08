@@ -23,7 +23,7 @@ export function useFocusWhenPlaced(
       if (document.activeElement !== input && tries++ < 30) frame = requestAnimationFrame(attempt)
     }
     attempt()
-    return () => cancelAnimationFrame(frame)
+    return () => { cancelAnimationFrame(frame) }
     // Runs once, on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

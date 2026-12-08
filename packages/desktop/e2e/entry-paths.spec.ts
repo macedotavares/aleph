@@ -35,7 +35,7 @@ test('a References entry’s path starts over its row’s first letter, ends at 
     await expect(lone.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(0)
     await expect(deep.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(1)
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       for (const entry of [lone, deep]) {
         const editor = entry.locator('.block-editor-input').first()
         const first = present(((await editor.textContent()) ?? '').trim()[0])

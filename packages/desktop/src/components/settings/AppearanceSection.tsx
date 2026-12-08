@@ -71,7 +71,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
   const accentSatAt = useCallback((t: number) => rgb(accentColour(accentHue, t, theme)), [accentHue, theme])
 
   const set = useCallback(
-    (patch: Partial<AppearanceSettings>) => show({ ...appearance, ...patch }),
+    (patch: Partial<AppearanceSettings>) => { show({ ...appearance, ...patch }) },
     [appearance, show],
   )
 
@@ -96,7 +96,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <SegmentedControl
             segments={SETTINGS.size.steps}
             value={text.settings.size}
-            onChange={(size) => text.change({ size })}
+            onChange={(size) => { text.change({ size }) }}
             label={SETTINGS.size.label}
           />
         </SettingsRow>
@@ -104,7 +104,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <SegmentedControl
             segments={SETTINGS.width.steps}
             value={text.settings.width}
-            onChange={(width) => text.change({ width })}
+            onChange={(width) => { text.change({ width }) }}
             label={SETTINGS.width.label}
           />
         </SettingsRow>
@@ -125,7 +125,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
           <>
             <Button
               disabled={isDefault}
-              onClick={() => setColours({ ...DEFAULT_APPEARANCE })}
+              onClick={() => { setColours({ ...DEFAULT_APPEARANCE }) }}
             >
               Use defaults
             </Button>
@@ -139,7 +139,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         <SettingsRow label={SETTINGS.chromeHue.label} setting={SETTINGS.chromeHue.id}>
           <ColorStrip
             value={chromeHue / 360}
-            onChange={(t) => set({ chromeHue: toHue(t) })}
+            onChange={(t) => { set({ chromeHue: toHue(t) }) }}
             onCommit={keep}
             colorAt={chromeHueAt}
             label="Chrome hue"
@@ -149,7 +149,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         <SettingsRow label={SETTINGS.chromeVividness.label} setting={SETTINGS.chromeVividness.id}>
           <ColorStrip
             value={chromeSat}
-            onChange={(t) => set({ chromeSat: t })}
+            onChange={(t) => { set({ chromeSat: t }) }}
             onCommit={keep}
             colorAt={chromeSatAt}
             label="Chrome vividness"
@@ -159,7 +159,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         <SettingsRow label={SETTINGS.chromeDepth.label} setting={SETTINGS.chromeDepth.id} description="How far the window steps from white in the light theme, and how deep its greys go in the dark one.">
           <ColorStrip
             value={appearance.chromeDepth}
-            onChange={(t) => set({ chromeDepth: t })}
+            onChange={(t) => { set({ chromeDepth: t }) }}
             onCommit={keep}
             colorAt={chromeDepthAt}
             label="Chrome depth"
@@ -169,7 +169,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         <SettingsRow label={SETTINGS.accentHue.label} setting={SETTINGS.accentHue.id}>
           <ColorStrip
             value={accentHue / 360}
-            onChange={(t) => set({ accentHue: toHue(t) })}
+            onChange={(t) => { set({ accentHue: toHue(t) }) }}
             onCommit={keep}
             colorAt={accentHueAt}
             label="Accent hue"
@@ -179,7 +179,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         <SettingsRow label={SETTINGS.accentVividness.label} setting={SETTINGS.accentVividness.id}>
           <ColorStrip
             value={accentSat}
-            onChange={(t) => set({ accentSat: t })}
+            onChange={(t) => { set({ accentSat: t }) }}
             onCommit={keep}
             colorAt={accentSatAt}
             label="Accent vividness"

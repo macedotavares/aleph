@@ -110,7 +110,7 @@ test.describe('a row’s tags follow its text', () => {
       await gotoSection(page, 'Notebook')
       const row = rowOf(page, 'Weekly sales')
       for (const theme of ['light', 'dark']) {
-        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+        await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
         const digits = await textInk(page, editorOf(row), '2026')
         const chip = present(await chips(row).first().boundingBox())
         const off = chip.y + chip.height / 2 - (digits.top + digits.bottom) / 2
@@ -256,7 +256,7 @@ test.describe('a row’s tags follow its text', () => {
         // right, until the measure the text change schedules for the next
         // frame, which runs before that frame paints): read it once two
         // frames have passed and two reads a frame apart agree.
-        const frame = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+        const frame = () => page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => { r() }))))
         await frame()
         let before = (await caret()).x
         await expect

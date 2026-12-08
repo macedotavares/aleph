@@ -70,8 +70,12 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         tabIndex={-1}
         disabled={rest.disabled}
         // The press never takes focus off the field, so its blur runs nothing and the caret stays.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => inner.current && clearInput(inner.current)}
+        onMouseDown={(e) => {
+          e.preventDefault()
+        }}
+        onClick={() => {
+          if (inner.current) clearInput(inner.current)
+        }}
       >
         <Icon name="dismiss" size={16} />
       </Button>

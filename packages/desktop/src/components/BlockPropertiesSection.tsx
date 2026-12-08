@@ -159,7 +159,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
               {trayFields.map((f) => (
                 <DashedAddButton
                   key={f.id}
-                  onClick={() => openFromTray(f)}
+                  onClick={() => { openFromTray(f) }}
                   title={f.hidden === true
                     ? `Add ${formatPropertyName(f.key)} back to this node`
                     : `Add ${formatPropertyName(f.key)} to this node`}
@@ -234,7 +234,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         rowGestures={{
                           onDelete: () => { void removeProperty(defBlock.block.id) },
                           deleteLabel: 'Remove from this block',
-                          onNextCell: () => toValue(p),
+                          onNextCell: () => { toValue(p) },
                         }}
                         menuExtras={unbindingTags.map(tag => ({
                           label: `Add to ${displayTagName(tag)} fields`,
@@ -268,7 +268,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                       onReorderValues={reorderValues}
                       onHoist={onHoist}
                       ancestorIds={ancestorIds}
-                      onToName={defBlock ? () => toName(p) : undefined}
+                      onToName={defBlock ? () => { toName(p) } : undefined}
                       focusAddRowOnMount={chipOpened === p.id}
                       repeatable={p.propertyType === 'date' && canTick}
                     />

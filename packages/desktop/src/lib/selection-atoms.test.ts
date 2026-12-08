@@ -20,7 +20,7 @@ function range(start: [Node, number], end: [Node, number]): Range {
   return r
 }
 
-afterEach(() => document.body.replaceChildren())
+afterEach(() => { document.body.replaceChildren() })
 
 describe('atomsInRange', () => {
   it('covers every atom of a whole-row selection', () => {

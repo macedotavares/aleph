@@ -27,7 +27,9 @@ let dir: string
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'aleph-vectors-'))
 })
-afterEach(() => rmSync(dir, { recursive: true, force: true }))
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true })
+})
 
 describe('the vector store', () => {
   it('keeps vectors and their hashes across opens', () => {
@@ -203,7 +205,9 @@ describe('the vector index', () => {
       return unit(...v)
     })
     const index = new VectorIndex(20, 4)
-    vectors.forEach((v, i) => put(index, `b${i}`, v))
+    vectors.forEach((v, i) => {
+      put(index, `b${i}`, v)
+    })
     for (const i of [0, 3, 1500, 2999]) {
       expect(present(index.candidates(present(vectors[i]), 1)[0]).blockId).toBe(`b${i}`)
       const back = present(index.get(`b${i}`))

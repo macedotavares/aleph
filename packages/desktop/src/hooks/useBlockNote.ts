@@ -35,7 +35,7 @@ export function useBlockNote(blockId: string) {
   useEffect(() => () => { void flush() }, [flush])
 
   /** The note took focus: open its run from the note as it stands. */
-  const begin = useCallback((stored: string) => beginNoteEdit(blockId, stored), [blockId])
+  const begin = useCallback((stored: string) => { beginNoteEdit(blockId, stored) }, [blockId])
 
   /** A keystroke: follow it in the run, save after a pause. */
   const change = useCallback((note: string) => {

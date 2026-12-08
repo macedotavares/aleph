@@ -290,7 +290,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
 
     // The kept index, opened again with no load, against a rebuild of the files.
     const zone = hostTimeZone()
-    const opts = { load: (db: Database, content: string, trash: string) => loadFiles(db, content, { zone, trash }), loadVersion: LOAD_STAMP, zone }
+    const opts = { load: (db: Database, content: string, trash: string) => { loadFiles(db, content, { zone, trash }) }, loadVersion: LOAD_STAMP, zone }
     const kept = openWorkspaceIndex(workspaceIndexDir(app(), folder()), folder(), opts)
     if (!kept.ok) throw kept.error
     const fresh = openWorkspaceIndex(join(root, 'rebuilt'), folder(), opts)

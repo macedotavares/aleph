@@ -79,7 +79,9 @@ function NodeHead({
           <button
             type="button"
             className="view-group-head"
-            onClick={() => onHoist(nodeId, ancestorIds)}
+            onClick={() => {
+              onHoist(nodeId, ancestorIds)
+            }}
             dangerouslySetInnerHTML={{ __html: renderLinksHTML(shown) || '&nbsp;' }}
           />
         ),

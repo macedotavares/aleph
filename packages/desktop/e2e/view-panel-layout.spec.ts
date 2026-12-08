@@ -126,14 +126,14 @@ async function check(page: Page, expected: readonly string[], shot: string): Pro
   return { gaps, r }
 }
 
-const setTheme = (page: Page, t: string) => page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), t)
+const setTheme = (page: Page, t: string) => page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, t)
 
 test('the View panel on a page: one line of settings at one distance, the filter under its label from the left edge', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   try {
-    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
     await page.waitForTimeout(400)
     await gotoSection(page, 'Notebook')
     for (const theme of ['light', 'dark']) {
@@ -146,7 +146,7 @@ test('the View panel on a page: one line of settings at one distance, the filter
       await page.keyboard.press('Escape')
     }
 
-    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
     await page.waitForTimeout(400)
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)
@@ -156,7 +156,7 @@ test('the View panel on a page: one line of settings at one distance, the filter
       await page.keyboard.press('Escape')
     }
   } finally {
-    await page.evaluate((t) => (t === null ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', t)), before).catch(() => {})
+    await page.evaluate((t) => { if (t === null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t) }, before).catch(() => {})
     await ws.close()
   }
 })
@@ -165,7 +165,7 @@ test("the View panel on a search node: Sort, Group, Show and Paths on one line a
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
     await page.waitForTimeout(400)
     await gotoSection(page, 'Notebook')
     for (const theme of ['light', 'dark']) {
@@ -177,7 +177,7 @@ test("the View panel on a search node: Sort, Group, Show and Paths on one line a
       console.log(`search ${theme} wide gaps`, JSON.stringify(gaps))
       await page.keyboard.press('Escape')
     }
-    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
     await page.waitForTimeout(400)
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)

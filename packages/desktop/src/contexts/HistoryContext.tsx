@@ -102,10 +102,10 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   const jumpToBlock = useCallback((id: string, via: 'link') => jumpRef.current(id, via), [])
   const sectionRef = useRef(navigateToSectionNow)
   sectionRef.current = navigateToSectionNow
-  const navigateToSection = useCallback((section: 'home') => sectionRef.current(section), [])
+  const navigateToSection = useCallback((section: 'home') => { sectionRef.current(section) }, [])
   // A version opened or closed: every list reads from the version, or from
   // today again, so everything on screen is read (EA6 keeps this one).
-  const refreshEverything = useCallback(() => refreshRef.current(), [])
+  const refreshEverything = useCallback(() => { refreshRef.current() }, [])
 
   /** The node in view: what Restore restores and Close returns to. */
   const nodeInView = useCallback((): string | null => {
@@ -177,7 +177,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
     const receipt = await localDataService.restoreVersion(s.opened.scope, blockId)
     await leave(blockId)
     // Undo's wash marks what it changed (design-system D44).
-    requestAnimationFrame(() => requestAnimationFrame(() => markTouched({ blocks: receipt.blocks, placements: [] })))
+    requestAnimationFrame(() => requestAnimationFrame(() => { markTouched({ blocks: receipt.blocks, placements: [] }) }))
   }, [leave, nodeInView])
 
   // A link in a past page opens its node at the same version (H2). The bar
@@ -208,7 +208,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
   }, [view])
 
   // A workspace switch or a reload leaves no scope behind.
-  useEffect(() => () => setHistoryScope(null), [])
+  useEffect(() => () => { setHistoryScope(null) }, [])
 
   // The outline takes no edits while a version is in view (lib/freeze-outline.ts).
   useEffect(() => (state === null ? undefined : freezeOutline(inMain, { contextMenu: true })), [state])

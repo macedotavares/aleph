@@ -155,7 +155,7 @@ export function createWorkspaceSession(
   /** The snapshot's thread; without it the main process builds the snapshot (tests). */
   startSnapshots?: StartSnapshots,
   /** Takes away a sync service's copy of a version the logs hold (EA13b): the app puts it in the system's Trash. */
-  removeCopy: (file: string) => void = file => rmSync(file, { force: true }),
+  removeCopy: (file: string) => void = file => { rmSync(file, { force: true }) },
   /** The Graph's places' thread; without it the main process makes their texts (tests). */
   startPlaces?: StartPlaces,
   /**
@@ -433,7 +433,7 @@ export function createWorkspaceSession(
     // History, has none. And the note a rename's catch-up left in the
     // folder, which a rebuild from the files reads (EA15b part 2d).
     const load = (db: Database, content: string, trash?: string, behind?: ReadonlyMap<string, BehindEntry>) =>
-      loadFiles(db, content, { zone, ...(trash === undefined ? {} : { trash }), ...(behind === undefined ? {} : { behind }) })
+      { loadFiles(db, content, { zone, ...(trash === undefined ? {} : { trash }), ...(behind === undefined ? {} : { behind }) }) }
     // What Aleph last wrote to each file, beside the index (EA12a), and
     // where a save of several files waits to land.
     const last = new LastWritten(lastWrittenDir(dir))
@@ -494,9 +494,9 @@ export function createWorkspaceSession(
         // A writer handing the role over holds it until History's versions
         // are named: a quit meanwhile commits them and writes their bundle (E103).
         writes: () => s.role.holding || (!s.roleDecided && !s.anotherWrites),
-        bundled: head => s.role.wroteHistory(head),
+        bundled: head => { s.role.wroteHistory(head) },
         // The folder's copy read in for the role's check: the role asks again (E103).
-        readIn: () => s.devicesSoon(),
+        readIn: () => { s.devicesSoon() },
         // A large version's scan runs in the jobs process (EA15b part 2e).
         ...(jobs === undefined
           ? {}
@@ -624,7 +624,7 @@ export function createWorkspaceSession(
           : {
               history: s.history,
               // A past version's graph is left to a read that needs it (EA14b).
-              versions: new VersionIndexes(s.history, (db, content) => loadFiles(db, content, { zone, graph: false, days: false }), workspaceKey(folder)),
+              versions: new VersionIndexes(s.history, (db, content) => { loadFiles(db, content, { zone, graph: false, days: false }) }, workspaceKey(folder)),
             }),
       },
       homePath,

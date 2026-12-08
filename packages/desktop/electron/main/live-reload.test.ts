@@ -95,7 +95,7 @@ const contentOf = (s: WorkspaceSession, id: string) =>
 const contentsOf = (s: WorkspaceSession) =>
   ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]
 /** An edit made in another editor: the whole file written in place. */
-const editOutside = (from: string, to: string) => writeFileSync(org, readFileSync(org, 'utf8').replace(from, to))
+const editOutside = (from: string, to: string) => { writeFileSync(org, readFileSync(org, 'utf8').replace(from, to)) }
 
 /**
  * A case that holds "nothing reloads" ends with an edit made outside: the windows hear it, so the watch was live

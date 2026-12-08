@@ -69,7 +69,7 @@ function PortalPanel({
   // A peek shows a link's target, so opening anything in it is a jump, as
   // the link's own click is: the rows carry the target's home path, which
   // you never walked (docs/plans/library-out-of-paths.md, §1).
-  const jump = useCallback((blockId: string) => onHoist(blockId, []), [onHoist])
+  const jump = useCallback((blockId: string) => { onHoist(blockId, []) }, [onHoist])
 
   // Escape-while-focused closes the portal. Bound via capture so it fires
   // before the editor's keydown handlers (which also use Escape for things

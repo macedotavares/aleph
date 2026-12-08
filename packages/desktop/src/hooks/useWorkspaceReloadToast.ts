@@ -76,7 +76,7 @@ export function reloadVersion(versions: readonly NodeVersion[], at: number): num
 export function reloadToastActions(reload: WorkspaceReload, open: (place: ReloadPlace) => void): ToastAction[] {
   if (!reload.versioned || reload.places.length === 0) return []
   const label = 'Show what changed'
-  if (reload.places.length === 1) return [{ label, run: () => open(present(reload.places[0])) }]
+  if (reload.places.length === 1) return [{ label, run: () => { open(present(reload.places[0])) } }]
   return [{
     label,
     run: () => {},
@@ -85,7 +85,7 @@ export function reloadToastActions(reload: WorkspaceReload, open: (place: Reload
       title: place.label,
       ancestors: place.ancestors,
       aside: `${place.rows} ${place.rows === 1 ? 'row' : 'rows'}`,
-      run: () => open(place),
+      run: () => { open(place) },
     })),
   }]
 }

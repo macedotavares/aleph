@@ -472,7 +472,7 @@ function EntriesWindow({
           />
         )
       }}
-      onShown={(lo, hi) => held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW)}
+      onShown={(lo, hi) => { held.want(lo - READ_PAST_VIEW, hi + READ_PAST_VIEW) }}
     />
   )
 }
@@ -506,7 +506,7 @@ function ClonedInSubsection({
   const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:cloned`, true)
   // The parents' rows while open, for the visible-rows model.
   useRowList([rank, index], expanded ? entries.map((e) => e.parent.placement.id) : [])
-  const handleToggle = useCallback(() => setExpanded((e) => !e), [])
+  const handleToggle = useCallback(() => { setExpanded((e) => !e) }, [])
   const showLoadMore = expanded && total > 0 && entries.length < total
 
   return (

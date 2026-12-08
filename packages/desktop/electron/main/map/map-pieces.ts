@@ -335,7 +335,7 @@ export class MapPieces {
 
   private markUsed(key: PieceKey): void {
     this.used.set(keyName(key), { key, at: this.now() })
-    this.usedTimer ??= setTimeout(() => this.flushUsed(), USED_FLUSH_MS)
+    this.usedTimer ??= setTimeout(() => { this.flushUsed() }, USED_FLUSH_MS)
   }
 
   private flushUsed(): void {

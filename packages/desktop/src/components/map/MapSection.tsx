@@ -172,7 +172,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const [offline, setOffline] = useState(false)
   useEffect(() => {
     let live = true
-    void mapOffline().then((now) => live && setOffline(now))
+    void mapOffline().then((now) => { if (live) setOffline(now) })
     const off = onMapOffline(setOffline)
     return () => {
       live = false
@@ -188,8 +188,8 @@ export default function MapSection({ shown }: { shown: boolean }) {
       setAlive(true)
       return
     }
-    const timer = window.setTimeout(() => setAlive(false), RELEASE_MS)
-    return () => window.clearTimeout(timer)
+    const timer = window.setTimeout(() => { setAlive(false) }, RELEASE_MS)
+    return () => { window.clearTimeout(timer) }
   }, [shown])
 
   // The map, made once the switch is read, so its first pieces come from the right places.
@@ -221,7 +221,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
     // The chrome is the map's padding, kept as it moves (`keepChromePadding`).
     const chrome = keepChromePadding(instance)
     chromeRef.current = chrome
-    instance.on('moveend', () => saveCamera(instance))
+    instance.on('moveend', () => { saveCamera(instance) })
     instance.once('load', () => {
       ensureReach(instance)
       setLoading(false)
@@ -231,7 +231,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
       setSelected(null)
       setListed(null)
     })
-    instance.on('movestart', () => setListed(null))
+    instance.on('movestart', () => { setListed(null) })
     setMap(instance)
     // For the specs, as the Graph's scene is (`__graph`).
     el.__map = instance
@@ -263,7 +263,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
   // The yes or the no: the source reaches the web's zooms, or stops at the built-in world's.
   useEffect(() => {
     if (map === null || detail === null) return
-    const apply = () => restyle(map, mapStyle(windowScheme(), detail, navigator.language))
+    const apply = () => { restyle(map, mapStyle(windowScheme(), detail, navigator.language)) }
     if (map.isStyleLoaded()) apply()
     else map.once('load', apply)
   }, [map, detail])
@@ -303,7 +303,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
       if (t < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(frame)
+    return () => { cancelAnimationFrame(frame) }
     // A pin's own count changing keeps its circle where it is.
   }, [map, loading, reach?.lat, reach?.lon, reach?.radius]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -399,7 +399,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
     <div className={`map-view${loading ? ' map-view--loading' : ''}`} aria-label="Map">
       <div ref={container} className="map-canvas" />
       {map !== null && !loading && pins !== null && (
-        <MapPins map={map} pins={pins} selected={selected} onSelect={select} onOpen={open} onList={(members, at) => setListed({ members, ...at })} />
+        <MapPins map={map} pins={pins} selected={selected} onSelect={select} onOpen={open} onList={(members, at) => { setListed({ members, ...at }) }} />
       )}
       {listed !== null && (
         <PlacesHere
@@ -410,7 +410,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
             setListed(null)
             select(id)
           }}
-          onClose={() => setListed(null)}
+          onClose={() => { setListed(null) }}
         />
       )}
       {map !== null && !loading && marked !== null && <WorldMark map={map} place={marked} adding={adding} onAdd={() => void add()} />}
@@ -423,7 +423,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
           <h2 className="map-ask-title">No places yet</h2>
           <p className="map-ask-text">Turn on Places to record where your notes are made. Each place they’re made in shows here, with its notes.</p>
           <div className="map-ask-actions">
-            <Button onClick={() => openSettingsAt('places', '')}>
+            <Button onClick={() => { openSettingsAt('places', '') }}>
               Open Settings › Places
             </Button>
           </div>

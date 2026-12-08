@@ -10,7 +10,9 @@ export function ringRowBell(from: Element | null | undefined): void {
   const row = from?.closest('.outline-item-row')
   if (!(row instanceof HTMLElement) || row.hasAttribute('data-bell')) return
   row.setAttribute('data-bell', '')
-  const done = () => row.removeAttribute('data-bell')
+  const done = () => {
+    row.removeAttribute('data-bell')
+  }
   row.addEventListener('animationend', done, { once: true })
   // An animation that never starts (display: none, a detached row) sends no
   // animationend; don't leave the row unable to ring again.

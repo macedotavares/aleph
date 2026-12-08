@@ -552,7 +552,7 @@ export function useBlockEditor({
       setCursorAtEnd(el)
     }
     ctx.registerBlock(blockId, focusFn)
-    return () => ctx.unregisterBlock(blockId)
+    return () => { ctx.unregisterBlock(blockId) }
   }, [blockId, ctx, divRef])
 
   // A pending save goes out on unmount, and the typing run with it; the
@@ -672,9 +672,9 @@ export function useBlockEditor({
   useEffect(() => {
     const el = divRef.current
     if (!el) return
-    const onFlush = () => closeTypingRun()
+    const onFlush = () => { closeTypingRun() }
     el.addEventListener(FLUSH_EDIT_EVENT, onFlush)
-    return () => el.removeEventListener(FLUSH_EDIT_EVENT, onFlush)
+    return () => { el.removeEventListener(FLUSH_EDIT_EVENT, onFlush) }
   }, [divRef, closeTypingRun])
 
   // The text actions with no keys (docs/plans/selection-toolbar.md), from
@@ -771,10 +771,10 @@ export function useBlockEditor({
     [blockId, divRef, selectionMention, closeSelectionMention, closeTypingRun, saveContent],
   )
   const linkSelectionToAddress = useCallback(
-    (href: string) => editCapturedSelection((el) => linkSelection(el, href)),
+    (href: string) => { editCapturedSelection((el) => linkSelection(el, href)) },
     [editCapturedSelection],
   )
-  const unlinkSelectionMention = useCallback(() => editCapturedSelection(unlinkSelection), [editCapturedSelection])
+  const unlinkSelectionMention = useCallback(() => { editCapturedSelection(unlinkSelection) }, [editCapturedSelection])
 
   // A write elsewhere changed this block (this window's, another window's,
   // the main process's own, a reload from the file, another device's): the
@@ -1241,7 +1241,7 @@ export function useBlockEditor({
       // Nor was the prefix: the typing closes on the row without it, and the
       // box is the step after.
       settleTextEdit(blockId, serializeEditorDOM(el))
-      void onTaskPrefix()
+      onTaskPrefix()
     }
     // With a prefix just removed, the caret sits at the start: nothing is
     // before it to open a popup on. A paste is text, whatever it holds: the

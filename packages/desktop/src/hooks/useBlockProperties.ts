@@ -78,7 +78,7 @@ export function useBlockProperties(blockId: string, enabled = true) {
   // and those below slide as an outline's do; one that loads snaps.
   const land = useTravelLanding()
   const setProperties = useCallback((update: (prev: BlockProperty[]) => BlockProperty[]) => {
-    land(() => setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId, version) ?? []) })))
+    land(() => { setRead(r => ({ blockId, properties: update(r?.blockId === blockId ? r.properties : primedFor(blockId, version) ?? []) })) })
   }, [blockId, land, version])
 
   /** The block and version of the last read, to tell an edit's read from a load. */
@@ -99,7 +99,7 @@ export function useBlockProperties(blockId: string, enabled = true) {
       // refresh (your report, 2026-10-21).
       const shown = readRef.current
       if (shown?.blockId === blockId && JSON.stringify(shown.properties) === JSON.stringify(fresh)) return
-      const update = () => setRead({ blockId, properties: fresh })
+      const update = () => { setRead({ blockId, properties: fresh }) }
       if (edited) land(update)
       else update()
     })

@@ -138,7 +138,9 @@ export class Connections {
       })
       conn.on('error', () => conn.destroy())
     })
-    server.on('error', (err) => console.error('[connections] the MCP socket:', err))
+    server.on('error', (err) => {
+      console.error('[connections] the MCP socket:', err)
+    })
     server.listen(path)
     this.socket = server
   }
@@ -201,13 +203,24 @@ export class Connections {
         res.end(JSON.stringify(body))
       }
       const auth = req.headers.authorization
-      if (!this.allowed(typeof auth === 'string' ? auth.replace(/^Bearer\s+/i, '') : null))
-        return reply(401, { error: 'A bearer token from Settings › Connections is needed.' })
+      if (!this.allowed(typeof auth === 'string' ? auth.replace(/^Bearer\s+/i, '') : null)) {
+        reply(401, { error: 'A bearer token from Settings › Connections is needed.' })
+        return
+      }
       const url = new URL(req.url ?? '/', 'http://localhost')
-      if (req.method === 'GET' && url.pathname === '/tools') return reply(200, TOOLS)
-      if (req.method === 'GET' && url.pathname === '/guide') return reply(200, { guide: GUIDE })
+      if (req.method === 'GET' && url.pathname === '/tools') {
+        reply(200, TOOLS)
+        return
+      }
+      if (req.method === 'GET' && url.pathname === '/guide') {
+        reply(200, { guide: GUIDE })
+        return
+      }
       const match = /^\/tools\/([a-z_]+)$/.exec(url.pathname)
-      if (req.method !== 'POST' || match === null) return reply(404, { error: 'POST /tools/<name>, GET /tools or GET /guide.' })
+      if (req.method !== 'POST' || match === null) {
+        reply(404, { error: 'POST /tools/<name>, GET /tools or GET /guide.' })
+        return
+      }
       let body = ''
       req.setEncoding('utf8')
       req.on('data', (chunk: string) => (body += chunk))
@@ -218,11 +231,16 @@ export class Connections {
           args = body.trim() === '' ? {} : (JSON.parse(body) as Record<string, unknown>)
         } catch {
           // why: a body that isn't JSON is the caller's mistake, answered with a 400.
-          return reply(400, { error: 'The body is no JSON.' })
+          reply(400, { error: 'The body is no JSON.' })
+          return
         }
         this.call(app, present(match[1]), args).then(
-          (answer) => reply(200, { text: answer.text }),
-          (err: unknown) => reply(400, { error: errorText(err) }),
+          (answer) => {
+            reply(200, { text: answer.text })
+          },
+          (err: unknown) => {
+            reply(400, { error: errorText(err) })
+          },
         )
       })
     })

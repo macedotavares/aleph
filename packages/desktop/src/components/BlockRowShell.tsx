@@ -273,7 +273,7 @@ export function BlockRowShell({
       content: text,
     })
   }, [rows, rowId, parentRow, rowKey, blockId, placementId, collapseKey, parentBlockId, propertyValueId, propertyId, libraryEntry, notTreePosition, hidden, calendar, stayOpen, foldable, foldShows, holds, task, text])
-  useLayoutEffect(() => () => rows.removeEntry(rowId), [rows, rowId])
+  useLayoutEffect(() => () => { rows.removeEntry(rowId) }, [rows, rowId])
 
   // A node's history in view (H2): what the version added, changed or
   // removed, marked on the row itself, and no row moves.

@@ -17,7 +17,9 @@ const builder = new SnapshotBuilder(folder)
 const port = present(parentPort)
 
 port.on('message', (message: SnapshotRequest) => {
-  const reply = (answer: SnapshotReply) => port.postMessage(answer)
+  const reply = (answer: SnapshotReply) => {
+    port.postMessage(answer)
+  }
   switch (message.type) {
     case 'build':
       try {

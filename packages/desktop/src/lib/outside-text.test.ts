@@ -15,6 +15,8 @@ describe('outsideTextAction', () => {
     ['nothing stored yet', { lastStored: null }, 'take'],
   ]
   for (const [name, over, want] of cases) {
-    it(name, () => expect(outsideTextAction({ ...base, ...over })).toBe(want))
+    it(name, () => {
+      expect(outsideTextAction({ ...base, ...over })).toBe(want)
+    })
   }
 })

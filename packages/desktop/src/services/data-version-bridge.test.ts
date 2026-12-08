@@ -64,8 +64,8 @@ describe('data-version-bridge', () => {
     // Module-init state: no bridge registered yet (a service's first
     // bridgeBump could fire before the Provider's effect runs).
     setBumpBridge(null)
-    expect(() => bridgeBump(['anything'])).not.toThrow()
-    expect(() => bridgeHear(changeSet(1), true)).not.toThrow()
+    expect(() => { bridgeBump(['anything']) }).not.toThrow()
+    expect(() => { bridgeHear(changeSet(1), true) }).not.toThrow()
   })
 
   it('hears change sets before a provider mounts, and a bump waiting for one goes once it is heard', async () => {
@@ -79,7 +79,7 @@ describe('data-version-bridge', () => {
     const spy = spyBridge()
     setBumpBridge(spy)
     // The provider queues the change set before the bump waiting for it lands.
-    spy.hear.mockImplementation(() => expect(waited).toBe(false))
+    spy.hear.mockImplementation(() => { expect(waited).toBe(false) })
     bridgeHear(changeSet(5), false)
     await wait
     expect(waited).toBe(true)

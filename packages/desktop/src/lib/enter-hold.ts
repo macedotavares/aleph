@@ -133,19 +133,27 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   // The focus call puts the caret after focusing, so the text waits for it.
   const onFocusIn = (e: FocusEvent) => {
     const t = e.target
-    if (isTarget(t)) queueMicrotask(() => finish(t))
+    if (isTarget(t))
+      queueMicrotask(() => {
+        finish(t)
+      })
   }
 
   document.addEventListener('beforeinput', hold, true)
   window.addEventListener('keydown', holdOnPage, true)
   document.addEventListener('focusin', onFocusIn)
-  const timer = window.setTimeout(() => finish(backInto()), HOLD_LIMIT_MS)
+  const timer = window.setTimeout(() => {
+    finish(backInto())
+  }, HOLD_LIMIT_MS)
 
   return {
     landIn(blockId) {
       target = blockId
       const active = document.activeElement
-      if (isTarget(active)) queueMicrotask(() => finish(active))
+      if (isTarget(active))
+        queueMicrotask(() => {
+          finish(active)
+        })
     },
     release() {
       if (!done) finish(backInto())

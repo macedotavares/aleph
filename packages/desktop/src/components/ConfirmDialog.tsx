@@ -68,7 +68,7 @@ export function ConfirmDialog({
       }
     }
     document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
+    return () => { document.removeEventListener('keydown', onKey, true) }
   }, [onCancel])
 
   return createPortal(
@@ -78,7 +78,7 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onMouseDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => { e.stopPropagation() }}
       >
         <div id={titleId} className="confirm-title">{title}</div>
         <div className="confirm-body">{body}</div>

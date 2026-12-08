@@ -326,9 +326,9 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         const at = windowRef.current?.offsetOf(index)
         if (at != null) s.scrollTop = at - scrollPadding(s) + offset
       }
-      if (left > 0) requestAnimationFrame(() => step(left - 1))
+      if (left > 0) requestAnimationFrame(() => { step(left - 1) })
     }
-    requestAnimationFrame(() => step(frames))
+    requestAnimationFrame(() => { step(frames) })
   }, [entryOf, scroller, indexOf])
 
   /** An entry's place at once: by its own box when mounted, else by the window's sums. */
@@ -384,7 +384,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       return
     }
     // Far: the view fades over the jump, and the days around it load as it shows.
-    crossFade(() => place(iso, 0))
+    crossFade(() => { place(iso, 0) })
   }, [entryOf, place, glide, crossFade])
 
   // A date beyond the range grows it first, then lands once it renders.
@@ -428,7 +428,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     const at = entryIndex(list, wanted.iso) !== null ? wanted : { iso: today, offset: 0 }
     // A frame on: the outline's container, which finds the scroller, takes
     // its ref after the effects of the rows inside it.
-    requestAnimationFrame(() => place(at.iso, at.offset))
+    requestAnimationFrame(() => { place(at.iso, at.offset) })
   }, [range, list, days, dateOfDay, landingDayId, lastMove, today, place, refresh, view])
 
   /**
@@ -510,9 +510,9 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
 
   // Today, asked from the keyboard or the palette while the list shows.
   useEffect(() => {
-    const onToday = () => goTo(isoOf(new Date()))
+    const onToday = () => { goTo(isoOf(new Date())) }
     window.addEventListener(CALENDAR_TODAY_EVENT, onToday)
-    return () => window.removeEventListener(CALENDAR_TODAY_EVENT, onToday)
+    return () => { window.removeEventListener(CALENDAR_TODAY_EVENT, onToday) }
   }, [goTo])
 
   // The day the view names, asked for again after the list moved off it (a
@@ -527,7 +527,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       if (iso !== undefined) goTo(iso)
     }
     window.addEventListener(VIEW_AGAIN_EVENT, onAgain)
-    return () => window.removeEventListener(VIEW_AGAIN_EVENT, onAgain)
+    return () => { window.removeEventListener(VIEW_AGAIN_EVENT, onAgain) }
   }, [goTo])
 
   // Near the bottom, a year more of the past.
@@ -608,7 +608,7 @@ function LaterDays({ after, onPick }: { after: string; onPick: (iso: string) => 
             setAnchor(null)
             onPick(`${String(py).padStart(4, '0')}-${String(pm).padStart(2, '0')}-${String(pd).padStart(2, '0')}`)
           }}
-          onClose={() => setAnchor(null)}
+          onClose={() => { setAnchor(null) }}
           triggerRef={buttonRef}
         />
       )}
@@ -649,7 +649,7 @@ const StreamDay = memo(function StreamDay({ day, today, onHoist, onNavigateAbsol
     referenceCount: false,
     contentCell: (
       <DayHeadingLine today={today}>
-        <button type="button" className="day-heading-label" onClick={() => onOpen(day.iso)}>
+        <button type="button" className="day-heading-label" onClick={() => { onOpen(day.iso) }}>
           {name}
         </button>
       </DayHeadingLine>
@@ -744,7 +744,7 @@ const EmptyDay = memo(function EmptyDay({ iso, today, refresh }: EmptyDayProps) 
   const type = useCallback((char: string) => {
     void typeHeldKeysInto((editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined, make, char)
   }, [make])
-  const add = useCallback(() => type(''), [type])
+  const add = useCallback(() => { type('') }, [type])
   return (
     <div className="day-stream-day is-empty">
       <DayHeadingLine today={today}><div className="day-heading-label">{dayName(iso, null)}</div></DayHeadingLine>

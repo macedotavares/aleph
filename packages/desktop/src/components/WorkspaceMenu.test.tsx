@@ -23,7 +23,7 @@ function press(el: Element): void {
 
 async function openMenu(): Promise<void> {
   render(<WorkspaceMenu path="/u/a/ACME/ACME.org" />)
-  await act(async () => press(screen.getByRole('button', { name: /ACME/ })))
+  await act(async () => { press(screen.getByRole('button', { name: /ACME/ })) })
 }
 
 const menu = (): HTMLElement | null => document.querySelector('[role="menu"]')
@@ -53,9 +53,9 @@ describe('WorkspaceMenu', () => {
     // two are driven together.
     render(<WorkspaceMenu path="/u/a/ACME/ACME.org" />)
     const trigger = screen.getByRole('button', { name: /ACME/ })
-    await act(async () => press(trigger))
+    await act(async () => { press(trigger) })
     expect(menu()).not.toBeNull()
-    await act(async () => press(trigger))
+    await act(async () => { press(trigger) })
     expect(menu()).toBeNull()
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
@@ -63,7 +63,7 @@ describe('WorkspaceMenu', () => {
   it('returns focus to its button when dismissed', async () => {
     render(<WorkspaceMenu path="/u/a/ACME/ACME.org" />)
     const trigger = screen.getByRole('button', { name: /ACME/ })
-    await act(async () => press(trigger))
+    await act(async () => { press(trigger) })
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(menu()).toBeNull()
     expect(document.activeElement).toBe(trigger)
@@ -81,14 +81,14 @@ describe('WorkspaceMenu', () => {
 
   it('switches to another workspace', async () => {
     await openMenu()
-    await act(async () => press(row('notes')))
+    await act(async () => { press(row('notes')) })
     expect(service.open).toHaveBeenCalledWith('/u/b/notes')
   })
 
   it('does nothing for the current or a missing workspace', async () => {
     await openMenu()
-    await act(async () => press(row('ACME')))
-    await act(async () => press(row('gone')))
+    await act(async () => { press(row('ACME')) })
+    await act(async () => { press(row('gone')) })
     expect(service.open).not.toHaveBeenCalled()
   })
 
@@ -101,7 +101,7 @@ describe('WorkspaceMenu', () => {
   it('removes an entry and keeps the menu open', async () => {
     await openMenu()
     await act(async () =>
-      press(screen.getByLabelText('Remove gone from recent workspaces')),
+      { press(screen.getByLabelText('Remove gone from recent workspaces')) },
     )
     expect(service.forgetRecent).toHaveBeenCalledWith('/u/c/gone')
     expect(screen.queryByText('gone')).toBeNull()
@@ -124,7 +124,7 @@ describe('WorkspaceMenu', () => {
     expect(screen.getByLabelText(/ACME$/, { selector: '.recent-workspace-reveal' })).toBeTruthy()
     expect(document.querySelector('.recent-workspace.is-missing .recent-workspace-reveal')).toBeNull()
     await act(async () =>
-      press(screen.getByLabelText(/notes$/, { selector: '.recent-workspace-reveal' })),
+      { press(screen.getByLabelText(/notes$/, { selector: '.recent-workspace-reveal' })) },
     )
     expect(service.reveal).toHaveBeenCalledWith('/u/b/notes')
     expect(menu()).toBeNull()
@@ -139,14 +139,14 @@ describe('WorkspaceMenu', () => {
   it('creates a workspace from the Save dialog', async () => {
     service.pickNewFolder.mockResolvedValue('/u/new/Fresh')
     await openMenu()
-    await act(async () => press(screen.getByRole('menuitem', { name: /New workspace/ })))
+    await act(async () => { press(screen.getByRole('menuitem', { name: /New workspace/ })) })
     expect(service.create).toHaveBeenCalledWith('/u/new/Fresh')
   })
 
   it('reopens with the error when a switch fails', async () => {
     service.open.mockRejectedValue(new Error('This folder holds no .org file'))
     await openMenu()
-    await act(async () => press(row('notes')))
+    await act(async () => { press(row('notes')) })
     expect(menu()).not.toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('holds no .org file')
   })
@@ -157,14 +157,14 @@ describe('WorkspaceMenu', () => {
       new Error(`Error invoking remote method 'aleph:open_workspace_dir': AppError: InvalidInput: ${said}`),
     )
     await openMenu()
-    await act(async () => press(row('notes')))
+    await act(async () => { press(row('notes')) })
     expect(screen.getByRole('alert').textContent).toBe(said)
   })
 
   it('says what failed when the main process gives no words', async () => {
     service.open.mockRejectedValue(new Error(''))
     await openMenu()
-    await act(async () => press(row('notes')))
+    await act(async () => { press(row('notes')) })
     expect(screen.getByRole('alert').textContent).toBe('Aleph couldn’t open the workspace.')
   })
 })

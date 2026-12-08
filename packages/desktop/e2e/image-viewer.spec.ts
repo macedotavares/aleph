@@ -19,7 +19,7 @@ ${drawer('iv000000-0000-4000-a000-000000000001')}`
 const MARGIN = 24
 
 /** Within a pixel: a mouse event's position reaches the page in whole pixels. */
-const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1.5)
+const near = (a: number, b: number) => { expect(Math.abs(a - b)).toBeLessThan(1.5) }
 
 /** Pastes a PNG of `width` × `height`, drawn on a canvas, onto a new row of Home. */
 async function pasteImage(page: Page, name: string, width: number, height: number): Promise<void> {
@@ -39,7 +39,7 @@ async function pasteImage(page: Page, name: string, width: number, height: numbe
       grad.addColorStop(1, '#a26')
       g.fillStyle = grad
       g.fillRect(0, 0, width, height)
-      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(inPage(b)), 'image/png'))
+      const blob = await new Promise<Blob>((resolve) => { canvas.toBlob((b) => { resolve(inPage(b)) }, 'image/png') })
       const dt = new DataTransfer()
       dt.items.add(new File([blob], name, { type: 'image/png' }))
       inPage(document.activeElement).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))

@@ -28,7 +28,9 @@ const MAX_TOKENS = 2048
 const BATCH_TOKENS = 1024
 
 const port = process.parentPort
-const reply = (message: WorkerReply) => port.postMessage(message)
+const reply = (message: WorkerReply) => {
+  port.postMessage(message)
+}
 
 let ctx: Ctx | null = null
 let indexPath: string | null = null
@@ -334,8 +336,12 @@ port.on('message', (event) => {
       return
     case 'search':
       search(message.query, message.limit, message.within, message.kept === true).then(
-        (hits) => reply({ type: 'search', id: message.id, hits }),
-        (err: unknown) => reply({ type: 'error', id: message.id, message: String(err) }),
+        (hits) => {
+          reply({ type: 'search', id: message.id, hits })
+        },
+        (err: unknown) => {
+          reply({ type: 'error', id: message.id, message: String(err) })
+        },
       )
       return
     case 'related':

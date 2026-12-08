@@ -80,7 +80,7 @@ export class Places {
     try {
       const place = await placeFor(ctx, reading, settings.precision, lookupPlace, lookupCentre)
       // Stamped after the lookup answered: at its turn, behind a large write that started meanwhile (EA15b part 3).
-      if (place !== null) await inLine(ctx, () => stampMadeAt(ctx, rows, place))
+      if (place !== null) await inLine(ctx, () => { stampMadeAt(ctx, rows, place) })
     } catch (err) {
       console.error('[places] the place could not be named:', err)
     }

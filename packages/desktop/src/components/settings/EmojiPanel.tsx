@@ -103,7 +103,7 @@ export function EmojiPanel({
   // the query is that key (`emojibaseUrl`, which a resolver of one's own
   // only names). It answers from memory.
   const resolve = useCallback(() => dataRef.current, [])
-  const onDrawn = useCallback(() => setDrawn(true), [])
+  const onDrawn = useCallback(() => { setDrawn(true) }, [])
 
   useDismiss(surfaceRef, onClose, { trigger })
   useFocusWhenPlaced(inputRef)
@@ -130,7 +130,7 @@ export function EmojiPanel({
   // The tab of the category at the grid's top.
   const markCategory = useCallback(() => {
     const viewport = viewportRef.current
-    if (viewport === null || query.trim() !== '') return setAtCategory(null)
+    if (viewport === null || query.trim() !== '') { setAtCategory(null); return }
     let at: number | null = null
     for (const s of starts) if (topOf(s) <= viewport.scrollTop + 1) at = s.index
     setAtCategory(at)
@@ -161,7 +161,7 @@ export function EmojiPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [starts, query])
 
-  const pick = (emoji: string) => onPick(emoji)
+  const pick = (emoji: string) => { onPick(emoji) }
   const tabs = [...(recent.length > 0 ? [{ index: RECENT_CATEGORY, label: 'Recent' }] : []), ...set.categories] as Array<{ index: TabCategory; label: string }>
 
   return (
@@ -174,7 +174,7 @@ export function EmojiPanel({
         skinTone={tone}
         resolveEmojiData={resolve}
         emojibaseUrl={`aleph-emoji:${query}`}
-        onEmojiSelect={(e) => pick(e.emoji)}
+        onEmojiSelect={(e) => { pick(e.emoji) }}
       >
         <TextInput
           ref={inputRef}
@@ -191,7 +191,7 @@ export function EmojiPanel({
           {...{ 'frimousse-search': '' }}
           autoComplete="off"
           spellCheck={false}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value) }}
           onKeyDown={(e) => {
             // Enter with no emoji marked picks the first one shown.
             if (e.key !== 'Enter' || surfaceRef.current?.querySelector('[frimousse-emoji][data-active]')) return
@@ -213,8 +213,8 @@ export function EmojiPanel({
               title={t.label}
               aria-label={t.label}
               // The search keeps the focus.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => goToCategory(t.index)}
+              onMouseDown={(e) => { e.preventDefault() }}
+              onClick={() => { goToCategory(t.index) }}
             >
               <Icon name={TAB_ICONS[t.index]} size={16} filled={atCategory === t.index} />
             </Button>
@@ -252,7 +252,7 @@ export function EmojiPanel({
                   className="emoji-panel-tone"
                   title={`${name}: click for the next`}
                   aria-label={`Skin tone: ${name}`}
-                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => { e.preventDefault() }}
                   onClick={() => {
                     setTone(next.skinTone)
                     saveSkinTone(next.skinTone)

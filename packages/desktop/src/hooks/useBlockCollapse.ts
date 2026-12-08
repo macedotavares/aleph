@@ -12,6 +12,8 @@ export function useBlockCollapse(key: string): {
   const { toggleCollapsed } = useCollapseContext()
   // Read by key: another row opening renders this one not at all (EA6).
   const collapsed = useCollapsed(key)
-  const toggle = useCallback(() => toggleCollapsed(key), [toggleCollapsed, key])
+  const toggle = useCallback(() => {
+    toggleCollapsed(key)
+  }, [toggleCollapsed, key])
   return { collapsed, toggle }
 }

@@ -79,8 +79,8 @@ function ListedBlockEntryRow({
           rowExtrasAppend={action ? (
             <Button
               className="references-entry-link-button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => action.run(entry.block.id)}
+              onMouseDown={(e) => { e.preventDefault() }}
+              onClick={() => { action.run(entry.block.id) }}
               title={action.title}
             >
               {action.label}

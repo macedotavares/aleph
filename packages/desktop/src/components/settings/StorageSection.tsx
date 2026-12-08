@@ -48,7 +48,7 @@ export function StorageSection() {
     localDataService
       .assetStorageStats()
       .then(setStats)
-      .catch(() => setStats({ files: 0, bytes: 0, unused: [], held: null }))
+      .catch(() => { setStats({ files: 0, bytes: 0, unused: [], held: null }) })
   }, [])
   // Counted again when a file link comes or goes anywhere (EA6): the numbers
   // follow edits made while the pane is open, and a mount that races a
@@ -110,7 +110,7 @@ export function StorageSection() {
             </Button>
           )}
           {stats !== null && cleanable > 0 && (
-            <Button disabled={moving !== null} onClick={() => setConfirming(true)}>
+            <Button disabled={moving !== null} onClick={() => { setConfirming(true) }}>
               Clean up…
             </Button>
           )}
@@ -136,7 +136,7 @@ export function StorageSection() {
           confirmLabel="Move to Trash"
           destructive
           onConfirm={cleanUp}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => { setConfirming(false) }}
         />
       )}
     </SettingsPage>
