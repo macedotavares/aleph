@@ -131,7 +131,7 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
         })
         return { done, stop: () => {} }
       },
-      stop() {},
+      stop() { /* a stand-in job: nothing to stop */ },
     }
     return {
       host,

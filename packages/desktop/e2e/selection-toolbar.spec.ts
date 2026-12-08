@@ -123,7 +123,7 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
         if (v === null || v === undefined) throw new Error('expected a value')
         return v
       }
-      const hl = el.querySelector('.em-highlight') as HTMLElement
+      const hl = inPage(el.querySelector<HTMLElement>('.em-highlight'))
       return { band: inPage(hl.getClientRects()[0]).height, line: parseFloat(getComputedStyle(hl).lineHeight) }
     })
     expect(Math.abs(band - line)).toBeLessThanOrEqual(0.5)

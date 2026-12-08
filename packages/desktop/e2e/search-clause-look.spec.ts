@@ -70,7 +70,7 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
         const m = ctx.measureText('x')
         const baseline = line.top + (line.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent
         const xMid = baseline - m.actualBoundingBoxAscent / 2
-        const svg = chip.querySelector('.search-clause-chip-remove svg') as SVGSVGElement
+        const svg = inPage(chip.querySelector<SVGSVGElement>('.search-clause-chip-remove svg'))
         const box = svg.getBoundingClientRect()
         const ink = (svg.querySelector('path') as SVGGraphicsElement).getBBox()
         const vb = svg.viewBox.baseVal

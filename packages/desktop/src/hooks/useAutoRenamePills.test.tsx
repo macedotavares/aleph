@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
+import { present } from '@aleph/shared'
 import { useEffect, useRef, useContext } from 'react'
 import { DataVersionContext, DataVersionProvider } from '../contexts/DataVersion.js'
 import { useAutoRenamePills } from './useAutoRenamePills.js'
@@ -66,7 +67,7 @@ async function mount(childHtml: string, containingBlockId: string) {
 const pillHtml = (target: string, label: string) => `<span class="inline-link" data-link-id="${target}" contenteditable="false">${label}</span>`
 
 /** A pill linking `target` in `container`. */
-const pillOf = (container: HTMLElement, target: string) => container.querySelector(`span.inline-link[data-link-id="${target}"]`) as HTMLElement
+const pillOf = (container: HTMLElement, target: string) => present(container.querySelector<HTMLElement>(`span.inline-link[data-link-id="${target}"]`))
 
 /** The topic `target`'s rename is announced on, fired and flushed. */
 async function announceRename(bumpRef: { current: ((topics?: string[]) => void) | null }, target: string) {

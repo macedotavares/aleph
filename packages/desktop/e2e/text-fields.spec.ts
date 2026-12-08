@@ -289,7 +289,8 @@ const row = (page: Page, text: string) => page.locator('.block-editor-input', { 
 /** Open ocean under the Map's search field, so its ground is one colour (map.spec.ts's recipe). */
 async function overOcean(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { jumpTo(o: object): void } }).__map
     map.jumpTo({ center: [-35, 30], zoom: 3 })
   })
   await page.waitForTimeout(1500)

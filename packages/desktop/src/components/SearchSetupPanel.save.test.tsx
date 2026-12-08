@@ -190,7 +190,7 @@ describe('SearchSetupPanel — the save path', () => {
     await flushSave()
 
     const children = (present(saved[0]).filter as { children: Array<Record<string, unknown>> }).children
-    expect((children[1] as Record<string, unknown>).key).toBe('Rating')
+    expect(present(children[1]).key).toBe('Rating')
   })
 
   it('does not drop a clause whose property has been renamed away', async () => {

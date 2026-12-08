@@ -161,7 +161,7 @@ test('large writes of your own', async () => {
   s.app.process().stdout?.on('data', keep)
   s.app.process().stderr?.on('data', keep)
   const out: Array<Record<string, unknown>> = []
-  const openUrl = (url: string) => s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), url)
+  const openUrl = (url: string) => s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, u), url)
   const selectAll = () =>
     s.app.evaluate(({ Menu }) => {
       const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }

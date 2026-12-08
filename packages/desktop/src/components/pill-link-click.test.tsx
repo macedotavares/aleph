@@ -14,6 +14,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
+import { present } from '@aleph/shared'
 import { PillWidget } from './PillWidget.js'
 
 const LINK = '[[id:11111111-aaaa-4bbb-8ccc-222222222222][this will be a clone]]'
@@ -41,8 +42,8 @@ function renderPill(props: Partial<Props> = {}) {
   return { onLinkMouseDown, onEditCanonical }
 }
 
-const link = (): Element => document.querySelector('.inline-link') as Element
-const pill = (): HTMLElement => document.querySelector('.clone-pill') as HTMLElement
+const link = (): Element => present(document.querySelector('.inline-link'))
+const pill = (): HTMLElement => present(document.querySelector<HTMLElement>('.clone-pill'))
 const slot = (): string | null =>
   document.querySelector('.pill-widget')?.getAttribute('data-slot') ?? null
 

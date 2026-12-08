@@ -34,7 +34,7 @@ export function createPlacement(
 ): Placement {
   // Placed directly on a tag, a plain block goes into its Template (C2).
   const parentId = routeUnderTag(ctx, requestedParentId, blockShape(ctx, blockId))
-  const position = parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId as string)
+  const position = parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId ?? '')
   if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
   assertNotIntoLibrary(null, parentId)
   assertNotIntoCalendar(ctx.db, parentId)
@@ -186,7 +186,7 @@ export function movePlacement(
       ? libraryPositionAt(ctx.db, before.block_id, requestedPosition)
       : newParentId === requestedParentId
         ? requestedPosition
-        : positionAfterLast(ctx.db, newParentId as string)
+        : positionAfterLast(ctx.db, newParentId ?? '')
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)

@@ -29,7 +29,7 @@ test('an aleph://id link opens the node; a link to nothing opens nothing; Copy l
     await page.waitForTimeout(1500)
     const before = workspaceText(ws.dir)
     const openUrl = (url: string) => app.evaluate(({ app: electronApp }, url) => {
-      electronApp.emit('open-url', { preventDefault() {} }, url)
+      electronApp.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, url)
     }, url)
 
     // The link, as macOS delivers it to the running app.

@@ -171,7 +171,7 @@ test.describe('settings appearance', () => {
       expect(Math.round(tall.x - box.x)).toBe(8)
       expect(Math.round(box.x + box.width - (tall.x + tall.width))).toBe(11)
       // Too short for its rows: it scrolls, the rows as wide as before.
-      await page.evaluate(() => { (document.querySelector('.settings-pane') as HTMLElement).style.height = '400px' })
+      await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.settings-pane')).style.height = '400px' })
       await expect.poll(() => list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
       expect(present(await first.boundingBox()).width).toBe(tall.width)
       const lights = present(await close.boundingBox())
@@ -335,7 +335,8 @@ test.describe('settings appearance', () => {
       const control = page.locator('.settings-pane-content .settings-item-control').first()
       const before = present(await control.boundingBox())
       await pane.evaluate((el) => {
-        const sheet = el.querySelector('.settings-pane-content .settings-page') as HTMLElement
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const sheet = inPage(el.querySelector<HTMLElement>('.settings-pane-content .settings-page'))
         // Taller than any window: the page scrolls whatever the pane's height.
         sheet.style.minHeight = '2000px'
       })

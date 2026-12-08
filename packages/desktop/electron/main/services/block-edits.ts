@@ -131,7 +131,7 @@ export function createBlock(
   // ./tag-containers.ts): no row is typed on a tag.
   const routedParent = routeUnderTag(ctx, requestedParentId, { id: null, kind: null })
   const parentId = routedParent
-  const position = routedParent === requestedParentId ? requestedPosition : positionAfterLast(db, routedParent as string)
+  const position = routedParent === requestedParentId ? requestedPosition : positionAfterLast(db, routedParent ?? '')
 
   // A row created under Properties IS a definition (see
   // ./properties-anchor.ts). Checked before anything is written.

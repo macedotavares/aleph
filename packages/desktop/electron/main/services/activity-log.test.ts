@@ -63,7 +63,7 @@ function setup(start = 1_000_000_000_000, recordActivity = true) {
 }
 
 /** A write call, as the dispatcher makes it: read before, logged after it returns. */
-function call(log: ReturnType<ReturnType<typeof setup>['open']>, index: Db, channel: string, args: Record<string, unknown>, result: unknown = undefined) {
+function call(log: ReturnType<ReturnType<typeof setup>['open']>, index: Db, channel: string, args: Record<string, unknown>, result?: unknown) {
   log.beforeCall(index, channel, args)?.(result)
 }
 

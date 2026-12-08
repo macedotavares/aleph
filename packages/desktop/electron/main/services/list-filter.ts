@@ -17,7 +17,7 @@
 // `list-filter.test.ts` holds the shown rows to a whole run of the query
 // over the list's rows, after each write of a walk.
 
-import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SnapshotFilter, present } from '@aleph/shared'
 import type { Ctx, FiltersPort } from './context.js'
 import { statement } from '../db/statements.js'
 import { LibraryFilter } from './library-filter.js'
@@ -162,7 +162,7 @@ export class ListFilters implements FiltersPort {
     const pending = this.building.get(list)
     if (pending !== undefined) return pending
     const build = (async () => {
-      const where = parseViewWhere(query) as SearchQuery
+      const where = present(parseViewWhere(query))
       const compiled = await compileQuery(ctx, where.filter)
       // The view may have changed while it compiled: the newer one wins.
       if (formatViewWhere(getBlockView(ctx.db, list)?.where) !== query) return this.kept.get(list) ?? null

@@ -224,7 +224,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     // scroll to the page's end, through every row of its References), and
     // the caret at the title's end, each measured but the last.
     const opened: Measured = await s.measure('a node many values name', () =>
-      s.app.evaluate(({ app }, u) => void app.emit('open-url', { preventDefault() {} }, u), `aleph://id/${id}`),
+      s.app.evaluate(({ app }, u) => void app.emit('open-url', { preventDefault() { /* a stand-in event: there is no default to prevent */ } }, u), `aleph://id/${id}`),
     )
     await s.page.locator('.hoist-title').first().click()
     await pause(s.page, 500)

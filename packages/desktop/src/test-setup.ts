@@ -34,8 +34,8 @@ if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'fu
 // calls back is what this environment would give one that watched.
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+    observe(): void { /* a stand-in observer: jsdom has no layout to watch */ }
+    unobserve(): void { /* as observe */ }
+    disconnect(): void { /* as observe */ }
   }
 }

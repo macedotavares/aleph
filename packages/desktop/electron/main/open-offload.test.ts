@@ -113,7 +113,7 @@ function hostHere(runs: Array<(job: WorkspaceJob, progress: (p: JobProgress) => 
         },
       }
     },
-    stop() {},
+    stop() { /* a stand-in job: nothing to stop */ },
   }
   return { host, ran, results, stops: () => stops }
 }

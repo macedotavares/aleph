@@ -33,7 +33,7 @@ ${drawer(TAG, ':COLOR: green\n')}`
 async function bulletLC(page: Page, id: string): Promise<{ l: number; c: number }> {
   return page.evaluate((id) => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
-    const el = document.querySelector(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`) as HTMLElement
+    const el = inPage(document.querySelector<HTMLElement>(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`))
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
     const ctx = inPage(canvas.getContext('2d', { willReadFrequently: true }))
