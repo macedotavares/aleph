@@ -95,7 +95,7 @@ function asDataUrl(bytes: Buffer, type: string): string | null {
     const small = width > SIDE || height > SIDE ? image.resize(width >= height ? { width: SIDE } : { height: SIDE }) : image
     return `data:image/png;base64,${small.toPNG().toString('base64')}`
   }
-  if (!/^image\//.test(type) || bytes.length > KEPT_RAW_LIMIT) return null
+  if (!type.startsWith('image/') || bytes.length > KEPT_RAW_LIMIT) return null
   return `data:${type};base64,${bytes.toString('base64')}`
 }
 

@@ -151,7 +151,7 @@ function wholeScans(sql: string, db: Database, args: unknown[], partial: Set<str
 function listWalks(sql: string, db: Database, args: unknown[], parentId: string): string[] {
   if (!args.includes(parentId)) return []
   const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>
-  return plan.map((row) => row.detail).filter((detail) => /INDEX idx_placements_parent_position \(parent_id=\?\)$/.test(detail))
+  return plan.map((row) => row.detail).filter((detail) => detail.endsWith('INDEX idx_placements_parent_position (parent_id=?)'))
 }
 
 /**
@@ -389,7 +389,7 @@ describe("the statements a gesture's services run", () => {
     const walks = byTime.flatMap(([sql, { db, args }]) =>
       (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>)
         .map((row) => row.detail)
-        .filter((detail) => /INDEX idx_placements_parent_position \(parent_id=\?\)$/.test(detail))
+        .filter((detail) => detail.endsWith('INDEX idx_placements_parent_position (parent_id=?)'))
         .map((walk) => `${walk}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
     )
     expect(walks).toEqual([])

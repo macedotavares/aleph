@@ -143,7 +143,7 @@ describe('every corner follows the squircle', () => {
   })
 
   it('--radius-pill appears nowhere', () => {
-    const files = filesUnder(ROOT).filter((f) => /\.(css|tsx?)$/.test(f) && !/corners\.test\.ts$/.test(f))
+    const files = filesUnder(ROOT).filter((f) => /\.(css|tsx?)$/.test(f) && !f.endsWith('corners.test.ts'))
     const hits = files.filter((f) => readFileSync(f, 'utf8').includes('--radius-pill')).map((f) => relative(ROOT, f))
     expect(hits, '`--radius-pill` meant a panel in one place and a pill in another: use --radius-lg or --radius-full with `corner-shape: round`.').toEqual([])
   })

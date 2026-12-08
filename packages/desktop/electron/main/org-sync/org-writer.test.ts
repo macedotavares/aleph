@@ -114,7 +114,7 @@ function outlineValueLines(lines: readonly string[], depth = 2): Set<number> {
       if (outlines.length > 0 && level === present(outlines[outlines.length - 1]) + depth) out.add(i)
       continue
     }
-    if (lines[i] === ':ID: ' || /^:ID: /u.test(present(lines[i]))) headed = false
+    if (lines[i] === ':ID: ' || present(lines[i]).startsWith(':ID: ')) headed = false
     if (lines[i] === ':KIND: properties' && headed) outlines.push(level)
   }
   return out

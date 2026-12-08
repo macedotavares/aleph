@@ -25,7 +25,7 @@ interface Heading {
   children: number
 }
 
-const SYSTEM = /^00000000-0000-0000-0000-0000000000/
+const SYSTEM = '00000000-0000-0000-0000-0000000000'
 
 function headings(text: string): Heading[] {
   const lines = text.split('\n')
@@ -58,7 +58,7 @@ export function findTargets(org: string): Targets {
   const tagsAt = present(top('Tags'))
   const inCalendar = (h: Heading) => h.line > calendar.line && h.line < tagsAt.line
 
-  const pages = all.filter(h => h.id !== null && !SYSTEM.test(h.id) && h.kind === null && h.level > 2 && !inCalendar(h))
+  const pages = all.filter(h => h.id !== null && !h.id.startsWith(SYSTEM) && h.kind === null && h.level > 2 && !inCalendar(h))
   const page = pages.reduce((a, b) => (b.children > a.children ? b : a))
 
   const days = all.filter(h => inCalendar(h) && /^\d{4}-\d{2}-\d{2} \w+$/.test(h.text) && h.id !== null)

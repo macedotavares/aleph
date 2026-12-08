@@ -256,7 +256,7 @@ function passesOf(sim: GraphSimulation): Passes | null {
   const store = s['store'] as Store | undefined
   const points = s['points'] as Passes['points'] | undefined
   const manyBody = s['forceManyBody'] as ManyBody | undefined
-  const linked = (o: unknown) => fn(o, 'runPass') && /^runPass\(r\)/.test(String((o as LinkForce).runPass)) &&
+  const linked = (o: unknown) => fn(o, 'runPass') && String((o as LinkForce).runPass).startsWith('runPass(r)') &&
     typeof (o as LinkForce).linksPerPass === 'number' && typeof (o as LinkForce).maxPointDegree === 'number'
   if (
     !store || typeof store.alpha !== 'number' || !fn(store, 'addAlpha') ||
@@ -265,7 +265,7 @@ function passesOf(sim: GraphSimulation): Passes | null {
     !fn(manyBody, 'drawAllPairsForce') || typeof manyBody.usesAllPairs !== 'boolean' ||
     typeof manyBody.levels !== 'number' || typeof manyBody.nearFieldSlots !== 'number' || !fn(store, 'getRandomFloat') ||
     // The patch's ranges, which an install without it leaves out.
-    !/^drawLevels\(from = 0/.test(String(manyBody.drawLevels)) || !/^drawNearFieldSlots\(from = 0/.test(String(manyBody.drawNearFieldSlots)) ||
+    !String(manyBody.drawLevels).startsWith('drawLevels(from = 0') || !String(manyBody.drawNearFieldSlots).startsWith('drawNearFieldSlots(from = 0') ||
     !linked(s['forceLinkIncoming']) || !linked(s['forceLinkOutgoing']) ||
     !fn(s, 'withExternalDeviceState') || typeof s['config'] !== 'object'
   ) {

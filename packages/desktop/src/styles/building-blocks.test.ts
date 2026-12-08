@@ -130,7 +130,7 @@ const BOX_PROPS = ['height', 'min-height', 'border', 'border-color', 'border-wid
 const FIELD_BASE = ['input', 'input-box', 'input-box-control', 'input--bare', 'input--inline', 'input--word', 'input--large', 'input--dense', 'input--floating']
 
 const sources = filesUnder(ROOT)
-  .filter((f) => f.endsWith('.tsx') && !/\.test\.tsx$/.test(f))
+  .filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
   .map((f) => ({ file: relative(ROOT, f), text: stripComments(readFileSync(f, 'utf8')) }))
 
 /** Comments off (a `//` counts only at a line start or after whitespace, so a URL stays). */

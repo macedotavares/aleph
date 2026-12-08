@@ -58,7 +58,7 @@ import { writtenValues } from '../../../test-support/org-text.js'
 
 const NOW = Date.UTC(2026, 9, 28, 12)
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
-const ANCHOR = /^00000000-0000-0000-0000-0000000000/u
+const ANCHOR = '00000000-0000-0000-0000-0000000000'
 
 const corpus: WorkspaceTexts = {
   text: corpusText(),
@@ -119,7 +119,7 @@ function headings(lines: readonly string[]): Heading[] {
 /** An edit to the org file's lines, and to the trash file's, which another writer's trash and restore change. */
 type Edit = (lines: string[], pick: <T>(xs: readonly T[]) => T, n: number, trash: string[]) => string | null
 
-const isAnchor = (h: Heading) => h.id !== null && ANCHOR.test(h.id)
+const isAnchor = (h: Heading) => h.id?.startsWith(ANCHOR) === true
 const below = (lines: string[], root: string) => {
   const hs = headings(lines)
   const r = hs.find(h => h.id === root)
