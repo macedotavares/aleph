@@ -251,11 +251,10 @@ function patchSql(): void {
     let ms = performance.now() - start
     let rows = 0
     let counted = false
-    const stmt = this
     const end = () => {
       if (counted) return
       counted = true
-      countSql(stmt, ms, args, 0, rows)
+      countSql(this, ms, args, 0, rows)
     }
     return {
       next() {
