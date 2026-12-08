@@ -110,7 +110,7 @@ export function installWatch(s: SessionOpen): void {
           }
           // Many headings land in slices (EA15b part 4, step 7): what follows waits for the last.
           if (result instanceof Promise)
-            void result.then(after, (err) => {
+            void result.then(after, (err: unknown) => {
               console.error('[org] the reload from the file failed:', err)
             })
           else after(result)
@@ -231,7 +231,7 @@ export function installWatch(s: SessionOpen): void {
             result = 'failed'
           }
           if (result instanceof Promise) {
-            void result.then(after, (err) => {
+            void result.then(after, (err: unknown) => {
               console.error('[org] the reload from the file failed:', err)
               after('failed')
             })

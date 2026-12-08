@@ -507,7 +507,7 @@ export function installReload(s: SessionOpen): void {
         s.afterReading(false)
         return did
       },
-      (err) => {
+      (err: unknown) => {
         held.release()
         if (over() || err instanceof Abandoned) return null
         const did = err instanceof Stale ? 'wait' : rebuild(refused(err))
@@ -632,7 +632,7 @@ export function installReload(s: SessionOpen): void {
           // A file that changed again before a try read it: the save is asked for again.
           if (did === 'wait') s.requestOrgSync()
         },
-        (err) => {
+        (err: unknown) => {
           console.error('[org] the reload from the file failed:', err)
         },
       )

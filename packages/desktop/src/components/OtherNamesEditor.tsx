@@ -27,7 +27,7 @@ export function OtherNamesEditor({
   // The lines as typed, one per name; read again whenever the names change.
   const [drafts, setDrafts] = useState<string[]>(names)
   const namesKey = JSON.stringify(names)
-  useEffect(() => { setDrafts(names) }, [namesKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDrafts(names) }, [namesKey]) // eslint-disable-line react-hooks/exhaustive-deps -- the key stands for the names array, so a new array with the same names does not reset the drafts
   const [adding, setAdding] = useState('')
   const addRef = useRef<HTMLInputElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)

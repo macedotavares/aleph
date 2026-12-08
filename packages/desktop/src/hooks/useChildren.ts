@@ -92,7 +92,7 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
     })
     return () => { current = false }
     // `stashed` is read for `version`, so the two change together.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stashed is read for version, so the two change together
   }, [key, parentId, version, keptChildren, isRefreshing, enabled, readList, readOptions, how])
 
   const isCurrent = enabled && (stashed !== undefined || (cached.parentId === parentId && cached.how === how))

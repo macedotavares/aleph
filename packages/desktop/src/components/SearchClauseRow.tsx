@@ -955,7 +955,7 @@ function PropertyClauseEditor({
     }
     // We intentionally depend on def.type, not the full def, so an
     // unrelated def edit (e.g. rename) doesn't re-fire this.
-  }, [def?.type, clause.op, onChange]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [def?.type, clause.op, onChange]) // eslint-disable-line react-hooks/exhaustive-deps -- depends on def.type, so an unrelated def edit does not re-fire it
 
   return (
     <div className="search-clause-property">

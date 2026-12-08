@@ -16,6 +16,6 @@ export function passageText(raw: string): string {
     .replace(/\r\n?/gu, '\n')
     .replace(BROKEN_WORD, '$1$2')
     .replace(/\s*\n\s*/gu, ' ')
-    .replace(/[ \t ]+/gu, ' ')
+    .replace(/[ \t\u00a0]+/gu, ' ')
     .trim()
 }

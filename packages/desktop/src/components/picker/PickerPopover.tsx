@@ -88,7 +88,7 @@ export function PickerPopover({
       cancelled = true
       window.clearTimeout(timer)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the effect reads other values as they stand when it runs; the list names its triggers
   }, [query])
 
   useDismiss(surfaceRef, onClose, { trigger })

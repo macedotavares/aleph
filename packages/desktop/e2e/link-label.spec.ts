@@ -93,7 +93,7 @@ const Q1 = 'aa000000-0000-4000-a000-000600000002'
 const BRACKETS = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Q1 [draft]
-${drawer(Q1)}*** See [[id:${Q1}][Q1 [draft]​]] today
+${drawer(Q1)}*** See [[id:${Q1}][Q1 [draft]\u200b]] today
 `
 
 test('a label holding a ] shows whole, and keeps its brackets when edited', async () => {
@@ -113,7 +113,7 @@ test('a label holding a ] shows whole, and keeps its brackets when edited', asyn
     await page.waitForTimeout(1500)
 
     await expect(q1).toHaveText('v2 [final]')
-    expect(org(ws.dir)).toContain(`*** See [[id:${Q1}][v2 [final]​]] today`)
+    expect(org(ws.dir)).toContain(`*** See [[id:${Q1}][v2 [final]\u200b]] today`)
   } finally {
     await ws.close()
   }

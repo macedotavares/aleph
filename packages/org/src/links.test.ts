@@ -28,7 +28,7 @@ describe('a link label that holds a ]', () => {
 // the label's `[[` is escaped too, so a scanner counting nested links
 // doesn't take it for one and run past the link.
 describe('a link label that holds [[', () => {
-  const label = 'the mention ~[​[id:…][X]]~ writes'
+  const label = 'the mention ~[\u200b[id:…][X]]~ writes'
 
   it('parses back whole, as a link and as a placement heading', () => {
     const flat = flattenOrgLabel(label)
@@ -67,7 +67,7 @@ describe('file links stay content', () => {
 describe('inline code in a label', () => {
   it('flattens to its text', () => {
     expect(flattenOrgLabel('Run ~npm install~ then =x=.')).toBe('Run npm install then x.')
-    expect(flattenOrgLabel('foo​~bar~​s')).toBe('foobars')
+    expect(flattenOrgLabel('foo\u200b~bar~\u200bs')).toBe('foobars')
     // After a link's `]` a marker opens nothing, as in Org and in the editor.
     expect(flattenOrgLabel('[[id:00000000-0000-0000-0000-000000000001][a]]~b~')).toBe('a~b~')
     expect(flattenOrgLabel('[[id:00000000-0000-0000-0000-000000000001][~a~]] ~b~')).toBe('a b')
@@ -80,7 +80,7 @@ describe('web links', () => {
   it('flatten to their label, or their address', () => {
     expect(flattenOrgLabel('see [[https://x.com/a][the site]] now')).toBe('see the site now')
     expect(flattenOrgLabel('see [[https://x.com/a]] now')).toBe('see https://x.com/a now')
-    expect(flattenOrgLabel(`[[https://x.com/?a\\[0\\]=1][Q1 [draft]​]] and *[[https://y.org][Ação]]*`)).toBe('Q1 [draft] and Ação')
+    expect(flattenOrgLabel(`[[https://x.com/?a\\[0\\]=1][Q1 [draft]\u200b]] and *[[https://y.org][Ação]]*`)).toBe('Q1 [draft] and Ação')
     expect(flattenOrgLabel('[[https://x.com][open')).toBe('[[https://x.com][open')
   })
 })

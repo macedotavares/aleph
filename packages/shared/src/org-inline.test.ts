@@ -150,7 +150,7 @@ describe('writing emphasis', () => {
       const count = 1 + rand(5)
       for (let k = 0; k < count; k++) {
         let text = ''
-        for (let c = 1 + rand(5); c > 0; c--) text += ALPHABET[rand(ALPHABET.length)]
+        for (let c = 1 + rand(5); c > 0; c--) text += String(ALPHABET[rand(ALPHABET.length)])
         const em = STYLES.filter(() => rand(3) === 0)
         const raw = rand(8) === 0
         if (raw) pieces.push({ kind: 'raw', text: '[[id:x][A]]', em })

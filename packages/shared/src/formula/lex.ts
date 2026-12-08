@@ -111,7 +111,7 @@ export function lexFormula(text: string, start: number, options: FormulaOptions)
           i++
           break
         }
-        if (text[i] !== ZWSP) value += text[i]
+        if (text[i] !== ZWSP) value += text.charAt(i)
         i++
       }
       tokens.push({ t: 'str', value, from, to: i })

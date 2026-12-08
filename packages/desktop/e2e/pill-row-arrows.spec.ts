@@ -38,8 +38,8 @@ function where(page: Page) {
     const r = document.createRange()
     r.selectNodeContents(a)
     r.setEnd(inPage(s.focusNode), s.focusOffset)
-    const text = inPage(a.textContent).replace(/​/g, '')
-    return `${String(text.split(' ')[0])} ${r.toString().replace(/​/g, '').length}/${text.length}`
+    const text = inPage(a.textContent).replace(/\u200b/g, '')
+    return `${String(text.split(' ')[0])} ${r.toString().replace(/\u200b/g, '').length}/${text.length}`
   })
 }
 

@@ -96,7 +96,7 @@ export function BlockTitleText({
       el.style.zIndex = ''
     })
     // Once, for the mount the navigation made.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the mount the navigation made
   }, [])
 
   return (

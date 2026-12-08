@@ -138,7 +138,7 @@ export function AddBlockRow({ onAdd, label, onType, focusOnMount, arrowStop, foc
   useLayoutEffect(() => {
     if (typable && focusOnMount) rowRef.current?.focus()
     // Mount only: a later prop change must not pull focus back here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only, a later prop change must not pull focus back
   }, [])
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

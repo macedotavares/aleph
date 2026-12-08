@@ -608,9 +608,9 @@ describe("the statements a gesture's services run", () => {
     return lines.join('\n')
   }
   const reloads: Array<[string, (text: string) => string]> = [
-    ['a word typed into a row', edit((l) => { l[at(l, 251).head] += ' edited' })],
+    ['a word typed into a row', edit((l) => { const row = at(l, 251).head; l[row] = String(l[row]) + ' edited' })],
     ['a row added', edit((l) => { l.splice(at(l, 251).end, 0, '*** A row typed in Emacs') })],
-    ['a tag on a row', edit((l) => { l[at(l, 252).head] += '  :task:' })],
+    ['a tag on a row', edit((l) => { const row = at(l, 252).head; l[row] = String(l[row]) + '  :task:' })],
     ['a row moved', edit((l) => {
       const { head, end } = at(l, 251)
       const cut = l.splice(head, end - head)

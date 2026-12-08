@@ -1268,8 +1268,8 @@ function bucketsReport(): void {
   const merges = ns.map(n => read(`${n}-merge`))
   const mrow = (name: string, f: (m: Record<string, any>) => string) => { console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`) }
   mrow('Each takes the other\'s', m => `${s(m['macTakes'].ms)} and ${s(m['phoneTakes'].ms)} (${String(m['macTakes'].buckets)} and ${String(m['phoneTakes'].buckets)} buckets)`)
-  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs'].mac.found.movedTwoWays)}, ${String(m['repairs'].mac.found.cycles)}, ${String(m['repairs'].mac.found.texts + m['repairs'].phone.found.texts)}`)
-  mrow('Repairs written, by whose write lost', m => `${String(m['repairs'].mac.written)} on the Mac, ${String(m['repairs'].phone.written)} on the phone, in ${ms(m['repairs'].mac.ms + m['repairs'].phone.ms)}`)
+  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs'].mac.found.movedTwoWays)}, ${String(m['repairs'].mac.found.cycles)}, ${String(Number(m['repairs'].mac.found.texts) + Number(m['repairs'].phone.found.texts))}`)
+  mrow('Repairs written, by whose write lost', m => `${String(m['repairs'].mac.written)} on the Mac, ${String(m['repairs'].phone.written)} on the phone, in ${ms(Number(m['repairs'].mac.ms) + Number(m['repairs'].phone.ms))}`)
   mrow('Buckets that differ after', m => `${String(m['differ'])} of ${String(m['changedBuckets'])}`)
 }
 

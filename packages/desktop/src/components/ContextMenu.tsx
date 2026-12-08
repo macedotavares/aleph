@@ -74,7 +74,7 @@ export function ContextMenu({ x, y, onClose, children, className, anchorRef, pla
       onPlaced,
     })
     return stop
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the effect reads other values as they stand when it runs; the list names its triggers
   }, [x, y])
 
   useDismiss(ref, onClose, { trigger: anchorRef, closeOnScroll: true })

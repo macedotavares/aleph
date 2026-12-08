@@ -547,7 +547,7 @@ describe('historyStore', () => {
         expect(pills).toHaveLength(2)
         expect((pills[0] as HTMLElement).dataset.linkId).toBe('x')
         expect((pills[1] as HTMLElement).dataset.linkId).toBe('y')
-        expect(editor.textContent?.replace(/​/g, '')).toBe('a X mid Y z')
+        expect(editor.textContent?.replace(/\u200b/g, '')).toBe('a X mid Y z')
         expect(editor.textContent).not.toContain('[[id:')
       } finally {
         cleanupEditors()
@@ -627,7 +627,7 @@ describe('historyStore', () => {
         historyStore.run({ kind: 'dissolveLibraryNode', receipt })
         await historyStore.undo()
         expect(mention.querySelector<HTMLElement>('span.inline-link')?.dataset.linkId).toBe('n1')
-        expect(mention.textContent?.replace(/​/g, '')).toBe('see Alpha here')
+        expect(mention.textContent?.replace(/\u200b/g, '')).toBe('see Alpha here')
         expect(standIn.querySelector<HTMLElement>('span.inline-link')?.dataset.linkId).toBe('n1')
 
         await historyStore.redo()

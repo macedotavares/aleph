@@ -7,7 +7,7 @@ import { present } from '@aleph/shared'
 // blank line is no row: it used to become an empty one that stayed.
 
 /** The editor's caret anchor, which an empty row holds. */
-const ZERO_WIDTH = /[​﻿]/gu
+const ZERO_WIDTH = /[\u200b\ufeff]/gu
 
 /** Whether `before`, the text ahead of the caret, leaves the caret at the row's start. */
 export function startsRow(before: string): boolean {

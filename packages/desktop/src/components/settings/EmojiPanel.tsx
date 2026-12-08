@@ -134,7 +134,7 @@ export function EmojiPanel({
     let at: number | null = null
     for (const s of starts) if (topOf(s) <= viewport.scrollTop + 1) at = s.index
     setAtCategory(at)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the effect reads other values as they stand when it runs; the list names its triggers
   }, [starts, query])
   useEffect(() => {
     if (drawn) markCategory()
@@ -158,7 +158,7 @@ export function EmojiPanel({
     if (start === undefined) return
     pendingTab.current = null
     viewportRef.current?.scrollTo({ top: topOf(start) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the effect reads other values as they stand when it runs; the list names its triggers
   }, [starts, query])
 
   const pick = (emoji: string) => { onPick(emoji) }

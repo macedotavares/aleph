@@ -342,7 +342,7 @@ export function useRowContent(
       .map((f) => figureKey(f.path)),
     ...rowLinks.map(linkCardKey),
   ])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- figuresShown stands for the collapsed keys these callbacks read
   const figureOpen = useCallback((path: string) => !isCollapsedKey(figureKey(path)), [isCollapsedKey, figureKey, figuresShown])
   const soleFile = parseSoleFileLink(attachmentsContent)
   const soleImage = soleFile !== null && hasFigure(soleFile.path) ? soleFile : null // an image, a PDF, audio or video (MD1)
@@ -352,7 +352,7 @@ export function useRowContent(
     },
     [toggleCollapsedKey, figureKey],
   )
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- figuresShown stands for the collapsed keys these callbacks read
   const linkCardOpen = useCallback((href: string) => !isCollapsedKey(linkCardKey(href)), [isCollapsedKey, linkCardKey, figuresShown])
   const toggleLinkCard = useCallback(
     (href: string) => {

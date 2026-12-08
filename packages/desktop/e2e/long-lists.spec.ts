@@ -236,7 +236,7 @@ function readOutline(): string[] {
     let depth = 0
     for (let el = row.parentElement; el; el = el.parentElement) if (el.classList.contains('outline-item-children')) depth++
     const editor = row.querySelector('.block-editor-input, .pill-widget')
-    lines.push('  '.repeat(depth) + (editor?.textContent ?? '').replace(/​/g, ''))
+    lines.push('  '.repeat(depth) + (editor?.textContent ?? '').replace(/\u200b/g, ''))
   }
   return lines
 }

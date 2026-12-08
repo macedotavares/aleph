@@ -532,7 +532,7 @@ export function useBlockEditor({
     if (!el) return
     if (el.firstChild) return
     setEditorContent(el, initialContent)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only, the initial content is written once
   }, [])
 
   // Register with OutlinerContext so requestFocus / forcePendingFocus work.

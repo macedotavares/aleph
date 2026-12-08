@@ -25,6 +25,6 @@ export function useFocusWhenPlaced(
     attempt()
     return () => { cancelAnimationFrame(frame) }
     // Runs once, on open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on open
   }, [])
 }

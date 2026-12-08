@@ -133,7 +133,7 @@ export function useMentionTagPopups({
     // and Enter is the row's.
     () => (slashQuery === null ? [] : matchActions(readActions(['Row', 'Text']), slashQuery, 0).slice(0, 12)),
     // `membership` changes what the row's entries offer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- membership changes what the row's entries offer
     [slashQuery, membership],
   )
   const [selectedSlashIndex, setSelectedSlashIndex] = useState(0)

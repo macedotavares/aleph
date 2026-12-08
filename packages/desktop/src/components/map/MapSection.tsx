@@ -305,7 +305,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
     frame = requestAnimationFrame(step)
     return () => { cancelAnimationFrame(frame) }
     // A pin's own count changing keeps its circle where it is.
-  }, [map, loading, reach?.lat, reach?.lon, reach?.radius]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, loading, reach?.lat, reach?.lon, reach?.radius]) // eslint-disable-line react-hooks/exhaustive-deps -- a pin's own count changing keeps its circle where it is
 
   // A place gone (trashed, no place now) is no longer selected; one just
   // added is selected before its pin arrives, and kept till it does.

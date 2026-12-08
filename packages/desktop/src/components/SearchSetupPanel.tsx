@@ -500,7 +500,7 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key stands for the property ids list; the combinator is its other trigger
   }, [propertyIdsKey, draft.combinator])
 
   // Properties a match can carry given the positive tag clauses, or null

@@ -21,7 +21,7 @@ import { serializeWorkspace } from './sync.js'
 const NOTE = 'bb000000-0000-4000-a000-000000000001'
 const DAY = 'bb000000-0000-4000-a000-000000000002'
 const STAMP = '[2026-10-19 Mon 09:00]'
-const TEXT = 'The mention writes ~[​[id:…][X]]~, and Emacs keeps it'
+const TEXT = 'The mention writes ~[\u200b[id:…][X]]~, and Emacs keeps it'
 
 const SOURCE = `* Root
 :PROPERTIES:
@@ -71,7 +71,7 @@ function withDb<T>(source: string, fn: (ctx: Ctx) => T): T {
 describe('a link line to a block whose text holds [[', () => {
   it('loads back as the block, with no block of its own', () => {
     const saved = withDb(SOURCE, ctx => serializeWorkspace(ctx.db))
-    expect(saved).toContain(`[[id:${NOTE}][The mention writes [​[id:…][X]​], and Emacs keeps it]]`)
+    expect(saved).toContain(`[[id:${NOTE}][The mention writes [\u200b[id:…][X]\u200b], and Emacs keeps it]]`)
     withDb(saved, ctx => {
       expect(getChildren(ctx, DAY).map(c => c.block.id)).toEqual([NOTE])
       expect(getChildren(ctx, LIBRARY_BLOCK_ID).map(c => c.block.content)).toEqual([TEXT])
