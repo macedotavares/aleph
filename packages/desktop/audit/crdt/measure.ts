@@ -218,15 +218,15 @@ function load(): void {
       if (shape.text === 'text') {
         const t = data.get('text') as InstanceType<typeof loro.LoroText>
         t.insert(t.length, ' x')
-      } else data.set('text', `${String(data.get('text') ?? '')} x`)
+      } else data.set('text', `${(data.get('text') as string | undefined) ?? ''} x`)
     } else {
       const blocks = doc.getMap('blocks')
       if (shape.fields === 'values') {
         const v = blocks.get(block) as Record<string, unknown>
-        blocks.set(block, { ...v, text: `${String(v['text'] ?? '')} x` })
+        blocks.set(block, { ...v, text: `${(v['text'] as string | undefined) ?? ''} x` })
       } else {
         const m = blocks.get(block) as InstanceType<typeof loro.LoroMap>
-        m.set('text', `${String(m.get('text') ?? '')} x`)
+        m.set('text', `${(m.get('text') as string | undefined) ?? ''} x`)
       }
     }
     doc.commit()
@@ -478,7 +478,7 @@ function grow(): void {
     const out = { label, document: name, shape: SHAPES[name], measuredAt: new Date().toISOString(), loro: '1.17.1', built, nativeLoads: native['loads'] ?? native, loads, shallowLoad, electronLoad }
     writeFileSync(join(results, `crdt-${label}-${name}.json`), `${JSON.stringify(out, null, 2)}\n`)
 
-    console.log(`${label} ${name}: merged ${String(merge['blocks'] ?? '')} in ${String(merge['mergeMs'])} ms, footprint ${mb(Number(merge['footprint']))}; snapshot ${mb(size.snapshot)} (zstd ${mb(size.snapshotZstd)}), shallow ${mb(size.shallow)} (zstd ${mb(size.shallowZstd)})`)
+    console.log(`${label} ${name}: merged ${String((merge['blocks'] as number | undefined) ?? '')} in ${String(merge['mergeMs'])} ms, footprint ${mb(Number(merge['footprint']))}; snapshot ${mb(size.snapshot)} (zstd ${mb(size.snapshotZstd)}), shallow ${mb(size.shallow)} (zstd ${mb(size.shallowZstd)})`)
     if (native['loads'] !== undefined) printNative(label, name, native['loads'] as Record<string, unknown>[])
     else console.log(`  native: ${String(native['failed'])}`)
     const ok = loads.filter(l => l['failed'] === undefined)
@@ -509,7 +509,7 @@ function report(): void {
       const r = JSON.parse(readFileSync(join(results, f), 'utf8')) as Record<string, unknown>
       const name = String(r['document'])
       if (r['failed'] !== undefined) {
-        console.log(`| ${name} | the build failed: ${String(r['failed']).split('\n').find(l => l.includes('memory')) ?? ''} | | | | | |`)
+        console.log(`| ${name} | the build failed: ${(r['failed'] as string).split('\n').find(l => l.includes('memory')) ?? ''} | | | | | |`)
         continue
       }
       const size = (r['built'] as { size: Record<string, number> }).size
@@ -614,7 +614,7 @@ function bucketsLoad(): void {
       if (info.sample === null) return
       const blocks = doc.getMap('blocks')
       const m = blocks.get(info.sample) as Loro.LoroMap
-      m.set('text', `${String(m.get('text') ?? '')} x`)
+      m.set('text', `${(m.get('text') as string | undefined) ?? ''} x`)
       doc.commit()
       m.free()
       blocks.free()

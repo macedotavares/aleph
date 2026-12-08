@@ -163,7 +163,7 @@ export function writeOnce(handle: Handle, name: AutomergeName, block: string): v
   if (name === 'am-rich') {
     const text = handle.getWithType(at, 'text') as [string, string] | null
     if (text !== null && text[0] === 'text') handle.splice(text[1], handle.length(text[1]), 0, ' x')
-  } else handle.put(at, 'text', `${String(handle.get(at, 'text') ?? '')} x`, 'str')
+  } else handle.put(at, 'text', `${(handle.get(at, 'text') as string | undefined) ?? ''} x`, 'str')
   handle.commit()
 }
 
