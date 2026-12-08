@@ -152,6 +152,8 @@ under a package's `src` and under `electron/main` holds a three-line `README.md`
 folder's before adding a file to it. Before a split or a move, ask who calls the
 code with Codebase-Memory's command line (`docs/quality/gates.md`, Finding what
 exists), then grep the test files, which it leaves out.
+A session starts with the ratchet's scoreboard in front of it, and a new file in a
+`lib/`, `utils/` or `services/` folder brings a reminder to search first.
 
 The test audit's ledger lives at `docs/test-audit.md` (since 2026-12-02,
 `docs/plans/test-audit.md`, backlog item 77): for every test area, whether its

@@ -605,10 +605,16 @@ two seconds. Nothing is cached, so it cannot go stale.
   cycles. It reads syntax only, so links through re-exports can be missed, and it
   leaves the test files out: grep them (`grep -rn "<name>" packages --include='*.test.ts*'`).
   A cloud session has no binary: it uses the repo map, `pnpm find-similar` and grep.
-- Not built yet from CH2: the session-start scoreboard, and the reminder when a
-  session creates a file in `lib/`, `utils/` or `services/`. Both are Claude Code
-  hooks, and the hooks protect `.claude/settings.json`, so the gates session lands
-  them (`docs/plans/ch2-readmes-and-repo-map.md`, Track H).
+- **The scoreboard and the reminder** (Claude Code hooks, since 2026-12-08).
+  `.claude/hooks/session-scoreboard.mjs` runs `pnpm check:ratchet --scoreboard` at
+  `SessionStart` (about 2.3 s) and puts the table in the session.
+  `.claude/hooks/new-file-reminder.mjs` runs before a `Write` that creates a `.ts`
+  or `.tsx` file in a `lib/`, `utils/` or `services/` folder under `packages/` and
+  tells the session to search first. It never refuses, and a file made through a
+  shell command is out of its reach. Both are silent when they cannot run. The
+  commit hook runs two more jobs for this stage: `readmes` (`pnpm check:readmes`)
+  and `repo-map` (`pnpm repo-map --staged`, which stages the map). Held by
+  `scripts/quality/context-hooks.test.ts`.
 - Held by `scripts/quality/find-similar.test.ts`: a function written again under
   other names, with other locals and another type parameter, has the same body
   hash and is reported by `--like`; a changed operator makes another body; a body

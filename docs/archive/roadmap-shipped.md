@@ -2351,3 +2351,22 @@ every field value is; budgets measured before it would be measured again
 after. The index stage goes before them for the same reason: it changes what
 every list, count and the Graph read for a value, and either order reaches
 collaboration on the same day.
+
+## Phase 1, CH0 to CH2 — the baseline, the gates and the tools (✅ shipped 2026-12-08)
+
+The stage's plan is [`plans/code-health.md`](../plans/code-health.md), with its CH2
+part in [`plans/ch2-readmes-and-repo-map.md`](../plans/ch2-readmes-and-repo-map.md).
+Its numbers are in [`code-health-audit.md`](../code-health-audit.md) and
+[`quality/gates.md`](../quality/gates.md).
+
+**CH0** measured the code twelve ways into the ledger and its baseline
+(`pnpm quality:baseline`), with the security findings filed as items of their
+own. **CH1** put in the gates that pass or fail with no one judging: ESLint 10
+with typescript-eslint strict-type-checked, knip, dependency-cruiser, jscpd, the
+ratchet, lefthook and the Claude Code hooks. **CH2** put in the tools for the next
+session: `pnpm find-similar` (2026-12-02), `pnpm repo-map` and `docs/repo-map.md`,
+a three-line README in each of 44 code folders held by `pnpm check:readmes`, the
+ratchet's scoreboard at session start, and a reminder when a session creates a
+file in `lib/`, `utils/` or `services/`. Codebase-Memory's command line is named
+in CLAUDE.md for the questions the map can't answer (who calls this). The version
+rises to 0.1.68.
