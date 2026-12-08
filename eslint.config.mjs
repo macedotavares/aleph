@@ -92,6 +92,8 @@ export default defineConfig([
       '@typescript-eslint/no-empty-function': ['error', { allow: ['arrowFunctions'] }],
       // A rest sibling (`const { x: _x, ...rest } = row`) drops a field on purpose, and a leading underscore marks a value taken only to be skipped (a drained generator, a positional argument).
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true, varsIgnorePattern: '^_', argsIgnorePattern: '^_', caughtErrors: 'all' }],
+      // `document.execCommand('insertText')` keeps the browser's undo stack, `navigator.platform` is read where `userAgentData` is missing, and `caretRangeFromPoint` has no engine-wide replacement.
+      '@typescript-eslint/no-deprecated': ['error', { allow: [{ from: 'lib', name: ['execCommand', 'platform', 'caretRangeFromPoint'] }] }],
       // Rejecting a promise with a caught `unknown` re-raises what was thrown; `as Error` would claim a type nothing checked.
       '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       // A number in a template prints its decimal text; the preset's ban is aimed at `${NaN}`, and none of the 1,765 sites it froze held that bug.
@@ -166,6 +168,10 @@ export default defineConfig([
       'aleph/no-sql-interpolation': 'off',
       'aleph/no-prepare-in-loop': 'off',
       'aleph/no-open-external': 'off',
+      // A stub that implements an async interface, an `act(async …)` callback and a helper awaited by its caller keep `async` for the promise they return.
+      '@typescript-eslint/require-await': 'off',
+      // Tests capture a method to spy on it or to compare it.
+      '@typescript-eslint/unbound-method': 'off',
     },
   },
 
