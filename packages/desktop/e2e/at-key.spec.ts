@@ -7,9 +7,10 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, invokedCalls, launchWith, tapInvokes, workspaceFiles, type Workspace } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-26 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

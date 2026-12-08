@@ -6,9 +6,10 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const LEVELS = [
   'The first level with a long enough name',
   'The second level with a long enough name',

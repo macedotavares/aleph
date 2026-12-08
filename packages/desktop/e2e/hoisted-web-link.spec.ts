@@ -7,9 +7,8 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-22 Sun 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const PAGE = 'hw000000-0000-4000-a000-000000000001'
 const BARE = 'hw000000-0000-4000-a000-000000000003'
 

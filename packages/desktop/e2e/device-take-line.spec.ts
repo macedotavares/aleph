@@ -22,11 +22,10 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { textInk } from './ink.js'
 import { gotoSection, launchPeer, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
 const PEER_ENV = { ALEPH_TAKE_JOB_BYTES: '0', ALEPH_TAKE_TICK_MS: '0', ALEPH_TAKE_PAUSE_MS: '100' }
 
-const STAMP = '[2026-11-02 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const id = (n: number) => `1c000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
 const TAGGED = 600
 const HOME_ROW = 'A row on Home'

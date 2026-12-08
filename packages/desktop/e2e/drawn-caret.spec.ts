@@ -15,9 +15,7 @@ import { expect, test } from '@playwright/test'
 import { CLONE_ROW, gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
-
-const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+import { drawer } from '../test-support/org-headings.js'
 
 // Short words fill the first line; the long word can't fit on the second,
 // so the second line ends short and its end is a wrap the arrows can land on.

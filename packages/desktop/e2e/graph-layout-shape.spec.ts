@@ -10,10 +10,9 @@ import { expect, test } from '@playwright/test'
 import { graphScene, waitForGraph } from './graph.js'
 import { measureLayout, type LayoutMeasures } from './layout-measures.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-30 Wed 09:00]'
 const id = (n: number) => `ce000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const drawer = (i: string) => `:PROPERTIES:\n:ID: ${i}\n:CREATED: ${STAMP}\n:END:\n`
 
 // 480 blocks in 8 tags, each linking two others, three in four of its own
 // tag; 60 untagged blocks each linking one. Fixed by a seed.

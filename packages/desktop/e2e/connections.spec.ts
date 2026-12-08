@@ -13,9 +13,8 @@ import { expect, test } from '@playwright/test'
 import type { ConnectionsState } from '@aleph/shared'
 import { TOOLS } from '../electron/main/services/connection-tools.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-16 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** A row of yours

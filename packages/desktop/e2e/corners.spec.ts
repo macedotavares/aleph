@@ -14,6 +14,7 @@ import type { Locator, Page } from 'playwright'
 import { cornerCut } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
 const THEMES = ['light', 'dark'] as const
 const SQUIRCLE = 1 - 2 ** -0.25
@@ -50,9 +51,6 @@ async function expectCorner(page: Page, label: string, el: Locator, kind: 'squir
   expect(Number.isNaN(cut), `${label}, ${theme}: the corner has contrast with its ground`).toBe(false)
   expect(Math.abs(cut - expected), `${label}, ${theme}: the corner's cut ${cut.toFixed(2)}px against ${expected.toFixed(2)}px for a ${kind} of ${radius.toFixed(1)}px`).toBeLessThanOrEqual(0.75)
 }
-
-const STAMP = '[2026-10-19 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a switch and a clear wash stay round', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)

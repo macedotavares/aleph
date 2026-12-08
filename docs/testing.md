@@ -322,6 +322,14 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
 
   `$SCRATCH` is your own scratchpad. `launchWith(org, { env })` passes a
   test's own variables to the app.
+- **A spec builds from the harness** (test audit EA13, EB11, EC12): a
+  fixture's drawers and headings from `test-support/org-headings.ts`
+  (`drawer`, `heading`, and `madeAt` for a fixture whose times are read),
+  its rows found with `e2e/rows.ts`, a block trashed and the Trash emptied
+  with `e2e/trash.ts`, a search node opened and its results read with
+  `e2e/search-panel.ts`, and the value fixtures' pane with
+  `e2e/value-cells.ts`. A spec writes its own only for what none of them
+  does.
 - **`env -u ELECTRON_RUN_AS_NODE`** before every e2e run and every `open` of
   the app: the VS Code host exports it, and the app then starts as plain
   Node ("bad option: --user-data-dir", or no window at all).

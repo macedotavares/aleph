@@ -9,12 +9,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { rowOf } from './rows.js'
 
-const STAMP = '[2026-10-07 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const HOME = '00000000-0000-0000-0000-000000000008'
 const PROJECT = 'wk000000-0000-4000-a000-000000000001'
 const STEP = 'wk000000-0000-4000-a000-000000000002'
@@ -47,7 +46,6 @@ function log(dir: string): Event[] {
 }
 
 const views = (dir: string) => log(dir).filter(e => e.kind === 'view').map(e => [e.detail?.['via'], e.block])
-const rowOf = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
 
 test('views, rows and writes are recorded with their page, and the switch stops it', async () => {
   const ws = await launchWith(ORG)

@@ -10,28 +10,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
+import { deleteTheEntryForGood, trashBlock } from './trash.js'
 
 /** The row the fixture gives a `status` value. */
 const WRITE = 'aa000000-0000-4000-a000-000100000001'
 /** The value's node. */
 const IN_PROGRESS = 'aa000000-0000-4000-a000-000100000009'
-
-async function trash(page: Page, blockId: string): Promise<void> {
-  await page.evaluate(
-    (target) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: target }),
-    blockId,
-  )
-}
-
-/** The Trash's one entry deleted for good, through the button and the question. */
-async function deleteTheEntryForGood(page: Page): Promise<void> {
-  await gotoSection(page, 'Trash')
-  const entry = page.locator('.trash-entry')
-  await expect(entry).toHaveCount(1)
-  await entry.getByRole('button', { name: 'Delete for good' }).click()
-  await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete for good' }).click()
-  await expect(page.locator('.trash-empty')).toBeVisible()
-}
 
 /**
  * How the jobs process opened the index at the last launch: a reopen builds
@@ -56,7 +40,7 @@ test('a plain property deleted for good, then a reopen from the files with the s
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     let page = ws.page
-    await trash(page, IDS.NOTES)
+    await trashBlock(page, IDS.NOTES)
     await expect.poll(() => workspaceText(ws.dir)).not.toContain(`:ID: ${IDS.NOTES}`)
     await deleteTheEntryForGood(page)
 
@@ -74,7 +58,7 @@ test("a property a tag binds, with a row's value, deleted for good, then a reope
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     let page = ws.page
-    await trash(page, IDS.STATUS)
+    await trashBlock(page, IDS.STATUS)
     await expect.poll(() => workspaceText(ws.dir)).not.toContain(`:ID: ${IDS.STATUS}`)
     await deleteTheEntryForGood(page)
 

@@ -10,10 +10,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-01 Thu 09:00]'
+const { drawer } = madeAt(STAMP)
 const id = (n: number) => `cd000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const drawer = (i: string) => `:PROPERTIES:\n:ID: ${i}\n:CREATED: ${STAMP}\n:END:\n`
 const N = 160
 let rows = ''
 for (let i = 1; i <= N; i++) {

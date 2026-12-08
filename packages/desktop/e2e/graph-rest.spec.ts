@@ -8,10 +8,9 @@ import { expect, test } from '@playwright/test'
 import { graphScene, waitForGraph, worldPositions } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-30 Wed 09:00]'
 const id = (n: number) => `cd000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const drawer = (i: string) => `:PROPERTIES:\n:ID: ${i}\n:CREATED: ${STAMP}\n:END:\n`
 const N = 600
 let rows = ''
 for (let i = 1; i <= N; i++) {

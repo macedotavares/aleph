@@ -19,6 +19,7 @@ import { colourDistance, inkIn, mainColour, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { waitForGraph } from './graph.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
 const THEMES = ['light', 'dark'] as const
 const SHOTS = process.env['CLEAR_SHOTS']
@@ -226,8 +227,6 @@ test('the Graph\'s find: the cross empties the field and keeps the caret', async
 })
 
 test('a search clause\'s text box: the cross empties the clause as typing it away does', async () => {
-  const stamp = '[2026-11-27 Fri 09:00]'
-  const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n${extra}:END:\n`
   const SEARCH = 'fc000000-0000-4000-a000-000000000001'
   const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

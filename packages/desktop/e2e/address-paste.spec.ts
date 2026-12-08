@@ -13,9 +13,8 @@ import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-18 Sun 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const TARGET = 'ap000000-0000-4000-a000-000000000001'
 const GONE = 'ap000000-0000-4000-a000-0000000000ff'
 const address = (id: string) => `aleph://id/${id}`

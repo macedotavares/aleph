@@ -12,6 +12,7 @@ import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { APP, gotoSection, launchWith, workspaceText, workspaceFiles, quitApp } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
 // The git the build carries: in the Mac's bundle, `Contents/Resources` beside
 // `Contents/MacOS`; in a Linux build, `resources` beside the binary.
@@ -19,8 +20,6 @@ const GIT = process.platform === 'darwin'
   ? join(dirname(dirname(APP)), 'Resources/git/bin/git')
   : join(dirname(APP), 'resources/git/bin/git')
 
-const STAMP = '[2026-10-08 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const NOTE = 'h1000000-0000-4000-a000-000000000001'
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

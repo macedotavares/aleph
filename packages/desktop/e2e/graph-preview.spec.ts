@@ -6,9 +6,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { graphNode, waitForGraph, waitForSettled } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-30 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const id = (n: number) => `ab000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const HUB = id(1)
 const OTHER = id(2)

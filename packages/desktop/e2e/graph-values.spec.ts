@@ -6,9 +6,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphNode, graphScene, waitForGraph, waitForSettled } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-12 Thu 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 const ANA = 'ef000000-0000-4000-a000-000000000001'
 const FILM = 'ef000000-0000-4000-a000-000000000002'
 const ITEM = 'ef000000-0000-4000-a000-000000000003'

@@ -12,10 +12,9 @@ import type { Locator, Page } from 'playwright'
 import { inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
 const THEMES = ['light', 'dark'] as const
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const SEARCH = 'aa000000-0000-4000-a000-000800000099'
 
 const ORG = `* Root

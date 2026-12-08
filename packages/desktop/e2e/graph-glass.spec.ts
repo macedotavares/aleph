@@ -21,10 +21,11 @@ import type { Page } from 'playwright'
 import { waitForGraph, zoomTo } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-22 Sun 09:00]'
+const { drawer } = madeAt(STAMP)
 const id = (n: number) => `gg000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const drawer = (i: string) => `:PROPERTIES:\n:ID: ${i}\n:CREATED: ${STAMP}\n:END:\n`
 const N = 400
 let rows = ''
 for (let i = 1; i <= N; i++) {

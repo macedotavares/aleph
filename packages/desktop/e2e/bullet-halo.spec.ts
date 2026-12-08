@@ -12,9 +12,8 @@ import type { Page } from 'playwright'
 import { colourDistance, inkIn, pixelsIn, type Pixels, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-22 Sun 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `ba000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 
 // Rows with a child each, so they fold and show the halo: no tags, then one

@@ -8,9 +8,8 @@
 import { expect, test } from '@playwright/test'
 import { graphNode, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const id = (n: number) => `gs000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 let rows = ''
 for (let n = 1; n <= 30; n++) {

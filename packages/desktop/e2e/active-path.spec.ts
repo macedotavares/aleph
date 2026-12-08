@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { inkIn } from './ink.js'
 import { present } from '@aleph/shared'
+import { editorWithText } from './rows.js'
 
 const STAMP = '[2026-10-14 Tue 09:00]'
 const d = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -22,8 +23,7 @@ ${d(id(5))}**** Gamma
 ${d(id(6))}*** Elsewhere
 ${d(id(7))}`
 
-const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
-const item = (page: Page, text: string) => page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row', { has: editor(page, text) }) }).first()
+const item = (page: Page, text: string) => page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row', { has: editorWithText(page, text) }) }).first()
 
 /** The thread's parts under a row: down from its bullet (`row`), and to the child on the path (`list`), with the list's height. */
 async function thread(page: Page, text: string) {
@@ -51,7 +51,7 @@ test('the thread runs from each ancestor down to the active row, and goes with f
       await item(page, t).locator('.outline-item-bullet').first().click()
       await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
     }
-    await editor(page, 'Two').click()
+    await editorWithText(page, 'Two').click()
     const accent = await page.evaluate(() => {
       const probe = document.createElement('span')
       probe.style.color = 'var(--accent)'
@@ -71,19 +71,19 @@ test('the thread runs from each ancestor down to the active row, and goes with f
     expect((await thread(page, 'Alpha')).row).toBe(false)
 
     // Gamma: one level, Beta's thread gone.
-    await editor(page, 'Gamma').click()
+    await editorWithText(page, 'Gamma').click()
     expect((await thread(page, 'Beta')).row).toBe(false)
     expect((await thread(page, 'Beta')).list).toBeNull()
     expect((await thread(page, 'Projects')).list).toBeGreaterThan(60)
 
     // A selection of rows shows none; nor does a top-level row.
-    await editor(page, 'One').click()
+    await editorWithText(page, 'One').click()
     await page.keyboard.press('Shift+ArrowDown')
     await page.keyboard.press('Shift+ArrowDown')
     await expect(page.locator('.outline-item-row.is-selected')).not.toHaveCount(0)
     expect(await thread(page, 'Projects')).toMatchObject({ row: false, list: null })
     await page.keyboard.press('Escape')
-    await editor(page, 'Elsewhere').click()
+    await editorWithText(page, 'Elsewhere').click()
     expect(await thread(page, 'Projects')).toMatchObject({ row: false, list: null })
   } finally {
     await ws.close()
@@ -116,22 +116,22 @@ for (const theme of ['light', 'dark'] as const) {
         await item(page, t).locator('.outline-item-bullet').first().click()
         await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
       }
-      await editor(page, 'Two').click()
+      await editorWithText(page, 'Two').click()
       await page.waitForTimeout(400)
       expect(await guideBelow(page, 'Beta', 'Two')).toBeNull()
       // One, above the last row: the guide runs on past One's bullet, beside Two.
-      await editor(page, 'One').click()
+      await editorWithText(page, 'One').click()
       await page.waitForTimeout(400)
       const below = await guideBelow(page, 'Beta', 'One')
       expect(below).not.toBeNull()
       const list = present(await item(page, 'Beta').locator(':scope > .outline-item-children').boundingBox())
       expect(present(below).bottom).toBeGreaterThan(list.y + list.height - 2)
       // Gamma, last under Projects, a level up: Projects' guide ends at its curve.
-      await editor(page, 'Gamma').click()
+      await editorWithText(page, 'Gamma').click()
       await page.waitForTimeout(400)
       expect(await guideBelow(page, 'Projects', 'Gamma')).toBeNull()
       // Focus gone: the guide is back whole, at once.
-      await editor(page, 'Elsewhere').click()
+      await editorWithText(page, 'Elsewhere').click()
       await page.waitForTimeout(50)
       expect(await guideBelow(page, 'Projects', 'Gamma')).not.toBeNull()
     } finally {
@@ -159,7 +159,7 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      await editor(page, 'Weekly summary').click()
+      await editorWithText(page, 'Weekly summary').click()
       await page.waitForTimeout(300)
       // Each frame: the thread's last part, and how far the row is drawn
       // from where the layout puts it, where the thread ends.
@@ -212,7 +212,7 @@ test('the thread fades in under a new parent, and stays put within a list', asyn
       await item(page, t).locator('.outline-item-bullet').first().click()
       await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
     }
-    await editor(page, 'Alpha').click()
+    await editorWithText(page, 'Alpha').click()
     await page.waitForTimeout(400)
     // Each frame: the opacity of Projects' list's thread and of Beta's.
     const sampling = page.evaluate(() => new Promise<Array<{ projects: number | null; beta: number | null; at: string }>>((resolve) => {

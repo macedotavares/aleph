@@ -15,10 +15,10 @@
 import { expect, test } from '@playwright/test'
 import { present, type SemanticStatus } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
+import { trashBlock } from './trash.js'
 import type { Page } from 'playwright'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-19 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `ct000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const MEET = id(1)
 const BEA = id(2)
@@ -193,10 +193,7 @@ test('a path by meaning beside what you wrote; once that is gone, Answer again s
     const explicit = pane(page).locator('.connect-result', { has: page.locator(`.inline-link[data-link-id="${READING}"]`) })
     await explicit.locator('.connect-result-action', { hasText: 'Keep' }).click()
     await expect(explicit.locator('.connect-result-action')).toHaveText(['Kept'])
-    await page.evaluate(
-      (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph.invoke('trash_block', { blockId }),
-      READING,
-    )
+    await trashBlock(page, READING)
     await indexed(page)
     await explicit.locator('.connect-result-action').click()
     await expect(page.locator('.hoist-title')).toHaveText([/^Dourada no forno com batatas e cebola → Dourada assada/])

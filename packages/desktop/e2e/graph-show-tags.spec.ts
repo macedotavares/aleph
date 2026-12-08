@@ -11,9 +11,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const ANA = 'ee000000-0000-4000-a000-000000000001'
 const RUI = 'ee000000-0000-4000-a000-000000000002'
 const EVA = 'ee000000-0000-4000-a000-000000000003'
