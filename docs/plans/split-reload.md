@@ -1,5 +1,22 @@
 # Splitting `org-sync/reload.ts` and `reload.test.ts` (CH3 step 4, backlog #78)
 
+**Shipped 2026-12-08**, steps 1 to 8, from `40fab8d5` to the commit that adds
+this line. Step 9 (the held importers) is parked: `session/*` and
+`reload-rebuild.test.ts` are held by the save-path session (board note 1383,
+and `docs/plans/folder-reads.md`, which edits `session/reload.ts`,
+`session/watch.ts`, `session/outside.ts` and `reload-rebuild.test.ts`), so
+`reload.ts` stays, 9 lines of re-exports. What brings step 9 back: that
+session's release; then `session/reload.ts` takes `reloadByFiles`,
+`reloadByFilesLong`, `textsInPart` and the types from `reload-files.ts`,
+`reload-parts.ts` and `reload-types.ts`, `session/watch.ts` takes
+`NEVER_IN_PART`, `session/outside.ts` `partStands`, `session/swap.ts`
+`reloadByHeading` and `WorkspaceTexts`, `reload-rebuild.test.ts` mocks
+`./org-sync/reload-files.js`, and `reload.ts` goes.
+Measured: the known dependency-cruiser list stayed at 136 entries and 37
+cycles at every step; the suppressions total fell from 2,241 to 2,239 (the two
+`max-lines`); both ceiling entries went; jscpd found no new clone; every SQL
+literal (41) is as it was. The largest file is `reload-plan.ts`, 716 lines.
+
 The last two source files over 2,000 lines, in the hotspot order of
 [`../code-health-audit.md`](../code-health-audit.md) (The sizing):
 [`org-sync/reload.ts`](../packages/desktop/electron/main/org-sync/reload.ts),
