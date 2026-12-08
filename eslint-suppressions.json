@@ -3944,9 +3944,6 @@
     }
   },
   "packages/shared/src/formula/functions.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     },

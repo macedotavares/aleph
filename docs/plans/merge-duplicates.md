@@ -164,3 +164,6 @@ Each commit adds its line here.
   `org/src/links.ts`: where an `id:` or a `ref:` link's label begins. The
   two walkers still count their labels' brackets apart, as their comment
   asks. Tested with G.
+- **J** (2026-12-08): `listTested(call)`, local to
+  `shared/src/formula/functions.ts`: a SUMIF's or COUNTIF's list and the test
+  its criterion makes. The formula tests: 283 passed.
