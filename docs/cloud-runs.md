@@ -20,6 +20,41 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-08, the test audit's EA13: part 1's specs build with the harness
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1464), on f1f8392. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`, Electron 44.12.1. The specs
+ran against a Linux package of a08ca84, whose app code is the commit's: the
+change is the specs' and their harness's alone. The five spec files with a
+failure not on the list below ran again as they were at 0d3f135, without the
+change, against the same package.
+
+What ran:
+
+- **Type check and lint:** `tsc -p e2e`, eslint and knip over the changed
+  specs and the harness's new files: clean.
+- **E2E (45.9 min):** the 76 specs of part 1 the change touched, 302 of 336.
+  Without the change (5.9 min): the five files, 22 of 31.
+
+Failures, 34:
+
+- **Any machine.** None found.
+- **The cloud's.** 25 are on the list below. Seven more fail the same without
+  the change, and join it: device-take-line.spec.ts's "a large change from
+  another device shows a quiet line…" and graph-glass.spec.ts's light panel
+  and its bars over the Graph and the Map, dark (drawing measured in pixels);
+  global-search.spec.ts's "a result marks the words it shares with the
+  query…" (no model for search by meaning); graph-drag.spec.ts's "a drop saves
+  its dragged node…" (#1459, already to check on the Mac); and
+  graph-preview.spec.ts's "Alt over a node shows its first level…", whose
+  hover tooltip never shows here, as graph-drag's tooltip case doesn't.
+- **Flaky here.** graph-drag.spec.ts's "a press moves nothing…" and "a
+  middle-button drag pans the graph…" failed in the long run and passed with
+  and without the change when their file ran alone (the change twice).
+- **To check on the Mac.** graph-preview.spec.ts's "Alt over a node shows its
+  first level…", above.
+
 ## 2026-12-08, the test audit's RA5: Settings' fold a primitive
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
@@ -791,6 +826,8 @@ isn't is new, and is the run's to report.
 #### The cloud's: checked on the Mac, where they pass
 
 - graph-drag.spec.ts › a tooltip over a node at the bottom-right corner stays inside the window
+- graph-drag.spec.ts › a drop saves its dragged node and what lies under it, leaves a neighbour’s place out of the files until the close, and loses no place across a relaunch (#1459, not yet checked)
+- graph-preview.spec.ts › Alt over a node shows its first level, the pointer in the preview keeps it, Escape closes it, and its bullet opens the node (not yet checked)
 - selection.spec.ts › a text drag past its line's start stays the text's, and one into the next row sweeps rows
 - text-fields.spec.ts › the corner holds when the keyboard focuses a control: the Graph's field and a title bar button
 - trash-scroll.spec.ts › scrolling up the Trash moves only up, and reaches its top
@@ -837,6 +874,7 @@ isn't is new, and is the run's to report.
 - connect-trail.spec.ts › a path by meaning beside what you wrote; once that is gone, Answer again shows the closest by meaning, marked
 - connect-trail.spec.ts › Connect…’s picker finds Y by meaning, as Cmd+F does
 - global-search.spec.ts › meaning finds a note that shares no word with the query
+- global-search.spec.ts › a result marks the words it shares with the query, and a result by meaning alone marks none
 - related-blocks.spec.ts › a page lists what is near it in meaning and tied to it by nothing, and Copy Link copies a link
 - related-blocks.spec.ts › a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under Home
 - search-meaning.spec.ts › a meaning clause finds the closest block, and the list completes as the index does
@@ -874,6 +912,10 @@ isn't is new, and is the run's to report.
 - caret-look.spec.ts › is 3px at 1×, and re-centres on its boundary when the density changes
 - corners.spec.ts › a field, a button, a chip, a menu and the Cmd+F modal are squircles; a switch and a clear wash stay round
 - drawn-caret.spec.ts › is as tall as the selection band, on a row, beside a pill, in code, a note, the title and a field
+- device-take-line.spec.ts › a large change from another device shows a quiet line while the window stays editable (a key typed lands; no Cancel, no bar; the capital on the pill’s middle in both themes; the pill rises and leaves by frame)
+- graph-glass.spec.ts › the graph's panel is frosted from the first frame of each opening, in the light theme
+- graph-glass.spec.ts › the bars frost the Graph from the first frame of a fade into it and out of it, and every step of the way out, in the dark theme
+- graph-glass.spec.ts › the bars frost the Map from the first frame of a fade into it and out of it, and every step of the way out, in the dark theme
 - graph-glass.spec.ts › the graph's panel is frosted from the first frame of each opening, in the dark theme
 - inverse-relations.spec.ts › a field on two tags sets each one’s heading and switch apart, and the value lists them apart
 - map.spec.ts › a name the map writes under a pin hides while the pin covers it, and shows once it has room
