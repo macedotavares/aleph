@@ -200,7 +200,7 @@ export class Connections {
         res.writeHead(status, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify(body))
       }
-      const auth = req.headers['authorization']
+      const auth = req.headers.authorization
       if (!this.allowed(typeof auth === 'string' ? auth.replace(/^Bearer\s+/i, '') : null))
         return reply(401, { error: 'A bearer token from Settings › Connections is needed.' })
       const url = new URL(req.url ?? '/', 'http://localhost')

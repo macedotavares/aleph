@@ -19,10 +19,10 @@ const MINUTE = 60_000
 const FROM = Date.UTC(2000, 0, 1)
 const TO = Date.UTC(2035, 0, 1)
 
-const was = process.env['TZ']
+const was = process.env.TZ
 afterEach(() => {
-  if (was === undefined) delete process.env['TZ']
-  else process.env['TZ'] = was
+  if (was === undefined) delete process.env.TZ
+  else process.env.TZ = was
 })
 
 /**
@@ -31,7 +31,7 @@ afterEach(() => {
  * here, before a case compares the code with a Date still on the computer's zone (S13, docs/test-audit.md).
  */
 function moveClockTo(zone: string): void {
-  process.env['TZ'] = zone
+  process.env.TZ = zone
   const at = Date.UTC(2026, 0, 15, 12, 30)
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(at)
   const part = (type: string) => Number(parts.find((p) => p.type === type)?.value)

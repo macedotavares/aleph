@@ -175,7 +175,7 @@ function loadAm(): void {
   const readAll = memory()
   console.log(
     JSON.stringify({
-      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
       loadMs,
       firstWriteMs,
       readAllMs,
@@ -258,7 +258,7 @@ function load(): void {
 
   console.log(
     JSON.stringify({
-      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
       loadMs,
       firstWriteMs,
       readAllMs,
@@ -627,7 +627,7 @@ function bucketsLoad(): void {
   for (const doc of kept) doc.free()
   console.log(
     JSON.stringify({
-      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
       loads,
       memory: { base, held, perBucket: { wasm: (held.wasm - base.wasm) / picks.length, rss: (held.rss - base.rss) / picks.length } },
     }),
@@ -655,7 +655,7 @@ function bucketsEvery(): void {
   })
   console.log(
     JSON.stringify({
-      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
       buckets: built.n,
       read,
       totalMs,
@@ -919,7 +919,7 @@ async function bucketsTake(): Promise<void> {
   const totalMs = performance.now() - start
   console.log(
     JSON.stringify({
-      runtime: process.versions['electron'] !== undefined ? `electron ${process.versions['electron']}` : `node ${process.versions.node}`,
+      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
       buckets: byBucket.size,
       updates: log.length,
       bytes: log.reduce((s, [, u]) => s + u.byteLength, 0),
@@ -1224,9 +1224,9 @@ function bucketsReport(): void {
   row('Load, median (p95)', r => `${ms(median(loads(r).map(l => present(l['loadMs']))), 2)} (${ms(pct(loads(r).map(l => present(l['loadMs'])), 0.95), 2)})`)
   row('First write, median (p95)', r => `${ms(median(loads(r).map(l => present(l['firstWriteMs']))), 2)} (${ms(pct(loads(r).map(l => present(l['firstWriteMs'])), 0.95), 2)})`)
   row('Read every block', r => ms(median(loads(r).map(l => present(l['readAllMs'])))))
-  row('Memory a bucket holds (WASM)', r => mb(median((r['loads'] as Array<Record<string, any>>).map(l => l['memory']['perBucket']['wasm'] as number))))
-  row('A new device reads every bucket', r => `${s(r['every']['totalMs'])}, ${s(r['electronEvery']['totalMs'])} in Electron`)
-  row('Its peak WASM', r => mb(r['every']['memory']['end']['wasm']))
+  row('Memory a bucket holds (WASM)', r => mb(median((r['loads'] as Array<Record<string, any>>).map(l => l['memory'].perBucket.wasm as number))))
+  row('A new device reads every bucket', r => `${s(r['every'].totalMs)}, ${s(r['electronEvery'].totalMs)} in Electron`)
+  row('Its peak WASM', r => mb(r['every'].memory.end.wasm))
 
   console.log(`\n${String(label)}: a write, its CRDT work (median; cold, then warm)\n`)
   console.log(`| Gesture | ${ns.map(n => `${n} buckets`).join(' | ')} | Buckets it changes | Bytes |`)
@@ -1252,24 +1252,24 @@ function bucketsReport(): void {
   const takes = ns.map(n => read(`${n}-take`))
   const etakes = ns.map(n => read(`${n}-take-electron`))
   const drow = (name: string, f: (i: number) => string) => console.log(`| ${name} | ${ns.map((_, i) => f(i)).join(' | ')} |`)
-  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i])['crdtMs']['median'], 2)} / ${ms(present(days[i])['crdtMs']['p95'])} / ${ms(present(days[i])['crdtMs']['p99'])} / ${ms(present(days[i])['crdtMs']['max'])}`))
-  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i])['crdtMs']['total'])))
+  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i])['crdtMs'].median, 2)} / ${ms(present(days[i])['crdtMs'].p95)} / ${ms(present(days[i])['crdtMs'].p99)} / ${ms(present(days[i])['crdtMs'].max)}`))
+  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i])['crdtMs'].total)))
   drow('Buckets it changed', i => (days[i] === null ? '–' : String(present(days[i])['buckets'])))
   drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${String(present(days[i])['updates'])} (${mb(present(days[i])['bytes'])})`))
-  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(present(days[i])['memory']['wasm'])))
+  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(present(days[i])['memory'].wasm)))
   drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(present(takes[i])['totalMs'] - present(takes[i])['compactMs'])} (loads ${s(present(takes[i])['loadMs'])}, imports ${s(present(takes[i])['importMs'])})`))
   drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(present(etakes[i])['totalMs'])))
   drow('Compacting what it took', i => (takes[i] === null ? '–' : s(present(takes[i])['compactMs'])))
-  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(present(takes[i])['memory']['end']['wasm'])))
+  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(present(takes[i])['memory'].end.wasm)))
 
   console.log(`\n${String(label)}: two devices, half a day each, merged\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
   console.log(`|---|${ns.map(() => '---|').join('')}`)
   const merges = ns.map(n => read(`${n}-merge`))
   const mrow = (name: string, f: (m: Record<string, any>) => string) => console.log(`| ${name} | ${merges.map(m => (m === null ? '–' : f(m))).join(' | ')} |`)
-  mrow('Each takes the other\'s', m => `${s(m['macTakes']['ms'])} and ${s(m['phoneTakes']['ms'])} (${String(m['macTakes']['buckets'])} and ${String(m['phoneTakes']['buckets'])} buckets)`)
-  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs']['mac']['found']['movedTwoWays'])}, ${String(m['repairs']['mac']['found']['cycles'])}, ${String(m['repairs']['mac']['found']['texts'] + m['repairs']['phone']['found']['texts'])}`)
-  mrow('Repairs written, by whose write lost', m => `${String(m['repairs']['mac']['written'])} on the Mac, ${String(m['repairs']['phone']['written'])} on the phone, in ${ms(m['repairs']['mac']['ms'] + m['repairs']['phone']['ms'])}`)
+  mrow('Each takes the other\'s', m => `${s(m['macTakes'].ms)} and ${s(m['phoneTakes'].ms)} (${String(m['macTakes'].buckets)} and ${String(m['phoneTakes'].buckets)} buckets)`)
+  mrow('Repairs found (moved two ways, cycles, texts)', m => `${String(m['repairs'].mac.found.movedTwoWays)}, ${String(m['repairs'].mac.found.cycles)}, ${String(m['repairs'].mac.found.texts + m['repairs'].phone.found.texts)}`)
+  mrow('Repairs written, by whose write lost', m => `${String(m['repairs'].mac.written)} on the Mac, ${String(m['repairs'].phone.written)} on the phone, in ${ms(m['repairs'].mac.ms + m['repairs'].phone.ms)}`)
   mrow('Buckets that differ after', m => `${String(m['differ'])} of ${String(m['changedBuckets'])}`)
 }
 

@@ -615,8 +615,8 @@ describe('what a write changed (E5, docs/efficiency-audit.md)', () => {
 
 describe('away from home (docs/plans/home-time-zone.md)', () => {
   it('500 steps with the workspace in Lisbon and the Mac on Cape Verde time, each save equal to a full render', async () => {
-    const was = process.env['TZ']
-    process.env['TZ'] = 'Atlantic/Cape_Verde'
+    const was = process.env.TZ
+    process.env.TZ = 'Atlantic/Cape_Verde'
     try {
       await withWorkspace(async (ctx, check) => {
         expect({ indexZone: readIndexZone(ctx.db), clockMinutesBehindUtc: new Date(Date.UTC(2026, 8, 15, 9)).getTimezoneOffset() }).toEqual({ indexZone: 'Europe/Lisbon', clockMinutesBehindUtc: 60 })
@@ -624,8 +624,8 @@ describe('away from home (docs/plans/home-time-zone.md)', () => {
         await walkSteps({ ops, at, pick }, check, 500)
       }, 'Europe/Lisbon')
     } finally {
-      if (was === undefined) delete process.env['TZ']
-      else process.env['TZ'] = was
+      if (was === undefined) delete process.env.TZ
+      else process.env.TZ = was
     }
   }, 300_000)
 })

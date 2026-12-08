@@ -17,7 +17,7 @@ export const publicProcedure = t.procedure
 
 // Auth middleware stub — will validate Supabase JWT when auth is implemented
 const authMiddleware = t.middleware(async ({ ctx, next }) => {
-  const authHeader = ctx.req.headers['authorization']
+  const authHeader = ctx.req.headers.authorization
   if (!authHeader?.startsWith('Bearer ')) {
     throw new TRPCError({ code: 'UNAUTHORIZED' })
   }
