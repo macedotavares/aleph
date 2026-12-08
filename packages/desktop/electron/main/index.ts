@@ -432,7 +432,7 @@ function bootstrap(): void {
     startRebuild,
     tellWindowsLeftOut,
     startSnapshots,
-    file => void shell.trashItem(file).catch(err => { console.error('[org] a sync copy could not go to the Trash:', err) }),
+    file => void shell.trashItem(file).catch((err: unknown) => { console.error('[org] a sync copy could not go to the Trash:', err) }),
     startPlaces,
     jobs,
     // The opening state's progress and its landing reach every window (part 8a).
@@ -648,7 +648,7 @@ app.on('before-quit', event => {
   if (IS_MAC) app.hide()
   else for (const win of BrowserWindow.getAllWindows()) win.hide()
   void (session?.quit(SNAPSHOT_QUIT_WAIT_MS) ?? Promise.resolve())
-    .catch(err => { console.error('[org] the quit could not close the workspace:', err) })
+    .catch((err: unknown) => { console.error('[org] the quit could not close the workspace:', err) })
     .finally(() => {
       quitReady = true
       // On the event loop's next turn: a quit macOS asks for (Cmd+Q, the

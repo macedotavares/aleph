@@ -362,7 +362,7 @@ export class PlacesCopy {
     this.out = this.texts
       .render(groups)
       .then(texts => this.writeApart(texts, now))
-      .catch(err => {
+      .catch((err: unknown) => {
         console.error('[places] the groups’ texts could not be made:', err)
         for (const g of groups) this.dirty.add(g)
       })

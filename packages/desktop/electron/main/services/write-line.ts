@@ -509,7 +509,7 @@ export class WriteLine implements WriteLinePort {
         // commits checkpoint again once the thread is done.
         hooks.checkpoint().then(
           ({ log, copied }) => { console.log(`${told}, its checkpoint ${Math.round(performance.now() - checkpointing)} ms on the save thread (${copied} of ${log} pages)`) },
-          (err) => { console.error(`${told}; its checkpoint failed on the save thread, the next commit makes it:`, err) },
+          (err: unknown) => { console.error(`${told}; its checkpoint failed on the save thread, the next commit makes it:`, err) },
         ).finally(checkpointsBack)
         report('done')
         resolve(ended.value)

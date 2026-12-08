@@ -97,7 +97,7 @@ export class SaveFlight {
 
   /** Through the thread pool: it lands once the ids and the writes are done, unless `finish` landed it first. */
   fly(): void {
-    void this.run().catch(err => {
+    void this.run().catch((err: unknown) => {
       if (!this.over) {
         this.over = true
         this.steps.failed(err)

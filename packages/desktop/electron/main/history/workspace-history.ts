@@ -431,7 +431,7 @@ export class WorkspaceHistory implements HistoryPort {
           this.waiting = this.waiting.filter(w => w !== item)
         }
       }))
-      .catch(err => {
+      .catch((err: unknown) => {
         // A commit close or a handover made while this one ran wins the race: no loss.
         if (!this.closed && !item.taken) console.error(failed, err)
       })
@@ -527,7 +527,7 @@ export class WorkspaceHistory implements HistoryPort {
     if (this.closed || dir === undefined || !this.commits()) return
     this.chain = this.chain
       .then(() => this.drive(this.writeBundle(dir, join(this.opts.dir, BUILD.background)), this.upkeepGit))
-      .catch(err => {
+      .catch((err: unknown) => {
         if (!this.closed) console.error('[history] the folder’s copy of the history was not written:', err)
       })
   }
@@ -547,7 +547,7 @@ export class WorkspaceHistory implements HistoryPort {
     const step = this.chain.then(() =>
       auditScope('history-handover', () => this.drive(this.writeBundle(dir, join(this.opts.dir, BUILD.handOverBackground), land), this.upkeepGit)),
     )
-    this.chain = step.catch(err => {
+    this.chain = step.catch((err: unknown) => {
       if (!this.closed && !this.superseded) console.error('[history] the folder’s copy of the history was not written at the handover:', err)
     })
     return step
@@ -579,7 +579,7 @@ export class WorkspaceHistory implements HistoryPort {
     if (this.closed || dir === undefined || this.commits() || this.reading !== null) return
     this.reading = this.drive(this.readBundles(dir), this.upkeepGit)
       .then(() => {})
-      .catch(err => {
+      .catch((err: unknown) => {
         if (!this.closed) console.error('[history] the folder’s copy of the history could not be read in:', err)
       })
       .finally(() => {

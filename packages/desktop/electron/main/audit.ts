@@ -144,7 +144,7 @@ function settle<T>(out: T, done: (value: unknown) => void): T {
         done(v)
         return v
       },
-      err => {
+      (err: unknown) => {
         done(undefined)
         throw err
       },

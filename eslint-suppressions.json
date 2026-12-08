@@ -28,7 +28,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-argument": {
-      "count": 25
+      "count": 24
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 5
@@ -41,9 +41,6 @@
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    },
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 4
     },
     "max-lines": {
       "count": 1
@@ -303,13 +300,7 @@
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 3
     },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     }
   },
@@ -1336,9 +1327,6 @@
     "@typescript-eslint/unbound-method": {
       "count": 1
     },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
     "no-console": {
       "count": 1
     }
@@ -1733,9 +1721,6 @@
     "@typescript-eslint/require-await": {
       "count": 1
     },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -1803,9 +1788,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
     },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 4
-    },
     "complexity": {
       "count": 2
     },
@@ -1839,9 +1821,6 @@
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 2
     },
     "max-lines-per-function": {
       "count": 3
@@ -2347,9 +2326,6 @@
   },
   "packages/desktop/electron/main/save-flight.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
@@ -3591,9 +3567,6 @@
     }
   },
   "packages/desktop/electron/main/services/write-line.ts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -3666,9 +3639,6 @@
     "@typescript-eslint/prefer-optional-chain": {
       "count": 2
     },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 2
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -3687,9 +3657,6 @@
   },
   "packages/desktop/electron/main/session/role.ts": {
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     },
     "complexity": {
@@ -3747,9 +3714,6 @@
     }
   },
   "packages/desktop/electron/main/session/watch.ts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -3760,11 +3724,6 @@
   "packages/desktop/electron/main/site-icons.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/statement-scans.test.ts": {
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/version-sources.test.ts": {
@@ -6301,9 +6260,6 @@
     }
   },
   "packages/shared/src/formula/lex.ts": {
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -6335,9 +6291,6 @@
     }
   },
   "packages/shared/src/org-inline.test.ts": {
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 1
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -6397,9 +6350,6 @@
     }
   },
   "packages/shared/src/search-words.ts": {
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

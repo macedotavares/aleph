@@ -219,7 +219,7 @@ export function editsOf(word: string): string[] {
   for (let i = 0; i <= word.length; i++) {
     const [left, right] = [word.slice(0, i), word.slice(i)]
     if (right !== '') out.add(left + right.slice(1))
-    if (right.length > 1) out.add(left + right[1] + right[0] + right.slice(2))
+    if (right.length > 1) out.add(left + right.charAt(1) + right.charAt(0) + right.slice(2))
     for (const c of EDIT_LETTERS) {
       if (right !== '') out.add(left + c + right.slice(1))
       out.add(left + c + right)
