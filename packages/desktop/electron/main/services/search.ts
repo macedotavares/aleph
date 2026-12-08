@@ -1197,14 +1197,11 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
     // stops being one leaves its own (FD2).
     for (const id of followers) {
       if (normalized === 'search') {
-        ctx.db
-          .prepare(
-            'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
-              'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?',
-          )
+        statement(ctx.db, 'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
+              'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?')
           .run(id, now, blockId)
       } else if (current === 'search') {
-        ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(id)
+        statement(ctx.db, 'DELETE FROM block_search_queries WHERE block_id = ?').run(id)
       }
     }
   }

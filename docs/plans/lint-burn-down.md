@@ -671,7 +671,7 @@ string is checked when it is one of:
    proof; a `string` is not one;
 3. a `const` whose initializer is checked, in this file or another;
 4. a call to `placeholders(n)` or `quoteIdent(name)` (`electron/main/db/sql.ts`),
-   which check their argument when they run (a whole count; a plain identifier);
+   which check their argument when they run (a whole count of at least 0; a plain identifier with at most a schema before it, `temp.document_change`);
 5. a call to a function whose every `return` is checked when its parameters are,
    given checked arguments (`block('NEW.block_id')`, `ownFieldsBelowArm('held')`);
 6. a string method of a checked part with checked arguments, and `.join(sep)` of an
@@ -683,5 +683,64 @@ which SQLite rejects. A value that changes the SQL's meaning (a name, a kind)
 still has to be bound or pass through `quoteIdent`. The fixtures
 (`scripts/quality/eslint-rules/fixtures/{clean,security}.ts`) hold both sides.
 
-Result of the rule change alone: 293 findings fell to 63 (the 63 are classified in
-the sections below).
+### Classification of the 293 sites
+
+By what the interpolated expression is, read from the rule's reports before the
+change (a site with two kinds counts under the least checked):
+
+| Class | Sites | Outcome |
+| --- | --- | --- |
+| A constant or a typed constant (`TABLE`, `TAGS_BLOCK_ID`, a literal union, a number such as `cap + 1`) | 161 | Allowed by the rule (typed as literals or numbers), no edit |
+| A same-file or imported builder given literal arguments (`block('NEW.block_id')`, `ownFieldsBelowArm('held')`, `PICKER_LISTS_SQL('b')`) | 57 | Allowed by the rule, no edit |
+| A fragment chosen by a condition over such parts | 5 | Allowed by the rule, no edit |
+| A list of `?` sized by an array, alone in the template (`ids.map(() => '?').join(', ')`) | 5 | Allowed by the rule, no edit |
+| A table, trigger or column name from a list or a parameter typed `string`, a column list from a row's keys beside its `?` list, a builder called with a non-literal | 63 | 32 rewritten: `as const` on a constant list, `quoteIdent(name)`, `placeholders(n)` beside a column list, `scopeClause`/`scopeArgs` split in `global-search.ts`, `trashed` typed to its two constants in `library-filing.ts`. 31 stay frozen (below) |
+| A value from data interpolated into the text | 0 | None found. Every name came from a code constant or the database's own schema. The column lists read from a row's keys (History's restore and snapshots, the Library view's copy, an unhidden field) are names from stored data: now checked by `quoteIdent` |
+
+(228 of the 293 were safe by construction; 2 more fell once the rule's depth limit
+counted only calls and initializers, which makes 230 for the rule change alone.)
+
+Result of the rule change alone: 293 findings fell to 63. The site rewrites took
+the 63 to 31, and 21 of those 31 are in `document/` (held).
+
+### `no-prepare-in-loop`: 112 sites
+
+101 `.prepare()` calls in a loop, a `for...of` list, or an array-method callback
+became `statement(db, sql)` (the shared statement cache of `db/statements.ts`)
+through a codemod that reads each call's use: it changes a call only when every use
+of its result is `get`, `all` or `run` (a shared statement never gets `pluck()` or
+`raw()` called on it later: those two became the `{ pluck: true }` and `{ raw: true }`
+options). `iterate()` users stay (an iterator holds its statement). The rule also
+stopped flagging a `.prepare()` in the list a `for...of` walks and in a `for` loop's
+first clause, which run once (5 sites in held files, 1 in `scripts/map-world.ts`).
+Prepares per run can only fall: a text prepared once is reused.
+
+### Frozen, with the reason (31 `no-sql-interpolation`, 7 `no-prepare-in-loop`)
+
+- `document/*` (21 and 6): held by the save-path session.
+- `org-sync/reload.ts` (2 and 1), `session/reload.ts` (1): held (the next split).
+- `services/candidates.ts`, `child-rows.ts` (2), `properties-anchor.ts`, `db/whole-scans.ts`
+  (5): a wrapper around SQL its caller wrote (`SELECT COUNT(*) FROM (${sql})`). The
+  caller's own string is checked where it is built. A brand type on the parameter
+  (`SqlText`) would let the rule prove it; that is a design step of its own.
+- `services/search.ts` (2): `compiled.where`, the clause the search compiler builds
+  with bound parameters, and `LISTABLE_SQL`'s quoted anchor ids from a `Set<string>`.
+- `change-sets.ts`, `org-sync/org-writer.ts`, `services/trash-held.ts` (3): trigger
+  bodies composed from a table of name objects (`record({ kind, id })`) or a tuple
+  table; every part is a code constant, which the rule does not follow through an
+  object field or a tuple.
+
+### Checks that ran
+
+- eslint on every touched file, prune after (counts only fell: 2,609 to 2,241 in all),
+  typecheck of the four desktop programs, prettier on files that matched at HEAD
+  (none of the touched sources did; the new files match), knip, jscpd and the ratchet
+  in the commit hook.
+- The rule's fixtures test, `db/sql.test.ts`, and 178 desktop unit test files (every
+  one that imports a touched module): all pass.
+- SQL text unchanged: 37 test files (the saves, the load, restore, the writer, the
+  trash, the Library, search, tags) run on the tree before and after with every
+  `prepare` and `exec` logged: the same 2,377 distinct texts.
+- No budgets run: the budgets count executions of a statement by its text, and no
+  text changed. A change set's, a save's and a load's counts are held by the same
+  unit tests, which pass. No timing run.

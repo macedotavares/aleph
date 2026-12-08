@@ -215,13 +215,13 @@ export function settleGraph(db: Database): void {
 export function buildGraph(db: Database): void {
   // The layout's places by id, for the slots the graph is made with.
   const layout = new Map<string, [number, number]>()
-  for (const [id, x, y] of db.prepare('SELECT n.id, l.x, l.y FROM graph_layout l JOIN graph_nodes n ON n.slot = l.slot').raw().all() as Array<
+  for (const [id, x, y] of statement(db, 'SELECT n.id, l.x, l.y FROM graph_layout l JOIN graph_nodes n ON n.slot = l.slot', { raw: true }).all() as Array<
     [string, number, number]
   >) {
     layout.set(id, [x, y])
   }
-  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_layout', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_pending']) {
-    db.prepare(`DELETE FROM ${table}`).run()
+  for (const table of ['graph_nodes', 'graph_edges', 'graph_free', 'graph_chunks', 'graph_layout', 'graph_tags', 'graph_dates', 'graph_days', 'graph_folded', 'graph_pending'] as const) {
+    statement(db, `DELETE FROM ${table}`).run()
   }
   const graph = projectGraph(db)
   // A node the graph draws no more keeps its layout place as its own, for
@@ -252,12 +252,8 @@ export function buildGraph(db: Database): void {
   db.prepare("DELETE FROM graph_pending WHERE kind = 'p'").run()
 
   const addDate = db.prepare('INSERT OR IGNORE INTO graph_dates (day, owner) VALUES (?, ?)')
-  for (const [owner, value] of db
-    .prepare(
-      `SELECT bp.block_id, bpv.value FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
-        WHERE ${DATE_FIELD_SQL} AND bpv.value != ''`,
-    )
-    .raw()
+  for (const [owner, value] of statement(db, `SELECT bp.block_id, bpv.value FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
+        WHERE ${DATE_FIELD_SQL} AND bpv.value != ''`, { raw: true })
     .all() as Array<[string, string]>) {
     for (const iso of dateValueDays(value)) addDate.run(iso, owner)
   }
@@ -311,7 +307,7 @@ export function buildGraph(db: Database): void {
 
   // A node's own place over its layout's.
   const places = new Map(layout)
-  for (const [id, x, y] of db.prepare('SELECT node_id, x, y FROM graph_node_positions').raw().all() as Array<[string, number, number]>) {
+  for (const [id, x, y] of statement(db, 'SELECT node_id, x, y FROM graph_node_positions', { raw: true }).all() as Array<[string, number, number]>) {
     places.set(id, [x, y])
   }
   const writeChunk = db.prepare('INSERT OR REPLACE INTO graph_chunks (part, chunk, data) VALUES (?, ?, ?)')
@@ -1115,7 +1111,7 @@ export function clearGraphPositions(ctx: Ctx): void {
     db.prepare('DELETE FROM graph_node_positions').run()
     db.prepare('DELETE FROM graph_layout').run()
     const write = db.prepare('INSERT OR REPLACE INTO graph_chunks (part, chunk, data) VALUES (?, ?, ?)')
-    for (const [chunk, stored] of db.prepare('SELECT chunk, data FROM graph_chunks WHERE part = ?').raw().all(NODES) as Array<[number, Buffer]>) {
+    for (const [chunk, stored] of statement(db, 'SELECT chunk, data FROM graph_chunks WHERE part = ?', { raw: true }).all(NODES) as Array<[number, Buffer]>) {
       const bytes = new Uint8Array(stored)
       const ints = new Int32Array(bytes.buffer)
       const floats = new Float32Array(bytes.buffer)

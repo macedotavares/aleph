@@ -544,13 +544,10 @@ function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Ma
     ).get(propertyId) as { name: string; type: string } | undefined
     if (def === undefined) continue
     const values = new Map<string, string[]>()
-    for (const r of db
-      .prepare(
-        'SELECT bp.block_id AS block_id, v.value AS value, rb.content AS ref_text FROM block_properties bp ' +
+    for (const r of statement(db, 'SELECT bp.block_id AS block_id, v.value AS value, rb.content AS ref_text FROM block_properties bp ' +
           'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks rb ON rb.id = v.ref_block_id ' +
           'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
-          'ORDER BY bp.block_id, v.position ASC, v.rowid ASC',
-      )
+          'ORDER BY bp.block_id, v.position ASC, v.rowid ASC')
       .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref_text: string | null }>) {
       const text = def.type === 'date' ? r.value : (r.ref_text ?? r.value)
       if (text.trim() === '') continue

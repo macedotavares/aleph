@@ -17,6 +17,7 @@ import { FIELDS_KIND, indexToKey } from '@aleph/org'
 import { nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { soleLinkTarget } from './canonical.js'
+import { statement } from '../db/statements.js'
 
 /**
  * Rewrite a tag's bindings from what its `Fields` container now holds.
@@ -147,9 +148,9 @@ export function bindTypedFieldRow(
     // link under Properties, which is backwards, and duplicated once the
     // Properties anchor synthesises it too.
     const placeholderPlacementId = pluckGet<string>(db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id = ?', blockId, fields) ?? null
-    db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, fields)
+    statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, fields)
     const createdPlacementId = randomUUID()
-    db.prepare('INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' + 'VALUES (?, ?, ?, ?, ?, 1)').run(
+    statement(db, 'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at, is_reference) ' + 'VALUES (?, ?, ?, ?, ?, 1)').run(
       createdPlacementId,
       defId,
       fields,
@@ -279,9 +280,9 @@ export function unbindTypedFieldRow(ctx: Ctx, bound: BoundFieldRow): void {
     db.prepare('DELETE FROM trash WHERE block_id = ?').run(bound.placeholderId)
   }
   for (const r of bound.replacements) {
-    db.prepare('DELETE FROM placements WHERE id = ?').run(r.createdPlacementId)
+    statement(db, 'DELETE FROM placements WHERE id = ?').run(r.createdPlacementId)
     if (r.placeholderPlacementId !== null) {
-      db.prepare('INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) ' + 'VALUES (?, ?, ?, ?, ?)').run(
+      statement(db, 'INSERT OR REPLACE INTO placements (id, block_id, parent_id, position, created_at) ' + 'VALUES (?, ?, ?, ?, ?)').run(
         r.placeholderPlacementId,
         bound.placeholderId,
         r.fieldsId,

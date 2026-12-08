@@ -38,6 +38,7 @@ import { boundFieldTags, fieldRowId, ensureFieldRow, isBoundOn } from './tag-fie
 import { syncBoxFromFieldRow } from './tag-tasks.js'
 import { sourceOf } from './node-sources.js'
 import { fieldCount } from './node-places.js'
+import { placeholders, quoteIdent } from '../db/sql.js'
 
 /**
  * A block's fields (docs/plans/p3-tag-changes-without-a-row-per-block.md).
@@ -367,7 +368,9 @@ export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
   const { db } = ctx
   const insert = (table: string, row: Record<string, unknown>) => {
     const cols = Object.keys(row)
-    db.prepare(`INSERT OR REPLACE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => row[c] as never))
+    db.prepare(`INSERT OR REPLACE INTO ${quoteIdent(table)} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})`).run(
+      ...cols.map((c) => row[c] as never),
+    )
   }
   db.transaction(() => {
     if (receipt.hidden) {

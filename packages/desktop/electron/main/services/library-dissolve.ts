@@ -159,7 +159,7 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
     // hides the node at each, and Restore shows it there again.
     for (const place of everywhere ? [] : outsidePlaces(db, blockId, live)) {
       const copyId = newBlockId(now)
-      db.prepare('INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
+      statement(db, 'INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
         copyId,
         node.content,
         node.note,
@@ -167,21 +167,21 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
         now,
       )
       // The place keeps its row, and with it where the file writes it.
-      db.prepare('UPDATE placements SET block_id = ?, is_reference = 0 WHERE id = ?').run(copyId, place.id)
+      statement(db, 'UPDATE placements SET block_id = ?, is_reference = 0 WHERE id = ?').run(copyId, place.id)
       copyChildren(db, blockId, copyId, now)
       receipt.copies.push({ copyId, placementId: place.id, isReference: place.is_reference !== 0 })
     }
 
     for (const id of everywhere ? [] : stand) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
-      db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, id)
+      statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, id)
       receipt.standIns.push({ blockId: id, before, after: text })
     }
 
     for (const id of mentioning(db, blockId, new Set(stand))) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       const after = unlink(before, blockId)
-      db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(after, now, id)
+      statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(after, now, id)
       receipt.mentions.push({ blockId: id, before, after })
     }
 
@@ -191,13 +191,13 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       .all(blockId) as string[]
     for (const valueId of values) {
       const plainId = newBlockId(now)
-      db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
+      statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
         plainId,
         text,
         now,
         now,
       )
-      db.prepare('UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
+      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
         plainId,
         now,
         valueId,
@@ -222,36 +222,36 @@ export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): 
   for (const id of receipt.everywhere?.standIns ?? []) restoreBlock(ctx, id)
   db.transaction(() => {
     for (const copy of receipt.copies) {
-      db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(copy.copyId, now)
-      db.prepare('UPDATE placements SET block_id = ?, is_reference = ? WHERE id = ?').run(
+      statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(copy.copyId, now)
+      statement(db, 'UPDATE placements SET block_id = ?, is_reference = ? WHERE id = ?').run(
         receipt.blockId,
         copy.isReference ? 1 : 0,
         copy.placementId,
       )
     }
     for (const s of [...receipt.standIns, ...receipt.mentions]) {
-      db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(s.before, now, s.blockId)
+      statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(s.before, now, s.blockId)
     }
     for (const v of receipt.values) {
-      db.prepare('UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
+      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
         receipt.blockId,
         now,
         v.valueId,
       )
-      db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.plainId, now)
+      statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.plainId, now)
     }
     // A child the copies shared loses the places they gave it, so its count
     // of renderings is what it was. What the copies own stays with them, in
     // the trash.
     for (const copy of receipt.copies) {
-      const under = db.prepare('SELECT id, block_id FROM placements WHERE parent_id = ?').all(copy.copyId) as Array<{
+      const under = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ?').all(copy.copyId) as Array<{
         id: string
         block_id: string
       }>
       for (const p of under) {
-        const places = db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(p.block_id) as number
+        const places = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true }).get(p.block_id) as number
         if (places > 1) {
-          db.prepare('DELETE FROM placements WHERE id = ?').run(p.id)
+          statement(db, 'DELETE FROM placements WHERE id = ?').run(p.id)
           shared.push(p.block_id)
         }
       }

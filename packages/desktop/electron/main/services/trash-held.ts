@@ -23,6 +23,7 @@ import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
 import { present } from '@aleph/shared'
+import { quoteIdent } from '../db/sql.js'
 
 /** Each connection's watch, told when a settle has run, so the session's doesn't run it again. */
 const watches = new WeakMap<Database, TrashHeldWatch>()
@@ -184,14 +185,14 @@ export class TrashHeldWatch {
       this.stale = true
     })
     for (const [name, when] of TRIGGERS) {
-      this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${HEARD}_${name} ${when} BEGIN SELECT ${HEARD}(); END`)
+      this.db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${HEARD}_${quoteIdent(name)} ${when} BEGIN SELECT ${HEARD}(); END`)
     }
   }
 
   uninstall(): void {
     if (watches.get(this.db) === this) watches.delete(this.db)
     if (!this.db.open) return
-    for (const [name] of TRIGGERS) this.db.exec(`DROP TRIGGER IF EXISTS temp.${HEARD}_${name}`)
+    for (const [name] of TRIGGERS) this.db.exec(`DROP TRIGGER IF EXISTS temp.${HEARD}_${quoteIdent(name)}`)
   }
 
   /** A settle ran: the held rows hold what the entries do. */

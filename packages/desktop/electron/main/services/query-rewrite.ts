@@ -4,6 +4,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { rawAll } from './sql-rows.js'
+import { statement } from '../db/statements.js'
 
 /**
  * Recursively walk a saved filter's JSON, rewriting any node of the given
@@ -129,9 +130,9 @@ export function rewriteSavedQueries(db: Database, kind: string, field: string, o
     }
     if (rewriteFilterField(value, kind, field, old, next)) {
       const updated = stringifyStable(value)
-      db.prepare('UPDATE block_search_queries SET query_json = ?, updated_at = ? WHERE block_id = ?').run(updated, now, blockId)
+      statement(db, 'UPDATE block_search_queries SET query_json = ?, updated_at = ? WHERE block_id = ?').run(updated, now, blockId)
       // Bump the search-node block so org-sync picks up the JSON.
-      db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
+      statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
     }
   }
 }

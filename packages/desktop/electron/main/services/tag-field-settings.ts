@@ -9,6 +9,7 @@
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID, inverseSectionName, type TagFieldSetting, type TagFieldSettingPatch, present } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
 
 /** Each tag whose Fields hold the field, in their order, with what it sets on it. */
 export function getTagFieldSettings(ctx: Ctx, propertyId: string): TagFieldSetting[] {
@@ -156,12 +157,9 @@ export function sectionsByField(db: Database, refs: ReadonlyArray<{ blockId: str
   const ids = [...new Set(refs.flatMap((r) => (r.propertyId === null ? [] : [r.propertyId])))]
   if (ids.length === 0) return out
   const defs = new Map<string, { own: string | null; set: boolean }>()
-  for (const d of db
-    .prepare(
-      'SELECT pd.id AS id, pd.inverse_name AS inverse_name, pd.part_of AS part_of, ' +
+  for (const d of statement(db, 'SELECT pd.id AS id, pd.inverse_name AS inverse_name, pd.part_of AS part_of, ' +
         'EXISTS (SELECT 1 FROM tag_field_settings s WHERE s.property_id = pd.id) AS set_by_tag ' +
-        'FROM property_definitions pd WHERE pd.id IN (SELECT value FROM json_each(?))',
-    )
+        'FROM property_definitions pd WHERE pd.id IN (SELECT value FROM json_each(?))')
     .all(JSON.stringify(ids)) as Array<{ id: string; inverse_name: string | null; part_of: number | null; set_by_tag: number }>) {
     defs.set(d.id, { own: inverseSectionName({ inverseName: d.inverse_name || null, partOf: d.part_of === 1 }), set: d.set_by_tag === 1 })
   }

@@ -17,6 +17,7 @@ import { reconcileTagFields } from './typed-field-rows.js'
 import type { Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
 import { blocksAtOrBelow, wouldCycle } from './tag-lineage.js'
+import { quoteIdent } from '../db/sql.js'
 
 /** The rows under `from` moved to the end of `to`; one whose block `to` holds already goes. */
 function moveRowsInto(ctx: Ctx, from: string, to: string): void {
@@ -59,20 +60,20 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
   // Its settings, where the kept tag has none of its own; the tags it
   // extends, unless that would close a loop; the tags that extend it, and
   // the tag it is a default of, now the kept one.
-  for (const table of ['tag_colors', 'tag_tasks', 'tag_clippings', 'tag_children']) {
-    const columns = (db.prepare(`SELECT name FROM pragma_table_info('${table}')`).pluck().all() as string[]).filter(c => c !== 'tag_id')
-    const list = columns.join(', ')
-    db.prepare(`INSERT OR IGNORE INTO ${table} (tag_id${columns.length > 0 ? `, ${list}` : ''}) SELECT ?${columns.length > 0 ? `, ${list}` : ''} FROM ${table} WHERE tag_id = ?`).run(kept, other)
+  for (const table of ['tag_colors', 'tag_tasks', 'tag_clippings', 'tag_children'] as const) {
+    const columns = (statement(db, `SELECT name FROM pragma_table_info('${table}')`, { pluck: true }).all() as string[]).filter(c => c !== 'tag_id')
+    const list = columns.map(quoteIdent).join(', ')
+    statement(db, `INSERT OR IGNORE INTO ${table} (tag_id${columns.length > 0 ? `, ${list}` : ''}) SELECT ?${columns.length > 0 ? `, ${list}` : ''} FROM ${table} WHERE tag_id = ?`).run(kept, other)
   }
   const extendsOf = db.prepare('SELECT parent_id, position FROM tag_extends WHERE tag_id = ? ORDER BY position').all(other) as Array<{ parent_id: string; position: number }>
   const extendNext = statement(db, 'SELECT COALESCE(MAX(position), -1) + 1 FROM tag_extends WHERE tag_id = ?', { pluck: true })
   for (const e of extendsOf) {
     if (e.parent_id === kept || wouldCycle(db, kept, e.parent_id)) continue
-    db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(kept, e.parent_id, extendNext.get(kept))
+    statement(db, 'INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(kept, e.parent_id, extendNext.get(kept))
   }
-  for (const tagId of db.prepare('SELECT tag_id FROM tag_extends WHERE parent_id = ?').pluck().all(other) as string[]) {
+  for (const tagId of statement(db, 'SELECT tag_id FROM tag_extends WHERE parent_id = ?', { pluck: true }).all(other) as string[]) {
     if (tagId === kept || wouldCycle(db, tagId, kept)) continue
-    db.prepare('INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(tagId, kept, extendNext.get(tagId))
+    statement(db, 'INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)').run(tagId, kept, extendNext.get(tagId))
   }
   db.prepare('UPDATE OR IGNORE tag_children SET child_id = ? WHERE child_id = ?').run(kept, other)
   // What Aleph uses it for (CLAUDE.md, rule 12), where the kept tag has no role of its own.
@@ -89,7 +90,7 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
     const after = t.content.replace(linkTo, formatOrgLink(kept, name))
     if (after !== t.content) updateBlock(ctx, t.id, after, null)
   }
-  for (const valueId of db.prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?').pluck().all(other) as string[]) {
+  for (const valueId of statement(db, 'SELECT id FROM block_property_values WHERE ref_block_id = ?', { pluck: true }).all(other) as string[]) {
     rebindPropertyValueRef(ctx, valueId, kept, name)
   }
   db.prepare(`UPDATE OR IGNORE placements SET block_id = ? WHERE block_id = ? AND parent_id != '${TAGS_BLOCK_ID}'`).run(kept, other)

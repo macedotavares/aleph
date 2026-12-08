@@ -142,7 +142,7 @@ export function madeUnder(ctx: Ctx, parentId: string): MadeUnder | null {
       const template = getTagContainer(ctx, tagBlock, TEMPLATE_KIND)
       if (template === null) continue
       reads.add(template)
-      for (const id of ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(template) as string[]) reads.add(id)
+      for (const id of statement(ctx.db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true }).all(template) as string[]) reads.add(id)
     }
   }
   return keepingOwnWrappers(ctx, () => {

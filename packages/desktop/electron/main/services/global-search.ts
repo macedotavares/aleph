@@ -72,7 +72,8 @@ interface TextMatches {
 function textMatches(ctx: Ctx, query: string, limit: number, scope?: ReadonlySet<string>): TextMatches | null {
   const typed = typedWords(query)
   if (typed.words.length === 0) return null
-  const { clause, args } = scoped(scope, 'b.id')
+  const clause = scopeClause(scope, 'b.id')
+  const args = scopeArgs(scope)
   interface Found { id: string; content: string; kind: string | null; aliases?: string | null }
   const ranked = (match: string): Found[] =>
     ctx.db
@@ -135,7 +136,8 @@ function tagCarriers(ctx: Ctx, query: string, scope?: ReadonlySet<string>): stri
   const names = ctx.db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]
   const matching = rankByWords(names, query, (t) => t.replace(/_/g, ' ')).filter((r) => r.match !== null).map((r) => r.item)
   if (matching.length === 0) return []
-  const { clause, args } = scoped(scope, 'bt.block_id')
+  const clause = scopeClause(scope, 'bt.block_id')
+  const args = scopeArgs(scope)
   return ctx.db
     .prepare(
       `SELECT DISTINCT bt.block_id FROM block_tags bt
@@ -173,7 +175,8 @@ export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>):
   const words = typed.words
   if (words.length === 0) return []
   const { db } = ctx
-  const { clause, args } = scoped(scope, 'b.id')
+  const clause = scopeClause(scope, 'b.id')
+  const args = scopeArgs(scope)
   const candidates = (match: string | null) =>
     match === null
       ? []
@@ -226,11 +229,14 @@ export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>):
 /** How many of the meaning index's closest blocks join the text search's. */
 const MEANING_POOL = 40
 
-/** A query's clause keeping `column` to `scope`, and its argument; nothing with no scope. */
-function scoped(scope: ReadonlySet<string> | undefined, column: string): { clause: string; args: string[] } {
-  return scope === undefined
-    ? { clause: '', args: [] }
-    : { clause: `AND ${column} IN (SELECT value FROM json_each(?))`, args: [JSON.stringify([...scope])] }
+/** A query's clause keeping `column` to `scope`; nothing with no scope. Its argument is `scopeArgs`. */
+function scopeClause(scope: ReadonlySet<string> | undefined, column: string): string {
+  return scope === undefined ? '' : `AND ${column} IN (SELECT value FROM json_each(?))`
+}
+
+/** The argument `scopeClause`'s `?` binds: the scope as JSON; none with no scope. */
+function scopeArgs(scope: ReadonlySet<string> | undefined): string[] {
+  return scope === undefined ? [] : [JSON.stringify([...scope])]
 }
 /** A query this short is noise to the model. */
 const MIN_MEANING_CHARS = 3

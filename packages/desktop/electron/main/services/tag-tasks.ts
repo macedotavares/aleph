@@ -223,9 +223,9 @@ function fieldRowFor(db: Database, blockId: string, defId: string, now: number):
 /** Take a field's values off, trashing the value blocks only they used. */
 function clearValues(db: Database, rowId: string, now: number): void {
   for (const v of valuesOf(db, rowId)) {
-    db.prepare('DELETE FROM block_property_values WHERE id = ?').run(v.id)
+    statement(db, 'DELETE FROM block_property_values WHERE id = ?').run(v.id)
     if (v.ref_block_id !== null && isPrivate(db, v.ref_block_id)) {
-      db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.ref_block_id, now)
+      statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.ref_block_id, now)
     }
   }
 }
@@ -281,8 +281,8 @@ function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number
   clearValues(db, rowId, now)
   snap.values.forEach((v, i) => {
     if (v.refBlockId !== null) {
-      db.prepare('DELETE FROM trash WHERE block_id = ?').run(v.refBlockId)
-      if (v.refContent !== null) db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(v.refContent, v.refBlockId)
+      statement(db, 'DELETE FROM trash WHERE block_id = ?').run(v.refBlockId)
+      if (v.refContent !== null) statement(db, 'UPDATE blocks SET content = ? WHERE id = ?').run(v.refContent, v.refBlockId)
     }
     insertValue(db, rowId, v.value, v.refBlockId, i, now)
   })

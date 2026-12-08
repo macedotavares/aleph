@@ -184,14 +184,11 @@ const OPTION_SQL = `
  */
 function calendarDayHeadings(db: Database): Map<string, string> {
   const out = new Map<string, string>()
-  for (const { id, heading } of db
-    .prepare(
-      'SELECT d.block_id AS id, db.content AS heading ' +
+  for (const { id, heading } of statement(db, 'SELECT d.block_id AS id, db.content AS heading ' +
         'FROM placements y ' +
         'JOIN placements m ON m.parent_id = y.block_id ' +
         'JOIN placements d ON d.parent_id = m.block_id JOIN blocks db ON db.id = d.block_id ' +
-        'WHERE y.parent_id = ?',
-    )
+        'WHERE y.parent_id = ?')
     .all(DAYS_BLOCK_ID) as Array<{ id: string; heading: string }>) {
     out.set(id, heading)
   }
@@ -221,7 +218,7 @@ export function projectGraph(conn: Database): GraphProjection {
   // Trash IDs once — referenced repeatedly below as a set membership
   // check, which is cheaper than NOT IN subqueries in SQLite.
   const trashed = new Set<string>()
-  for (const row of conn.prepare('SELECT block_id FROM trash').all() as TrashRow[]) {
+  for (const row of statement(conn, 'SELECT block_id FROM trash').all() as TrashRow[]) {
     trashed.add(row.block_id)
   }
 
@@ -348,12 +345,8 @@ export function projectGraph(conn: Database): GraphProjection {
   // drawn from the rows holding it, and a link to one lands on them, so a
   // row's own value draws nothing (docs/plans/graph-values.md).
   const valueHolders = new Map<string, string[]>()
-  for (const [value, holder] of conn
-    .prepare(
-      `SELECT DISTINCT bpv.ref_block_id, bp.block_id FROM block_property_values bpv
-         JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id IS NOT NULL`,
-    )
-    .raw()
+  for (const [value, holder] of statement(conn, `SELECT DISTINCT bpv.ref_block_id, bp.block_id FROM block_property_values bpv
+         JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id IS NOT NULL`, { raw: true })
     .all() as Array<[string, string]>) {
     const held = valueHolders.get(value)
     if (held === undefined) valueHolders.set(value, [holder])
@@ -406,7 +399,7 @@ export function projectGraph(conn: Database): GraphProjection {
     blockNodeIds.add(b)
   }
   const options = new Set<string>()
-  for (const id of conn.prepare(OPTION_SQL).pluck().all() as string[]) if (!blockFirstTag.has(id)) options.add(id)
+  for (const id of statement(conn, OPTION_SQL, { pluck: true }).all() as string[]) if (!blockFirstTag.has(id)) options.add(id)
   return { blockFirstTag, tagSet, supertagEdges, linkEdges, blockNodeIds, days, options, folded }
 }
 

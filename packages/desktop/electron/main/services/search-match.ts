@@ -7,6 +7,7 @@
 import type { Database } from 'better-sqlite3'
 import { TYPO_MIN_LETTERS, editsOf, type Typed, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { quoteIdent } from '../db/sql.js'
 
 /** The columns a place reads (The rule, 3): the pickers the text and other names, Cmd+F and search nodes the note too; `names` alone, a node's other names. */
 export type SearchScope = 'text' | 'names' | 'text names' | 'text names note'
@@ -56,7 +57,7 @@ const LAST = String.fromCodePoint(0x10ffff)
 
 /** The dictionary's columns for `scope`, as a clause binding none. */
 function inScope(scope: SearchScope): string {
-  return `col IN (${COLUMNS[scope].map((c) => `'${c}'`).join(', ')})`
+  return `col IN (${COLUMNS[scope].map((c) => `'${quoteIdent(c)}'`).join(', ')})`
 }
 
 /** Whether some row's word in `scope` starts with `word` or is one of its forms. */

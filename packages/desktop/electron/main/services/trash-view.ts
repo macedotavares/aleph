@@ -169,7 +169,7 @@ function ownedBy(db: Database, roots: readonly string[]): Set<string> {
  */
 export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   const { db } = ctx
-  const trashed = ids.filter(id => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) !== undefined)
+  const trashed = ids.filter(id => statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true }).get(id) !== undefined)
   if (trashed.length === 0) return
   const owned = [...ownedBy(db, trashed)]
   const gone = new Set(owned)

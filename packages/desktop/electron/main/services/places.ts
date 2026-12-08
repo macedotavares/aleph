@@ -20,6 +20,7 @@ import { ownFieldId, ownTagName } from './own-role-reads.js'
 import { fieldRowId } from './tag-fields.js'
 import { parseGeo } from './place-pins.js'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, type AddedPlace, type WorldGrain, type WorldPlace } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 
 /** How fine a place a note records: a street address, a neighbourhood, a city. */
 export type Precision = 'address' | 'neighbourhood' | 'city'
@@ -367,7 +368,7 @@ function placeChain(ctx: Ctx, place: string, field: string | null): Array<{ id: 
   const seen = new Set<string>()
   for (let at: string | null = place; at !== null && !seen.has(at) && out.length < 6; at = field === null ? null : parentOf(ctx, at, field)) {
     seen.add(at)
-    const name = ctx.db.prepare('SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').pluck().get(at) as string | undefined
+    const name = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)', { pluck: true }).get(at) as string | undefined
     if (name === undefined) break
     out.push({ id: at, name })
   }

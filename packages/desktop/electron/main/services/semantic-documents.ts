@@ -249,8 +249,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
 
   const childrenOf = new Map<string, string[]>()
   if (options.rows === true) {
-    for (const p of ctx.db
-      .prepare('SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL ORDER BY parent_id, position, rowid')
+    for (const p of statement(ctx.db, 'SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL ORDER BY parent_id, position, rowid')
       .all() as Array<{ block_id: string; parent_id: string }>) {
       const list = childrenOf.get(p.parent_id)
       if (list === undefined) childrenOf.set(p.parent_id, [p.block_id])

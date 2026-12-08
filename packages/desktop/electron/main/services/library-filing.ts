@@ -119,7 +119,7 @@ const TRASH_ENTRIES = 'SELECT block_id FROM trash WHERE root_id IS NULL'
  * stack is settling, so a cycle of values settles as dead. Its two passes
  * keep their own SQL beside `node-places.ts`, tuned for that picker.
  */
-function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlySet<string>, trashed: string): Set<string> {
+function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlySet<string>, trashed: typeof TRASHED | typeof TRASH_ENTRIES): Set<string> {
   const live = new Set<string>()
   if (ids.length === 0) return live
   const up = statement(

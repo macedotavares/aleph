@@ -1186,9 +1186,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -1299,23 +1296,12 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/global-search.ts": {
-    "aleph/no-sql-interpolation": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/graph-kept.test.ts": {
     "@vitest/expect-expect": {
       "count": 1
     }
   },
   "packages/desktop/electron/main/services/graph-kept.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 5
-    },
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -1338,9 +1324,6 @@
     }
   },
   "packages/desktop/electron/main/services/graph.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 4
-    },
     "complexity": {
       "count": 1
     },
@@ -1389,15 +1372,9 @@
   "packages/desktop/electron/main/services/library-dissolve.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 14
     }
   },
   "packages/desktop/electron/main/services/library-filing.ts": {
-    "aleph/no-sql-interpolation": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     }
@@ -1471,11 +1448,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/outline-edit.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/paste-rows.ts": {
     "complexity": {
       "count": 2
@@ -1520,9 +1492,6 @@
     }
   },
   "packages/desktop/electron/main/services/places.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -1555,9 +1524,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 2
     },
     "max-params": {
       "count": 1
@@ -1623,11 +1589,6 @@
       "count": 4
     }
   },
-  "packages/desktop/electron/main/services/search-match.ts": {
-    "aleph/no-sql-interpolation": {
-      "count": 4
-    }
-  },
   "packages/desktop/electron/main/services/search-queries.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1639,9 +1600,6 @@
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 2
     },
     "aleph/no-sql-interpolation": {
       "count": 2
@@ -1661,9 +1619,6 @@
   },
   "packages/desktop/electron/main/services/semantic-documents.ts": {
     "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
       "count": 1
     },
     "max-params": {
@@ -1699,9 +1654,6 @@
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     },
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -1715,12 +1667,6 @@
     }
   },
   "packages/desktop/electron/main/services/tag-join.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 6
-    },
-    "aleph/no-sql-interpolation": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -1752,9 +1698,6 @@
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 4
     },
     "max-params": {
       "count": 1
@@ -1827,11 +1770,6 @@
   },
   "packages/desktop/electron/main/services/trash-held.ts": {
     "aleph/no-sql-interpolation": {
-      "count": 2
-    }
-  },
-  "packages/desktop/electron/main/services/trash-view.ts": {
-    "aleph/no-prepare-in-loop": {
       "count": 1
     }
   },
@@ -1843,9 +1781,6 @@
   "packages/desktop/electron/main/services/typed-field-rows.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 4
     }
   },
   "packages/desktop/electron/main/services/unlinked-kept.ts": {
@@ -1870,9 +1805,6 @@
     }
   },
   "packages/desktop/electron/main/services/views.ts": {
-    "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
     "complexity": {
       "count": 2
     },
