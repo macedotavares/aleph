@@ -78,6 +78,7 @@ import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { TRASH_FILE } from '../electron/main/workspace-trash.js'
 import { homeTimeZone } from '../electron/main/workspace-settings.js'
 import { readIndexZone } from '../electron/main/org-file-state.js'
+import { flag } from './flags.js'
 
 // ✅ Tasks and the lists that stay under it (Next Up, Open and Parked left on
 // 2026-12-02, with the items, for the issues).
@@ -365,11 +366,6 @@ function watchInbox(folder: string): void {
 
 // --- running it -------------------------------------------------------------------------
 
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`)
-  return i === -1 ? undefined : process.argv[i + 1]
-}
-
 function readOps(source: string): WorkspaceOp[] {
   const json = source.trimStart().startsWith('[') ? source : readFileSync(resolve(source), 'utf8')
   const ops = JSON.parse(json) as unknown
@@ -378,11 +374,11 @@ function readOps(source: string): WorkspaceOp[] {
 }
 
 function main(): void {
-  const folder = resolve(arg('workspace')?.replace(/^~/, homedir()) ?? join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff'))
+  const folder = resolve(flag('workspace')?.replace(/^~/, homedir()) ?? join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff'))
   const valued = new Set(['--workspace', '--depth'])
   const [command, operand] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !valued.has(all[i - 1] ?? ''))
   if (command === 'show') {
-    const depth = Number(arg('depth') ?? 2)
+    const depth = Number(flag('depth') ?? 2)
     withIndex(readFiles(folder), (ctx) => {
       const root = resolveRef(ctx.db, operand ?? 'tasks', new Map(), LISTS)
       for (const line of show(ctx.db, root, depth)) console.log(line)

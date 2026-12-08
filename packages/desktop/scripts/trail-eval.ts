@@ -27,11 +27,7 @@ import type { SemanticIndex } from '../electron/main/services/semantic-search.js
 import { getTrailAnswer } from '../electron/main/services/trail-answer.js'
 import { scorePairs } from '../electron/main/semantic/related-vector.js'
 import { VectorIndex, openVectorStore } from '../electron/main/semantic/vector-store.js'
-
-function flag(name: string): string | undefined {
-  const at = process.argv.indexOf(`--${name}`)
-  return at === -1 ? undefined : process.argv[at + 1]
-}
+import { flag } from './flags.js'
 
 const workspace = flag('workspace')
 const pairsFile = flag('pairs')

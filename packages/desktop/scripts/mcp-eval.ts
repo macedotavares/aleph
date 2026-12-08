@@ -39,14 +39,10 @@ import { executeSearchQuery } from '../electron/main/services/search.js'
 import { getSearchQuery } from '../electron/main/services/search-queries.js'
 import { applyOp, definitionNamed } from '../electron/main/services/workspace-ops.js'
 import { readFiles, withIndex } from './backlog.js'
+import { flag } from './flags.js'
 
 type Files = Parameters<typeof withIndex>[0]
 type Db = Ctx['db']
-
-function flag(name: string): string | undefined {
-  const at = process.argv.indexOf(`--${name}`)
-  return at === -1 ? undefined : process.argv[at + 1]
-}
 
 // --- the check folder -----------------------------------------------------------------
 
