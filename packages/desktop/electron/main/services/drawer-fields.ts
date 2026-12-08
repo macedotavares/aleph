@@ -21,7 +21,7 @@ export interface FieldLookups {
 }
 
 /** The lookups from the definitions' ids, their names by id, and the bindings, as their reader found them. */
-export function fieldLookups(
+function fieldLookups(
   propDefIds: Set<string>,
   propDefNames: Map<string, string>,
   bindings: Array<{ tag: string; property_id: string }>,

@@ -29,9 +29,6 @@ export const WINDOW_MATERIAL: { vibrancy?: 'sidebar'; backgroundColor?: string }
   ? { vibrancy: 'sidebar', backgroundColor: '#00000000' }
   : {}
 
-/** Whether the window draws a native material behind the page, which the renderer paints around. */
-export const HAS_WINDOW_MATERIAL = IS_MAC
-
 /**
  * The height of the window's controls where Aleph asks for them: the chrome
  * band's, `--chrome-band` in outliner.css (2 × 6 + 40), so their symbols sit

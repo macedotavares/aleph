@@ -20,7 +20,7 @@ import { siteIcon } from '../site-icons.js'
 import type { Connections } from '../connections.js'
 import type { MapPieces } from '../map/map-pieces.js'
 import { readMapSettings } from '../preferences.js'
-import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
+import { IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { app, BrowserWindow, dialog, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { handleFromApp, onFromApp } from './guard.js'
@@ -544,7 +544,8 @@ export function registerIpc(deps: IpcDeps): void {
         if (win.webContents !== event.sender) win.webContents.send('aleph:theme-changed', preference)
       }
     }
-    return { scheme: preference === 'system' ? systemScheme() : preference, material: HAS_WINDOW_MATERIAL }
+    // The Mac's window alone draws a native material behind the page (WINDOW_MATERIAL), which the renderer paints around.
+    return { scheme: preference === 'system' ? systemScheme() : preference, material: IS_MAC }
   })
   handleFromApp('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
