@@ -974,6 +974,17 @@
       "count": 7
     }
   },
+  "packages/desktop/electron/main/org-sync/reload-parts.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/org-sync/reload.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -998,9 +1009,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/reload.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -1023,10 +1031,10 @@
       "count": 3
     },
     "max-params": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 11
+      "count": 10
     },
     "sonarjs/no-duplicated-branches": {
       "count": 1
