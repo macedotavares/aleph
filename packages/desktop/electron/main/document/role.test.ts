@@ -503,17 +503,18 @@ describe('two computers over one folder', () => {
     expect(folder.readDevice('a')?.seen).toBe(0)
   })
 
-  it('a computer that wrote its file alone keeps it current once its document holds a base: at its close it says so, its tenure ended (#1435)', () => {
+  it('a computer that wrote its file alone stops beating once its document holds a base, and at its close says so: its tenure ended (#1435)', () => {
     const a = computer('a', { lineage: OLD, base: null })
     const folder = new DocumentFolder(join(root, 'folder'), 'b')
     a.role.tick()
     expect(a.role.writing).toBe(true)
-    // Its document's base, written after its first tick.
+    const first = folder.readDevice('a')?.seen
+    // Its document's base, written after its first tick: a quiet beat writes nothing more (nothing for nothing).
     a.here.base = 'v1'
     pass(30_000, a)
-    expect(folder.readDevice('a')).toMatchObject({ seen: clock.now, base: 'v1' })
+    expect(folder.readDevice('a')?.seen).toBe(first)
     a.role.close()
-    expect(folder.readDevice('a')?.seen).toBe(0)
+    expect(folder.readDevice('a')).toMatchObject({ seen: 0, base: 'v1' })
     expect(folder.readDevice('a')?.writes?.yielded).toBe(clock.now)
   })
 })

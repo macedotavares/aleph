@@ -527,10 +527,10 @@ export class WriterRole {
   /** This computer's file written, saying it runs (`seen` now, or 0 at its close); kept for later while it is alone. */
   private flushFile(seen = this.now()): void {
     this.mine.seen = seen
-    // Alone, a computer writes its file only while its document holds no base, and keeps it current once written, to
-    // its close (#1435): one opening beside it reads it running, and its lineage stands until its base is written or it
-    // closes; at its close the file says so, its tenure ended.
-    if (!this.shared() && !this.unbased() && !this.told) {
+    // Alone, a computer beats into its file only while its document holds no base (#1435): one opening beside it reads
+    // it running, and its lineage stands until its base is written or it closes. Once it has written, its close writes
+    // the file again, saying its tenure ended; a quiet open that never wrote leaves the folder as it is.
+    if (!this.shared() && !this.unbased() && !(seen === 0 && this.told)) {
       this.owed = true
       return
     }

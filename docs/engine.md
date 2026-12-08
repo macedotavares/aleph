@@ -1211,9 +1211,11 @@ stands for this computer's own document, and for another computer's whose
 lost its app data before its first base, can be joined by nobody, and counts for
 nothing. A computer whose document has a lineage and holds no base writes its file
 at each beat, alone in the folder too, and `seen` 0 at its close, so a computer
-opening beside it reads whether it runs. Once its role has written the file alone,
-it keeps it current at each beat and at its close until it closes (`told`), so a
-computer that holds a base by its close still leaves `seen` 0 and its tenure ended.
+opening beside it reads whether it runs. Once its document holds a base it stops
+beating. Once its role has written the file alone, its close writes it once more
+(`told`), so a computer that holds a base by its close still leaves `seen` 0 and
+its tenure ended, and a quiet open that never wrote leaves the folder as it was
+(`nothing-for-nothing.test.ts`).
 A computer whose lineage is not the workspace's is apart: `decideRole` never gives
 it the role, past `ROLE_WAIT_MS` too, a writer that finds itself apart drops it,
 and the writer never yields to an apart computer, so no computer writes the files
