@@ -2359,9 +2359,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 1
     }
   },
   "packages/desktop/src/components/SearchSetupPanel.tsx": {

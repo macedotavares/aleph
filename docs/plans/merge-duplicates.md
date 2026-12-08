@@ -175,3 +175,5 @@ Each commit adds its line here.
   `components/PropertyValueOutlineItem.tsx`: the row ↓ and ↑ highlight in a
   value's suggestions. The typed value's list keeps ↑ from no row at no row;
   the pill's list takes the first; both as before.
+- **L** (2026-12-08): the clause operators' lists built from their shared
+  parts in `components/SearchClauseRow.tsx`, in the same order.
