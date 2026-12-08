@@ -26,8 +26,8 @@ async function select(page: Page, text: string, start: number, end: number) {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((x) => x.textContent === t))
     const range = document.createRange()
-    range.setStart(inPage(el.firstChild), s as number)
-    range.setEnd(inPage(el.firstChild), e as number)
+    range.setStart(inPage(el.firstChild), s)
+    range.setEnd(inPage(el.firstChild), e)
     const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)

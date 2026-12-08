@@ -43,7 +43,7 @@ function refs(mentionedInTotal: number): BlockReferences {
     clipDocument: null,
     clippedFrom: [],
     otherClippings: [],
-  } as unknown as BlockReferences
+  }
 }
 const NO_UNLINKED: UnlinkedMentions = { entries: [], total: 0 }
 
@@ -167,12 +167,12 @@ describe('useBlockReferences', () => {
       referenceCount: 1,
       ancestors: [],
     })
-    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] })
     const { result } = renderRefs()
     await waitFor(() => { expect(result.current.r.references?.mentionedIn).toHaveLength(2) })
     const before = present(result.current.r.references).mentionedIn
 
-    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] })
     act(() => { result.current.bump(['references:node-1']) })
     await waitFor(() => { expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited') })
     expect(present(result.current.r.references).mentionedIn[0]).toBe(before[0])
@@ -186,19 +186,19 @@ describe('useBlockReferences', () => {
       referenceCount: 1,
       ancestors: [],
     })
-    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] })
     const { result } = renderRefs()
     await waitFor(() => { expect(result.current.r.references?.mentionedIn).toHaveLength(2) })
     const travel = result.current.travel
 
     // b's facts or text changed where it stands: no row moves.
-    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
+    getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] })
     act(() => { result.current.bump(['references:node-1']) })
     await waitFor(() => { expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited') })
     expect(result.current.travel).toBe(travel)
 
     // c comes: the rows travel.
-    getRefs.mockResolvedValue({ ...refs(3), mentionedIn: [entry('c', 'three'), entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
+    getRefs.mockResolvedValue({ ...refs(3), mentionedIn: [entry('c', 'three'), entry('a', 'one'), entry('b', 'two, edited')] })
     act(() => { result.current.bump(['references:node-1']) })
     await waitFor(() => { expect(result.current.r.references?.mentionedIn).toHaveLength(3) })
     expect(result.current.travel).toBeGreaterThan(travel)

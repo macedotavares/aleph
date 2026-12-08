@@ -326,7 +326,7 @@ export function SelectionMentionAutocomplete({
       surfaceRef={surfaceRef}
       onBlur={(e) => {
         // Close when focus leaves the popup entirely.
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) onClose()
+        if (!e.currentTarget.contains(e.relatedTarget)) onClose()
       }}
     >
       <div className="mention-autocomplete-header">

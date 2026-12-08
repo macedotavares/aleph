@@ -102,7 +102,7 @@ parentPort?.on('message', (req: BytesRequest) => {
       buf.write(head, 0, 'latin1')
       buf.write(text, head.length, 'utf8')
       const blob = createHash('sha1').update(buf).digest('hex')
-      made.push([path, blob, buf.buffer as ArrayBuffer, size])
+      made.push([path, blob, buf.buffer, size])
     }
     present(parentPort).postMessage({ id: req.id, made } satisfies BytesAnswer, made.map(m => m[2]))
   } catch (err) {

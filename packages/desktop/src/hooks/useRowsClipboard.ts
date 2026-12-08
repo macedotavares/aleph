@@ -251,7 +251,7 @@ export function useRowsClipboard() {
         const closed = (i: number) => collapseRef.current.isCollapsed(sources[i] ?? '')
         // Plain rows as the window makes them; any other, copied whole.
         const done = nodes.every((n) => n !== null)
-          ? await makeAtKey('duplicate-rows', slot, nodes as PastedNode[], closed, last.row.block.id)
+          ? await makeAtKey('duplicate-rows', slot, nodes, closed, last.row.block.id)
           : await copyAtKey(slot, run.map((f) => f.row), closed, last.row.block.id)
         if (done !== null) return { ...done, sourcePlacements: sources }
       }

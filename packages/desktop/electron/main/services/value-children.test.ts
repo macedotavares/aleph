@@ -43,7 +43,7 @@ function withDb(source: string, fn: (ctx: Ctx, db: Database) => void): void {
   const db = openDatabase(dir)
   try {
     loadWorkspace(db, source)
-    fn({ db, requestOrgSync: () => {} } as Ctx, db)
+    fn({ db, requestOrgSync: () => {} }, db)
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })

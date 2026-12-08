@@ -3,7 +3,7 @@ import { present, ROWS_CLIPBOARD_VERSION, type BlockWithPlacement, type RowsClip
 import { copiedNode, pastedNodes, rememberCopied } from './plain-paste.js'
 
 const payload = (org: string, more: Partial<RowsClipboardPayload> = {}): RowsClipboardPayload =>
-  ({ version: ROWS_CLIPBOARD_VERSION, workspace: 'here', mode: 'copy', org, rows: [], placements: [], ...more }) as RowsClipboardPayload
+  ({ version: ROWS_CLIPBOARD_VERSION, workspace: 'here', mode: 'copy', org, rows: [], placements: [], ...more })
 
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-26 Mon 09:00]\n:END:\n`
 

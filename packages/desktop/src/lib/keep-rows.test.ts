@@ -8,7 +8,7 @@ import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from './keep-r
 function row(id: string, content: string, position = 'a0'): BlockWithPlacement {
   return {
     block: { id, content, type: null, kind: null, createdAt: 1, updatedAt: 1 },
-    placement: { id: `p-${id}`, blockId: id, parentId: 'home', position, createdAt: 1 } as BlockWithPlacement['placement'],
+    placement: { id: `p-${id}`, blockId: id, parentId: 'home', position, createdAt: 1 },
     placementCount: 1,
     referenceCount: 1,
   }

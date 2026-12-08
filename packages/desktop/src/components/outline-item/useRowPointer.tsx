@@ -433,7 +433,7 @@ export function useRowPointer(
         // The click selects the chip, as clicking a pill does: the editor
         // takes focus, the caret parks after the chip (hidden while the
         // filled chip IS the selection), and the figure toggle follows.
-        const editor = e.currentTarget as HTMLElement
+        const editor = e.currentTarget
         editor.focus()
         setCursorBesideChip(chip, 'right')
         selectChip(chip)
@@ -470,7 +470,7 @@ export function useRowPointer(
         // Alt+click shows its node; the bell where its address has none
         // (docs/plans/keep-page.md, The kept page is its link's).
         if (e.altKey) {
-          const editor = e.currentTarget as HTMLElement
+          const editor = e.currentTarget
           void keptPagesOf(webPill.dataset['href'] ?? '').then(
             (pages) => {
               if (pages[0] !== undefined) togglePortal(rowKey, pages[0].id)
@@ -480,7 +480,7 @@ export function useRowPointer(
           )
           return
         }
-        ;(e.currentTarget as HTMLElement).focus()
+        e.currentTarget.focus()
         setCursorBesideChip(webPill, 'right')
         if (e.detail > 1) {
           clearChipSelection()

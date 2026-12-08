@@ -166,9 +166,9 @@ function drawnAt(gzipped: Buffer, z: number, drawers: Drawer[]): Buffer {
       const feature = layer.feature(i)
       const f = { type: feature.type, properties: feature.properties, id: feature.id }
       // A filter that reads the zoom is asked at both ends of the tile's span.
-      if (drawing.some((d) => d.filter.filter({ zoom: z }, f as never) || d.filter.filter({ zoom: z + 0.999 }, f as never))) kept.push(feature)
+      if (drawing.some((d) => d.filter.filter({ zoom: z }, f) || d.filter.filter({ zoom: z + 0.999 }, f))) kept.push(feature)
     }
     if (kept.length > 0) layers[name] = { name, version: layer.version, extent: layer.extent, length: kept.length, feature: (i) => present(kept[i]) }
   }
-  return Object.keys(layers).length === 0 ? Buffer.alloc(0) : gzipSync(fromVectorTileJs({ layers } as never), { level: 9 })
+  return Object.keys(layers).length === 0 ? Buffer.alloc(0) : gzipSync(fromVectorTileJs({ layers }), { level: 9 })
 }

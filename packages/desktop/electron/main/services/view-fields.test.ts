@@ -66,7 +66,7 @@ async function withCtx(fn: (ctx: Ctx) => Promise<void>): Promise<void> {
   const db = openDatabase(dir)
   try {
     loadWorkspace(db, SOURCE)
-    await fn({ db, requestOrgSync: () => {} } as Ctx)
+    await fn({ db, requestOrgSync: () => {} })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })

@@ -11,7 +11,6 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import type { Database } from 'better-sqlite3'
 import { TEMPLATE_KIND } from '@aleph/org'
 import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
@@ -67,7 +66,7 @@ function prepares(n: number, op?: (ctx: Ctx, n: number) => void): number {
     loadWorkspace(db, org(n))
     if (op !== undefined) {
       counting()
-      op({ db: db as Database, requestOrgSync: () => {} }, n)
+      op({ db: db, requestOrgSync: () => {} }, n)
     }
     return count
   } finally {

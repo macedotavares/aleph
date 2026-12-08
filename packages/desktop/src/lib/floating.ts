@@ -61,7 +61,7 @@ export interface FloatOptions {
 /** A zero-size anchor at a point in the window: a right-click's. */
 export function pointReference(x: number, y: number): ReferenceElement {
   return {
-    getBoundingClientRect: () => ({ x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0 }) as DOMRect,
+    getBoundingClientRect: () => ({ x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0 }),
   }
 }
 

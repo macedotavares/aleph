@@ -240,7 +240,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // dirtying the source of truth with no user edit.
     const parsedAnchorCreated = new Map<string, number>()
     for (const b of blocks) {
-      if (b.id !== null && b.createdAt !== null && (ANCHOR_IDS as readonly string[]).includes(b.id)) {
+      if (b.id !== null && b.createdAt !== null && (ANCHOR_IDS).includes(b.id)) {
         parsedAnchorCreated.set(b.id, b.createdAt)
       }
     }

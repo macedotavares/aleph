@@ -1046,7 +1046,7 @@ function repair(self: { db: Database; store: BucketStore; tr: Translator; name: 
       into.list.free()
       const back = listOf(self.store, mine.from)
       touch(back.doc, bucketOf(mine.from, self.store.n))
-      back.list.push({ b } as unknown as Loro.Value)
+      back.list.push({ b })
       back.list.free()
       written++
     }
@@ -1080,7 +1080,7 @@ function repair(self: { db: Database; store: BucketStore; tr: Translator; name: 
     const parent = self.db.prepare(`SELECT parent_id FROM placements WHERE block_id = ? AND parent_id != ? LIMIT 1`).pluck().get(b, LIBRARY_BLOCK_ID) as string
     const { list, entries, doc: pdoc } = listOf(self.store, parent)
     touch(pdoc, bucketOf(parent, self.store.n))
-    list.insert(entries.findIndex(e => e.b === b) + 1, { b: copy } as unknown as Loro.Value)
+    list.insert(entries.findIndex(e => e.b === b) + 1, { b: copy })
     list.free()
     written++
   }

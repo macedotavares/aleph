@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
-import { LOCAL_DEPTH, type LocalDepth, type LocalFocus, type LocalWhy } from '../lib/graph-local.js'
+import { LOCAL_DEPTH, type LocalFocus, type LocalWhy } from '../lib/graph-local.js'
 import { loadSwitches, SWITCHES_KEY, type GraphSwitches, type Visibility } from '../lib/graph-switches.js'
 import { loadTuning, TUNING_KEY, type GraphTuning } from '../lib/graph-tuning.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -20,7 +20,7 @@ export const persistedGraphState = {
   tuning: loadTuning(),
   // The local graph (EA14e): on or off, its focus by id and slot, its depth,
   // and its own camera; `camera` stays the map's.
-  local: { on: false, focus: null as LocalFocus | null, depth: LOCAL_DEPTH as LocalDepth },
+  local: { on: false, focus: null as LocalFocus | null, depth: LOCAL_DEPTH },
   localCamera: null as { k: number; x: number; y: number } | null,
 }
 

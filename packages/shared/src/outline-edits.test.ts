@@ -258,7 +258,7 @@ describe('a link alone on a row, at the key', () => {
   it('takes one away by a merge, the row above taking its link and its tint', () => {
     const { b, c } = outline()
     const away = { ...linkOnly(c), tags: [], propValueRefCount: 0 }
-    const merge = mergeEdit({ into: b, away, content: 'b[[id:x][X]]', before: 'b', note: null, intoRows: [], awayRows: [], at: 7 } as Merge)
+    const merge = mergeEdit({ into: b, away, content: 'b[[id:x][X]]', before: 'b', note: null, intoRows: [], awayRows: [], at: 7 })
     if (merge === null || merge === 'refused') throw new Error('the merge went the main process’s way')
     expect(merge.edit.ops).toMatchObject([{ kind: 'text', blockId: 'b', content: 'b[[id:x][X]]', links: { x: [] } }, { kind: 'trash', blockId: 'c' }])
   })
@@ -267,7 +267,7 @@ describe('a link alone on a row, at the key', () => {
     const { b, c } = outline()
     const empty = { ...b, block: { ...b.block, content: '' } }
     const away = { ...linkOnly(c), tags: [], propValueRefCount: 0 }
-    const merge = mergeEdit({ into: empty, away, content: '[[id:x][X]]', before: '', note: null, intoRows: [], awayRows: [], at: 7 } as Merge)
+    const merge = mergeEdit({ into: empty, away, content: '[[id:x][X]]', before: '', note: null, intoRows: [], awayRows: [], at: 7 })
     if (merge === null || merge === 'refused') throw new Error('the merge went the main process’s way')
     expect(merge.edit.ops.map((op) => op.kind)).toEqual(['text', 'trash'])
   })

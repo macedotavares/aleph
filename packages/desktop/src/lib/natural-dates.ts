@@ -20,7 +20,6 @@ import * as chrono from 'chrono-node'
 import type { DateTime, DateValue, Repeater, RepeatUnit } from '@aleph/shared'
 import { present } from '@aleph/shared'
 
-type Parsers = chrono.Chrono['parsers']
 type Context = Parameters<chrono.Parser['extract']>[0]
 
 const PT_WEEKDAYS: Record<string, number> = {
@@ -117,7 +116,7 @@ const NEXT_WEEKDAY: chrono.Refiner = {
 
 function extended(base: chrono.Chrono, extra: chrono.Parser[], refiners: chrono.Refiner[] = []): chrono.Chrono {
   const c = base.clone()
-  ;(c.parsers as Parsers).push(...extra)
+  ;(c.parsers).push(...extra)
   c.refiners.push(...refiners)
   return c
 }

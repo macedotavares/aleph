@@ -164,7 +164,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
       if (Math.hypot(dx, dy) < DRAG_SLOP) return
       p.dragging = true
       dragged.current = true
-      ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+      ;(e.currentTarget).setPointerCapture(e.pointerId)
       setPanning(true)
     }
     show((_v, img, size) => panBy(p.view, dx, dy, img, size), false)
@@ -174,7 +174,7 @@ export function useZoomPan(surface: React.RefObject<HTMLElement | null>): ZoomPa
     if (p === null || p.id !== e.pointerId) return
     press.current = null
     if (p.dragging) {
-      ;(e.currentTarget as Element).releasePointerCapture(e.pointerId)
+      ;(e.currentTarget).releasePointerCapture(e.pointerId)
       setPanning(false)
     }
   }, [])

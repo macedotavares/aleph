@@ -40,7 +40,7 @@ async function countPictures(page: Page) {
     w.__pictures = 0
     const attach = Element.prototype.attachShadow
     Element.prototype.attachShadow = function (init) {
-      if ((this as Element).classList.contains('row-leave')) w.__pictures = (w.__pictures ?? 0) + 1
+      if ((this).classList.contains('row-leave')) w.__pictures = (w.__pictures ?? 0) + 1
       return attach.call(this, init)
     }
   })
@@ -82,7 +82,7 @@ async function caretAt(page: Page, text: string, offset: number | 'end') {
     const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent === text))
     el.focus()
     const r = document.createRange()
-    if (offset === 'end') { r.selectNodeContents(el); r.collapse(false) } else { r.setStart(inPage(el.firstChild), offset as number); r.collapse(true) }
+    if (offset === 'end') { r.selectNodeContents(el); r.collapse(false) } else { r.setStart(inPage(el.firstChild), offset); r.collapse(true) }
     const s = inPage(getSelection())
     s.removeAllRanges()
     s.addRange(r)

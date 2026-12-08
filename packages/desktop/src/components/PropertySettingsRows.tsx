@@ -213,13 +213,13 @@ export function SettingRow<T>({
 // (docs/plans/system-variables.md): Today, Now, Block created.
 const DATE_DEFAULTS: Array<Choice<string | null>> = [
   { value: null, label: 'None' },
-  ...defaultVariablesFor('date').map(v => ({ value: v.id as string | null, label: v.label })),
+  ...defaultVariablesFor('date').map(v => ({ value: v.id, label: v.label })),
 ]
 
 // Who sets a Date: the user, or a system variable shown live.
 const SET_BY_CHOICES: Array<Choice<SystemVariableId | null>> = [
   { value: null, label: 'You' },
-  ...liveVariablesFor('date').map(v => ({ value: v.id as SystemVariableId | null, label: v.label })),
+  ...liveVariablesFor('date').map(v => ({ value: v.id, label: v.label })),
 ]
 
 const BOOLEAN_DEFAULTS: Array<Choice<string | null>> = [
