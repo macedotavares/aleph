@@ -46,8 +46,8 @@ export const ZWSP_RE = /​/gu
 
 export const isSpace = (c: string | undefined): boolean => c !== undefined && (c === ZWSP || /\s/u.test(c))
 // `uniorg-parse`'s components: Org's defaults with the dashes and curly quotes.
-const PRE = new Set([...`-–—('’"“”{`])
-const POST = new Set([...`-–—.,:!?;'’"“”)}[`])
+const PRE = new Set(Array.from(`-–—('’"“”{`))
+const POST = new Set(Array.from(`-–—.,:!?;'’"“”)}[`))
 /** Org's rule: a character an opening marker may follow (the start counts). */
 export const isPre = (c: string | undefined): boolean => c === undefined || isSpace(c) || PRE.has(c)
 /** Org's rule: a character a closing marker may precede (the end counts). */

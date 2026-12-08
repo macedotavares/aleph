@@ -1707,7 +1707,7 @@ export function unlinkSelection(el: HTMLElement): 'changed' | 'refused' {
   if (!units.some(touched)) return 'refused'
   const out: Unit[] = units.flatMap((u): Unit[] =>
     touched(u) && u.kind === 'island'
-      ? [...pieceText(u.piece)].map((ch, i): Unit => ({ kind: 'char', ch, code: false, mark: '~', at: u.at + i, em: u.piece.em }))
+      ? Array.from(pieceText(u.piece)).map((ch, i): Unit => ({ kind: 'char', ch, code: false, mark: '~', at: u.at + i, em: u.piece.em }))
       : [u],
   )
   const { pieces } = piecesOfUnits(out, (u) => u.mark)
