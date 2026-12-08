@@ -281,7 +281,7 @@ function listHtml(
   data: SerializeData,
   children: SubtreeRoot[],
   childAsLink: (blockId: string, parentId: string) => boolean,
-  path: Set<string> = new Set(),
+  path = new Set<string>(),
 ): string {
   if (children.length === 0) return ''
   return `<ul>${children.map(c => itemHtml(data, c.blockId, c.asLink, childAsLink, path)).join('')}</ul>`

@@ -723,7 +723,7 @@ function writeCalendarFile(blockId: string, parentId: string, depth: 1 | 2, w: W
  * across launches knows what to drop (docs/plans/p1-index-outlives-launch.md).
  *
  */
-export function serialize(data: SerializeData, written: Set<string> = new Set()): string {
+export function serialize(data: SerializeData, written = new Set<string>()): string {
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
   writeBlock(ROOT_BLOCK_ID, 1, out, '', null, { data, written, subtrees: undefined, folder: null, trace: undefined, traced: null, dated: new Set() })
@@ -740,7 +740,7 @@ export function serialize(data: SerializeData, written: Set<string> = new Set())
  * A child of Root that is no anchor, which no file names, is written at the
  * end of Home's file: a load reads it under Home, where it can be seen.
  */
-export function serializeFolder(data: SerializeData, written: Set<string> = new Set()): Map<string, string> {
+export function serializeFolder(data: SerializeData, written = new Set<string>()): Map<string, string> {
   const folder: FolderSink = { files: new Map(), years: new Map() }
   const w: Walk = { data, written, subtrees: undefined, folder, trace: undefined, traced: null, dated: new Set() }
   written.add(ROOT_BLOCK_ID)
