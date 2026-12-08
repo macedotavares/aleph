@@ -90,6 +90,8 @@ export default defineConfig([
       '@typescript-eslint/array-type': ['error', { default: 'array-simple' }],
       '@typescript-eslint/dot-notation': ['error', { allowIndexSignaturePropertyAccess: true }],
       '@typescript-eslint/no-empty-function': ['error', { allow: ['arrowFunctions'] }],
+      // A rest sibling (`const { x: _x, ...rest } = row`) drops a field on purpose, and a leading underscore marks a value taken only to be skipped (a drained generator, a positional argument).
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true, varsIgnorePattern: '^_', argsIgnorePattern: '^_', caughtErrors: 'all' }],
       // Rejecting a promise with a caught `unknown` re-raises what was thrown; `as Error` would claim a type nothing checked.
       '@typescript-eslint/prefer-promise-reject-errors': ['error', { allowThrowingUnknown: true }],
       // A number in a template prints its decimal text; the preset's ban is aimed at `${NaN}`, and none of the 1,765 sites it froze held that bug.
