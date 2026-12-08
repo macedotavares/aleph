@@ -222,13 +222,13 @@ test('a field on two tags sets each one’s heading and switch apart, and the va
 
     // The chip sits on its row's line: its centre on the bullet's, from the pixels, in both themes.
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(150)
       const chip = await elementInk(page, tagRow('reunião').locator('.block-tag'))
       const bullet = await elementInk(page, tagRow('reunião').locator('.settings-row-bullet'))
       expect(Math.abs((chip.top + chip.bottom) / 2 - (bullet.top + bullet.bottom) / 2), theme).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
 
     // #reunião's heading, then its switch off: the drawer writes both, by the tag.
     await tagRow('reunião').locator('.settings-row-input').fill('Reuniões')

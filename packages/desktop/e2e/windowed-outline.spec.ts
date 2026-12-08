@@ -43,14 +43,18 @@ const mounted = (page: Page) => page.locator('.outliner .outline-item-row[data-p
 const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent ?? null)
 
 async function scrollMainTo(page: Page, top: number): Promise<void> {
-  await main(page).evaluate((el, y) => el.scrollTo({ top: y }), top)
+  await main(page).evaluate((el, y) => {
+    el.scrollTo({ top: y })
+  }, top)
 }
 
 /** To the end, again as the rows measured there lengthen the page. */
 async function scrollToEnd(page: Page, lastText: string): Promise<void> {
   await expect
     .poll(async () => {
-      await main(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+      await main(page).evaluate((el) => {
+        el.scrollTo({ top: el.scrollHeight })
+      })
       return editor(page, lastText).isVisible()
     })
     .toBe(true)

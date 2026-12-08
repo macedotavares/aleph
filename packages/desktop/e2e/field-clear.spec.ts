@@ -25,7 +25,7 @@ const SHOTS = process.env['CLEAR_SHOTS']
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
 async function setTheme(page: Page, theme: string): Promise<void> {
-  await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+  await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
   await page.waitForTimeout(450)
 }
 

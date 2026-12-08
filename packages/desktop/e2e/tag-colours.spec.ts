@@ -168,13 +168,13 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     const wash = await swatch.evaluate(el => getComputedStyle(el).backgroundColor)
     // It sits on its row's line: its centre on the bullet's, from the pixels, in both themes.
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(150)
       const a = await elementInk(page, swatch, 0)
       const b = await elementInk(page, colourRow.locator('.settings-row-bullet'))
       expect(Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2), theme).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
 
     await gotoSection(page, 'Notebook')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
@@ -248,7 +248,7 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     await expect(badge).toBeVisible()
     await expect(page.locator('.tag-swatches-item[aria-label="Teal"] .tag-swatches-edit')).toHaveCount(0)
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(200)
       const disc = present(await badge.boundingBox())
       const sw = present(await ownCell.locator('.tag-swatch').boundingBox())
@@ -259,17 +259,17 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
       expect(Math.abs((glyph.left + glyph.right) / 2 - (disc.x + disc.width / 2)), `${theme}: pencil centred, x`).toBeLessThanOrEqual(0.75)
       expect(Math.abs((glyph.top + glyph.bottom) / 2 - (disc.y + disc.height / 2)), `${theme}: pencil centred, y`).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
     await page.keyboard.press('Escape')
     // Each theme takes its hue at a lightness that reads: 0.5 light, 0.74 dark.
     const swatch = value.locator('.tag-swatch')
     for (const [theme, lightness] of [['light', 0.5], ['dark', 0.74]] as const) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       const ink = await swatch.evaluate(el => getComputedStyle(el).color)
       const l = Number(/oklch\(([\d.]+)/.exec(ink)?.[1])
       expect(Math.abs(l - lightness), `${theme}: ${ink}`).toBeLessThan(0.01)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
 
     // Random: a hue of its own, kept the same way.
     await value.click()
@@ -366,7 +366,7 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
     try {
       for (const theme of ['light', 'dark']) {
-        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+        await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
         await page.mouse.move(alpha.sx, alpha.sy)
         await expect(chips).toHaveCount(1)
         const chip = await resolve(page, 'var(--tag-neutral)', '.app-main')

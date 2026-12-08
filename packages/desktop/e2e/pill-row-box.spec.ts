@@ -335,7 +335,7 @@ test('with the caret beside a pill row, no ring: its text breathes, and right of
     const short = widget(page, SHORT)
     await expect(long).toBeVisible()
     for (const theme of ['light', 'dark'] as const) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       const ground = await painted(page, 'var(--surface)')
       const red = await painted(page, 'var(--tag-red)')
       const accent = await painted(page, 'var(--accent)')

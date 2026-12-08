@@ -61,7 +61,7 @@ async function dragFileTo(page: Page, name: string, x: number, y: number): Promi
         )
       fire('dragover')
       // One frame with the overlay showing, so the test can assert it.
-      await new Promise(r => requestAnimationFrame(() => r(null)))
+      await new Promise(r => requestAnimationFrame(() => { r(null) }))
       fire('drop')
     },
     { b64: PNG_BASE64, name, x, y },

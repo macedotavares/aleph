@@ -28,7 +28,7 @@ async function standIn(): Promise<{ url: string; asked: IncomingMessage[]; close
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  return { url: base, asked, close: () => new Promise((resolve) => server.close(() => resolve())) }
+  return { url: base, asked, close: () => new Promise((resolve) => server.close(() => { resolve() })) }
 }
 
 /** Waits until the map has drawn every piece it asked for. */
@@ -133,7 +133,7 @@ test('the credit unfolds and folds, its words centred on its glass, in both them
     await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
     const credit = page.locator('.map-credit')
     for (const scheme of ['light', 'dark'] as const) {
-      await page.evaluate((s) => document.documentElement.setAttribute('data-theme', s), scheme)
+      await page.evaluate((s) => { document.documentElement.setAttribute('data-theme', s) }, scheme)
       await jumpTo(page, -20, 38, 4)
       // The map takes the theme's colours.
       const box = present(await page.locator('.map-view').boundingBox())
@@ -371,7 +371,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     // (The side pane covers the map's right: closed first.)
     await page.getByRole('button', { name: 'Close the side pane' }).click()
     await expect(pane).toHaveCount(0)
-    await page.evaluate(() => (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map.jumpTo({ zoom: 6 }))
+    await page.evaluate(() => { (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map.jumpTo({ zoom: 6 }) })
     await settled(page)
     await pin(page, PORTUGAL).dblclick()
     await expect(page.locator('.app-main .hoist-title', { hasText: 'Portugal' }).first()).toBeVisible()
@@ -528,11 +528,11 @@ test('a name the map writes under a pin hides while the pin covers it, and shows
     // The check reads the map's own placement: without the pins' room, the
     // map writes Porto under its pin.
     await page.evaluate(() =>
-      (document.querySelector('.map-canvas') as HTMLElement & { __map: { setLayoutProperty(l: string, k: string, v: string): void } }).__map.setLayoutProperty(
+      { (document.querySelector('.map-canvas') as HTMLElement & { __map: { setLayoutProperty(l: string, k: string, v: string): void } }).__map.setLayoutProperty(
         'aleph-pin-room',
         'visibility',
         'none',
-      ),
+      ) },
     )
     await jumpTo(page, -8.6, 41.75, 7.5)
     expect(await named(page, 'Porto')).toBe(true)
@@ -550,7 +550,7 @@ async function server(answer: (url: URL) => unknown): Promise<{ url: string; ask
     res.end(JSON.stringify(answer(url)))
   })
   await new Promise<void>((resolve) => s.listen(0, '127.0.0.1', resolve))
-  return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, asked, close: () => new Promise((resolve) => s.close(() => resolve())) }
+  return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, asked, close: () => new Promise((resolve) => s.close(() => { resolve() })) }
 }
 
 test('the search finds your places at once, and the world’s after a yes, one of which is added to yours in one undo step', async () => {

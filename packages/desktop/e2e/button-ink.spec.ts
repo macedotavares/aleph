@@ -31,7 +31,7 @@ ${drawer('00000000-0000-0000-0000-000000000002')}*** Shelf
 ${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[]}}\n')}`
 
 async function setTheme(page: Page, theme: string): Promise<void> {
-  await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+  await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
   await page.waitForTimeout(500)
 }
 

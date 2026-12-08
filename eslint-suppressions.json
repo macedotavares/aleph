@@ -575,9 +575,6 @@
     "@typescript-eslint/array-type": {
       "count": 2
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -602,9 +599,6 @@
     }
   },
   "packages/desktop/e2e/attachments.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
@@ -642,20 +636,12 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/bullet-halo.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    }
-  },
   "packages/desktop/e2e/bullet-states.spec.ts": {
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     }
   },
   "packages/desktop/e2e/button-ink.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-regexp-exec": {
       "count": 1
     }
@@ -679,9 +665,6 @@
     }
   },
   "packages/desktop/e2e/code-blocks.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -695,9 +678,6 @@
     }
   },
   "packages/desktop/e2e/connections.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
     }
@@ -713,11 +693,6 @@
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
-    }
-  },
-  "packages/desktop/e2e/corners.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
     }
   },
   "packages/desktop/e2e/custom-shortcuts.spec.ts": {
@@ -754,9 +729,6 @@
     }
   },
   "packages/desktop/e2e/enter-hold-lost-focus.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
     },
@@ -764,16 +736,8 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/entry-paths.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/field-clear.spec.ts": {
     "@typescript-eslint/array-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },
@@ -783,9 +747,6 @@
     }
   },
   "packages/desktop/e2e/field-defaults.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -811,17 +772,11 @@
     }
   },
   "packages/desktop/e2e/foreign-pages.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     }
   },
   "packages/desktop/e2e/global-search.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -830,23 +785,10 @@
     "@typescript-eslint/array-type": {
       "count": 1
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/graph-glass.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/graph-ink.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },
@@ -860,11 +802,6 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/graph-local.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },
@@ -901,11 +838,6 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/image-viewer.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    }
-  },
   "packages/desktop/e2e/index-outlives-launch.spec.ts": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -936,9 +868,6 @@
     }
   },
   "packages/desktop/e2e/inverse-relations.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -1003,9 +932,6 @@
     }
   },
   "packages/desktop/e2e/long-lists.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
     },
@@ -1017,9 +943,6 @@
     }
   },
   "packages/desktop/e2e/long-page-enter-typing.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -1033,9 +956,6 @@
     }
   },
   "packages/desktop/e2e/map.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -1102,11 +1022,6 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/overlay-backing.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/overlay-surface.spec.ts": {
     "@typescript-eslint/prefer-includes": {
       "count": 1
@@ -1154,11 +1069,6 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/pill-fill.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/pill-modified-enter.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -1171,9 +1081,6 @@
   },
   "packages/desktop/e2e/pill-row-box.spec.ts": {
     "@typescript-eslint/array-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
@@ -1193,11 +1100,6 @@
       "count": 2
     },
     "@typescript-eslint/prefer-for-of": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/progressive-expand.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },
@@ -1268,9 +1170,6 @@
     }
   },
   "packages/desktop/e2e/row-layout.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -1391,11 +1290,6 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/serif-titles.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/settings-appearance.spec.ts": {
     "@typescript-eslint/array-type": {
       "count": 1
@@ -1404,27 +1298,9 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/settings-resize-corner.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/side-pane-tabs.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    }
-  },
   "packages/desktop/e2e/sidebar-pins.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-includes": {
       "count": 1
-    }
-  },
-  "packages/desktop/e2e/sidebar-sections.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
     }
   },
   "packages/desktop/e2e/split-view.spec.ts": {
@@ -1458,9 +1334,6 @@
     }
   },
   "packages/desktop/e2e/tag-colours.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -1481,11 +1354,6 @@
   "packages/desktop/e2e/tag-extends.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/tag-name.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
     }
   },
   "packages/desktop/e2e/tag-names.spec.ts": {
@@ -1539,9 +1407,6 @@
     "@typescript-eslint/array-type": {
       "count": 1
     },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     }
@@ -1579,11 +1444,6 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/trash-links-and-paths.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/trigger-menus.spec.ts": {
     "no-irregular-whitespace": {
       "count": 1
@@ -1603,9 +1463,6 @@
     }
   },
   "packages/desktop/e2e/undo-gestures.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
@@ -1664,16 +1521,8 @@
     }
   },
   "packages/desktop/e2e/view-filter.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/view-panel-layout.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
     }
   },
   "packages/desktop/e2e/views.spec.ts": {
@@ -1682,17 +1531,11 @@
     }
   },
   "packages/desktop/e2e/web-embeds.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
   "packages/desktop/e2e/web-links.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     }
@@ -1706,9 +1549,6 @@
     }
   },
   "packages/desktop/e2e/where-made.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
     },
@@ -1717,9 +1557,6 @@
     }
   },
   "packages/desktop/e2e/windowed-outline.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
     },
@@ -1728,9 +1565,6 @@
     }
   },
   "packages/desktop/e2e/workspace-menu.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
@@ -1739,9 +1573,6 @@
     }
   },
   "packages/desktop/e2e/workspace-settings.spec.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-return": {
       "count": 2
     }

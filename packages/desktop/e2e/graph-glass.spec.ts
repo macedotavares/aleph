@@ -104,7 +104,7 @@ for (const theme of ['light', 'dark'] as const) {
     const { page } = ws
     try {
       await gotoSection(page, 'Notebook')
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(300)
 
       // The first open: the first build fades in. The layout runs on while

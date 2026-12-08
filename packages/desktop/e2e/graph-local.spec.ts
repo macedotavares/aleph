@@ -166,7 +166,7 @@ test("the card's new rows: the switch and the depth's control stand on their wor
     const local = row(page, 'Local graph')
     const depth = row(page, 'Depth')
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(200)
       // A capital's middle, against the switch's track, the control's pill and its digit.
       const l = await textInk(page, local.locator('.graph-control-label'), 'L')

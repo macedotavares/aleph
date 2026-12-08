@@ -140,7 +140,7 @@ test("a system field's value has a bullet where the other values' bullets are, a
         throw new Error('no text')
       })
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(300)
       const a = await elementInk(page, mark, 0)
       const b = await elementInk(page, other, 0)
@@ -156,7 +156,7 @@ test("a system field's value has a bullet where the other values' bullets are, a
       expect(Math.abs(dt), `${theme}: text x off by ${dt}`).toBeLessThanOrEqual(0.75)
       expect(Math.abs(dy), `${theme}: bullet y off its text by ${dy}`).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
 
     // Locked: muted ink, no editing, and the bullet does nothing.
     const time = made.locator('.property-field-system-time')

@@ -59,7 +59,7 @@ async function caretAtEndOf(page: Page, text: string) {
   const row = editor(page, text)
   await expect
     .poll(async () => {
-      await main(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+      await main(page).evaluate((el) => { el.scrollTo({ top: el.scrollHeight }) })
       return row.isVisible()
     }, { timeout: 20_000 })
     .toBe(true)

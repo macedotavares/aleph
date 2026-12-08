@@ -56,7 +56,7 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
     // the remove button's, in both themes.
     expect(await reveal.locator('path').getAttribute('d')).toBe(FLUENT_ICONS.search[16].regular[0])
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.locator('.workspace-menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
       const glass = await elementInk(page, reveal.locator('.icon'), 0)
       const dismiss = await elementInk(page, rows.nth(1).locator('.recent-workspace-forget .icon'), 0)

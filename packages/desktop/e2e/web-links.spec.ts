@@ -342,7 +342,7 @@ ${drawer('wl000000-0000-4000-a000-000000000021')}`)
     const see = row(page, /^SEE/)
     const link = see.locator('.web-link')
     for (const theme of ['light', 'dark'] as const) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       for (const selected of [false, true]) {
         if (selected) {
           const { mid } = await textBox(see, 'OK 2026')

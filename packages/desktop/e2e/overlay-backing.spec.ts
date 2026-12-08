@@ -33,7 +33,7 @@ test('the workspace picker backs the sidebar strip it covers, and the backing go
     ])
     // The menu's own box and shape, cut where the sidebar ends: the part
     // past the sidebar's right edge is clipped away.
-    const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2)
+    const near = (a: number, b: number) => { expect(Math.abs(a - b)).toBeLessThan(2) }
     near(present(b).x, present(m).x)
     near(present(b).y, present(m).y)
     near(present(b).width, present(m).width)

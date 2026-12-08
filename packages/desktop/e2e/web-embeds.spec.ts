@@ -460,7 +460,7 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
     const row = page.locator('.block-editor-input', { hasText: /^READ/ })
     const pill = row.locator('.auto-link')
     for (const theme of ['light', 'dark'] as const) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       const clip = await pill.evaluate((p) => {
         const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const box = inPage(p.getClientRects()[0])

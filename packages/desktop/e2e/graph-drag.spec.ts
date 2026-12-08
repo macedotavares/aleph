@@ -61,7 +61,7 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
     expect(during).not.toContain('tip+')
     await page.mouse.up()
     await expect(page.locator('.graph-tooltip')).toHaveCount(1)
-    await page.evaluate(() => (window as unknown as { __stop: () => void }).__stop())
+    await page.evaluate(() => { (window as unknown as { __stop: () => void }).__stop() })
   } finally {
     await ws.close()
   }

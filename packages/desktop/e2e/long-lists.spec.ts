@@ -25,7 +25,7 @@ const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 /** Every distinct text `texts` reads, the view scrolled down from the top a screen at a time to the end. */
 async function textsScrolledThrough(page: Page, texts: () => Promise<string[]>): Promise<Set<string>> {
   const seen = new Set<string>()
-  await main(page).evaluate((el) => el.scrollTo({ top: 0 }))
+  await main(page).evaluate((el) => { el.scrollTo({ top: 0 }) })
   for (let at = 0; ; ) {
     // The entries in view land, then the next screen.
     await page.waitForTimeout(120)
@@ -324,7 +324,7 @@ test('a long page opened from a link reads its first window, and a row made at i
     // The scroll reaches the list's end, read as the view moves.
     await expect
       .poll(async () => {
-        await main(page).evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+        await main(page).evaluate((el) => { el.scrollTo({ top: el.scrollHeight }) })
         return editor(page, `Row ${N}`).isVisible()
       })
       .toBe(true)
@@ -384,7 +384,7 @@ test('a node 1,000 rows name in a field lists every one at its page’s foot, th
     expect(seen.has('Task 1')).toBe(true)
     // The oldest row edited: it lists first.
     await page.evaluate((id) => window.aleph.invoke('update_block', { id, content: 'Task 1, edited', blockType: null }), rowId(1))
-    await main(page).evaluate((el) => el.scrollTo({ top: 0 }))
+    await main(page).evaluate((el) => { el.scrollTo({ top: 0 }) })
     await expect(entries.first()).toHaveText('Task 1, edited')
     await expect(appears.locator('.disclosure-toggle-count')).toHaveText(`(${N})`)
   } finally {

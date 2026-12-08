@@ -31,7 +31,9 @@ test('the # menu lists each tag by its icon and name, the icon on the name’s l
     await expect(item.locator('.tag-name-icon')).toHaveCount(1)
     await expect(item).not.toContainText('#')
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
       await page.waitForTimeout(150)
       const icon = await elementInk(page, item.locator('.tag-name-icon'))
       const name = await textInk(page, item, 'mono')

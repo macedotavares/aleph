@@ -48,7 +48,7 @@ async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remo
     HTMLElement.prototype.focus = function (this: HTMLElement, opts?: FocusOptions) {
       if (holds(this)) {
         held.add(this)
-        queue.push(() => focus.call(this, opts))
+        queue.push(() => { focus.call(this, opts) })
         return
       }
       focus.call(this, opts)
@@ -56,7 +56,7 @@ async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remo
     const addRange = Selection.prototype.addRange
     Selection.prototype.addRange = function (this: Selection, range: Range) {
       if (within(range.startContainer)) {
-        queue.push(() => addRange.call(this, range))
+        queue.push(() => { addRange.call(this, range) })
         return
       }
       addRange.call(this, range)
@@ -81,7 +81,7 @@ async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remo
         const copy = el.cloneNode(true) as HTMLElement
         el.replaceWith(copy)
         w.__mountedAgain = copy
-        w.__putBack = () => copy.replaceWith(el)
+        w.__putBack = () => { copy.replaceWith(el) }
       })
     }
     window.addEventListener('keydown', onEnter)
@@ -105,7 +105,7 @@ test('Enter and a phrase typed while focus is on the page make one row holding t
     // The construction held: the new row had no caret while the first
     // part was typed.
     expect(await page.evaluate(() => document.activeElement?.textContent ?? null)).not.toBe('made at')
-    await page.evaluate(() => (window as unknown as { __releaseFocus: () => void }).__releaseFocus())
+    await page.evaluate(() => { (window as unknown as { __releaseFocus: () => void }).__releaseFocus() })
     await page.keyboard.type(' the end')
 
     await expect(rows(page)).toHaveText(['Row 1', 'made at the end', 'Row 2', 'Row 3'])

@@ -53,7 +53,7 @@ test('an entry under a page the Library holds alone starts its path with the Lib
     // starts nearer its box's edge than Home's (SECTION_ICON_BEARING).
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       const icon = await elementInk(page, crumbs.first().locator('.icon'), 0)
       const letter = await textInk(page, entry.locator(':scope > .references-entry-row .block-editor-input').first(), 'a')
       const capital = await textInk(page, crumbs.nth(1), 'P')

@@ -44,7 +44,7 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
     // whether it is drawn anew.
     const halo = page.locator('.sidebar-section .outline-item-bullet-halo')
     await expect(halo).toHaveCount(1)
-    await halo.evaluate((el) => el.setAttribute('data-probe', ''))
+    await halo.evaluate((el) => { el.setAttribute('data-probe', '') })
     await page.mouse.click(box.x + 30, box.y + box.height / 2)
     await expect(head).toHaveAttribute('aria-expanded', 'false')
     await expect(page.locator('.sidebar-row-name')).toBeHidden()
@@ -272,7 +272,7 @@ test('the Notebook row draws a notebook icon centred on its label', async () => 
   try {
     const row = page.locator('.sidebar-item', { has: page.locator('.sidebar-item-label', { hasText: 'Notebook' }) })
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       await page.waitForTimeout(150)
       const icon = await elementInk(page, row.locator('.sidebar-item-icon'), 1)
       const letter = await textInk(page, row.locator('.sidebar-item-label'), 'N')

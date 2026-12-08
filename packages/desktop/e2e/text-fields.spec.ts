@@ -46,7 +46,7 @@ async function standIn(): Promise<{ url: string; close: () => Promise<void> }> {
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  return { url: base, close: () => new Promise((resolve) => server.close(() => resolve())) }
+  return { url: base, close: () => new Promise((resolve) => server.close(() => { resolve() })) }
 }
 
 const d = (a: Rgb, b: Rgb) => colourDistance(a, b)
@@ -150,7 +150,7 @@ function radiusOf(page: Page, token: 'sm' | 'md' | 'lg'): Promise<string> {
 }
 
 async function setTheme(page: Page, theme: Theme): Promise<void> {
-  await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+  await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
   await page.waitForTimeout(450)
 }
 

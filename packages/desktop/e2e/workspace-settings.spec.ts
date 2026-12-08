@@ -233,12 +233,12 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
     await grid.first().hover()
     await expect(panel.locator('.emoji-panel-name')).toHaveText('Fox')
     for (const theme of ['light', 'dark']) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t) }, theme)
       const picture = await elementInk(page, panel.locator('.emoji-panel-active'), 0)
       const capital = await textInk(page, panel.locator('.emoji-panel-name'), 'F')
       expect(Math.abs(centreBelow(picture, capital)), `${theme}: ${JSON.stringify(picture)} ${JSON.stringify(capital)}`).toBeLessThanOrEqual(0.75)
     }
-    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-theme') })
 
     // The tone, cycled to medium, tones what's shown and what's picked.
     const tone = panel.locator('.emoji-panel-tone')

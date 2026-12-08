@@ -78,7 +78,9 @@ test('a selected pill and an open chip fill with the accent toned down, in both 
     await expect(chip).not.toHaveAttribute('data-selected', 'true')
 
     for (const theme of ['light', 'dark'] as const) {
-      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
       const ground = await painted(page, 'var(--surface)')
       const ink = await painted(page, 'var(--ink)')
       const accent = await painted(page, 'var(--accent)')
