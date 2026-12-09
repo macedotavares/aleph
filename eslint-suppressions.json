@@ -3244,11 +3244,6 @@
       "count": 1
     }
   },
-  "packages/org/src/part.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 4
-    }
-  },
   "packages/org/src/properties-outline.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
