@@ -1081,11 +1081,6 @@
       "count": 2
     }
   },
-  "packages/desktop/electron/main/services/clones.ts": {
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/connection-query.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1354,11 +1349,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/tag-colors.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/tag-field-settings.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
@@ -1398,9 +1388,6 @@
   },
   "packages/desktop/electron/main/services/take-away.ts": {
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
