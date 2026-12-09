@@ -97,6 +97,8 @@ export function useOutlineActions(): void {
       key('outline.collapse-level', 'Collapse a level', 'Row', 'Mod+Alt+ArrowLeft'),
       { id: 'outline.collapse-all', name: 'Collapse all', group: 'Row', run: collapseAll },
       key('go.up-level', 'Up a level', 'Go to', 'Mod+Shift+.'),
+      key('go.first-row', 'First row', 'Go to', 'Mod+Home'),
+      key('go.last-row', 'Last row', 'Go to', 'Mod+End'),
     ]
   })
 }

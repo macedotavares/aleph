@@ -80,6 +80,9 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]' },
   { id: 'go.search', name: 'Search', group: 'Go to', keys: 'Mod+F' },
   { id: 'go.up-level', name: 'Up a level', group: 'Go to', keys: 'Mod+Shift+.' },
+  // The page's first and last row (#151); in a row's text they were its start and end.
+  { id: 'go.first-row', name: 'First row', group: 'Go to', keys: 'Mod+Home' },
+  { id: 'go.last-row', name: 'Last row', group: 'Go to', keys: 'Mod+End' },
   { id: 'app.palette', name: 'Command palette', group: 'App', keys: 'Mod+K' },
   { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', fixed: true },
   { id: 'app.sidebar', name: 'Show or hide the sidebar', group: 'App' },

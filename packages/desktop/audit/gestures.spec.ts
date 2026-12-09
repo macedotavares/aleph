@@ -146,6 +146,9 @@ test('the gestures', async () => {
     await step('close a row', () => s.page.keyboard.press('Meta+ArrowUp'))
     await step('Cmd+Opt+→', () => s.page.keyboard.press('Meta+Alt+ArrowRight'))
     await step('Cmd+Opt+←', () => s.page.keyboard.press('Meta+Alt+ArrowLeft'))
+    // The page's last row and back to its first (backlog #151): on a long page the window brings it in.
+    await step('Cmd+End', () => s.page.keyboard.press('Meta+End'), { prepare: onPage })
+    await step('Cmd+Home', () => s.page.keyboard.press('Meta+Home'))
     await step('Collapse all', async () => {
       await s.page.keyboard.press('Meta+k')
       await s.page.keyboard.type('Collapse all')

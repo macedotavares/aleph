@@ -16,13 +16,14 @@ import {
 import { useOutlinerDnD } from './useOutlinerDnD.js'
 import { DnDOverlay } from './DnDOverlay.js'
 import { FileDropOverlay, useFileDrop } from './useFileDrop.js'
+import { usePageEnds } from './usePageEnds.js'
 import { useQuickLook } from './useQuickLook.js'
 import { freezeOutline } from '../../lib/freeze-outline.js'
 
 // Shared shell for top-level outline-style views. Bundles the provider
 // stack (Collapse / Portal / References / Selection / Outliner), the
 // canvas-level hooks (marquee, selection actions, keyboard shortcuts,
-// drag-and-drop, Space's Quick Look) and the marquee + DnD overlay DOM. Two top-level views
+// drag-and-drop, Space's Quick Look, Cmd+Home and Cmd+End) and the marquee + DnD overlay DOM. Two top-level views
 // use it today: `Outliner` (with hoisting + DnD) and `TagView` (without).
 //
 // Adding a new provider or canvas hook here propagates to every
@@ -199,6 +200,7 @@ function ShellCanvasWithDnD({
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
   const fileDrop = useFileDrop({ containerRef, hoistedBlockId })
   const quickLook = useQuickLook()
+  usePageEnds(containerRef)
 
   // A new hoist target makes the previous selection meaningless — those rows
   // are gone from view. Clear so stale entries can't linger across navigation.
@@ -259,6 +261,7 @@ function ShellCanvasNoDnD({
   // bottom-insert targets.
   const fileDrop = useFileDrop({ containerRef, hoistedBlockId: null })
   const quickLook = useQuickLook()
+  usePageEnds(containerRef)
 
   return (
     <div ref={containerRef} className={className}>

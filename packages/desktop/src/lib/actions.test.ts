@@ -32,6 +32,9 @@ describe('the palette’s matching (K1)', () => {
     expect(formatKeys('Mod')).toBe(IS_MAC ? '⌘' : 'Ctrl')
     expect(formatKeys('Alt+Enter')).toBe(IS_MAC ? '⌥↩' : 'Alt+Enter')
     expect(formatKeys('Mod+B')).toBe(IS_MAC ? '⌘B' : 'Ctrl+B')
+    // Home and End as the Mac's menus draw them (#151).
+    expect(formatKeys('Mod+Home')).toBe(IS_MAC ? '⌘↖' : 'Ctrl+Home')
+    expect(formatKeys('Mod+End')).toBe(IS_MAC ? '⌘↘' : 'Ctrl+End')
   })
 
   it('names a control’s keys in its tooltip as the platform writes them, or none for an action with no key', () => {

@@ -3218,7 +3218,12 @@ keys live in app data, the person's wherever they work. A key named by a
 symbol matches the character the layout types, with Option or not, so
 Cmd+[ and Cmd+] work on a Portuguese layout (Cmd+Option+8 and 9).
 
-Not built: Cmd+Home and Cmd+End.
+Cmd+Home and Cmd+End (#151, since 2026-12-09) put the caret at the start
+of the page's first row or the end of its last, the last row under an open
+row too, from a row's text or with nothing focused; on a long page the
+window brings the row in. In a row's text they were its start and end. The
+palette lists them as First row and Last row, and Settings › Shortcuts
+gives them other keys.
 
 #### A key with nothing focused
 

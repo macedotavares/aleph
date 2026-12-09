@@ -198,14 +198,14 @@ Showing 60 of 1459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1660, most imported first.
+Showing 60 of 1661, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 44 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 39 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 34 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 35 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 26 files
@@ -252,6 +252,7 @@ Showing 60 of 1660, most imported first.
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
+- `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 8 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 8 files
 - `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 8 files
@@ -259,7 +260,6 @@ Showing 60 of 1660, most imported first.
 - `listingRow` (function) packages/desktop/src/lib/decoration.ts, 8 files
 - `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 8 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 8 files
-- `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 8 files
 
 ## packages/site
 
