@@ -61,34 +61,49 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   const count = Math.max(0, Math.floor(read.count))
   const view = parentId === null ? null : getBlockView(db, parentId)
   const ordered = view !== null && (view.sort !== null || view.groupPropertyId !== null)
-  // Under the Library's filter, its own nodes it shows alone (D1,
-  // `library-filter.ts`); a read under the Library at any other depth
-  // reads whole.
-  const library =
-    read.within === LIBRARY_BLOCK_ID && parentId === LIBRARY_BLOCK_ID && ctx.filters?.library.get() != null ? ctx.filters.library : null
-  // Under a filtered list, the rows it shows here alone; a sorted one's
-  // few rows are sorted at the read.
-  const filter = read.within === undefined || read.within === LIBRARY_BLOCK_ID ? null : (ctx.filters?.get(read.within) ?? null)
+  const library = libraryScope(ctx, read)
+  const filter = filterScope(ctx, read)
   const shows = library === null ? undefined : (block: string) => library.shows(block)
   const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, present(parentId), view, orphansOnly(read), shows) ?? null) : null
   if (kept !== null) {
-    const window = fromKept(ctx, present(parentId), present(view), kept, read.at, count)
+    const window = fromKept(ctx, present(parentId), present(view), kept, { at: read.at, count })
     finishWindow(ctx, parentId, window.rows)
     return window
   }
+  const base = onlyIds(ctx, read, library, shows)
+  if (filter !== null) base.shown = parentId === null ? [] : (filter.shownIn.get(parentId) ?? [])
+  const cut = { at: read.at, count }
+  const window = ordered ? inViewOrder(ctx, present(parentId), view, base, cut) : inYourOrder(ctx, parentId, view, base, cut)
+  finishWindow(ctx, parentId, window.rows)
+  if (filter !== null) countShown(window.rows, filter)
+  return window
+}
+
+/** A row's count is of its rows the filter shows: its bullet says what opening it shows. */
+function countShown(rows: BlockWithPlacement[], filter: NonNullable<ReturnType<typeof filterScope>>): void {
+  for (const row of rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: filter.shownIn.get(row.block.id)?.length ?? 0 }
+}
+
+/** Under the Library's filter, its own nodes it shows alone (D1, `library-filter.ts`); a read under the Library at any other depth reads whole. */
+function libraryScope(ctx: Ctx, read: ChildrenWindowRead) {
+  return read.within === LIBRARY_BLOCK_ID && read.parentId === LIBRARY_BLOCK_ID && ctx.filters?.library.get() != null ? ctx.filters.library : null
+}
+
+/** Under a filtered list, the rows it shows here alone; a sorted one's few rows are sorted at the read. */
+function filterScope(ctx: Ctx, read: ChildrenWindowRead) {
+  return read.within === undefined || read.within === LIBRARY_BLOCK_ID ? null : (ctx.filters?.get(read.within) ?? null)
+}
+
+/** The rows a window is limited to by the Library's Show or filter, as the base of its read. */
+function onlyIds(ctx: Ctx, read: ChildrenWindowRead, library: ReturnType<typeof libraryScope>, shows: ((block: string) => boolean) | undefined): ChildRowsWindow {
   const base: ChildRowsWindow = {}
   if (orphansOnly(read)) {
-    const orphans = [...(ctx.lists?.orphans(ctx) ?? libraryOrphans(db))]
+    const orphans = [...(ctx.lists?.orphans(ctx) ?? libraryOrphans(ctx.db))]
     base.only = shows === undefined ? orphans : orphans.filter(shows)
   } else if (library !== null) {
     base.only = library.shownIds()
   }
-  if (filter !== null) base.shown = parentId === null ? [] : (filter.shownIn.get(parentId) ?? [])
-  const window = ordered ? inViewOrder(ctx, present(parentId), view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
-  finishWindow(ctx, parentId, window.rows)
-  // A row's count is of its rows the filter shows: its bullet says what opening it shows.
-  if (filter !== null) for (const row of window.rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: filter.shownIn.get(row.block.id)?.length ?? 0 }
-  return window
+  return base
 }
 
 /** The Library's Show: its orphans alone. */
@@ -122,43 +137,63 @@ function placeOf(ctx: Ctx, parentId: string | null, at: ListAt): readonly [strin
   return null
 }
 
+/** Where a window sits in its list, and how many rows it takes. */
+interface Cut {
+  at: ListAt
+  count: number
+}
+
 /** The window in your order, read by the list's index. */
-function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, w: ChildRowsWindow, at: ListAt, count: number): ListWindow {
+function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, w: ChildRowsWindow, cut: Cut): ListWindow {
+  const { at, count } = cut
   const base: ChildRowsWindow = view?.hideDone === true ? { ...w, hideDone: true } : w
   const length = countChildRows(ctx, parentId, base)
   const place = placeOf(ctx, parentId, at)
-  let start: number
-  let rows: BlockWithPlacement[]
-  const rowsBefore = (before: readonly [string, number]): number => rowsBeforePlace(ctx, parentId, base, before, length, at.index)
-  if (place !== null && 'after' in at) {
+  const span = { at, count, length }
+  const { start, rows } = (place === null ? null : anchoredRows(ctx, parentId, base, span, place)) ?? jumpRows(ctx, parentId, base, span)
+  placeWindowInView(ctx.db, view, rows, start)
+  if (view?.hideDone !== true && w.shown === undefined) return { length, start, rows }
+  return { length, start, rows, ...hiddenIn(ctx, parentId, rows, { start, length }, { hideDone: view?.hideDone === true, shown: w.shown }) }
+}
+
+/** A window's cut and its list's length. */
+type Span = Cut & { length: number }
+
+/** The rows of a window anchored at `place`, and where they start; null for a jump by index. */
+function anchoredRows(ctx: Ctx, parentId: string | null, base: ChildRowsWindow, span: Span, place: readonly [string, number]): { start: number; rows: BlockWithPlacement[] } | null {
+  const { at, count, length } = span
+  const rowsBefore = (before: readonly [string, number]): number => rowsBeforePlace(ctx, parentId, base, before, { length, index: at.index })
+  if ('after' in at) {
     // The rows before and at the anchor: where the window after it starts.
-    start = rowsBefore([place[0], place[1] + 1])
-    rows = childRowsIn(ctx, parentId, { ...base, after: place, limit: count }).rows
-  } else if (place !== null && 'from' in at) {
-    start = rowsBefore(place)
-    rows = childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count }).rows
-  } else if (place !== null && 'before' in at) {
-    rows = childRowsIn(ctx, parentId, { ...base, before: place, limit: count }).rows
-    start = rowsBefore(place) - rows.length
-  } else if (place !== null && 'around' in at) {
+    const start = rowsBefore([place[0], place[1] + 1])
+    return { start, rows: childRowsIn(ctx, parentId, { ...base, after: place, limit: count }).rows }
+  }
+  if ('from' in at) {
+    const start = rowsBefore(place)
+    return { start, rows: childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count }).rows }
+  }
+  if ('before' in at) {
+    const rows = childRowsIn(ctx, parentId, { ...base, before: place, limit: count }).rows
+    return { start: rowsBefore(place) - rows.length, rows }
+  }
+  if ('around' in at) {
     // A reveal seeks both ways from its row, where a jump to its index
     // would walk every row before it.
     const ahead = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, before: place, limit: Math.floor(count / 2) }).rows
     const from = count === 0 ? [] : childRowsIn(ctx, parentId, { ...base, after: [place[0], place[1] - 1], limit: count - ahead.length }).rows
-    rows = [...ahead, ...from]
-    start = rowsBefore(place) - ahead.length
-  } else {
-    // A jump, or an anchor no longer in the list: by index, walked from
-    // the list's nearer end.
-    start = Math.max(0, Math.min(at.index, length))
-    const take = Math.min(count, length - start)
-    if (take <= 0) rows = []
-    else if (start * 2 <= length) rows = childRowsIn(ctx, parentId, { ...base, limit: take, offset: start }).rows
-    else rows = childRowsIn(ctx, parentId, { ...base, last: true, limit: take, offset: length - start - take }).rows
+    return { start: rowsBefore(place) - ahead.length, rows: [...ahead, ...from] }
   }
-  placeWindowInView(ctx.db, view, rows, start)
-  if (view?.hideDone !== true && w.shown === undefined) return { length, start, rows }
-  return { length, start, rows, ...hiddenIn(ctx, parentId, rows, start, length, { hideDone: view?.hideDone === true, shown: w.shown }) }
+  return null
+}
+
+/** A jump, or an anchor no longer in the list: by index, walked from the list's nearer end. */
+function jumpRows(ctx: Ctx, parentId: string | null, base: ChildRowsWindow, span: Span): { start: number; rows: BlockWithPlacement[] } {
+  const { at, count, length } = span
+  const start = Math.max(0, Math.min(at.index, length))
+  const take = Math.min(count, length - start)
+  if (take <= 0) return { start, rows: [] }
+  if (start * 2 <= length) return { start, rows: childRowsIn(ctx, parentId, { ...base, limit: take, offset: start }).rows }
+  return { start, rows: childRowsIn(ctx, parentId, { ...base, last: true, limit: take, offset: length - start - take }).rows }
 }
 
 /** The rows a count walks from a list's end before it tries the other end (`rowsBeforePlace`); a test sets it low. */
@@ -174,7 +209,8 @@ export const countStretch = { rows: 1024 }
  * its stretch is exact, so a window at a long list's start or end walks a
  * stretch of it, whatever index its caller held.
  */
-function rowsBeforePlace(ctx: Ctx, parentId: string | null, base: ChildRowsWindow, before: readonly [string, number], length: number, index: number): number {
+function rowsBeforePlace(ctx: Ctx, parentId: string | null, base: ChildRowsWindow, before: readonly [string, number], list: { length: number; index: number }): number {
+  const { length, index } = list
   const nearStart = index * 2 <= length
   const near = Math.max(0, Math.min(index, length - index))
   for (let stretch = Math.max(countStretch.rows, 2 * near); ; stretch *= 4) {
@@ -197,8 +233,7 @@ function hiddenIn(
   ctx: Ctx,
   parentId: string | null,
   rows: BlockWithPlacement[],
-  start: number,
-  length: number,
+  { start, length }: { start: number; length: number },
   { hideDone, shown }: { hideDone: boolean; shown: readonly string[] | undefined },
 ): { hidden?: string[] } {
   if (rows.length === 0 && length > 0) return {}
@@ -220,7 +255,7 @@ function hiddenIn(
  * The window of a list a view sorts or groups: every row placed in the
  * view's order, the window cut from it.
  */
-function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, at: ListAt, count: number): ListWindow {
+function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, { at, count }: Cut): ListWindow {
   const all = childRowsIn(ctx, parentId, w).rows
   const shown = placeInView(ctx.db, view, all).sort((a, b) => present(a.view).rank - present(b.view).rank)
   const id = anchorOf(at)
@@ -240,7 +275,7 @@ function windowRange(at: ListAt, count: number, length: number, found: number): 
 }
 
 /** The window of a list whose order the main process keeps: its rows read by their placements. */
-function fromKept(ctx: Ctx, parentId: string, view: BlockView, kept: KeptOrder, at: ListAt, count: number): ListWindow {
+function fromKept(ctx: Ctx, parentId: string, view: BlockView, kept: KeptOrder, { at, count }: Cut): ListWindow {
   const id = anchorOf(at)
   const found = id === null ? -1 : kept.indexOf(id, 'around' in at && at.block === true)
   const [start, end] = windowRange(at, count, kept.length, found)

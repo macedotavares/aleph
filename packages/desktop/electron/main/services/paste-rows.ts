@@ -13,7 +13,7 @@
 // receipt is what undo and redo need.
 
 import { randomUUID } from 'node:crypto'
-import { emptyRowText, hostTimeZone, newBlockId, present } from '@aleph/shared'
+import { emptyRowText, hostTimeZone, present } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -22,13 +22,9 @@ import {
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
-  TRAIL_KIND,
-  canonicalTagName,
   generateNKeysBetween,
   pasteIsOrg,
   readRowsClipboardPayload,
-  textToContent,
-  unescapeOrgLabel,
   type CopyOp,
   type DuplicateRowsRequest,
   type PasteReceipt,
@@ -38,13 +34,9 @@ import {
   type RowsClipboardPayload,
 } from '@aleph/shared'
 import {
-  ANCHOR_IDS,
-  flattenOrgLabel,
-  indexToKey,
   parseFragment,
   parsePlacementLine,
   textFragmentRoots,
-  walkLink,
   type FragmentNode,
 } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
@@ -52,25 +44,17 @@ import { statement } from '../db/statements.js'
 import { runSteps } from './write-line.js'
 import { addTag } from './tag-edits.js'
 import { resolveTagForTemplateBlock, syncTagTemplate } from './tag-blocks.js'
-import { blockLabel } from './code-blocks.js'
-import { canonicalizeContentLinks } from './canonical.js'
 import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
 import { assertNotIntoLibrary, fileIfUnplaced, reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
-import { namesColumn, normalizeNames } from './names.js'
-import { isInsideItself, movePlacement, removePlacement } from './placement-edits.js'
-import { stripOrgLinks } from './org-links.js'
+import { movePlacement, removePlacement } from './placement-edits.js'
 import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-routing.js'
-import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from './drawer-fields.js'
+import { readFieldLookups } from './drawer-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from './take-away.js'
-import { isEmptied } from './taken-rows.js'
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
-import { setTrailQuestionFromOrg } from './trail-question.js'
-import { readDrawerView, writeViewRow } from './views.js'
-
-const ANCHORS = new Set<string>(ANCHOR_IDS)
+import { ANCHORS, blockExists, insertNode, isTrashed, place, type Run } from './paste-node.js'
 
 /** Parents no paste of rows writes under: their children are the app's. */
 const CLOSED_PARENTS = new Set<string>([
@@ -89,39 +73,6 @@ interface Slot {
   upper: string | null
   /** The empty row a `replace` paste trashes. */
   replace: string | null
-}
-
-/** What a paste has made so far. */
-interface Run {
-  now: number
-  /** Drawer keys and the tag bindings, read once per paste through the loader's own reader: a definition in the trash names a field by its id alone, as a load reads it. */
-  lookups: FieldLookups
-  /** Tags to add once the subtrees are in, so seeding sees the template copies already there. */
-  tags: Array<[string, string]>
-  /** Every block the paste made or placed, for Library filing. */
-  touched: string[]
-  refused: number
-  /** The placement each heading became, in pre-order; null where it made none. */
-  headings: Array<string | null>
-  /**
-   * Where the rows came from, for a block whose text holds none
-   * (docs/plans/mcp-and-api.md): `pasted` for text from outside Aleph; none
-   * for Aleph's own rows, which keep theirs.
-   */
-  origin: string | null
-  /**
-   * Whether each row keeps the box its heading has as its tags come: Aleph's
-   * own rows, copied (a paste of copied rows, a Duplicate, a copy at the
-   * key), where a row whose box was taken off copies with none (your answer
-   * of 2026-11-23). Text from outside takes the box its tags give.
-   */
-  keepBoxes: boolean
-  /**
-   * A copy made at the key (`copyRowsAt`): the ids, parent and position of
-   * each row the window made, in the order the rows are made, each heading
-   * taking the next. Absent for a paste the main process makes alone.
-   */
-  ids?: CopyOp['made']
 }
 
 // --- public ------------------------------------------------------------------
@@ -153,7 +104,7 @@ export function pasteRowsSteps(ctx: Ctx, request: PasteRowsRequest): WriteSteps<
   return {
     kind: 'add',
     total: roots.length,
-    steps: placeRootsSteps(ctx, request.target, roots, payload, request.asClones === true, payload === null ? 'pasted' : null),
+    steps: placeRootsSteps(ctx, request.target, roots, payload, { asClones: request.asClones === true, origin: payload === null ? 'pasted' : null }),
   }
 }
 
@@ -244,37 +195,53 @@ export function undoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
   function* steps(): Generator<number, void, void> {
     let done = 0
     for (const row of [...receipt.restored].reverse()) {
-      if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
-      if (placementExists(db, row.placementId)) {
-        movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition)
-      }
-      if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
+      undoRestoredRow(ctx, receipt, row)
       yield ++done
     }
     for (const row of receipt.placed) {
-      if (placementExists(db, row.placementId)) {
-        if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
-        removePlacement(ctx, row.placementId)
-        // A node a cut kept, placed by the paste alone: filed, as a delete files
-        // one (EA13d; until then it stood nowhere, and a load dropped it).
-        fileIfUnplaced(db, row.blockId)
-      }
+      undoPlacedRow(ctx, receipt, row)
       yield ++done
     }
     // The rows it made go for good, held for a redo (`take-away.ts`); one
     // something else holds by now goes to the trash, as a Delete takes it.
     for (const row of receipt.created) {
-      if (!isTrashed(db, row.blockId) && !isHeld(db, row.blockId)) takeAwayMade(ctx, row.blockId)
+      takeAwayIfFree(ctx, row.blockId)
       yield ++done
     }
     // And the tags it made new: for good while nothing holds them, else to the trash.
     for (const tagBlockId of receipt.tagBlocks) {
-      if (!isTrashed(db, tagBlockId) && !isHeld(db, tagBlockId)) takeAwayMade(ctx, tagBlockId)
+      takeAwayIfFree(ctx, tagBlockId)
       yield ++done
     }
     if (receipt.replaced !== null && isTrashed(db, receipt.replaced)) restoreBlock(ctx, receipt.replaced)
   }
   return { kind: 'delete', total: receiptRows(receipt), steps: steps() }
+}
+
+/** A row a cut moved, put back where the cut left it, and trashed if it isn't already. */
+function undoRestoredRow(ctx: Ctx, receipt: PasteReceipt, row: PasteReceipt['restored'][number]): void {
+  const { db } = ctx
+  if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
+  if (placementExists(db, row.placementId)) {
+    movePlacement(ctx, row.placementId, row.fromParentId, row.fromPosition)
+  }
+  if (!isTrashed(db, row.blockId)) trashBlock(ctx, row.blockId)
+}
+
+/** A placement the paste made, taken away. */
+function undoPlacedRow(ctx: Ctx, receipt: PasteReceipt, row: PasteReceipt['placed'][number]): void {
+  const { db } = ctx
+  if (!placementExists(db, row.placementId)) return
+  if (receipt.fill !== undefined) unfillOnMove(ctx, row.blockId, receipt.fill)
+  removePlacement(ctx, row.placementId)
+  // A node a cut kept, placed by the paste alone: filed, as a delete files
+  // one (EA13d; until then it stood nowhere, and a load dropped it).
+  fileIfUnplaced(db, row.blockId)
+}
+
+/** A block the paste made, gone for good unless it is trashed or something holds it. */
+function takeAwayIfFree(ctx: Ctx, blockId: string): void {
+  if (!isTrashed(ctx.db, blockId) && !isHeld(ctx.db, blockId)) takeAwayMade(ctx, blockId)
 }
 
 /** Put a paste back with the same IDs. A clone placed again gets a fresh placement, in the receipt returned. */
@@ -291,26 +258,20 @@ export function redoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
     let done = 0
     if (receipt.replaced !== null && !isTrashed(db, receipt.replaced)) trashBlock(ctx, receipt.replaced)
     for (const tagBlockId of receipt.tagBlocks) {
-      if (isTrashed(db, tagBlockId) || isHeld(db, tagBlockId)) bringBackTaken(ctx, tagBlockId)
+      bringBackIfTaken(ctx, tagBlockId)
       yield ++done
     }
     for (const row of receipt.created) {
-      if (isTrashed(db, row.blockId) || isHeld(db, row.blockId)) bringBackTaken(ctx, row.blockId)
+      bringBackIfTaken(ctx, row.blockId)
       yield ++done
     }
     const placed: PasteReceipt['placed'] = []
     for (const row of receipt.placed) {
-      const placementId = randomUUID()
-      statement(db,
-        'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
-      ).run(placementId, row.blockId, row.parentId, row.position, nowMs(), row.isReference ? 1 : 0)
-      reconcileLibraryFiling(ctx, row.blockId)
-      placed.push({ ...row, placementId })
+      placed.push(placeAgain(ctx, row))
       yield ++done
     }
     for (const row of receipt.restored) {
-      if (isTrashed(db, row.blockId)) restoreBlock(ctx, row.blockId)
-      if (placementExists(db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition)
+      redoRestoredRow(ctx, row)
       yield ++done
     }
     // The fill the paste made, written again with the same ids.
@@ -321,6 +282,27 @@ export function redoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
     return { ...receipt, placed }
   }
   return { kind: 'add', total: receiptRows(receipt), steps: steps() }
+}
+
+/** A block the paste made, brought back when it is trashed or something holds it. */
+function bringBackIfTaken(ctx: Ctx, blockId: string): void {
+  if (isTrashed(ctx.db, blockId) || isHeld(ctx.db, blockId)) bringBackTaken(ctx, blockId)
+}
+
+/** A node the paste placed, placed again under a fresh placement. */
+function placeAgain(ctx: Ctx, row: PasteReceipt['placed'][number]): PasteReceipt['placed'][number] {
+  const placementId = randomUUID()
+  statement(ctx.db,
+    'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(placementId, row.blockId, row.parentId, row.position, nowMs(), row.isReference ? 1 : 0)
+  reconcileLibraryFiling(ctx, row.blockId)
+  return { ...row, placementId }
+}
+
+/** A row a cut moved, restored and moved in again. */
+function redoRestoredRow(ctx: Ctx, row: PasteReceipt['restored'][number]): void {
+  if (isTrashed(ctx.db, row.blockId)) restoreBlock(ctx, row.blockId)
+  if (placementExists(ctx.db, row.placementId)) movePlacement(ctx, row.placementId, row.toParentId, row.toPosition)
 }
 
 // --- the paste -----------------------------------------------------------------
@@ -379,7 +361,7 @@ export function copyRowsAt(ctx: Ctx, op: CopyOp): void {
  * and redo take.
  */
 export function pasteHeadings(ctx: Ctx, target: PasteTarget, roots: FragmentNode[]): PastedRows {
-  const out = ctx.db.transaction(() => runSteps(placeRootsSteps(ctx, target, roots, null, false)))()
+  const out = ctx.db.transaction(() => runSteps(placeRootsSteps(ctx, target, roots, null, { asClones: false, origin: null })))()
   ctx.requestOrgSync()
   return out
 }
@@ -394,12 +376,11 @@ function* placeRootsSteps(
   target: PasteTarget,
   roots: FragmentNode[],
   payload: RowsClipboardPayload | null,
-  asClones: boolean,
-  origin: string | null = null,
+  options: { asClones: boolean; origin: string | null },
 ): Generator<number, PastedRows, void> {
   const { db } = ctx
   const slot = resolveSlot(ctx, target)
-  const run: Run = { now: nowMs(), lookups: readFieldLookups(db), tags: [], touched: [], refused: 0, headings: [], origin, keepBoxes: payload !== null }
+  const run: Run = { now: nowMs(), lookups: readFieldLookups(db), tags: [], touched: [], refused: 0, headings: [], origin: options.origin, keepBoxes: payload !== null }
   const receipt = emptyReceipt()
 
   // A cut moves rows within the workspace it was cut in; anywhere else it is a copy.
@@ -408,38 +389,9 @@ function* placeRootsSteps(
 
   const keys = generateNKeysBetween(slot.lower, slot.upper, roots.length)
   const made: Array<{ placementId: string; blockId: string }> = []
+  const roster: RootPaste = { ctx, slot, run, receipt, payload, asClones: options.asClones, sameWorkspace }
   for (let i = 0; i < roots.length; i++) {
-    const node = present(roots[i])
-    const key = present(keys[i])
-    const source = payload?.rows[i]
-    let row: { placementId: string; blockId: string } | null = null
-    let refused = false
-    if (source !== undefined && payload !== null && ((payload.mode === 'cut' && sameWorkspace) || asClones)) {
-      const back = bringBack(ctx, source, slot.parentId, key, payload.mode === 'cut' && sameWorkspace, asClones, receipt, run)
-      if (back === 'refused' || back !== null) {
-        run.headings.push(back === 'refused' ? null : back.placementId)
-        skipHeadings(node, run)
-      }
-      if (back === 'refused') refused = true
-      else row = back
-    }
-    if (row === null && !refused) {
-      row = insertNode(ctx, node, slot.parentId, key, run)
-      if (row !== null && !run.touched.includes(row.blockId)) run.touched.push(row.blockId)
-      if (row !== null) {
-        if (isPlacementOfExisting(node, row, db)) {
-          receipt.placed.push({
-            placementId: row.placementId,
-            blockId: row.blockId,
-            parentId: slot.parentId,
-            position: key,
-            isReference: parsePlacementLine(node.block.content)?.isReference ?? false,
-          })
-        } else {
-          receipt.created.push(row)
-        }
-      }
-    }
+    const row = placeRoot(roster, present(roots[i]), present(keys[i]), payload?.rows[i])
     if (row !== null) made.push(row)
     yield i + 1
   }
@@ -461,6 +413,54 @@ function* placeRootsSteps(
     refused: run.refused,
     receipt,
   }
+}
+
+/** What the roots of one paste share while each is placed. */
+interface RootPaste {
+  ctx: Ctx
+  slot: Slot
+  run: Run
+  receipt: PasteReceipt
+  payload: RowsClipboardPayload | null
+  asClones: boolean
+  /** A cut moves rows within the workspace it was cut in. */
+  sameWorkspace: boolean
+}
+
+/** A root of the paste at `key`, `source` its row on the clipboard: brought back whole, or written as a load reads it. Null where it is refused. */
+function placeRoot(st: RootPaste, node: FragmentNode, key: string, source: RowsClipboardPayload['rows'][number] | undefined): { placementId: string; blockId: string } | null {
+  const { ctx, slot, run, receipt } = st
+  const back = bringRoot(st, node, key, source)
+  if (back === 'refused') return null
+  if (back !== null) return back
+  const row = insertNode(ctx, node, slot.parentId, key, run)
+  if (row === null) return null
+  if (!run.touched.includes(row.blockId)) run.touched.push(row.blockId)
+  if (isPlacementOfExisting(node, row, ctx.db)) {
+    receipt.placed.push({
+      placementId: row.placementId,
+      blockId: row.blockId,
+      parentId: slot.parentId,
+      position: key,
+      isReference: parsePlacementLine(node.block.content)?.isReference ?? false,
+    })
+  } else {
+    receipt.created.push(row)
+  }
+  return row
+}
+
+/** A root a cut or Paste as Clones brings back whole; 'refused' where the node can't go, null where it comes in as a copy. */
+function bringRoot(st: RootPaste, node: FragmentNode, key: string, source: RowsClipboardPayload['rows'][number] | undefined): { placementId: string; blockId: string } | 'refused' | null {
+  const { payload, run } = st
+  const cut = payload?.mode === 'cut' && st.sameWorkspace
+  if (source === undefined || payload === null || !(cut || st.asClones)) return null
+  const back = bringBack(st.ctx, source, { parentId: st.slot.parentId, key, cut, asClone: st.asClones }, st.receipt, run)
+  if (back !== null) {
+    run.headings.push(back === 'refused' ? null : back.placementId)
+    skipHeadings(node, run)
+  }
+  return back
 }
 
 /**
@@ -513,14 +513,12 @@ function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteR
 function bringBack(
   ctx: Ctx,
   source: RowsClipboardPayload['rows'][number],
-  parentId: string,
-  key: string,
-  cut: boolean,
-  asClone: boolean,
+  landing: { parentId: string; key: string; cut: boolean; asClone: boolean },
   receipt: PasteReceipt,
   run: Run,
 ): { placementId: string; blockId: string } | 'refused' | null {
   const { db } = ctx
+  const { parentId, key, cut, asClone } = landing
   if (!blockExists(db, source.blockId) || ANCHORS.has(source.blockId)) return null
   const trashed = isTrashed(db, source.blockId)
   const placement =
@@ -547,186 +545,13 @@ function bringBack(
   if ((detached || asClone) && !trashed) {
     // Pasted as a clone, it is one the way a mention's is: it stays a clone.
     const isReference = asClone || source.clone
-    const placementId = place(ctx, source.blockId, parentId, key, isReference, run)
+    const placementId = place(ctx, source.blockId, { parentId, key, isReference }, run)
     if (placementId === null) return 'refused'
     receipt.placed.push({ placementId, blockId: source.blockId, parentId, position: key, isReference })
     run.touched.push(source.blockId)
     return { placementId, blockId: source.blockId }
   }
   return null
-}
-
-/** A placement of a live node under `parentId`, or null (and a refusal) where one can't go. */
-function place(ctx: Ctx, blockId: string, parentId: string, key: string, isReference: boolean, run: Run): string | null {
-  const { db } = ctx
-  const already = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(blockId, parentId)
-  if (already !== undefined || blockId === parentId || isInsideItself(db, blockId, parentId)) {
-    run.refused += 1
-    return null
-  }
-  const placementId = randomUUID()
-  statement(db,
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(placementId, blockId, parentId, key, run.now, isReference ? 1 : 0)
-  return placementId
-}
-
-/** One heading and its subtree under `parentId`, as a load reads it. */
-function insertNode(
-  ctx: Ctx,
-  node: FragmentNode,
-  parentId: string,
-  key: string,
-  run: Run,
-): { placementId: string; blockId: string } | null {
-  const { db } = ctx
-  const block = node.block
-  // At the key, the row the window made for this heading (`Run.ids`).
-  const given = run.ids === undefined ? undefined : run.ids.shift()
-  if (run.ids !== undefined && given?.parentId !== parentId) throw AppError.invalidInput(`The copy makes another row than the edit made under ${parentId}`)
-
-  // A bare placement line places the node it names. A node this workspace
-  // doesn't have becomes a row holding the link's label.
-  const sole =
-    block.id === null && block.note === '' && block.task === null && block.planning === null && node.children.length === 0
-      ? parsePlacementLine(block.content)
-      : null
-  if (sole !== null) {
-    if (isLive(db, sole.uuid) && !ANCHORS.has(sole.uuid)) {
-      if (given !== undefined) throw AppError.invalidInput(`The copy places ${sole.uuid} again`)
-      const placementId = place(ctx, sole.uuid, parentId, key, sole.isReference, run)
-      run.headings.push(placementId)
-      if (placementId === null) return null
-      run.touched.push(sole.uuid)
-      return { placementId, blockId: sole.uuid }
-    }
-    block.content = textToContent(flattenOrgLabel(block.content))
-  }
-
-  // Rule 3: an ID the index holds, live or trashed, is a copy's; one it
-  // doesn't hold is kept, with its times and other names.
-  const kept = block.id !== null && !blockExists(db, block.id) && !ANCHORS.has(block.id)
-  if (kept && given !== undefined) throw AppError.invalidInput(`The copy keeps an ID the index lacks: ${String(block.id)}`)
-  const blockId = given?.blockId ?? (kept && block.id !== null ? block.id : newBlockId(run.now))
-  const createdAt = kept ? (block.createdAt ?? run.now) : run.now
-  const updatedAt = kept ? (block.updatedAt ?? createdAt) : run.now
-  const isCode = block.kind === 'code'
-  const content = isCode ? block.content : settleLinks(db, block.content, blockId)
-  // A template mark names its source; one that names nothing here is dropped.
-  const source = block.templateSourceId !== null && blockExists(db, block.templateSourceId) ? block.templateSourceId : null
-  const aliases = kept ? namesColumn(normalizeNames(block.aliases, blockLabel(content, block.kind))) : null
-
-  statement(db,
-    'INSERT INTO blocks (id, content, type, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, created_at, updated_at) ' +
-      'VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  ).run(
-    blockId,
-    content,
-    block.kind,
-    source === null ? null : block.templateTag,
-    source,
-    block.note,
-    block.task,
-    block.task === 'done' ? block.closedAt : null,
-    block.planning,
-    block.lastRepeat,
-    block.codeHeader,
-    block.clipPlace,
-    block.clipDocument,
-    aliases,
-    block.origin ?? run.origin,
-    createdAt,
-    updatedAt,
-  )
-  if (block.kind === 'search' && block.queryJson !== null) {
-    statement(db, 'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, ?)').run(
-      blockId,
-      block.queryJson,
-      run.now,
-    )
-  }
-  if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, run.now)
-  // The list's view, as a load reads it (`load.ts`): a field its keys name
-  // that this workspace lacks is dropped, and the rest of the view stays.
-  const view = readDrawerView(block, (key) => fieldOfKey(run.lookups, key))
-  if (view !== null) writeViewRow(db, blockId, view, run.now)
-  const placementId = given?.placementId ?? randomUUID()
-  statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
-    placementId,
-    blockId,
-    parentId,
-    given?.position ?? key,
-    run.now,
-  )
-  run.headings.push(placementId)
-  run.touched.push(blockId)
-  writeFields(db, blockId, block.properties, block.tags, block.hiddenKeys, run)
-  // The Template rows taken out of the copied node stay out of the copy
-  // (docs/plans/template-rows-you-delete.md).
-  for (const sourceId of block.templateDeleted) {
-    statement(
-      db,
-      'INSERT OR IGNORE INTO block_template_declines (block_id, source_id, created_at) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM blocks WHERE id = ?)',
-    ).run(blockId, sourceId, run.now, sourceId)
-  }
-  for (const tag of block.tags) {
-    const name = canonicalTagName(tag)
-    if (name !== '') run.tags.push([blockId, name])
-  }
-
-  node.children.forEach((child, i) => insertNode(ctx, child, blockId, indexToKey(i), run))
-  return { placementId, blockId }
-}
-
-/** The drawer's values and hidden marks, as the loader writes them (load.ts). */
-function writeFields(
-  db: Database,
-  blockId: string,
-  properties: Array<[string, string]>,
-  tags: string[],
-  hiddenKeys: string[],
-  run: Run,
-): void {
-  const { lookups, now } = run
-  const insertProp = statement(db,
-    'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-  )
-  const findProp = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
-  const insertValueBlock = statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
-  const insertValue = statement(db,
-    'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  )
-  const canonicalTags = tags.map(canonicalTagName)
-  for (const [key, parsedRaw] of groupDrawerValues(properties)) {
-    // Each value the line lists, as a load reads it.
-    const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
-    if (values.length === 0) continue
-    const row = drawerFieldRow(lookups, blockId, key, canonicalTags, values)
-    insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
-    const actualPropId = (findProp.get(blockId, row.key) as { id: string } | undefined)?.id ?? row.id
-    values.forEach(([val, refId], pos) => {
-      let ref = refId
-      let label = val
-      if (ref === null) {
-        // A free-text value gets a value block of its own, as the loader
-        // gives one: shared with the original, an edit would change both.
-        ref = newBlockId(now)
-        insertValueBlock.run(ref, settleLinks(db, val, ref), now, now)
-        label = stripOrgLinks(val)
-      }
-      insertValue.run(randomUUID(), actualPropId, label, ref, pos, now, now)
-    })
-  }
-  const hasFieldRow = statement(db, 'SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
-  for (const key of hiddenKeys) {
-    const propertyId = fieldOfKey(lookups, key)
-    if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
-    statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(
-      blockId,
-      propertyId,
-      now,
-    )
-  }
 }
 
 // --- where it lands --------------------------------------------------------------
@@ -792,19 +617,6 @@ function isEmptyRow(db: Database, blockId: string): boolean {
 
 // --- small reads ---------------------------------------------------------------
 
-function blockExists(db: Database, id: string): boolean {
-  return statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
-}
-
-/** In the trash, or an empty row a delete took away for good: gone from the outline, and a restore brings it back. */
-function isTrashed(db: Database, id: string): boolean {
-  return statement(db, 'SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined || isEmptied(db, id)
-}
-
-function isLive(db: Database, id: string): boolean {
-  return blockExists(db, id) && !isTrashed(db, id)
-}
-
 function placementExists(db: Database, id: string): boolean {
   return statement(db, 'SELECT 1 FROM placements WHERE id = ?').get(id) !== undefined
 }
@@ -821,42 +633,6 @@ function skipHeadings(node: FragmentNode, run: Run): void {
     run.headings.push(null)
     skipHeadings(child, run)
   }
-}
-
-/**
- * A row's links as they should land: a link to a node this workspace has
- * points where a load would point it, and one to a node it doesn't have
- * becomes its label (a load would make a stub node for it in the Library).
- */
-function settleLinks(db: Database, content: string, selfId: string): string {
-  if (!content.includes('[[id:')) return content
-  const enc = new TextEncoder()
-  const dec = new TextDecoder()
-  const bytes = enc.encode(content)
-  const out: string[] = []
-  let i = 0
-  let textStart = 0
-  let changed = false
-  while (i < bytes.length) {
-    if (bytes[i] === 0x5b) {
-      const hit = walkLink(bytes, i)
-      if (hit !== null) {
-        const [idStart, labelStart, labelEnd] = hit
-        const uuid = dec.decode(bytes.subarray(idStart, labelStart - 2))
-        if (!isLive(db, uuid)) {
-          out.push(dec.decode(bytes.subarray(textStart, i)))
-          out.push(unescapeOrgLabel(dec.decode(bytes.subarray(labelStart, labelEnd))))
-          i = labelEnd + 2
-          textStart = i
-          changed = true
-          continue
-        }
-      }
-    }
-    i += 1
-  }
-  const labelled = changed ? out.join('') + dec.decode(bytes.subarray(textStart)) : content
-  return canonicalizeContentLinks(db, labelled, selfId)
 }
 
 function emptyReceipt(): PasteReceipt {

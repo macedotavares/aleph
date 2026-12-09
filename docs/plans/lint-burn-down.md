@@ -897,3 +897,25 @@ Not run: e2e, timings, the full suite.
 `open-workspace.ts`: the launch sequence is named steps over one state object (`docs/plans/open-workspace-split.md`). Frozen
 `complexity` 1 to 0, `max-depth` 14 to 0, `max-lines-per-function` 1 to 0, `sonarjs/cognitive-complexity` 2 to 1
 (`writeWorkspaceFiles` stays). The local-state half of the file moved to `local-state.ts` to hold the size limit.
+
+## Pass 11: structural rules in outline-edits, paste-rows, search, SearchSetupPanel and list-window (2026-12-09)
+
+Frozen findings of `sonarjs/cognitive-complexity`, `complexity`, `max-lines-per-function`, `max-depth` and `max-params`, by file:
+
+| File | Before | After | What stays |
+| --- | --- | --- | --- |
+| `shared/src/outline-edits.ts` | 19 | 4 | `max-params` of `childEdit`, `copyEdit`, `dropEdit`, `outdentEdit` |
+| `services/paste-rows.ts` | 11 | 0 | |
+| `services/search.ts` | 9 | 0 | |
+| `components/SearchSetupPanel.tsx` | 8 | 1 | the 543-line `SearchSetupPanel` component |
+| `services/list-window.ts` | 8 | 0 | |
+
+Moves to keep size ceilings: `outline-keys.ts` (position keys, move op, laid-out block) and `outline-copy.ts` (the copied row) beside `outline-edits.ts`; `paste-node.ts` (one heading and its subtree, the field writer, link settling) beside `paste-rows.ts`; `block-kind-change.ts` (a kind change's checks and followers) beside `search.ts`. SQL text is unchanged.
+
+Skipped, with the reason:
+
+- The four `max-params` in `outline-edits.ts` are exported signatures called from held files (`useRowGestures.tsx`, `useOutlinerDnD.tsx`) and from many tests; an options object moves every call.
+- The `SearchSetupPanel` component is one 543-line function (state, effects, handlers and markup); it wants its own split into hooks and a body.
+- Other files with three or more structural findings (not held) were not reached in this pass.
+
+Checks: eslint with an empty suppression file on each file, `lint:prune`, `tsc` (shared; desktop all four programs), `check:ratchet`, `check:readmes`, `check:dependencies`, the commit hook; vitest for shared `outline-edits*` and `paste-outline`; desktop `outline-edit` (the prediction walk), `kept-index`, the paste, take-away, write-line, origin, field-from-parent, tag-children, trail-keep, clippings, file-nodes, long-write and paste-step tests; the search, meaning, kept, candidate, template-copy, code-block, value-label and change-set tests; SearchSetupPanel and its round-trip; list-window, list-filter, list-kept, kept-during-write and statement-scans. One timing assertion in `value-labels.test.ts` (50 ms a step) failed under load and passed alone. Not run: e2e, timings, the full suite.

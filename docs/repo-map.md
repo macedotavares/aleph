@@ -9,22 +9,22 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 620, most imported first.
+Showing 50 of 626, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 258 files
+- `present` (function) packages/shared/src/present.ts, 259 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 75 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 74 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 77 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 75 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 36 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 31 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `Block` (interface) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 22 files
-- `Block` (interface) packages/shared/src/types/block.ts, 22 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
@@ -48,10 +48,10 @@ Showing 50 of 620, most imported first.
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
+- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
-- `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 10 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
@@ -72,11 +72,12 @@ Showing 40 of 109, most imported first.
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 8 files
+- `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 7 files
-- `parsePlacementLine` (function) packages/org/src/links.ts, 7 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 6 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
 - `parse` (function) packages/org/src/parse.ts, 5 files
+- `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
@@ -86,7 +87,6 @@ Showing 40 of 109, most imported first.
 - `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
-- `FragmentNode` (interface) packages/org/src/fragment.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -131,11 +131,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1445, most imported first.
+Showing 60 of 1453, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 102 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 46 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 122 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 104 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 48 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 16 files

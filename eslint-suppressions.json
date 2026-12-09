@@ -1362,17 +1362,6 @@
       "count": 3
     }
   },
-  "packages/desktop/electron/main/services/list-window.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 5
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/desktop/electron/main/services/mention-links.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -1389,20 +1378,6 @@
     },
     "max-lines": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/paste-rows.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 4
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 4
     }
   },
   "packages/desktop/electron/main/services/place-pins.test.ts": {
@@ -1525,17 +1500,8 @@
     "aleph/no-sql-interpolation": {
       "count": 2
     },
-    "complexity": {
-      "count": 3
-    },
     "max-lines": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 4
     }
   },
   "packages/desktop/electron/main/services/semantic-documents.ts": {
@@ -2217,17 +2183,8 @@
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
-    "complexity": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     }
   },
   "packages/desktop/src/components/TagSettingsRows.tsx": {
@@ -3723,17 +3680,11 @@
     }
   },
   "packages/shared/src/outline-edits.ts": {
-    "complexity": {
-      "count": 6
-    },
     "max-lines": {
       "count": 1
     },
     "max-params": {
-      "count": 5
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 8
+      "count": 4
     }
   },
   "packages/shared/src/paste-outline.ts": {
