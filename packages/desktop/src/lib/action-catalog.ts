@@ -87,6 +87,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', fixed: true },
   { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab' },
   { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab' },
+  // Cmd+Opt+T, since Cmd+Shift+T is Add tag (your answer, 2026-12-02, backlog #141).
+  { id: 'app.reopen-tab', name: 'Reopen closed tab', group: 'App', keys: 'Mod+Alt+T' },
   { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS },
   { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z' },
   { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z' },

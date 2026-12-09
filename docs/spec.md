@@ -4283,6 +4283,10 @@ remembers in each section (§11.12).
   bullet, opens that node there.
   File › Close Tab (Cmd+W) closes the tab, and the window with its last;
   Ctrl+Tab and Ctrl+Shift+Tab step to the next tab and the one before.
+  Cmd+Opt+T brings back the tab closed last, where it stood, with its page
+  and its Back and Forward, and again the one closed before it, as far as
+  twenty; the command palette offers "Reopen closed tab" while one waits
+  (backlog #141, 2026-12-09). Settings › Shortcuts lists it, rebindable.
   Switching tabs cross-fades, as a section switch does.
 - **A second window**: File › New Window (Cmd+Shift+N) opens one beside
   the focused one, with its own tabs; only the first keeps its size and
@@ -4290,7 +4294,14 @@ remembers in each section (§11.12).
   rows again once the writes pause, the rows and titles not being typed in
   taking their text from the index. The theme is the app's: set in either window,
   both take it at once, sidebar and page (2026-10-09).
-- Tabs last the session: each launch opens on Today, in one tab.
+- **Kept across launches** (backlog #141, 2026-12-09; until then tabs
+  lasted the session): the first window opens on the tabs it had, each on
+  the page it showed, the same one in front, and the side pane on its tabs
+  and pages, or closed. Back and Forward start empty. A page whose node is
+  gone meanwhile (deleted on another computer, or in an edit outside Aleph)
+  opens on the nearest node above it, as a reload moves it. They are kept
+  per workspace on this computer, out of the workspace's files, as the
+  collapsed rows are. A second window opens on Today and keeps nothing.
 
 **Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, a
 Shift+click on a pill, or a Shift+double-click on a bullet, opens a side pane on the right of the window: a view

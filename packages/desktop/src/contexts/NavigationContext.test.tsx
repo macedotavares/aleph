@@ -21,6 +21,7 @@ import { localDataService } from '../services/local-data-service.js'
 const reports = vi.hoisted(() => [] as ActivityReport[])
 vi.mock('../services/activity.js', () => ({ reportActivity: (r: ActivityReport) => { reports.push(r) } }))
 import { NavigationProvider, jumpPathFrom, jumpPlace, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
+import { useKeptTabs } from '../hooks/useKeptTabs.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
 
@@ -382,5 +383,129 @@ describe('a reload that deleted a node', () => {
     await flush()
     expect(nav().view).toBe(shown)
     expect(nav().tabs).toBe(tabs)
+  })
+})
+
+describe('the tabs kept across launches (backlog #141)', () => {
+  const WS = '/workspaces/kept'
+  const flush = () => act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  function mountKept(held: string[]): { nav: () => Nav } {
+    vi.spyOn(localDataService, 'existingBlocks').mockImplementation(ids => Promise.resolve(ids.filter(id => held.includes(id))))
+    let current: Nav | null = null
+    function Probe() {
+      current = useNavigationContext()
+      return null
+    }
+    function Window() {
+      const kept = useKeptTabs(WS)
+      return (
+        <NavigationProvider initialTabs={kept.initialTabs} onTabsChange={kept.onTabsChange}>
+          <Probe />
+        </NavigationProvider>
+      )
+    }
+    render(<Window />)
+    return { nav: () => present(current) }
+  }
+
+  it('opens on the tabs the last launch left, the one in front in front', () => {
+    localStorage.setItem(`aleph:tabs:${WS}`, JSON.stringify({
+      views: [
+        { type: 'section', section: 'calendar' },
+        { type: 'block', rootId: HOME_BLOCK_ID, blockId: 'project', hoistStack: [HOME_BLOCK_ID], pathFrom: 0 },
+      ],
+      active: 1,
+    }))
+    const { nav } = mountKept([HOME_BLOCK_ID, 'project'])
+    expect(nav().tabs.map(t => t.view)).toMatchObject([{ section: 'calendar' }, { blockId: 'project' }])
+    expect(nav().activeTabId).toBe(nav().tabs[1]?.id)
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'project' })
+  })
+
+  it('keeps the tabs as they change, the page in front as it is now', () => {
+    const { nav } = mountKept([HOME_BLOCK_ID])
+    act(() => { nav().navigateToBlock('first', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { void nav().openInNewTab('second', [HOME_BLOCK_ID]) })
+    act(() => { nav().navigateToBlock('deeper', [HOME_BLOCK_ID, 'second'], 0, 'hoist') })
+    const kept = JSON.parse(localStorage.getItem(`aleph:tabs:${WS}`) ?? 'null') as { views: Array<{ blockId: string }>; active: number }
+    expect(kept.views.map(v => v.blockId)).toEqual(['first', 'deeper'])
+    expect(kept.active).toBe(1)
+  })
+
+  it('settles a kept page whose node is gone up its path, as a reload does', async () => {
+    localStorage.setItem(`aleph:tabs:${WS}`, JSON.stringify({
+      views: [{ type: 'block', rootId: HOME_BLOCK_ID, blockId: 'gone', hoistStack: [HOME_BLOCK_ID, 'people'], pathFrom: 0 }],
+      active: 0,
+    }))
+    const { nav } = mountKept([HOME_BLOCK_ID, 'people'])
+    await flush()
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'people', hoistStack: [HOME_BLOCK_ID] })
+  })
+
+  it('opens on Today with nothing kept, and keeps nothing for a window that keeps no tabs', () => {
+    const { nav } = mount()
+    expect(nav().view).toEqual({ type: 'section', section: 'calendar' })
+    act(() => { nav().navigateToBlock('first', [HOME_BLOCK_ID], 0, 'hoist') })
+    expect(localStorage.length).toBe(0)
+  })
+})
+
+describe('a closed tab reopened (backlog #141)', () => {
+  const flush = () => act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('comes back where it stood, with its page and its way back, the last closed first', async () => {
+    vi.spyOn(localDataService, 'existingBlocks').mockImplementation(ids => Promise.resolve([...ids]))
+    const { nav } = mount()
+    act(() => { nav().navigateToBlock('first', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { void nav().openInNewTab('second', [HOME_BLOCK_ID]) })
+    act(() => { nav().navigateToBlock('deeper', [HOME_BLOCK_ID, 'second'], 1, 'hoist') })
+    act(() => { void nav().openInNewTab('third', [HOME_BLOCK_ID]) })
+    const [a, b] = nav().tabs.map(t => t.id)
+    expect(nav().hasClosedTab()).toBe(false)
+    act(() => { nav().closeTab(b) })
+    act(() => { nav().closeTab(a) })
+    expect(nav().tabs.map(t => t.view)).toMatchObject([{ blockId: 'third' }])
+    expect(nav().hasClosedTab()).toBe(true)
+
+    act(() => { nav().reopenTab() })
+    await flush()
+    expect(nav().tabs.map(t => t.view)).toMatchObject([{ blockId: 'first' }, { blockId: 'third' }])
+    expect(nav().view).toMatchObject({ blockId: 'first' })
+
+    act(() => { nav().reopenTab() })
+    await flush()
+    expect(nav().tabs.map(t => t.view)).toMatchObject([{ blockId: 'first' }, { blockId: 'deeper' }, { blockId: 'third' }])
+    expect(nav().view).toMatchObject({ blockId: 'deeper' })
+    expect(nav().canGoBack).toBe(true)
+    expect(nav().hasClosedTab()).toBe(false)
+  })
+
+  it('does nothing with no tab closed, and moves a page whose node went meanwhile up its path', async () => {
+    vi.spyOn(localDataService, 'existingBlocks').mockImplementation(ids => Promise.resolve(ids.filter(id => id !== 'gone')))
+    const { nav } = mount()
+    act(() => { nav().reopenTab() })
+    await flush()
+    expect(nav().tabs).toHaveLength(1)
+    act(() => { void nav().openInNewTab('gone', [HOME_BLOCK_ID, 'people']) })
+    act(() => { nav().closeTab() })
+    act(() => { nav().reopenTab() })
+    await flush()
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'people' })
   })
 })

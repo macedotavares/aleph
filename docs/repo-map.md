@@ -198,7 +198,7 @@ Showing 60 of 1458, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1635, most imported first.
+Showing 60 of 1649, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 134 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
@@ -247,6 +247,7 @@ Showing 60 of 1635, most imported first.
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
+- `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 8 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
@@ -259,7 +260,6 @@ Showing 60 of 1635, most imported first.
 - `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 8 files
 - `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 8 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 8 files
-- `useRowList` (function) packages/desktop/src/contexts/RowsModelContext.tsx, 8 files
 
 ## packages/site
 

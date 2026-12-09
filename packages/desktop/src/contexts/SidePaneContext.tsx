@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
 import type { HelperTool } from './HelperPaneContext.js'
-import { blockView, jumpPlace, useNavigationContext, type AppView } from './NavigationContext.js'
+import { blockView, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
+import { keepSide, readKeptSide, type KeptSide } from '../lib/kept-tabs.js'
 
 // The split's side pane (W3, docs/plans/tabs-and-windows.md; a tab per
 // feature since side-pane-tabs, docs/plans/side-pane-tabs.md): a second view
@@ -49,6 +50,8 @@ interface SidePaneValue {
   register: (id: SideViewId, handle: SidePaneHandle | null) => void
   /** A view tab says what the bar shows of it; null as it goes. */
   report: (id: SideViewId, info: SideTabInfo | null) => void
+  /** A view tab says which page it shows now, for the pane kept across launches (backlog #141). */
+  noteView: (id: SideViewId, view: AppView) => void
   /** The tab in front walks, when it is a page or a location. */
   back: () => void
   forward: () => void
@@ -81,6 +84,7 @@ const NONE: SidePaneValue = {
   reorderTabs: () => {},
   register: () => {},
   report: () => {},
+  noteView: () => {},
   back: () => {},
   forward: () => {},
   takeRefocus: () => false,
@@ -123,18 +127,66 @@ function sameInfo(a: SideTabInfo | undefined, b: SideTabInfo): boolean {
   return a?.title === b.title && a.showsPage === b.showsPage && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
 }
 
-export function SidePaneProvider({ children }: { children: React.ReactNode }) {
+/**
+ * `keepAs`: the workspace whose side pane this window keeps on this
+ * computer, its tabs and the page each shows (backlog #141); null keeps
+ * nothing.
+ */
+export function SidePaneProvider({ children, keepAs = null }: { children: React.ReactNode; keepAs?: string | null }) {
   // Under the main view's navigation: its tabs are the window's.
   const { openInNewTab: openInMainTab, jumpToBlock } = useNavigationContext()
   const [state, setState] = useState<SideTabs>(NO_TABS)
   // Every change goes through `commit`, so a call in the same tick as another reads the first's result.
   const stateRef = useRef<SideTabs>(NO_TABS)
+  // The page each view tab shows now: its `view` is the one it opened on.
+  const shown = useRef(new Map<SideViewId, AppView>())
+  const keep = useCallback(() => {
+    if (keepAs === null) return
+    const s = stateRef.current
+    keepSide(keepAs, s.tabs.length === 0 ? null : {
+      tabs: s.tabs.map((t) => (t.kind === 'view' ? { kind: 'view', id: t.id, view: shown.current.get(t.id) ?? t.view } : { kind: 'tool', id: t.id, tool: t.tool })),
+      activeId: s.activeId,
+      recent: [...s.recent],
+    })
+  }, [keepAs])
   const commit = useCallback((next: SideTabs) => {
     stateRef.current = next
+    for (const id of shown.current.keys()) if (!next.tabs.some((t) => t.id === id)) shown.current.delete(id)
     setState(next)
-  }, [])
+    keep()
+  }, [keep])
+  const noteView = useCallback((id: SideViewId, view: AppView) => {
+    shown.current.set(id, view)
+    keep()
+  }, [keep])
   const handles = useRef(new Map<SideViewId, SidePaneHandle>())
   const opens = useRef(0)
+  // The pane as the last launch left it, once its nodes are checked: a page
+  // whose node is gone moves up its path, as a reload moves it, and a tool
+  // asking about a node gone closes. A pane opened before the check lands
+  // stays as it was opened.
+  useEffect(() => {
+    if (keepAs === null) return
+    const kept: KeptSide | null = readKeptSide(keepAs)
+    if (kept === null) return
+    let gone = false
+    const ids = [...new Set(kept.tabs.flatMap((t) => (t.kind === 'tool' ? [t.tool.from] : t.view.type === 'block' ? [t.view.blockId, ...t.view.hoistStack] : [])))]
+    void (ids.length === 0 ? Promise.resolve([]) : localDataService.existingBlocks(ids)).then((found) => {
+      if (gone || stateRef.current.tabs.length > 0) return
+      const held = new Set(found)
+      const tabs: SideTab[] = kept.tabs.flatMap((t): SideTab[] =>
+        t.kind === 'view'
+          ? [{ kind: 'view', id: t.id, key: ++opens.current, view: settledView(t.view, held) }]
+          : held.has(t.tool.from) ? [{ kind: 'tool', id: t.id, key: ++opens.current, tool: t.tool }] : [],
+      )
+      if (tabs.length === 0) return
+      const ids = new Set<SideTabId>(tabs.map((t) => t.id))
+      const recent = kept.recent.filter((r) => ids.has(r))
+      const activeId = kept.activeId !== null && ids.has(kept.activeId) ? kept.activeId : (recent[recent.length - 1] ?? tabs[0]?.id ?? null)
+      commit({ tabs, activeId, recent })
+    }, () => {})
+    return () => { gone = true }
+  }, [keepAs, commit])
   const refocus = useRef(false)
   const [infos, setInfos] = useState<SideInfos>(NO_INFOS)
 
@@ -224,9 +276,9 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
       tabs: state.tabs,
       activeId: state.activeId,
       openToSide, openFromMap, showTool, switchTab, closeTab, reorderTabs,
-      register, report, back, forward, takeRefocus, focusedPane, openInMainTab, openInMainView,
+      register, report, noteView, back, forward, takeRefocus, focusedPane, openInMainTab, openInMainView,
     }),
-    [state, openToSide, openFromMap, showTool, switchTab, closeTab, reorderTabs, register, report, back, forward, takeRefocus, focusedPane, openInMainTab, openInMainView],
+    [state, openToSide, openFromMap, showTool, switchTab, closeTab, reorderTabs, register, report, noteView, back, forward, takeRefocus, focusedPane, openInMainTab, openInMainView],
   )
   return (
     <SidePaneContext.Provider value={value}>

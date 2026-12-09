@@ -109,6 +109,14 @@ interface NavigationContextValue {
   cycleTab: (step: 1 | -1) => void
   /** The tabs in a new order, dragged in the bar: the same tabs, by id. */
   reorderTabs: (ids: string[]) => void
+  /**
+   * Brings back the tab closed last, where it stood, with its page and its
+   * way back as they were (Cmd+Opt+T, backlog #141). Nothing when no tab was
+   * closed this session.
+   */
+  reopenTab: () => void
+  /** Whether a tab closed this session waits to come back. */
+  hasClosedTab: () => boolean
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null)
@@ -253,6 +261,9 @@ interface TabState extends TabSummary {
 let tabCount = 0
 const newTabId = () => `tab-${++tabCount}`
 
+/** The closed tabs Cmd+Opt+T can bring back, the oldest let go past it. */
+const CLOSED_KEPT = 20
+
 /** The view a block opens in: its home path, as a jump opens it. */
 export function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
   if (fullPath.length === 0) {
@@ -297,17 +308,31 @@ export function NavigationProvider({
   initialView,
   initialVia = 'launch',
   fade = true,
+  initialTabs = null,
+  onTabsChange,
 }: {
   children: React.ReactNode
   logViews?: boolean
   initialView?: AppView
   initialVia?: ActivityVia
   fade?: boolean
+  /**
+   * The tabs the last launch left, each tab's view and the one in front: the
+   * window opens on them (backlog #141, `useKeptTabs`). None, and it opens on
+   * `initialView`, or Today.
+   */
+  initialTabs?: { views: AppView[]; active: number } | null
+  /** Hears the tabs as they change, the one in front as it is now, to keep them. */
+  onTabsChange?: (views: AppView[], active: number) => void
 }) {
   const prefetchPage = usePrefetchPage()
   const [back, setBack] = useState<AppView[]>([])
   const [forward, setForward] = useState<AppView[]>([])
-  const [view, setView] = useState<AppView>(() => initialView ?? { type: 'section', section: 'calendar' })
+  // The tabs the last launch left, as the first frame finds them.
+  const [kept] = useState(() => (initialTabs !== null && initialTabs.views.length > 0 ? initialTabs : null))
+  const [view, setView] = useState<AppView>(
+    () => (kept === null ? undefined : kept.views[kept.active]) ?? initialView ?? { type: 'section', section: 'calendar' },
+  )
   const [lastMove, setLastMove] = useState<NavigationMove>('push')
   // The view on screen, for an update that runs a frame after its call,
   // inside a view transition.
@@ -536,10 +561,12 @@ export function NavigationProvider({
   // the state above; `tabs` keeps the others as they were left, and the
   // active one's entry is refreshed whenever a tab is chosen, opened or
   // closed.
-  const [tabs, setTabs] = useState<TabState[]>(() => [
-    { id: newTabId(), view, back: [], forward: [], sections: {} },
-  ])
-  const [activeTabId, setActiveTabId] = useState(() => present(tabs[0]).id)
+  const [tabs, setTabs] = useState<TabState[]>(() =>
+    kept === null
+      ? [{ id: newTabId(), view, back: [], forward: [], sections: {} }]
+      : kept.views.map((v, i) => ({ id: newTabId(), view: i === kept.active ? view : v, back: [], forward: [], sections: {} })),
+  )
+  const [activeTabId, setActiveTabId] = useState(() => present(tabs[kept?.active ?? 0]).id)
   // The bar's active tab ahead of the page's: a switch runs in the view's
   // fade, which shows the old page until the new one is ready, and the bar,
   // inside that update, waited too, 0.2 to 0.5 s from the press (your
@@ -627,6 +654,10 @@ export function NavigationProvider({
     if (opens !== null) openTab(opens)
   }, [openTab])
 
+  // The tabs closed this session, the last closed last, each with the place
+  // it stood in the bar: Cmd+Opt+T brings them back in turn (backlog #141).
+  const closedRef = useRef<Array<{ tab: TabState; at: number }>>([])
+
   /** Closes a tab, the active one by default; the window goes with its last. */
   const closeTab = useCallback((id?: string) => {
     const closing = id ?? activeTabRef.current
@@ -637,12 +668,38 @@ export function NavigationProvider({
     }
     const at = all.findIndex(t => t.id === closing)
     if (at === -1) return
+    closedRef.current = [...closedRef.current.slice(1 - CLOSED_KEPT), { tab: present(all[at]), at }]
     const rest = all.filter(t => t.id !== closing)
     if (closing !== activeTabRef.current) {
       setTabs(rest)
       return
     }
     showTab(rest, present(rest[Math.min(at, rest.length - 1)]))
+  }, [withActive, showTab])
+
+  const hasClosedTab = useCallback(() => closedRef.current.length > 0, [])
+
+  const reopenTab = useCallback(() => {
+    const last = closedRef.current[closedRef.current.length - 1]
+    if (last === undefined) return
+    closedRef.current = closedRef.current.slice(0, -1)
+    const views = [last.tab.view, ...last.tab.back, ...last.tab.forward, ...Object.values(last.tab.sections)]
+    const ids = [...new Set(views.flatMap(v => (v.type === 'block' ? [v.blockId, ...v.hoistStack] : [])))]
+    // A node deleted since the tab closed moves its views up their paths, as a reload does.
+    void (ids.length === 0 ? Promise.resolve([]) : localDataService.existingBlocks(ids)).then(found => {
+      const held = new Set(found)
+      const settle = (v: AppView) => settledView(v, held)
+      const tab: TabState = {
+        id: newTabId(),
+        view: settle(last.tab.view),
+        back: last.tab.back.map(settle),
+        forward: last.tab.forward.map(settle),
+        sections: Object.fromEntries(Object.entries(last.tab.sections).map(([s, v]) => [s, settle(v)])),
+      }
+      const all = withActive()
+      const at = Math.min(last.at, all.length)
+      showTab([...all.slice(0, at), tab, ...all.slice(at)], tab)
+    }, () => {})
   }, [withActive, showTab])
 
   const cycleTab = useCallback((step: 1 | -1) => {
@@ -669,7 +726,7 @@ export function NavigationProvider({
   // there (`settledView`). The page on screen fades to it, as a section
   // switch does. A version in History is left to History, whose close reads
   // everything again.
-  useEffect(() => localDataService.onWorkspaceReloaded(() => {
+  const settleTabs = useCallback(() => {
     if (historyScope() !== null) return
     const blockIds = (all: TabState[]) => [
       ...new Set(
@@ -703,7 +760,21 @@ export function NavigationProvider({
         viewRef.current = active.view
       })
     }, () => {})
-  }), [withActive, crossFade])
+  }, [withActive, crossFade])
+  useEffect(() => localDataService.onWorkspaceReloaded(settleTabs), [settleTabs])
+  // The tabs kept at the last launch may show a node deleted since, on
+  // another computer or in an edit outside Aleph: they settle as a reload's do.
+  const settledAtStart = useRef(kept === null)
+  useEffect(() => {
+    if (settledAtStart.current) return
+    settledAtStart.current = true
+    settleTabs()
+  }, [settleTabs])
+
+  // The tabs heard as they change, the one in front as it is now.
+  useEffect(() => {
+    onTabsChange?.(tabs.map(t => (t.id === activeTabId ? view : t.view)), Math.max(0, tabs.findIndex(t => t.id === activeTabId)))
+  }, [onTabsChange, tabs, activeTabId, view])
 
   // The tab bar's list: the active tab as it is now.
   const tabSummaries = useMemo<TabSummary[]>(
@@ -740,11 +811,13 @@ export function NavigationProvider({
     closeTab,
     cycleTab,
     reorderTabs,
+    reopenTab,
+    hasClosedTab,
   }), [
     view, lastMove, activeSection, navigateToSection,
     navigateToGraphFocused, navigateToTag, navigateToBlock, jumpToBlock, navigateBack, navigateForward,
     canGoBack, canGoForward, crossFade, tabSummaries, activeTabId, aheadTabId, openInNewTab, switchTab,
-    closeTab, cycleTab, reorderTabs,
+    closeTab, cycleTab, reorderTabs, reopenTab, hasClosedTab,
   ])
 
   return (
