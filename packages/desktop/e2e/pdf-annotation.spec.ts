@@ -117,6 +117,17 @@ test('a passage selected in the viewer becomes a quote pill under the PDF, in pa
     await expect.poll(async () => present(await pageBox.boundingBox()).width).toBeGreaterThan(before)
     await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()
     await expect(page.locator('.pdf-viewer-thumb')).toHaveCount(2)
+    // On, the button wears the pressed look (D146).
+    const washed = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = 'var(--pressed-wash)'
+      document.body.appendChild(probe)
+      const wash = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return wash
+    })
+    await page.mouse.move(5, 5)
+    await expect(page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]')).toHaveCSS('background-color', washed)
     await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()
 
     // Escape closes.

@@ -40,6 +40,33 @@ describe('Button', () => {
     expect(present(container.querySelector('button')).className).toBe('btn')
   })
 
+  it('pressed draws the pressed look and says it in aria-pressed', () => {
+    const { container } = render(<Button pressed />)
+    const button = present(container.querySelector('button'))
+    expect(button.className).toBe('btn btn--pressed')
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('pressed={false} adds no class and says so in aria-pressed', () => {
+    const { container } = render(<Button pressed={false} />)
+    const button = present(container.querySelector('button'))
+    expect(button.className).toBe('btn')
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('a button with no pressed prop has no aria-pressed', () => {
+    const { container } = render(<Button />)
+    expect(present(container.querySelector('button')).hasAttribute('aria-pressed')).toBe(false)
+  })
+
+  it('a pressed button that shows a panel says it by aria-expanded alone', () => {
+    const { container } = render(<Button pressed aria-expanded={true} />)
+    const button = present(container.querySelector('button'))
+    expect(button.className).toBe('btn btn--pressed')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.hasAttribute('aria-pressed')).toBe(false)
+  })
+
   it('the ref is the button and other props reach it', () => {
     const ref = createRef<HTMLButtonElement>()
     const onClick = vi.fn()

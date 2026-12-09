@@ -38,6 +38,16 @@
 //      `<EmptyState>`. A state modifier (`is-empty`, `is-none`, `--empty`) is
 //      no empty state and stands aside.
 //
+// One pressed look reaches every toggle (D146):
+//
+//   8. No `aria-pressed` is written by hand outside Button: a toggle is
+//      `<Button pressed>`.
+//   9. A `<Button>` that shows a panel (`aria-expanded`) is `pressed` while it
+//      does.
+//  10. No stylesheet paints `[aria-pressed…]`.
+//  11. `--pressed-wash` and its hover are painted in the named places alone,
+//      each with the accent's ink.
+//
 // Every allow-list may SHRINK and never grow, and a dead entry fails.
 //
 // If you are here because the test failed: use `<TextInput>` (look, size,
@@ -63,26 +73,20 @@ const ALLOWED_FIELD_CSS = new Set<string>([])
 
 /**
  * `file: selector` of a rule outside primitives.css that styles a command
- * button's box. Found when the guard was written (2026-11-22): a pressed or
- * open state's tint, a button on glass (the lightbox's close), the PDF
+ * button's box. Found when the guard was written (2026-11-22): a button on glass (the lightbox's close), the PDF
  * toolbar's own button size, the image menu's glass buttons, and two buttons sized by their row (Trash's
  * action, the page title's View button). Each goes when its button's own
  * variant or size can say it.
  */
 const ALLOWED_BUTTON_CSS = new Set<string>([
   'outliner.css: .trash-entry-line .trash-entry-action',
-  "outliner.css: .floating-toolbar-btn[aria-pressed='true']",
-  "outliner.css: .floating-toolbar-btn[aria-pressed='true']:hover:not(:disabled)",
   'outliner.css: .btn.attachment-image-btn',
   'outliner.css: .btn.attachment-image-btn:hover:not(:disabled)',
   'outliner.css: .attachment-lightbox--image .attachment-lightbox-close',
   'outliner.css: .attachment-lightbox--image .attachment-lightbox-close:hover:not(:disabled)',
-  'outliner.css: .sidebar-folded-bar .sidebar-settings.is-open',
   'outliner.css: .hoist-title-wrapper > .page-view-button, .section-title-wrapper > .page-view-button',
   'pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn',
   'pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn:disabled',
-  "pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true']",
-  "pdf-viewer.css: .pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true']:hover",
 ])
 
 /**
@@ -413,5 +417,100 @@ describe('an empty state is drawn by EmptyState', () => {
   it('the empty-class allow-list has no dead entries', () => {
     const standing = new Set(emptyClasses().map((e) => e.token))
     expect([...ALLOWED_EMPTY_CLASSES].filter((c) => !standing.has(c)), 'ALLOWED_EMPTY_CLASSES names a class nothing wears: delete the entry').toEqual([])
+  })
+})
+
+describe('a toggle is drawn by the pressed look', () => {
+  /** Classes of an element that says `aria-pressed` by hand: a swatch in a set, a word, a map marker. */
+  const ARIA_PRESSED_ROLES = new Set<string>(['tag-swatches-item', 'binding-required-word', 'map-pin'])
+
+  /** Classes of a `<Button aria-expanded>` that is no toggle: it stays unpressed. */
+  const EXPANDS_UNPRESSED = new Set<string>([
+    'sidebar-fold-toggle', // a disclosure, its chevron says it
+    'toast-action', // opens a menu the next press closes
+    'settings-default-tag', // a dropdown
+    'settings-workspace-emoji', // a picker
+  ])
+
+  /** `file: selector` of a rule that paints the pressed washes: the Button's two states, and the References count, a chip, until `<Chip>` takes them. */
+  const PRESSED_PAINTERS = new Set<string>([
+    'primitives.css: .btn.btn--pressed',
+    'primitives.css: .btn.btn--pressed:hover:not(:disabled), .btn.btn--pressed:active:not(:disabled)',
+    'outliner.css: .block-reference-count.is-active',
+    'outliner.css: .block-reference-count.is-active:hover',
+  ])
+
+  function everyTag(): Array<{ file: string; tag: string; attrs: string }> {
+    const out: Array<{ file: string; tag: string; attrs: string }> = []
+    for (const { file, text } of sources) {
+      for (const m of text.matchAll(/<([A-Za-z][\w.]*)(?=[\s/])/g)) {
+        out.push({ file, tag: present(m[1]), attrs: attributesAt(text, present(m.index) + m[0].length) })
+      }
+    }
+    return out
+  }
+
+  const handPressed = () =>
+    everyTag().filter((t) => !t.file.startsWith('components/buttons/') && /(^|\s)aria-pressed=/.test(t.attrs))
+
+  const expandingButtons = () =>
+    everyTag().filter((t) => t.tag === 'Button' && /(^|\s)aria-expanded=/.test(t.attrs))
+
+  const pressedPainters = () =>
+    cssRules(STYLES, (f) => f !== 'tokens.css').filter((r) => r.body.includes('var(--pressed-wash'))
+
+  it('no aria-pressed is written by hand', () => {
+    const found = handPressed()
+      .filter((t) => !classTokens(t.attrs, ['className']).some((c) => ARIA_PRESSED_ROLES.has(c)))
+      .map((t) => `${t.file}: <${t.tag} aria-pressed>`)
+    expect(
+      found,
+      "A toggle's pressed state is `<Button pressed>`. A selection in a set or a word with a look of its own is a role: report it before adding it.",
+    ).toEqual([])
+  })
+
+  it('the aria-pressed roles have no dead entries', () => {
+    const standing = new Set(handPressed().flatMap((t) => classTokens(t.attrs, ['className'])))
+    expect([...ARIA_PRESSED_ROLES].filter((c) => !standing.has(c)), 'ARIA_PRESSED_ROLES names a class nothing wears: delete the entry').toEqual([])
+  })
+
+  it('a Button that shows a panel is pressed while it does', () => {
+    const found = expandingButtons()
+      .filter((t) => !/(^|\s)pressed=/.test(t.attrs) && !classTokens(t.attrs, ['className']).some((c) => EXPANDS_UNPRESSED.has(c)))
+      .map((t) => `${t.file}: <Button aria-expanded> with no pressed`)
+    expect(found, 'A Button that shows a panel says so with `pressed={open}`, so the pressed look draws it (D146). A disclosure, a menu trigger or a picker is named in EXPANDS_UNPRESSED, with its reason.').toEqual([])
+  })
+
+  it('the unpressed expanders have no dead entries', () => {
+    const standing = new Set(expandingButtons().flatMap((t) => classTokens(t.attrs, ['className'])))
+    expect([...EXPANDS_UNPRESSED].filter((c) => !standing.has(c)), 'EXPANDS_UNPRESSED names a class no expanding Button wears: delete the entry').toEqual([])
+  })
+
+  it('no stylesheet paints [aria-pressed]', () => {
+    const found = cssRules(STYLES)
+      .filter((r) => r.selector.includes('[aria-pressed'))
+      .map((r) => `${r.file}: ${r.selector}`)
+    expect(found, 'The pressed look is `.btn--pressed`, set by `<Button pressed>`. A stylesheet paints no `[aria-pressed]` state.').toEqual([])
+  })
+
+  it('the pressed washes are painted in named places', () => {
+    const found = pressedPainters().map((r) => `${r.file}: ${r.selector}`)
+    expect(
+      found.filter((r) => !PRESSED_PAINTERS.has(r)),
+      '`--pressed-wash` is the one pressed look. Paint it through `<Button pressed>`; a chip may name it once <Chip> exists: report it before adding to PRESSED_PAINTERS.',
+    ).toEqual([])
+  })
+
+  it('each pressed painter gives the accent ink', () => {
+    for (const r of pressedPainters()) {
+      const hover = r.body.includes('var(--pressed-wash-hover)')
+      const ink = hover ? 'var(--accent-hover)' : 'var(--accent)'
+      expect(r.body, `${r.file}: ${r.selector} paints the wash with ${ink} ink`).toMatch(new RegExp(`(^|;|\\s)color:\\s*${ink.replace(/[()]/g, '\\$&')}\\s*;`))
+    }
+  })
+
+  it('the pressed painter list has no dead entries', () => {
+    const standing = new Set(pressedPainters().map((r) => `${r.file}: ${r.selector}`))
+    expect([...PRESSED_PAINTERS].filter((r) => !standing.has(r)), 'PRESSED_PAINTERS names a rule that no longer paints the wash: delete the entry').toEqual([])
   })
 })

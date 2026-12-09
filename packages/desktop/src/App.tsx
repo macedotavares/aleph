@@ -456,9 +456,9 @@ function SidebarFolded({
           variant="ghost"
           size="chrome"
           iconOnly
-          className={settingsOpen ? 'titlebar-btn sidebar-settings is-open' : 'titlebar-btn sidebar-settings'}
+          className="titlebar-btn sidebar-settings"
           aria-label="Settings"
-          aria-pressed={settingsOpen}
+          pressed={settingsOpen}
           title={nameWithKeys('Settings', effectiveKeys('app.settings'))}
           onClick={onToggleSettings}
           onMouseDown={(e) => { e.preventDefault() }}

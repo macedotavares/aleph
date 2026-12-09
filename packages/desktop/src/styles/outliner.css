@@ -1285,14 +1285,17 @@ body.outliner-dnd-active * {
   background: var(--surface);
   color: var(--ink-muted);
 }
-/* Active state — the inline references panel under this row is open. */
+/* Open: the inline references panel under this row shows. The pressed
+   look every toggle wears (D146), the edge given up as a ghost button's is. */
 .block-reference-count.is-active {
-  background: var(--surface-hover);
-  border-color: var(--rule-strong);
-  color: var(--color-text);
+  background: var(--pressed-wash);
+  border-color: transparent;
+  color: var(--accent);
 }
 .block-reference-count.is-active:hover {
-  background: var(--rule);
+  background: var(--pressed-wash-hover);
+  border-color: transparent;
+  color: var(--accent-hover);
 }
 
 /* The fields a row's list shows (`:SHOW:`, docs/plans/views.md): muted
@@ -2075,8 +2078,8 @@ code.inline-code {
    one row of icon buttons on the overlay floor (D15, D38's glass), over a
    mouse selection (the formatting toolbar) or a web link's pill (its
    toolbar, D131). A button is the ghost button, square; one that shows on
-   (the whole selection has its style) is tinted as an open chip is (D40):
-   the accent's ink on its wash. Rules part its groups. The button's size
+   (the whole selection has its style) wears Button's pressed look (D146).
+   Rules part its groups. The button's size
    takes two classes: primitives.css loads after this file, and `.btn`'s
    caption size and padding won over one. */
 .floating-toolbar {
@@ -2090,16 +2093,6 @@ code.inline-code {
   width: 28px;
   padding: 0;
   font-size: var(--icon-md);
-}
-
-.floating-toolbar-btn[aria-pressed='true'] {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-
-.floating-toolbar-btn[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent-wash-hover);
-  color: var(--accent);
 }
 
 .floating-toolbar-rule {
@@ -4503,12 +4496,6 @@ span.file-chip-thumb {
 
 .sidebar-folded-bar .titlebar-btn {
   color: var(--ink-faint);
-}
-
-/* While the pane is open, as the workspace trigger is while its menu is. */
-.sidebar-folded-bar .sidebar-settings.is-open {
-  background: var(--surface-active);
-  color: var(--ink);
 }
 
 .sidebar-item-label {

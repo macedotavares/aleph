@@ -567,7 +567,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
           <Button
             variant="ghost"
             className="pdf-viewer-btn"
-            aria-pressed={rail}
+            pressed={rail}
             title="Thumbnails"
             aria-label="Thumbnails"
             onClick={() => {

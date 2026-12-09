@@ -51,15 +51,6 @@
   color: var(--ink-ghost);
 }
 
-.pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--accent-wash);
-}
-
-.pdf-viewer-toolbar .pdf-viewer-btn[aria-pressed='true']:hover {
-  background: var(--accent-wash-hover);
-}
-
 .pdf-viewer-find {
   display: flex;
   align-items: center;

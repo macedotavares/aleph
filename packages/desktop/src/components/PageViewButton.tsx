@@ -31,6 +31,7 @@ export function PageViewButton({
         className={on ? 'page-view-button is-on' : 'page-view-button'}
         aria-label={on ? 'View, set' : 'View'}
         aria-expanded={open}
+        pressed={open}
         title="View…"
         onMouseDown={(e) => { e.preventDefault() }}
         onClick={() => { setOpen((o) => !o) }}

@@ -181,6 +181,21 @@
   background: var(--surface-active);
 }
 
+/* Pressed (pressed, D146): a toggle that is on, Bold over bold text, a pane
+   or the View options shown. The accent on its translucent wash; the
+   variant's edge stays. Two classes, and four with the states, so a caller's
+   ink rule, which loads earlier, and `.btn:active` can't undo it. */
+.btn.btn--pressed {
+  background: var(--pressed-wash);
+  color: var(--accent);
+}
+
+.btn.btn--pressed:hover:not(:disabled),
+.btn.btn--pressed:active:not(:disabled) {
+  background: var(--pressed-wash-hover);
+  color: var(--accent-hover);
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
    Text input and select
    ────────────────────────────────────────────────────────────────────────── */
@@ -954,7 +969,8 @@
 /* Reference counts sit in a column at the right of the measure, which makes
    them scannable down the page. They stay quiet until the row is under the
    cursor, so the column reads as texture. The brightening is instant, like
-   the row's highlight (design-system.md, rule 3). */
+   the row's highlight (design-system.md, rule 3). Open, it wears the pressed
+   look (D146). */
 .outline-item-row .block-reference-count {
   opacity: 0.55;
 }
@@ -2385,10 +2401,6 @@
 
 .btn.shortcut-keys.is-none {
   color: var(--ink-faint);
-}
-
-.btn.shortcut-keys[aria-pressed='true'] {
-  color: var(--accent);
 }
 
 /* Which action lost its keys, in the page's lead, read as news. */

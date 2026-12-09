@@ -209,6 +209,13 @@
   --accent-wash: light-dark(oklch(0.9514 calc(var(--accent-c) * 0.093) var(--accent-h)), oklch(0.2693 calc(var(--accent-c) * 0.216) calc(var(--accent-h) + 6)));
   --accent-wash-hover: light-dark(oklch(0.9218 calc(var(--accent-c) * 0.146) var(--accent-h)), oklch(0.3057 calc(var(--accent-c) * 0.23) calc(var(--accent-h) + 6)));
   --accent-edge: light-dark(oklch(0.8447 calc(var(--accent-c) * 0.304) var(--accent-h)), oklch(0.4405 calc(var(--accent-c) * 0.592) calc(var(--accent-h) + 6)));
+  /* A toggle that is on (design-system D146): the accent laid over whatever
+     the button stands on, the page, a toolbar's glass or the sidebar's
+     material alike, so it reads the same on each: 0.071 OKLab or more from
+     its ground at every accent and chrome depth, the accent's icon 3.1:1 or
+     more on it. Under the pointer a step stronger, with `--accent-hover` ink. */
+  --pressed-wash: light-dark(color-mix(in oklab, var(--accent) 17%, transparent), color-mix(in oklab, var(--accent) 18%, transparent));
+  --pressed-wash-hover: light-dark(color-mix(in oklab, var(--accent) 22%, transparent), color-mix(in oklab, var(--accent) 24%, transparent));
   /* Text selection (design-system D39): a translucent band of the accent
      over whatever ground the text sits on, the macOS way. The text keeps
      its own inks — a link stays a link — and the band reads on the page,

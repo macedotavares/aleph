@@ -153,7 +153,7 @@ export function ShortcutsSection() {
                 )}
                 <Button
                   className={`shortcut-keys${keys === undefined && !recording ? ' is-none' : ''}`}
-                  aria-pressed={recording}
+                  pressed={recording}
                   aria-label={`${a.name} keys`}
                   disabled={a.fixed === true}
                   title={a.fixed === true ? 'The app menu sets these keys, so they can’t change.' : 'Record keys'}
