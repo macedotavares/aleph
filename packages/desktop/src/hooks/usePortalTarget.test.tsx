@@ -114,13 +114,15 @@ describe('usePortalTarget', () => {
     childrenOf.set(null, [])
 
     const { result, rerender } = renderHook(() => usePortalTarget('target'), { wrapper: wrap })
+    const current = () => result.current
     await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     const first = result.current.target.item.placement.id
     rerender()
     await waitFor(() => { expect(result.current.status).toBe('ready') })
-    if (result.current.status !== 'ready') throw new Error('unreachable')
-    expect(result.current.target.item.placement.id).toBe(first)
+    const again = current()
+    if (again.status !== 'ready') throw new Error('unreachable')
+    expect(again.target.item.placement.id).toBe(first)
   })
 
   it('still reports a genuinely unreachable block as missing', async () => {

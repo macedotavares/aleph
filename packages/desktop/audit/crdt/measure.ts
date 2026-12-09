@@ -40,7 +40,7 @@ import { bucketOf, buildBuckets, type BuiltBuckets, type Day, type Entry, type M
 import { buildCopy, buildDocument, loro, SHAPES, wasmBytes, type DocumentName } from './documents.js'
 import { tempFolder } from './temp.js'
 import { BucketStore, GESTURES, Gestures, Translator, type Gesture, type WriteCost } from './writes.js'
-
+const RUNTIME = (process.versions as { electron?: string }).electron === undefined ? `node ${process.versions.node}` : `electron ${process.versions.electron}`
 const args = process.argv.slice(2)
 const command = args[0]
 function arg(name: string): string | undefined {
@@ -175,7 +175,7 @@ function loadAm(): void {
   const readAll = memory()
   console.log(
     JSON.stringify({
-      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
+      runtime: RUNTIME,
       loadMs,
       firstWriteMs,
       readAllMs,
@@ -258,7 +258,7 @@ function load(): void {
 
   console.log(
     JSON.stringify({
-      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
+      runtime: RUNTIME,
       loadMs,
       firstWriteMs,
       readAllMs,
@@ -627,7 +627,7 @@ function bucketsLoad(): void {
   for (const doc of kept) doc.free()
   console.log(
     JSON.stringify({
-      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
+      runtime: RUNTIME,
       loads,
       memory: { base, held, perBucket: { wasm: (held.wasm - base.wasm) / picks.length, rss: (held.rss - base.rss) / picks.length } },
     }),
@@ -655,7 +655,7 @@ function bucketsEvery(): void {
   })
   console.log(
     JSON.stringify({
-      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
+      runtime: RUNTIME,
       buckets: built.n,
       read,
       totalMs,
@@ -919,7 +919,7 @@ async function bucketsTake(): Promise<void> {
   const totalMs = performance.now() - start
   console.log(
     JSON.stringify({
-      runtime: process.versions.electron !== undefined ? `electron ${process.versions.electron}` : `node ${process.versions.node}`,
+      runtime: RUNTIME,
       buckets: byBucket.size,
       updates: log.length,
       bytes: log.reduce((s, [, u]) => s + u.byteLength, 0),

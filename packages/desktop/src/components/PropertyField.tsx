@@ -49,7 +49,7 @@ const noop = () => {}
 function SystemFieldValue({ property }: { property: BlockProperty }) {
   const { block } = useBlock(property.blockId)
   const value =
-    block === null || block === undefined || property.propertySetBy === null
+    block === null || property.propertySetBy === null
       ? null
       : resolveSystemVariable(property.propertySetBy, {
           createdAt: block.createdAt,

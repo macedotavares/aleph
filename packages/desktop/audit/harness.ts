@@ -294,8 +294,9 @@ function runningAnimations(page: Page): Promise<NonNullable<Measured['animations
     document.getAnimations().filter(a => a.playState === 'running').map(a => {
       const target = (a.effect as KeyframeEffect | null)?.target ?? null
       const iterations = a.effect?.getComputedTiming().iterations ?? null
+      const kind = a as Partial<CSSAnimation & CSSTransition>
       return {
-        name: (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? a.id,
+        name: kind.animationName ?? kind.transitionProperty ?? a.id,
         target: target === null ? '' : `${target.tagName.toLowerCase()}${[...target.classList].map(c => `.${c}`).join('')}`,
         iterations: iterations === Infinity ? null : iterations,
       }
@@ -344,10 +345,10 @@ export function summary(m: Measured): string {
   return (
     `${m.gesture}${m.path === undefined ? '' : ` (${m.path})`}: ${Math.round(m.window.felt)} ms felt, ${Math.round(m.busy)} ms busy` +
     (m.main.held === undefined ? '' : `, main held ${m.main.held} ms`) +
-    (m.window.firstCommit === null || m.window.firstCommit === undefined
+    (m.window.firstCommit === null
       ? '; '
       : ` (commits ${Math.round(m.window.firstCommit)} to ${Math.round(m.window.lastCommit ?? m.window.firstCommit)} ms` +
-        (m.window.input === null || m.window.input === undefined ? '' : `, the first ${Math.round(m.window.firstCommit - m.window.input)} ms after its key`) +
+        (m.window.input === null ? '' : `, the first ${Math.round(m.window.firstCommit - m.window.input)} ms after its key`) +
         '); ') +
     `${calls} calls in ${trips} trips; ${sql} statements (${Math.round(sqlMs)} ms${whole > 0 ? `, ${whole} reading a large table whole` : ''}); ` +
     `${written.length} writes (${Math.round(bytes / 1024)} KB); ${m.window.commits.count} commits, ${m.window.commits.rendered} renders; ` +

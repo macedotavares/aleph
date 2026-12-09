@@ -63,7 +63,7 @@ function recordChildren(page: Page, ms: number) {
     const tick = () => {
       const now = performance.now()
       const row = [...document.querySelectorAll('.app-main .outline-item-row[data-placement-id]')]
-        .find((r) => r.textContent?.includes('Bravo one'))
+        .find((r) => r.textContent.includes('Bravo one'))
       const body = row?.parentElement?.querySelector(':scope > .outline-item-children') as HTMLElement | null
       // In Home: the hoisted view shows b1 as a row of its own.
       const b1 = document.querySelector('.hoist-title') === null

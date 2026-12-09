@@ -982,9 +982,9 @@ ${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
     const plain = present(rows.find(r => r.text === 'Alpha'))
     expect(rows.filter(r => r.label !== null).length).toBe(3)
     for (const r of rows) {
-      expect(r.height, r.text ?? '').toBe(plain.height)
-      expect(r.text0, r.text ?? '').toBe(plain.text0)
-      if (r.label !== null) expect(r.label, r.text ?? '').toBe(plain.text0)
+      expect(r.height, r.text).toBe(plain.height)
+      expect(r.text0, r.text).toBe(plain.text0)
+      if (r.label !== null) expect(r.label, r.text).toBe(plain.text0)
     }
 
     // Selected, the clone's pill has the same room above the chip as below.

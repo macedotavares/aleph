@@ -40,7 +40,7 @@ function selection(page: Page) {
     return {
       start: upTo(range.startContainer, range.startOffset),
       end: upTo(range.endContainer, range.endOffset),
-      total: el.textContent?.length ?? 0,
+      total: el.textContent.length,
       editor: el.className,
     }
   })

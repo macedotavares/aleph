@@ -56,7 +56,7 @@ function Crumb({ blockId, rootId, calendarLevel, yearShown = false, isTag = fals
   const absent = useHistoryInView() && missing && blockId !== rootId
   const today = useTodayBlock(absent ? blockId : null)
   const block = shown ?? today
-  const raw = block?.content?.trim() || '…'
+  const raw = block?.content.trim() || '…'
 
   let label: string
   if (blockId === rootId) {

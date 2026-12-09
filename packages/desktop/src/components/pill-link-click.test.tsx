@@ -151,7 +151,7 @@ describe('clicking inside a clone pill', () => {
     fireEvent.mouseDown(pill(), { clientX: 50 })
     expect(slot()).toBe('caretLeft')
     const bare = pill().querySelector('.inline-link')?.nextSibling
-    fireEvent.mouseDown((bare as Element) ?? pill(), { clientX: 150 })
+    fireEvent.mouseDown(bare ?? pill(), { clientX: 150 })
     expect(onLinkMouseDown).not.toHaveBeenCalled()
     expect(slot()).toBe('selected')
   })

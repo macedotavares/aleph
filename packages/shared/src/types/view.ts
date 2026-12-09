@@ -200,7 +200,7 @@ export function formatViewWhere(query: SearchQuery | null | undefined): string |
 export function parseViewWhere(text: string | null | undefined): SearchQuery | null {
   if (text == null || text.trim() === '') return null
   try {
-    const query = JSON.parse(text) as SearchQuery
+    const query = JSON.parse(text) as SearchQuery | null
     return typeof query === 'object' && query !== null && 'filter' in query ? query : null
   } catch {
     // why: text that isn't JSON isn't a query, which the null says.

@@ -94,7 +94,7 @@ export function auditFrame(): void {
 }
 
 function nameOf(fiber: Fiber): string {
-  const type = fiber.type as { displayName?: string; name?: string; render?: { displayName?: string; name?: string } } | null
+  const type = fiber.type as { displayName?: string; name?: string; render?: { displayName?: string; name?: string } } | null | undefined
   if (type === null || type === undefined) return '?'
   if (fiber.tag === 11) return type.render?.displayName || type.render?.name || 'ForwardRef'
   return type.displayName || type.name || '?'

@@ -38,7 +38,7 @@ function sampleUpdates(page: Page, ms: number): Promise<Array<{ row: boolean; pr
   return page.evaluate((duration) => new Promise((resolve) => {
     const samples: Array<{ row: boolean; properties: boolean }> = []
     const read = () => {
-      const onPage = document.querySelector('.hoist-title')?.textContent?.includes('Kickoff Safira') === true
+      const onPage = document.querySelector('.hoist-title')?.textContent.includes('Kickoff Safira') === true
       const row = onPage && [...document.querySelectorAll('.block-editor-input')]
         .some((el) => el.textContent === 'first child of the kickoff')
       samples.push({ row, properties: document.querySelector('.block-properties-item') !== null })

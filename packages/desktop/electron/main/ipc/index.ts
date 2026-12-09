@@ -247,7 +247,7 @@ export function registerIpc(deps: IpcDeps): void {
     return deps.getCtx()?.line?.cancel(id) ?? false
   })
 
-  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
+  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown> | undefined) =>
     inTurn(() => {
       const before = changeSeq()
       // Its writes name its window (W1): the others land them once they pause.
@@ -262,7 +262,7 @@ export function registerIpc(deps: IpcDeps): void {
   // tick, each row's reads as it mounts, crosses once. Each call runs as
   // `aleph:invoke` runs it, in order and under its window; the answers come
   // back together, each failure its call's own.
-  handleFromApp('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown>]>) => {
+  handleFromApp('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown> | undefined]>) => {
     const before = changeSeq()
     const started = calls.map(([channel, given]) => {
       try {
@@ -284,7 +284,7 @@ export function registerIpc(deps: IpcDeps): void {
   // What a call's writes changed goes to every window as one change set once
   // the call is done (EA6, ./graph-changed.ts), a call that throws included:
   // what it wrote before it threw stays written.
-  const invokeChannel = (channel: string, given: Record<string, unknown>): unknown =>
+  const invokeChannel = (channel: string, given: Record<string, unknown> | undefined): unknown =>
     auditCall(channel, given, () => {
       let out: unknown
       try {
@@ -295,7 +295,7 @@ export function registerIpc(deps: IpcDeps): void {
       return out instanceof Promise ? out.finally(sendChangeSet) : out
     })
 
-  const runChannel = (channel: string, given: Record<string, unknown>): unknown => {
+  const runChannel = (channel: string, given: Record<string, unknown> | undefined): unknown => {
     const handler = HANDLERS[channel]
     if (handler === undefined) throw new Error(`Unknown channel: ${channel}`)
 
@@ -307,17 +307,17 @@ export function registerIpc(deps: IpcDeps): void {
     try {
       // A write is logged for the activity log once it returns; a read, or a
       // call that fails, is not.
-      const logged = ctx.activity?.beforeCall(ctx.db, channel, args ?? {}) ?? null
+      const logged = ctx.activity?.beforeCall(ctx.db, channel, args) ?? null
       // Rows a gesture makes are stamped with where they were made (docs/plans/where-made.md).
       const places = deps.places !== undefined && deps.places !== null && MAKES_ROWS.has(channel) ? deps.places : null
       const since = places?.before(ctx) ?? 0
       // A large write of your own runs in slices, on the live workspace
       // alone: a past version's index takes no write, and has no line.
-      const steps = ctx === live && ctx.line !== undefined ? (LONG[channel]?.(ctx, args ?? {}) ?? null) : null
+      const steps = ctx === live && ctx.line !== undefined ? (LONG[channel]?.(ctx, args) ?? null) : null
       const caller = currentWindow()
       const raw =
         steps === null
-          ? handler(ctx, args ?? {})
+          ? handler(ctx, args)
           : present(ctx.line).long(ctx.db, steps, fn => (caller === null ? fn() : asWindow(caller, fn)))
       const out = places === null ? raw : raw instanceof Promise ? raw.then((v: unknown) => (void places.after(ctx, since), v)) : (void places.after(ctx, since), raw)
       // An async handler fails later, past this try: its failure gets the
@@ -422,7 +422,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (!settingsEqual(before, now)) tellWindows(now)
     return now
   })
-  handleFromApp('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) =>
+  handleFromApp('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings> | null) =>
     inTurn(() => {
       const dir = openDir()
       if (dir === null || patch === null || typeof patch !== 'object') return DEFAULT_WORKSPACE_SETTINGS
@@ -725,7 +725,7 @@ export function registerIpc(deps: IpcDeps): void {
   // The map's search of the world (part 4): Photon, after the yes; and a
   // place it found added to yours, named above by the lookup Places uses.
   const worldOn = () => readMapSettings(deps.preferences?.get().map).world === 'on'
-  handleFromApp('aleph:search_world', async (_e, args: { query?: unknown; near?: unknown }) => {
+  handleFromApp('aleph:search_world', async (_e, args: { query?: unknown; near?: unknown } | undefined) => {
     if (!worldOn() || typeof args?.query !== 'string') return []
     const near = args.near as { lat?: unknown; lon?: unknown } | null | undefined
     const point = near != null && typeof near.lat === 'number' && typeof near.lon === 'number' ? { lat: near.lat, lon: near.lon } : null
@@ -735,7 +735,7 @@ export function registerIpc(deps: IpcDeps): void {
       return res.json()
     }, 'Aleph')
   })
-  handleFromApp('aleph:add_world_place', (_e, pick: WorldPlace) =>
+  handleFromApp('aleph:add_world_place', (_e, pick: WorldPlace | undefined) =>
     inTurn(async () => {
       const ctx = deps.getCtx()
       if (ctx === null) throw noWorkspace()

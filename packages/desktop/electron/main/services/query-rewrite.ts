@@ -97,7 +97,7 @@ function visitFilterNodes(value: unknown, kind: string, field: string, visit: (n
 function stringifyStable(value: unknown): string {
   if (value === null || value === undefined) return 'null'
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return JSON.stringify(value) ?? 'null'
+    return JSON.stringify(value)
   }
   if (Array.isArray(value)) {
     return `[${value.map(stringifyStable).join(',')}]`

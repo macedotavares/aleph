@@ -515,8 +515,21 @@ function tagsAndProperties(ctx: Ctx) {
   return { tags: listed, properties }
 }
 
-const valuesOf = (d: PropertyDefinition): string =>
-  d.valuesMode === 'nodes' ? 'node' : d.type === 'free' ? 'text' : d.type === 'number' ? 'number' : d.type === 'date' ? 'date' : d.type === 'boolean' ? 'yes or no' : 'node'
+const valuesOf = (d: PropertyDefinition): string => {
+  if (d.valuesMode === 'nodes') return 'node'
+  switch (d.type) {
+    case 'free':
+      return 'text'
+    case 'number':
+      return 'number'
+    case 'date':
+      return 'date'
+    case 'boolean':
+      return 'yes or no'
+    default:
+      return 'node'
+  }
+}
 
 // --- what an app writes ---------------------------------------------------------------
 

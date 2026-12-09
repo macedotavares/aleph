@@ -133,10 +133,7 @@ export async function createOnnxEmbedder(
 
 function normalize(v: Float32Array): Float32Array {
   let sum = 0
-  for (let k = 0; k < v.length; k++) {
-    const x = v[k] ?? 0
-    sum += x * x
-  }
+  for (const x of v) sum += x * x
   const norm = Math.sqrt(sum) || 1
   for (let k = 0; k < v.length; k++) v[k] = (v[k] ?? 0) / norm
   return v

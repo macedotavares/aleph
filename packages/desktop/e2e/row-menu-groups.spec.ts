@@ -33,7 +33,7 @@ const drawn = (page: Page) =>
     els.map((el) =>
       el.classList.contains('block-context-menu-divider')
         ? '—'
-        : (el.querySelector('.block-context-menu-label')?.textContent ?? el.textContent ?? '').trim(),
+        : (el.querySelector('.block-context-menu-label')?.textContent ?? el.textContent).trim(),
     ),
   )
 

@@ -77,7 +77,7 @@ export function usePageAdd({ hoistedBlockId, partial, pageItems, heldRef, showAd
     if (!container || !offersStart) return
     const offer = (e: Event) => {
       const detail = (e as CustomEvent<{ start?: () => Promise<void> }>).detail
-      if (detail.start === undefined) detail.start = handleAppendChild
+      detail.start ??= handleAppendChild
     }
     container.addEventListener('aleph:start-row', offer)
     return () => {
