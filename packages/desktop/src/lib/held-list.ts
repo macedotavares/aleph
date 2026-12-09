@@ -234,7 +234,7 @@ export function fitEdit(before: HeldList, after: readonly BlockWithPlacement[]):
   })
   // Each row of `after` given its run: a held row its own, a new one its
   // neighbours'; the runs never go back.
-  const runs: number[] = new Array(after.length)
+  const runs: number[] = new Array<number>(after.length)
   let current = -1
   for (let i = 0; i < after.length; i++) {
     const r = runOfRow.get(present(after[i]).placement.id)

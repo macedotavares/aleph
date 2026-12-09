@@ -214,7 +214,7 @@ describe('the Map’s pins', () => {
       .filter((sql) => /place_notes|place_pins|pin_changes|made_at/.test(sql))
       .flatMap((sql) => {
         const explain = prepare(`EXPLAIN QUERY PLAN ${sql}`)
-        const plan = (/@\w+/.test(sql) ? explain.all({ id: 'x', within: 'x', ids: '[]' }) : explain.all(...Array((sql.match(/\?/g) ?? []).length).fill('x'))) as Array<{ detail: string }>
+        const plan = (/@\w+/.test(sql) ? explain.all({ id: 'x', within: 'x', ids: '[]' }) : explain.all(...new Array<string>((sql.match(/\?/g) ?? []).length).fill('x'))) as Array<{ detail: string }>
         return wholeScans(sql, plan.map((r) => r.detail), partial).map((scan) => `${scan}\n  in ${sql.replace(/\s+/g, ' ').slice(0, 160)}`)
       })
     expect(found).toEqual([])

@@ -671,7 +671,8 @@ test('Select All covers the caret’s day and no other; with no caret it selects
         }
         return undefined
       }
-      inPage(find(Menu.getApplicationMenu()?.items ?? [])).click()
+      const item = inPage(find(Menu.getApplicationMenu()?.items ?? []))
+      item.click.call(item)
     })
   const selected = () => page.locator('.day-stream .outline-item-row.is-selected .block-editor-input').allTextContents()
   try {

@@ -71,7 +71,7 @@ const weights = (tf: Map<string, number>) => new Map([...tf].map(([w, n]) => [w,
 
 /** A page's term weights, its rows' added a level at a time, as its vector is. */
 function pageTerms(id: string): Map<string, number> {
-  const out = weights(termsOf.get(id) ?? new Map())
+  const out = weights(termsOf.get(id) ?? new Map<string, number>())
   let weight = 1
   for (const level of subtreeLevels(ctx, id, config.subtreeMaxDepth)) {
     weight *= config.subtreeDecay

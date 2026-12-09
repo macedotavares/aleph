@@ -51,9 +51,9 @@ describe('spanByDistance', () => {
   const sizes = (list: number[]) => (i: number) => list[i] ?? 0
 
   it('mounts several small entries past each edge, and one tall one', () => {
-    const small = sizes(Array(20).fill(100))
+    const small = sizes(new Array<number>(20).fill(100))
     expect(spanByDistance({ lo: 10, hi: 11 }, 20, small, 300, 0, null)).toEqual({ lo: 7, hi: 14 })
-    const tall = sizes(Array(20).fill(4000))
+    const tall = sizes(new Array<number>(20).fill(4000))
     expect(spanByDistance({ lo: 10, hi: 10 }, 20, tall, 300, 0, null)).toEqual({ lo: 9, hi: 11 })
   })
 
@@ -63,7 +63,7 @@ describe('spanByDistance', () => {
   })
 
   it('keeps what was mounted until the gap to the view passes `keep`', () => {
-    const s = sizes(Array(30).fill(100))
+    const s = sizes(new Array<number>(30).fill(100))
     // Scrolled down from 0–8: entries above stay while their gap is within 500 px.
     expect(spanByDistance({ lo: 12, hi: 13 }, 30, s, 100, 500, { lo: 0, hi: 8 })).toEqual({ lo: 6, hi: 14 })
     // Within reach still, nothing goes.

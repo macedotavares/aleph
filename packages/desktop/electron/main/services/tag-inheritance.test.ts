@@ -109,8 +109,7 @@ async function withCtx<T>(fn: (ctx: Ctx) => T | Promise<T>, source = SOURCE): Pr
 function fieldRows(ctx: Ctx, blockId: string): Record<string, string> {
   return Object.fromEntries(
     getBlockProperties(ctx, blockId)
-      .filter(p => p.propertyId !== null)
-      .map(p => [p.propertyId, p.source]),
+      .flatMap((p): Array<[string, string]> => (p.propertyId === null ? [] : [[p.propertyId, p.source]])),
   )
 }
 
@@ -237,7 +236,7 @@ describe('inherited fields', () => {
 describe('the tag that brings a field', () => {
   // Its colour is the field's bullet's (TASKS.md, your answers of 2026-10-13).
   const fromTags = (ctx: Ctx, blockId: string) =>
-    Object.fromEntries(getBlockProperties(ctx, blockId).map(p => [p.propertyId, p.fromTag]))
+    Object.fromEntries(getBlockProperties(ctx, blockId).map((p): [string, string | null] => [String(p.propertyId), p.fromTag]))
 
   it('is the block\'s own tag for a field it inherits', async () => {
     await withCtx(async (ctx) => {

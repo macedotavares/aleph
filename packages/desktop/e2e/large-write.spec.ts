@@ -100,7 +100,8 @@ const selectAll = (app: ElectronApplication) =>
       }
       return undefined
     }
-    inPage(find(Menu.getApplicationMenu()?.items ?? [])).click()
+    const item = inPage(find(Menu.getApplicationMenu()?.items ?? []))
+    item.click.call(item)
   })
 
 test('a paste of 60 lines shows its rows at once, its save renders in the jobs process, and its undo and redo take and bring every row', async () => {

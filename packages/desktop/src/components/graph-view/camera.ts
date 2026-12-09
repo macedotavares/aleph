@@ -1,4 +1,5 @@
-import { zoomIdentity, zoomTransform } from 'd3-zoom'
+import { type D3ZoomEvent, zoomIdentity, zoomTransform } from 'd3-zoom'
+import { present } from '@aleph/shared'
 import { persistedGraphState } from '../../hooks/useGraphSettings.js'
 import { chromeInset } from '../../lib/chrome.js'
 import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN } from '../../lib/graph-labels.js'
@@ -55,21 +56,21 @@ export function installCamera(run: GraphRun): () => void {
 
   zoomBehavior
     .scaleExtent([run.zoomFloor, GRAPH_ZOOM_MAX])
-    .filter((event) => {
+    .filter((event: MouseEvent | TouchEvent | WheelEvent) => {
       // Wheel input is ours (see `onWheel` below): d3's wheel handler zooms
       // on every scroll, which turns a two-finger swipe into a zoom.
       if (event.type === 'wheel') return false
       // The middle button pans from anywhere, a node included: d3-drag
       // takes only the left one.
-      if (event.type === 'mousedown' && event.button === 1) return true
+      if (event.type === 'mousedown' && 'button' in event && event.button === 1) return true
       // Block pan-drags that originate on a node so node-drag wins.
       if (event.type === 'mousedown' || event.type === 'touchstart') {
-        const [px, py] = run.pointOf(event.type === 'touchstart' ? event.touches[0] : event)
+        const [px, py] = run.pointOf('touches' in event ? present(event.touches[0]) : event)
         if (run.hitAt(px, py) !== -1) return false
       }
-      return !event.ctrlKey && !event.button
+      return !event.ctrlKey && !('button' in event && event.button)
     })
-    .on('zoom', (event) => {
+    .on('zoom', (event: D3ZoomEvent<HTMLCanvasElement, unknown>) => {
       // A pan or a zoom of the user's ends a "Show in graph" follow.
       if (event.sourceEvent) {
         run.follow = -1

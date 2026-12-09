@@ -140,7 +140,7 @@ function fieldsBy(values: readonly ValueRow[]): Map<string, Map<string, string[]
     const text = flattenOrgLabel(v.ref_content ?? v.value).trim()
     if (text === '') continue
     let keys = fields.get(v.block_id)
-    if (keys === undefined) fields.set(v.block_id, (keys = new Map()))
+    if (keys === undefined) fields.set(v.block_id, (keys = new Map<string, string[]>()))
     const list = keys.get(v.key)
     if (list === undefined) keys.set(v.key, [text])
     else list.push(text)

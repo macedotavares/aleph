@@ -28,8 +28,8 @@ export async function createOnnxEmbedder(
   options: OnnxEmbedderOptions = {},
 ): Promise<Embedder> {
   const [tokenizerJson, tokenizerConfig] = await Promise.all([
-    readFile(join(dir, 'tokenizer.json'), 'utf8').then(JSON.parse),
-    readFile(join(dir, 'tokenizer_config.json'), 'utf8').then(JSON.parse),
+    readFile(join(dir, 'tokenizer.json'), 'utf8').then((text) => JSON.parse(text) as Record<string, unknown>),
+    readFile(join(dir, 'tokenizer_config.json'), 'utf8').then((text) => JSON.parse(text) as Record<string, unknown>),
   ])
   const tokenizer = new Tokenizer(tokenizerJson, tokenizerConfig)
   const session = await ort.InferenceSession.create(join(dir, spec.onnxFile), {
@@ -107,7 +107,7 @@ export async function createOnnxEmbedder(
       const encoded = texts.map((t) => encode(prefix + t))
       // Batches of similar length waste little on padding.
       const order = encoded.map((_, i) => i).sort((a, b) => (encoded[a]?.length ?? 0) - (encoded[b]?.length ?? 0))
-      const out: Float32Array[] = new Array(texts.length)
+      const out: Float32Array[] = new Array<Float32Array>(texts.length)
       let i = 0
       while (i < order.length) {
         const batch: number[] = []

@@ -335,7 +335,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
     this.ends = new Array<number>(count)
     this.ups = new Array<number>(count)
     const index = byBlock === undefined
-    this.byBlock = byBlock ?? new Map()
+    this.byBlock = byBlock ?? new Map<string, number | number[]>()
     const open: number[] = []
     for (let i = 0; i < count; i++) {
       while (open.length > 0 && present(levels[present(open[open.length - 1])]) >= present(levels[i])) this.ends[present(open.pop())] = present(starts[i])

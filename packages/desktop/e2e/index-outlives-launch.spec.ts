@@ -67,7 +67,7 @@ test('switching to another workspace and back happens in the window', async () =
     mkdirSync(other)
     writeWorkspaceText(other, OTHER)
     const configPath = join(ws.dir, 'userdata', 'config.json')
-    const config = JSON.parse(readFileSync(configPath, 'utf8'))
+    const config = JSON.parse(readFileSync(configPath, 'utf8')) as { workspaceDir: string }
     writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
     const pid = await app.evaluate(() => process.pid)
 

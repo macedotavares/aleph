@@ -111,7 +111,7 @@ export function refusedTaking(db: Database): void {
 
 function heldOf(db: Database): Map<string, TakenRows> {
   let map = held.get(db)
-  if (map === undefined) held.set(db, (map = new Map()))
+  if (map === undefined) held.set(db, (map = new Map<string, TakenRows>()))
   return map
 }
 

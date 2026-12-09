@@ -28,7 +28,7 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
     mkdirSync(other)
     writeWorkspaceText(other, ORG)
     const configPath = join(ws.dir, 'userdata', 'config.json')
-    const config = JSON.parse(readFileSync(configPath, 'utf8'))
+    const config = JSON.parse(readFileSync(configPath, 'utf8')) as { workspaceDir: string }
     writeFileSync(configPath, JSON.stringify({ ...config, recentWorkspaces: [config.workspaceDir, other] }), 'utf8')
     // Finder stays shut: the main process records the call.
     await app.evaluate(({ shell }) => {

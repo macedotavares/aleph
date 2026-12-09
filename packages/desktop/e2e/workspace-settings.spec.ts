@@ -70,7 +70,7 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     expect(Math.abs(centreBelow(emojiInk, removeInk))).toBeLessThan(0.75)
     expect(Math.abs(emojiInk.left - emojiBox.x - (emojiBox.x + emojiBox.width - removeInk.right))).toBeLessThan(1)
     // A window shows a change at once; the main process keeps it just after.
-    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8'))).toEqual({ name: 'Notas de casa', emoji: '🦊', timeZone: expect.any(String) })
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as unknown).toEqual({ name: 'Notas de casa', emoji: '🦊', timeZone: expect.any(String) })
 
     page = await ws.relaunch()
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText('Notas de casa')
@@ -83,7 +83,7 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await page.getByLabel('Workspace name').press('Enter')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText(folder)
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveCount(0)
-    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8'))).toEqual({ timeZone: expect.any(String) })
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as unknown).toEqual({ timeZone: expect.any(String) })
   } finally {
     await ws.close()
   }

@@ -27,7 +27,7 @@ export function rewriteFilterField(value: unknown, kind: string, field: string, 
     // A list field (a tag clause's `tags`) is rewritten entry by entry.
     if (Array.isArray(current)) {
       if (!current.includes(old)) return false
-      map[field] = current.map((entry) => (entry === old ? next : entry))
+      map[field] = current.map((entry: unknown) => (entry === old ? next : entry))
       return true
     }
     if (current !== old) return false
