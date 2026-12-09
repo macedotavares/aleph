@@ -198,14 +198,14 @@ Showing 60 of 1459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1655, most imported first.
+Showing 60 of 1658, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 136 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 43 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 39 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 33 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 34 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 26 files
@@ -217,10 +217,10 @@ Showing 60 of 1655, most imported first.
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 14 files
+- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
-- `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files

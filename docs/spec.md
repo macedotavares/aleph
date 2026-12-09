@@ -697,7 +697,11 @@ that holds pills or chips puts their canonical syntax on the clipboard
   round the pointer, the bar's Zoom out, percentage (fit) and Zoom in,
   Cmd+= and Cmd+-, Cmd+0 to fit, a double-click to 100% and back, a drag or
   the wheel to pan; a picture of a long page opens fitted to the width, its
-  top first — and on hover, Show in
+  top first. Space on the one selected row opens the first image or PDF its
+  text holds in the lightbox or the PDF viewer, as Quick Look does in the
+  Finder, and Space again closes it, the row still selected (#146, since
+  2026-12-09); with no such file, or more than one row selected, Space
+  does what it did — and on hover, Show in
   Finder, Delete (the link; the bytes stay — and a row holding nothing
   else, no text, children or note, goes with it, one undoable step) and a
   right-edge thumb that
