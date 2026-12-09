@@ -67,6 +67,24 @@ export function foldPropertiesOutlines(blocks: OrgBlock[]): OrgBlock[] {
   }
 }
 
+/** A value under a property: a drawer line when it is bare, else a block of its own with its rows. */
+function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[], out: OrgBlock[]): void {
+  if (x.id === null && rows.length === 0) {
+    holder.properties.push([key, valueLine(x.content)])
+    return
+  }
+  const id = x.id ?? newBlockId(Date.now())
+  // The title whole, as a drawer line held the value: a file or web
+  // link's address, and a mention beside words, stay in the value's
+  // text, which its label alone would lose. Escaped as the writer
+  // escapes a label, so one ending in `]` reads back whole.
+  holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.content)}]]`])
+  const shift = x.level - (holder.level + 1)
+  const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, level: holder.level + 1 }
+  out.push(value)
+  for (const r of rows) out.push({ ...r, level: r.level - shift })
+}
+
 function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
   if (!blocks.some(b => b.kind === PROPERTIES_KIND && b.id === null)) return { out: blocks, folded: 0 }
   let folded = 0
@@ -102,22 +120,7 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
       // A value, with the rows under it.
       let last = j + 1
       while (last < end && present(blocks[last]).level > x.level) last++
-      if (key !== null) {
-        const rows = blocks.slice(j + 1, last)
-        if (x.id === null && rows.length === 0) holder.properties.push([key, valueLine(x.content)])
-        else {
-          const id = x.id ?? newBlockId(Date.now())
-          // The title whole, as a drawer line held the value: a file or web
-          // link's address, and a mention beside words, stay in the value's
-          // text, which its label alone would lose. Escaped as the writer
-          // escapes a label, so one ending in `]` reads back whole.
-          holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.content)}]]`])
-          const shift = x.level - (holder.level + 1)
-          const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, level: holder.level + 1 }
-          out.push(value)
-          for (const r of rows) out.push({ ...r, level: r.level - shift })
-        }
-      }
+      if (key !== null) foldValue(holder, key, x, blocks.slice(j + 1, last), out)
       j = last
     }
     i = end
