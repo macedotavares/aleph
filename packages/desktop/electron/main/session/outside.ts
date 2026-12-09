@@ -6,7 +6,7 @@ import { isUtf8 } from 'node:buffer'
 import { readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { partStands } from '../org-sync/reload.js'
+import { partStands } from '../org-sync/reload-parts.js'
 import { isFoundCopy, type FoundFile } from '../found-job.js'
 import { blobId, blobOfBytes, readOrgFileRecords, recordFound, takeAhead, type OrgFileRecord } from '../org-file-state.js'
 import {

@@ -1,6 +1,8 @@
 # Splitting `org-sync/reload.ts` and `reload.test.ts` (CH3 step 4, backlog #78)
 
-**Shipped 2026-12-08**, steps 1 to 8, from `40fab8d5` to the commit that adds
+**Shipped 2026-12-08 and 2026-12-09**, steps 1 to 9. Step 9 landed on 2026-12-09, after three hours with no edit to `session/*`: the five importers take their names from the new modules and `reload.ts` is gone. The text below records the state at step 8.
+
+Steps 1 to 8 (2026-12-08), from `40fab8d5` to the commit that adds
 this line. Step 9 (the held importers) is parked: `session/*` and
 `reload-rebuild.test.ts` are held by the save-path session (board note 1383,
 and `docs/plans/folder-reads.md`, which edits `session/reload.ts`,
