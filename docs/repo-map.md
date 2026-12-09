@@ -196,7 +196,7 @@ Showing 60 of 1453, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1610, most imported first.
+Showing 60 of 1612, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 133 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 50 files
@@ -216,13 +216,13 @@ Showing 60 of 1610, most imported first.
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
+- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 13 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 12 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 12 files
-- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 12 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 11 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 11 files

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { RANK, RowsModel, type RowFacts } from './visible-rows.js'
-import { present } from '@aleph/shared'
+import { RANK, RowsModel, listsCalendar, type RowFacts } from './visible-rows.js'
+import { ringsFixed } from './selection-rows.js'
+import { DAYS_BLOCK_ID, present } from '@aleph/shared'
 
 function facts(key: string, extra: Partial<RowFacts> = {}): RowFacts {
   return {
@@ -15,6 +16,7 @@ function facts(key: string, extra: Partial<RowFacts> = {}): RowFacts {
     notTreePosition: false,
     hidden: false,
     calendar: false,
+    placeFixed: false,
     stayOpen: false,
     foldable: true,
     foldShows: false,
@@ -242,5 +244,46 @@ describe('RowsModel', () => {
     // A list with no facts names its unmounted keys and nothing more.
     m.setList(id, null, [RANK.children], ['a', 'b', 'c'])
     expect(m.known().map((r) => r.key)).toEqual(['b'])
+  })
+})
+
+// A year, a month or a day stays at its date (#1334): only a day holds rows,
+// and a selection holding one takes no tree gesture.
+describe('the Calendar\'s rows', () => {
+  // A month's page: two days, the first with a row of its own.
+  function monthPage() {
+    const b = build()
+    b.row('day1', null, { parentBlockId: 'month', placeFixed: true, calendar: true })
+    b.row('day2', null, { parentBlockId: 'month', placeFixed: true, calendar: true })
+    b.row('note', 'day1', { parentBlockId: 'b:day1' })
+    b.list(null, [RANK.children], ['day1', 'day2'])
+    b.list('day1', [RANK.children], ['note'])
+    return b
+  }
+
+  it('the list of Calendar, a year or a month is the calendar\'s own; a day\'s list is rows', () => {
+    const { m } = monthPage()
+    expect(listsCalendar(m.visible(), DAYS_BLOCK_ID)).toBe(true)
+    expect(listsCalendar(m.visible(), 'month')).toBe(true)
+    expect(listsCalendar(m.visible(), 'b:day1')).toBe(false)
+    expect(listsCalendar(m.visible(), 'b:day2')).toBe(false)
+  })
+
+  it('a Date value\'s row is a calendar row that stays a row: its list takes rows', () => {
+    const { m, row, list } = build()
+    row('date', null, { parentBlockId: 'page', calendar: true })
+    list(null, [RANK.children], ['date'])
+    expect(listsCalendar(m.visible(), 'page')).toBe(false)
+  })
+
+  it('a selection holding a day rings and refuses; one of a day\'s rows does not', () => {
+    const { m } = monthPage()
+    const day1 = present(m.visible().find((r) => r.key === 'day1')).el
+    expect(ringsFixed(m, new Set(['note']))).toBe(false)
+    expect(day1.hasAttribute('data-bell')).toBe(false)
+    expect(ringsFixed(m, new Set(['note', 'day2']))).toBe(true)
+    expect(present(m.visible().find((r) => r.key === 'day2')).el.hasAttribute('data-bell')).toBe(true)
+    expect(ringsFixed(m, new Set(['day1', 'note']))).toBe(true)
+    expect(day1.hasAttribute('data-bell')).toBe(true)
   })
 })

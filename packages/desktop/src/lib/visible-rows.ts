@@ -1,5 +1,5 @@
 import type { TaskState } from '@aleph/shared'
-import { present } from '@aleph/shared'
+import { DAYS_BLOCK_ID, present } from '@aleph/shared'
 
 // The rows on screen, in order, with their depth (VZ1, stage 2,
 // docs/plans/virtualization.md). The outliner used to read its order and
@@ -74,6 +74,8 @@ export interface RowFacts {
   hidden: boolean
   /** A calendar year, month or day. */
   calendar: boolean
+  /** A tree position it can't leave, a year, a month or a day (`Decoration.placeFixed`): no move, no drag. */
+  placeFixed: boolean
   /** Open whatever its collapse state says: a day in the continuous calendar, its rows the day. No level to close. */
   stayOpen: boolean
   /**
@@ -150,6 +152,15 @@ export type VisibleEntry = VisibleRow | VisibleStop
  * is one too (`data-title-row`, so merges leave it out).
  */
 export const ROW_FOCUSABLE = '[contenteditable="true"][data-block-id], [data-pill-widget][data-block-id], [data-row-stop]'
+
+/**
+ * Whether the list under `parentId` is the calendar's own, Calendar's, a
+ * year's or a month's, read from the rows on screen: only a day holds rows,
+ * so nothing is added or dropped there (#1334).
+ */
+export function listsCalendar(rows: ReadonlyArray<Pick<RowFacts, 'parentBlockId' | 'placeFixed'>>, parentId: string): boolean {
+  return parentId === DAYS_BLOCK_ID || rows.some((r) => r.parentBlockId === parentId && r.placeFixed)
+}
 
 interface Registered {
   id: number

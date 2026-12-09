@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { localDataService } from '../../services/local-data-service.js'
@@ -15,7 +15,7 @@ import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { RANK, RowsModel, type VisibleRow } from '../../lib/visible-rows.js'
+import { RANK, RowsModel, listsCalendar, type VisibleRow } from '../../lib/visible-rows.js'
 
 const THRESHOLD = 4
 const INDENT_PX = 20
@@ -229,10 +229,10 @@ export function useOutlinerDnD({
     // the referencing row's page).
     const AWAY_FROM_TREE = '[data-dnd-disabled="true"], [data-not-tree-position="true"]'
 
-    // A day of the continuous calendar (VZ2) takes no drag and no Tab of its
-    // own, but its rows are the page's tree: a drop lands in a day.
+    // A year, a month or a day takes no drag and no Tab of its own (#1334),
+    // but its rows are the page's tree: a drop lands in a day.
     function inPageTree(row: VisibleRow): boolean {
-      return ancestorsOf(row).every((r) => r.el.classList.contains('is-day-heading') || !r.el.matches(AWAY_FROM_TREE))
+      return ancestorsOf(row).every((r) => r.placeFixed || !r.el.matches(AWAY_FROM_TREE))
     }
 
     // Eligible anchor rows: the page's own tree, the dragged subtree left
@@ -419,9 +419,8 @@ export function useOutlinerDnD({
      * month, and one into a year's or a month's row under it.
      */
     function intoCalendarLevel(target: { newParentId: string; newParentPlacementId: string | null }): boolean {
-      if (target.newParentId === DAYS_BLOCK_ID) return true
       const rows = model.visible()
-      if (rows.some((r) => r.parentBlockId === target.newParentId && r.calendar)) return true
+      if (listsCalendar(rows, target.newParentId)) return true
       const parent = target.newParentPlacementId === null ? undefined : rows.find((r) => r.placementId === target.newParentPlacementId)
       return parent !== undefined && parent.calendar && readDayHeading(parent.content) === null
     }
@@ -904,7 +903,8 @@ export function useOutlinerDnD({
         if (!sel.has(rowKey)) clearSelection()
       }
 
-      if (placementIds.length === 0) return
+      // A selection holding a year, a month or a day takes no drag (#1334).
+      if (placementIds.length === 0 || (sel.size > 1 && sel.has(rowKey) && visibleRows().some((r) => sel.has(r.key) && r.placeFixed))) return
 
       stateRef.current = {
         active: false,
