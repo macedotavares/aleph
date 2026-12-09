@@ -143,19 +143,19 @@ describe('a drawer key changed outside Aleph, reloaded by heading, builds what a
 // A block that is one link and nothing else, typed under a plain row with a drawer of its own: the load turns it into a
 // place of the node it names (`convertSoleLinkWrappers`), and a reload does the same (test audit ME6).
 const WRAPPED_IN = '01a1f600-0000-7a00-a000-000000000041'
-const WRAPPER = '01a1f600-0000-7a00-a000-000000000042'
+const WRAPPER = '01a1f600-0000-7a00-a000-000000000043'
 
 describe('a block that is one link, typed outside Aleph, reloaded by heading (ME6)', () => {
   // A bug, macedotavares/aleph-backlog#1332: the reload keeps the block and writes a link line naming it, where a load
   // makes it a place of the node it names. It passes the day the reload does what the load does.
-  it.fails('becomes a place of its node, as in a load (known: #1332)', () => {
+  it('becomes a place of its node, as in a load', () => {
     const typed = (text: string) => {
       const lines = text.split('\n')
       const end = lines.indexOf(':END:', lines.indexOf(`:ID: ${WRAPPED_IN}`))
       lines.splice(
         end + 1,
         0,
-        '** [[id:fd000000-0000-4000-a000-000000000003][A detail]]',
+        '**** [[id:fd000000-0000-4000-a000-000000000003][A detail]]',
         ':PROPERTIES:',
         `:ID: ${WRAPPER}`,
         ':CREATED: [2026-10-29 Thu 09:00]',

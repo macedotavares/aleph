@@ -1,9 +1,8 @@
 // The hoisted title's format keys (docs/plans/split-outliner.md, step 1):
 // Cmd+B wraps the selection and is an undo step of its own after the typing,
 // Cmd+E makes code, Clear formatting from the toolbar takes both off, and on
-// a tag's page each key is refused and leaves the name as it was. (The bell a
-// refusal rings looks for an `.outline-item-row`, which a title is not in, so
-// nothing shows there today; the case holds the refusal, not the bell.)
+// a tag's page each key is refused, rings the bell on the title, and leaves the
+// name as it was.
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
@@ -112,9 +111,27 @@ test('on a tag’s page Cmd+B and Cmd+E are refused and leave the name as it was
     await title(page).click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await selectBack(page, 4)
+    // The bell is a data attribute on the title's wrapper for 320 ms: count the times it is set, on the body.
+    await page.evaluate(() => {
+      const wrapper = document.querySelector('.hoist-title-wrapper')
+      if (wrapper === null) return
+      document.body.dataset.rang = '0'
+      new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.attributeName === 'data-bell' && r.target instanceof Element && r.target.hasAttribute('data-bell')) {
+            document.body.dataset.rang = String(Number(document.body.dataset.rang) + 1)
+          }
+        }
+      }).observe(wrapper, { attributes: true })
+    })
     for (const key of ['ControlOrMeta+b', 'ControlOrMeta+e']) {
       await page.keyboard.press(key)
-      await page.waitForTimeout(300)
+      await page.waitForTimeout(500)
+      const rang = Number(await page.evaluate(() => document.body.dataset.rang))
+      expect(rang, `${key} rings the bell`).toBeGreaterThan(0)
+      await page.evaluate(() => {
+        document.body.dataset.rang = '0'
+      })
       await expect(title(page)).toHaveText('task')
       await expect(title(page).locator('.em, .inline-code')).toHaveCount(0)
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('task')
