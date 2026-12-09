@@ -926,14 +926,9 @@ describe("a take's change sets, held to what a window shows (test audit W21)", (
   // Seeded from the files Aleph saved, as a computer new to the workspace is: the case that starts from a row only the
   // writer's own load makes is left out, as devices-cases.test.ts leaves it (W14).
   const LEFT_OUT = 'after a value takes children, loses them, and is shared'
-  // A take inserts a row with its Made at set, and the insert names no place: the place's row keeps its orphan mark
-  // (macedotavares/aleph-backlog#1478). It fails until that is fixed; the day it passes, it comes off this list.
-  const KNOWN = new Map([['after a place named, made quiet', 'macedotavares/aleph-backlog#1478']])
   for (const [name, run] of SCENARIOS) {
     if (name.startsWith(LEFT_OUT)) continue
-    const bug = [...KNOWN].find(([start]) => name.startsWith(start))?.[1]
-    const test = bug === undefined ? it : it.fails
-    test(`${name}, written on one computer and taken on the other${bug === undefined ? '' : ` (known: ${bug})`}`, async () => {
+    it(`${name}, written on one computer and taken on the other`, async () => {
       await withDevices((a, b) => {
         const taker = session(b.ctx.db, 'taker-misses.log')
         const { check } = checking(taker.ctx, taker.changes, taker.misses)
