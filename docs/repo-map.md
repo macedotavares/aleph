@@ -72,11 +72,12 @@ Showing 40 of 109, most imported first.
 - `indexToKey` (function) packages/org/src/position.ts, 9 files
 - `joinFolder` (function) packages/org/src/folder.ts, 9 files
 - `ANCHOR_IDS` (const) packages/org/src/types.ts, 8 files
+- `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 7 files
-- `parsePlacementLine` (function) packages/org/src/links.ts, 7 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 6 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
 - `parse` (function) packages/org/src/parse.ts, 5 files
+- `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
@@ -86,7 +87,6 @@ Showing 40 of 109, most imported first.
 - `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
-- `FragmentNode` (interface) packages/org/src/fragment.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -131,11 +131,11 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1445, most imported first.
+Showing 60 of 1451, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 102 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 46 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 121 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 103 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 47 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 16 files
