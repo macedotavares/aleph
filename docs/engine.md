@@ -1258,7 +1258,14 @@ other too. A take sets the projections of the records it changed to what
 the document holds (`Applier.project`), and a state a merge leaves that no
 gesture makes, which a load of the files would build otherwise, joins the
 merge's upkeep (`merge-upkeep.ts`): the Library's filing, a hidden field
-given a value.
+given a value. A take also settles what the document's records don't carry
+and a load computes (`devices-after-a-take.test.ts` compares the taker with a
+load of its own files): a date value's text (`settleDateValues`), the key a
+renamed field's holders keep (`block_properties.key` follows the definition),
+and the settings rows a trashed owner kept hidden for an undo
+(`SettingsTable.undoKept`: `tag_extends`, `tag_children`), which the taker drops
+as a load does. A take that only trashes a tag leaves the taker no local undo
+of its extends row; the writer's undo names the row again and it returns.
 
 The rules this area keeps, and the tests that hold them:
 
