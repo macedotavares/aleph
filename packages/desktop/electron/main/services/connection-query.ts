@@ -30,6 +30,7 @@ import { liveTagIdOf } from './tag-lineage.js'
 type Db = Ctx['db']
 
 const KINDS = ['all', 'any', 'not', 'tag', 'property', 'relation', 'text', 'meaning', 'task', 'time', 'shape', 'block-kind', 'origin'] as const
+type Kind = (typeof KINDS)[number]
 const TAG_OPS: readonly TagOp[] = ['has-any', 'has-all', 'exists', 'not-exists']
 const PROPERTY_OPS: readonly PropertyOp[] = ['eq', 'neq', 'has-any', 'has-all', 'exists', 'not-exists', 'lt', 'lte', 'gt', 'gte']
 const RELATIONS: readonly SearchRelation[] = ['child-of', 'parent-of', 'descendant-of', 'ancestor-of', 'links-to', 'linked-from', 'references', 'part-of', 'made-at']
@@ -90,76 +91,94 @@ class Reader {
     return typeof x === 'string' && x.trim() !== '' ? x : this.problem(path, `${key} is needed.`)
   }
 
+  /** One reader for each kind of condition. */
+  private readonly byKind: Record<Kind, (path: string, given: Record<string, unknown>) => FilterNode | null> = {
+    all: (path, given) => this.group(path, given, 'all'),
+    any: (path, given) => this.group(path, given, 'any'),
+    not: (path, given) => this.not(path, given),
+    tag: (path, given) => this.tag(path, given),
+    property: (path, given) => this.property(path, given),
+    relation: (path, given) => this.relation(path, given),
+    text: (path, given) => this.textClause(path, given),
+    meaning: (path, given) => this.meaning(path, given),
+    task: (path, given) => this.task(path, given),
+    time: (path, given) => this.time(path, given),
+    shape: (path, given) => this.shape(path, given),
+    'block-kind': (path, given) => this.blockKind(path, given),
+    origin: (path, given) => this.origin(path, given),
+  }
+
   node(path: string, given: unknown): FilterNode | null {
     if (!isObject(given)) return this.problem(path, 'kind is needed.')
     const kind = given['kind']
     if (kind === undefined) return this.problem(path, 'kind is needed.')
     if (!oneOf(KINDS, kind)) return this.problem(path, `“${typeof kind === 'string' ? kind : JSON.stringify(kind)}” is no kind of condition: ${KINDS.join(', ')}.`)
-    switch (kind) {
-      case 'all':
-      case 'any': {
-        const children = given['children']
-        if (!Array.isArray(children) || children.length === 0) return this.problem(path, 'children is needed.')
-        const read = children.map((c, i) => this.node(`${path}.children[${i}]`, c))
-        return read.every((c): c is FilterNode => c !== null) ? { kind, children: read } : null
-      }
-      case 'not': {
-        const child = this.node(`${path}.child`, given['child'])
-        if (child === null) return null
-        if (holdsMeaningClause(child)) return this.problem(path, 'a meaning condition can’t sit inside not.')
-        return { kind: 'not', child }
-      }
-      case 'tag':
-        return this.tag(path, given)
-      case 'property':
-        return this.property(path, given)
-      case 'relation': {
-        const relation = this.choice(path, 'relation', RELATIONS, given['relation'])
-        const target = this.target(path, given['target'])
-        const depth = given['depth']
-        let ok = true
-        if (depth !== undefined && (relation !== 'part-of' || typeof depth !== 'number' || !Number.isInteger(depth) || depth < 1)) {
-          ok = false
-          this.problem(path, 'depth takes a whole number of 1 or more, with part-of alone.')
-        }
-        if (relation === null || target === null || !ok) return null
-        return { kind: 'relation', relation, target, ...(typeof depth === 'number' ? { depth } : {}) }
-      }
-      case 'text': {
-        const text = this.text(path, 'text', given['text'])
-        const exact = given['exact']
-        if (exact !== undefined && typeof exact !== 'boolean') return this.problem(path, 'exact takes one of: true, false.')
-        return text === null ? null : { kind: 'text', text, ...(exact === undefined ? {} : { exact }) }
-      }
-      case 'meaning': {
-        const text = this.text(path, 'text', given['text'])
-        const count = given['count']
-        if (count !== undefined && (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 200)) {
-          return this.problem(path, 'count takes a whole number from 1 to 200.')
-        }
-        return text === null ? null : { kind: 'meaning', text, ...(count === undefined ? {} : { count }) }
-      }
-      case 'task': {
-        const state = this.choice(path, 'state', TASK_STATES, given['state'])
-        return state === null ? null : { kind: 'task', state: state === 'open' ? 'todo' : state }
-      }
-      case 'time':
-        return this.time(path, given)
-      case 'shape': {
-        const shape = this.choice(path, 'shape', SHAPES, given['shape'])
-        return shape === null ? null : { kind: 'shape', shape }
-      }
-      case 'block-kind': {
-        const is = this.choice(path, 'is', KIND_FILTERS, given['is'])
-        return is === null ? null : { kind: 'block-kind', is }
-      }
-      case 'origin': {
-        const from = this.choice(path, 'from', ORIGIN_FILTERS, given['from'])
-        const edited = given['edited'] === undefined ? undefined : this.choice(path, 'edited', EDITED, given['edited'])
-        if (from === null || edited === null) return null
-        return { kind: 'origin', from, ...(edited === undefined ? {} : { edited }) }
-      }
+    return this.byKind[kind](path, given)
+  }
+
+  private group(path: string, given: Record<string, unknown>, kind: 'all' | 'any'): FilterNode | null {
+    const children = given['children']
+    if (!Array.isArray(children) || children.length === 0) return this.problem(path, 'children is needed.')
+    const read = children.map((c, i) => this.node(`${path}.children[${i}]`, c))
+    return read.every((c): c is FilterNode => c !== null) ? { kind, children: read } : null
+  }
+
+  private not(path: string, given: Record<string, unknown>): FilterNode | null {
+    const child = this.node(`${path}.child`, given['child'])
+    if (child === null) return null
+    if (holdsMeaningClause(child)) return this.problem(path, 'a meaning condition can’t sit inside not.')
+    return { kind: 'not', child }
+  }
+
+  private relation(path: string, given: Record<string, unknown>): FilterNode | null {
+    const relation = this.choice(path, 'relation', RELATIONS, given['relation'])
+    const target = this.target(path, given['target'])
+    const depth = given['depth']
+    let ok = true
+    if (depth !== undefined && (relation !== 'part-of' || typeof depth !== 'number' || !Number.isInteger(depth) || depth < 1)) {
+      ok = false
+      this.problem(path, 'depth takes a whole number of 1 or more, with part-of alone.')
     }
+    if (relation === null || target === null || !ok) return null
+    return { kind: 'relation', relation, target, ...(typeof depth === 'number' ? { depth } : {}) }
+  }
+
+  private textClause(path: string, given: Record<string, unknown>): FilterNode | null {
+    const text = this.text(path, 'text', given['text'])
+    const exact = given['exact']
+    if (exact !== undefined && typeof exact !== 'boolean') return this.problem(path, 'exact takes one of: true, false.')
+    return text === null ? null : { kind: 'text', text, ...(exact === undefined ? {} : { exact }) }
+  }
+
+  private meaning(path: string, given: Record<string, unknown>): FilterNode | null {
+    const text = this.text(path, 'text', given['text'])
+    const count = given['count']
+    if (count !== undefined && (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 200)) {
+      return this.problem(path, 'count takes a whole number from 1 to 200.')
+    }
+    return text === null ? null : { kind: 'meaning', text, ...(count === undefined ? {} : { count }) }
+  }
+
+  private task(path: string, given: Record<string, unknown>): FilterNode | null {
+    const state = this.choice(path, 'state', TASK_STATES, given['state'])
+    return state === null ? null : { kind: 'task', state: state === 'open' ? 'todo' : state }
+  }
+
+  private shape(path: string, given: Record<string, unknown>): FilterNode | null {
+    const shape = this.choice(path, 'shape', SHAPES, given['shape'])
+    return shape === null ? null : { kind: 'shape', shape }
+  }
+
+  private blockKind(path: string, given: Record<string, unknown>): FilterNode | null {
+    const is = this.choice(path, 'is', KIND_FILTERS, given['is'])
+    return is === null ? null : { kind: 'block-kind', is }
+  }
+
+  private origin(path: string, given: Record<string, unknown>): FilterNode | null {
+    const from = this.choice(path, 'from', ORIGIN_FILTERS, given['from'])
+    const edited = given['edited'] === undefined ? undefined : this.choice(path, 'edited', EDITED, given['edited'])
+    if (from === null || edited === null) return null
+    return { kind: 'origin', from, ...(edited === undefined ? {} : { edited }) }
   }
 
   private tag(path: string, given: Record<string, unknown>): FilterNode | null {
@@ -196,36 +215,44 @@ class Reader {
 
   private value(path: string, def: PropertyDefinition, given: unknown): TypedValue | null {
     const type = def.type
-    if (isObject(given)) {
-      const ref = given['node']
-      if (typeof ref !== 'string' || ref === '') return this.problem(path, 'node is needed.')
-      if (isThisNode(ref)) return { type, raw: THIS_NODE_LABELS[ref], refBlockId: ref }
-      const found = idFromApp(this.ctx.db, ref)
-      if ('problem' in found) return this.problem(path, found.problem)
-      const content = this.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(found.id) as string
-      return { type, raw: flattenOrgLabel(content), refBlockId: found.id }
-    }
+    if (isObject(given)) return this.nodeValue(path, type, given)
     if (typeof given === 'boolean' && type === 'boolean') return { type, raw: given ? 'true' : 'false' }
     if (typeof given !== 'string' && typeof given !== 'number') return this.problem(path, 'a value is text, a number or {"node": id}.')
     const text = String(given)
-    if (type === 'date') {
-      if (text === 'today' || text === 'now') return { type, raw: '', dateConstant: text }
-      if (!DAY.test(text) && !MOMENT.test(text)) return this.problem(path, `“${text}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today or now.`)
-      return { type, raw: text }
-    }
-    if (type === 'boolean') {
-      const yes = ['true', 'yes'].includes(text.toLowerCase())
-      const no = ['false', 'no'].includes(text.toLowerCase())
-      if (!yes && !no) return this.problem(path, 'value takes one of: true, false, yes, no.')
-      return { type, raw: yes ? 'true' : 'false' }
-    }
-    if (def.valuesMode === 'fixed') {
-      const options = optionsOf(this.ctx, def.id)
-      const option = options.find((o) => o === text) ?? options.find((o) => o.toLowerCase() === text.trim().toLowerCase())
-      if (option === undefined) return this.problem(path, `“${text}” is none of ${def.name}’s options: ${options.slice(0, 10).join(', ')}.`)
-      return { type, raw: option }
-    }
+    if (type === 'date') return this.dateValue(path, type, text)
+    if (type === 'boolean') return this.booleanValue(path, type, text)
+    if (def.valuesMode === 'fixed') return this.optionValue(path, def, text)
     return { type, raw: text }
+  }
+
+  private nodeValue(path: string, type: PropertyDefinition['type'], given: Record<string, unknown>): TypedValue | null {
+    const ref = given['node']
+    if (typeof ref !== 'string' || ref === '') return this.problem(path, 'node is needed.')
+    if (isThisNode(ref)) return { type, raw: THIS_NODE_LABELS[ref], refBlockId: ref }
+    const found = idFromApp(this.ctx.db, ref)
+    if ('problem' in found) return this.problem(path, found.problem)
+    const content = this.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(found.id) as string
+    return { type, raw: flattenOrgLabel(content), refBlockId: found.id }
+  }
+
+  private dateValue(path: string, type: PropertyDefinition['type'], text: string): TypedValue | null {
+    if (text === 'today' || text === 'now') return { type, raw: '', dateConstant: text }
+    if (!DAY.test(text) && !MOMENT.test(text)) return this.problem(path, `“${text}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today or now.`)
+    return { type, raw: text }
+  }
+
+  private booleanValue(path: string, type: PropertyDefinition['type'], text: string): TypedValue | null {
+    const yes = ['true', 'yes'].includes(text.toLowerCase())
+    const no = ['false', 'no'].includes(text.toLowerCase())
+    if (!yes && !no) return this.problem(path, 'value takes one of: true, false, yes, no.')
+    return { type, raw: yes ? 'true' : 'false' }
+  }
+
+  private optionValue(path: string, def: PropertyDefinition, text: string): TypedValue | null {
+    const options = optionsOf(this.ctx, def.id)
+    const option = options.find((o) => o === text) ?? options.find((o) => o.toLowerCase() === text.trim().toLowerCase())
+    if (option === undefined) return this.problem(path, `“${text}” is none of ${def.name}’s options: ${options.slice(0, 10).join(', ')}.`)
+    return { type: def.type, raw: option }
   }
 
   private target(path: string, given: unknown): string | null {
