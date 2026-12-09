@@ -269,7 +269,7 @@ describe('connect X to Y', () => {
     withCtx(async (ctx) => {
       const graph = readTrailGraph(ctx)
       const walked = new Set([pairKey(P, TWIN_B), pairKey(TWIN_B, Q)])
-      expect(present(findPaths(graph, P, Q, walked)[0]).stops).toEqual([P, TWIN_B, Q])
+      expect(present(findPaths(graph, P, Q, { walked })[0]).stops).toEqual([P, TWIN_B, Q])
     }))
 
   it('lists paths that each bring two stops of their own, or all theirs, each stop once', () =>

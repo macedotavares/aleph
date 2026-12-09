@@ -198,7 +198,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   // same way the tag rename path does — otherwise every saved search
   // naming this property silently stops matching.
   if (oldName !== name) {
-    rewriteSavedQueries(db, 'property', 'key', oldName, name, now)
+    rewriteSavedQueries(db, { kind: 'property', field: 'key', old: oldName, next: name }, now)
   }
   ctx.requestOrgSync()
   return {

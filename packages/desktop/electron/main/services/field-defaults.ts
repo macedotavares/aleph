@@ -67,7 +67,8 @@ function waitsForDefault(r: ReturnType<typeof reads>, blockId: string, propertyI
 }
 
 /** Writes `d` into the block's empty field; the value's id, or null when it can't. */
-function writeDefault(ctx: Ctx, r: ReturnType<typeof reads>, blockId: string, propertyId: string, d: Def, now: number): string | null {
+function writeDefault(ctx: Ctx, r: ReturnType<typeof reads>, at: { blockId: string; propertyId: string }, d: Def, now: number): string | null {
+  const { blockId, propertyId } = at
   const field = { id: fieldRowId(blockId, propertyId), blockId, propertyId }
   const raw = present(d.default_value)
   if (d.type === 'date') {
@@ -106,7 +107,7 @@ export function applyFieldDefaults(ctx: Ctx, blockId: string, tag: string): stri
   for (const propertyId of new Set(effectiveFieldIds(ctx.db, tag))) {
     const d = defaultOf(r, propertyId)
     if (d === null || !waitsForDefault(r, blockId, propertyId)) continue
-    const id = writeDefault(ctx, r, blockId, propertyId, d, now)
+    const id = writeDefault(ctx, r, { blockId, propertyId }, d, now)
     if (id !== null) written.push(id)
   }
   return written
@@ -158,7 +159,7 @@ export function fillFieldDefault(ctx: Ctx, propertyId: string): string[] {
     const now = nowMs()
     const r = reads(ctx)
     for (const blockId of fill.blocks) {
-      const id = writeDefault(ctx, r, blockId, propertyId, fill.def, now)
+      const id = writeDefault(ctx, r, { blockId, propertyId }, fill.def, now)
       if (id !== null) written.push(id)
     }
   })()

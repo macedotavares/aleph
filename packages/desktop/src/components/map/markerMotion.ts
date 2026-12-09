@@ -83,7 +83,8 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
       const progress = flight.animation.playState === 'running' ? (flight.animation.effect?.getComputedTiming().progress ?? 1) : 1
       return { x: x + flight.dx * (1 - progress), y: y + flight.dy * (1 - progress) }
     }
-    const glide = (key: string, el: HTMLElement, frames: Keyframe[], dx: number, dy: number, duration: number, easing: string) => {
+    const glide = (key: string, el: HTMLElement, frames: Keyframe[], run: { dx: number; dy: number; duration: number; easing: string }) => {
+      const { dx, dy, duration, easing } = run
       flights.current.get(key)?.animation.cancel()
       const animation = el.animate(frames, { duration, easing, fill: 'both' })
       const flight = { animation, dx, dy }
@@ -105,7 +106,7 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
         const to = map.project([m.lng, m.lat])
         const dx = from.x - to.x
         const dy = from.y - to.y
-        glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], dx, dy, travel, spring)
+        glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { dx, dy, duration: travel, easing: spring })
         continue
       }
       // New: out of the marker that held most of its places (the lead's on a tie), else in place.
@@ -119,14 +120,14 @@ export function useMarkerMotion(map: MapLibreMap | null, shown: readonly ShownMa
         if (origin === undefined || count > present(counts.get(origin))) origin = owner
       }
       if (origin === undefined) {
-        glide(m.key, el, [{ transform: small, opacity: 0 }, { transform: 'none', opacity: 1 }], 0, 0, quick, easeOut)
+        glide(m.key, el, [{ transform: small, opacity: 0 }, { transform: 'none', opacity: 1 }], { dx: 0, dy: 0, duration: quick, easing: easeOut })
         continue
       }
       const from = drawnAt(present(before.get(origin)))
       const to = map.project([m.lng, m.lat])
       const dx = from.x - to.x
       const dy = from.y - to.y
-      glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px) ${small}`, opacity: 0 }, { transform: 'none', opacity: 1 }], dx, dy, travel, spring)
+      glide(m.key, el, [{ transform: `translate(${dx}px, ${dy}px) ${small}`, opacity: 0 }, { transform: 'none', opacity: 1 }], { dx, dy, duration: travel, easing: spring })
     }
 
     for (const old of before.values()) {

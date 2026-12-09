@@ -496,7 +496,7 @@ export class SearchKeeper implements SearchesPort {
           if (running.again) continue
           const order = orderOf(meaning)
           const ordered = meaning === null ? matches : [...matches].sort((a, b) => (order(a, b) ? -1 : order(b, a) ? 1 : 0))
-          const kept = this.keep(key, compiled, limit, window, ordered.slice(0, window), matches.length >= fetch || ordered.length > window)
+          const kept = this.keep(key, compiled, { limit, window }, ordered.slice(0, window), matches.length >= fetch || ordered.length > window)
           if (running.since.size > 0) {
             if (kept.retest) this.retest(ctx, kept, [...running.since])
             else this.unindex(kept, true)
@@ -512,7 +512,8 @@ export class SearchKeeper implements SearchesPort {
     return running.done
   }
 
-  private keep(key: string, compiled: CompiledQuery, limit: number, window: number, matches: SearchMatch[], full: boolean): Kept {
+  private keep(key: string, compiled: CompiledQuery, size: { limit: number; window: number }, matches: SearchMatch[], full: boolean): Kept {
+    const { limit, window } = size
     const old = this.kept.get(key)
     if (old !== undefined) this.unkeep(old)
     const retest = keptByRetest(compiled.filter)

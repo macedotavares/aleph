@@ -116,7 +116,8 @@ function stringifyStable(value: unknown): string {
  * searches pointing at the thing the user renamed, or the search silently
  * stops matching.
  */
-export function rewriteSavedQueries(db: Database, kind: string, field: string, old: string, next: string, now: number): void {
+export function rewriteSavedQueries(db: Database, rename: { kind: string; field: string; old: string; next: string }, now: number): void {
+  const { kind, field, old, next } = rename
   const rows = rawAll(db, 'SELECT block_id, query_json FROM block_search_queries')
   for (const row of rows) {
     const blockId = row[0] as string

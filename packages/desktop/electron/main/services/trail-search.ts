@@ -208,10 +208,9 @@ export function findPaths(
   graph: TrailGraph,
   from: string,
   to: string,
-  walked: ReadonlySet<string> = new Set(),
-  dismissed: ReadonlySet<string> = new Set(),
-  tagsOf: TagsOf = () => '',
+  options: { walked?: ReadonlySet<string>; dismissed?: ReadonlySet<string>; tagsOf?: TagsOf } = {},
 ): FoundPath[] {
+  const { walked = new Set<string>(), dismissed = new Set<string>(), tagsOf = () => '' } = options
   const found: FoundPath[] = []
   const listed: FoundPath[] = []
   const penalty = new Map<string, number>()

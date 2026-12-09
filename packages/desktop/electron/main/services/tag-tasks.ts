@@ -230,7 +230,8 @@ function clearValues(db: Database, rowId: string, now: number): void {
   }
 }
 
-function insertValue(db: Database, rowId: string, value: string, refBlockId: string | null, position: number, now: number): void {
+function insertValue(db: Database, rowId: string, cell: { value: string; refBlockId: string | null; position: number }, now: number): void {
+  const { value, refBlockId, position } = cell
   db.prepare(
     'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -258,12 +259,12 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
       db.prepare('UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
     } else {
       clearValues(db, rowId, now)
-      insertValue(db, rowId, text, newValueBlock(db, text, now), 0, now)
+      insertValue(db, rowId, { value: text, refBlockId: newValueBlock(db, text, now), position: 0 }, now)
     }
   } else {
     const target = done ? present(m.done) : present(m.todo)
     clearValues(db, rowId, now)
-    insertValue(db, rowId, target.label, target.id, 0, now)
+    insertValue(db, rowId, { value: target.label, refBlockId: target.id, position: 0 }, now)
   }
   db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
 }
@@ -284,7 +285,7 @@ function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number
       statement(db, 'DELETE FROM trash WHERE block_id = ?').run(v.refBlockId)
       if (v.refContent !== null) statement(db, 'UPDATE blocks SET content = ? WHERE id = ?').run(v.refContent, v.refBlockId)
     }
-    insertValue(db, rowId, v.value, v.refBlockId, i, now)
+    insertValue(db, rowId, { value: v.value, refBlockId: v.refBlockId, position: i }, now)
   })
   db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, snap.blockId)
 }

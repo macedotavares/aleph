@@ -191,10 +191,9 @@ function documentOf(
   row: DocumentRow,
   chain: readonly string[],
   label: (id: string) => string | null,
-  tags: readonly string[] | undefined,
-  fields: ReadonlyMap<string, string[]> | undefined,
-  rows: string[],
+  gathered: { tags: readonly string[] | undefined; fields: ReadonlyMap<string, string[]> | undefined; rows: string[] },
 ): SemanticDocument {
+  const { tags, fields, rows } = gathered
   const heading = textOf(row).trim()
   const note = row.note.trim()
   const excludedBy: ExclusionRule[] = []
@@ -279,7 +278,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
   const fields = fieldsBy(ctx.db.prepare(`${VALUES} ORDER BY bp.block_id, bp.key, v.position`).all() as ValueRow[])
   const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
   return rows.map((row) =>
-    documentOf(row, chainOf(row.id, parentOf), label, tags.get(row.id), fields.get(row.id), options.rows === true ? rowsUnder(row.id) : []),
+    documentOf(row, chainOf(row.id, parentOf), label, { tags: tags.get(row.id), fields: fields.get(row.id), rows: options.rows === true ? rowsUnder(row.id) : [] }),
   )
 }
 
@@ -334,7 +333,7 @@ export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocu
     return valueRows.get(id)
   }
   const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
-  return written.map((id) => documentOf(present(byId.get(id)), present(chains.get(id)), label, tags.get(id), fields.get(id), []))
+  return written.map((id) => documentOf(present(byId.get(id)), present(chains.get(id)), label, { tags: tags.get(id), fields: fields.get(id), rows: [] }))
 }
 
 /** The text a model embeds, or a keyword index holds, for one variant. */
