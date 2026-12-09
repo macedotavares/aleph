@@ -96,6 +96,14 @@ const APP_CHANNELS: Record<string, Check> = {
     }
     return null
   },
+  'aleph:trash_unused_assets': ([names]) => {
+    if (!Array.isArray(names)) return 'Cleaning up needs the names of the files to move'
+    for (const name of names) {
+      if (!isText(name) || name === '') return 'A file to move needs a name'
+      if (hasNul(name) || /[\\/]/.test(name) || name === '..' || name === '.') return `“${name}” is not a file name in ${ASSETS_DIR}/`
+    }
+    return null
+  },
   'aleph:keep_page_estimate': ([url]) => webAddress(url),
   'aleph:keep_page': ([request]) => keepRequest(request),
   'aleph:link_preview': ([url]) => webAddress(url),

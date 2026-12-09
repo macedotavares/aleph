@@ -3,14 +3,14 @@ import type { AssetStorageStats, TrashedAssets } from '@aleph/shared'
 import { localDataService } from '../../services/local-data-service.js'
 import { useTopicVersion } from '../../contexts/DataVersion.js'
 import { FILE_LINKS_TOPIC } from '../../services/data-version-bridge.js'
-import { ConfirmDialog } from '../ConfirmDialog.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.js'
 import { REVEAL_IN_FILES, THIS_COMPUTER } from '../../lib/platform.js'
-import { cleanUpBody, cleanUpTitle, files, formatBytes, heldOf, unusedLine } from '../../lib/storage-words.js'
+import { files, formatBytes, heldOf, unusedLine } from '../../lib/storage-words.js'
 import { Button } from '../buttons/Button.js'
+import { CleanUpDialog } from './CleanUpDialog.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
 // folder's assets/ holds, and the one deleter — "Clean up unused
@@ -30,6 +30,11 @@ import { Button } from '../buttons/Button.js'
 // Remove the button once R1 signs Aleph and a cleanup has taken the files
 // from before it (docs/roadmap.md, R1). Other storage matters join this
 // section as they come.
+//
+// Clean up… opens the dialog with each cleanable file listed (preview, name,
+// size, a tick box ticked by default) and Select all and Clear selection;
+// only the ticked files are sent, and the main process still skips any that
+// became used meanwhile (backlog #1354).
 //
 // Below them, Record activity: the activity log's switch, on by default, an
 // app preference the main process keeps. Recent reads the log.
@@ -56,13 +61,26 @@ export function StorageSection() {
   const writes = useTopicVersion(FILE_LINKS_TOPIC)
   useEffect(refresh, [refresh, writes])
 
-  const cleanUp = useCallback(() => {
+  // The files the system kept Aleph from moving, while they are still
+  // there and still unused; a failed call names no file, only its error.
+  const unusedNames = new Set(stats?.unused.map((u) => u.name) ?? [])
+  const refused = cleaned?.failed.filter((f) => f.name !== '' && unusedNames.has(f.name)) ?? []
+  const refusedNames = new Set(refused.map((f) => f.name))
+  const cleanFiles = stats?.unused.filter((u) => !refusedNames.has(u.name)) ?? []
+  const cleanable = cleanFiles.length
+
+  // The files all went, or the list is otherwise empty: the dialog has nothing to show.
+  useEffect(() => {
+    if (confirming && stats !== null && cleanable === 0) setConfirming(false)
+  }, [confirming, stats, cleanable])
+
+  const cleanUp = useCallback((names: string[]) => {
     setConfirming(false)
     setCleaned(null)
-    setMoving(stats?.unused.length ?? 0)
+    setMoving(names.length)
     void (async () => {
       try {
-        setCleaned(await localDataService.trashUnusedAssets())
+        setCleaned(await localDataService.trashUnusedAssets(names))
       } catch (err) {
         // The call failed whole: the row says so in its own words, the reason to the log.
         console.error('[storage] the clean-up failed:', err)
@@ -72,16 +90,7 @@ export function StorageSection() {
         refresh()
       }
     })()
-  }, [refresh, stats])
-
-  const unusedBytes = stats?.unused.reduce((sum, u) => sum + u.bytes, 0) ?? 0
-
-  // The files the system kept Aleph from moving, while they are still
-  // there and still unused; a failed call names no file, only its error.
-  const unusedNames = new Set(stats?.unused.map((u) => u.name) ?? [])
-  const refused = cleaned?.failed.filter((f) => f.name !== '' && unusedNames.has(f.name)) ?? []
-  const refusedNames = new Set(refused.map((f) => f.name))
-  const cleanable = stats?.unused.filter((u) => !refusedNames.has(u.name)).length ?? 0
+  }, [refresh])
 
   // What the last cleanup did, in Aleph's words (`lib/storage-words.ts`):
   // the files it couldn't move right after the count that holds them, then
@@ -129,15 +138,8 @@ export function StorageSection() {
         </SettingsGroup>
       )}
 
-      {confirming && stats !== null && (
-        <ConfirmDialog
-          title={cleanUpTitle(stats.unused.length)}
-          body={<p>{cleanUpBody(stats.unused.length, unusedBytes)}</p>}
-          confirmLabel="Move to Trash"
-          destructive
-          onConfirm={cleanUp}
-          onCancel={() => { setConfirming(false) }}
-        />
+      {confirming && cleanable > 0 && (
+        <CleanUpDialog files={cleanFiles} onConfirm={cleanUp} onCancel={() => { setConfirming(false) }} />
       )}
     </SettingsPage>
   )

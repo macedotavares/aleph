@@ -477,12 +477,12 @@ export function registerIpc(deps: IpcDeps): void {
       return assetStorageStats(dir, ctx.db, deps.assetHold())
     }),
   )
-  handleFromApp('aleph:trash_unused_assets', () =>
+  handleFromApp('aleph:trash_unused_assets', (_e, names: string[]) =>
     inTurn(async () => {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
       if (dir === null || ctx === null) throw noWorkspace()
-      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), deps.assetHold())
+      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), names, deps.assetHold())
     }),
   )
   handleFromApp('aleph:rename_asset', (_e, relPath: string, newName: string) =>

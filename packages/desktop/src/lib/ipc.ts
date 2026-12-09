@@ -432,8 +432,8 @@ export async function assetStorageStats(): Promise<AssetStorageStats> {
 }
 
 /** Move every unused attachment to the OS trash; how many went, and each the OS refused (A3). */
-export async function trashUnusedAssets(): Promise<TrashedAssets> {
-  return window.aleph.trashUnusedAssets()
+export async function trashUnusedAssets(names: string[]): Promise<TrashedAssets> {
+  return window.aleph.trashUnusedAssets(names)
 }
 
 /** Show attachments in the file manager, selected together (Clean up's refused files). */

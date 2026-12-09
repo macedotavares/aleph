@@ -155,8 +155,11 @@ export function assetStorageStats(workspaceDir: string, db: Database, held: Asse
 }
 
 /**
- * Moves every unused attachment to the OS trash, recomputed at action time
- * so a stale list from the renderer is never trusted, and says what went
+ * Moves the chosen unused attachments to the OS trash. `chosen` is the names
+ * the person left ticked; the unused list is recomputed at action time, so a
+ * name that became used meanwhile stays, and a name that is not unused (or
+ * not in the folder) is ignored: a stale list from the renderer is never
+ * trusted. It says what went
  * and what the OS refused, with its reason. Each file is tried: a refusal
  * stopped the run at that file, the rest untried, and its error reached the
  * window, which counted nothing again and kept the number it showed
@@ -168,12 +171,15 @@ export async function trashUnusedAssets(
   workspaceDir: string,
   db: Database,
   trash: (path: string) => Promise<void>,
+  chosen: readonly string[],
   held: AssetCleanupHold | null = null,
 ): Promise<TrashedAssets> {
   if (held !== null) return { moved: 0, failed: [], held }
   let moved = 0
   const failed: TrashedAssets['failed'] = []
+  const ticked = new Set(chosen)
   for (const { name } of assetStorageStats(workspaceDir, db, null).unused) {
+    if (!ticked.has(name)) continue
     try {
       await trash(join(workspaceDir, ASSETS_DIR, name))
       moved += 1

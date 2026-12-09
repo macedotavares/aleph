@@ -6,15 +6,27 @@
 import type { TaskState } from '@aleph/shared'
 import { Icon } from './Icon.js'
 
-export function TaskCheckbox({ state, onToggle }: { state: TaskState; onToggle: () => void }) {
+export function TaskCheckbox({
+  state,
+  onToggle,
+  label,
+  className,
+}: {
+  state: TaskState
+  onToggle: () => void
+  /** What the box names for a screen reader, where it ticks something other than a task (Settings › Storage's list of unused files). */
+  label?: string
+  /** A place's own margins, in place of the row's. */
+  className?: string
+}) {
   const done = state === 'done'
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={done}
-      aria-label={done ? 'Mark as not done' : 'Mark as done'}
-      className={`task-checkbox${done ? ' is-done' : ''}`}
+      aria-label={label ?? (done ? 'Mark as not done' : 'Mark as done')}
+      className={`task-checkbox${done ? ' is-done' : ''}${className === undefined ? '' : ` ${className}`}`}
       // Ticking leaves the caret where it was.
       onMouseDown={(e) => {
         e.preventDefault()

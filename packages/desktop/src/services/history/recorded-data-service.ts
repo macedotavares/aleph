@@ -79,7 +79,7 @@ export class RecordedLocalDataService implements LocalDataService {
   saveAsset(name: string, bytes: ArrayBuffer) { return this.raw.saveAsset(name, bytes) }
   pickAttachments() { return this.raw.pickAttachments() }
   assetStorageStats() { return this.raw.assetStorageStats() }
-  trashUnusedAssets() { return this.raw.trashUnusedAssets() }
+  trashUnusedAssets(names: string[]) { return this.raw.trashUnusedAssets(names) }
   // A rename is a step (docs/plans/clones-pills-links.md): the typing so far
   // is one before it, and the texts its links moved in are the baseline of
   // the typing after it.

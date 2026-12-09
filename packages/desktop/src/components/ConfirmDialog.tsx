@@ -30,6 +30,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   destructive = false,
+  confirmDisabled = false,
+  wide = false,
   other,
 }: {
   /** A sentence, a tag's name in it drawn as `TagName` draws it. */
@@ -40,6 +42,10 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
   destructive?: boolean
+  /** The confirming button waits, while nothing is chosen to confirm. */
+  confirmDisabled?: boolean
+  /** A body that holds a list: the dialog takes a wider box. */
+  wide?: boolean
   /**
    * Another way on, at the actions' left, as a Mac dialog keeps it: a tag's
    * delete offers Replace with… there (docs/plans/tag-deletion.md).
@@ -74,7 +80,7 @@ export function ConfirmDialog({
   return createPortal(
     <div ref={backdropRef} className="confirm-backdrop" onMouseDown={onCancel}>
       <div
-        className="overlay-surface confirm-dialog"
+        className={`overlay-surface confirm-dialog${wide ? ' confirm-dialog--wide' : ''}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -87,7 +93,7 @@ export function ConfirmDialog({
               opinion about what a button looks like. */}
           {other !== undefined && <span className="confirm-other">{other}</span>}
           <Button onClick={onCancel}>Cancel</Button>
-          <Button ref={confirmRef} variant={destructive ? 'danger' : 'primary'} onClick={onConfirm}>
+          <Button ref={confirmRef} variant={destructive ? 'danger' : 'primary'} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

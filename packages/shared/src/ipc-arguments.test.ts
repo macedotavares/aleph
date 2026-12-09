@@ -51,6 +51,19 @@ describe('an attachment path', () => {
   })
 })
 
+describe('the clean-up of unused attachments', () => {
+  it('aleph:trash_unused_assets takes a list of plain file names', () => {
+    expect(refused('aleph:trash_unused_assets', ['a.png', 'b c.pdf'])).toBeNull()
+    expect(refused('aleph:trash_unused_assets', [])).toBeNull()
+    expect(refused('aleph:trash_unused_assets', 'a.png')).toMatch(/names of the files/)
+    expect(refused('aleph:trash_unused_assets', [''])).toMatch(/needs a name/)
+    expect(refused('aleph:trash_unused_assets', [3])).toMatch(/needs a name/)
+    for (const name of ['../a.png', 'assets/a.png', 'a\\b.png', '..', 'a\0.png']) {
+      expect(refused('aleph:trash_unused_assets', ['ok.png', name])).toMatch(/not a file name/)
+    }
+  })
+})
+
 describe('a web address', () => {
   for (const channel of ['aleph:link_preview', 'aleph:keep_page_estimate']) {
     it(`${channel} takes http and https alone`, () => {

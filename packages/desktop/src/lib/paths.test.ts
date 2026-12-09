@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type AncestorEntry } from '@aleph/shared'
-import { pathCrumbs } from './paths.js'
+import { pathCrumbs, resultSolePlace } from './paths.js'
 
 const at = (blockId: string, content: string): AncestorEntry => ({ blockId, content })
 const ROOT = at(ROOT_BLOCK_ID, 'Root')
@@ -31,5 +31,17 @@ describe('a path', () => {
     expect(pathCrumbs([ROOT, LIBRARY])).toEqual([])
     expect(pathCrumbs([LIBRARY])).toEqual([])
     expect(pathCrumbs([ROOT, LIBRARY], { libraryAlone: true })).toEqual([{ index: 1, blockId: LIBRARY_BLOCK_ID, label: 'Library' }])
+  })
+})
+
+describe('a search result hoisted', () => {
+  it("opens through its one other place, with that place's path start", () => {
+    expect(resultSolePlace({ solePlace: [HOME.blockId, PAGE.blockId], solePathFrom: 1 })).toEqual({ stack: [HOME.blockId, PAGE.blockId], pathFrom: 1 })
+    expect(resultSolePlace({ solePlace: [HOME.blockId] })).toEqual({ stack: [HOME.blockId], pathFrom: 0 })
+  })
+
+  it('keeps the trail through the search when it has several other places or none', () => {
+    expect(resultSolePlace({})).toBeNull()
+    expect(resultSolePlace({ solePlace: [] })).toBeNull()
   })
 })
