@@ -778,9 +778,9 @@ What stays, and why:
   `PropertySettingsRows` (a ref in a cleanup), and the held `components/outliner/*` files.
 - **`no-unnecessary-condition` (242):** the classes of pass 4 remain. A flag a closure flips
   (`this.closed`, `running.again`, a `let made = null` set inside a callback) reads as constant to
-  TypeScript. `localDataService.getBlock` is declared to return a block and returns `null` for a
-  missing one over IPC, so every caller's `block?.content` is a real check; the fix is the declared
-  type, which then lists every caller to repair. A saved view's filter, a receipt, a spawn's stdout and
+  TypeScript. `localDataService.getBlock` is declared `Promise<Block>` while callers write `block?.content`; whether a
+  missing block rejects or answers `null` over IPC is to be checked, and the declared type fixed to match, which
+  lists every caller to repair or simplify. A saved view's filter, a receipt, a spawn's stdout and
   an IPC argument are data from outside. The typing path (`editor-dom.ts`, 17) and the held folders
   are skipped. Pass 8 starts with `getBlock`'s type.
 
