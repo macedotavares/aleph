@@ -414,7 +414,9 @@ describe("a long list's kept order", () => {
   for (const late of [false, true]) {
     it(`equals the list sorted whole after every write of a ${STEPS}-step walk${late ? ', each sort answered late' : ''}`, async () => {
       const { ctx, whole, lists, step } = session(late)
-      const random = seeded(late ? 0x1a7e : 0x0bde4)
+      // The late walk's seed 0x1a80 since 2026-12-09, when the walk gained formula rows (FX2 step 6) and 0x1a7e and
+      // 0x1a7f fell short of the orphans shown.
+      const random = seeded(late ? 0x1a80 : 0x0bde4)
       const { ops, at, pick } = walkOps(ctx, random)
       // A few orphans in the Library: tagged, filed there, their place on
       // Home gone, then untagged; and the Library sorted.

@@ -179,6 +179,18 @@ describe('the folder', () => {
     expect(joinFolder(files).text).toBe(serialize(data))
   })
 
+  // Found by the writer's walk in the jobs process (FX2 step 6): a year holding a value, whose Properties outline the
+  // writer writes first under it and the join put after the months' files.
+  it('joins a node’s Properties outline before the files under it, as the writer writes it', () => {
+    const data = workspace()
+    data.tags.set(Y2026, ['pessoa'])
+    data.propertyValues.set(Y2026, [{ property: null, name: 'stage', values: [['done', null]] }])
+    data.propertyValues.set(DAYS_BLOCK_ID, [{ property: null, name: 'stage', values: [['open', null]] }])
+    const files = serializeFolder(data)
+    expect(files.get('calendar/2026.org')).toContain('* Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n** stage\n*** done\n')
+    expect(joinFolder(files).text).toBe(serialize(data))
+  })
+
   it('keeps a year’s file, saying nothing, while a link or a pin names it and no month’s file is under it', () => {
     // No month under it writes a file, so the join can't make it: a pin in
     // Favorites, or a link, would point at a year no file holds.

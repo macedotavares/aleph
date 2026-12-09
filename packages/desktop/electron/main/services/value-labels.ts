@@ -9,13 +9,13 @@
 // to the node's other name, a Date value's date and a file link's line keep
 // their text.
 
-import { CODE_KIND, codeTitle } from '@aleph/shared'
+import { labelOf } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import { stripOrgLinks } from './org-links.js'
 
-/** The name a value shows for a node: its plain text, a code block's title. */
+/** The name a value shows for a node: its plain text, a code block's title, a formula's name (`labelOf`). */
 export function nodeValueLabel(content: string, kind: string | null): string {
-  return kind === CODE_KIND ? codeTitle(content) : stripOrgLinks(content)
+  return labelOf(content, kind, stripOrgLinks)
 }
 
 /**

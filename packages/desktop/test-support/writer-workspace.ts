@@ -5,7 +5,20 @@
 // well. Each case drives the services and calls `check` after each step.
 
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, monthBlockId, present, yearBlockId, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
+import {
+  DAYS_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+  FILE_FORMULA_OPTIONS,
+  FORMULA_KIND,
+  LIBRARY_BLOCK_ID,
+  dayBlockId,
+  formulaStoredText,
+  monthBlockId,
+  present,
+  yearBlockId,
+  type PasteReceipt,
+  type RelabelReceipt,
+} from '@aleph/shared'
 import {
   getBlock,
 } from '../electron/main/services/block-reads.js'
@@ -130,6 +143,9 @@ export const valueBlockOf = (db: Database, holder: string) =>
 
 /** The writer's cases: each drives the services, and calls `check` after each step. */
 export type Check = (label: string) => void
+
+/** A formula's text as Aleph stores it (FX2): capitals, `;`, a point, and Org's escape. */
+export const storedFormula = (typed: string): string => formulaStoredText(typed, FILE_FORMULA_OPTIONS)
 
 export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
   ['reads nothing and writes the same text when nothing changed', (_ctx, check) => { check('nothing') }],
@@ -449,6 +465,42 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
     },
   ],
   [
+    'after formula rows: made, named, linked, cloned, named by a mention and a value, renamed, and turned back (FX2)',
+    (ctx, check) => {
+      setBlockKind(ctx, STEP, FORMULA_KIND)
+      updateBlock(ctx, STEP, 'Rent =800', null)
+      check('a named formula')
+      setBlockKind(ctx, DETAIL, FORMULA_KIND)
+      updateBlock(ctx, DETAIL, storedFormula(`=IF([[id:${STEP}][Rent]]="800";1;0)`), null)
+      check('an unnamed formula with an IF over a link, escaped for Org')
+      createPlacement(ctx, STEP, HOME, 'zz')
+      check('cloned: its line names it by its name')
+      updateBlock(ctx, MENTION, `Pay [[id:${STEP}][Rent]] on the first`, null)
+      check('mentioned by its name')
+      const field = getBlockProperties(ctx, WRITE).find(p => p.propertyId === DIRECTOR)
+      addPropertyValue(ctx, field ?? { id: 'r', blockId: WRITE, propertyId: DIRECTOR }, 'Rent', STEP)
+      check('a value naming it')
+      relabelRenameOf(ctx, STEP, 'Housing =800')
+      check('renamed: its mention and its value follow its name')
+      updateBlock(ctx, STEP, 'Housing =850', null)
+      check('its formula changed, its name kept')
+      setBlockKind(ctx, STEP, null)
+      check('turned back into a plain row')
+    },
+  ],
+  [
+    // Found by the writer's walk in the jobs process (FX2 step 6): the year's file held its Properties outline and the
+    // join put it after the months' files, where the one text holds it first (`outlineFirst`, @aleph/org's folder.ts).
+    "after a value on the calendar's year, its tag given first: its Properties outline before its months",
+    (ctx, check) => {
+      addTag(ctx, YEAR, 'task')
+      check('the year tagged')
+      const status = getBlockProperties(ctx, YEAR).find(p => p.propertyId === STATUS)
+      addPropertyValue(ctx, status ?? { id: 'y', blockId: YEAR, propertyId: STATUS }, 'Done', DONE)
+      check('a value on the year')
+    },
+  ],
+  [
     'after clippings from a PDF: made in page order, one trashed and back, the last one gone, a quote turned back (MD2)',
     (ctx, check) => {
       updateBlock(ctx, PROJECT, 'Reading [[file:assets/paper.pdf][the paper]]', null)
@@ -549,9 +601,11 @@ export function walkOps(
    * one out (a rendering deleted, a block restored, a cut): a walk of two
    * devices where one writes while its takes land (EA15b part 7,
    * `devices.test.ts`), until a trashed row's value line reads alike in the
-   * index and in the document (found 2026-11-27).
+   * index and in the document (found 2026-11-27). `formulas: false` leaves
+   * out the formula rows' steps (FX2), a walk whose counts were tuned to its
+   * path before them keeping that path.
    */
-  opts: { calendar?: boolean; tagSettings?: boolean; trash?: boolean } = {},
+  opts: { calendar?: boolean; tagSettings?: boolean; trash?: boolean; formulas?: boolean } = {},
 ): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[]; clipboardSteps: () => number } {
   const calendar =
     opts.calendar === false
@@ -665,6 +719,27 @@ export function walkOps(
         .all() as string[]
       if (codes.length > 0) setBlockKind(ctx, pick(codes), null)
     },
+    // Formula rows (FX2): made with a name, or with none and a link, which
+    // Org's escape guards; their formula or name changed; turned back.
+    ...(opts.formulas === false
+      ? []
+      : [
+          () => {
+            const id = pick(live())
+            setBlockKind(ctx, id, FORMULA_KIND)
+            const text = random() < 0.5 ? `Total ${at.n} =SUM(ABOVE)` : `=IF([[id:${pick(live())}][x]]="${at.n}";1;0)`
+            updateBlock(ctx, id, storedFormula(text), null)
+          },
+          () => {
+            const formulas = ctx.db
+              .prepare(`SELECT id FROM blocks WHERE kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash) ORDER BY rowid`)
+              .pluck()
+              .all() as string[]
+            if (formulas.length === 0) return
+            if (random() < 0.5) setBlockKind(ctx, pick(formulas), null)
+            else updateBlock(ctx, pick(formulas), storedFormula(`Share ${at.n} =${at.n}/2`), null)
+          },
+        ]),
     // Clippings (MD2): a row given a PDF, a passage clipped under it in
     // page order, a quote turned back.
     () => {

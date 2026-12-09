@@ -19,7 +19,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { ensureTagColors } from './tag-colors.js'
 import { blocksAtOrBelow, lineageOf } from './tag-lineage.js'
-import { broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
+import { COPIED_KINDS, broadcastTemplate, promoteTemplateChildrenToTop } from './template-broadcast.js'
 import { declinesUnder } from './template-declines.js'
 
 export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
@@ -87,11 +87,11 @@ function deepCopySubtree(ctx: Ctx, sourceBlockId: string, targetBlockId: string,
   // A code block's copy is a code block (C3): its kind and header go with
   // it. A quote block's is a quote block, with its place (MD2). A search
   // node's is a search node, with its query (FD2). A trail's is a trail, with
-  // its question.
+  // its question. A formula's is a formula (FX2). The kinds are `COPIED_KINDS`.
   const children = rawAll(
     db,
     'SELECT b.id, b.content, p.position, ' +
-      `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search', '${TRAIL_KIND}') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END, ` +
+      `CASE WHEN b.kind IN (${COPIED_KINDS}) THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END, ` +
       `CASE WHEN b.kind = '${QUOTE_KIND}' THEN b.clip_place END, b.clip_document ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +

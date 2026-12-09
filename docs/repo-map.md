@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 635, most imported first.
+Showing 50 of 636, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 261 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
@@ -18,9 +18,9 @@ Showing 50 of 635, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 36 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `Block` (interface) packages/shared/src/types/block.ts, 25 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
@@ -44,12 +44,12 @@ Showing 50 of 635, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
-- `codeTitle` (function) packages/shared/src/code-block.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
+- `labelOf` (function) packages/shared/src/row-text.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 10 files
@@ -87,6 +87,7 @@ Showing 40 of 109, most imported first.
 - `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
+- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -101,7 +102,6 @@ Showing 40 of 109, most imported first.
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
 - `unescapeOrgLabel` (const) packages/org/src/links.ts, 3 files
-- `PROPERTIES_KIND` (const) packages/org/src/types.ts, 2 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
 - `PropertyValues` (interface) packages/org/src/serialize-types.ts, 2 files
 - `RESERVED_KEYS` (const) packages/org/src/types.ts, 2 files

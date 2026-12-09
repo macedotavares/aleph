@@ -37,6 +37,7 @@ import {
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  PROPERTIES_KIND,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from './types.js'
@@ -221,6 +222,22 @@ function deeper(body: string, depth: number): string {
   return body.replace(HEADINGS, '*'.repeat(depth))
 }
 
+/** A level-1 heading whose drawer marks it a node's Properties outline (docs/plans/fields-as-rows.md). */
+const OUTLINE_OPENING = new RegExp(`^\\*[^\\S\\n]+[^\\n]*\\n:PROPERTIES:\\n(?:(?!:END:)[^\\n]*\\n)*?:KIND:[^\\S\\n]+${PROPERTIES_KIND}[^\\S\\n]*\\n`, 'u')
+
+/**
+ * A file's body cut after the node's Properties outline, when the body opens
+ * with it: the writer writes a node's outline before its rows, so the join
+ * puts it before the files under the node (a year's months, the Calendar's
+ * years, the Library's months), as the one text holds it.
+ */
+function outlineFirst(body: string): { outline: string; rest: string } {
+  if (!OUTLINE_OPENING.test(body)) return { outline: '', rest: body }
+  const next = body.slice(1).search(/^\*(?:[^\S\n]|$)/mu)
+  const end = next === -1 ? body.length : next + 1
+  return { outline: body.slice(0, end), rest: body.slice(end) }
+}
+
 /** A file's text ending its last line, as the one text holds it. */
 function ended(text: string): string {
   return text === '' || text.endsWith('\n') ? text : `${text}\n`
@@ -290,13 +307,14 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
   // The files under the Calendar and the Library, by their paths.
   const { years, library } = calendarFiles(files.keys())
 
-  /** A node's file at `level`: its own lines, the files under it, then the headings it holds. */
+  /** A node's file at `level`: its own lines and its Properties outline, the files under it, then the headings it holds. */
   const node = (text: string | undefined, level: number, title: string, anchorId: string | null, under?: () => void): Top | null => {
     const { top, body } = cut(text ?? '')
     const read = readTop(text === undefined ? '' : top, title, anchorId)
-    out.push('*'.repeat(level), read.own)
+    const { outline, rest } = outlineFirst(body)
+    out.push('*'.repeat(level), read.own, deeper(outline, level))
     under?.()
-    out.push(deeper(body, level))
+    out.push(deeper(rest, level))
     return read
   }
 

@@ -606,8 +606,8 @@ describe('a gesture made at the key', () => {
     // alone landed at the key (`towardLink`); 900 steps and `towardUnwrap`
     // since 2026-11-19 (docs/plans/exact-clones.md, revised).
     const random = seeded(0x9ab4)
-    // The per-tag field settings change nothing a gesture reads.
-    const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
+    // Per-tag field settings and formula rows (FX2) change nothing a gesture reads: left out, the walk keeps its tuned path.
+    const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false, formulas: false })
     // A row a gesture puts under a new parent fills its status from the row
     // above (docs/plans/field-from-parent.md): the window sends the move with
     // its token, and the row's disc lands with the change set.
@@ -1666,11 +1666,11 @@ describe('a gesture made at the key', () => {
 describe('a configuration row at the key', () => {
   it('rings where the main process refuses its Tab or Shift+Tab, and lands its Enter as the main process holds it, over a walk of its own', async () => {
     const ctx = ctxOf()
-    // 0xc10e since 2026-12-01, when an empty row's delete went for good: the
-    // walk's path moved, and 0xc0f1 fell short of the tag-split count. (0xc10c
-    // too, and found a difference after a refused move until backlog #155: a
-    // row of a tag's second Template moved into the first.)
-    const random = seeded(0xc10e)
+    // 0xc112 since 2026-12-09, when the walk gained formula rows (FX2 step 6) and 0xc10e to 0xc111 fell short of a
+    // refusal's count. 0xc10e since 2026-12-01, when an empty row's delete went for good: the walk's path moved, and
+    // 0xc0f1 fell short of the tag-split count. (0xc10c too, and found a difference after a refused move until backlog
+    // #155: a row of a tag's second Template moved into the first.)
+    const random = seeded(0xc112)
     const { ops, at, pick } = walkOps(ctx, random)
     const kindOf = (id: string | null) => (id === null ? null : ((db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined) ?? null))
     // A container has one place: the row above it in every list that shows it.

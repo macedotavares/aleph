@@ -213,6 +213,25 @@ export const EDITS: Record<string, Edit> = {
     lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[${pick(['id', 'ref'])}:${String(target.id)}]]`)
     return `place ${target.title} under ${h.title} with no label`
   },
+  formula(lines, pick, n) {
+    // A formula row typed in Emacs (FX2): `:KIND: formula` in its drawer, a
+    // name and a formula over a link as its text, and, every other time, a
+    // link line placing it under another row, labelled with its name.
+    const hs = rows(lines).filter((h) => h.id !== null)
+    const h = pick(hs)
+    const target = pick(headings(lines).filter((t) => t.id !== null && !isAnchor(t)))
+    const id = `f0a00000-0000-4000-a000-${String(n).padStart(12, '0')}`
+    let at = h.at + 1
+    while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
+    const title = `Share ${n} =[[id:${String(target.id)}][${target.title.replace(/[[\]]/gu, '')}]]/2`
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} ${title}`, ':PROPERTIES:', `:ID: ${id}`, ':KIND: formula', ':END:')
+    if (n % 2 === 1) return `a formula under ${h.title}`
+    const elsewhere = pick(rows(lines).filter((r) => r.id !== null && r.id !== id && r.id !== h.id))
+    let under = elsewhere.at + 1
+    while (under < lines.length && !/^\*+ /u.test(present(lines[under]))) under++
+    lines.splice(under, 0, `${'*'.repeat(elsewhere.level + 1)} [[id:${id}][Share ${n}]]`)
+    return `a formula under ${h.title}, placed again under ${elsewhere.title}`
+  },
   unlink(lines, pick) {
     const h = pick(headings(lines).filter((h) => h.id === null && /^\[\[(id|ref):[^\]]+\](?:\[[^\]]*\])?\]$/u.test(h.title) && h.end === h.at + 1))
     lines.splice(h.at, 1)

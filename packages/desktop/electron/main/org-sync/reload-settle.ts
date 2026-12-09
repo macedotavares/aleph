@@ -232,8 +232,11 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   // in it goes to its creation's place, as the filing places one, and the
   // rest stay where the list had them. First, so the filing finds every page
   // in that order: a page the text put among pages made later would leave it
-  // no key between its time's neighbours.
-  if (t.lists.has(LIBRARY_BLOCK_ID)) yield* refileInLibrarySteps(db, [...t.placed])
+  // no key between its time's neighbours. A stub pass 5 filed is such a page
+  // too: `makeStub` puts it last, where a load's sort moves it before any
+  // page made after it.
+  const libraryStubs = stubs.filter((id) => !a.trashed.has(id))
+  if (t.lists.has(LIBRARY_BLOCK_ID) || libraryStubs.length > 0) yield* refileInLibrarySteps(db, [...t.placed, ...libraryStubs])
   yield
   // 15b: the Library's filing.
   // Only blocks with a row: the load files what its rows hold, and a place

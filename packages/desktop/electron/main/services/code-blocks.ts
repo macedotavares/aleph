@@ -6,8 +6,7 @@
 // block goes by its first line with text wherever one line names it
 // (`blockLabel`).
 
-import type { Database } from 'better-sqlite3'
-import { CODE_KIND, codeTitle } from '@aleph/shared'
+import { CODE_KIND, labelOf } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
 import { AppError, nowMs, type Ctx } from './context.js'
 
@@ -16,14 +15,9 @@ export function notCode(alias: string): string {
   return `(${alias}.kind IS NULL OR ${alias}.kind != '${CODE_KIND}')`
 }
 
-/** The name a block goes by on one line: a link's label, a value's. */
+/** The name a block goes by on one line: a link's label, a value's (`labelOf`: a code block's title, a formula's name). */
 export function blockLabel(content: string, kind: string | null | undefined): string {
-  return kind === CODE_KIND ? codeTitle(content) : flattenOrgLabel(content)
-}
-
-/** Whether `blockId` is a code block. */
-export function isCodeBlock(db: Database, blockId: string): boolean {
-  return db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(blockId) === CODE_KIND
+  return labelOf(content, kind, flattenOrgLabel)
 }
 
 /**

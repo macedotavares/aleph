@@ -123,7 +123,11 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 36 keeps a row of each definition on a node that holds a field in the trash and a live one of its name
 // (backlog #1374, migration v51), where 35 put the live one's values in the trashed one's row; the first screening
 // holds a second, live "Venue".
-const RECORDED = { version: 36, digest: 'bb31be53aac9b966' }
+// Version 37 names a formula by its name, `Rent` for `Rent =800` (FX2, docs/plans/fx2-formula-rows.md, step 6,
+// `labelOf`), where 36 named it by its whole text: a value whose line reads `[[id:X][Rent]]` stores its label as one
+// that follows its node. The corpus's Budget, in Home: Rent, a formula with an IF over a link to it, its value in the
+// page's mood, and a link line placing Rent on 2 October.
+const RECORDED = { version: 37, digest: '6e606dc4318196ae' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

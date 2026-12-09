@@ -21,8 +21,8 @@ import { CODE_KIND,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
-  codeTitle,
   formatOrgLink,
+  labelOf,
   parseOrgDate,
   type DocumentEntry,
   type DocumentField,
@@ -264,7 +264,7 @@ export class DocumentReader {
    * holding a label in one but not the other read again.
    */
   names(id: string): string {
-    const value = (content: string, kind: string | null) => (kind === CODE_KIND ? codeTitle(content) : stripOrgLinks(content))
+    const value = (content: string, kind: string | null) => labelOf(content, kind, stripOrgLinks)
     return JSON.stringify([this.following(id, blockLabel).sort(), this.following(id, value).sort()])
   }
 
@@ -316,7 +316,7 @@ export class DocumentReader {
     const flat = flattenOrgLabel(value)
     const follows =
       value === '' ||
-      this.following(ref, (content, kind) => (kind === CODE_KIND ? codeTitle(content) : stripOrgLinks(content))).some(l => l === value || flattenOrgLabel(l) === flat)
+      this.following(ref, (content, kind) => labelOf(content, kind, stripOrgLinks)).some(l => l === value || flattenOrgLabel(l) === flat)
     return follows ? { ref } : { ref, label: value }
   }
 

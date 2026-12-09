@@ -18,8 +18,8 @@ import {
   ROWS_CLIPBOARD_VERSION,
   TAGS_BLOCK_ID,
   calendarLabel,
-  codeTitle,
   formatOrgLink,
+  labelOf,
   readWebLinkAt,
   type ClipboardSourceRow,
   type CopiedRows,
@@ -249,7 +249,7 @@ function textHtml(content: string): string {
 
 function rowText(data: SerializeData, blockId: string): string {
   const content = data.blocks.get(blockId)?.[0] ?? ''
-  return data.blockKinds.get(blockId) === CODE_KIND ? codeTitle(content) : flattenOrgLabel(content)
+  return labelOf(content, data.blockKinds.get(blockId), flattenOrgLabel)
 }
 
 function itemHtml(

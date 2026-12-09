@@ -134,6 +134,15 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(compareByFiles(retitleDoneOutside)).toBe('')
   })
 
+  // Found by the walks once FX2 step 6's corpus held a page made after every other (Budget's Rent). A day's drawer
+  // taken off in Emacs leaves its old id named by a Library line, so the reload makes it a stub, which `makeStub`
+  // files last; a load's sort puts it before the pages made after it, and the reload refiles it there too.
+  it('a day’s drawer taken off outside, its old id a stub the Library files before a page made after it', () => {
+    const SUNDAY = '06509364-478c-4427-9795-da0c30ef6206'
+    const bare = atHeading(SUNDAY, (lines, h) => void lines.splice(h.at + 1, lines.indexOf(':END:', h.at) - h.at))
+    expect(compareByFiles(bare)).toBe('')
+  })
+
   it('a trail’s row placed again under its own trail, first', () => {
     expect(compareByFiles(placeTrailRowFirst)).toBe('')
   })

@@ -14,11 +14,18 @@ import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { newBlockId } from '@aleph/shared'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
-import { CODE_KIND, QUOTE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, FORMULA_KIND, QUOTE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
 import { declinedBy } from './template-declines.js'
 import { copyTrailQuestion } from './trail-question.js'
+
+/**
+ * The kinds a Template row's copy keeps, as an SQL list: a code block's, a
+ * quote block's, a search node's, a trail's and a formula's (FX2). The
+ * broadcast and `deepCopySubtree` both copy by it.
+ */
+export const COPIED_KINDS = `'${CODE_KIND}', '${QUOTE_KIND}', 'search', '${TRAIL_KIND}', '${FORMULA_KIND}'`
 
 /** A Template row, as copies are made of it, with the rows under it. */
 interface SourceRow {
@@ -28,9 +35,9 @@ interface SourceRow {
   /**
    * The kind its copies keep: a code block's (C3), with its header, and a
    * search node's, with its query (FD2, docs/plans/fields.md, so "this
-   * node" finds each copy's own), a trail's, with its question, and a quote
-   * block's, with its place and document (MD2), as `deepCopySubtree` makes
-   * them. Null on any other row.
+   * node" finds each copy's own), a trail's, with its question, a quote
+   * block's, with its place and document (MD2), and a formula's (FX2), as
+   * `deepCopySubtree` makes them (`COPIED_KINDS`). Null on any other row.
    */
   code: string | null
   header: string | null
@@ -50,7 +57,7 @@ function readSource(db: Database, parentId: string): SourceRow[] {
   const rows = statement(
     db,
     'SELECT b.id AS id, b.content AS content, p.position AS position, ' +
-      `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search', '${TRAIL_KIND}') THEN b.kind END AS code, b.code_header AS header, ` +
+      `CASE WHEN b.kind IN (${COPIED_KINDS}) THEN b.kind END AS code, b.code_header AS header, ` +
       `CASE WHEN b.kind = '${QUOTE_KIND}' THEN b.clip_place END AS clipPlace, b.clip_document AS clipDocument ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +

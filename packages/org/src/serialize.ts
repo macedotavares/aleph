@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, present, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, dateOfId, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -105,8 +105,8 @@ function starsFor(level: number): string {
 function renderLinkLine(blockId: string, parentId: string, data: SerializeData): string {
   const content = data.blocks.get(blockId)?.[0] ?? ''
   const scheme = data.referencePlacements.has(placementKey(blockId, parentId)) ? 'ref' : 'id'
-  // A code block goes by its first line (C3): its code is no label.
-  const label = data.blockKinds.get(blockId) === CODE_KIND ? codeTitle(content) : flattenOrgLabel(content)
+  // A code block goes by its first line (C3), a formula by its name (FX2).
+  const label = labelOf(content, data.blockKinds.get(blockId), flattenOrgLabel)
   return ` ${formatOrgLink(blockId, label, scheme)}\n`
 }
 

@@ -12,7 +12,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
-import { CODE_KIND, FIELDS_KIND, OPTIONS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline, present } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, OPTIONS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, dateBlockLabel, dateValueDayList, displayTagName, labelOf, parseDateValue, plainInline, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { nowMs, type Ctx } from './context.js'
@@ -411,7 +411,7 @@ export function dayLabel(heading: string): string | null {
 /**
  * A block node's label: a day's name, as everywhere else (docs/plans/datetree-names.md),
  * a Date value's own block as the cell shows it (DT1), a code block by its
- * first line (C3), otherwise its text with links as their labels and inline
+ * first line (C3), a formula by its name (FX2, `labelOf`), otherwise its text with links as their labels and inline
  * code as its text (C2), cut at 80 characters.
  */
 export function blockNodeLabel(content: string, kind: string | null, day: boolean): string {
@@ -422,7 +422,7 @@ export function blockNodeLabel(content: string, kind: string | null, day: boolea
   const code = kind === CODE_KIND
   const date = code ? null : dateBlockLabel(content)
   if (date !== null) return date
-  const rendered = code ? codeTitle(content) : plainInline(renderInlineLinks(content))
+  const rendered = labelOf(content, kind, (text) => plainInline(renderInlineLinks(text)))
   const trimmed = rendered.trim()
   const empty = kind === 'search' ? UNTITLED_SEARCH_LABEL : '(empty)'
   return trimmed.length === 0 ? empty : truncateChars(trimmed, NODE_LABEL_MAX_CHARS)

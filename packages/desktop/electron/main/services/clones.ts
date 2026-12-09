@@ -7,8 +7,9 @@ import {
   newBlockId,
   LIBRARY_BLOCK_ID,
   generateNKeysBetween,
-  codeTitle,
+  CODE_KIND,
   formatOrgLink,
+  labelOf,
   type ConvertedToClone,
   type BlockWithPlacement,
   present,
@@ -20,7 +21,6 @@ import { countOr, rawGet, pluckGet, requireRow } from './sql-rows.js'
 import { isInsideItself } from './placement-edits.js'
 import { otherPlaces, countBlockMentions, batchUnlistedPlacements, isClonePlacement } from './complete-rows.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
-import { isCodeBlock } from './code-blocks.js'
 import { reconcileTagFields } from './typed-field-rows.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { takeAwayForGood } from './taken-rows.js'
@@ -403,21 +403,23 @@ export function reifyPlacementToWrapper(
   // 2. Read canonical content so we can derive the wrapper's label
   // server-side. Deriving here (not from the client) avoids label drift
   // when the canonical was renamed in a different render pass.
-  const canonicalContent = pluckGet<string>(ctx.db, 'SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)', canonicalId)
-  if (canonicalContent === undefined) {
+  const canonical = rawGet(ctx.db, 'SELECT content, kind FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)', canonicalId) as
+    | [string, string | null]
+    | undefined
+  if (canonical === undefined) {
     throw AppError.notFound(canonicalId)
   }
+  const [canonicalContent, canonicalKind] = canonical
 
   // Already a wrapper. Its children are already local, so there is nothing to
   // make local; minting a second wrapper around it would produce a wrapper of
   // a wrapper and strand the children on the inner one. Hand the row back as
   // it is. See ./canonical.ts.
-  const canonicalIsCode = isCodeBlock(ctx.db, canonicalId)
-  if (!canonicalIsCode && soleLinkTarget(canonicalContent) !== null) {
+  if (canonicalKind !== CODE_KIND && soleLinkTarget(canonicalContent) !== null) {
     return unchangedWrapper({ canonicalId, canonicalContent, placementId, parentId, position, isReference, now })
   }
 
-  const label = canonicalIsCode ? codeTitle(canonicalContent) : flattenOrgLabel(canonicalContent)
+  const label = labelOf(canonicalContent, canonicalKind, flattenOrgLabel)
   const wrapperContent = formatOrgLink(canonicalId, label)
 
   // 3. Insert the wrapper block W. created_at and updated_at are the same

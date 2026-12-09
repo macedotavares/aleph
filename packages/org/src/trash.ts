@@ -9,7 +9,7 @@
 // that the org file still has, after its row, and every other place as a
 // placement line, so the load builds the whole outline in one pass.
 
-import { CODE_KIND, DAYS_BLOCK_ID, calendarOrder, codeTitle, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, present, yearBlockId } from '@aleph/shared'
+import { DAYS_BLOCK_ID, calendarOrder, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, labelOf, monthBlockId, monthHeading, present, yearBlockId } from '@aleph/shared'
 import { flattenOrgLabel, parsePlacementLine } from './links.js'
 import { LIBRARY_BLOCK_ID, plainOrgBlock, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
 
@@ -95,7 +95,7 @@ function place(g: Graft, parent: number, item: Item): void {
 }
 
 function linkLine(b: OrgBlock, p: { reference: boolean; level: number }): OrgBlock {
-  const label = b.kind === CODE_KIND ? codeTitle(b.content) : flattenOrgLabel(b.content)
+  const label = labelOf(b.content, b.kind, flattenOrgLabel)
   return plainOrgBlock(formatOrgLink(present(b.id, 'a block id'), label, p.reference ? 'ref' : 'id'), p.level)
 }
 

@@ -15,17 +15,16 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND,
-  DAYS_BLOCK_ID,
+import { DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
   LIBRARY_BLOCK_ID,
   TAGS_BLOCK_ID,
   bucketOf,
-  codeTitle,
   dateOfId,
   dayBlockId,
   formatOrgLink,
   generateNKeysBetween,
+  labelOf,
   type DocumentEntry,
   type DocumentValue, present } from '@aleph/shared'
 import { createdOfId } from '@aleph/org'
@@ -650,7 +649,7 @@ export class Applier {
     }
     if (value.label !== undefined) return { label: value.label, ref: value.ref }
     const node = contentOf(value.ref)
-    const label = node === undefined ? '' : node.kind === CODE_KIND ? codeTitle(node.content) : stripOrgLinks(node.content)
+    const label = node === undefined ? '' : labelOf(node.content, node.kind, stripOrgLinks)
     return { label, ref: value.ref }
   }
 

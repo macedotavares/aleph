@@ -4,7 +4,8 @@
 // kind and its question by either path, the typed tag and the load's
 // broadcast (macedotavares/aleph-backlog#1305). An edit to a Template row's
 // text reaches its copies of each kind, made by either path (test audit,
-// section 2's row 7, macedotavares/aleph-backlog#1279).
+// section 2's row 7, macedotavares/aleph-backlog#1279), a formula's among
+// them (FX2).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -29,6 +30,7 @@ const FRESH = id(16)
 const CODE = id(17)
 const QUOTE = id(18)
 const SEARCH = id(19)
+const FORMULA = id(20)
 const QUESTION = ':FROM: the kickoff\n:TO: the launch\n'
 
 const drawer = (block: string, extra = '') => `:PROPERTIES:\n:ID: ${block}\n:CREATED: [2026-11-18 Wed 23:00]\n${extra}:END:\n`
@@ -45,6 +47,7 @@ const SOURCE =
   `***** \n${drawer(CODE, ':KIND: code\n')}#+begin_src sh\necho one\n#+end_src\n` +
   `***** \n${drawer(QUOTE, ':KIND: quote\n')}#+begin_quote\nA passage.\n#+end_quote\n` +
   `***** Open work\n${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["proj"]}}\n')}` +
+  `***** Rent =800\n${drawer(FORMULA, ':KIND: formula\n')}` +
   `** Plans\n${drawer(FRESH)}`
 
 let dir: string
@@ -142,6 +145,7 @@ describe("an edit to a Template row's text reaches its copies", () => {
     { name: 'a trail', source: TRAIL, kind: 'trail', text: 'The road' },
     { name: 'a quote block', source: QUOTE, kind: 'quote', text: 'Another passage.' },
     { name: 'a search node', source: SEARCH, kind: 'search', text: 'Work left' },
+    { name: 'a formula', source: FORMULA, kind: 'formula', text: 'Rent =900' },
   ] as const
 
   it.each(kinds)('$name, its copy made by a typed tag', ({ source, kind, text }) => {

@@ -99,8 +99,8 @@ Start: if you work in a worktree, run `git merge --ff-only main` first. This fil
   1. `now = given.at ?? nowMs()`.
   2. Read `v.ref_block_id AS node, bp.block_id AS holder, bp.property_id AS def` from `block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.id = ?`. If there is no row, throw `AppError.notFound(valueId)`. If `node` is null, throw `AppError.invalidInput('The value names no node.')`.
   3. If `def` is not null, read `type, values_mode` from `property_definitions`. If `keepsOnlyAPick(type, values_mode) && type !== 'search-result'`, throw `invalidInput('A pick from fixed options holds no rows.')`.
-  4. Read the node's content where it is out of the trash, else `notFound(node)`. If `!isCodeBlock(db, node) && soleLinkTarget(content) !== null`, throw `invalidInput('The value is a link already.')`.
-  5. `label = isCodeBlock ? codeTitle(content) : flattenOrgLabel(content)`, as `reifyPlacementToWrapper` does.
+  4. Read the node's `content, kind` where it is out of the trash, else `notFound(node)`. If `kind !== CODE_KIND && soleLinkTarget(content) !== null`, throw `invalidInput('The value is a link already.')`.
+  5. `label = labelOf(content, kind, flattenOrgLabel)`, as `reifyPlacementToWrapper` does: a code block's title, a formula's name (FX2 step 6), the text otherwise.
   6. `wrapperId = given.wrapperId ?? newBlockId(now)`. If a block with that id exists, throw `invalidInput`.
   7. `INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (wrapperId, formatOrgLink(node, label), NULL, NULL, now, now)`.
   8. `UPDATE block_property_values SET ref_block_id = wrapperId, value = label, updated_at = now WHERE id = valueId`. The v40 trigger empties a label that follows its node.
@@ -121,9 +121,9 @@ Start: if you work in a worktree, run `git merge --ff-only main` first. This fil
   6. `DELETE FROM blocks WHERE id = W`. The `ON DELETE CASCADE` is safe because nothing hangs under W.
   7. Call `reconcileLibraryFiling(ctx, node)` and `requestOrgSync()`. Return `{ nodeId: node, wrapperId: W, at: created_at }`.
 - Imports:
-  - from `@aleph/shared`: `newBlockId, formatOrgLink, codeTitle, keepsOnlyAPick, generateKeyBetween`;
+  - from `@aleph/shared`: `newBlockId, formatOrgLink, CODE_KIND, labelOf, keepsOnlyAPick, generateKeyBetween`;
   - from `@aleph/org`: `flattenOrgLabel`;
-  - `soleLinkTarget` (`./canonical.js`), `isCodeBlock` (`./code-blocks.js`), `createBlock` (`./blocks.js`), `takeAwayMade` (`./take-away.js`), `reconcileLibraryFiling` (`./library-filing.js`), `AppError, nowMs, toBlock` (`./context.js`).
+  - `soleLinkTarget` (`./canonical.js`), `createBlock` (`./blocks.js`), `takeAwayMade` (`./take-away.js`), `reconcileLibraryFiling` (`./library-filing.js`), `AppError, nowMs, toBlock` (`./context.js`).
 - Check: `electron/main/services/value-links.test.ts` (Step 8b) passes.
 
 **Step 5. IPC and the activity log.**

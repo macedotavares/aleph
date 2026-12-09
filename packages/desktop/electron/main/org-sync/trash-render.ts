@@ -15,7 +15,7 @@
 // (`graftTrash`, `@aleph/org`).
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, codeTitle } from '@aleph/shared'
+import { labelOf } from '@aleph/shared'
 import {
   TAGS_BLOCK_ID,
   flattenOrgLabel,
@@ -218,12 +218,12 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     ).map(r => [r.block_id, r.trashed_at]),
   )
   const reads = new Set<string>([...full, ...links])
-  const labelOf = (() => {
+  const labelById = (() => {
     const row = db.prepare('SELECT content, kind FROM blocks WHERE id = ?')
     return (id: string): string => {
       const r = row.get(id) as { content: string; kind: string | null } | undefined
       if (r === undefined) return ''
-      return r.kind === CODE_KIND ? codeTitle(r.content) : flattenOrgLabel(r.content)
+      return labelOf(r.content, r.kind, flattenOrgLabel)
     }
   })()
   const placeOf = db.prepare('SELECT position, rowid FROM placements WHERE block_id = ? AND parent_id = ?')
@@ -274,7 +274,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
       // reference (a pill row that held rows): no mark, so a load writes
       // the line back as it reads it.
       const place = i === 0 && p.reference ? { ...p, reference: false } : p
-      node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(place, labelOf)}`)
+      node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(place, labelById)}`)
       reads.add(p.parentId)
       if (p.afterId !== null) reads.add(p.afterId)
     })
