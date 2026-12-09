@@ -1560,17 +1560,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/tag-replace.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/desktop/electron/main/services/tag-schema.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
