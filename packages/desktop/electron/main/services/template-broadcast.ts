@@ -28,7 +28,7 @@ interface SourceRow {
   /**
    * The kind its copies keep: a code block's (C3), with its header, and a
    * search node's, with its query (FD2, docs/plans/fields.md, so "this
-   * node" finds each copy's own). Null on any other row.
+   * node" finds each copy's own), and a trail's, with its question. Null on any other row.
    */
   code: string | null
   header: string | null
@@ -46,7 +46,7 @@ function readSource(db: Database, parentId: string): SourceRow[] {
   const rows = statement(
     db,
     'SELECT b.id AS id, b.content AS content, p.position AS position, ' +
-      `CASE WHEN b.kind IN ('${CODE_KIND}', 'search') THEN b.kind END AS code, b.code_header AS header ` +
+      `CASE WHEN b.kind IN ('${CODE_KIND}', 'search', '${TRAIL_KIND}') THEN b.kind END AS code, b.code_header AS header ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +

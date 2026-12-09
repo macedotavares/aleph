@@ -1,7 +1,8 @@
 // A Template's copies follow their source (spec §7.1, test audit MB15): a
 // copy follows its source's text and its kind, into a search node with its
-// query and out of one, a code block too. A trail's copy with its question is
-// left out: neither copy path makes one (macedotavares/aleph-backlog#1305).
+// query and out of one, a code block too. A Template trail's copy carries its
+// kind and its question by either path, the typed tag and the load's
+// broadcast (macedotavares/aleph-backlog#1305).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -14,12 +15,16 @@ import { loadBroadcast } from '../org-sync/load-files.js'
 import { updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { setBlockKind } from './search.js'
+import { addTag } from './tag-edits.js'
 
 const id = (n: number) => `tc000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const SHOP = id(1)
 const TEMPLATE = id(11)
 const TASKS = id(12)
 const KINDLESS = id(14)
+const TRAIL = id(15)
+const FRESH = id(16)
+const QUESTION = ':FROM: the kickoff\n:TO: the launch\n'
 
 const drawer = (block: string, extra = '') => `:PROPERTIES:\n:ID: ${block}\n:CREATED: [2026-11-18 Wed 23:00]\n${extra}:END:\n`
 const SOURCE =
@@ -30,7 +35,9 @@ const SOURCE =
   `*** proj\n${drawer(id(10))}` +
   `**** Template\n${drawer(TEMPLATE, ':KIND: template\n')}` +
   `***** Tasks\n${drawer(TASKS)}` +
-  `***** Notes\n${drawer(KINDLESS)}`
+  `***** Notes\n${drawer(KINDLESS)}` +
+  `***** Route\n${drawer(TRAIL, `:KIND: trail\n${QUESTION}`)}` +
+  `** Plans\n${drawer(FRESH)}`
 
 let dir: string
 let db: Database
@@ -100,5 +107,22 @@ describe('a copy follows its source', () => {
     expect(row(copy).kind).toBe('code')
     setBlockKind(ctx(), KINDLESS, null)
     expect(row(copy).kind).toBeNull()
+  })
+})
+
+describe('a copy of a Template trail', () => {
+  const trailOf = (block: string) => db.prepare('SELECT from_label AS f, to_label AS t FROM block_trails WHERE block_id = ?').get(block)
+
+  it('holds the kind and the question when the load broadcast makes it', () => {
+    const copy = copyOf(SHOP, TRAIL)
+    expect(row(copy).kind).toBe('trail')
+    expect(trailOf(copy)).toEqual({ f: 'the kickoff', t: 'the launch' })
+  })
+
+  it('holds the same kind and question when a typed tag makes it', () => {
+    addTag(ctx(), FRESH, 'proj')
+    const typed = copyOf(FRESH, TRAIL)
+    expect(row(typed).kind).toBe(row(copyOf(SHOP, TRAIL)).kind)
+    expect(trailOf(typed)).toEqual(trailOf(copyOf(SHOP, TRAIL)))
   })
 })

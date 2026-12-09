@@ -86,11 +86,12 @@ function deepCopySubtree(ctx: Ctx, sourceBlockId: string, targetBlockId: string,
   const { db } = ctx
   // A code block's copy is a code block (C3): its kind and header go with
   // it. A quote block's is a quote block, with its place (MD2). A search
-  // node's is a search node, with its query (FD2).
+  // node's is a search node, with its query (FD2). A trail's is a trail, with
+  // its question.
   const children = rawAll(
     db,
     'SELECT b.id, b.content, p.position, ' +
-      `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END, ` +
+      `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search', '${TRAIL_KIND}') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END, ` +
       `CASE WHEN b.kind = '${QUOTE_KIND}' THEN b.clip_place END, b.clip_document ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
