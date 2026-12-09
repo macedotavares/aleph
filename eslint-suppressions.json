@@ -2040,9 +2040,6 @@
     "max-lines-per-function": {
       "count": 2
     },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -2260,7 +2257,7 @@
       "count": 1
     },
     "react-hooks/exhaustive-deps": {
-      "count": 5
+      "count": 2
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2277,7 +2274,7 @@
       "count": 1
     },
     "react-hooks/exhaustive-deps": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/desktop/src/components/SearchClauseRow.tsx": {
@@ -2561,9 +2558,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "react-hooks/exhaustive-deps": {
-      "count": 3
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -2573,9 +2567,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
@@ -2592,9 +2583,6 @@
     "max-lines-per-function": {
       "count": 3
     },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -2607,7 +2595,7 @@
       "count": 4
     },
     "react-hooks/exhaustive-deps": {
-      "count": 7
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
@@ -2620,9 +2608,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     }
@@ -2633,9 +2618,6 @@
     },
     "max-lines-per-function": {
       "count": 3
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
@@ -2884,7 +2866,7 @@
       "count": 1
     },
     "react-hooks/exhaustive-deps": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 5
@@ -2906,16 +2888,6 @@
   "packages/desktop/src/contexts/OutlinerContext.tsx": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "packages/desktop/src/contexts/PortalContext.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 3
-    }
-  },
-  "packages/desktop/src/contexts/ReferencesContext.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 2
     }
   },
   "packages/desktop/src/contexts/RowsModelContext.tsx": {
@@ -2979,9 +2951,6 @@
     },
     "max-lines-per-function": {
       "count": 4
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
@@ -3104,9 +3073,6 @@
   },
   "packages/desktop/src/hooks/useListWindow.ts": {
     "max-lines-per-function": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },

@@ -220,7 +220,7 @@ export function useRowContent(
         item.block.id,
       )
     },
-    [rowKey, item.block.id, parentBlockId, bump, ctx],
+    [rowKey, item.block.id, bump, ctx],
   )
   // A value reifies by rebinding the VALUE; the tree version above retargets
   // a placement, which a value row does not have.
@@ -291,7 +291,7 @@ export function useRowContent(
     })
     bump()
     ctx.requestFocus(created.block.id)
-  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState, ringBell, divRef])
+  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState, ringBell, divRef, atLibraryTop, item.block.kind])
   const noteSlot = note.show ? (
     <BlockNote
       blockId={item.block.id}
@@ -542,7 +542,6 @@ export function useRowContent(
       editorLiveContent,
       liveBlockContent,
       item.block.id,
-      parentBlockId,
       bump,
       soleImage?.path,
       childCount,

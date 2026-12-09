@@ -39,6 +39,9 @@ interface Held<T> {
   chunks: ReadonlyMap<number, readonly T[]>
 }
 
+/** Whether the chunk is held in full: all its entries, not a first read's. */
+const complete = (h: Pick<Held<unknown>, 'chunks' | 'length'>, chunk: number) => h.chunks.get(chunk)?.length === Math.min(ENTRIES_CHUNK, h.length - chunk * ENTRIES_CHUNK)
+
 /**
  * The list `key` names, read by `read` (each window a start and a count), as
  * its length and the chunks held. `first` is the page its section read,
@@ -69,11 +72,6 @@ export function useListWindow<T>(
   const generation = useRef(0)
   const asking = useRef(new Set<number>())
   const view = useRef<readonly [number, number]>([0, ENTRIES_CHUNK - 1])
-
-  const complete = (h: Held<T>, chunk: number) => {
-    const entries = h.chunks.get(chunk)
-    return entries?.length === Math.min(ENTRIES_CHUNK, h.length - chunk * ENTRIES_CHUNK)
-  }
 
   /** The chunks given, read and held; the farthest from the view let go past `HELD_CHUNKS`. */
   const land = useCallback((chunks: readonly number[], windows: ReadonlyArray<ListWindow<T>>, replace: boolean) => {

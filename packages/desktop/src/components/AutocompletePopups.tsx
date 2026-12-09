@@ -153,7 +153,7 @@ export function PortaledAutocomplete({
       updateRef.current = null
       stop()
     }
-  }, [anchorEl, anchorOffset, boundary])
+  }, [anchorEl, anchorOffset, boundary, popupRef])
 
   // The caret moves on every keystroke, but that's a parent re-render rather
   // than a scroll or a resize, so autoUpdate never hears about it. Re-position

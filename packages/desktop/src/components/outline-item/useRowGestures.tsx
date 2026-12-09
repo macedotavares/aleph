@@ -155,7 +155,7 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing])
+  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing, hiddenIn])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -265,6 +265,7 @@ export function useRowGestures(
     unboxTask,
     isProcessing,
     noteRef,
+    bump,
   ])
 
   // Phase B: merge transfers children to the surviving block.
@@ -445,6 +446,8 @@ export function useRowGestures(
       divRef,
       isProcessing,
       noteRef,
+      atLibraryTop,
+      hiddenIn,
     ],
   )
 
@@ -584,7 +587,7 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [item, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList, ringBell, isProcessing, noteRef])
+  }, [item, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList, ringBell, isProcessing, noteRef, hiddenIn])
 
   const handleTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -711,6 +714,8 @@ export function useRowGestures(
     ringBell,
     divRef,
     isProcessing,
+    atLibraryTop,
+    hiddenIn,
   ])
 
   const handleShiftTab = useCallback(async () => {
@@ -825,6 +830,8 @@ export function useRowGestures(
     ringBell,
     divRef,
     isProcessing,
+    atLibraryTop,
+    hiddenIn,
   ])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.

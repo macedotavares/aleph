@@ -45,7 +45,7 @@ export function ReferencesProvider({ children, rememberAs = null }: { children: 
       }
       return next
     })
-  }, [])
+  }, [setOpen])
 
   const close = useCallback((placementId: string) => {
     setOpen((prev) => {
@@ -54,7 +54,7 @@ export function ReferencesProvider({ children, rememberAs = null }: { children: 
       next.delete(placementId)
       return next
     })
-  }, [])
+  }, [setOpen])
 
   const value = useMemo<ReferencesContextValue>(
     () => ({ isOpen, toggle, close }),

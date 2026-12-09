@@ -305,7 +305,7 @@ export function useRowEditor(
       giveCaretBackFromTagInput()
       closeTagInput()
     },
-    [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput, openAfterTag, selectedIds, promptRequired, giveCaretBackFromTagInput],
+    [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput, openAfterTag, selectedIds, promptRequired, giveCaretBackFromTagInput, ctx.rows],
   )
 
   const applyTagAndAdd = useCallback(

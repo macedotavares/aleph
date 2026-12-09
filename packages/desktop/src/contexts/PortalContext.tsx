@@ -50,7 +50,7 @@ export function PortalProvider({ children, rememberAs = null }: { children: Reac
       next.set(hostPlacementId, linkBlockId)
       return next
     })
-  }, [])
+  }, [setPortals])
 
   const closePortal = useCallback((hostPlacementId: string, expectedLinkId?: string) => {
     setPortals((prev) => {
@@ -61,7 +61,7 @@ export function PortalProvider({ children, rememberAs = null }: { children: Reac
       next.delete(hostPlacementId)
       return next
     })
-  }, [])
+  }, [setPortals])
 
   // Single-call toggle keeps the alt-click handler stable: it doesn't have
   // to read state to decide whether to open or close, which would force
@@ -77,7 +77,7 @@ export function PortalProvider({ children, rememberAs = null }: { children: Reac
       }
       return next
     })
-  }, [])
+  }, [setPortals])
 
   // Each peek opened and closed, for the activity log. Leaving the view
   // closes what is open.

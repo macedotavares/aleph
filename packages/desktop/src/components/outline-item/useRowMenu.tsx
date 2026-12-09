@@ -141,6 +141,8 @@ export function useRowMenu(
       menuRowRef,
       setMenuPill,
       setMenuPos,
+      ctx.rows,
+      selectionActionsRef,
     ],
   )
   const closeMenu = useCallback(() => {

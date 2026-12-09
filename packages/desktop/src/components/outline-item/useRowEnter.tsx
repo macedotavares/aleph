@@ -264,9 +264,6 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
       hasChildren,
       collapsed,
       children,
-      item.block.id,
-      item.block.content,
-      item.placement?.position,
       parentBlockId,
       ctx,
       bump,
@@ -288,6 +285,8 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
       isCollapsedKey,
       divRef,
       isProcessing,
+      atLibraryTop,
+      hiddenIn,
     ],
   )
 
@@ -436,7 +435,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         isProcessing.current = false
       }
     },
-    [item, parentBlockId, ctx, bump, siblings, selfIndex, atKeyRow, ringBell, isCollapsedKey, isProcessing],
+    [item, parentBlockId, ctx, bump, siblings, selfIndex, atKeyRow, ringBell, isCollapsedKey, isProcessing, atLibraryTop, hiddenIn],
   )
 
   return { applyPendingCut, handleDuplicate, handleEnter, handleMultiLinePaste, handleRowsPaste }
