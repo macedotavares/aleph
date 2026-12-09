@@ -27,6 +27,17 @@ const ANCHOR_ROLE: Record<string, Extract<BlockRole, { role: 'anchor' }>> = {
   [PROPERTIES_BLOCK_ID]: { role: 'anchor', anchor: 'properties' },
 }
 
+/** A year, month or day of the Calendar, by how far below Days the chain puts it; null elsewhere, and deeper than a day (children of a day are regular). */
+function calendarRole(ancestorIds: string[]): BlockRole | null {
+  const daysIndex = ancestorIds.indexOf(DAYS_BLOCK_ID)
+  if (daysIndex === -1) return null
+  const depthBelowDays = ancestorIds.length - daysIndex
+  if (depthBelowDays === 1) return { role: 'calendar', depth: 'year' }
+  if (depthBelowDays === 2) return { role: 'calendar', depth: 'month' }
+  if (depthBelowDays === 3) return { role: 'calendar', depth: 'day' }
+  return null
+}
+
 export function getBlockRole(
   block: Pick<Block, 'id' | 'kind'> & { content?: string },
   placement: Pick<Placement, 'parentId'> | null,
@@ -75,14 +86,8 @@ export function getBlockRole(
   //    parent of a month is a year, parent of a day is a month.
   //    Ancestors come in root → parent order, so the index of Days tells
   //    us how many levels above this block Days sits.
-  const daysIndex = ancestorIds.indexOf(DAYS_BLOCK_ID)
-  if (daysIndex !== -1) {
-    const depthBelowDays = ancestorIds.length - daysIndex
-    if (depthBelowDays === 1) return { role: 'calendar', depth: 'year' }
-    if (depthBelowDays === 2) return { role: 'calendar', depth: 'month' }
-    if (depthBelowDays === 3) return { role: 'calendar', depth: 'day' }
-    // Deeper than day — treat children of a day as regular.
-  }
+  const calendar = calendarRole(ancestorIds)
+  if (calendar !== null) return calendar
 
   // 5. Property definition. When the caller knows whether the block is one,
   //    that answer is final. Position is only a guess, and guessing true is

@@ -2784,21 +2784,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/block-role.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/caret-lines.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/code-highlight.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/editor-dom.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -3001,7 +2986,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/src/lib/ipc.ts": {
@@ -3018,12 +3003,6 @@
   "packages/desktop/src/lib/keymap.ts": {
     "@typescript-eslint/no-dynamic-delete": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/desktop/src/lib/land-changes.ts": {
@@ -3072,18 +3051,8 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/row-leave.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/row-window.ts": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/selection-atoms.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

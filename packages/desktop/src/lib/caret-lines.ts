@@ -14,7 +14,25 @@ import { present } from '@aleph/shared'
 
 const ZWSP = '​'
 
-interface Bounds { top: number; bottom: number }
+interface Bounds {
+  top: number
+  bottom: number
+}
+
+/** A zero-width box at the edge of `r` that `side` names, measured by its first or last box with a height; null with none. */
+function edgeOf(r: Range, side: 'before' | 'after'): DOMRect | null {
+  const rects = Array.from(r.getClientRects()).filter((b) => b.height > 0)
+  const b = side === 'after' ? rects[0] : rects[rects.length - 1]
+  return b ? new DOMRect(side === 'after' ? b.left : b.right, b.top, 0, b.height) : null
+}
+
+/** `sideRect` in a text node: the character on `side` of `offset`, null at the text's own end. */
+function textSideRect(r: Range, node: Text, offset: number, side: 'before' | 'after'): DOMRect | null {
+  if (side === 'after' ? offset >= node.length : offset <= 0) return null
+  r.setStart(node, side === 'after' ? offset : offset - 1)
+  r.setEnd(node, side === 'after' ? offset + 1 : offset)
+  return edgeOf(r, side)
+}
 
 /**
  * A zero-width box at the caret position (`node`, `offset`), measured by the
@@ -24,17 +42,7 @@ interface Bounds { top: number; bottom: number }
  */
 export function sideRect(node: Node, offset: number, side: 'before' | 'after'): DOMRect | null {
   const r = document.createRange()
-  const edge = (): DOMRect | null => {
-    const rects = Array.from(r.getClientRects()).filter((b) => b.height > 0)
-    const b = side === 'after' ? rects[0] : rects[rects.length - 1]
-    return b ? new DOMRect(side === 'after' ? b.left : b.right, b.top, 0, b.height) : null
-  }
-  if (node.nodeType === Node.TEXT_NODE) {
-    if (side === 'after' ? offset >= (node as Text).length : offset <= 0) return null
-    r.setStart(node, side === 'after' ? offset : offset - 1)
-    r.setEnd(node, side === 'after' ? offset + 1 : offset)
-    return edge()
-  }
+  if (node.nodeType === Node.TEXT_NODE) return textSideRect(r, node as Text, offset, side)
   // Between children: the nearest one on that side that has a box. One with
   // none (an empty text node, which a link picked from the @ menu leaves
   // after itself at a row's end) is passed over. Measured by it alone, the
@@ -45,15 +53,19 @@ export function sideRect(node: Node, offset: number, side: 'before' | 'after'): 
   for (let i = side === 'after' ? offset : offset - 1; i >= 0 && i < kids.length; i += step) {
     const child = present(kids[i])
     r.selectNode(child)
-    const b = edge()
+    const b = edgeOf(r, side)
     if (!b) continue
-    if (!(child instanceof Element)) return b
-    const cs = getComputedStyle(child)
-    const top = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
-    const bottom = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom)
-    return new DOMRect(b.x, b.y + top, 0, Math.max(0, b.height - top - bottom))
+    return child instanceof Element ? withoutPadding(child, b) : b
   }
   return null
+}
+
+/** `b`, the box of an element's text, without the element's border and padding above and below it. */
+function withoutPadding(child: Element, b: DOMRect): DOMRect {
+  const cs = getComputedStyle(child)
+  const top = parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop)
+  const bottom = parseFloat(cs.borderBottomWidth) + parseFloat(cs.paddingBottom)
+  return new DOMRect(b.x, b.y + top, 0, Math.max(0, b.height - top - bottom))
 }
 
 /** A zero-width box at the caret position (`node`, `offset`), or null. */
@@ -128,7 +140,10 @@ export function caretAtTextEdge(el: HTMLElement, edge: 'start' | 'end'): boolean
  * Where a caret stands: a position in an editor's text, or a pill row's
  * slot (the widget, 0 left of its pill, 1 right of it).
  */
-export interface CaretSpot { node: Node; offset: number }
+export interface CaretSpot {
+  node: Node
+  offset: number
+}
 
 // The x a run of ↑/↓ presses aims for. A short row pulls the caret left; the
 // next press still aims for where the run started, as in any text view. It

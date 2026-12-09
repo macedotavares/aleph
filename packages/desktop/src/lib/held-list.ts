@@ -148,6 +148,14 @@ export interface WindowRead {
   count: number
 }
 
+/** The placement a read is anchored on: the one it goes after, before, from or around; null for a read by index alone. */
+function anchorOf(at: ListAt): string | null {
+  if ('after' in at) return at.after
+  if ('before' in at) return at.before
+  if ('from' in at) return at.from
+  return 'around' in at ? at.around : null
+}
+
 /**
  * The window `read` asks of a list held whole, as the main process cuts it
  * (`services/list-window.ts`): for a caller that reads whole lists, a test.
@@ -155,7 +163,7 @@ export interface WindowRead {
 export function windowOfWhole(whole: readonly BlockWithPlacement[], read: WindowRead): ListWindow {
   const { at, count } = read
   const n = whole.length
-  const id = 'after' in at ? at.after : 'before' in at ? at.before : 'from' in at ? at.from : 'around' in at ? at.around : null
+  const id = anchorOf(at)
   const byBlock = 'around' in at && at.block === true
   const found = id === null ? -1 : whole.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)
   let start: number
