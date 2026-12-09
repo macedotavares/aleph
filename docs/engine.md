@@ -912,6 +912,102 @@ The rules this area keeps, and the tests that hold them:
   read from `value_fields`, which its triggers keep; the clone rule's place
   count reads `block_places`.
 
+## Formulas
+
+A formula is a node of kind `formula` (FX2, `docs/plans/fx2-formula-rows.md`; the language is FX1's, in
+`packages/shared/src/formula/`). Its text is the formula with its `=` (`=SUM(ABOVE)`, or `Rent =800`), its
+drawer says `:KIND: formula`, and the file never holds a result. Nothing about a formula lives only in the
+index, so a load builds all of it: no migration, no table kept by triggers, and the one load change was
+`LOAD_VERSION` 37, from the labels below.
+
+**The stored form.** `formulaStoredText` (`formula/stored.ts`) is the one text the file, the index and every
+device hold, whatever the Settings say: function names and words in capitals, `;` between arguments,
+numbers with a point always (`FILE_FORMULA_OPTIONS`), and Org's escape, a zero-width space after any marker
+(`= ~ * / + _`) where Org's rule would open a span that swallows a link. The lexer drops a zero-width
+space inside a quoted string and `splitFormula`'s name drops it, so an escape never changes a value or a
+name. `formulaShownText` is the display form (the workspace's marks, no escapes). The window and the main
+process run the same two functions: the editor shows the display form and saves the stored one, and
+`updateBlock` stores a formula's text in the stored form whoever writes it (`services/formula-text.ts`,
+marks read from the index's `workspace_settings`). A formula is parsed with the file's options and
+evaluated with the workspace's, since text and numbers convert by its decimal mark.
+
+**The numbers settings.** `WorkspaceSettings.numbers` (`{ decimalMark, separator }`, null until an open
+records the Mac's region, as `timeZone` is) is kept in `.aleph/settings.json`, the index and the
+document's leaves. A change rebuilds the keeper and writes the snapshot again. `;` is always read.
+
+**A node's label.** `labelOf(content, kind, plain)` (`row-text.ts`) is the one place a node's label is
+computed: a code block by its first line, a formula by its name (`Rent` for `Rent =800`, its text when
+unnamed), anything else by its text. The serializer's and the trash file's link lines, the document's
+reader and applier, value labels, the clipboard, the Graph and a clone's wrapper all go through it, so
+a label follows its node and is never rewritten at a recalculation. A new place that names a node
+calls `labelOf`.
+
+**The world.** `services/formula-world.ts` answers FX1's `FormulaWorld` over the index; `rowValue`
+(`formula/row-value.ts`) is the one rule for what a plain row yields (a number by the workspace's mark, a
+date, a boolean, a lone link's target, else its text), and `services/formula-cells.ts` gives each row's
+cell. A node's rows come in their order in the file, whatever a view hides, done tasks included; a search
+node's rows are its kept results; `ABOVE` reads the rows before the node in its oldest live placement
+outside the Library and Favorites; `today` is today in the workspace's home zone. A field read answers
+`#NAME?` until FX4.
+
+**The keeper.** `services/formula-kept.ts`, `FormulaKeeper`, lives in the main process and holds each
+formula's parse, value (or pending), what it read and its parents, with reverse maps from a node's value,
+a list's rows and the clock to their readers. Each list a formula reads is kept as columns
+(`services/formula-columns.ts`): per row its identity (its placement's rowid, or its block's for a search
+node's results), its cell's kind and number, a 32-bit hash of its block's id (FNV-1a, `rowHash`) and its
+place in the rows sorted by that hash: 24 bytes a row and 23 MB at a million rows read. A change set's id
+finds the rows that may be its own by a binary search on the hash, with no statement, and the read that
+fetches their cells confirms each by its identity, so two ids sharing a hash never give a row the other's
+value. Only a formula row keeps its id and only a row whose cell is no number keeps its value.
+
+- **`take(ctx, changes)`** runs in the session's `keeping.drain` (`session/kept.ts`) right after
+  `searches.take`. With no formula it returns at once. A formula written, made or unmade is parsed again; a
+  node whose value is read, or a row of a kept list, marks its readers stale; a list named is read again
+  (whole up to 500 rows, the rows the change set names past that, the search thread past 5,000 rows); the
+  stale set is closed over the reverse maps and each stale formula evaluated once. A formula met again while
+  it is evaluated is a cycle: each formula on the way shows `#REF!`, and so does each that reads one.
+- **The change sets name formula rows** by a raw kind of their own from the temporary triggers of
+  `change-sets.ts`, carried as `formulaRows` and dropped in the drain, and hand the windows
+  `formulas`, the ids whose values changed, or the global `'formulas'` (read every shown value again). A
+  search node's results or a long list's thread read that land later reach the windows in a change set of
+  their own.
+- **Other triggers.** A reload, a whole take and a rebuild build the keeper again, in 8 ms tasks after the
+  window shows; each formula is pending (`…`) until its value lands. At local midnight a formula that reads
+  the clock is worked out again, and the snapshot is written again.
+- **The windows** get a value through `RowFacts.formula` on every formula row a list read brings, then
+  `read_formula_values({ ids })` (one call a turn, answering formulas and any node), into
+  `src/lib/formula-values.ts`, read by `useFormulaValue(id)`.
+- **The phone's snapshot** carries each formula node's `formula` (`name`, and `value` or `error` with its
+  token and words), taken from the keeper at the thread's write; a formula still pending writes none.
+  `formulaRowShown` (`formula/row-shown.ts`) shows a formula the same on the Mac and in the snapshot.
+- **Efficiency.** A write that names nothing a formula reads runs no statement, a digit in a `SUM` over 1,000
+  rows runs one, and the keeper's heap is 24 bytes a row, equal statement counts at 100,000 and 1,000,000
+  blocks (`docs/efficiency-audit.md`, Formulas (FX2)).
+
+The rules this area keeps, and the tests that hold them:
+
+- **A new thing a formula reads joins the world and the keeper's take**: a kind of row, a place, a list or a
+  setting that a value depends on is read in `formula-world.ts`, named in `take`'s stale rules and its
+  reverse maps, and added to `formula-kept.test.ts`'s walk, which holds every kept value to a keeper built
+  from scratch after each write (number rows, formulas reading links, `CHILDREN`, `ABOVE` and search nodes,
+  clones, moves, trash and restore, text edits, a cycle made and broken), with ids that share hashes. A write
+  that names nothing a formula reads runs no statement there.
+- **The kept columns hold no id strings** (`formula-kept.test.ts`, `formula-perf.test.ts` through
+  `test:perf`): a change in what a list holds per row meets 2.4's 64 bytes a row.
+- **A node's label goes through `labelOf`** (`row-text.test.ts`, `formula-lines.test.ts`, the writer's and the
+  document's walks, `load-version.test.ts`).
+- **The stored form is one form** (`stored.test.ts`: each heading's escape finds no span in Aleph's scanner,
+  parse trees equal before and after; `formula-text.test.ts`: `updateBlock` and `applyText` with `rowKind`
+  store it; `canonical.test.ts`, `shown.test.ts`, `words.test.ts`, `row-value.test.ts`).
+- **The gesture is one write** (`outline-edits-formula.test.ts`; the renderer's `outline-edit` and
+  history-store tests; `e2e/formula-rows.spec.ts`).
+- **The files stay what a load builds** with formula rows in them: `org-writer.test.ts`, `kept-index.test.ts`,
+  `reload.test.ts`, `document.test.ts` and `devices.test.ts` hold walks that carry formula rows, with the
+  corpus's Budget page.
+- **The words an error shows** live in `@aleph/shared`'s `formula/words.ts` and are written to
+  `docs/voice-and-words.md`; the snapshot's `formula` field is checked by `snapshotProblems`
+  (`snapshot-format.test.ts`).
+
 ## The Graph
 
 The Graph is kept in the index (EA14b, `docs/plans/ea14-the-graph-at-a-million.md`):

@@ -20,7 +20,7 @@ import {
 import { getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 import { keptFormula } from '../lib/formula-text.js'
-import { formulaFromPrefix, MAKE_FORMULA, MAKE_PLAIN_LINE, unmakeFormula } from '../services/formula-row.js'
+import { formulaFromPrefix, MAKE_FORMULA, MAKE_PLAIN_TEXT, unmakeFormula } from '../services/formula-row.js'
 import { editAtKey } from '../services/outline-edit.js'
 
 interface FormulaRowInput {
@@ -60,7 +60,7 @@ export function useFormulaRow({ item, atKey, canBecome, divRef, bump }: FormulaR
           onUnmake: () => {
             if (divRef.current) setEditorContent(divRef.current, '')
             gesture(
-              MAKE_PLAIN_LINE,
+              MAKE_PLAIN_TEXT,
               (row) => unformulaEdit(row, Date.now()),
               () => unmakeFormula(item.block.id),
             )

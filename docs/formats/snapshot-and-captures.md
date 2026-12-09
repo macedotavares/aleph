@@ -45,7 +45,7 @@ A node:
 |---|---|
 | `title` | its text as plain text, for search and for a row with no markup |
 | `runs?` | its text as runs, only when it holds markup (below) |
-| `kind?` | `search`, `code`, `quote`, `trail`, `options`, `fields`, `template` |
+| `kind?` | `search`, `code`, `quote`, `trail`, `options`, `fields`, `template`, `formula` |
 | `note?` | its note, one line |
 | `task?` | `todo` or `done` |
 | `closedAt?` | when a done task was ticked, ms, to the minute |
@@ -54,6 +54,7 @@ A node:
 | `aliases?` | its other names |
 | `fields?` | `[{ field, values[] }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
 | `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |
+| `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |
 | `results?` | a search node's results, node ids in its order |
 | `orphan?` | `true` for a node in the Library alone that nothing names |
 
@@ -61,6 +62,16 @@ A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 (`bold`, `italic`, `underline`, `strike`, `highlight`), and `t` one of:
 `text`; `code`; `link` with `id`, a node; `web` with `href`; `file` with
 `path`, relative to the folder.
+
+A formula, `formula?` on a node of `kind` `formula` (FX2, `docs/plans/fx2-formula-rows.md`):
+`{ name?, value?, error? }`. `name` is the formula's name when it has one (`Rent` for `Rent =800`).
+`value` is its result as the desktop shows it at rest: thousands grouped with a narrow no-break space,
+the workspace's decimal mark, dates as the Calendar writes them, booleans as `TRUE` and `FALSE`.
+`error` is `{ token, words }`, an error's token (`#DIV/0!`) and the few words saying why. `value` and
+`error` are never both there. The node's `title` is its formula as the desktop shows it, for search.
+The desktop works every value out and the phone only draws it, as it draws a search node's results,
+so a value is as current as the snapshot (a formula reading today's date shows the desktop's last result).
+A reader that doesn't know the field shows the `title`, so the version stays 1.
 
 Every id the snapshot names is a node it holds.
 

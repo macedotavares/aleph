@@ -54,7 +54,7 @@ function NumbersGroup({ numbers, update }: { numbers: NumbersSettings | null; up
       <SettingsRow
         label={SETTINGS.decimalMark.label}
         setting={SETTINGS.decimalMark.id}
-        description="How numbers in your lines and formulas are read and shown."
+        description="How numbers in your nodes and formulas are read and shown."
       >
         <SegmentedControl
           segments={SETTINGS.decimalMark.steps}

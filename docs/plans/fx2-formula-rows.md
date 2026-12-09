@@ -146,7 +146,7 @@ The world is FX1's `FormulaWorld`. It is implemented over the index in `services
   - The op is `{ kind: 'text', content: '=', before: '', rowKind: { before: null, after: 'formula' } }`. The keystroke is part of the gesture and isn't recorded as typing (`settleTextEdit(blockId, '')`, as `?` does).
   - The rule returns null when the row has a kind, isn't empty, has no facts, or is a config row. The gesture then goes the main process's way, as `codeFromPrefix` does.
   - The undo label is "Make formula". One undo step returns the empty plain row, as `?` and ``` do.
-- **Backspace in a formula holding `=` alone, the caret after it**, is `unformulaEdit(row, at)`: `'='` back to `''` and `formula` back to none, one step labelled "Make plain line". Undo makes the formula again.
+- **Backspace in a formula holding `=` alone, the caret after it**, is `unformulaEdit(row, at)`: `'='` back to `''` and `formula` back to none, one step labelled "Make plain text". Undo makes the formula again.
 - **The main process** (`services/outline-edit.ts`, `applyText`) checks the row's kind still equals `rowKind.before` and refuses the edit whole otherwise. It then calls `setBlockKind`, then `updateBlock`.
 - **`updateBlock` stores a formula's text in the stored form** (`formulaStoredText`, options read from the `workspace_settings` rows in the index), whoever writes it: typing, the MCP, a paste. The window applies the same function before it saves, so the two agree.
 - **The editor of a formula row**:
@@ -207,11 +207,11 @@ The words live in `@aleph/shared` (`formula/words.ts`), so the main process and 
 | `arguments` | `#ERROR!` | A function here is given too many or too few values. |
 | `unknown-name` | `#NAME?` | {WORD} isn’t a function or a word formulas know. |
 | A field read (FX4) | `#NAME?` | Properties can’t be read in a formula yet. |
-| `not-a-number` | `#VALUE!` | A value here isn’t a number. |
+| `not-a-number` | `#VALUE!` | A value here isn’t a number. Link a node that holds one. |
 | `list-as-value` | `#VALUE!` | A link here stands for its children. SUM(…) adds them up. |
-| `wrong-type` | `#VALUE!` | A value here is of a kind this can’t take, such as a date multiplied. |
+| `wrong-type` | `#VALUE!` | A value here can’t be used this way, such as a date multiplied. |
 | `not-a-block` | `#VALUE!` | A web or file link holds no value. |
-| `trashed` | `#REF!` | A node this formula links to is in the Trash. |
+| `trashed` | `#REF!` | A node this formula links to is in the Trash. Bring it back, or link another. |
 | `cycle` | `#REF!` | This formula reads its own value, through the formulas it links. |
 | `division-by-zero` | `#DIV/0!` | This formula divides by zero. |
 | `out-of-range` | `#NUM!` | The result is too large to hold, or isn’t a number. |
@@ -219,12 +219,12 @@ The words live in `@aleph/shared` (`formula/words.ts`), so the main process and 
 
 Other strings:
 
-- Undo labels: "Make formula", "Make plain line".
+- Undo labels: "Make formula", "Make plain text".
 - Pending: the cell shows `…`, with the accessible name "Calculating…".
 - Link tooltip: "Value: {value}".
 - Search's kind choice: "Formula".
 - Settings, group **Numbers**:
-  - row **Decimal mark**: "How numbers in your lines and formulas are read and shown." Choices `1.5` and `1,5`.
+  - row **Decimal mark**: "How numbers in your nodes and formulas are read and shown." Choices `1.5` and `1,5`.
   - row **Between a function’s values**, shown with a point mark only: "What you type between a function’s values: SUM(1, 2) or SUM(1; 2). Formulas are kept with ; in the files." Choices `,` and `;`.
 - `docs/voice-and-words.md`'s Words gain **formula**: "A node whose text works out a value from numbers and other nodes, written with = first: Total =SUM(ABOVE)." In use: "Type = on an empty line to make a formula". Left out: expression, calculation, function (for the node).
 - `docs/copy-audit.md` lists every string above.
@@ -445,7 +445,7 @@ Each commit message ends with the attribution line. Unit tests run through the g
   | A value worked out again; pending to value; value to error and back | the value's text | at once, no tween |
   | The faint result and each link's value while editing | `→ value`, the value after each pill | at once; a link's value at the caret's arrival and 300 ms after the typing pauses; `→ …` while the text doesn't parse |
   | A change of decimal mark | the values, the results, and an open formula's text, in the new marks with the caret kept | at once |
-  | Undo or redo of `=` or of its erasing | the row, under the step "Make formula" or "Make plain line" | D44's wash |
+  | Undo or redo of `=` or of its erasing | the row, under the step "Make formula" or "Make plain text" | D44's wash |
 
   What differs from the list above:
   - **The rest view and the editor are one row.** The editable stays mounted at rest, hidden (1 px, no opacity, no pointer events) and focusable, so the caret, Tab and the arrows reach it as any row's; `FormulaRest` shows in its place while the row's editor is out of focus. No second editor was needed.
@@ -483,6 +483,16 @@ Each commit message ends with the attribution line. Unit tests run through the g
   - This plan gains "As built".
 - Release: root `package.json` 0.1.67, a local tag `v0.1.67`.
 - Backlog: right after the commit, the main session ticks FX2's item with `pnpm backlog`, files the follow-up of 2.5, and rebuilds the user's Aleph.
+
+- **As built, 2026-12-09** (a Sonnet 5.5 executor). The docs in the list above are written: `docs/engine.md`'s "Formulas", `docs/spec.md` §6.8 (rewritten for formula rows as built; Draft 18's tree-as-AST design is gone from it), the snapshot format's `formula` field, `docs/voice-and-words.md`'s new word and `docs/copy-audit.md`'s entries, the roadmap's mark and the archive's write-up. The version is **0.1.71** with the local tag `v0.1.71`, since the stage count under phase 1 was 70 at FX2 (the plan's 0.1.67 predates CH0 to CH4's stages). The copy pass (the `ux-writing` skill and the guide) changed four strings, each with its words in the plan's 2.7 updated: `not-a-number` gained "Link a node that holds one."; `wrong-type` lost "a kind this can’t take" for "can’t be used this way" ("kind" is a code word); `trashed` gained "Bring it back, or link another."; the undo label "Make plain line" became "Make plain text" ("line" is the guide's word for typing instructions alone); and the Decimal mark row's helper says "nodes" where it said "lines".
+  - **The summary.** FX2 built formula rows end to end: the kind and its stored text (step 1), the words and shown values (2), the snapshot's field and the phone's drawing (3, 4), the gesture's rule (5), labels through `labelOf`, `LOAD_VERSION` 37 and the walks (6), the gesture in the main process and the window with its undo (7), the numbers settings (8), the world, the keeper and the values' way to the windows (9), the row on screen (10), the MCP and search (11), and the catalogue and budgets (12). Every line of 2.4's efficiency table is met, and no ceiling rose.
+  - **Left for later** (the main session files each):
+    - the link tooltip "Value: {value}" needs a pill that knows its target's kind (no link pill has a hover tooltip today, and `read_formula_values` answers every node);
+    - a hoisted formula's title shows its text at rest as while editing, with no name and value and no `→ value`: its rest view is for later;
+    - template copies following a kind change to formula (`followKindChange` follows code and search only; a copy that followed would work out its own value over its own neighbours, a behaviour for the user to choose);
+    - formulas back in `outline-edit.test.ts`'s gesture walk, which needs a re-tuned seed (none of 32 seeds held its counts with the formula steps in) and is the test audit's call;
+    - the settings label baseline for `,` and `;` at 520 px (their ink sits on the text's baseline, as punctuation does, and the check's baseline for it is not set);
+    - `?` and ``` through `rowKind` at the key (2.5's filed follow-up).
 
 ## 4. Verification
 

@@ -84,6 +84,7 @@ One word per idea, and one idea per word.
 | **Delete permanently, Empty Trash** | The only actions Undo can't reverse. | "Empty Trash" | purge |
 | **search by meaning** | Finding nodes by what they're about. | "Search by meaning is getting ready" | semantic, embedding, vector, index |
 | **search node** | A node that lists every node matching its search, and keeps the list current. | "Type ? to make a search node" | query, saved search, smart list |
+| **formula** | A node whose text works out a value from numbers and other nodes, written with = first: Total =SUM(ABOVE). | "Type = on an empty line to make a formula" | expression, calculation, function (for the node) |
 | **Graph** | The Graph view only. | "Show in Graph" | graph (for your notes as a whole) |
 
 ## Mechanics
@@ -129,6 +130,10 @@ What each kind of string says, in this order.
   says what changes, with counts, and what Undo can and can't bring back. The
   buttons name the action: "Delete tag", "Move to Trash". "OK" and "Yes" are
   left out.
+- **Formula error:** the error's token first (`#REF!`, kept as spreadsheets write it), then one sentence of
+  plain words saying what the formula does or reads that fails, and what to do when there is something to do:
+  "A node this formula links to is in the Trash. Bring it back, or link another." A function is SUM or IF,
+  a part of a formula. A value still being worked out is "Calculating…".
 - **Tooltip:** a phrase naming the action, or one sentence explaining a state.
 - **First-run tip:** one instruction per tip, with its keys, in the order a
   person meets them.

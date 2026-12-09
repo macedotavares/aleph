@@ -136,7 +136,7 @@ questions are in [`roadmap.md`](./roadmap.md)):
    (§9.5, §17.4).
 
 Committed and in no phase yet (unscheduled): scripts (§6.8) and archival
-export (§15.3). Formulas, §6.8's first face, are phase 1's FX. AI is
+export (§15.3). Formulas, §6.8, are phase 1's FX; formula rows are built. AI is
 undecided (§16).
 
 What runs today, all of it local, with no server, no account and no network
@@ -1993,224 +1993,62 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Functions (formulas: phase 1, FX; not built)
+### 6.8 Formulas (phase 1, FX; formula rows built, FX2)
 
-Designed in Draft 18, none of that design built. Formulas joined phase 1 on
-2026-12-01 as FX1 to FX5 (`docs/roadmap.md`), on the design decided in
-`docs/plans/programmability.md`, which replaces the one below: spreadsheet
-formulas and syntax in a row's text rather than one row per operator, a
-formula the same on a row, in a field and on a field for every block with
-it, its result never written to the file. This section is rewritten as
-FX's stages ship. FX1, the language, is built (2026-12-01): its parser and
-evaluator in `@aleph/shared`, held to LibreOffice; no row reaches it yet.
-Three things built since would meet Draft 18's design as written:
+A formula is a node of kind `formula` whose text works out a value from numbers and other nodes, written with
+`=` first, as a spreadsheet writes it: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`,
+`=IF([[Left]]<0;"Over";"On track")`. It replaces Draft 18's tree-as-AST design (`#function`, `#call`, `#bind`
+and `#ref` blocks, one row per operator), decided in `docs/plans/programmability.md`: spreadsheet syntax in a
+row's text, held to LibreOffice by FX1's tests. FX2 (2026-12-09) built formula rows (`docs/plans/fx2-formula-rows.md`,
+`docs/engine.md`, Formulas).
 
-- `#function`, `#call`, `#bind` and `#ref` would be user tags, and a tagged
-  node is filed in the Library, its full heading written there with link
-  lines where it sat (§7.2). The tree-as-AST layout below would not survive
-  a save.
-- Applying a tag gives a block its fields and seeds its Template rows, and
-  asks for required fields (§5.4, §5.5).
-- Tasks are Org's `TODO`/`DONE` keyword (§5.6). A filter such as
-  `filter(children(this), #task)` becomes the Task criterion, or a
-  tag that makes tasks (§5.6).
+**Making one.** `=` typed alone on an empty plain row makes it a formula, at the key, as one undo step
+("Make formula"); Backspace on `=` alone makes it plain again ("Make plain text"). The gesture works on a row
+only (a page's title keeps `=` as text), on a row with no task box and no value of a property. The row's
+bullet becomes an `=` mark. A formula row can't be made a task. Enter anywhere in a formula starts a new plain
+row and leaves the formula whole, and a merge that would cut or join a formula rings the bell and changes nothing.
+Links are made with the @ menu, as on any row, and `/` and `#` type as characters inside a formula.
 
-#### Design philosophy
+**What it reads.**
 
-Aleph does not define a custom programming language and does not embed a general-purpose runtime. The function system rests on two decisions:
+- A link to a node reads that node's value: a number row's number (by the workspace's decimal mark), a date, a
+  boolean, a formula's result, or else its text. A row that is one link reads its target.
+- `THIS`, `CHILDREN` and `ABOVE` read the rows around the formula, in their order in the file whatever a view
+  hides: a node's rows, its children, and the rows before the formula in its first place. A link to a node with
+  rows stands for those rows where a list is taken, and a search node's rows are its results.
+- Sixteen functions: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `ABS`, `IF`, `AND`, `OR`, `NOT`,
+  `IFERROR`, `SUMIF`, `COUNTIF` and `TODAY`. Function names are English. A formula that reads a property shows
+  `#NAME?` until FX4.
+- A formula never sums itself. A formula that reads itself through other formulas is `#REF!` on each of them.
 
-1. **The block tree is the AST.** Nesting is composition. An operator block applied to its children is a function call — the same model as LISP. `(+ 1 2)` is a `#call` block with operator `+` and children `1` and `2`.
-2. **Primitives are the language.** A well-chosen set of built-in operators covers the overwhelming majority of real use cases. User-defined functions compose primitives into reusable abstractions. No new syntax is needed.
+**What it shows.** At rest, the row shows its name and its value (`Yearly  11 580`), or the value alone when it
+has no name; the name is the text before the first `=`, and a link to the formula is labelled with it. Results
+group thousands with a narrow no-break space and use the workspace's decimal mark. While the caret is in the row,
+it shows the formula, a faint `→ value` after it, and each link's value faint after the link. An error shows in
+place of the value: its token (`#DIV/0!`, `#NAME?`, `#VALUE!`, `#REF!`, `#NUM!`, `#ERROR!`) and a few words
+saying why. While a value is being worked out the row shows `…`. A value follows a change to anything the formula
+reads within the same change, at every size of workspace.
 
-Functions are fully representable as org file structure. The evaluator reads the tree; it does not parse a separate language.
+**The file.** The text is kept in one stored form, whatever the Settings say: names in capitals, `;` between a
+function's values, numbers with a point, and a zero-width space where Org would read a marker as markup, so Emacs
+reads the heading as text and every link stays followable. The file never holds a result: values live in memory
+and are worked out again at each open. A formula typed outside Aleph loads as a formula when its drawer says
+`:KIND: formula`.
 
----
+**Settings.** Settings › Workspace › Numbers holds the decimal mark (`1.5` or `1,5`) and, with a point mark, the
+mark between a function's values (`,` or `;`). Both start from the Mac's region. A change reads and shows every
+number by the new marks and leaves the files' formulas as they are.
 
-#### Built-in primitive library
+**The phone, the MCP and search.** The phone shows each formula row's name and value, worked out by the Mac and
+carried in the snapshot (`docs/formats/snapshot-and-captures.md`); it edits none. `read_node` gives a formula's
+value next to its text, and a search's Kind choice has "a formula".
 
-| Category     | Operators |
-|--------------|-----------|
-| Arithmetic   | `+`, `-`, `*`, `/`, `^`, `mod` |
-| Comparison   | `=`, `!=`, `<`, `>`, `<=`, `>=` |
-| Logic        | `if`, `and`, `or`, `not` |
-| String       | `concat`, `split`, `trim`, `length`, `uppercase`, `lowercase` |
-| Block queries | `children`, `parent`, `siblings`, `filter`, `count`, `sum`, `find`, `sort` |
-| Date/time    | `now`, `date`, `days-between`, `format-date` |
-
-Block query primitives treat the block graph as a first-class data structure. `filter(children(this), #task)` returns all task-tagged child blocks of the current block. These are what make Aleph's function system distinct from a spreadsheet formula language.
-
----
-
-#### Block types
-
-| Tag | Role |
-|-----|------|
-| `#function` | A named, reusable function definition |
-| `#call` | An expression node; heading text is the operator or function name; children are arguments |
-| `#bind` | A named intermediate value within a function body |
-| `#ref` | A reference to a parameter, a `#bind`, or any other block in the graph by name or ID |
-
----
-
-#### Function definition structure
-
-```
-- function-name  #function
-  - args
-    - param-1
-    - param-2
-  - body
-    - intermediate  #bind  → computed      ← named intermediate value
-      - operator  #call
-        - param-1  #ref
-        - param-1  #ref
-    - result-expr  #call  → computed       ← last sibling = return value
-      - ...
-```
-
-**Structural rules:**
-
-- `args` — parameter declarations. Names only; no types in the first version.
-- `body` — the function body. Children are `#bind` or `#call` nodes. **The last sibling in `body` is the return value.** No `return` keyword needed — position carries the meaning (Clojure `let` convention).
-- `#bind` — names an intermediate computation. Its children form a full expression tree. Used to keep deep nesting readable without abandoning the compositional model.
-- `#call` — an expression node. Its heading text is the operator (built-in primitive or user-defined function name). Its children are the arguments, evaluated left-to-right, top-to-bottom.
-- `#ref` — a reference to a named value. Can reference a parameter, a `#bind` in scope, or any block in the graph (by block ID or name).
-- `this` — a reserved `#ref` keyword meaning the block in which a function call appears.
-
-**Computed output** — each `#call` and `#bind` block displays its evaluated result as a read-only annotation (`→ value`). This annotation is system-owned and never user-authored. It is visually distinct (greyed, non-editable) to make the boundary between authored structure and computed result unambiguous. Computed results are not stored in the org file — they are re-evaluated on load.
-
----
-
-#### Examples
-
-**Example 1 — Defining and calling a pure function**
-
-`hypotenuse(a, b) = √(a² + b²)`
-
-Definition:
-```
-- hypotenuse  #function
-  - args
-    - a
-    - b
-  - body
-    - sq-a  #bind  → 9
-      - *  #call
-        - a  #ref
-        - a  #ref
-    - sq-b  #bind  → 16
-      - *  #call
-        - b  #ref
-        - b  #ref
-    - sqrt  #call  → 5          ← return value
-      - +  #call
-        - sq-a  #ref
-        - sq-b  #ref
-```
-
-Call site (anywhere in the graph):
-```
-- hypotenuse  #call  → 5
-  - 3
-  - 4
-```
-
----
-
-**Example 2 — Block query function**
-
-Count all task-tagged children of a given block:
-
-```
-- count-tasks  #function
-  - args
-    - target
-  - body
-    - count  #call  → 4         ← return value
-      - filter  #call
-        - children  #call
-          - target  #ref
-        - #task
-```
-
-Call site using `this`:
-```
-- count-tasks  #call  → 4
-  - this  #ref
-```
-
----
-
-**Example 3 — Inline conditional**
-
-Using the built-in `if` primitive directly without wrapping it in a named function:
-
-```
-- if  #call  → "overdue"
-  - <  #call
-    - due-date  #ref
-    - now  #call
-  - "overdue"
-  - "on track"
-```
-
----
-
-#### Org file representation
-
-Functions are stored as ordinary org headings. `#function`, `#call`, `#bind`, and `#ref` are org tags. The tree structure encodes the AST entirely. No special org syntax is required beyond standard headings and tags.
-
-```org
-* hypotenuse  :function:
-** args
-*** a
-*** b
-** body
-*** sq-a  :bind:
-**** *  :call:
-***** a  :ref:
-***** a  :ref:
-*** sq-b  :bind:
-**** *  :call:
-***** b  :ref:
-***** b  :ref:
-*** sqrt  :call:
-**** +  :call:
-***** sq-a  :ref:
-***** sq-b  :ref:
-```
-
-Computed annotations (`→ value`) are ephemeral UI state. They are not written to the org files.
-
----
-
-#### Evaluation model
-
-Functions are evaluated **locally, by the desktop app**. The evaluator is part of `packages/desktop`. Block query primitives operate on the local SQLite index. There is no server-side evaluation of user-defined functions.
-
-| Stage | Where evaluated | Scope |
-|-------|----------------|-------|
-| First version | The desktop app | Private graph only |
-| With publishing (phase 3) | Each client locally | Published `#function` blocks are portable block-tree data; the embedder's client evaluates them |
-| Never | Instance server | Server-side evaluation of user-defined functions |
-
-**Why the instance never evaluates functions:** User-defined logic running on a shared server is a security and scaling problem. The instance stores blocks and never executes them, as a property of the model.
-
-**Published functions are data.** A `#function` block on the published graph is a block tree. Any client with an evaluator can run it. Publishing a function is the same act as publishing any other block: sign it, send it to the instance, done. No special handling required.
-
-**Block query scope for published functions.** When a published function uses block query primitives (`children`, `parent`, `filter`, etc.), those queries resolve against the **caller's local graph**. `this` refers to the block in the caller's workspace where the call appears. Functions are therefore useful for local computation and remain publishable without any special evaluation infrastructure.
-
----
-
-#### Extensibility path
-
-The primitive library covers the overwhelming majority of practical use cases. User-defined functions composing primitives are the extensibility mechanism.
-
-A **`#native` escape hatch** — a block type holding a JavaScript string evaluated in a sandboxed Worker — is the planned extension point for complex cases, deferred beyond the first version. It requires sandboxing design, security review, and a clear UX model for the boundary between authored structure and executed code.
-
-There is no plan for a custom language.
-
----
+**Not built.** FX3: the formula's own picker, the function's signature above the caret, pointing at a row to
+link it. FX4: formulas in properties, a property set by a formula, `[@Property]` and `list[Property]`, a tag's
+nodes as a list. FX5: a formula inside a sentence, `{=…}`. Later, outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
+`UNIQUE`, `XLOOKUP`, the text and date functions, `PARENT`, `SIBLINGS`, number formats per formula, keeping a value
+as a plain row, the MCP making formulas, and scripts (a sandboxed JavaScript function called from formulas,
+decided once formulas ship). The instance never evaluates a formula: evaluation is the client's.
 
 ---
 ## 7. Nodes, Places and Clones

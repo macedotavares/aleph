@@ -26,11 +26,11 @@ const REST_LENGTH = 12
 
 const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name'>, string>> = {
   arguments: 'A function here is given too many or too few values.',
-  'not-a-number': 'A value here isn’t a number.',
+  'not-a-number': 'A value here isn’t a number. Link a node that holds one.',
   'list-as-value': 'A link here stands for its children. SUM(…) adds them up.',
-  'wrong-type': 'A value here is of a kind this can’t take, such as a date multiplied.',
+  'wrong-type': 'A value here can’t be used this way, such as a date multiplied.',
   'not-a-block': 'A web or file link holds no value.',
-  trashed: 'A node this formula links to is in the Trash.',
+  trashed: 'A node this formula links to is in the Trash. Bring it back, or link another.',
   cycle: 'This formula reads its own value, through the formulas it links.',
   'division-by-zero': 'This formula divides by zero.',
   'out-of-range': 'The result is too large to hold, or isn’t a number.',

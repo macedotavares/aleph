@@ -9,7 +9,7 @@ import { rawLocalDataService } from './local-data-service.js'
 
 /** The undo steps' names, in words (docs/plans/fx2-formula-rows.md 2.7), at the key and the main process's way alike. */
 export const MAKE_FORMULA = 'Make formula'
-export const MAKE_PLAIN_LINE = 'Make plain line'
+export const MAKE_PLAIN_TEXT = 'Make plain text'
 
 /** The row's kind and its text written together, and the step that writes them back. */
 async function kindWithText(
@@ -35,5 +35,5 @@ export async function formulaFromPrefix(blockId: string): Promise<void> {
 
 /** Backspace on a formula's `=` alone: a plain empty row again. */
 export async function unmakeFormula(blockId: string): Promise<void> {
-  await kindWithText(MAKE_PLAIN_LINE, blockId, { before: '=', after: '' }, { before: FORMULA_KIND, after: null })
+  await kindWithText(MAKE_PLAIN_TEXT, blockId, { before: '=', after: '' }, { before: FORMULA_KIND, after: null })
 }

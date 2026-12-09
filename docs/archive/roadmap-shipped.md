@@ -2402,3 +2402,26 @@ equivalent). What stays open has an issue that owns it: the gates session (the
 `valid-expect` counts), #108 and #55 (the devices walk), #175 (the budgets' next `--set`
 run), #1325 and #1326 (the e2e clock and keep-page), and the items section 14 files. The
 version rises to 0.1.70.
+
+## Phase 1, FX2 — formula rows (✅ shipped 2026-12-09)
+
+From the roadmap's FX table:
+
+| FX2 | Formula rows: `=` alone on an empty row, `:KIND: formula`, the formula bullet, the name and value at rest and the formula while editing, links (made with the @ menu) and `THIS`, `CHILDREN`, `ABOVE`, recalculation by change set, errors in place, the decimal mark and separator in Settings, the phone showing the values the Mac works out (revised 2026-12-02) | L |
+
+What shipped (`docs/plans/fx2-formula-rows.md`, As built; the engine's description is `docs/engine.md`,
+Formulas; the spec's is §6.8). `=` typed alone on an empty plain row makes the row a formula at the key, as one
+undo step, and its bullet becomes an `=` mark. A formula is a node of kind `formula` whose drawer says
+`:KIND: formula` and whose text is kept in one stored form (names in capitals, `;` between a function's values,
+numbers with a point, and an Org escape that lets Emacs read the heading as text), whatever the Settings say.
+The file never holds a result. At rest the row shows its name and its value (grouped thousands, the workspace's
+decimal mark); while the caret is in it, the formula, a faint `→ value` and each link's faint value; an error
+shows its token and a few words in place of the value. A node's label goes through `labelOf`, so a link to
+`Rent =800` reads `Rent`. A keeper in the main process (`FormulaKeeper`) holds every formula's value and works
+it out again at each change set, from the rows it read, in 24 bytes a row and 23 MB at a million rows read,
+with no statement for a write that names nothing a formula reads; cycles show `#REF!` on each formula in
+them. Settings › Workspace › Numbers holds the decimal mark and the mark between a function's values, from the
+Mac's region at the first open. The phone draws each formula row with the value the Mac works out, carried in
+the snapshot. `read_node` gives a formula's value and search's Kind choice gains "a formula". Six gestures joined
+the efficiency catalogue with budgets, and no ceiling rose. What is left for later is in the plan's "Left for
+later". The version rises to 0.1.71.
