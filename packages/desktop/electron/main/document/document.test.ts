@@ -122,6 +122,8 @@ const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
   ['after a field bound by a typed row', 'the typed row bound to a new field'],
   // The plain copy a dissolve made of a value stays in the trash, with no place, for a redo: the files leave it out.
   ['after a Library row named by a value', 'brought back'],
+  // The plain copies a dissolve made of a row with places stand in the trash, with no place, for a redo: the files leave them out.
+  ['after a tagged Library row with two places dissolved', 'brought back: each place holds the node and its tag'],
 ]
 
 // A node many values name, shaped as `value-labels.test.ts`'s `phaseSource`:

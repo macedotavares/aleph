@@ -172,6 +172,9 @@ const WATCHED: readonly Watch[] = [
     ],
     insert: [{ kind: 'placed', id: 'new.block_id', when: NO_OTHER_PLACE('new') }],
     update: [
+      // A place that takes another block (a dissolve's plain copy, its undo)
+      // draws that block's tags where it drew the other's.
+      { kind: 'tags', id: 'new.block_id', when: 'old.block_id IS NOT new.block_id' },
       { kind: 'placed', id: 'old.block_id', when: `old.block_id IS NOT new.block_id AND ${NO_OTHER_PLACE('old')}` },
       { kind: 'placed', id: 'new.block_id', when: `old.block_id IS NOT new.block_id AND ${NO_OTHER_PLACE('new')}` },
     ],

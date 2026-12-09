@@ -20,6 +20,7 @@ import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services
 import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
+import { createPlacement } from '../electron/main/services/placement-edits.js'
 import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
@@ -125,6 +126,19 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       check('brought back again')
       updateBlock(ctx, MENTION, 'Lunch', null)
       check('the mention gone')
+    },
+  ],
+  [
+    'after a tagged Library row with two places dissolved to plain copies, and brought back (audit W4)',
+    (ctx, check) => {
+      addTag(ctx, STEP, 'task')
+      check('tagged, so filed in the Library')
+      createPlacement(ctx, STEP, HOME, 'zz')
+      check('placed a second time')
+      const receipt = dissolveLibraryNode(ctx, STEP)
+      check('dissolved: each place holds a plain copy, with no tags')
+      undissolveLibraryNode(ctx, receipt)
+      check('brought back: each place holds the node and its tag')
     },
   ],
   [
