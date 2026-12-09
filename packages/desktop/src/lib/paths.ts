@@ -54,3 +54,14 @@ export function pathCrumbs(ancestors: AncestorEntry[], { libraryAlone = false }:
   const onlyLibrary = crumbs.length === 1 && present(crumbs[0]).blockId === LIBRARY_BLOCK_ID
   return onlyLibrary && !libraryAlone ? [] : crumbs
 }
+
+/**
+ * Where a hoisted search result opens when it has one place besides the
+ * search: through that place, as a jump does (`BlockBreadcrumbs.solePlace`),
+ * the path stopping at the nearest node the Library holds. Null for a result
+ * with several places or none, which keeps the trail through the search.
+ */
+export function resultSolePlace(crumbs: { solePlace?: string[]; solePathFrom?: number }): { stack: string[]; pathFrom: number } | null {
+  if (crumbs.solePlace === undefined || crumbs.solePlace.length === 0) return null
+  return { stack: crumbs.solePlace, pathFrom: crumbs.solePathFrom ?? 0 }
+}

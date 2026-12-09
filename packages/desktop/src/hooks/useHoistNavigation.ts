@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ActivityVia } from '@aleph/shared'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
+import { resultSolePlace } from '../lib/paths.js'
 import { parseSoleLink } from '../lib/render-links.js'
 import { jumpPlace, seenPathFrom, useNavigationContext } from '../contexts/NavigationContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -22,6 +23,23 @@ async function standInTarget(blockId: string): Promise<string | null> {
     return (await localDataService.getChildren(blockId)).length === 0 ? link.id : null
   } catch {
     // why: a block gone meanwhile stands in for nothing; the hoist opens the block asked for.
+    return null
+  }
+}
+
+/**
+ * The one place a search's result opens through, when the walk to it ends at
+ * a search node and the result has exactly one other place; null for any
+ * other walk, and for a result with several places or none.
+ */
+async function searchResultPlace(blockId: string, walk: string[] | null): Promise<{ stack: string[]; pathFrom: number } | null> {
+  const parentId = walk?.[walk.length - 1]
+  if (parentId === undefined || walk?.includes(blockId) === true) return null
+  try {
+    if ((await localDataService.getBlock(parentId)).kind !== 'search') return null
+    return resultSolePlace(await localDataService.getBlockBreadcrumbs(blockId))
+  } catch {
+    // why: gone meanwhile; the walk through the search stands.
     return null
   }
 }
@@ -140,9 +158,15 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
       })()
       let newStack: string[]
       let newPathFrom: number
+      // A search's result with one other place opens through that place.
+      const resultPlace = await searchResultPlace(blockId, walked)
       // The gesture, for the activity log.
       let via: ActivityVia = 'link'
-      if (cameFrom !== null && !cameFrom.includes(blockId)) {
+      if (resultPlace !== null) {
+        newStack = resultPlace.stack
+        newPathFrom = resultPlace.pathFrom
+        via = 'hoist'
+      } else if (cameFrom !== null && !cameFrom.includes(blockId)) {
         newStack = cameFrom
         newPathFrom = seen !== null ? seenPathFrom(seen) : Math.min(pathFromRef.current, cameFrom.length)
         via = seen !== null ? 'reference' : 'hoist'
