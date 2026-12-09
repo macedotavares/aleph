@@ -5,22 +5,7 @@
   ],
   "fill-specializations" : [
     {
-      "value" : {
-        "linear-gradient" : [
-          "display-p3:0.99345,1.00000,0.96600,1.00000",
-          "display-p3:0.90507,0.90291,0.86998,1.00000"
-        ],
-        "orientation" : {
-          "start" : {
-            "x" : 0.5,
-            "y" : 1
-          },
-          "stop" : {
-            "x" : 0.5,
-            "y" : 0
-          }
-        }
-      }
+      "value" : "system-light"
     },
     {
       "appearance" : "dark",
