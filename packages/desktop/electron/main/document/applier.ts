@@ -296,6 +296,14 @@ export class Applier {
     // A row's field and hidden mark name their definition by a foreign key:
     // the definition goes first (2026-11-30).
     let settings = this.writeSettingsOf(DEFINITIONS, names, contentOf, now)
+    // A definition renamed: the rows holding its field read the new name, as a
+    // load of the files names them and as a rename's own write does. The
+    // holders' records are unchanged, so their fields are not written again.
+    const rename = statement(
+      db,
+      `UPDATE block_properties SET key = (SELECT content FROM blocks WHERE id = block_properties.property_id) WHERE property_id = ? AND key != (SELECT content FROM blocks WHERE id = block_properties.property_id)`,
+    )
+    for (const id of written.keys()) rename.run(id)
     const fieldsWritten: string[] = []
     const tagged: string[] = []
     // The nodes the values written named, before and after: a field holding
