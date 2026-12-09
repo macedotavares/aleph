@@ -1002,3 +1002,24 @@ Skipped, with the reason:
 - `sonarjs/no-duplicate-string` (4) and `no-misused-spread` (0): the four are in migrations; none to fix.
 
 Checks: `tsc` for the four desktop programs, shared, org, embeddings, `lint:prune` after each commit, `check:ratchet`, `check:dependencies`, `check:readmes`, the commit hook; vitest for `history-store`, `row-window`, `held-list`, `graph-places`, `library-view`, `place-pins`, `tag-inheritance`, `version-sources`, `workspace-index`, `query-rewrite`, `clones`, `take-away`, `semantic-documents`, the `ipc` folder, the whole org and embeddings packages, `snapshot-format`, site `readonly`. Not run: e2e (the menu helpers, `workspace-menu`, `index-outlives-launch`), the camera's zoom filter (no unit test), `astro check`, timings, the full suite.
+
+## Pass 16: structural rules in org, shared, lib and three services (2026-12-09)
+
+Findings the five structural rules froze, at the start of the pass and now: `sonarjs/cognitive-complexity` 300 to 266, `complexity` 152 to 146, `max-lines-per-function` 197 to 193 (`max-depth` 29 and `max-params` 49 unchanged).
+
+| Files | Rules cleared | Commit |
+| --- | --- | --- |
+| `org/src/links.ts` | cognitive-complexity 3 | `5e6c4882` |
+| `org/src/part.ts` | cognitive-complexity 4 | `cc828b23` |
+| `org/src/cut.ts`, `folder.ts`, `merge.ts`, `trash.ts` | cognitive-complexity 14, complexity 3, max-lines-per-function 1 | `3695e688` |
+| `shared/src/link-spans.ts`, `origin.ts`, `formula/{criteria,parse,values,functions}.ts`, `types/sidebar.ts` | cognitive-complexity 7 | `a0844296` |
+| `desktop/src/lib/{block-role,caret-lines,row-leave,selection-atoms,code-highlight,held-list,keymap}.ts` | cognitive-complexity 7 | `2b59cb2d` |
+| `desktop/electron/main/services/{clones,tag-colors,take-away}.ts` | max-lines-per-function 3, cognitive-complexity 2 | `878b98e5` |
+
+How: each function that was over a limit gave a named step to the module (a label-end scanner shared by the id, file and ref walkers; `readDrawer`; `calendarFiles`; `settleCalendarHeading`; the merge's `liveLines`, `parentsOf`, `mergedChildren`, `placeLost` and `writeMerged` over one `Merge` state object; the trash graft's `Graft` state with `placeEntry`, `insertsOf` and `withInserts`; `pressedKey`; `removeContainer`; `unchangedWrapper`). Bodies were moved as written, SQL text verbatim, no `prepare()` in a loop, no await added. The org scan (`scanHeadings`) keeps its character-level loop; only its planning-line skip, placement id, drawer id and outline test left it as small functions.
+
+Lesson: the files the earlier passes listed as "next" were mostly held or one function far over a limit (cognitive 40 to 70: `mergeOrg` was 61, `landingFor` 68, `withCalendarPlaces` 42). The cheap wins were the functions 1 to 4 points over the cognitive limit; those went first in every package.
+
+Skipped, with the reason: `services/references.ts` (its 314-line function carries 9 parameters; the split changes the exported signature that many callers use, so it wants its own pass with the callers), `land-changes.ts` (`landingFor` 68), `selection-rows.ts`, `visible-rows.ts`, `map/clusters.ts` (hot map path), `list-filter`, `list-kept`, `library-filter`, `graph.ts`, `kept-counts.ts`, `trail-graph.ts` and `write-line.ts` (each one function far over a limit, in save or read paths other sessions hold), `parse.ts`, `version-page.ts`, `paste-outline.ts`, `row-text.ts` (30 to 36 points over), the components and hooks (the clone pair and the held row hooks are not free to split with markup unchanged). All held files stayed untouched.
+
+Checks: eslint on each touched file with an empty suppression file, `lint:prune` in each commit, `tsc` for org, shared and the desktop main program (the hook runs the rest), `check:ratchet`, `check:dependencies`, `check:readmes`, the commit hook; vitest for the whole org and shared packages, desktop `reload-parts`, `org-writer`, `folder`, `reload-files`, `reload-plan`, `load-version`, `saved-files-load`, `code-block-links`, `block-role`, `code-highlight`, `held-list`, `keymap`, `keymap-platform`, `selection-atoms`, `tag-colors`, `take-away`, `canonical`, `task-blocks`, `clone-same-parent`, `date-links`, `notes-roundtrip`, `placements`. Not run: e2e, `caret-lines` and `row-leave` (no unit test; DOM and motion paths), timings, the full suite. One org test failed once under load while `lint:prune` ran and passed on the rerun and in every later run.
