@@ -8,7 +8,7 @@
   ],
   "minTokens": 50,
   "minLines": 5,
-  "threshold": 0.72,
+  "threshold": 0.15,
   "gitignore": true,
   "reporters": [
     "threshold"
