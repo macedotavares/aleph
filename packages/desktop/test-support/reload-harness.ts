@@ -375,6 +375,7 @@ export function edit(texts: WorkspaceTexts, seed: number, count: number): { text
       done.push(what)
     } catch {
       // Nothing to pick for this edit here.
+      continue
     }
   }
   return { texts: { text: lines.join('\n'), trash: trash.join('\n') }, done }
