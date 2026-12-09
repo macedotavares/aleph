@@ -4,9 +4,8 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-12-07 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const FRUIT = 'f1376000-0000-4000-a000-000000000001'
 const STATUS = 'f1376000-0000-4000-a000-000000000010'
 

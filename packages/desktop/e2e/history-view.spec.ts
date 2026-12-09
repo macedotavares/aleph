@@ -8,6 +8,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { madeAt } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -15,7 +17,7 @@ import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 await awayFromMidnight()
 
 const STAMP = '[2026-10-08 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP, STAMP)
 const PROJECT = 'h2000000-0000-4000-a000-000000000001'
 const KICKOFF = 'h2000000-0000-4000-a000-000000000002'
 const BUDGET = 'h2000000-0000-4000-a000-000000000003'
@@ -27,11 +29,10 @@ ${drawer(KICKOFF)}**** Budget
 ${drawer(BUDGET)}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
-const row = (page: Page, text: string) => page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }) }).first()
 
 async function openProject(page: Page): Promise<void> {
   await gotoSection(page, 'Notebook')
-  await row(page, 'Project').locator('.outline-item-bullet').first().dblclick()
+  await rowWithText(page, 'Project').locator('.outline-item-bullet').first().dblclick()
   await expect(page.locator('.hoist-title')).toContainText('Project')
 }
 
@@ -41,38 +42,38 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     let page = ws.page
     // Edit, then quit: the quit commits the version.
     await openProject(page)
-    await row(page, 'Budget').locator('.block-editor-input').click()
+    await rowWithText(page, 'Budget').locator('.block-editor-input').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' for Q4')
-    await row(page, 'Kickoff').locator('.block-editor-input').click()
+    await rowWithText(page, 'Kickoff').locator('.block-editor-input').click()
     await page.keyboard.press('ControlOrMeta+Shift+Backspace')
-    await expect(row(page, 'Kickoff')).toHaveCount(0)
+    await expect(rowWithText(page, 'Kickoff')).toHaveCount(0)
     await page.waitForTimeout(1_500)
     page = await ws.relaunch()
 
     await gotoSection(page, 'Notebook')
-    await row(page, 'Project').click({ button: 'right' })
+    await rowWithText(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()
     await expect(page.locator('.hoist-title')).toContainText('Project')
 
     // The newest version: Budget changed, Kickoff removed and put back struck through.
-    await expect(row(page, 'Budget for Q4')).toHaveClass(/is-history-changed/)
-    await expect(row(page, 'Kickoff')).toHaveClass(/is-history-removed/)
+    await expect(rowWithText(page, 'Budget for Q4')).toHaveClass(/is-history-changed/)
+    await expect(rowWithText(page, 'Kickoff')).toHaveClass(/is-history-removed/)
     // The bar says what the version changed, a whole phrase.
     await expect(page.locator('.history-bar-detail')).toHaveText('This node and 1 under it')
 
     // Older: the page before the edits.
     await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
-    await expect(row(page, 'Budget')).toBeVisible()
-    await expect(row(page, 'Kickoff')).not.toHaveClass(/is-history-removed/)
+    await expect(rowWithText(page, 'Budget')).toBeVisible()
+    await expect(rowWithText(page, 'Kickoff')).not.toHaveClass(/is-history-removed/)
 
     // Read-only: typing and Enter change nothing.
     const before = org(ws)
-    await row(page, 'Budget').locator('.block-editor-input').click()
+    await rowWithText(page, 'Budget').locator('.block-editor-input').click()
     await page.keyboard.type('zz')
     await page.keyboard.press('Enter')
-    await expect(row(page, 'Budget')).toBeVisible()
+    await expect(rowWithText(page, 'Budget')).toBeVisible()
     await page.waitForTimeout(1_500)
     expect(org(ws)).toBe(before)
 
@@ -84,15 +85,15 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     // Restore: today's page takes the version back, and the bar goes.
     await page.locator('.history-bar .btn', { hasText: 'Restore' }).click()
     await expect(page.locator('.history-bar')).toHaveCount(0)
-    await expect(row(page, 'Budget')).toBeVisible()
-    await expect(row(page, 'Kickoff')).toBeVisible()
+    await expect(rowWithText(page, 'Budget')).toBeVisible()
+    await expect(rowWithText(page, 'Kickoff')).toBeVisible()
     await expect.poll(() => org(ws), { timeout: 10_000 }).toContain(`**** Budget\n:PROPERTIES:\n:ID: ${BUDGET}`)
     expect(org(ws)).toContain(`:ID: ${KICKOFF}`)
 
     // One undo step takes it all back.
     await page.keyboard.press('ControlOrMeta+z')
-    await expect(row(page, 'Budget for Q4')).toBeVisible()
-    await expect(row(page, 'Kickoff')).toHaveCount(0)
+    await expect(rowWithText(page, 'Budget for Q4')).toBeVisible()
+    await expect(rowWithText(page, 'Kickoff')).toHaveCount(0)
     await expect.poll(() => org(ws), { timeout: 10_000 }).toContain('Budget for Q4')
   } finally {
     await ws.close()
@@ -107,11 +108,11 @@ test('each row left is a version of its own, there when History opens', async ()
   try {
     const { page } = ws
     await openProject(page)
-    await row(page, 'Budget').locator('.block-editor-input').click()
+    await rowWithText(page, 'Budget').locator('.block-editor-input').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' for Q4')
     // Leaving Budget for Kickoff cuts Budget's version at the save after it.
-    await row(page, 'Kickoff').locator('.block-editor-input').click()
+    await rowWithText(page, 'Kickoff').locator('.block-editor-input').click()
     await page.waitForTimeout(1_500)
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' call')
@@ -123,11 +124,11 @@ test('each row left is a version of its own, there when History opens', async ()
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()
     // The newest version changed Kickoff alone; the one before it, Budget.
-    await expect(row(page, 'Kickoff call')).toHaveClass(/is-history-changed/)
-    await expect(row(page, 'Budget for Q4')).not.toHaveClass(/is-history-changed/)
+    await expect(rowWithText(page, 'Kickoff call')).toHaveClass(/is-history-changed/)
+    await expect(rowWithText(page, 'Budget for Q4')).not.toHaveClass(/is-history-changed/)
     await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
-    await expect(row(page, 'Kickoff')).toBeVisible()
-    await expect(row(page, 'Budget for Q4')).toHaveClass(/is-history-changed/)
+    await expect(rowWithText(page, 'Kickoff')).toBeVisible()
+    await expect(rowWithText(page, 'Budget for Q4')).toHaveClass(/is-history-changed/)
   } finally {
     await ws.close()
   }
@@ -150,15 +151,15 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await row(page, 'Other').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Other').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toContainText('Other')
     // Two versions of Other, each its row left.
-    await row(page, 'a note').locator('.block-editor-input').click()
+    await rowWithText(page, 'a note').locator('.block-editor-input').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' one')
     await page.keyboard.press('Escape')
     await page.waitForTimeout(1_500)
-    await row(page, 'a note one').locator('.block-editor-input').click()
+    await rowWithText(page, 'a note one').locator('.block-editor-input').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' two')
     await page.keyboard.press('Escape')
@@ -166,7 +167,7 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
 
     // History on Project, then its link to Other.
     await page.locator('.breadcrumb-bar .crumb', { hasText: 'Notebook' }).first().click()
-    await row(page, 'Project').click({ button: 'right' })
+    await rowWithText(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()
     await expect(page.locator('.hoist-title')).toContainText('Project')
@@ -174,12 +175,12 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
     await page.locator('.inline-link', { hasText: 'Other' }).first().click()
     const title = page.locator('.hoist-title').last()
     await expect(title).toHaveText('Other')
-    await expect(row(page, 'a note')).toBeVisible()
+    await expect(rowWithText(page, 'a note')).toBeVisible()
 
     // Newer and Older now walk Other's own versions (the open's rewrite of
     // the file among them), and stay on Other.
     const newer = page.locator('.history-bar .btn', { hasText: 'Newer' })
-    const newest = row(page, 'a note one two')
+    const newest = rowWithText(page, 'a note one two')
     for (let i = 0; i < 6 && !(await newest.isVisible()); i++) {
       // Other's list comes a moment after its page: Project's had no newer.
       await expect(newer).toBeEnabled()
@@ -189,7 +190,7 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
     }
     await expect(newest).toBeVisible()
     await page.locator('.history-bar .btn', { hasText: 'Older' }).click()
-    await expect(row(page, 'a note one')).toBeVisible()
+    await expect(rowWithText(page, 'a note one')).toBeVisible()
     await expect(title).toHaveText('Other')
   } finally {
     await ws.close()
@@ -237,7 +238,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${year(today)}${sameMonth ? '' 
     await expect(page.locator('.block-editor-input:focus')).toHaveText('made now')
     await page.keyboard.press('Escape')
     await page.waitForTimeout(1_500)
-    await row(page, 'made now').click({ button: 'right' })
+    await rowWithText(page, 'made now').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()
     const older = page.locator('.history-bar .btn', { hasText: 'Older' })

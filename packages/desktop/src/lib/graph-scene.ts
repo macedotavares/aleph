@@ -158,11 +158,6 @@ export function clearPalette(scene: GraphScene): void {
   scene.paletteIds = new Map()
 }
 
-/** Colours as the scene holds them: each named in its palette, null as `NO_PAINT`. */
-export function paintIds(scene: GraphScene, css: ReadonlyArray<string | null>): Uint16Array {
-  return Uint16Array.from(css, c => (c === null ? NO_PAINT : paintId(scene, c)))
-}
-
 /** A paint by its index; null for `NO_PAINT`. */
 export function paintOf(scene: GraphScene, id: number): string | null {
   return id === NO_PAINT ? null : scene.palette[id] ?? null

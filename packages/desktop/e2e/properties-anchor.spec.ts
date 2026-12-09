@@ -10,17 +10,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Locator, Page } from 'playwright'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { rowWithText } from './rows.js'
 
 /** Whether the bullet shows the halo of a collapsed row with hidden content. */
 async function bulletHalo(r: Locator): Promise<boolean> {
@@ -59,7 +49,7 @@ test.describe('a row added under Properties', () => {
       // And it is still a property after the index is rebuilt from the file.
       const next = await ws.reopen()
       await gotoSection(next, 'Properties')
-      const servings = row(next, 'servings')
+      const servings = rowWithText(next, 'servings')
       await expect(servings).toBeVisible()
       expect(await bulletHalo(servings)).toBe(true)
       await servings.locator('.outline-item-bullet').first().click()
@@ -107,7 +97,7 @@ test.describe('a row added under Properties', () => {
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
         await page.waitForTimeout(800)
         // Renamed, by the keys, onto a name another one has.
-        await row(page, made).locator('.block-editor-input').click()
+        await rowWithText(page, made).locator('.block-editor-input').click()
         await page.keyboard.press('ControlOrMeta+a')
         await page.keyboard.type(taken)
         await page.waitForTimeout(800)
@@ -120,7 +110,7 @@ test.describe('a row added under Properties', () => {
           await dialog.getByRole('button', { name: 'Cancel' }).click()
         }
         await page.waitForTimeout(800)
-        await expect(row(page, made)).toBeVisible()
+        await expect(rowWithText(page, made)).toBeVisible()
         await expect(page.locator('.chip--warning')).toHaveCount(0)
         await page.waitForTimeout(1500)
         const org = workspaceText(ws.dir)
@@ -164,9 +154,9 @@ for (const where of ['row', 'title'] as const) {
     try {
       await gotoSection(page, 'Tags')
       if (where === 'row') {
-        await row(page, 'place').locator('.block-editor-input').click()
+        await rowWithText(page, 'place').locator('.block-editor-input').click()
       } else {
-        await row(page, 'place').locator('.outline-item-bullet').first().dblclick()
+        await rowWithText(page, 'place').locator('.outline-item-bullet').first().dblclick()
         await expect(page.locator('.hoist-title')).toHaveText('place')
         await page.locator('.hoist-title').click()
       }
@@ -185,7 +175,7 @@ for (const where of ['row', 'title'] as const) {
 
       // One tag, lugar: #place's block, colour and all, on both rows.
       if (where === 'row') {
-        await expect(row(page, 'place')).toHaveCount(0)
+        await expect(rowWithText(page, 'place')).toHaveCount(0)
         await expect(page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^lugar$/ }) })).toHaveCount(1)
       } else {
         await expect(page.locator('.hoist-title')).toHaveText('lugar')
@@ -203,8 +193,8 @@ for (const where of ['row', 'title'] as const) {
       // One undo splits them: each tag on its own row again, as it was.
       await page.keyboard.press('ControlOrMeta+z')
       if (where === 'row') {
-        await expect(row(page, 'place')).toBeVisible()
-        await expect(row(page, 'lugar')).toBeVisible()
+        await expect(rowWithText(page, 'place')).toBeVisible()
+        await expect(rowWithText(page, 'lugar')).toBeVisible()
       } else {
         await expect(page.locator('.hoist-title')).toHaveText('place')
       }
@@ -232,9 +222,9 @@ test.describe('a row typed in Fields', () => {
         await crumb.click()
         await page.waitForTimeout(500)
       }
-      await row(page, 'task').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(400)
-      await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await page.locator('.outline-item-add-row').first().click()
       await page.waitForTimeout(400)
@@ -247,7 +237,7 @@ test.describe('a row typed in Fields', () => {
       await page.locator('.hoist-title').first().click()
       await page.waitForTimeout(1200)
       // Bound: now it is the definition, and it opens onto its settings.
-      const bound = row(page, 'publisher')
+      const bound = rowWithText(page, 'publisher')
       expect(await bulletHalo(bound)).toBe(true)
     } finally {
       await ws.close()

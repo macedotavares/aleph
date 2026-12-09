@@ -11,9 +11,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 const query = (clause: string) => `:KIND: search\n:QUERY: {"filter":{"kind":"all","children":[${clause}]}}\n`
 const ALPHA = 'sp000000-0000-4000-a000-000000000001'
 const TASKS = 'sp000000-0000-4000-a000-000000000002'

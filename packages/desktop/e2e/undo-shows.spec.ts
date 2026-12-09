@@ -5,9 +5,8 @@
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
-
-const STAMP = '[2026-10-05 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+import { drawer } from '../test-support/org-headings.js'
+import { editorWithText } from './rows.js'
 
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -18,12 +17,9 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
 *** Echo
 `
 
-const editor = (page: Page, text: string) =>
-  page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
-
 /** Focus the row reading `text` and put the caret `offset` characters in. */
 async function caretAt(page: Page, text: string, offset: number) {
-  await editor(page, text).click()
+  await editorWithText(page, text).click()
   await page.evaluate((offset) => {
     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
@@ -105,7 +101,7 @@ test.describe('undo shows what it changed', () => {
       await caretAt(page, 'Delta four', 3)
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
-      await expect(editor(page, 'ta four')).toHaveCount(1)
+      await expect(editorWithText(page, 'ta four')).toHaveCount(1)
       await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(() => caret(page)).toEqual({ text: 'Delta four', offset: 3 })
     } finally {
@@ -119,7 +115,7 @@ test.describe('undo shows what it changed', () => {
       const { page } = ws
       await caretAt(page, 'Bravo one', 5)
       await paste(ws.app, page, 'x\ny')
-      await expect(editor(page, 'Bravox')).toHaveCount(1)
+      await expect(editorWithText(page, 'Bravox')).toHaveCount(1)
       await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(() => caret(page)).toEqual({ text: 'Bravo one', offset: 5 })
     } finally {
@@ -131,7 +127,7 @@ test.describe('undo shows what it changed', () => {
     const ws = await open()
     try {
       const { page } = ws
-      await editor(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
+      await editorWithText(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
       await page.waitForTimeout(150)
       await page.keyboard.press('Backspace')
       await page.waitForTimeout(400)

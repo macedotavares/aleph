@@ -10,9 +10,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { propertyTexts } from '../test-support/org-text.js'
-
-const STAMP = '[2026-09-30 Wed 12:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+import { drawer } from '../test-support/org-headings.js'
 
 const DOCS = 'ed000000-0000-4000-a000-000000000001'
 const TASK = 'ed000000-0000-4000-a000-0000000000a1'

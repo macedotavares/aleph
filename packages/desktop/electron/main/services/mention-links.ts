@@ -3,9 +3,9 @@
 // (docs/plans/split-blocks.md, seam 4).
 
 import { pluckGet, rawAll } from './sql-rows.js'
-import { newBlockId, formatOrgLink, linkSpans, type BlockWithPlacement, type Block, type ContentKind, present } from '@aleph/shared'
+import { newBlockId, formatOrgLink, linkSpans, type BlockWithPlacement, type Block, present } from '@aleph/shared'
 import { nodeNames } from './node-names.js'
-import { nowMs, AppError, type Ctx } from './context.js'
+import { nowMs, AppError, blockOfColumns, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
 import { fileInLibrary } from './library-filing.js'
 
@@ -73,14 +73,7 @@ export function linkUnlinkedMention(ctx: Ctx, sourceBlockId: string, targetBlock
   if (row === undefined) {
     throw AppError.notFound(sourceBlockId)
   }
-  const block: Block = {
-    id: row[0] as string,
-    content: row[1] as string,
-    type: row[2] as ContentKind | null,
-    kind: row[5] as Block['kind'],
-    createdAt: row[3] as number,
-    updatedAt: row[4] as number,
-  }
+  const block = blockOfColumns(row)
 
   ctx.requestOrgSync()
   return block

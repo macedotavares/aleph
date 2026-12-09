@@ -7,9 +7,9 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { rowOf } from './rows.js'
 
-const STAMP = '[2026-10-09 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const PROJECTS = 'st000000-0000-4000-a000-000000000001'
 const ALEPH = 'st000000-0000-4000-a000-000000000002'
 
@@ -22,7 +22,6 @@ ${drawer(ALEPH)}${steps}**** Another project
 `
 
 const trail = (page: Page) => page.locator('.sticky-trail .crumb')
-const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
 /** Scrolls the page there, once it is long enough: an opened branch grows in. */
 async function scrollTo(page: Page, top: number): Promise<void> {
   const main = page.locator('.app-main')
@@ -36,7 +35,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await row(page, PROJECTS).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, PROJECTS).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Projects')
 
     // At rest: the path, its first crumb Home's icon, named for the tooltip.
@@ -45,7 +44,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     await expect(page.locator('.sticky-trail')).not.toHaveAttribute('data-stuck', 'true')
 
     // Open Aleph, forty rows long.
-    await row(page, ALEPH).locator('.block-editor-input').first().click()
+    await rowOf(page, ALEPH).locator('.block-editor-input').first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(page.locator('.block-editor-input', { hasText: /^Step 40$/ })).toBeAttached()
 
@@ -79,7 +78,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     // and 8 px). A crumb that stopped the scroll early rests short of it
     // (measured 2026-11-20: pressed or by code, the row rests at 88 px, to
     // half a pixel).
-    const rowTop = () => row(page, ALEPH).evaluate((el) => el.getBoundingClientRect().top)
+    const rowTop = () => rowOf(page, ALEPH).evaluate((el) => el.getBoundingClientRect().top)
     const restingTop = async () => {
       const before = await rowTop()
       await page.waitForTimeout(150)
@@ -104,9 +103,9 @@ test('a page with no path shows none at rest, and the title once it scrolls out'
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await row(page, PROJECTS).locator('.block-editor-input').first().click()
+    await rowOf(page, PROJECTS).locator('.block-editor-input').first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
-    await row(page, ALEPH).locator('.block-editor-input').first().click()
+    await rowOf(page, ALEPH).locator('.block-editor-input').first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(page.locator('.block-editor-input', { hasText: /^Step 40$/ })).toBeAttached()
     await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)

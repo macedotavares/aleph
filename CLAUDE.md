@@ -133,9 +133,10 @@ code-health program (the gates session, started with `ALEPH_GATES_OVERRIDE`)
 edits the frozen lists, the baselines and the ceilings itself, and makes the
 `ratchet:` commit, when the change is moved code with every edge already
 known, a count that stays or falls, or a ceiling raise equal to the import lines a
-repoint adds, each named in the message. The goal is a pristine tree before CH ends:
-a rise that makes the code worse than before the change still stops and goes
-to the user. Other sessions leave a gate's configuration, its frozen lists and
+repoint adds, each named in the message. CH ends when CH3's steps 1 to 4 are
+done (the user's answer of 2026-12-08, `docs/plans/code-health.md`, Where CH
+ends); what is still frozen then falls as the code is worked. A rise that makes
+the code worse than before the change still stops and goes to the user. Other sessions leave a gate's configuration, its frozen lists and
 the baseline alone (the hooks refuse it), and a commit does not skip the hooks
 (`--no-verify`): a gate in the way gets fixed. A dependency a `package.json`
 gains has a line in `docs/dependencies.md` with its reason, in the same
@@ -509,6 +510,10 @@ user has open. Its hard rules:
   `env -u ELECTRON_RUN_AS_NODE`. Never package into `release/` while the
   user's Aleph runs: it has crashed it twice.
 - Stop a test's app by its pid, never by bundle id.
+- A red run of the unit tests on GitHub (`.github/workflows/unit.yml`) is
+  taken before other work by the first session that meets it, Mac or cloud:
+  its note on the board first, then each failing test fixed, filed or handed
+  on (`docs/testing.md`, A red run; the user's word, 2026-12-08).
 - Checks can run in a cloud session, on Linux; every timing runs on the Mac
   (since 2026-11-24). What goes where: `docs/testing.md`, In the cloud. The
   cloud's results reach the Mac by git, a row a run in `docs/cloud-runs.md`,

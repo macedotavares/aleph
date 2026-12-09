@@ -3,9 +3,10 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const ALPHA = 'aa000000-0000-4000-a000-0000000007a1'
 const BETA = 'aa000000-0000-4000-a000-0000000007b1'
 const ORG = `* Root

@@ -9,6 +9,7 @@ import type { Arg, FormulaCall } from './call.js'
 import { criterion } from './criteria.js'
 import { approxAdd, readNumber, roundHalfAway } from './numbers.js'
 import { bool, date, dayNumber, ERRORS, fromDayNumber, num, type ErrorValue } from './values.js'
+import { present } from '../present'
 
 /** One item of an argument: its value, and whether it was typed or computed rather than read through a link. */
 interface Item {
@@ -129,6 +130,15 @@ function listItems(call: FormulaCall, i: number): readonly FormulaValue[] | Erro
   const arg = call.list(i)
   if (arg.kind === 'list') return arg.items
   return arg.v.kind === 'error' ? arg.v : [arg.v]
+}
+
+/** A SUMIF's or COUNTIF's list, its first argument, and the test its criterion, the second, makes; or the error either holds. */
+function listTested(call: FormulaCall): { items: readonly FormulaValue[]; test: (item: FormulaValue) => boolean } | ErrorValue {
+  const items = listItems(call, 0)
+  if (!Array.isArray(items)) return items as ErrorValue
+  const c = call.value(1).v
+  if (c.kind === 'error') return c
+  return { items, test: criterion(c, call.options.decimalMark) }
 }
 
 interface FormulaFunction extends FormulaSignature {
@@ -274,17 +284,15 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     ],
     gives: 'number',
     run(call) {
-      const items = listItems(call, 0)
-      if (!Array.isArray(items)) return items as ErrorValue
-      const c = call.value(1).v
-      if (c.kind === 'error') return c
+      const tested = listTested(call)
+      if (!('items' in tested)) return tested
+      const { items, test } = tested
       const summed = call.count > 2 && !call.missing(2) ? listItems(call, 2) : items
       if (!Array.isArray(summed)) return summed as ErrorValue
       if (summed.length !== items.length) return ERRORS.listsDiffer
-      const test = criterion(c, call.options.decimalMark)
       const values: number[] = []
       for (let i = 0; i < items.length; i++) {
-        if (!test(items[i] as FormulaValue)) continue
+        if (!test(present(items[i]))) continue
         const v = summed[i] as FormulaValue
         if (v.kind === 'error') return v
         if (v.kind === 'number') values.push(v.value)
@@ -300,11 +308,9 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     ],
     gives: 'number',
     run(call) {
-      const items = listItems(call, 0)
-      if (!Array.isArray(items)) return items as ErrorValue
-      const c = call.value(1).v
-      if (c.kind === 'error') return c
-      const test = criterion(c, call.options.decimalMark)
+      const tested = listTested(call)
+      if (!('items' in tested)) return tested
+      const { items, test } = tested
       let n = 0
       for (const item of items) if (test(item)) n++
       return num(n)

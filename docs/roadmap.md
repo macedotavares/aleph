@@ -633,13 +633,24 @@ macedotavares/aleph-backlog#1248, `testing.md`, On every push).
 | CH0 | The security audit and the baseline: twelve measures per package and folder, the hotspot order, the count of files to split | M | ✅ shipped 2026-12-08 |
 | CH1 | The gates: ESLint 10 with typescript-eslint strict-type-checked and Aleph's own rules, knip, dependency-cruiser, jscpd, the ratchet script, lefthook, Claude Code hooks, the packaged-app Electron check | L | ✅ shipped 2026-12-08 |
 | CH2 | Tools for the next session: a repo map, `find-similar`, a README in each folder, the scoreboard at session start | S–M | ✅ shipped 2026-12-08 |
-| CH3 | The burn-down: the codebase's cleanup (backlog 01a2053f-d96d-7c), its findings from CH0's baseline; security findings go as items of their own | L | queued 2026-11-22, after the test audit |
+| CH3 | The burn-down: the codebase's cleanup (backlog 01a2053f-d96d-7c), its findings from CH0's baseline; security findings go as items of their own. Ends with its plan's steps 1 to 4 (below) | L | under way: steps 1 and 2 done 2026-12-08 |
 | CH4 | Mutation testing, inside the test suite's audit (backlog 01a2053f-d965), as scoped 2026-11-22 | M | queued 2026-11-22 |
 
 CH0 to CH2 are filed in the backlog (Tests & tooling, 2026-11-30) and ship as one stage (the version, the tag and the archive move at
 CH2's commit). **Decided 2026-11-30** (the plan's decisions): the gates block
 a commit and a session's stop; local first; ESLint 10 and Prettier, Biome not
 adopted; the Electron settings checked by a packaged-app test.
+
+**Where CH ends** (the user's answer of 2026-12-08): when CH3's steps 1 to 4
+are done, namely correctness, dead code, the duplicated helpers' last twelve
+clones and the six files over 2,000 lines split
+([`plans/code-health.md`](./plans/code-health.md), CH3). What is frozen then
+gets no pass of its own: a commit can't raise a file's count, so it falls as
+the code is worked. CH4 ends with the test audit. The same day, on
+macedotavares/aleph-backlog#1434: the gates stay out of GitHub Actions until
+the public release, the packaged-app spec runs at each stage's end
+([`testing.md`](./testing.md), The routine), and updates are watched by
+Dependabot's alerts and a check of Electron's line in `pnpm audit:deps`.
 
 ### Verification template (T and X stages)
 
@@ -1195,8 +1206,9 @@ it starts.
 ### Where it starts
 
 `packages/api` is a one-procedure tRPC skeleton: Express and tRPC with a
-`blocks.health` query, a Supabase client, no schema, no auth, no
-signatures. `packages/shared` has no signed-block types. The desktop has no
+`blocks.health` query, no database client, no schema, no auth, no
+signatures (the Supabase client and its token-check stub, left from Draft 16,
+went on 2026-12-08 with CH3's dead code). `packages/shared` has no signed-block types. The desktop has no
 key pair, no publish UI, no tRPC client and no resolver.
 
 ### Order
@@ -1244,8 +1256,7 @@ signed over `{ id, content, type, parent_id, created_at, updated_at }`.
 
 ### N3 — API rebuild (L)
 
-**Scope**: replace the Supabase scaffolding with a real schema and
-auth-by-signature. Spec §18.5.
+**Scope**: build on the skeleton a real schema and auth-by-signature. Spec §18.5.
 
 **Files**:
 - `packages/api/migrations/`: per-version files (CLAUDE.md rule §6).

@@ -9,11 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { APP, HIDDEN_WINDOW, writeWorkspaceText, quitApp } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: HIDDEN_WINDOW, ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_SAVE_POOL_BYTES: '0' } as Record<string, string>
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP, STAMP)
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Kept across the move

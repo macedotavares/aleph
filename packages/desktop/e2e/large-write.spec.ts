@@ -18,13 +18,12 @@ import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
 const ENV = { ALEPH_LONG_ROWS: '20', ALEPH_SAVE_JOB_BLOCKS: '20', ALEPH_VERIFY_CHANGES: '1', ALEPH_VERIFY_ORG_WRITES: '1' }
 /** A step a slice, and 40 ms between slices: a write of 60 rows takes about 2.5 s. */
 const SLOW = { ...ENV, ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '40' }
 
-const STAMP = '[2026-11-02 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const id = (n: number) => `1a000000-0000-4000-a000-${n.toString(16).padStart(12, '0')}`
 const TAGGED = 40
 const HOME_ROWS = 30

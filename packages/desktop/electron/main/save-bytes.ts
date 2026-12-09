@@ -3,7 +3,7 @@
 // save that flies, stopped with the session. A save whose thread fails, or
 // can't start, makes its bytes on the main process as before (`SaveFlight`).
 
-import { Worker } from 'node:worker_threads'
+import { rejectingThread } from './threads.js'
 import type { BytesAnswer, BytesRequest } from './save-bytes-worker.js'
 import type { WrittenParts } from './parts-file.js'
 import type { TextParts } from './org-sync/text-parts.js'
@@ -31,40 +31,13 @@ export interface SaveBytes {
 }
 
 export function startSaveBytes(workerPath: string): SaveBytes {
-  let worker: Worker | null = null
-  let next = 0
-  const waiting = new Map<number, { resolve: (answer: BytesAnswer) => void; reject: (err: Error) => void }>()
-  const fail = (of: Worker, err: Error) => {
-    // A thread stopped or replaced since: its answers were settled then.
-    if (worker !== of) return
-    worker = null
-    for (const wait of waiting.values()) wait.reject(err)
-    waiting.clear()
+  const thread = rejectingThread<BytesRequest, BytesAnswer>({ name: 'save', workerPath, closed: 'the session closed' })
+  /** `make(id)` sent, its answer resolved; an answer that says it failed rejects, as the thread's own failure does. */
+  const ask = async (make: (id: number) => BytesRequest) => {
+    const answer = await thread.ask(make)
+    if ('error' in answer) throw new Error(answer.error)
+    return answer
   }
-  const start = (): Worker => {
-    if (worker !== null) return worker
-    const made = new Worker(workerPath)
-    made.on('message', (answer: BytesAnswer) => {
-      const wait = waiting.get(answer.id)
-      if (wait === undefined) return
-      waiting.delete(answer.id)
-      if ('error' in answer) wait.reject(new Error(answer.error))
-      else wait.resolve(answer)
-    })
-    made.on('error', err => { fail(made, err) })
-    made.on('exit', code => { fail(made, new Error(`the save thread exited (${code})`)) })
-    made.unref()
-    worker = made
-    return made
-  }
-  /** `make(id)` sent, its answer resolved; a thread that can't start throws in the promise, which rejects. */
-  const ask = (make: (id: number) => BytesRequest): Promise<BytesAnswer> =>
-    new Promise((resolve, reject) => {
-      const id = next++
-      const to = start()
-      waiting.set(id, { resolve, reject })
-      to.postMessage(make(id))
-    })
   return {
     encode: async texts => {
       const answer = await ask(id => ({ id, texts: texts.map(([path, text]) => [path, text]) }))
@@ -93,11 +66,7 @@ export function startSaveBytes(workerPath: string): SaveBytes {
       }
     },
     stop: () => {
-      const was = worker
-      worker = null
-      void was?.terminate()
-      for (const wait of waiting.values()) wait.reject(new Error('the session closed'))
-      waiting.clear()
+      thread.stop()
     },
   }
 }

@@ -11,9 +11,10 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-11 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const FIRST = 'pc000000-0000-4000-a000-000000000001'
 const SECOND = 'pc000000-0000-4000-a000-000000000002'
 const ROWS = 40

@@ -14,6 +14,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const id = (n: number) => `ts000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -41,10 +42,7 @@ Filed with a note under it, which the row draws beneath its text, small, and whi
 async function openFullTrash(page: Page): Promise<void> {
   await gotoSection(page, 'Notebook')
   for (let i = 1; i <= ROWS; i++) {
-    await page.evaluate(
-      (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId }),
-      id(i),
-    )
+    await trashBlock(page, id(i))
   }
   await gotoSection(page, 'Trash')
   await expect(page.locator('.trash-entry').first()).toBeVisible()

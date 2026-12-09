@@ -3,15 +3,14 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
-import type { Page } from 'playwright'
+import { drawer } from '../test-support/org-headings.js'
+import { addClauseButton, openSearchNode, searchResults } from './search-panel.js'
 
-const OLD = '[2026-01-05 Mon 09:00]'
 const SEARCH = 'aa000000-0000-4000-a000-000800000099'
 const STAGE = 'a1000000-0000-4000-a000-000800000001'
 const TODO = 'aa000000-0000-4000-a000-000800000021'
 const DOING = 'aa000000-0000-4000-a000-000800000022'
 
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${OLD}\n${extra}:END:\n`
 const id = (n: number) => `aa000000-0000-4000-a000-0008000000${String(n).padStart(2, '0')}`
 
 // Everything is from January except "Fresh", which has no drawer and so is
@@ -35,43 +34,14 @@ ${drawer(DOING)}`
 
 const org = (dir: string) => workspaceText(dir)
 
-async function openShelf(page: Page) {
-  await gotoSection(page, 'Library')
-  const row = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Shelf$/ }) }).first()
-  await row.locator('.outline-item-toggle').first().click()
-  await expect(page.locator('.search-setup-panel')).toBeVisible()
-}
-
-// The rows listed under the search node, by title.
-async function results(page: Page): Promise<string[]> {
-  await page.waitForTimeout(1000)
-  return page.evaluate(() => {
-    const own = [...document.querySelectorAll('.block-editor-input')].find(
-      (el) => el.textContent.trim() === 'Shelf',
-    )
-    const item = own?.closest('.outline-item')
-    const out = new Set<string>()
-    for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
-      // The panel's own rows (a node clause's picked node) aren't results.
-      if (el === own || el.closest('.search-setup-panel')) continue
-      const t = el.textContent.trim()
-      if (t) out.add(t)
-    }
-    return [...out].sort()
-  })
-}
-
-const addButton = (page: Page, label: string) =>
-  page.locator('.search-setup-actions button', { hasText: label })
-
 test('node, text and date clauses', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await openShelf(page)
+    await openSearchNode(page, 'Library', 'Shelf')
 
     // Node · descendant of · Reading list
-    await addButton(page, '+ Node').click()
+    await addClauseButton(page, '+ Node').click()
     const node = page.locator('.search-clause-row').last()
     await node.locator('.search-clause-op-select').selectOption('descendant-of')
     await node.locator('.search-clause-nodes .outline-item-add-row').click()
@@ -85,13 +55,13 @@ test('node, text and date clauses', async () => {
     await expect(value.locator('.clone-pill')).toHaveText('Reading list')
     await expect(value.locator('.clone-pill')).toHaveCount(1)
     await expect(value.locator('.outline-item-add-row')).toHaveCount(0)
-    expect(await results(page)).toEqual(['About the sea', 'Chapter one', 'Dune'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['About the sea', 'Chapter one', 'Dune'])
     await expect.poll(() => org(ws.dir)).toContain(`{"kind":"relation","relation":"descendant-of","target":"${id(1)}"}`)
 
     // … and Text contains "sea"
-    await addButton(page, '+ Text').click()
+    await addClauseButton(page, '+ Text').click()
     await page.locator('.search-clause-row').last().locator('input').fill('sea')
-    expect(await results(page)).toEqual(['About the sea'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['About the sea'])
     // Remove both; the button shows on hover.
     for (let i = 0; i < 2; i++) {
       const row = page.locator('.search-clause-row').first()
@@ -101,8 +71,8 @@ test('node, text and date clauses', async () => {
     await expect(page.locator('.search-clause-row')).toHaveCount(0)
 
     // Created in the last 7 days: only the block made on load.
-    await addButton(page, '+ Date').click()
-    expect(await results(page)).toEqual(['Fresh'])
+    await addClauseButton(page, '+ Date').click()
+    expect(await searchResults(page, 'Shelf')).toEqual(['Fresh'])
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"time","field":"created","op":"within","days":7}')
   } finally {
     await ws.close()
@@ -113,8 +83,8 @@ test('a property clause picks from the options and the values in use, with count
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await openShelf(page)
-    await addButton(page, '+ Property').click()
+    await openSearchNode(page, 'Library', 'Shelf')
+    await addClauseButton(page, '+ Property').click()
     const clause = page.locator('.search-clause-row').last()
     await clause.locator('.search-clause-property-select').selectOption(STAGE)
     await expect(clause.locator('.search-clause-op-select')).toHaveValue('has-any')
@@ -130,7 +100,7 @@ test('a property clause picks from the options and the values in use, with count
 
     await items.nth(3).click()
     await page.keyboard.press('Escape')
-    expect(await results(page)).toEqual(['About the sea', 'Dune'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['About the sea', 'Dune'])
   } finally {
     await ws.close()
   }
@@ -140,8 +110,8 @@ test('a node clause\'s value comes out of the search, never out of the workspace
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await openShelf(page)
-    await addButton(page, '+ Node').click()
+    await openSearchNode(page, 'Library', 'Shelf')
+    await addClauseButton(page, '+ Node').click()
     const value = page.locator('.search-clause-row').last().locator('.search-clause-nodes')
     const pick = async () => {
       await value.locator('.outline-item-add-row').click()
@@ -183,8 +153,8 @@ test('the node clause offers the blocks edited most recently before anything is 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await openShelf(page)
-    await addButton(page, '+ Node').click()
+    await openSearchNode(page, 'Library', 'Shelf')
+    await addClauseButton(page, '+ Node').click()
     const node = page.locator('.search-clause-row').last()
     await node.locator('.search-clause-nodes .outline-item-add-row').click()
     await expect(page.locator('.picker-search')).toBeFocused()
@@ -200,15 +170,15 @@ test('a Shape clause finds the blocks with children, and Not the ones without', 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await openShelf(page)
-    await addButton(page, '+ Shape').click()
+    await openSearchNode(page, 'Library', 'Shelf')
+    await addClauseButton(page, '+ Shape').click()
     const clause = page.locator('.search-clause-row').last()
     await expect(clause.locator('.search-clause-op-select')).toHaveValue('children')
-    await expect.poll(() => results(page)).toEqual(expect.arrayContaining(['Reading list', 'Dune']))
-    expect(await results(page)).not.toContain('Fresh')
+    await expect.poll(() => searchResults(page, 'Shelf')).toEqual(expect.arrayContaining(['Reading list', 'Dune']))
+    expect(await searchResults(page, 'Shelf')).not.toContain('Fresh')
     await clause.locator('.search-clause-op-select').selectOption('no-children')
-    await expect.poll(() => results(page)).toEqual(expect.arrayContaining(['Fresh', 'Ideas']))
-    expect(await results(page)).not.toContain('Reading list')
+    await expect.poll(() => searchResults(page, 'Shelf')).toEqual(expect.arrayContaining(['Fresh', 'Ideas']))
+    expect(await searchResults(page, 'Shelf')).not.toContain('Reading list')
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"not","child":{"kind":"shape","shape":"children"}}')
   } finally {
     await ws.close()
@@ -221,14 +191,14 @@ test('Created, Edited and Done take today with "on" alone; before and after ask 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await openShelf(page)
-    await addButton(page, '+ Date').click()
+    await openSearchNode(page, 'Library', 'Shelf')
+    await addClauseButton(page, '+ Date').click()
     const clause = page.locator('.search-clause-row').last()
     const op = clause.locator('.search-clause-op-select').nth(1)
 
     await op.selectOption('on')
     await expect(clause.locator('.search-clause-chip')).toHaveText('today')
-    expect(await results(page)).toEqual(['Fresh'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['Fresh'])
     await expect.poll(() => org(ws.dir)).toContain('{"kind":"time","field":"created","op":"on","date":"today"}')
 
     await op.selectOption('after')
@@ -269,7 +239,7 @@ ${drawer(DOING)}`
     const row = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Bugs$/ }) }).first()
     await row.locator('.outline-item-toggle').first().click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
-    const add = addButton(page, '+ Property')
+    const add = addClauseButton(page, '+ Property')
     await expect(add).toBeEnabled()
     await add.click()
     const clause = page.locator('.search-clause-row').last()
@@ -322,8 +292,8 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** within
 ${drawer(PART_OF, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`)
   const { page } = ws
   try {
-    await openShelf(page)
-    await addButton(page, '+ Place').click()
+    await openSearchNode(page, 'Library', 'Shelf')
+    await addClauseButton(page, '+ Place').click()
     const clause = page.locator('.search-clause-row').last()
     await expect(clause.locator('.search-clause-op-select')).toHaveValue('made-at')
     await clause.locator('.search-clause-nodes .outline-item-add-row').click()
@@ -331,9 +301,9 @@ ${drawer(PART_OF, ':TYPE: node\n:MULTI: false\n:PART_OF: t\n')}`)
     await page.keyboard.type('Lisboa')
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Lisboa'])
     await page.keyboard.press('Enter')
-    expect(await results(page)).toEqual(['Written in Alvalade'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['Written in Alvalade'])
     await clause.locator('.search-clause-op-select').selectOption('not-made-at')
-    expect(await results(page)).not.toContain('Written in Alvalade')
+    expect(await searchResults(page, 'Shelf')).not.toContain('Written in Alvalade')
   } finally {
     await ws.close()
   }

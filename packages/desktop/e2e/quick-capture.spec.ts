@@ -10,9 +10,9 @@
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
+import { editorWithText } from './rows.js'
 
-const STAMP = '[2026-10-09 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Notes
@@ -20,7 +20,6 @@ ${drawer('qc100000-0000-4000-a000-000000000001')}`
 
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Actions' })
-const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
 
 async function quickCaptureFromPalette(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+k')
@@ -67,19 +66,19 @@ test('a draft lands at the end of today on Enter, and nothing of it before', asy
     for (let i = 0; i < 3; i++) await capture.keyboard.press('Backspace')
     // Typed, and saved with the app, but not in Aleph.
     await page.waitForTimeout(1500)
-    await expect(text(page, 'First thought')).toHaveCount(0)
+    await expect(editorWithText(page, 'First thought')).toHaveCount(0)
     expect(readOrg(ws)).not.toContain('First thought')
 
     await capture.keyboard.press('Enter')
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveCount(0)
     // The main window hears it.
-    await expect(text(page, 'First thought')).toBeVisible({ timeout: 10_000 })
+    await expect(editorWithText(page, 'First thought')).toBeVisible({ timeout: 10_000 })
 
     // The next one is a new draft, and lands after it.
     await quickCaptureFromPalette(page)
     await captureRow(capture, 'Second thought')
     await capture.keyboard.press('Enter')
-    await expect(text(page, 'Second thought')).toBeVisible({ timeout: 10_000 })
+    await expect(editorWithText(page, 'Second thought')).toBeVisible({ timeout: 10_000 })
     await expect.poll(() => readOrg(ws)).toMatch(/\* First thought\n[\s\S]*\* Second thought\n/)
 
     // Cmd+Enter adds the box to the draft at once, then ticks it (it showed
@@ -124,7 +123,7 @@ test('Add lands the draft; Escape and a click elsewhere keep it, Delete throws i
     await captureRow(capture, 'Added by the button')
     await capture.locator('.capture-add').click()
     await expect(row(capture)).toHaveCount(0)
-    await expect(text(page, 'Added by the button')).toBeVisible({ timeout: 10_000 })
+    await expect(editorWithText(page, 'Added by the button')).toBeVisible({ timeout: 10_000 })
 
     // Escape puts the window away and keeps the draft.
     await quickCaptureFromPalette(page)
@@ -139,7 +138,7 @@ test('Add lands the draft; Escape and a click elsewhere keep it, Delete throws i
     await clickElsewhere(app)
     await quickCaptureFromPalette(page)
     await expect(row(capture)).toHaveText('Half a thought, more')
-    await expect(text(page, 'Half a thought')).toHaveCount(0)
+    await expect(editorWithText(page, 'Half a thought')).toHaveCount(0)
     expect(readOrg(ws)).not.toContain('Half a thought')
 
     // The row's menu keeps what the row holds, and Delete, which throws the draft away.
@@ -163,7 +162,7 @@ test('Add lands the draft; Escape and a click elsewhere keep it, Delete throws i
     capture = await reopened
     await expect(row(capture)).toHaveText('Kept across launches')
     await capture.keyboard.press('Enter')
-    await expect(text(page, 'Kept across launches')).toBeVisible({ timeout: 10_000 })
+    await expect(editorWithText(page, 'Kept across launches')).toBeVisible({ timeout: 10_000 })
   } finally {
     await ws.close()
   }
@@ -217,7 +216,7 @@ ${drawer('qc100000-0000-4000-a000-000000000002')}`)
       await expect(p.locator('.block-tag-input')).toBeFocused()
     }
     await gotoSection(page, 'Notebook')
-    const notes = text(page, 'Notes')
+    const notes = editorWithText(page, 'Notes')
     await notes.click()
     await addTag(page, notes)
     await page.keyboard.press('Escape')
@@ -283,7 +282,7 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
   try {
     const { page, app } = ws
     await gotoSection(page, 'Notebook')
-    await text(page, 'Notes').click()
+    await editorWithText(page, 'Notes').click()
     const opened = app.waitForEvent('window')
     await quickCaptureFromPalette(page)
     const capture = await opened
@@ -303,7 +302,7 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
     })
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveText('Draft pasted')
     await page.waitForTimeout(500)
-    await expect(text(page, 'Notes')).toHaveCount(1)
+    await expect(editorWithText(page, 'Notes')).toHaveCount(1)
     await expect(page.locator('.block-editor-input', { hasText: 'pasted' })).toHaveCount(0)
   } finally {
     await ws.close()

@@ -10,9 +10,8 @@
 // placement line, so the load builds the whole outline in one pass.
 
 import { CODE_KIND, DAYS_BLOCK_ID, calendarOrder, codeTitle, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, present, yearBlockId } from '@aleph/shared'
-import { plainOrgBlock } from './fragment.js'
 import { flattenOrgLabel, parsePlacementLine } from './links.js'
-import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
+import { LIBRARY_BLOCK_ID, plainOrgBlock, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
 
 /** A place a trashed block held. */
 export interface TrashPlace {

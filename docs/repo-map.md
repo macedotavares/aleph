@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 618, most imported first.
+Showing 50 of 620, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 254 files
+- `present` (function) packages/shared/src/present.ts, 256 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 75 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 74 files
@@ -21,10 +21,10 @@ Showing 50 of 618, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 31 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
-- `TaskState` (type) packages/shared/src/types/block.ts, 24 files
-- `Block` (interface) packages/shared/src/types/block.ts, 23 files
+- `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 22 files
+- `Block` (interface) packages/shared/src/types/block.ts, 22 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 20 files
@@ -60,7 +60,7 @@ Showing 50 of 618, most imported first.
 - `OwnTagRole` (type) packages/shared/src/types/own-roles.ts, 9 files
 - `TRAIL_KIND` (const) packages/shared/src/types/block.ts, 9 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 9 files
-- `ContentKind` (type) packages/shared/src/types/block.ts, 8 files
+- `LIST_FIRST_WINDOW` (const) packages/shared/src/types/list-window.ts, 8 files
 
 ## packages/org
 
@@ -82,12 +82,11 @@ Showing 40 of 109, most imported first.
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `normalizeNote` (function) packages/org/src/note.ts, 4 files
+- `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
 - `CALENDAR_DIR` (const) packages/org/src/folder.ts, 3 files
 - `FragmentNode` (interface) packages/org/src/fragment.ts, 3 files
-- `TagInverse` (interface) packages/org/src/tag-field-settings.ts, 3 files
-- `TagPartOf` (interface) packages/org/src/tag-field-settings.ts, 3 files
 - `drawerId` (function) packages/org/src/drawer-id.ts, 3 files
 - `extractInlineLinks` (function) packages/org/src/property-values.ts, 3 files
 - `formatOrgTimestamp` (function) packages/org/src/timestamp.ts, 3 files
@@ -102,20 +101,21 @@ Showing 40 of 109, most imported first.
 - `scanSections` (function) packages/org/src/sections.ts, 3 files
 - `splitText` (function) packages/org/src/folder.ts, 3 files
 - `unescapeOrgLabel` (const) packages/org/src/links.ts, 3 files
-- `OrgTagTask` (interface) packages/org/src/types.ts, 2 files
 - `PROPERTIES_KIND` (const) packages/org/src/types.ts, 2 files
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
 - `PropertyValues` (interface) packages/org/src/serialize-types.ts, 2 files
+- `RESERVED_KEYS` (const) packages/org/src/types.ts, 2 files
+- `SubtreeCache` (interface) packages/org/src/serialize-types.ts, 2 files
 
 ## packages/api
 
 Showing 7 of 7, most imported first.
 
-- `config` (const) packages/api/src/config.ts, 2 files
 - `router` (const) packages/api/src/trpc.ts, 2 files
 - `appRouter` (const) packages/api/src/routers/_app.ts, 1 file
 - `blocksRouter` (const) packages/api/src/routers/blocks.ts, 1 file
 - `blocksService` (const) packages/api/src/services/blocks.ts, 1 file
+- `config` (const) packages/api/src/config.ts, 1 file
 - `createContext` (function) packages/api/src/trpc.ts, 1 file
 - `publicProcedure` (const) packages/api/src/trpc.ts, 1 file
 
@@ -123,7 +123,7 @@ Showing 7 of 7, most imported first.
 
 Showing 5 of 5, most imported first.
 
-- `APP_MODEL` (const) packages/embeddings/src/models.ts, 6 files
+- `APP_MODEL` (const) packages/embeddings/src/models.ts, 5 files
 - `Embedder` (interface) packages/embeddings/src/embedder.ts, 2 files
 - `createOnnxEmbedder` (function) packages/embeddings/src/onnx-embedder.ts, 2 files
 - `EmbedRole` (type) packages/embeddings/src/embedder.ts, 1 file
@@ -131,7 +131,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1435, most imported first.
+Showing 60 of 1442, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 102 files
@@ -196,7 +196,7 @@ Showing 60 of 1435, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1602, most imported first.
+Showing 60 of 1603, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 133 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 50 files
@@ -214,11 +214,11 @@ Showing 60 of 1602, most imported first.
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
-- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
+- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 12 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 12 files

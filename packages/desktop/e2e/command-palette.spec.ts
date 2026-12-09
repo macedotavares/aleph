@@ -6,9 +6,8 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const CODE = 'kp000000-0000-4000-a000-000000000001'
 const TRAIL = 'kp000000-0000-4000-a000-000000000002'
 const WORDS = 'kp000000-0000-4000-a000-000000000003'

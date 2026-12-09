@@ -18,10 +18,11 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { deleteTheEntryForGood, trashBlock } from './trash.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-27 Fri 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { heading } = madeAt(STAMP)
 /** A node's Properties heading: its marker alone. */
 const outline = (lvl: number) => `${'*'.repeat(lvl)} Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n`
 /** A property heading, naming its definition, as the writer writes one. */
@@ -49,48 +50,31 @@ const PERSON = id(7)
 const PERSON_ROW = id(8)
 
 const OPTION_CASE =
-  h(1, 'Root', ROOT) +
-  h(2, 'Home', HOME) +
-  h(3, 'A film', FILM) +
+  heading(1, 'Root', ROOT) +
+  heading(2, 'Home', HOME) +
+  heading(3, 'A film', FILM) +
   outline(4) +
   property(5, 'related', RELATED) +
   line(6, DOING, 'Doing') +
-  h(2, 'Library', LIBRARY) +
-  h(2, 'Properties', DEFINITIONS) +
-  h(3, 'stage', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
-  h(4, 'Options', OPTIONS, ':KIND: options\n') +
-  h(5, 'Doing', DOING) +
-  h(3, 'related', RELATED, ':TYPE: free\n:MULTI: true\n')
+  heading(2, 'Library', LIBRARY) +
+  heading(2, 'Properties', DEFINITIONS) +
+  heading(3, 'stage', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
+  heading(4, 'Options', OPTIONS, ':KIND: options\n') +
+  heading(5, 'Doing', DOING) +
+  heading(3, 'related', RELATED, ':TYPE: free\n:MULTI: true\n')
 
 const SHELF_CASE =
-  h(1, 'Root', ROOT) +
-  h(2, 'Home', HOME) +
-  h(3, 'A film', FILM) +
-  h(3, 'A shelf', SHELF) +
-  h(4, 'Lena Varga', PERSON) +
-  h(5, 'born in Faro', PERSON_ROW) +
-  h(2, 'Library', LIBRARY) +
-  h(2, 'Properties', DEFINITIONS) +
-  h(3, 'related', RELATED, ':TYPE: free\n:MULTI: true\n')
+  heading(1, 'Root', ROOT) +
+  heading(2, 'Home', HOME) +
+  heading(3, 'A film', FILM) +
+  heading(3, 'A shelf', SHELF) +
+  heading(4, 'Lena Varga', PERSON) +
+  heading(5, 'born in Faro', PERSON_ROW) +
+  heading(2, 'Library', LIBRARY) +
+  heading(2, 'Properties', DEFINITIONS) +
+  heading(3, 'related', RELATED, ':TYPE: free\n:MULTI: true\n')
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
-
-async function trash(page: Page, blockId: string): Promise<void> {
-  await page.evaluate(
-    (target) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: target }),
-    blockId,
-  )
-}
-
-/** The Trash's one entry deleted for good, through the button and the question. */
-async function deleteTheEntryForGood(page: Page): Promise<void> {
-  await gotoSection(page, 'Trash')
-  const entry = page.locator('.trash-entry')
-  await expect(entry).toHaveCount(1)
-  await entry.getByRole('button', { name: 'Delete for good' }).click()
-  await page.locator('.confirm-dialog').getByRole('button', { name: 'Delete for good' }).click()
-  await expect(page.locator('.trash-empty')).toBeVisible()
-}
 
 /** The film's `related` field shows the node, text and all. */
 async function filmShows(page: Page, text: string): Promise<void> {
@@ -106,7 +90,7 @@ test('Delete for good of a trashed property leaves its option that a live field 
   try {
     let page = ws.page
     await filmShows(page, 'Doing')
-    await trash(page, STAGE)
+    await trashBlock(page, STAGE)
     await expect.poll(() => org(ws)).not.toContain(`:ID: ${STAGE}`)
 
     await deleteTheEntryForGood(page)
@@ -136,7 +120,7 @@ test('Delete for good of a shelf leaves the node on it that a live field came to
     let page = ws.page
     await gotoSection(page, 'Notebook')
     await expect(page.locator(`.outline-item-row[data-row-block-id="${SHELF}"]`)).toHaveCount(1)
-    await trash(page, SHELF)
+    await trashBlock(page, SHELF)
     await expect.poll(() => org(ws)).not.toContain(`:ID: ${SHELF}`)
 
     // The film's `related` comes to name the node on the shelf, written

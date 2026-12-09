@@ -12,11 +12,11 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { exactly } from './rows.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-29 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
 
 const SOURCE = `* Root
@@ -103,8 +103,6 @@ function expectOneCommit(states: string[][], before: string[], after: string[]) 
 }
 
 // ---- gestures -------------------------------------------------------------
-
-const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\u200B?$`)
 
 const rowOf = (page: Page, text: string) =>
   page

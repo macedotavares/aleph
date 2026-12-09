@@ -358,7 +358,7 @@
   },
   "packages/desktop/e2e/live-reload.spec.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/e2e/long-lists.spec.ts": {
@@ -1367,17 +1367,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/holders-kept.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/kept-counts.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -1806,25 +1795,9 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/trash.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/typed-field-rows.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/unlinked-kept.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/services/value-labels.test.ts": {
@@ -2083,14 +2056,6 @@
   "packages/desktop/scripts/related-eval.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 5
-    }
-  },
-  "packages/desktop/scripts/trail-eval.ts": {
-    "@typescript-eslint/require-await": {
-      "count": 5
     }
   },
   "packages/desktop/src/App.tsx": {
@@ -2283,9 +2248,6 @@
     }
   },
   "packages/desktop/src/components/Outliner.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 11
-    },
     "complexity": {
       "count": 1
     },
@@ -2396,9 +2358,6 @@
       "count": 3
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/no-duplicate-string": {
       "count": 1
     }
   },
@@ -2803,12 +2762,6 @@
     }
   },
   "packages/desktop/src/components/outliner/HoistTitle.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     },
@@ -3988,9 +3941,6 @@
     }
   },
   "packages/shared/src/formula/functions.ts": {
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     },
@@ -4050,7 +4000,7 @@
       "count": 1
     },
     "max-params": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/cognitive-complexity": {
       "count": 8

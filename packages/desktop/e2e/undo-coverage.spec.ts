@@ -12,17 +12,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { rowWithText } from './rows.js'
 
 /** The value shown on the settings row labelled `label`. */
 function settingValue(page: Page, label: string) {
@@ -39,7 +29,7 @@ test.describe('undo reaches the settings rows', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Properties')
-      await row(page, 'status').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(500)
 
       const type = settingValue(page, 'Type')
@@ -69,7 +59,7 @@ test.describe('undo reaches the settings rows', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Properties')
-      await row(page, 'status').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(500)
 
       const multi = settingValue(page, 'Multi')
@@ -99,9 +89,9 @@ test.describe('undo reaches a tag binding', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Tags')
-      await row(page, 'task').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(500)
-      await row(page, 'Fields').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(500)
 
       const word = page.locator('.binding-required-word').first()

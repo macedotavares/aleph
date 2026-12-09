@@ -10,9 +10,10 @@ import { graphNode, graphScene, waitForGraph, waitForSettled, worldPositions } f
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-11-13 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const id = (n: number) => `1c000000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const F = id(1)
 const A = id(2)

@@ -5,10 +5,10 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { heading } = madeAt(STAMP)
 const id = (n: number) => `vc000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const BOOK = id(1)
 const SUMMARY = id(2)
@@ -17,17 +17,17 @@ const OTHER = id(3)
 const PLAIN = id(7)
 
 const SOURCE =
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Sapiens', BOOK, `:resumo: [[id:${SUMMARY}][How we got here]]\n`) +
-  h(4, 'How we got here', SUMMARY, ':KIND: value\n') +
-  h(5, 'money', id(4)) +
-  h(5, 'religion', id(5)) +
-  h(4, 'A note on the cover', id(6)) +
-  h(3, 'Other', OTHER, `:resumo: [[id:${PLAIN}][A plain one]]\n`) +
-  h(4, 'A plain one', PLAIN, ':KIND: value\n') +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'resumo', RESUMO, ':TYPE: free\n:MULTI: false\n')
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Sapiens', BOOK, `:resumo: [[id:${SUMMARY}][How we got here]]\n`) +
+  heading(4, 'How we got here', SUMMARY, ':KIND: value\n') +
+  heading(5, 'money', id(4)) +
+  heading(5, 'religion', id(5)) +
+  heading(4, 'A note on the cover', id(6)) +
+  heading(3, 'Other', OTHER, `:resumo: [[id:${PLAIN}][A plain one]]\n`) +
+  heading(4, 'A plain one', PLAIN, ':KIND: value\n') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'resumo', RESUMO, ':TYPE: free\n:MULTI: false\n')
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 

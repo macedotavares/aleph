@@ -20,18 +20,11 @@
 // The lexical columns leave out what the page is tied to and what is too
 // short, as Related does; they don't fold a result into a nearer one.
 
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import Database from 'better-sqlite3'
-import { APP_MODEL } from '@aleph/embeddings'
+import { rmSync } from 'node:fs'
 import { present, RELATED_CONFIG, plainInline, type RelatedTunables } from '@aleph/shared'
-import type { Ctx } from '../electron/main/services/context.js'
 import { renderInlineLinks } from '../electron/main/services/graph.js'
 import { enoughQueryText, getRelated, subtreeLevels, suggestible, tiedTo } from '../electron/main/services/related.js'
-import type { SemanticIndex } from '../electron/main/services/semantic-search.js'
-import { rankOf, scorePairs } from '../electron/main/semantic/related-vector.js'
-import { VectorIndex, nearest, openVectorStore } from '../electron/main/semantic/vector-store.js'
+import { openEvalIndex } from './eval-index.js'
 import { flag } from './flags.js'
 
 const workspace = flag('workspace')
@@ -51,33 +44,7 @@ const sampleSize = Number(flag('sample') ?? 30)
 let seed = Number(flag('seed') ?? 1)
 
 // Copies, with their write-ahead logs, so nothing of the app's is touched.
-const dir = resolve(workspace)
-const scratch = mkdtempSync(join(tmpdir(), 'aleph-related-eval-'))
-for (const name of ['index.db', 'vectors.db']) {
-  for (const suffix of ['', '-wal', '-shm']) {
-    if (existsSync(join(dir, name + suffix))) copyFileSync(join(dir, name + suffix), join(scratch, name + suffix))
-  }
-}
-const db = new Database(join(scratch, 'index.db'), { readonly: true })
-const store = openVectorStore(join(scratch, 'vectors.db'), APP_MODEL)
-const index = new VectorIndex(APP_MODEL.dimensions)
-store.loadInto(index)
-
-const semantic: SemanticIndex = {
-  search: async () => [],
-  pool: async () => [],
-  related: async (blockId, levels, decay, limit) => {
-    const rank = rankOf((id) => index.get(id), { blockId, levels }, decay)
-    return rank === undefined ? [] : nearest(index, store, rank, limit)
-  },
-  similarity: async (rows, cols, decay) => scorePairs((id) => index.get(id), rows, cols, decay),
-  status: async () => ({ model: APP_MODEL.id, indexed: index.size, total: index.size, indexing: false, error: null }),
-  changed: () => {},
-  saved: () => {},
-  reopened: () => {},
-  stop: () => {},
-}
-const ctx: Ctx = { db, requestOrgSync: () => {}, semantic }
+const { scratch, db, store, index, semantic, ctx } = openEvalIndex(workspace, 'aleph-related-eval-', { related: true })
 
 // --- The blocks, their text and their words --------------------------------
 

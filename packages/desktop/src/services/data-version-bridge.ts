@@ -107,7 +107,12 @@ export function whenHeard(seq: number): Promise<void> {
   })
 }
 
-/** Tests only: forget what was heard. */
+/**
+ * Forget what was heard. Tests only: data-version-bridge.test.ts,
+ * DataVersion.test.tsx, useChildren.test.tsx and useCalendarDays.test.tsx
+ * reset it between cases, since what was heard and what waits are the
+ * module's own state (test audit RA11).
+ */
 export function resetHeard(): void {
   heard = 0
   waiting = []

@@ -6,9 +6,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-11 Sun 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const SEARCH = 'cd000000-0000-4000-a000-000000000001'
 const QUERY = JSON.stringify({
   filter: {

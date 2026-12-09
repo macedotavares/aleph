@@ -165,6 +165,27 @@ export function compareValues(x: FormulaValue, y: FormulaValue): -1 | 0 | 1 | Er
   return a.kind === 'number' ? -1 : 1
 }
 
+/** A comparison operator of the formula language, as a criterion and the evaluator read it. */
+export type ComparisonOp = '=' | '<>' | '<' | '>' | '<=' | '>='
+
+/** Whether `c`, a comparison's -1, 0 or 1, satisfies `op`. */
+export function holds(op: ComparisonOp, c: -1 | 0 | 1): boolean {
+  switch (op) {
+    case '=':
+      return c === 0
+    case '<>':
+      return c !== 0
+    case '<':
+      return c < 0
+    case '>':
+      return c > 0
+    case '<=':
+      return c <= 0
+    case '>=':
+      return c >= 0
+  }
+}
+
 function zeroOf(v: FormulaValue): FormulaValue {
   return v.kind === 'text' ? text('') : num(0)
 }

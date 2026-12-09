@@ -7,6 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
 const items = (page: import('playwright').Page) => page.locator('.mention-autocomplete-item')
 
@@ -99,8 +100,6 @@ test('with nothing typed after the #, Enter takes the highlighted tag at a word 
 // Enter tags the row, the link stays, and no # is left in the text. Before
 // the Enter rule above, an empty # before the link split the row and one
 // after a selected link stayed as text.
-const STAMP = '[2026-10-14 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const LINK_ROWS = ONE_PROPERTY_ONE_TAG + `** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** alpha first text row
 ${drawer('wl000000-0000-4000-a000-000000000010')}*** [[https://example.com/one][Link one]]

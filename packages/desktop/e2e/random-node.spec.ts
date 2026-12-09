@@ -5,9 +5,8 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const ids = ['rn000000-0000-4000-a000-000000000001', 'rn000000-0000-4000-a000-000000000002', 'rn000000-0000-4000-a000-000000000003']
 const NAMES = ['Alpha note', 'Beta note', 'Gamma note']
 

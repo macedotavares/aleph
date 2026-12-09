@@ -8,10 +8,10 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { heading } = madeAt(STAMP)
 const KICK = 'pk000000-0000-4000-a000-000000000001'
 const ANA = 'pk000000-0000-4000-a000-000000000002'
 const BRUNO = 'pk000000-0000-4000-a000-000000000003'
@@ -19,28 +19,28 @@ const CARLA = 'pk000000-0000-4000-a000-000000000004'
 const PART = 'pk000000-0000-4000-a000-000000000010'
 
 const SEED =
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Kick-Off  :reuniao:', KICK, `:participantes: [[id:${ANA}][Ana Alves]]\n:participantes: [[id:${BRUNO}][Bruno Braga]]\n`) +
-  h(4, 'agenda point', 'pk000000-0000-4000-a000-000000000020') +
-  h(3, 'after the meeting', 'pk000000-0000-4000-a000-000000000021') +
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Kick-Off  :reuniao:', KICK, `:participantes: [[id:${ANA}][Ana Alves]]\n:participantes: [[id:${BRUNO}][Bruno Braga]]\n`) +
+  heading(4, 'agenda point', 'pk000000-0000-4000-a000-000000000020') +
+  heading(3, 'after the meeting', 'pk000000-0000-4000-a000-000000000021') +
   // A value draws as a pill with the diamond only when its node has another
   // place (docs/plans/exact-clones.md, 2026-11-19): a node whose one place is
   // the field is the node, drawn as its text. Each node gets a second place,
   // a link alone on a row.
   `*** [[id:${ANA}][Ana Alves]]\n*** [[id:${BRUNO}][Bruno Braga]]\n*** [[id:${CARLA}][Carla Costa]]\n` +
-  h(2, 'Library', '00000000-0000-0000-0000-000000000002') +
-  h(3, 'Ana Alves  :colega:', ANA) +
-  h(3, 'Bruno Braga  :colega:', BRUNO) +
-  h(3, 'Carla Costa  :colega:', CARLA) +
-  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  h(3, 'reuniao', 'pk000000-0000-4000-a000-000000000030') +
-  h(4, 'Fields', 'pk000000-0000-4000-a000-000000000031', ':KIND: fields\n') +
+  heading(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  heading(3, 'Ana Alves  :colega:', ANA) +
+  heading(3, 'Bruno Braga  :colega:', BRUNO) +
+  heading(3, 'Carla Costa  :colega:', CARLA) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'reuniao', 'pk000000-0000-4000-a000-000000000030') +
+  heading(4, 'Fields', 'pk000000-0000-4000-a000-000000000031', ':KIND: fields\n') +
   `***** [[ref:${PART}][participantes]]\n` +
-  h(3, 'colega', 'pk000000-0000-4000-a000-000000000032') +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'participantes', PART, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
-  h(4, 'Nodes tagged colega', 'pk000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n')
+  heading(3, 'colega', 'pk000000-0000-4000-a000-000000000032') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'participantes', PART, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
+  heading(4, 'Nodes tagged colega', 'pk000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n')
 
 function values(page: Page) {
   return page

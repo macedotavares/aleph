@@ -10,8 +10,10 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
+import { addClauseButton } from './search-panel.js'
 import { valueLinks } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { rowWithText } from './rows.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -72,13 +74,6 @@ const TAGGED_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* *\n:PROPERTIES:\n(?:.*\n
 // The anchor's heading as a whole line: a node's own Properties outline (`**** Properties`) holds the words too.
 const projectDef = (ws: Workspace) => (org(ws).split(/^\*\* Properties$/m)[1] ?? '').split(/^\*\*\* (?!project)/m)[0] ?? ''
 
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({ has: page.locator('.block-editor-input, .clone-pill', { hasText: new RegExp(`^${text}$`) }) })
-    .first()
-}
-
 const typeRow = (page: Page) =>
   page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Type$/ }) }).first()
 
@@ -94,13 +89,13 @@ const projectCell = (page: Page, n = 0) =>
 
 async function openDefinition(page: Page) {
   await gotoSection(page, 'Properties')
-  await row(page, 'project').locator('.outline-item-bullet').first().click()
+  await rowWithText(page, 'project').locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(500)
 }
 
 async function startProjectValue(page: Page, rowName = 'Launch', n = 0) {
   if (n === 0) await gotoSection(page, 'Notebook')
-  await row(page, rowName).locator('.outline-item-bullet').first().click()
+  await rowWithText(page, rowName).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(600)
   await openFieldFromTray(page, 'Project')
   await projectCell(page, n).locator('.outline-item-add-row').first().click()
@@ -119,6 +114,32 @@ const valueText = (page: Page, n = 0) =>
 const valueRow = (page: Page, n = 0) => projectCell(page, n).locator('.property-field-values .outline-item-row[data-property-value-id]').first()
 /** The id the drawer's project value names, with its label. */
 const named = (drawer: string) => /:project: \[\[id:([^\]]+)\]\[([^\]]+)\]\]/.exec(drawer)
+
+/** The field's drawer holds a Nodes field and its search. Free is the type a load assumes, so the drawer leaves it out (leaner files, 2026-11-25). */
+async function nodesWritten(ws: Workspace) {
+  await expect.poll(() => projectDef(ws)).toMatch(/:MULTI: false\n:VALUES: nodes\n/)
+  await expect.poll(() => projectDef(ws)).not.toMatch(/:TYPE:/)
+  await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+}
+
+/** A tag clause for #project, built in the field's search panel as in any search, and written. */
+async function addProjectClause(ws: Workspace) {
+  const { page } = ws
+  await addClauseButton(page, '+ Tag').click()
+  await page.locator('.search-clause-tag').last().locator('.search-clause-add-value').click()
+  await page.locator('.picker-popover .picker-item', { hasText: /^project$/ }).click()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
+}
+
+/** Launch's field is empty and the file holds no value for it: no `project` in its drawer, no Mercury, and no empty heading under Launch. */
+async function noValueLeft(ws: Workspace) {
+  await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+  expect(org(ws)).not.toContain('Mercury')
+  const text = org(ws)
+  const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
+  expect(launch).not.toMatch(/^\*+ $/m)
+}
 
 /** Launch's project made by `New "Mercury"` in a field with no search; its id. */
 async function newMercury(ws: Workspace): Promise<string> {
@@ -156,10 +177,7 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     expect(afterNodes).toEqual(expect.arrayContaining(['Type', 'Values']))
     expect(afterNodes).not.toContain('Suggest saved')
     expect(afterNodes).not.toContain('Default')
-    // Free is the type a load assumes, so the drawer leaves it out (leaner files, 2026-11-25).
-    await expect.poll(() => projectDef(ws)).toMatch(/:MULTI: false\n:VALUES: nodes\n/)
-    await expect.poll(() => projectDef(ws)).not.toMatch(/:TYPE:/)
-    await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+    await nodesWritten(ws)
 
     // One step takes the choice and its search back, and one puts both again.
     await page.keyboard.press('ControlOrMeta+z')
@@ -168,19 +186,11 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect.poll(() => projectDef(ws)).not.toMatch(/:KIND: search\n/)
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
-    // Free is the type a load assumes, so the drawer leaves it out (leaner files, 2026-11-25).
-    await expect.poll(() => projectDef(ws)).toMatch(/:MULTI: false\n:VALUES: nodes\n/)
-    await expect.poll(() => projectDef(ws)).not.toMatch(/:TYPE:/)
-    await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+    await nodesWritten(ws)
     await expect(page.locator('.search-setup-actions')).toBeVisible()
 
     // A tag clause, built in the panel as in any search.
-    await page.locator('.search-setup-actions button', { hasText: '+ Tag' }).click()
-    const clause = page.locator('.search-clause-tag').last()
-    await clause.locator('.search-clause-add-value').click()
-    await page.locator('.picker-popover .picker-item', { hasText: /^project$/ }).click()
-    await page.keyboard.press('Escape')
-    await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
+    await addProjectClause(ws)
 
     // The cell lists the #project nodes only.
     await startProjectValue(page)
@@ -224,11 +234,7 @@ test('Values off Nodes hides the search Nodes made, and Nodes brings the same on
     await openDefinition(page)
     await pick('Nodes')
     await expect(page.locator('.search-setup-actions')).toBeVisible()
-    await page.locator('.search-setup-actions button', { hasText: '+ Tag' }).click()
-    await page.locator('.search-clause-tag').last().locator('.search-clause-add-value').click()
-    await page.locator('.picker-popover .picker-item', { hasText: /^project$/ }).click()
-    await page.keyboard.press('Escape')
-    await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
+    await addProjectClause(ws)
     const searchId = searchIdOf(projectDef(ws))
     expect(searchId).not.toBeNull()
     const searchRow = page.locator(`.app-main .outline-item-row[data-row-block-id="${String(searchId)}"]`)
@@ -252,7 +258,7 @@ test('Values off Nodes hides the search Nodes made, and Nodes brings the same on
     expect(projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
 
     // The field's page: the same.
-    await row(page, 'project').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'project').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['project'])
     await expect(searchRow).toHaveCount(1)
     await pick('Freeform')
@@ -321,7 +327,7 @@ test('with no search, any node is a value, and a new name is a node that lives i
     await page.keyboard.press('ControlOrMeta+z')
     await expect(valueText(page)).toHaveText('')
     await expect(valueText(page).first()).toBeFocused()
-    await row(page, 'Launch').locator('.block-editor-input').first().click()
+    await rowWithText(page, 'Launch').locator('.block-editor-input').first().click()
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
     expect(org(ws)).not.toContain('Mercury')
   } finally {
@@ -352,11 +358,7 @@ test('undoing a first pick, then clicking elsewhere before the caret returns, le
     // The field is empty and the file holds no value for it: before the fix it
     // held `****** ` under Launch's `project`, an empty heading, and the
     // index a value pointing at that block.
-    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
-    expect(org(ws)).not.toContain('Mercury')
-    const text = org(ws)
-    const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
-    expect(launch).not.toMatch(/^\*+ $/m)
+    await noValueLeft(ws)
   } finally {
     await ws.close()
   }
@@ -378,11 +380,7 @@ test('undoing a first pick, then clicking on no row before the caret returns, le
     })
     await page.waitForTimeout(1500)
     await expect(valueText(page)).toHaveCount(0)
-    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
-    expect(org(ws)).not.toContain('Mercury')
-    const text = org(ws)
-    const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
-    expect(launch).not.toMatch(/^\*+ $/m)
+    await noValueLeft(ws)
   } finally {
     await ws.close()
   }
@@ -414,11 +412,7 @@ test('undoing a first pick, then opening another page within 250 ms, leaves no e
       lib.click()
     })
     await page.waitForTimeout(1500)
-    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
-    expect(org(ws)).not.toContain('Mercury')
-    const text = org(ws)
-    const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
-    expect(launch).not.toMatch(/^\*+ $/m)
+    await noValueLeft(ws)
   } finally {
     await ws.close()
   }
@@ -433,7 +427,7 @@ test('a node made in a cell is renamed in place and kept', async () => {
     await valueText(page).first().click()
     await page.keyboard.press('End')
     await page.keyboard.type(' II')
-    await row(page, 'Launch').locator('.block-editor-input').first().click()
+    await rowWithText(page, 'Launch').locator('.block-editor-input').first().click()
     await expect(valueText(page)).toHaveText('Mercury II')
     await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury II']))
 

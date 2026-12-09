@@ -1162,21 +1162,51 @@ export function applyOutlineOps(
   rows?: ReadonlyMap<string, BlockWithPlacement>,
 ): Map<string, BlockWithPlacement[]> {
   const out = new Map<string, BlockWithPlacement[]>()
-  const read = (key: string): readonly BlockWithPlacement[] | undefined => out.get(key) ?? lists.get(key)
+  const held: HeldLists = { lists, out, rows, read: (key) => out.get(key) ?? lists.get(key) }
   for (const op of ops) {
-    if (op.kind === 'move') applyMove(op, read, out, lists, rows)
-    else if (op.kind === 'reify') applyReify(op, read, out, lists)
-    else if (op.kind === 'create') applyCreate(op, read, out, lists, rows)
-    else if (op.kind === 'text') applyText(op, read, out, lists)
-    else if (op.kind === 'trash') applyTrash(op, read, out, lists)
-    else if (op.kind === 'task') applyTask(op, read, out, lists)
-    else if (op.kind === 'note') applyNote(op, read, out, lists)
-    else if (op.kind === 'restore') applyRestore(op, read, out, lists, rows)
-    else if (op.kind === 'unwrap') applyUnwrap(op, read, out, lists, rows)
+    if (op.kind === 'move') applyMove(op, held)
+    else if (op.kind === 'reify') applyReify(op, held)
+    else if (op.kind === 'create') applyCreate(op, held)
+    else if (op.kind === 'text') applyText(op, held)
+    else if (op.kind === 'trash') applyTrash(op, held)
+    else if (op.kind === 'task') applyTask(op, held)
+    else if (op.kind === 'note') applyNote(op, held)
+    else if (op.kind === 'restore') applyRestore(op, held)
+    else if (op.kind === 'unwrap') applyUnwrap(op, held)
     // A copy's rows, each made as a row is made, in the order made.
-    else for (const m of op.made) applyCreate(m, read, out, lists, rows)
+    else for (const m of op.made) applyCreate(m, held)
   }
   return out
+}
+
+/** The lists `applyOutlineOps` lands an edit's ops in, as it holds them between two ops. */
+interface HeldLists {
+  /** The lists it was given. */
+  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>
+  /** The lists the ops changed so far, each a new array. */
+  out: Map<string, BlockWithPlacement[]>
+  /** Its `rows`: the rows the edit makes, and the moved rows as the edit found them. */
+  rows: ReadonlyMap<string, BlockWithPlacement> | undefined
+  /** The list at `key` as the ops so far left it. */
+  read: (key: string) => readonly BlockWithPlacement[] | undefined
+}
+
+/** The key of every list `held` holds: those it was given, and those the ops made. */
+function listKeys(held: HeldLists): Set<string> {
+  return new Set([...held.lists.keys(), ...held.out.keys()])
+}
+
+/**
+ * Each list that shows `blockId` in your order, its rows of that block
+ * changed by `change`: a write to the block itself, which a list a view
+ * orders takes with its read (`shownInOrder`).
+ */
+function changeShown(held: HeldLists, blockId: string, change: (r: BlockWithPlacement) => BlockWithPlacement): void {
+  for (const key of listKeys(held)) {
+    const rows = held.read(key)
+    if (rows === undefined || !shownInOrder(rows, blockId)) continue
+    held.out.set(key, rows.map((r) => (r.block.id === blockId ? change(r) : r)))
+  }
 }
 
 /**
@@ -1184,24 +1214,18 @@ export function applyOutlineOps(
  * becomes the node's as the main process read it ahead (`rows`, by the new
  * placement), counted in its parent where the wrapper was.
  */
-function applyUnwrap(
-  op: UnwrapOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
-): void {
-  const clone = rows?.get(op.newPlacementId)
+function applyUnwrap(op: UnwrapOp, held: HeldLists): void {
+  const clone = held.rows?.get(op.newPlacementId)
   if (clone === undefined) return
-  for (const key of new Set([...lists.keys(), ...out.keys()])) {
-    const shown = read(key)
+  for (const key of listKeys(held)) {
+    const shown = held.read(key)
     const at = shown?.findIndex((r) => r.placement.id === op.placementId) ?? -1
     if (shown === undefined || at === -1) continue
     const wrapper = present(shown[at])
-    out.set(key, [...shown.slice(0, at), clone, ...shown.slice(at + 1)])
+    held.out.set(key, [...shown.slice(0, at), clone, ...shown.slice(at + 1)])
     if (wrapper.placement.parentId !== null) {
-      countRow(wrapper.placement.parentId, wrapper, -1, read, out, lists)
-      countRow(wrapper.placement.parentId, clone, 1, read, out, lists)
+      countRow(wrapper.placement.parentId, wrapper, -1, held)
+      countRow(wrapper.placement.parentId, clone, 1, held)
     }
   }
 }
@@ -1231,44 +1255,25 @@ export function restoredOwnLists(
 }
 
 /** A row back from the trash: the row kept for it, into its parent's list at its position, counted there. */
-function applyRestore(
-  op: RestoreOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
-): void {
-  const kept = rows?.get(op.placementId)
+function applyRestore(op: RestoreOp, held: HeldLists): void {
+  const kept = held.rows?.get(op.placementId)
   if (kept === undefined) return
   const key = listKey(op.parentId)
-  const target = read(key)
-  const hidden = kept.block.task === 'done' && op.parentId !== null && hidesDone(op.parentId, read, out, lists)
-  if (target !== undefined && !hidden) out.set(key, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), kept))
-  if (op.parentId !== null) countRow(op.parentId, kept, 1, read, out, lists)
+  const target = held.read(key)
+  const hidden = kept.block.task === 'done' && op.parentId !== null && hidesDone(op.parentId, held)
+  if (target !== undefined && !hidden) held.out.set(key, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), kept))
+  if (op.parentId !== null) countRow(op.parentId, kept, 1, held)
 }
 
 /**
  * A row's note written, on every row that shows its block in your order:
  * none when it is empty, as `toBlock` reads it.
  */
-function applyNote(
-  op: NoteOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): void {
-  for (const key of new Set([...lists.keys(), ...out.keys()])) {
-    const rows = read(key)
-    if (rows === undefined || !shownInOrder(rows, op.blockId)) continue
-    out.set(
-      key,
-      rows.map((r) => {
-        if (r.block.id !== op.blockId) return r
-        const { note: _note, ...rest } = r.block
-        return { ...r, block: laidOut({ ...rest, updatedAt: op.at, ...(op.note !== '' ? { note: op.note } : {}) }) }
-      }),
-    )
-  }
+function applyNote(op: NoteOp, held: HeldLists): void {
+  changeShown(held, op.blockId, (r) => {
+    const { note: _note, ...rest } = r.block
+    return { ...r, block: laidOut({ ...rest, updatedAt: op.at, ...(op.note !== '' ? { note: op.note } : {}) }) }
+  })
 }
 
 /** A block as `toBlock` lays it out, its keys in its order: what a row's equality reads. */
@@ -1299,12 +1304,7 @@ function laidOut(block: Block): Block {
  * of each list holding it, a done task left out where its parent's view
  * hides them, and the row with it, where the window holds that view.
  */
-function applyTask(
-  op: TaskOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): void {
+function applyTask(op: TaskOp, held: HeldLists): void {
   const ticked = (r: BlockWithPlacement): BlockWithPlacement => {
     const { task: _task, closedAt, ...rest } = r.block
     const block = laidOut({
@@ -1316,8 +1316,8 @@ function applyTask(
     return { ...r, block }
   }
   const parents = new Map<string, BlockWithPlacement>()
-  for (const key of new Set([...lists.keys(), ...out.keys()])) {
-    const rows = read(key)
+  for (const key of listKeys(held)) {
+    const rows = held.read(key)
     if (!rows?.some((r) => r.block.id === op.blockId)) continue
     // A list a view orders is counted, and its row left to the read.
     const inOrder = shownInOrder(rows, op.blockId)
@@ -1327,32 +1327,27 @@ function applyTask(
       if (r.placement.parentId !== null) parents.set(r.placement.parentId, changed)
       return inOrder ? changed : r
     })
-    if (inOrder) out.set(key, next)
+    if (inOrder) held.out.set(key, next)
   }
   for (const [parentId, row] of parents) {
     const { task: _now, ...plain } = row.block
     const was: BlockWithPlacement = { ...row, block: laidOut({ ...plain, ...(op.before !== null ? { task: op.before } : {}) }) }
-    countRow(parentId, was, -1, read, out, lists)
-    countRow(parentId, row, 1, read, out, lists)
+    countRow(parentId, was, -1, held)
+    countRow(parentId, row, 1, held)
     // A done task leaves the list of a parent whose view hides them.
-    if (op.after === 'done' && hidesDone(parentId, read, out, lists)) {
+    if (op.after === 'done' && hidesDone(parentId, held)) {
       const key = listKey(parentId)
-      const shown = read(key)
+      const shown = held.read(key)
       const gone = shown?.find((r) => r.block.id === op.blockId)
-      if (shown !== undefined && gone !== undefined) out.set(key, without(shown, gone))
+      if (shown !== undefined && gone !== undefined) held.out.set(key, without(shown, gone))
     }
   }
 }
 
 /** Whether a row the lists hold shows `parentId` with a view that hides done tasks. */
-function hidesDone(
-  parentId: string,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): boolean {
-  return [...new Set([...lists.keys(), ...out.keys()])].some((key) =>
-    (read(key) ?? []).some((r) => r.block.id === parentId && r.block.view?.hideDone === true),
+function hidesDone(parentId: string, held: HeldLists): boolean {
+  return [...listKeys(held)].some((key) =>
+    (held.read(key) ?? []).some((r) => r.block.id === parentId && r.block.view?.hideDone === true),
   )
 }
 
@@ -1366,34 +1361,23 @@ function shownInOrder(rows: readonly BlockWithPlacement[], blockId: string): boo
 }
 
 /** A row taken away: out of every list that shows its placement, and counted out of its parent. */
-function applyTrash(
-  op: TrashOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): void {
+function applyTrash(op: TrashOp, held: HeldLists): void {
   const key = listKey(op.parentId)
-  const rows = read(key)
+  const rows = held.read(key)
   const gone = rows?.find((r) => r.placement.id === op.placementId)
   if (rows === undefined || gone === undefined) return
-  out.set(key, without(rows, gone))
-  if (op.parentId !== null) countRow(op.parentId, gone, -1, read, out, lists)
+  held.out.set(key, without(rows, gone))
+  if (op.parentId !== null) countRow(op.parentId, gone, -1, held)
 }
 
 /** A row made: into its parent's list at its position, and counted there. */
-function applyCreate(
-  op: Pick<CreateOp, 'placementId' | 'parentId'>,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
-): void {
-  const made = rows?.get(op.placementId)
+function applyCreate(op: Pick<CreateOp, 'placementId' | 'parentId'>, held: HeldLists): void {
+  const made = held.rows?.get(op.placementId)
   if (made === undefined) return
   const key = listKey(op.parentId)
-  const target = read(key)
-  if (target !== undefined) out.set(key, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), made))
-  if (op.parentId !== null) countRow(op.parentId, made, 1, read, out, lists)
+  const target = held.read(key)
+  if (target !== undefined) held.out.set(key, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), made))
+  if (op.parentId !== null) countRow(op.parentId, made, 1, held)
 }
 
 /**
@@ -1403,44 +1387,31 @@ function applyCreate(
  * other link it gains comes with the main process's answer, as its node's
  * tags do.
  */
-function applyText(
-  op: TextOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): void {
+function applyText(op: TextOp, held: HeldLists): void {
   const linked = idLinks(op.content)
-  for (const key of new Set([...lists.keys(), ...out.keys()])) {
-    const rows = read(key)
-    if (rows === undefined || !shownInOrder(rows, op.blockId)) continue
-    out.set(
-      key,
-      rows.map((r) => {
-        if (r.block.id !== op.blockId) return r
-        const block = { ...r.block, content: op.content, type: contentKind(op.content, r.block.kind ?? null), updatedAt: op.at }
-        if (r.facts === undefined) return { ...r, block }
-        const tints = r.facts.links
-        // In the order the links table lists them, by node.
-        const links: Record<string, string[] | null> = {}
-        for (const id of linked) {
-          const tags = id in tints ? tints[id] : op.links?.[id]
-          if (tags !== undefined) links[id] = tags
-        }
-        // A paste that fills an empty row sets its origin exactly (F6,
-        // `updateBlock`'s `origin` in the main process).
-        if (op.origin !== undefined) {
-          const { changedBy: _app, origin: _was, ...facts } = r.facts
-          return { ...r, block, facts: { ...facts, ...(op.origin.after !== null ? { origin: op.origin.after } : {}), links } }
-        }
-        // Your text edit says so where the row came from elsewhere, and takes
-        // an app's mark away (F6, `markTextEdit` in the main process).
-        if (op.content === op.before) return { ...r, block, facts: { ...r.facts, links } }
-        const { changedBy: _app, ...facts } = r.facts
-        const origin = facts.origin !== undefined && !facts.origin.endsWith(', edited') ? `${facts.origin}, edited` : facts.origin
-        return { ...r, block, facts: { ...facts, ...(origin !== undefined ? { origin } : {}), links } }
-      }),
-    )
-  }
+  changeShown(held, op.blockId, (r) => {
+    const block = { ...r.block, content: op.content, type: contentKind(op.content, r.block.kind ?? null), updatedAt: op.at }
+    if (r.facts === undefined) return { ...r, block }
+    const tints = r.facts.links
+    // In the order the links table lists them, by node.
+    const links: Record<string, string[] | null> = {}
+    for (const id of linked) {
+      const tags = id in tints ? tints[id] : op.links?.[id]
+      if (tags !== undefined) links[id] = tags
+    }
+    // A paste that fills an empty row sets its origin exactly (F6,
+    // `updateBlock`'s `origin` in the main process).
+    if (op.origin !== undefined) {
+      const { changedBy: _app, origin: _was, ...facts } = r.facts
+      return { ...r, block, facts: { ...facts, ...(op.origin.after !== null ? { origin: op.origin.after } : {}), links } }
+    }
+    // Your text edit says so where the row came from elsewhere, and takes
+    // an app's mark away (F6, `markTextEdit` in the main process).
+    if (op.content === op.before) return { ...r, block, facts: { ...r.facts, links } }
+    const { changedBy: _app, ...facts } = r.facts
+    const origin = facts.origin !== undefined && !facts.origin.endsWith(', edited') ? `${facts.origin}, edited` : facts.origin
+    return { ...r, block, facts: { ...facts, ...(origin !== undefined ? { origin } : {}), links } }
+  })
 }
 
 /**
@@ -1450,15 +1421,10 @@ function applyText(
  * clone's placement, one rendering, no clone mark, and the node's tags on
  * its link. The wrapper's own list starts empty.
  */
-function applyReify(
-  op: ReifyOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): void {
+function applyReify(op: ReifyOp, held: HeldLists): void {
   let swapped: [BlockWithPlacement, BlockWithPlacement] | null = null
-  for (const key of new Set([...lists.keys(), ...out.keys()])) {
-    const rows = read(key)
+  for (const key of listKeys(held)) {
+    const rows = held.read(key)
     const at = rows?.findIndex((r) => r.placement.id === op.placementId) ?? -1
     if (rows === undefined || at === -1) continue
     const clone = present(rows[at])
@@ -1473,16 +1439,16 @@ function applyReify(
       isClone: false,
       facts: { places: 1, fields: 'none', children: 0, tasks: { done: 0, total: 0 }, links: { [op.canonicalId]: clone.tags ?? [] } },
     }
-    out.set(key, [...rows.slice(0, at), wrapper, ...rows.slice(at + 1)])
+    held.out.set(key, [...rows.slice(0, at), wrapper, ...rows.slice(at + 1)])
     swapped = [clone, wrapper]
   }
-  out.set(listKey(op.wrapperId), [])
+  held.out.set(listKey(op.wrapperId), [])
   // The parent counts the wrapper where it counted the clone: a task's clone
   // was a task, the wrapper isn't.
   const parentId = swapped?.[0].placement.parentId ?? null
   if (swapped !== null && parentId !== null) {
-    countRow(parentId, swapped[0], -1, read, out, lists)
-    countRow(parentId, swapped[1], 1, read, out, lists)
+    countRow(parentId, swapped[0], -1, held)
+    countRow(parentId, swapped[1], 1, held)
   }
 }
 
@@ -1579,19 +1545,13 @@ export function rowsMovedBy(
   return out
 }
 
-function applyMove(
-  op: MoveOp,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-  rows: ReadonlyMap<string, BlockWithPlacement> | undefined,
-): void {
+function applyMove(op: MoveOp, held: HeldLists): void {
   const fromKey = listKey(op.from.parentId)
   const toKey = listKey(op.to.parentId)
-  const source = read(fromKey)
+  const source = held.read(fromKey)
   const there = source?.find((r) => r.placement.id === op.placementId)
-  if (source !== undefined && there !== undefined) out.set(fromKey, without(source, there))
-  const found = there ?? rows?.get(op.placementId)
+  if (source !== undefined && there !== undefined) held.out.set(fromKey, without(source, there))
+  const found = there ?? held.rows?.get(op.placementId)
   if (found === undefined) return
   // Its place in the view it left goes with it: the window moves rows into
   // lists in your order only.
@@ -1600,15 +1560,15 @@ function applyMove(
     ...(fromKey === toKey ? found : unplaced),
     placement: { ...found.placement, parentId: op.to.parentId, position: op.to.position },
   }
-  const target = read(toKey)
+  const target = held.read(toKey)
   // A done task goes out of sight under a parent whose view hides them.
-  const hidden = moved.block.task === 'done' && op.to.parentId !== null && hidesDone(op.to.parentId, read, out, lists)
+  const hidden = moved.block.task === 'done' && op.to.parentId !== null && hidesDone(op.to.parentId, held)
   if (target !== undefined && !hidden) {
-    out.set(toKey, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), moved))
+    held.out.set(toKey, insertByPosition(target.filter((r) => r.placement.id !== op.placementId), moved))
   }
   if (fromKey === toKey) return
-  if (op.from.parentId !== null) countRow(op.from.parentId, moved, -1, read, out, lists)
-  if (op.to.parentId !== null) countRow(op.to.parentId, moved, 1, read, out, lists)
+  if (op.from.parentId !== null) countRow(op.from.parentId, moved, -1, held)
+  if (op.to.parentId !== null) countRow(op.to.parentId, moved, 1, held)
 }
 
 /**
@@ -1647,19 +1607,12 @@ function insertByPosition(rows: readonly BlockWithPlacement[], row: BlockWithPla
  * `batchChildFacts` counts them, a done task left out where the parent's
  * view hides done tasks.
  */
-function countRow(
-  parentId: string,
-  row: BlockWithPlacement,
-  sign: 1 | -1,
-  read: (key: string) => readonly BlockWithPlacement[] | undefined,
-  out: Map<string, BlockWithPlacement[]>,
-  lists: ReadonlyMap<string, readonly BlockWithPlacement[]>,
-): void {
+function countRow(parentId: string, row: BlockWithPlacement, sign: 1 | -1, held: HeldLists): void {
   const task = row.block.task ?? null
-  for (const key of new Set([...lists.keys(), ...out.keys()])) {
-    const rows = read(key)
+  for (const key of listKeys(held)) {
+    const rows = held.read(key)
     if (!rows?.some((r) => r.block.id === parentId && r.facts !== undefined)) continue
-    out.set(
+    held.out.set(
       key,
       rows.map((r) => {
         if (r.block.id !== parentId || r.facts === undefined) return r

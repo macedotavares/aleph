@@ -36,6 +36,7 @@ import { statement } from '../db/statements.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx, SearchesPort } from './context.js'
 import { liveAmong } from './library-filing.js'
+import { WriteHold } from './write-hold.js'
 import {
   ABOVE_SQL,
   MEANING_POOL_LIMIT,
@@ -179,9 +180,8 @@ export class SearchKeeper implements SearchesPort {
   private readonly margin: number
   private readonly movedRows: number
   private readonly runs: WholeRuns | null
-  /** Resolved once the large write that holds the thread's runs back has ended; null with none running. */
-  private held: Promise<void> | null = null
-  private unheld: (() => void) | null = null
+  /** Holds the thread's runs back while a large write of your own runs. */
+  private readonly gate = new WriteHold()
 
   /**
    * `runs`: where a whole run goes, the search thread; without it, here.
@@ -195,26 +195,13 @@ export class SearchKeeper implements SearchesPort {
     this.movedRows = movedRows
   }
 
-  /**
-   * A large write of your own runs in slices (EA15b part 3,
-   * `write-line.ts`): until it ends, no whole run starts on the search
-   * thread, a first one or one that runs again. The thread reads through a
-   * connection of its own, which sees committed rows alone, so a run begun
-   * in the middle of the write would read the index from before it and miss
-   * the slices already made, which its `since` no longer names. A run out
-   * when the write began stands: its `since` names every slice. `unhold`
-   * lets the runs that waited start, on the write committed or rolled back.
-   */
+  /** No whole run starts on the search thread until a large write of your own ends (`WriteHold`). */
   hold(): void {
-    if (this.held !== null) return
-    this.held = new Promise((resolve) => (this.unheld = resolve))
+    this.gate.hold()
   }
 
   unhold(): void {
-    const go = this.unheld
-    this.held = null
-    this.unheld = null
-    go?.()
+    this.gate.unhold()
   }
 
   /**
@@ -490,7 +477,7 @@ export class SearchKeeper implements SearchesPort {
           // A run on the thread waits for a large write to end (`hold`): what
           // it reads is then what the session's connection holds, and `since`
           // starts from there.
-          while (this.runs !== null && this.held !== null) await this.held
+          while (this.runs !== null && this.gate.waiting !== null) await this.gate.waiting
           if (generation !== this.generation) return null
           running.since.clear()
           running.again = false

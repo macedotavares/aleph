@@ -7,10 +7,8 @@
 
 import type { FormulaValue } from '../types/formula.js'
 import { readNumber } from './numbers.js'
-import { asNumberIfBoolean, compareText, compareValues, num, readDay, text } from './values.js'
+import { asNumberIfBoolean, compareText, compareValues, holds, num, readDay, text, type ComparisonOp } from './values.js'
 import { present } from '../present'
-
-type Op = '=' | '<>' | '<' | '>' | '<=' | '>='
 
 function wildcard(pattern: string): RegExp | null {
   if (!/[*?~]/u.test(pattern)) return null
@@ -30,23 +28,6 @@ function wildcard(pattern: string): RegExp | null {
   return new RegExp(`^${source}$`, 'iu')
 }
 
-function holds(op: Op, c: -1 | 0 | 1): boolean {
-  switch (op) {
-    case '=':
-      return c === 0
-    case '<>':
-      return c !== 0
-    case '<':
-      return c < 0
-    case '>':
-      return c > 0
-    case '<=':
-      return c <= 0
-    case '>=':
-      return c >= 0
-  }
-}
-
 /** The test a criterion makes of each item. Booleans are the numbers 1 and 0 here, as LibreOffice matches them. */
 export function criterion(given: FormulaValue, mark: '.' | ','): (item: FormulaValue) => boolean {
   const c = asNumberIfBoolean(given)
@@ -55,7 +36,7 @@ export function criterion(given: FormulaValue, mark: '.' | ','): (item: FormulaV
     return (item) => asNumberIfBoolean(item).kind === c.kind && compareValues(item, c) === 0
   }
   const m = /^(<=|>=|<>|<|>|=)?(.*)$/su.exec(c.value) ?? []
-  const op = (m[1] ?? '=') as Op
+  const op = (m[1] ?? '=') as ComparisonOp
   const rest = m[2] ?? ''
   if (rest === '') {
     const empty = (item: FormulaValue): boolean => item.kind === 'empty' || (item.kind === 'text' && item.value === '')

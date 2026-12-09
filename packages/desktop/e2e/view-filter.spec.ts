@@ -15,9 +15,9 @@ import type { Page } from 'playwright'
 import { centreBelow, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { editorWithText } from './rows.js'
 
-const STAMP = '[2026-11-16 Mon 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const LIST = 'vf000000-0000-4000-a000-000000000001'
 const id = (n: number) => `vf000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
 
@@ -38,7 +38,6 @@ const drawerOf = (ws: Workspace, blockId: string) => {
   const at = text.indexOf(`:ID: ${blockId}`)
   return at === -1 ? '' : text.slice(at, text.indexOf(':END:', at))
 }
-const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
 /** Every row's text under the list, in the order shown, depth first. */
 const shownUnder = (page: Page) =>
   page.evaluate((list) => {
@@ -50,7 +49,7 @@ const shownUnder = (page: Page) =>
 const open = (page: Page, blockId: string) => page.locator(`.outline-item-row[data-row-block-id="${blockId}"]`).first().locator('.outline-item-bullet').first().click()
 
 async function openView(page: Page): Promise<void> {
-  await text(page, 'Week').click({ button: 'right' })
+  await editorWithText(page, 'Week').click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
   await expect(page.locator('.view-panel')).toBeVisible()
 }
@@ -77,11 +76,11 @@ test('a filter keeps the matching rows under their parents, in the file and afte
     await expect(chip).toHaveAttribute('title', '2 of the 7 nodes under it match the filter, each shown under its parents.')
 
     // A row typed out of the filter stays until it's left.
-    await text(page, 'Talk about the budget').click()
+    await editorWithText(page, 'Talk about the budget').click()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Talk about the room')
     await page.waitForTimeout(600)
-    await expect(text(page, 'Talk about the room')).toBeVisible()
+    await expect(editorWithText(page, 'Talk about the room')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect.poll(() => shownUnder(page)).toEqual(['Project', 'A step', "The budget's detail"])
     await expect(chip).toContainText('Filtered: 1 of 7')

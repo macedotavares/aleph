@@ -12,20 +12,10 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { rowWithText } from './rows.js'
 
 async function expand(page: Page, text: string) {
-  await row(page, text).locator('.outline-item-bullet').first().click()
+  await rowWithText(page, text).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(400)
 }
 
@@ -70,7 +60,7 @@ test.describe('one tag, one page', () => {
 
       // ---- route B: Tags, then hoist the tag ---------------------------
       await gotoTagsRoot(page)
-      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       const viaHoist = await pageShape(page)
 
@@ -89,7 +79,7 @@ test.describe('one tag, one page', () => {
     const { page } = ws
     try {
       await gotoTagsRoot(page)
-      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       // References, by its heading: Related, under it, is a listing too.
       const references = page.locator('.references-section', { has: page.locator('.references-heading') })
@@ -107,7 +97,7 @@ test.describe('one tag, one page', () => {
       await gotoTagsRoot(page)
       await expand(page, 'task')
       await expand(page, 'Fields')
-      const binding = row(page, 'status')
+      const binding = rowWithText(page, 'status')
       await expect(binding.locator('.binding-required-word')).toHaveText('optional')
       await binding.locator('.binding-required-word').click()
       await page.waitForTimeout(500)
@@ -129,7 +119,7 @@ test.describe('one tag, one page', () => {
       await expand(page, 'task')
       // Hoist into `Fields` and use the outliner's own add row — the same
       // gesture that adds a block anywhere else in the app.
-      await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await page.locator('.outline-item-add-row').first().click()
       await page.waitForTimeout(400)
@@ -137,10 +127,10 @@ test.describe('one tag, one page', () => {
       await page.locator('.hoist-title').first().click()
       await page.waitForTimeout(1200)
 
-      await expect(row(page, 'publisher')).toBeVisible()
+      await expect(rowWithText(page, 'publisher')).toBeVisible()
       // …and it is a real definition under the Properties anchor.
       await gotoSection(page, 'Properties')
-      await expect(row(page, 'publisher')).toBeVisible()
+      await expect(rowWithText(page, 'publisher')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -157,7 +147,7 @@ test.describe('a tag is a block wherever it appears', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Properties')
-      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(800)
 
       const section = page.locator('.references-section', { has: page.locator('.references-heading') })
@@ -177,7 +167,7 @@ test.describe('a tag is a block wherever it appears', () => {
       await entry.locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(800)
       await expect(page.locator('.hoist-title')).toHaveText('task')
-      await expect(row(page, 'Fields')).toBeVisible()
+      await expect(rowWithText(page, 'Fields')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -190,7 +180,7 @@ test.describe('a property placed in a tag\'s Fields', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Properties')
-      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(800)
 
       const section = page.locator('.references-section', { has: page.locator('.references-heading') })
@@ -246,7 +236,7 @@ test.describe('a container keeps its kind', () => {
     try {
       await gotoTagsRoot(page)
       await expand(page, 'task')
-      await row(page, 'Fields').click({ button: 'right' })
+      await rowWithText(page, 'Fields').click({ button: 'right' })
       await page.waitForTimeout(400)
       const menu = page.locator('.block-context-menu')
       await expect(menu).toBeVisible()
@@ -254,7 +244,7 @@ test.describe('a container keeps its kind', () => {
       await page.keyboard.press('Escape')
 
       await gotoSection(page, 'Properties')
-      await row(page, 'notes').click({ button: 'right' })
+      await rowWithText(page, 'notes').click({ button: 'right' })
       await page.waitForTimeout(400)
       await expect(page.locator('.block-context-menu')).toBeVisible()
       await expect(page.locator('.block-context-menu')).not.toContainText('Turn into search node')

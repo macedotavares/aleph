@@ -26,7 +26,11 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
    no guard (below, Memory).
 3. **The full unit suite: once a stage, at its end, after asking the user.**
    `pnpm test:guarded --full` runs it on one worker. Never two full runs in
-   a row.
+   a row. Beside it, before the stage's tag, the packaged-app spec
+   (`e2e/packaged-app.spec.ts`: the windows' settings, the CSP, the fuses)
+   runs against the stage's scratch build, as item 4 runs a spec (the user's
+   answer of 2026-12-08, macedotavares/aleph-backlog#1434, in place of a run
+   in GitHub Actions). It takes under a minute, and a failure holds the tag.
 4. **E2E specs: against a build kept in the scratchpad** (below, The
    user's Aleph), the specs that cover the change, `--workers=1`. The full
    e2e suite runs only when the user asks for it.
@@ -206,6 +210,60 @@ that hold it, run before the commit.
   (macedotavares/aleph-backlog#1296); a run's JSON report has each test's
   time.
 
+### A red run
+
+Since 2026-12-08 (the user's word), a Claude session, on the Mac or in the
+cloud, sees each red run and acts on it before other work. Before this rule,
+51 red runs went unread from 2026-12-04 to 2026-12-07.
+
+- **Who sees it.** A scheduled cloud session, "Unit tests on GitHub: the
+  morning check", reads the latest finished run on main each day at 03:41
+  UTC (the scheduled task's prompt points here). Once
+  macedotavares/aleph-backlog#1453 is built, the board's hook shows a red
+  run at every session's start too, on the Mac and in the cloud.
+- **While GitHub starts no job** (a billing or spending-limit stop), nothing
+  else runs the whole suite between a stage's ends: the Mac runs a change's
+  own test files. So the morning check runs it itself, `pnpm test:guarded
+  --full` on main's head, about 40 minutes. It skips the run when main hasn't
+  moved since its last one. It writes the result, with the commit, as a
+  comment on the open note that names the stop, and a failure is a red run
+  like GitHub's.
+- **Who takes it.** The first session that meets a red run no note names,
+  before other work. It posts the note first:
+  - a `report`, `for:any`, titled `Red run: unit tests on GitHub, run <id>
+    on <short sha>`;
+  - the run's link;
+  - one line for each failing test, each with its checkbox.
+
+  The failing tests are the run's annotations:
+
+  ```
+  j=$(gh api repos/macedotavares/aleph/actions/runs/<id>/jobs --jq '.jobs[0].id')
+  gh api "repos/macedotavares/aleph/check-runs/$j/annotations?per_page=100" \
+    --jq '.[] | select(.annotation_level=="failure") | "\(.path):\(.start_line) \(.message)"'
+  ```
+
+  A failing test an open note already lists gets a comment on that note,
+  not a line of its own.
+- **Each failure.** The session runs the test here with `pnpm test:guarded
+  <file>`, then:
+  - **It fails here too.** The session fixes it, with the test that holds
+    it. If an open `working` note holds the file, it asks on that note
+    instead.
+  - **It passes here.** The test hangs on the machine's speed, which "A
+    machine's speed", above, says to fix. Seen in one run, it stays a line on the note.
+    Seen in a second run, it is filed as a `bug` item, or added to the item
+    already open for it.
+  - **It is a gate's own test failing on the gate's data** (a protected
+    file). It is handed to the gates session, on its working note.
+  - **The job never started** (a billing or spending-limit stop). The
+    session posts one `for:any` note naming it for the user, unless one is
+    open already.
+- **When the note closes.** A line is ticked when it is fixed (with the
+  commit), filed (with the item) or handed on (with the note). The note
+  closes when every line is ticked, or at the next green run, which ticks
+  whatever is left.
+
 ## Memory
 
 The Mac has 16 GB and often only ~3.5 GB free. On 2026-10-05 a random-walk
@@ -264,6 +322,14 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
 
   `$SCRATCH` is your own scratchpad. `launchWith(org, { env })` passes a
   test's own variables to the app.
+- **A spec builds from the harness** (test audit EA13, EB11, EC12): a
+  fixture's drawers and headings from `test-support/org-headings.ts`
+  (`drawer`, `heading`, and `madeAt` for a fixture whose times are read),
+  its rows found with `e2e/rows.ts`, a block trashed and the Trash emptied
+  with `e2e/trash.ts`, a search node opened and its results read with
+  `e2e/search-panel.ts`, and the value fixtures' pane with
+  `e2e/value-cells.ts`. A spec writes its own only for what none of them
+  does.
 - **`env -u ELECTRON_RUN_AS_NODE`** before every e2e run and every `open` of
   the app: the VS Code host exports it, and the app then starts as plain
   Node ("bad option: --user-data-dir", or no window at all).

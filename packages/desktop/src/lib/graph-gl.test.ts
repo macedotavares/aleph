@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { edgeOrder } from './graph-edge-order.js'
 import { DASHED_ALPHA, edgeAlpha, edgeSteps, nodeLists, SEARCH_EDGE_ALPHA } from './graph-gl.js'
-import { createScene, paintIds } from './graph-scene.js'
+import { createScene } from './graph-scene.js'
+import { paintIds } from '../../test-support/scene-paints.js'
 import { present } from '@aleph/shared'
 
 const GREY = 'rgb(100, 100, 100)'

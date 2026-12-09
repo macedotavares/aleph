@@ -27,6 +27,7 @@ import { appendFileSync } from 'node:fs'
 import type { Database } from 'better-sqlite3'
 import type { CalendarDay, CalendarYear, ChangeSet } from '@aleph/shared'
 import { calendarYears, daysOfYears, listCalendarDays, readCalendarYears, yearDays } from './calendar-blocks.js'
+import { WriteHold } from './write-hold.js'
 
 /** The years a change set says to read again: the Calendar's own list changed, or these years' days did. */
 interface DaysIn {
@@ -45,9 +46,8 @@ export class DaysKeeper {
   private answer: CalendarDay[] | null = null
   private build: Build | null = null
   private generation = 0
-  /** Resolved once the large write that holds the thread's reads back has ended; null with none running. */
-  private held: Promise<void> | null = null
-  private unheld: (() => void) | null = null
+  /** Holds the thread's reads back while a large write of your own runs. */
+  private readonly gate = new WriteHold()
   private readonly read: (() => Promise<CalendarYear[] | null>) | null
   private readonly verifyLog: string | null
 
@@ -56,17 +56,13 @@ export class DaysKeeper {
     this.verifyLog = verifyLog
   }
 
-  /** No first read starts on the search thread until a large write of your own ends. */
+  /** No whole read starts on the search thread until a large write of your own ends (`WriteHold`). */
   hold(): void {
-    this.held ??= new Promise((resolve) => {
-      this.unheld = resolve
-    })
+    this.gate.hold()
   }
 
   unhold(): void {
-    const go = this.unheld
-    this.held = this.unheld = null
-    go?.()
+    this.gate.unhold()
   }
 
   /** Every day in date order: kept, or read first (on the thread when there is one). */
@@ -104,7 +100,7 @@ export class DaysKeeper {
     const build: Build = { since: { calendar: false, years: new Set() }, done: Promise.resolve() }
     build.done = (async () => {
       // A read on the thread waits for a large write to end (`hold`).
-      while (this.read !== null && this.held !== null) await this.held
+      while (this.read !== null && this.gate.waiting !== null) await this.gate.waiting
       if (generation !== this.generation) return
       build.since = { calendar: false, years: new Set() }
       const read = this.read === null ? null : await this.read()

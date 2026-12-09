@@ -9,9 +9,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { writtenValues } from '../test-support/org-text.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const MEETING = 'rp000000-0000-4000-a000-000000000001'
 const NOTE = 'rp000000-0000-4000-a000-000000000002'
 const GYM = 'rp000000-0000-4000-a000-000000000003'

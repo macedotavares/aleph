@@ -19,17 +19,8 @@ interface PortalTarget {
   ancestors: string[]
 }
 
-/**
- * Marks a placement this hook invented for a block that has none.
- *
- * Exported so a caller can tell a stand-in from a real placement before
- * attempting anything that writes to the placements table.
- */
+/** Marks a placement this hook invented for a block that has none: no real placement's id starts with it. */
 const UNPLACED_PREFIX = 'unplaced:'
-
-export function isUnplacedPlacementId(id: string): boolean {
-  return id.startsWith(UNPLACED_PREFIX)
-}
 
 export type PortalTargetState =
   | { status: 'loading' }

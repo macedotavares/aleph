@@ -163,7 +163,14 @@ approval that blocking needs.
    word): they run in GitHub Actions on every push to main and block nothing
    (`.github/workflows/unit.yml`, macedotavares/aleph-backlog#1248,
    `docs/testing.md`, On every push). The gates and the scanners stay as
-   written here.
+   written here. **Held again 2026-12-08** (the user's answers on
+   macedotavares/aleph-backlog#1434): the gates stay local until the public
+   release, and the packaged-app spec, in place of a run in Actions, joins
+   the routine at a stage's end (`docs/testing.md`, The routine). Updates are
+   watched without Actions: GitHub's Dependabot alerts (a repository setting,
+   no pull requests), and a check in `pnpm audit:deps` that fails when the
+   installed Electron is outside its three supported majors or behind its
+   line's latest release.
 3. **ESLint 10, flat config.** ESLint 9 reached end of life on 2026-08-06.
    typescript-eslint's `strictTypeChecked` and `stylisticTypeChecked` are the
    core. CH1's first step is checking each plugin's peer range on ESLint 10
@@ -184,7 +191,8 @@ approval that blocking needs.
    `contextIsolation` on, `sandbox` on), a CSP, `window.require` undefined,
    and the fuses. It runs with the rest of the e2e suite and uses the
    scratchpad build (`E2E_APP`). `electronegativity` runs once as a scan only,
-   since its maintenance is in doubt.
+   since its maintenance is in doubt (run 2026-12-08, no new finding:
+   `docs/quality/security-findings.md`, The Electronegativity scan).
 7. **A session reads less, finds more.** CH2's tools exist because the cause
    of most pitfalls is a session that could not see the code that already
    exists.
@@ -355,6 +363,28 @@ test audit:
    the code is worked.
 
 Security fixes are not in this list. Each is an item of its own from CH0.
+
+**Where CH ends** (the user's answer of 2026-12-08, of three: these four
+steps; these and the type escapes at zero; every gate at zero). CH3 is done
+when steps 1 to 4 are:
+
+- Step 1, correctness: done 2026-12-08 (the type-aware rules' correctness
+  findings at zero).
+- Step 2, dead code: done 2026-12-08 (knip at zero in every kind).
+- Step 3, the duplicated helpers: the twelve clones left on 2026-12-08.
+  Groups M and N merged six of them the same day. Of the six left, 7 and 28
+  have their answers (the clause row's split, the design system), and four
+  are in files other sessions hold: OutlineItem's 15 and 18, session 14 and
+  document 34 (`docs/plans/merge-duplicates.md`, Where it stands).
+- Step 4, the six files over 2,000 lines split, one a session.
+
+What stays frozen then (on 2026-12-08: 2,203 lint findings, 21 more files over
+their ceiling, 136 boundary violations, 288 `as unknown as`) gets no pass of
+its own. It falls by step 5's rule as the code is worked, and the ratchet
+keeps each number from rising. CH4 ends with the test audit. CH3 ships as a
+stage at the commit that completes step 4: its mark in `docs/roadmap.md`, the
+version, the tag and the archive move (`docs/roadmap.md`, Cross-roadmap
+conventions).
 
 ### CH4: mutation testing (inside the test audit, 01a2053f-d965)
 

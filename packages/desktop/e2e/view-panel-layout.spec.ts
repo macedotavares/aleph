@@ -13,9 +13,11 @@ import type { Page } from 'playwright'
 import { textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
+import { editorWithText } from './rows.js'
 
 const STAMP = '[2026-11-20 Fri 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 const id = (n: number) => `vp000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`
 const RECIPES = id(1)
 const TEMPO = id(2)
@@ -36,10 +38,8 @@ ${drawer(id(9))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** tempo
 ${drawer(TEMPO, ':TYPE: number\n:MULTI: false\n')}`
 
-const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
-
 async function openView(page: Page, name: string): Promise<void> {
-  await text(page, name).click({ button: 'right' })
+  await editorWithText(page, name).click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
   await expect(page.locator('.view-panel')).toBeVisible()
   await page.waitForTimeout(400)

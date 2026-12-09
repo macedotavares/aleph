@@ -12,14 +12,14 @@ import { textInk, elementInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText, quitApp } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { trashBlock } from './trash.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
 // (test-support/away-from-midnight.ts, docs/test-audit.md, EC7).
 await awayFromMidnight()
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const NOTE = 'af000000-0000-4000-a000-000000000001'
 
 const SOURCE = `* Root
@@ -162,10 +162,7 @@ ${drawer(LONG)}`
       .locator('.block-editor-input', { hasText: text })
       .first()
       .evaluate((el) => el.getBoundingClientRect().width)
-    await page.evaluate(
-      (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId }),
-      LONG,
-    )
+    await trashBlock(page, LONG)
     await expect.poll(() => readOrg(ws)).not.toContain(LONG)
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
@@ -218,12 +215,8 @@ ${drawer(DEEP)}`
   const ws = await launchWith(source)
   try {
     let page = ws.page
-    const trash = (blockId: string) => page.evaluate(
-      (id) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: id }),
-      blockId,
-    )
     await gotoSection(page, 'Notebook')
-    await trash(NOTE)
+    await trashBlock(page, NOTE)
     await expect.poll(() => readTrash(ws) ?? '').toContain(NOTE)
     // Two days back, in the folder's trash file, which a fresh index reads;
     // written with the app shut, which writes the file as it quits.
@@ -239,7 +232,7 @@ ${drawer(DEEP)}`
     rmSync(join(ws.dir, '.aleph', 'devices'), { recursive: true, force: true })
     page = await ws.reopen()
     await gotoSection(page, 'Notebook')
-    await trash(DEEP)
+    await trashBlock(page, DEEP)
     await gotoSection(page, 'Trash')
     const heads = page.locator('.trash-day')
     const month = before.toLocaleDateString('en-GB', { month: 'long' })

@@ -1,10 +1,9 @@
 import { Fragment } from 'react'
 import { RECENT_COUNTS, type SidebarSectionId } from '@aleph/shared'
 import { useSidebarSettings } from '../../hooks/useSidebarSettings.js'
-import { CollapsibleBody } from '../CollapsibleBody.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
-import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SettingsFold, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS, sidebarListSetting } from '../../lib/settings-catalog.js'
 
 // Settings › Sidebar (TASKS.md, Sidebar, your answers of 2026-10-18): how
@@ -13,7 +12,7 @@ import { SETTINGS, sidebarListSetting } from '../../lib/settings-catalog.js'
 // itself, by dragging (TASKS.md, Sidebar, 2026-10-19). They are the
 // workspace's, kept in its settings, and apply at once in every window.
 // Recent's count sits right under Recent's switch, only while it's on (your
-// word of 2026-11-16): it grows in and out as a fold does (CollapsibleBody,
+// word of 2026-11-16): it grows in and out as a fold does (SettingsFold,
 // design-system's Motion), and while it's hidden, Cmd+K's "Nodes in Recent"
 // lands on Recent's switch.
 
@@ -37,7 +36,7 @@ export function SidebarSettingsSection() {
               <Switch checked={s.shown} onChange={(on) => { setShown(s.id, on) }} label={`Show ${NAMES[s.id]}`} />
             </SettingsRow>
             {s.id === 'recent' && (
-              <CollapsibleBody open={s.shown} className="settings-item-fold">
+              <SettingsFold open={s.shown}>
                 <SettingsRow label={SETTINGS.recentCount.label} setting={SETTINGS.recentCount.id} description="How many nodes Recent lists: the ones you opened last, the page in view among them.">
                   <SegmentedControl
                     segments={counts}
@@ -46,7 +45,7 @@ export function SidebarSettingsSection() {
                     label={SETTINGS.recentCount.palette}
                   />
                 </SettingsRow>
-              </CollapsibleBody>
+              </SettingsFold>
             )}
           </Fragment>
         ))}

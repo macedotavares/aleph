@@ -8,9 +8,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { graphNode, waitForSettled, zoomTo } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-30 Wed 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const ANA = 'ef000000-0000-4000-a000-000000000001'
 const EVA = 'ef000000-0000-4000-a000-000000000002'
 const TAG = 'tag:mm'

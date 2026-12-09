@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
+import { rowWithText } from './rows.js'
 
 const WHERE = 'a1000000-0000-4000-a000-0000000000c1'
 // #task binds status (filled on the one block) and where (empty: no row).
@@ -23,19 +24,12 @@ const org = (ws: Workspace) => workspaceText(ws.dir)
 const keys = (page: Page) => page.locator('.property-table-key .clone-pill')
 const tray = (page: Page) => page.locator('.property-tray .dashed-add-button')
 
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({ has: page.locator('.block-editor-input, .clone-pill', { hasText: new RegExp(`^${text}$`) }) })
-    .first()
-}
-
 /** The tagged block, opened so its Properties show. A relaunch keeps it open. */
 async function openTask(page: Page) {
   await gotoSection(page, 'Library')
   await page.waitForTimeout(500)
   if ((await page.locator('.block-properties-item').count()) > 0) return
-  await row(page, 'Write the thing').locator('.outline-item-bullet').first().click()
+  await rowWithText(page, 'Write the thing').locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(500)
 }
 
@@ -152,11 +146,11 @@ test('the fields follow a reorder of the tag\'s Fields', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Tags')
-    await row(page, 'task').locator('.outline-item-bullet').first().click()
+    await rowWithText(page, 'task').locator('.outline-item-bullet').first().click()
     await page.waitForTimeout(400)
-    await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
     await page.waitForTimeout(700)
-    await row(page, 'where').locator('.clone-pill').first().click()
+    await rowWithText(page, 'where').locator('.clone-pill').first().click()
     await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
     // The binding lines under Fields are the `ref:` links; a node's own
     // Properties outline also writes a `[status]` line, with an `id:` link.

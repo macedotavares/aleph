@@ -10,11 +10,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-26 Sat 09:00]'
 const DUNE = 'ab000000-0000-4000-a000-000000000001'
 const PERSON = 'ab000000-0000-4000-a000-000000000002'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 // Dune is in Home and under Reading list: two places, so the Library files
 // it on load. Lonely is an old untagged note written straight into the

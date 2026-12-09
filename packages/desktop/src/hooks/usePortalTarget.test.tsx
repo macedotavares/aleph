@@ -13,7 +13,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
-import { usePortalTarget, isUnplacedPlacementId } from './usePortalTarget.js'
+import { usePortalTarget } from './usePortalTarget.js'
 import type { ReactNode } from 'react'
 import { present } from '@aleph/shared'
 
@@ -74,7 +74,7 @@ describe('usePortalTarget', () => {
     await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     expect(result.current.target.item.placement.id).toBe('pl-target')
-    expect(isUnplacedPlacementId(result.current.target.item.placement.id)).toBe(false)
+    expect(result.current.target.item.placement.id).not.toMatch(/^unplaced:/)
     expect(result.current.target.parentBlockId).toBe('parent')
   })
 
@@ -89,7 +89,7 @@ describe('usePortalTarget', () => {
     await waitFor(() => { expect(result.current.status).toBe('ready') })
     if (result.current.status !== 'ready') throw new Error('unreachable')
     expect(result.current.target.item.block.content).toBe('dana okafor d')
-    expect(isUnplacedPlacementId(result.current.target.item.placement.id)).toBe(true)
+    expect(result.current.target.item.placement.id).toMatch(/^unplaced:/)
   })
 
   it('gives the stand-in placement an id that cannot collide with a real one', async () => {

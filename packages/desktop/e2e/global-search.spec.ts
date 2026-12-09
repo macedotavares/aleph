@@ -9,10 +9,11 @@ import type { Page } from 'playwright'
 import { present, type SemanticStatus } from '@aleph/shared'
 import { colourDistance, mainColour } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
-const block = (id: string, text: string, note = '') =>
-  `*** ${text}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n${note ? `${note}\n` : ''}`
+const { heading } = madeAt(STAMP)
+const block = (id: string, text: string, note = '') => `${heading(3, text, id)}${note ? `${note}\n` : ''}`
 const TIRED = 'cc000000-0000-4000-a000-000000000001'
 const TIRED_EN = 'cc000000-0000-4000-a000-000000000006'
 const SHOP = 'cc000000-0000-4000-a000-000000000002'

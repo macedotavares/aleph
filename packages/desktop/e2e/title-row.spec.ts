@@ -9,9 +9,8 @@ import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
-
-const STAMP = '[2026-09-25 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+import { drawer } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 const SHELF = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -25,21 +24,30 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Reading list
 
 const org = (dir: string) => workspaceText(dir)
 
-function row(page: Page, title: string) {
-  return page
-    .locator('.outline-item-row[data-row-key]', {
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }),
-    })
-    .first()
-}
-
-const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
+const text = (page: Page, title: string) => rowWithText(page, title).locator('.block-editor-input').first()
 const title = (page: Page) => page.locator('.hoist-title')
 
 async function hoist(page: Page, name: string) {
-  await row(page, name).locator('.outline-item-bullet').first().dblclick()
+  await rowWithText(page, name).locator('.outline-item-bullet').first().dblclick()
   await expect(title(page)).toHaveText(name)
   await page.waitForTimeout(400)
+}
+
+/** Ideas hoisted by Cmd+. from its row in the Notebook, the caret in its title. */
+async function hoistIdeasByKey(page: Page) {
+  await gotoSection(page, 'Notebook')
+  await text(page, 'Ideas').click()
+  await page.keyboard.press('ControlOrMeta+.')
+  await expect(title(page)).toHaveText('Ideas')
+  await expect.poll(() => focused(page)).toBe('title:Ideas')
+}
+
+/** The node titled `node` hoisted from the Notebook, and `item` picked from its title's menu. */
+async function fromTheTitlesMenu(page: Page, node: string, item: string) {
+  await gotoSection(page, 'Notebook')
+  await hoist(page, node)
+  await title(page).click({ button: 'right' })
+  await page.locator('.block-context-menu-item', { hasText: item }).click()
 }
 
 /** What the focused element is: the title, a row's text, or something else. */
@@ -122,11 +130,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    await text(page, 'Ideas').click()
-    await page.keyboard.press('ControlOrMeta+.')
-    await expect(title(page)).toHaveText('Ideas')
-    await expect.poll(() => focused(page)).toBe('title:Ideas')
+    await hoistIdeasByKey(page)
 
     await page.keyboard.press('ArrowDown')
     expect(await focused(page)).toBe('add-row')
@@ -206,11 +210,7 @@ test('Cmd+. hoists with the caret in the title; Cmd+Shift+. returns to the row',
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    await text(page, 'Ideas').click()
-    await page.keyboard.press('ControlOrMeta+.')
-    await expect(title(page)).toHaveText('Ideas')
-    await expect.poll(() => focused(page)).toBe('title:Ideas')
+    await hoistIdeasByKey(page)
 
     await page.keyboard.press('ControlOrMeta+Shift+.')
     await expect(title(page)).toHaveCount(0)
@@ -225,7 +225,7 @@ test("the title's menu is the row's menu", async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'Reading list').click({ button: 'right' })
+    await rowWithText(page, 'Reading list').click({ button: 'right' })
     const rowEntries = await menuEntries(page)
     expect(rowEntries).toContain('Move to…')
     expect(rowEntries).toContain('Delete block')
@@ -263,11 +263,7 @@ test('Move to… from the title moves the block, and the breadcrumbs follow it',
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    await hoist(page, 'Reading list')
-
-    await title(page).click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+    await fromTheTitlesMenu(page, 'Reading list', 'Move to…')
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('Ideas')
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Ideas'])
@@ -285,15 +281,11 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    await hoist(page, 'Reading list')
-
-    await title(page).click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Delete block' }).click()
+    await fromTheTitlesMenu(page, 'Reading list', 'Delete block')
 
     await expect(title(page)).toHaveCount(0)
     await expect(text(page, 'Ideas')).toBeVisible()
-    await expect(row(page, 'Reading list')).toHaveCount(0)
+    await expect(rowWithText(page, 'Reading list')).toHaveCount(0)
     await page.waitForTimeout(1200)
     expect(org(ws.dir)).not.toContain('Reading list')
 
@@ -310,11 +302,7 @@ test('Add tag from the title opens the tag input beside the title', async () => 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    await hoist(page, 'Ideas')
-
-    await title(page).click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Add tag' }).click()
+    await fromTheTitlesMenu(page, 'Ideas', 'Add tag')
     const input = page.locator('.hoist-title-tags .block-tag-input')
     await expect(input).toBeFocused()
     await page.keyboard.type('someday')
@@ -363,11 +351,7 @@ test('Turn into from the title: a search node, then a plain block again', async 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Notebook')
-    await hoist(page, 'Ideas')
-
-    await title(page).click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Turn into search node' }).click()
+    await fromTheTitlesMenu(page, 'Ideas', 'Turn into search node')
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Ideas\n:PROPERTIES:\n(?:.*\n)*?:KIND: search/)
 

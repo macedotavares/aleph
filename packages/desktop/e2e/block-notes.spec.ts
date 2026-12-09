@@ -7,10 +7,10 @@ import { gotoSection, launchWith, type Workspace, workspaceText } from './worksp
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { inkIn, textInk } from './ink.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
-const STAMP = '[2026-09-26 Sat 09:00]'
 const TARGET = 'ee000000-0000-4000-a000-000000000001'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 const NOTES = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -30,17 +30,8 @@ ${drawer(TARGET)}*** Journal entry
 // The outline's shape, with every row's property drawer taken out (docs/plans/row-ids-and-times.md).
 const org = (ws: Workspace) => withoutPropertyDrawers(workspaceText(ws.dir))
 
-function row(page: Page, title: string) {
-  return page
-    .locator('.outline-item-row[data-row-key]', {
-      // A row ending in a pill keeps a zero-width space after it for the caret.
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}\u200B?$`) }),
-    })
-    .first()
-}
-
-const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
-const noteOf = (page: Page, title: string) => row(page, title).locator('.block-note')
+const text = (page: Page, title: string) => rowWithText(page, title).locator('.block-editor-input').first()
+const noteOf = (page: Page, title: string) => rowWithText(page, title).locator('.block-note')
 
 /** What has focus: a note, a row's text, the title. */
 function focused(page: Page): Promise<string> {
@@ -89,7 +80,7 @@ test('Alt+Enter opens a note, saved as body text under the row, kept across a re
 test('a note shows on a collapsed row', async () => {
   await withNotes(async (page) => {
     await expect(noteOf(page, 'Parent row')).toHaveValue('wraps a note already')
-    await expect(row(page, 'Child row')).toHaveCount(0)
+    await expect(rowWithText(page, 'Child row')).toHaveCount(0)
   })
 })
 
@@ -123,7 +114,7 @@ test('Enter in a note makes a new row below, and never a line break', async () =
 
 test('Enter in a title\'s note makes a first row under it', async () => {
   await withNotes(async (page) => {
-    await row(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Parent row')
     await page.locator('.hoist-title').click()
     await page.keyboard.press('End')
@@ -185,7 +176,7 @@ test('the menu adds a note, and edits one', async () => {
 
 test('a value cell has no note', async () => {
   await withNotes(async (page) => {
-    await row(page, 'Journal entry').locator('.outline-item-bullet').first().click()
+    await rowWithText(page, 'Journal entry').locator('.outline-item-bullet').first().click()
     const value = page.locator('.property-field-values .block-editor-input', { hasText: 'calm' }).first()
     await expect(value).toBeVisible()
     await value.click()
@@ -198,7 +189,7 @@ test('a value cell has no note', async () => {
 
 test('the hoisted title shows the note, and takes Alt+Enter', async () => {
   await withNotes(async (page, ws) => {
-    await row(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Parent row').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Parent row')
     await expect(page.locator('.block-note--title')).toHaveValue('wraps a note already')
 
@@ -215,7 +206,7 @@ test('the hoisted title shows the note, and takes Alt+Enter', async () => {
 
 test("a references entry shows the mentioning row's note", async () => {
   await withNotes(async (page) => {
-    await row(page, 'Target').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Target').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Target')
     // Target has no note of its own.
     await expect(page.locator('.block-note--title')).toHaveCount(0)

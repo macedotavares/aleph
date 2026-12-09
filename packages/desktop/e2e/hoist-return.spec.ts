@@ -7,6 +7,8 @@ import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { madeAt } from '../test-support/org-headings.js'
+import { rowOf } from './rows.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -14,7 +16,7 @@ import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 await awayFromMidnight()
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const ANA = 'hr000000-0000-4000-a000-000000000001'
 const RUI = 'hr000000-0000-4000-a000-000000000002'
 
@@ -32,13 +34,11 @@ ${drawer(ANA)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 `
 
-const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
-
 async function hoistAndReturn(page: Page, id: string, name: string, by: 'bullet' | 'keys' = 'bullet') {
   if (by === 'bullet') {
-    await row(page, id).locator('.outline-item-bullet').first().dblclick()
+    await rowOf(page, id).locator('.outline-item-bullet').first().dblclick()
   } else {
-    await row(page, id).locator('.block-editor-input').first().click()
+    await rowOf(page, id).locator('.block-editor-input').first().click()
     await page.keyboard.press('ControlOrMeta+Period')
   }
   await expect(page.locator('.hoist-title')).toHaveText(name)
@@ -47,7 +47,7 @@ async function hoistAndReturn(page: Page, id: string, name: string, by: 'bullet'
   // One level up: the page the hoist came from.
   await page.locator('.breadcrumb-bar .crumb').last().click()
   await expect(page.locator('.hoist-title')).toHaveCount(0)
-  await expect(row(page, id)).toBeVisible()
+  await expect(rowOf(page, id)).toBeVisible()
   await expect(page.locator('.section-title', { hasText: 'Library' })).toHaveCount(0)
 }
 
@@ -57,7 +57,7 @@ test.describe('unhoisting returns where the hoist came from', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Calendar')
-      await expect(row(page, ANA)).toBeVisible()
+      await expect(rowOf(page, ANA)).toBeVisible()
       await hoistAndReturn(page, ANA, 'Ana')
     } finally {
       await ws.close()
@@ -69,7 +69,7 @@ test.describe('unhoisting returns where the hoist came from', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      await expect(row(page, RUI)).toBeVisible()
+      await expect(rowOf(page, RUI)).toBeVisible()
       await hoistAndReturn(page, RUI, 'Rui')
     } finally {
       await ws.close()
@@ -81,7 +81,7 @@ test.describe('unhoisting returns where the hoist came from', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Calendar')
-      await expect(row(page, ANA)).toBeVisible()
+      await expect(rowOf(page, ANA)).toBeVisible()
       await hoistAndReturn(page, ANA, 'Ana', 'keys')
     } finally {
       await ws.close()
@@ -93,12 +93,12 @@ test.describe('unhoisting returns where the hoist came from', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Calendar')
-      await row(page, ANA).locator('.block-editor-input').first().click()
+      await rowOf(page, ANA).locator('.block-editor-input').first().click()
       await page.keyboard.press('ControlOrMeta+Period')
       await expect(page.locator('.hoist-title')).toHaveText('Ana')
       await page.keyboard.press('ControlOrMeta+BracketLeft')
       await expect(page.locator('.hoist-title')).toHaveCount(0)
-      await expect(row(page, ANA)).toBeVisible()
+      await expect(rowOf(page, ANA)).toBeVisible()
       await expect(page.locator('.section-title', { hasText: 'Library' })).toHaveCount(0)
     } finally {
       await ws.close()

@@ -5,12 +5,14 @@
 // list fetches again when an indexing pass settles.
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
-import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { launchWith, workspaceText } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
+import { openSearchNode, searchResults } from './search-panel.js'
 
 const STAMP = '[2026-10-04 Sun 10:00]'
 const SEARCH = 'ab000000-0000-4000-a000-000900000001'
-const block = (id: string, text: string) => `*** ${text}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { heading } = madeAt(STAMP)
+const block = (id: string, text: string) => heading(3, text, id)
 const COD = 'ab000000-0000-4000-a000-000900000002'
 const TIRED = 'ab000000-0000-4000-a000-000900000003'
 const SHOP = 'ab000000-0000-4000-a000-000900000004'
@@ -37,37 +39,12 @@ ${block(COD, 'Receita de bacalhau com natas')}${block(TIRED, 'Estou estoirado, h
 
 const org = (dir: string) => workspaceText(dir)
 
-async function openDinner(page: Page) {
-  await gotoSection(page, 'Library')
-  const row = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Dinner$/ }) }).first()
-  await row.locator('.outline-item-toggle').first().click()
-  await expect(page.locator('.search-setup-panel')).toBeVisible()
-}
-
-// The rows listed under the search node, by title.
-async function results(page: Page): Promise<string[]> {
-  await page.waitForTimeout(1000)
-  return page.evaluate(() => {
-    const own = [...document.querySelectorAll('.block-editor-input')].find(
-      (el) => el.textContent.trim() === 'Dinner',
-    )
-    const item = own?.closest('.outline-item')
-    const out = new Set<string>()
-    for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
-      if (el === own || el.closest('.search-setup-panel')) continue
-      const t = el.textContent.trim()
-      if (t) out.add(t)
-    }
-    return [...out].sort()
-  })
-}
-
 test('a meaning clause finds the closest block, and the list completes as the index does', async () => {
   test.setTimeout(240_000)
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await openDinner(page)
+    await openSearchNode(page, 'Library', 'Dinner')
 
     // Meaning · about "what to cook for dinner" · the 1 closest. The query
     // shares no word with the recipe, and the recipe is in Portuguese.
@@ -84,7 +61,7 @@ test('a meaning clause finds the closest block, and the list completes as the in
     // The index may still be filling; the list completes on its own once a
     // pass settles — no click, no visit.
     await expect
-      .poll(() => results(page), { timeout: 120_000, intervals: [2000] })
+      .poll(() => searchResults(page, 'Dinner'), { timeout: 120_000, intervals: [2000] })
       .toEqual(['Receita de bacalhau com natas'])
 
     // A full index shows no note under the clause.

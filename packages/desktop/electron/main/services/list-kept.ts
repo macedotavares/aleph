@@ -28,6 +28,7 @@ import type { Ctx, KeptOrder, ListsPort } from './context.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
 import { childOrderRows, countChildRows, type OrderRow } from './child-rows.js'
 import { getBlockView, viewOrder, type ViewKey } from './views.js'
+import { WriteHold } from './write-hold.js'
 
 /** Rows kept across every list, at most: the lists asked least lately go first. */
 const KEPT_ROWS = 1_000_000
@@ -120,9 +121,8 @@ export class ListKeeper implements ListsPort {
   private clock = 0
   private readonly orders: WholeOrders | null
   private readonly from: number
-  /** Resolved once the large write that holds the thread's runs back has ended; null with none running. */
-  private held: Promise<void> | null = null
-  private unheld: (() => void) | null = null
+  /** Holds the thread's sorts back while a large write of your own runs. */
+  private readonly gate = new WriteHold()
 
   /**
    * `orders`: where a whole sort goes, the search thread; without it, here.
@@ -134,26 +134,13 @@ export class ListKeeper implements ListsPort {
     this.from = from
   }
 
-  /**
-   * A large write of your own runs in slices (EA15b part 3,
-   * `write-line.ts`): until it ends, no whole sort starts on the search
-   * thread, a first one or one that runs again. The thread reads through a
-   * connection of its own, which sees committed rows alone, so a sort begun
-   * in the middle of the write would read the index from before it and miss
-   * the slices already made, which its `since` no longer names. A sort out
-   * when the write began stands: its `since` names every slice. `unhold`
-   * lets the sorts that waited start, on the write committed or rolled back.
-   */
+  /** No whole sort starts on the search thread until a large write of your own ends (`WriteHold`). */
   hold(): void {
-    if (this.held !== null) return
-    this.held = new Promise((resolve) => (this.unheld = resolve))
+    this.gate.hold()
   }
 
   unhold(): void {
-    const go = this.unheld
-    this.held = null
-    this.unheld = null
-    go?.()
+    this.gate.unhold()
   }
 
   /** The Library's orphans as they are now, kept from their first ask. */
@@ -271,7 +258,7 @@ export class ListKeeper implements ListsPort {
           // A sort on the thread waits for a large write to end (`hold`): what
           // it reads is then what the session's connection holds, and `since`
           // starts from there.
-          while (this.orders !== null && this.held !== null) await this.held
+          while (this.orders !== null && this.gate.waiting !== null) await this.gate.waiting
           if (generation !== this.generation) return false
           // The view itself changed while it ran: the next read asks with the new one.
           if (tries > 0 && JSON.stringify(getBlockView(ctx.db, parentId)) !== viewText) return false

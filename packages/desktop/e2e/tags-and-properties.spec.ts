@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const crumbs = (page: Page) => page.locator('.breadcrumb-bar .crumb')
 
@@ -41,7 +42,7 @@ test('each section has its title and a View button', async () => {
 // Library do. It changes what shows; the file keeps the tags in their order,
 // which picks a new tag's colour.
 const STAMP = '[2026-01-05 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const SECTIONS = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Pear  :zebra:apple:

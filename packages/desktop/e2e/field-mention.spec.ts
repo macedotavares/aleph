@@ -5,10 +5,8 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { valueLines } from '../test-support/org-text.js'
+import { heading } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-09 Fri 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const ROW = 'fm000000-0000-4000-a000-000000000001'
 const HARTWELL = 'fm000000-0000-4000-a000-000000000002'
 const ANA = 'fm000000-0000-4000-a000-000000000003'
@@ -21,27 +19,27 @@ const ANYONE = 'fm000000-0000-4000-a000-000000000015'
 const NOTE = 'fm000000-0000-4000-a000-000000000016'
 
 const SOURCE =
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, `Rebrand para a [[id:${HARTWELL}][Hartwell]] com [[id:${ANA}][Ana]] e [[id:${ACTIVE}][activo]]  :projeto:`, ROW) +
-  h(3, 'Hartwell  :empresa:', HARTWELL) +
-  h(3, 'Ana', ANA) +
-  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  h(3, 'projeto', 'fm000000-0000-4000-a000-000000000020') +
-  h(4, 'Fields', 'fm000000-0000-4000-a000-000000000021', ':KIND: fields\n') +
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, `Rebrand para a [[id:${HARTWELL}][Hartwell]] com [[id:${ANA}][Ana]] e [[id:${ACTIVE}][activo]]  :projeto:`, ROW) +
+  heading(3, 'Hartwell  :empresa:', HARTWELL) +
+  heading(3, 'Ana', ANA) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'projeto', 'fm000000-0000-4000-a000-000000000020') +
+  heading(4, 'Fields', 'fm000000-0000-4000-a000-000000000021', ':KIND: fields\n') +
   `***** [[ref:${CLIENT}][cliente]]\n` +
   `***** [[ref:${STAGE}][estado]]\n` +
   `***** [[ref:${ANYONE}][contacto]]\n` +
   `***** [[ref:${NOTE}][nota]]\n` +
-  h(3, 'empresa', 'fm000000-0000-4000-a000-000000000022') +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'cliente', CLIENT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
-  h(4, 'Empresas', SOURCE_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["empresa"]}}\n') +
-  h(3, 'estado', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
-  h(4, 'Options', OPTIONS, ':KIND: options\n') +
-  h(5, 'activo', ACTIVE) +
-  h(3, 'contacto', ANYONE, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
-  h(3, 'nota', NOTE, ':TYPE: free\n')
+  heading(3, 'empresa', 'fm000000-0000-4000-a000-000000000022') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'cliente', CLIENT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
+  heading(4, 'Empresas', SOURCE_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["empresa"]}}\n') +
+  heading(3, 'estado', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
+  heading(4, 'Options', OPTIONS, ':KIND: options\n') +
+  heading(5, 'activo', ACTIVE) +
+  heading(3, 'contacto', ANYONE, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
+  heading(3, 'nota', NOTE, ':TYPE: free\n')
 
 /** A block's values as its Properties outline writes them, `property: title` (docs/plans/fields-as-rows.md). */
 const valuesOf = (ws: Workspace, blockId: string) => valueLines(workspaceText(ws.dir), blockId)

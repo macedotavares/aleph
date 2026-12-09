@@ -13,17 +13,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { rowWithText } from './rows.js'
 
 async function gotoTagsRoot(page: Page) {
   await gotoSection(page, 'Tags')
@@ -53,10 +43,10 @@ test.describe('a new tag, given fields from its page', () => {
       await page.waitForTimeout(400)
       await page.keyboard.type('Recipe Book')
       await blurEditor(page)
-      await expect(row(page, 'recipe book')).toBeVisible()
+      await expect(rowWithText(page, 'recipe book')).toBeVisible()
 
       // Its page: a hoisted tag, offering the two places a row can go.
-      await row(page, 'recipe book').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'recipe book').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await expect(page.locator('.outline-item-add-label')).toHaveText(['Add field', 'Add template content'])
 
@@ -65,7 +55,7 @@ test.describe('a new tag, given fields from its page', () => {
       await page.keyboard.type('servings')
       await blurEditor(page)
 
-      await expect(row(page, 'servings').locator('.binding-required-word')).toHaveText('optional')
+      await expect(rowWithText(page, 'servings').locator('.binding-required-word')).toHaveText('optional')
       expect(withoutPropertyDrawers(orgText(ws.dir))).toMatch(/\n\*\*\* recipe_book\n\*\*\*\* Fields\n/)
       expect(orgText(ws.dir)).toMatch(/\n\*\*\*\* Fields\n:PROPERTIES:\n[^*]*:KIND: fields\n/)
     } finally {
@@ -98,7 +88,7 @@ test.describe('a new tag, and "Fields" typed under it', () => {
 
       // The tag's own Fields, first under it: Enter on it makes its first
       // row inside, and a row typed there is a field.
-      const fieldsEditor = row(page, 'Fields').locator('.block-editor-input').first()
+      const fieldsEditor = rowWithText(page, 'Fields').locator('.block-editor-input').first()
       await fieldsEditor.click()
       await page.keyboard.press('End')
       await page.keyboard.press('Enter')
@@ -118,7 +108,7 @@ test.describe('renaming a tag row', () => {
     const { page } = ws
     try {
       await gotoTagsRoot(page)
-      const editor = row(page, 'task').locator('.block-editor-input').first()
+      const editor = rowWithText(page, 'task').locator('.block-editor-input').first()
       await editor.click()
       await page.keyboard.press('End')
       await page.keyboard.type('s')
@@ -141,15 +131,15 @@ test.describe('a tag holds its configuration alone', () => {
       await gotoTagsRoot(page)
       // On the Tags page, the open tag ends in its Template, drawn, and each
       // list in its + row; `status` has a row, so Fields opens to show it.
-      await row(page, 'task').locator('.outline-item-bullet').first().click()
-      await expect(row(page, 'Template')).toBeVisible()
-      await row(page, 'Fields').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().click()
+      await expect(rowWithText(page, 'Template')).toBeVisible()
+      await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().click()
       await expect(page.locator('.outline-item-add-label')).toHaveText(['Add field', 'Add template content'])
       expect(orgText(ws.dir)).not.toMatch(/:KIND: template/)
 
       // Enter at the end of the open tag rings: no row, on the tag or beside it.
       const before = orgText(ws.dir)
-      const tagEditor = row(page, 'task').locator('.block-editor-input').first()
+      const tagEditor = rowWithText(page, 'task').locator('.block-editor-input').first()
       await tagEditor.click()
       await page.keyboard.press('End')
       await page.keyboard.press('Enter')
@@ -157,7 +147,7 @@ test.describe('a tag holds its configuration alone', () => {
       expect(orgText(ws.dir)).toBe(before)
 
       // Its page: Enter at the title's end rings too.
-      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       await page.locator('.hoist-title').click()
       await page.keyboard.press('End')
@@ -167,7 +157,7 @@ test.describe('a tag holds its configuration alone', () => {
 
       // Enter on the open Fields makes its first row inside, above `status`;
       // Shift+Tab can't take it out to the tag.
-      const fields = row(page, 'Fields').locator('.block-editor-input').first()
+      const fields = rowWithText(page, 'Fields').locator('.block-editor-input').first()
       await fields.click()
       await page.keyboard.press('Enter')
       await page.waitForTimeout(500)

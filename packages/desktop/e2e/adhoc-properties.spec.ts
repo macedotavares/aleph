@@ -9,22 +9,12 @@ import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspac
 import type { Page } from 'playwright'
 import { writtenTitles } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { rowWithText } from './rows.js'
 
 const WITH_MOOD = ONE_PROPERTY_ONE_TAG.replace(
   ':status: [[id:aa000000-0000-4000-a000-000100000009][in progress]]\n',
   ':status: [[id:aa000000-0000-4000-a000-000100000009][in progress]]\n:Mood: calm\n',
 )
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
 
 function org(ws: Workspace): string {
   return workspaceText(ws.dir)
@@ -39,7 +29,7 @@ function bindingNames(ws: Workspace): string[] {
 
 async function openProperties(page: Page) {
   await gotoSection(page, 'Library')
-  await row(page, 'Write the thing').locator('.outline-item-bullet').first().click()
+  await rowWithText(page, 'Write the thing').locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(600)
 }
 
@@ -147,7 +137,7 @@ test.describe('an ad-hoc key in the Fields picker', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Tags')
-      await row(page, 'task').locator('.outline-item-bullet').first().dblclick()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(700)
       // `+ Add field` ends Fields, which holds `status` and opens to show it.
       const fields = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Fields$/ }) }).first()

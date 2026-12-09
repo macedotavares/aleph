@@ -12,9 +12,8 @@ import type { ElectronApplication, Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { centreBelow, elementInk, inkIn, textInk, type Ink } from './ink.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-21 Sat 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const id = (n: number) => `st000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const LONG = 'When two features require the side pane, display them as tabs, each closing on its own'
 const SOURCE = `* Root

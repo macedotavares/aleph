@@ -7,32 +7,30 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { heading } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-11-21 Sat 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const KICK = 'sf000000-0000-4000-a000-000000000001'
 const IVO = 'sf000000-0000-4000-a000-000000000002'
 const AJUDA = 'sf000000-0000-4000-a000-000000000003'
 const PART = 'sf000000-0000-4000-a000-000000000010'
 
 const seed = (anyNode: boolean) =>
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Kick-Off  :reuniao:', KICK, `:participantes: [[id:${IVO}][Ian Kowalk]]\n`) +
-  h(2, 'Library', '00000000-0000-0000-0000-000000000002') +
-  h(3, 'Ian Kowalk  :colega:', IVO) +
-  h(4, 'Ajuda Ian Kowalk', AJUDA) +
-  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  h(3, 'reuniao', 'sf000000-0000-4000-a000-000000000030') +
-  h(4, 'Fields', 'sf000000-0000-4000-a000-000000000031', ':KIND: fields\n') +
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Kick-Off  :reuniao:', KICK, `:participantes: [[id:${IVO}][Ian Kowalk]]\n`) +
+  heading(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  heading(3, 'Ian Kowalk  :colega:', IVO) +
+  heading(4, 'Ajuda Ian Kowalk', AJUDA) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'reuniao', 'sf000000-0000-4000-a000-000000000030') +
+  heading(4, 'Fields', 'sf000000-0000-4000-a000-000000000031', ':KIND: fields\n') +
   `***** [[ref:${PART}][participantes]]\n` +
-  h(3, 'colega', 'sf000000-0000-4000-a000-000000000032') +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'participantes', PART, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
+  heading(3, 'colega', 'sf000000-0000-4000-a000-000000000032') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'participantes', PART, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
   (anyNode
     ? ''
-    : h(4, 'Nodes tagged colega', 'sf000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n'))
+    : heading(4, 'Nodes tagged colega', 'sf000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n'))
 const SEED = seed(false)
 const ANY_NODE_SEED = seed(true)
 

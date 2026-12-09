@@ -9,9 +9,11 @@ import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 
 const HEAD = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -29,15 +31,8 @@ const TREE = `${HEAD}*** Alpha
 // The outline's shape, with every row's property drawer taken out (docs/plans/row-ids-and-times.md).
 const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 
-const row = (page: Page, title: string) =>
-  page
-    .locator('.outline-item-row[data-row-key]', {
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}$`) }),
-    })
-    .first()
-
 const text = (page: Page, title: string) =>
-  row(page, title).locator('.block-editor-input').first()
+  rowWithText(page, title).locator('.block-editor-input').first()
 
 async function selected(page: Page): Promise<string[]> {
   return page.evaluate(() =>
@@ -48,7 +43,7 @@ async function selected(page: Page): Promise<string[]> {
 }
 
 async function expand(page: Page, title: string) {
-  await row(page, title).locator('.outline-item-toggle').first().click()
+  await rowWithText(page, title).locator('.outline-item-toggle').first().click()
   await page.waitForTimeout(400)
 }
 
@@ -95,8 +90,8 @@ test('Cmd+drag adds a marquee to the selection', async () => {
     await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
 
     // Drag from the whitespace right of Delta down past Echo, holding Cmd.
-    const d = present(await row(page, 'Delta').boundingBox())
-    const e = present(await row(page, 'Echo').boundingBox())
+    const d = present(await rowWithText(page, 'Delta').boundingBox())
+    const e = present(await rowWithText(page, 'Echo').boundingBox())
     await page.keyboard.down('ControlOrMeta')
     await page.mouse.move(d.x + d.width - 4, d.y + d.height / 2)
     await page.mouse.down()
@@ -227,7 +222,7 @@ test('the menu moves and deletes the whole selection', async () => {
     await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Echo').click({ modifiers: ['ControlOrMeta'] })
 
-    await row(page, 'Alpha').click({ button: 'right' })
+    await rowWithText(page, 'Alpha').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Move 2 blocks to…' }).click()
     await expect(page.locator('.picker-search')).toBeFocused()
     await page.keyboard.type('Charlie')
@@ -241,7 +236,7 @@ test('the menu moves and deletes the whole selection', async () => {
 
     await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Delta').click({ modifiers: ['ControlOrMeta'] })
-    await row(page, 'Delta').click({ button: 'right' })
+    await rowWithText(page, 'Delta').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete 2 blocks' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
     expect(org(ws.dir)).not.toContain('*** Delta')
@@ -274,7 +269,7 @@ test('Delete on a selection takes its empty rows away for good, and one Cmd+Z br
     await text(page, 'Delta').click({ modifiers: ['Shift'] })
     await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(3)
 
-    await row(page, 'Delta').click({ button: 'right' })
+    await rowWithText(page, 'Delta').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete 3 blocks' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
     // The row with text goes to the Trash; the blank one goes for good (the answer of 2026-12-01).
@@ -300,7 +295,7 @@ test('a marquee dragged to the bottom edge scrolls and keeps selecting', async (
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    const first = present(await row(page, 'Row 01').boundingBox())
+    const first = present(await rowWithText(page, 'Row 01').boundingBox())
     const view = page.viewportSize() ?? { width: 1200, height: 800 }
     await page.mouse.move(first.x + first.width - 4, first.y + first.height / 2)
     await page.mouse.down()
@@ -348,7 +343,7 @@ ${def(PEOPLE)}`)
   const names = page.locator('.property-table-key')
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
+    await rowWithText(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await page.waitForTimeout(600)
     await expect(names.locator('.outline-item-bullet')).toHaveCount(2)
 
@@ -384,7 +379,7 @@ test("a text drag past its line's start stays the text's, and one into the next 
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'A page title').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'A page title').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['A page title'])
     // The title and the rows fly in on their morph after the hoist: a box read
     // before it ends is mid-slide (docs/testing.md), so every read waits for

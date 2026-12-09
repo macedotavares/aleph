@@ -1,5 +1,4 @@
-// Stub service — remote block operations against Supabase
-// Will be implemented when published graph features are added.
+// Stub service: the published graph's block operations, rebuilt in stage N3 (docs/roadmap.md).
 
 export const blocksService = {
   async health(): Promise<{ ok: boolean }> {

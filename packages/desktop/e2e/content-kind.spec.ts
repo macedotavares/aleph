@@ -5,10 +5,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const OLD = '[2026-01-05 Mon 09:00]'
 const SEARCH = 'fd300000-0000-4000-a000-000000000099'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${OLD}\n${extra}:END:\n`
 const id = (n: number) => `fd300000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 
 const SOURCE = `* Root

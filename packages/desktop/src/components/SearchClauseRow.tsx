@@ -36,46 +36,32 @@ import { TextInput } from './buttons/TextInput.js'
 // default (the first option for that type).
 interface OpOption { value: PropertyOp; label: string }
 
-const COMPARABLE_OPS: OpOption[] = [
-  { value: 'eq', label: 'is' },
-  { value: 'neq', label: 'is not' },
+const IS: OpOption = { value: 'eq', label: 'is' }
+const IS_NOT: OpOption = { value: 'neq', label: 'is not' }
+// "is one of" / "is all of", as the tag clause says them.
+const ONE_OF: OpOption[] = [
+  { value: 'has-any', label: 'is one of' },
+  { value: 'has-all', label: 'is all of' },
+]
+const ORDERED: OpOption[] = [
   { value: 'lt', label: '<' },
   { value: 'lte', label: '≤' },
   { value: 'gt', label: '>' },
   { value: 'gte', label: '≥' },
+]
+const SET_OR_EMPTY: OpOption[] = [
   { value: 'exists', label: 'is set' },
   { value: 'not-exists', label: 'is empty' },
 ]
+
+const COMPARABLE_OPS: OpOption[] = [IS, IS_NOT, ...ORDERED, ...SET_OR_EMPTY]
 
 // A number compares and also takes a set of values from the picker.
-const NUMBER_OPS: OpOption[] = [
-  { value: 'eq', label: 'is' },
-  { value: 'neq', label: 'is not' },
-  { value: 'has-any', label: 'is one of' },
-  { value: 'has-all', label: 'is all of' },
-  { value: 'lt', label: '<' },
-  { value: 'lte', label: '≤' },
-  { value: 'gt', label: '>' },
-  { value: 'gte', label: '≥' },
-  { value: 'exists', label: 'is set' },
-  { value: 'not-exists', label: 'is empty' },
-]
+const NUMBER_OPS: OpOption[] = [IS, IS_NOT, ...ONE_OF, ...ORDERED, ...SET_OR_EMPTY]
 
-// "is one of" / "is all of", as the tag clause says them.
-const STRINGY_OPS: OpOption[] = [
-  { value: 'eq', label: 'is' },
-  { value: 'neq', label: 'is not' },
-  { value: 'has-any', label: 'is one of' },
-  { value: 'has-all', label: 'is all of' },
-  { value: 'exists', label: 'is set' },
-  { value: 'not-exists', label: 'is empty' },
-]
+const STRINGY_OPS: OpOption[] = [IS, IS_NOT, ...ONE_OF, ...SET_OR_EMPTY]
 
-const BOOLEAN_OPS: OpOption[] = [
-  { value: 'eq', label: 'is' },
-  { value: 'exists', label: 'is set' },
-  { value: 'not-exists', label: 'is empty' },
-]
+const BOOLEAN_OPS: OpOption[] = [IS, ...SET_OR_EMPTY]
 
 function opOptionsForType(propType: PrimitiveType): OpOption[] {
   switch (propType) {

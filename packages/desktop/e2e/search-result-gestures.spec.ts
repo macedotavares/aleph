@@ -9,9 +9,10 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-04 Sun 10:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP, STAMP)
 const SEARCH = 'ab000000-0000-4000-a000-000000000c01'
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

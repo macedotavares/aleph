@@ -5,12 +5,13 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { madeAt } from '../test-support/org-headings.js'
+import { searchResults } from './search-panel.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const SEARCH = 'aa000000-0000-4000-a000-000500000099'
 
-const drawer = (id: string, extra = '') =>
-  `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 
 // A search node asking for #album.
 const SHELF = `* Root
@@ -30,27 +31,6 @@ async function openShelf(page: Page) {
   await row.locator('.outline-item-toggle').first().click()
   await page.waitForTimeout(500)
   await expect(page.locator('.search-clause-tag')).toHaveCount(1)
-}
-
-// The rows the search node lists. The same blocks sit in the Library beside
-// it, so only rows inside the Shelf item count. The workspace's own
-// structure (anchors, calendar nodes, tag blocks) is never a result, so a
-// negated op lists nothing here.
-async function results(page: Page): Promise<string[]> {
-  await page.waitForTimeout(1000)
-  return page.evaluate(() => {
-    const own = [...document.querySelectorAll('.block-editor-input')].find(
-      (el) => el.textContent.trim() === 'Shelf',
-    )
-    const item = own?.closest('.outline-item')
-    const out = new Set<string>()
-    for (const el of item?.querySelectorAll('.block-editor-input') ?? []) {
-      if (el === own) continue
-      const t = el.textContent.trim()
-      if (t) out.add(t)
-    }
-    return [...out].sort()
-  })
 }
 
 test('a tag clause opens as "is one of" and widens with the picker', async () => {
@@ -100,18 +80,20 @@ test('results follow the op', async () => {
   try {
     await openShelf(page)
     const clause = page.locator('.search-clause-tag')
-    expect(await results(page)).toEqual(['Kind of Blue', 'Songbook'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['Kind of Blue', 'Songbook'])
 
     await clause.locator('.search-clause-add-value').click()
     await page.locator('.picker-item', { hasText: 'book' }).click()
     await page.keyboard.press('Escape')
-    expect(await results(page)).toEqual(['Dune', 'Kind of Blue', 'Songbook'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['Dune', 'Kind of Blue', 'Songbook'])
 
     await clause.locator('.search-clause-op-select').selectOption('all-of')
-    expect(await results(page)).toEqual(['Songbook'])
+    expect(await searchResults(page, 'Shelf')).toEqual(['Songbook'])
 
+    // The workspace's own structure (anchors, calendar nodes, tag blocks) is
+    // never a result, so a negated op lists nothing here.
     await clause.locator('.search-clause-op-select').selectOption('none-of')
-    expect(await results(page)).toEqual([])
+    expect(await searchResults(page, 'Shelf')).toEqual([])
 
     await clause.locator('.search-clause-op-select').selectOption('not-set')
     await expect(clause.locator('.search-clause-add-value')).toHaveCount(0)

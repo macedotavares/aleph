@@ -11,9 +11,9 @@
 // (E110, `days-kept.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
-import { Worker } from 'node:worker_threads'
 import type { BlockView, CalendarYear, FilterNode } from '@aleph/shared'
 import { auditSend } from '../audit.js'
+import { restartingThread } from '../threads.js'
 import type { OrderColumns } from './list-kept.js'
 import type { HolderColumns } from './holders-kept.js'
 import type { UnlinkedColumns } from './unlinked-kept.js'
@@ -65,55 +65,27 @@ export interface SearchRuns {
   stop(): void
 }
 
-/** A thread that dies is started again this many times in a session, no more. */
-const RESTARTS = 3
+/** What the main process asks of the thread and waits on: every request but `reopen`. */
+type SearchAsk = Exclude<SearchRunsRequest, { type: 'reopen' }>
 
 export function startSearchRuns(options: { workerPath: string; indexPath: string }): SearchRuns {
-  let worker: Worker | null = null
-  let stopped = false
-  let restarts = 0
-  let nextId = 1
-  const waiting = new Map<number, (reply: SearchRunReply | null) => void>()
+  const thread = restartingThread<SearchAsk, SearchRunReply>({
+    name: 'search',
+    workerPath: options.workerPath,
+    workerData: { indexPath: options.indexPath },
+  })
 
-  function start(): Worker | null {
-    if (worker !== null || stopped) return worker
-    if (restarts > RESTARTS) return null
-    const thread = new Worker(options.workerPath, { workerData: { indexPath: options.indexPath } })
-    worker = thread
-    thread.on('message', (reply: SearchRunReply) => {
-      const answer = waiting.get(reply.id)
-      if (answer === undefined) return
-      waiting.delete(reply.id)
-      answer(reply)
+  /** `make(id)` sent with its audit line, its reply answered; a reply that says it failed is logged. */
+  async function ask(make: (id: number) => SearchAsk, channel: string): Promise<SearchRunReply | null> {
+    let asked: SearchAsk['type'] = 'run'
+    const reply = await thread.ask((id) => {
+      const message = make(id)
+      asked = message.type
+      auditSend(channel, message)
+      return message
     })
-    thread.on('error', (err) => {
-      console.error('[search] the search thread failed:', err)
-    })
-    thread.once('exit', (code) => {
-      if (worker === thread) worker = null
-      for (const answer of waiting.values()) answer(null)
-      waiting.clear()
-      if (!stopped) {
-        restarts++
-        console.error(`[search] the search thread exited with ${code}`)
-      }
-    })
-    return thread
-  }
-
-  /** `message` sent with the next id, its reply answered. */
-  function ask(make: (id: number) => Exclude<SearchRunsRequest, { type: 'reopen' }>, channel: string): Promise<SearchRunReply | null> {
-    const thread = start()
-    if (thread === null) return Promise.resolve(null)
-    const message = make(nextId++)
-    auditSend(channel, message)
-    return new Promise((resolve) => {
-      waiting.set(message.id, (reply) => {
-        if (reply?.error !== undefined) console.error(`[search] a ${message.type} failed in the search thread:`, reply.error)
-        resolve(reply)
-      })
-      thread.postMessage(message)
-    })
+    if (reply?.error !== undefined) console.error(`[search] a ${asked} failed in the search thread:`, reply.error)
+    return reply
   }
 
   return {
@@ -133,15 +105,10 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
       return (await ask((id) => ({ type: 'days', id }), 'search:days'))?.days ?? null
     },
     reopened() {
-      worker?.postMessage({ type: 'reopen' } satisfies SearchRunsRequest)
+      thread.post({ type: 'reopen' } satisfies SearchRunsRequest)
     },
     stop() {
-      stopped = true
-      const thread = worker
-      worker = null
-      for (const answer of waiting.values()) answer(null)
-      waiting.clear()
-      void thread?.terminate()
+      thread.stop()
     },
   }
 }

@@ -172,9 +172,7 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
   const note = data.notes.get(blockId) ?? ''
 
   if (!drawer) {
-    if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
-    if (isQuote) for (const line of quoteBlockLines(content)) out.push(`${line}\n`)
-    for (const line of noteBodyLines(note)) out.push(`${line}\n`)
+    pushBody(out, data, blockId, content, note)
     return out.join('')
   }
 
@@ -276,13 +274,20 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
   // The trash file's own lines, last (EA4).
   for (const line of marks) out.push(`${line}\n`)
   out.push(':END:\n')
-  // A code block's code, as Org's source block, before its note.
-  if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
-  // A quote block's passage, as Org's quote block, before its note (MD2).
-  if (isQuote) for (const line of quoteBlockLines(content)) out.push(`${line}\n`)
-  // The note: body lines after the drawer, before the children.
-  for (const line of noteBodyLines(note)) out.push(`${line}\n`)
+  pushBody(out, data, blockId, content, note)
   return out.join('')
+}
+
+/**
+ * What goes under a block's heading, after its drawer or with none, before
+ * its children: a code block's code, as Org's source block, or a quote
+ * block's passage, as Org's quote block (MD2), then the note's lines.
+ */
+function pushBody(out: string[], data: SerializeData, blockId: string, content: string, note: string): void {
+  const kind = data.blockKinds.get(blockId)
+  if (kind === CODE_KIND) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)
+  if (kind === QUOTE_KIND) for (const line of quoteBlockLines(content)) out.push(`${line}\n`)
+  for (const line of noteBodyLines(note)) out.push(`${line}\n`)
 }
 
 /**

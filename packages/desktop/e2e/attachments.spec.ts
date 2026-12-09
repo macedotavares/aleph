@@ -13,9 +13,9 @@ import type { Page } from 'playwright'
 import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray, workspaceText } from './workspace.js'
 import { writtenTitles } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt('[2026-09-28 Mon 09:00]', '[2026-09-28 Mon 09:00]')
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha

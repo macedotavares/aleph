@@ -6,6 +6,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { rowWithText } from './rows.js'
 
 const S = '[2026-10-13 Tue 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${S}\n${extra}:END:\n`
@@ -36,10 +37,7 @@ ${d(SECTOR, ':TYPE: free\n:MULTI: false\n')}*** empresa
 ${d(EMPRESA, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}*** contacto
 ${d(CONTACTO, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 
-
-const row = (page: Page, name: string) =>
-  page.locator('.outline-item-row', { has: page.locator('.block-editor-input, .clone-pill', { hasText: new RegExp(`^${name}$`) }) }).first()
-const disc = (page: Page, name: string) => row(page, name).locator('.outline-item-bullet').first()
+const disc = (page: Page, name: string) => rowWithText(page, name).locator('.outline-item-bullet').first()
 const values = (page: Page) => page.locator('.property-field-values .outline-item-row')
 
 test('filled fields give the disc, on a row and on a value; empty ones open their tray without it', async () => {
@@ -81,13 +79,13 @@ test('a tag typed as #tag starts with its Fields, in the file too', async () => 
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'Plain row').locator('.block-editor-input').click()
+    await rowWithText(page, 'Plain row').locator('.block-editor-input').click()
     await page.keyboard.press('End')
     await page.keyboard.type(' #brandnew', { delay: 30 })
     await page.keyboard.press('Enter')
     await gotoSection(page, 'Tags')
     await disc(page, 'brandnew').click()
-    await expect(row(page, 'Fields')).toBeVisible()
+    await expect(rowWithText(page, 'Fields')).toBeVisible()
     await expect
       .poll(() => workspaceText(ws.dir))
       .toMatch(/^(\*+) brandnew\n(?:.*\n)*?\1\* Fields\n:PROPERTIES:\n(?:.*\n)*?:KIND: fields\n/m)

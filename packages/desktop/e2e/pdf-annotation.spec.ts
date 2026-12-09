@@ -13,9 +13,8 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { clip, pdfOf } from './pdf-fixture.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-15 Thu 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const PAPER = 'md200000-0000-4000-a000-000000000001'
 const NOTES = 'md200000-0000-4000-a000-000000000002'
 const MOVED = 'md200000-0000-4000-a000-000000000003'

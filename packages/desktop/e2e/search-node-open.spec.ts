@@ -7,9 +7,10 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, tapInvokes } from './workspace.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { drawer } = madeAt(STAMP)
 const STATUS = 'so000000-0000-4000-a000-000000000001'
 const SEARCH = 'so000000-0000-4000-a000-000000000002'
 const notStatus = (raw: string) => `{"kind":"property","key":"status","op":"neq","values":[{"type":"free","raw":"${raw}"}]}`

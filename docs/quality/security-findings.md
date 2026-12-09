@@ -368,3 +368,26 @@ deploy waits for the dependency item above.
   search of every tracked file for key, token and private-key shapes finds
   none. The fixtures and the load corpus were searched for secrets only;
   whether they hold text from real notes is the sweep CLAUDE.md names.
+
+## The Electronegativity scan (2026-12-08)
+
+The one scan `docs/plans/code-health.md` decides on (decision 6), run from a
+cloud session for macedotavares/aleph-backlog#1434. Electronegativity 1.10.3
+(Doyensec, last released 2023-03), installed outside the repository, with
+`-e 44.3.0`. It ran twice: over the desktop's shipped source (`electron/`,
+`src/`, `index.html`, `package.json`, the tests left out, 931 files) and over
+the packaged `app.asar` of main at cb55c8d with the day's commits on top. Both
+gave the same findings, 14 in the source. **None is a new finding:** each is the
+tool not following a setting, or a case the code and its tests already hold.
+
+| Check | Where | Why it is no finding |
+|---|---|---|
+| `CONTEXT_ISOLATION_JS_CHECK`, `SANDBOX_JS_CHECK` (high, medium) | `electron/main/index.ts:187`, `capture-window.ts:112` | The settings come from the constant `WEB_PREFERENCES` (`index.ts:279`), which the capture window takes through `windowOptions`. The tool reads only an object literal. The packaged-app spec checks each window at run time (test 1). |
+| `AUXCLICK_JS_CHECK` (medium), three windows | `index.ts:187`, `capture-window.ts:112`, `keep-page.ts:241` | A middle click asks for a new window, and every window refuses one: the guard of `window-guard.ts` for the app's windows (a web address goes to the browser), `setWindowOpenHandler(… 'deny')` for Keep page's. |
+| `OPEN_EXTERNAL_JS_CHECK` (medium, tentative), four calls | `window-guard.ts:15`, `:21`, `workspace.ts:224`, `ipc/index.ts:682` | The first three open http(s) alone (`isWebAddress`, `navigationVerdict`, `openUrl`'s scheme check); the fourth opens the constant `LOCATION_SETTINGS_URL`. ESLint's `aleph/no-open-external` freezes the same four. |
+| `PROTOCOL_HANDLER_JS_CHECK` (medium, tentative) | `url-scheme.ts:39` | An `aleph://` link reaches the window only as the id `parseBlockUrl` takes from `aleph://id/<one segment>`; anything else is dropped. |
+| `CSP_GLOBAL_CHECK` (low) | `index.html:15` | `'unsafe-inline'` in `style-src` alone, which the packaged-app spec allows there and nowhere else. The source page's `ws:` is the development build's: the packaged page's `connect-src` is `'self' aleph-asset: aleph-map:` (S8). |
+| `AVAILABLE_SECURITY_FIXES_GLOBAL_CHECK` (informational) | `package.json` | The tool's release list stops before Electron 44 ("Unknown Electron release"), so it can't say. `pnpm audit:osv` lists Electron's own advisories. |
+
+The tool is not kept: it is unmaintained, and the packaged-app spec checks the
+windows' settings in the build itself.

@@ -234,6 +234,72 @@ export interface OrgBlock {
 }
 
 /**
+ * A block with nothing but its heading's text, level and task: what the
+ * parser starts each heading from, and what an outline paste and the trash's
+ * placement lines read into.
+ */
+export function plainOrgBlock(content: string, level: number, task: OrgBlock['task'] = null): OrgBlock {
+  return {
+    level,
+    content,
+    codeHeader: null,
+    clipPlace: null,
+    clipDocument: null,
+    origin: null,
+    changedBy: null,
+    madeAt: null,
+    geo: null,
+    radius: null,
+    quiet: false,
+    role: null,
+    propertyOf: null,
+    id: null,
+    tags: [],
+    createdAt: null,
+    updatedAt: null,
+    aliases: [],
+    properties: [],
+    propType: null,
+    propMulti: null,
+    propValuesMode: null,
+    propSuggest: null,
+    propDefault: null,
+    propSetBy: null,
+    propInverse: null,
+    propPartOf: false,
+    propFromParent: false,
+    propInverseFor: [],
+    propPartOfFor: [],
+    requiredIds: [],
+    hiddenKeys: [],
+    templateDeleted: [],
+    kind: null,
+    queryJson: null,
+    trailFrom: null,
+    trailTo: null,
+    viewSort: null,
+    viewGroup: null,
+    viewFilter: null,
+    viewWhere: null,
+    viewShow: null,
+    templateTag: null,
+    templateSourceId: null,
+    color: null,
+    extends: [],
+    tagChildren: null,
+    tagTask: null,
+    tagClippings: false,
+    note: '',
+    task,
+    closedAt: null,
+    planning: null,
+    lastRepeat: null,
+    trashedAt: null,
+    trashedFrom: [],
+  }
+}
+
+/**
  * Drawer keys that are internal to Aleph and never surface as user properties.
  *
  * Case-SENSITIVE, deliberately. Because slugify lowercases, a user property

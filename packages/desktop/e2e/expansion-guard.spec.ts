@@ -6,10 +6,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-10-20 Tue 09:00]'
 const hex = (n: number) => n.toString(16).padStart(12, '0')
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 /** Home holding `parents` rows of `kids` children each. */
 function outline(parents: number, kids: number): string {

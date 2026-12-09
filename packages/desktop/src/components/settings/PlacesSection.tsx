@@ -10,8 +10,7 @@ import { MAP_DETAIL_WORDS } from '../../lib/map/detail-words.js'
 import { showToast } from '../../lib/toast.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
-import { SettingsEmpty, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
-import { CollapsibleBody } from '../CollapsibleBody.js'
+import { SettingsEmpty, SettingsFold, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Icon } from '../Icon.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { Button } from '../buttons/Button.js'
@@ -95,7 +94,7 @@ export function PlacesSection() {
           <Switch checked={settings.on} onChange={(on) => void set({ on })} label="Record where notes are made" />
         </SettingsRow>
         {/* What's under the switch, only while it's on, growing in and out as a fold does (your Inbox of 2026-11-17, as Recent's count). */}
-        <CollapsibleBody open={settings.on} className="settings-item-fold">
+        <SettingsFold open={settings.on}>
           {/* The system keeping your location from Aleph is a warning (your Inbox of 2026-11-17). */}
           <SettingsRow label="Where you are" description={locationWords(location)} warning={blocked}>
             {blocked && LOCATION_SETTINGS !== null && (
@@ -107,9 +106,9 @@ export function PlacesSection() {
           <SettingsRow label="How finely" description="Address is about 50 metres across, Neighbourhood about 1 kilometre, City about 10 kilometres.">
             <SegmentedControl segments={PRECISIONS} value={settings.precision} onChange={(precision) => void set({ precision })} label="How finely" />
           </SettingsRow>
-        </CollapsibleBody>
+        </SettingsFold>
       </SettingsGroup>
-      <CollapsibleBody open={settings.on} className="settings-group-fold">
+      <SettingsFold open={settings.on} of="group">
       <SettingsGroup
         title="Your places"
         note="A node made inside one of your locations links to it, ahead of the neighbourhood around it. Turn one off, and nodes made there record nothing."
@@ -142,7 +141,7 @@ export function PlacesSection() {
           </SettingsRow>
         ))}
       </SettingsGroup>
-      </CollapsibleBody>
+      </SettingsFold>
       {/* The Map's own, gone while it's off on this computer (Settings › Features). */}
       {features.map && <MapGroup />}
     </SettingsPage>

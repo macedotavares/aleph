@@ -6,9 +6,10 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP, STAMP)
 const PLAN = 'ef000000-0000-4000-a000-0000000000f1'
 
 const SOURCE = `#+title: Notes

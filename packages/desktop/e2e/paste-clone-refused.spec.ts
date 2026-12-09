@@ -14,9 +14,8 @@ import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-12-03 Thu 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const TARGET = 'pc000000-0000-4000-a000-000000000001'
 const address = (id: string) => `aleph://id/${id}`
 

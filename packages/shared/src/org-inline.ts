@@ -186,13 +186,18 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
 
   parse(from, to, [], false)
   // Neighbours of one style read as one: `*a* *b*` and its spaces.
-  const merged: StyledPiece[] = []
+  return { pieces: joinNeighbours(pieces), spans }
+}
+
+/** The pieces with each run of text pieces of one style joined into one. */
+function joinNeighbours(pieces: readonly StyledPiece[]): StyledPiece[] {
+  const joined: StyledPiece[] = []
   for (const p of pieces) {
-    const last = merged[merged.length - 1]
+    const last = joined[joined.length - 1]
     if (p.kind === 'text' && last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(p.em)) last.text += p.text
-    else merged.push(p)
+    else joined.push(p)
   }
-  return { pieces: merged, spans }
+  return joined
 }
 
 /** The text, code and links `segments` hold, each with its styles. */
@@ -205,13 +210,7 @@ export function readStyled(segments: readonly InlineSegment[]): StyledPiece[] {
   })
   const settled = settleHighlight(scan(s, atoms).pieces, p => p.kind === 'atom')
   // Spaces the highlight came back to read as one with their neighbours.
-  const merged: StyledPiece[] = []
-  for (const p of settled) {
-    const last = merged[merged.length - 1]
-    if (p.kind === 'text' && last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(p.em)) last.text += p.text
-    else merged.push(p)
-  }
-  return merged
+  return joinNeighbours(settled)
 }
 
 /**

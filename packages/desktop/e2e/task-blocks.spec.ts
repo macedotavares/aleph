@@ -5,10 +5,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
+const { drawer } = madeAt(STAMP)
 const DUNE = 'tb000000-0000-4000-a000-000000000001'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 
 const TRIP = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -23,20 +25,12 @@ ${drawer(DUNE)}*** TODO Finish [[id:${DUNE}][Dune]]
 // The outline's shape, with every row's property drawer taken out (docs/plans/row-ids-and-times.md).
 const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 
-function row(page: Page, title: string) {
-  return page
-    .locator('.outline-item-row[data-row-key]', {
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}\u200b?$`) }),
-    })
-    .first()
-}
-
-const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
-const box = (page: Page, title: string) => row(page, title).locator(':scope > .task-checkbox')
+const text = (page: Page, title: string) => rowWithText(page, title).locator('.block-editor-input').first()
+const box = (page: Page, title: string) => rowWithText(page, title).locator(':scope > .task-checkbox')
 
 async function openTrip(page: Page) {
   await gotoSection(page, 'Notebook')
-  await row(page, 'Plan the trip').locator('.outline-item-toggle').first().click()
+  await rowWithText(page, 'Plan the trip').locator('.outline-item-toggle').first().click()
   await page.waitForTimeout(400)
 }
 
@@ -48,19 +42,19 @@ test('Cmd+Enter adds a box, ticks it, and takes it off; the parent counts it; th
     await text(page, 'Book flights').click()
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
-    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
+    await expect(rowWithText(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
 
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'true')
-    await expect(row(page, 'Book flights')).toHaveClass(/is-task-done/)
-    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '1/1')
+    await expect(rowWithText(page, 'Book flights')).toHaveClass(/is-task-done/)
+    await expect(rowWithText(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '1/1')
     // Ticked, it carries when it was done (O8b).
     await expect.poll(() => org(ws.dir)).toMatch(/\*\*\*\* DONE Book flights\nCLOSED: \[[^\]]+\]\n\*\*\*\* Book hotel\n/)
 
     // The caret stayed in the row: a third Cmd+Enter takes the box off.
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveCount(0)
-    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).not.toHaveAttribute('data-task-count')
+    await expect(rowWithText(page, 'Plan the trip').locator('.block-title-cell').first()).not.toHaveAttribute('data-task-count')
     await expect.poll(() => org(ws.dir)).toContain('**** Book flights\n**** Book hotel\n')
   } finally {
     await ws.close()
@@ -103,7 +97,7 @@ test('an open task carries no strike line, so a selection and the tag wave show 
       })
     expect(await decoration('Finish Dune')).toEqual({ line: 'none', color: 'rgba(0, 0, 0, 0)' })
     await box(page, 'Finish Dune').click()
-    await expect(row(page, 'Finish Dune')).toHaveClass(/is-task-done/)
+    await expect(rowWithText(page, 'Finish Dune')).toHaveClass(/is-task-done/)
     await expect.poll(() => decoration('Finish Dune').then((d) => d.line)).toBe('line-through')
     await expect.poll(() => decoration('Finish Dune').then((d) => d.color)).not.toBe('rgba(0, 0, 0, 0)')
   } finally {
@@ -116,7 +110,7 @@ test('the same task shows its box in a references panel', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'Dune').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Dune').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Dune')
     const section = page.locator('.references-section')
     await expect(section).toContainText('Finish')
@@ -132,10 +126,10 @@ test('the menu adds and removes the box', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'Ideas').click({ button: 'right' })
+    await rowWithText(page, 'Ideas').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Add checkbox' }).click()
     await expect(box(page, 'Ideas')).toHaveCount(1)
-    await row(page, 'Ideas').click({ button: 'right' })
+    await rowWithText(page, 'Ideas').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Remove checkbox' }).click()
     await expect(box(page, 'Ideas')).toHaveCount(0)
     await expect.poll(() => org(ws.dir)).toContain('*** Ideas\n')
@@ -156,7 +150,7 @@ test('"[] " or "TODO " typed first on a row makes it a task', async () => {
     await page.waitForTimeout(500)
     await page.keyboard.type('[] pack')
     await expect(box(page, 'pack')).toHaveAttribute('aria-checked', 'false')
-    await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
+    await expect(rowWithText(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
 
     // On a plain row, "TODO " does the same.
     await text(page, 'Ideas').click()
@@ -331,7 +325,7 @@ test('"[] " typed first in a hoisted title makes the block a task', async () => 
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await row(page, 'Ideas').locator('.outline-item-bullet').first().dblclick()
+    await rowWithText(page, 'Ideas').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Ideas')
     await page.locator('.hoist-title').click()
     // To the start of the title.

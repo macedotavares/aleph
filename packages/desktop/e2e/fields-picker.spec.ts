@@ -7,17 +7,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
-
-function row(page: Page, text: string) {
-  return page
-    .locator('.outline-item-row')
-    .filter({
-      has: page.locator('.block-editor-input, .clone-pill', {
-        hasText: new RegExp(`^${text}$`),
-      }),
-    })
-    .first()
-}
+import { rowWithText } from './rows.js'
 
 async function openFields(page: Page) {
   await gotoSection(page, 'Tags')
@@ -26,9 +16,9 @@ async function openFields(page: Page) {
     await crumb.click()
     await page.waitForTimeout(500)
   }
-  await row(page, 'task').locator('.outline-item-bullet').first().click()
+  await rowWithText(page, 'task').locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(400)
-  await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
+  await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
   await page.waitForTimeout(700)
 }
 
@@ -135,11 +125,11 @@ test.describe('the Fields picker', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Tags')
-      await row(page, 'task').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'task').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(400)
       const add = page.locator('.outline-item-add-row', { hasText: 'Add field' }).first()
       if (!(await add.isVisible())) {
-        await row(page, 'Fields').locator('.outline-item-bullet').first().click()
+        await rowWithText(page, 'Fields').locator('.outline-item-bullet').first().click()
         await page.waitForTimeout(400)
       }
       await add.click()
@@ -270,11 +260,11 @@ test.describe('the Fields picker', () => {
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(1500)
-      await expect(row(page, 'notes')).toBeVisible()
+      await expect(rowWithText(page, 'notes')).toBeVisible()
       // The pick opens no row (2026-11-13): one undo takes the pick back.
       await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(3000)
-      await expect(row(page, 'notes')).toHaveCount(0)
+      await expect(rowWithText(page, 'notes')).toHaveCount(0)
       expect(bindingNames(ws)).toEqual(['status'])
     } finally {
       await ws.close()
@@ -289,7 +279,7 @@ test.describe('the Fields picker', () => {
       await newRow(page)
       await expect(entries(page)).toHaveCount(2)
       // The bullet keeps the caret in the new row, so focus never moves.
-      await row(page, 'status').locator('.outline-item-bullet').first().click()
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(400)
       await expect(entries(page)).toHaveCount(0)
       // Typing brings it back.
@@ -313,7 +303,7 @@ test.describe('typing in Fields', () => {
       await newRow(page)
       await page.keyboard.type('publisher')
       await blur(page)
-      await expect(row(page, 'publisher').locator('.binding-required-word')).toHaveText('optional')
+      await expect(rowWithText(page, 'publisher').locator('.binding-required-word')).toHaveText('optional')
       expect(bindingNames(ws)).toEqual(['status', 'publisher'])
     } finally {
       await ws.close()
@@ -345,7 +335,7 @@ test.describe('typing in Fields', () => {
       await openFields(page)
       await newRow(page)
       await page.keyboard.type('x')
-      const x = row(page, 'x')
+      const x = rowWithText(page, 'x')
       const startDepth = await x.evaluate(el => el.getBoundingClientRect().left)
       await page.keyboard.press('Tab')
       await page.waitForTimeout(600)
@@ -439,14 +429,14 @@ test.describe('typing in Fields', () => {
       await newRow(page)
       await page.keyboard.type('publisher')
       await blur(page)
-      await expect(row(page, 'publisher').locator('.binding-required-word')).toBeVisible()
+      await expect(rowWithText(page, 'publisher').locator('.binding-required-word')).toBeVisible()
       await page.mouse.click(1200, 900)
       await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(900)
-      await expect(row(page, 'publisher')).toHaveCount(0)
+      await expect(rowWithText(page, 'publisher')).toHaveCount(0)
       await page.keyboard.press('ControlOrMeta+Shift+z')
       await page.waitForTimeout(900)
-      await expect(row(page, 'publisher').locator('.binding-required-word')).toBeVisible()
+      await expect(rowWithText(page, 'publisher').locator('.binding-required-word')).toBeVisible()
     } finally {
       await ws.close()
     }
@@ -460,7 +450,7 @@ test.describe('typing in Fields', () => {
     const { page } = ws
     try {
       await openFields(page)
-      await row(page, 'status').locator('.pill-widget, .clone-pill').first().click()
+      await rowWithText(page, 'status').locator('.pill-widget, .clone-pill').first().click()
       await page.keyboard.press('End')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
@@ -472,7 +462,7 @@ test.describe('typing in Fields', () => {
       await page.waitForTimeout(800)
       await expect(focusedRow(page).locator('.block-editor-input')).toHaveText('child')
       await page.keyboard.type('!')
-      await expect(row(page, 'child!')).toBeVisible()
+      await expect(rowWithText(page, 'child!')).toBeVisible()
     } finally {
       await ws.close()
     }

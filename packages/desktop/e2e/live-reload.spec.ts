@@ -7,12 +7,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { editorOf } from './rows.js'
 import { writtenValues } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer, heading } = madeAt(STAMP)
 const FIRST = 'lr000000-0000-4000-a000-000000000001'
 const SECOND = 'lr000000-0000-4000-a000-000000000002'
 const ORG = `* Root
@@ -20,8 +22,6 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** First row
 ${drawer(FIRST)}*** Second row
 ${drawer(SECOND)}`
-
-const editorOf = (page: Page, id: string) => page.locator(`.block-editor-input[data-block-id="${id}"]`).first()
 
 /** Where the caret stands in the focused editor, in characters from its start. */
 const caretOffset = (page: Page) =>
@@ -34,6 +34,50 @@ const caretOffset = (page: Page) =>
     range.setEnd(inPage(sel.focusNode), sel.focusOffset)
     return range.toString().length
   })
+
+/** 60 rows a script writes at the end of Home's file, each with its id and its time. */
+const outsideRows = () =>
+  Array.from({ length: 60 }, (_, i) => heading(1, `Outside row ${i + 1}`, `lr100000-0000-4000-a000-${String(i + 1).padStart(12, '0')}`)).join('')
+
+/**
+ * The window readied for a large reload, and its lines recorded: the caret at
+ * the end of the first row, as someone reading their notes leaves it; the
+ * launch's own saves done, since one still due would load the files itself,
+ * in one go, before the watch does; then what the main process logs, a line
+ * at a time, which it returns, and every toast the window draws from here on,
+ * its class and its text at each change (`toastsSeen`).
+ */
+async function readyForALargeReload(ws: Workspace): Promise<string[]> {
+  const { page } = ws
+  await editorOf(page, FIRST).click()
+  await page.keyboard.press('End')
+  await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+  let stood = workspaceText(ws.dir)
+  for (let quiet = 0; quiet < 2000; ) {
+    await page.waitForTimeout(250)
+    const now = workspaceText(ws.dir)
+    quiet = now === stood ? quiet + 250 : 0
+    stood = now
+  }
+  const logged: string[] = []
+  const keep = (chunk: Buffer) => void logged.push(...chunk.toString().split('\n'))
+  ws.app.process().stdout?.on('data', keep)
+  ws.app.process().stderr?.on('data', keep)
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __toasts: string[] }).__toasts = seen
+    const note = () => {
+      const all = [...document.querySelectorAll('.toast')].map(el => `${el.className}|${el.querySelector('.toast-text')?.textContent ?? el.textContent ?? ''}`)
+      const now = all.length === 0 ? '(none)' : all.join(' + ')
+      if (seen.at(-1) !== now) seen.push(now)
+    }
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
+  })
+  return logged
+}
+
+/** Every toast the window drew since `readyForALargeReload`, as `class|text`, `(none)` for none. */
+const toastsSeen = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
 
 test('a heading written into the file shows in the open window, with no reload, and the toast says so', async () => {
   const ws = await launchWith(ORG)
@@ -211,7 +255,6 @@ test('a change of many nodes made outside lands in slices: the line counts them,
   const ws = await launchWith(ORG, { env: { ALEPH_LONG_ROWS: '20', ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '40' } })
   const { page } = ws
   const org = join(ws.dir, 'home.org')
-  const id = (n: number) => `lr100000-0000-4000-a000-${String(n).padStart(12, '0')}`
   const LINE = /^Reading (\d+) of 60 nodes changed outside Aleph…$/u
   const toast = page.locator('.toast')
   const outside = page.locator('.app-main .outline-item-row .block-editor-input', { hasText: /^Outside row \d+$/u })
@@ -219,36 +262,9 @@ test('a change of many nodes made outside lands in slices: the line counts them,
   try {
     await gotoSection(page, 'Notebook')
     await expect(editorOf(page, SECOND)).toHaveText('Second row')
-    // The caret at the end of the first row, as someone reading their notes leaves it.
-    await editorOf(page, FIRST).click()
-    await page.keyboard.press('End')
-    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
-    // The launch's own saves are done: one still due would load the file itself, in one go, before the watch does.
-    let stood = workspaceText(ws.dir)
-    for (let quiet = 0; quiet < 2000; ) {
-      await page.waitForTimeout(250)
-      const now = workspaceText(ws.dir)
-      quiet = now === stood ? quiet + 250 : 0
-      stood = now
-    }
-    // What the main process logs, a line at a time.
-    const logged: string[] = []
-    const keep = (chunk: Buffer) => void logged.push(...chunk.toString().split('\n'))
-    ws.app.process().stdout?.on('data', keep)
-    ws.app.process().stderr?.on('data', keep)
-    // Every toast the window draws from here on: its class and its text, at each change.
-    await page.evaluate(() => {
-      const seen: string[] = []
-      ;(window as unknown as { __toasts: string[] }).__toasts = seen
-      const note = () => {
-        const all = [...document.querySelectorAll('.toast')].map(el => `${el.className}|${el.querySelector('.toast-text')?.textContent ?? el.textContent ?? ''}`)
-        const now = all.length === 0 ? '(none)' : all.join(' + ')
-        if (seen.at(-1) !== now) seen.push(now)
-      }
-      new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
-    })
+    const logged = await readyForALargeReload(ws)
     // A script writes 60 rows at the end of Home, each with its id and its time.
-    writeFileSync(org, readFileSync(org, 'utf8') + Array.from({ length: 60 }, (_, i) => `* Outside row ${i + 1}\n${drawer(id(i + 1))}`).join(''))
+    writeFileSync(org, readFileSync(org, 'utf8') + outsideRows())
 
     // The line shows once the reload has run 0.3 s, with its count.
     await expect(toast).toHaveText(LINE, { timeout: 6000 })
@@ -272,7 +288,7 @@ test('a change of many nodes made outside lands in slices: the line counts them,
     // One large write of kind `outside`, a step a slice, and the reload says it ran so.
     expect(logged.filter(l => /\[org\] a large write \(outside, 60\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
     expect(logged.filter(l => /\[org\] reloaded 1 file by heading .*, in slices\)/u.test(l))).toHaveLength(1)
-    const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
+    const seen = await toastsSeen(page)
     const counts = seen.filter(s => s.startsWith('toast toast--status|')).map(s => Number(LINE.exec(present(s.split('|')[1]))?.[1]))
     expect(counts.length).toBeGreaterThan(3)
     expect(counts).toEqual([...counts].sort((a, b) => a - b))
@@ -319,7 +335,6 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
   )
   const { page } = ws
   const org = join(ws.dir, 'home.org')
-  const id = (n: number) => `lr100000-0000-4000-a000-${String(n).padStart(12, '0')}`
   const READING = 'Reading what changed outside Aleph…'
   const LINE = /^Reading (\d+) of 61 nodes changed outside Aleph…$/u
   const toast = page.locator('.toast')
@@ -328,38 +343,12 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
   try {
     await gotoSection(page, 'Notebook')
     await expect(editorOf(page, LINKED)).toHaveText('Linked row')
-    // The caret at the end of the first row.
-    await editorOf(page, FIRST).click()
-    await page.keyboard.press('End')
-    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
-    // The launch's own saves are done: one still due would load the files itself before the watch does.
-    let stood = workspaceText(ws.dir)
-    for (let quiet = 0; quiet < 2000; ) {
-      await page.waitForTimeout(250)
-      const now = workspaceText(ws.dir)
-      quiet = now === stood ? quiet + 250 : 0
-      stood = now
-    }
-    const logged: string[] = []
-    const keep = (chunk: Buffer) => void logged.push(...chunk.toString().split('\n'))
-    ws.app.process().stdout?.on('data', keep)
-    ws.app.process().stderr?.on('data', keep)
-    // Every toast the window draws from here on: its class and its text, at each change.
-    await page.evaluate(() => {
-      const seen: string[] = []
-      ;(window as unknown as { __toasts: string[] }).__toasts = seen
-      const note = () => {
-        const all = [...document.querySelectorAll('.toast')].map(el => `${el.className}|${el.querySelector('.toast-text')?.textContent ?? el.textContent ?? ''}`)
-        const now = all.length === 0 ? '(none)' : all.join(' + ')
-        if (seen.at(-1) !== now) seen.push(now)
-      }
-      new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
-    })
+    const logged = await readyForALargeReload(ws)
     // A script, in one go: the linked row's heading taken out of Home, and 60 rows written at Home's end.
     const home = readFileSync(org, 'utf8')
     const without = home.replace(/^\*+ Linked row\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '')
     expect(without).not.toBe(home)
-    writeFileSync(org, without + Array.from({ length: 60 }, (_, i) => `* Outside row ${i + 1}\n${drawer(id(i + 1))}`).join(''))
+    writeFileSync(org, without + outsideRows())
 
     // The line shows before the reload has a count: it is reading.
     await page.waitForFunction(reading => (window as unknown as { __toasts: string[] }).__toasts.some(s => s === `toast toast--status|${reading}`), READING, {
@@ -390,7 +379,7 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
     expect(logged.filter(l => /\[org\] a large write \(outside, \d+\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
     expect(logged.filter(l => /\[org\] a large write \(outside, 61\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
     expect(logged.filter(l => /\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)/u.test(l))).toHaveLength(1)
-    const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
+    const seen = await toastsSeen(page)
     // The line from its first word to the reload's toast: reading, then counting, and never gone between the two.
     const from = seen.indexOf(`toast toast--status|${READING}`)
     const toastAt = seen.findIndex(s => s.endsWith('|Updated from the file: 62 headings'))

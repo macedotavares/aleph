@@ -5,9 +5,10 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+const { drawer } = madeAt(STAMP)
 const GAMMA = 'fb000000-0000-4000-a000-000000000001'
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

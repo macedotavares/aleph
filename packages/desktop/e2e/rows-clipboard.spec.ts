@@ -10,9 +10,9 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { ElectronApplication, Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { drawer } from '../test-support/org-headings.js'
+import { rowWithText } from './rows.js'
 
-const STAMP = '[2026-10-07 Wed 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const MEETING = 'ce000000-0000-4000-a000-000000000001'
 const BUDGET = 'ce000000-0000-4000-a000-000000000002'
 const ANDRE = 'ce000000-0000-4000-a000-000000000003'
@@ -35,14 +35,7 @@ const TOP = ['Meeting', 'Bruno', 'Plans', 'see Meeting']
 const fileText = (dir: string) => workspaceText(dir)
 const org = (dir: string) => withoutPropertyDrawers(fileText(dir))
 
-const row = (page: Page, title: string) =>
-  page
-    .locator('.outline-item-row[data-row-key]', {
-      // A row ending in a pill keeps a zero-width caret anchor after it.
-      has: page.locator('.block-editor-input', { hasText: new RegExp(`^${title}\u200b*$`) }),
-    })
-    .first()
-const text = (page: Page, title: string) => row(page, title).locator('.block-editor-input').first()
+const text = (page: Page, title: string) => rowWithText(page, title).locator('.block-editor-input').first()
 
 const rows = (page: Page) =>
   page.locator('.outline-item-row .block-editor-input').evaluateAll(els => els.map(el => el.textContent.replace(/\u200b/g, '')))
@@ -66,7 +59,7 @@ async function clickMenu(app: ElectronApplication, label: string): Promise<void>
 
 async function selectRow(page: Page, title: string): Promise<void> {
   await text(page, title).click({ modifiers: ['ControlOrMeta'] })
-  await expect(row(page, title)).toHaveClass(/is-selected/)
+  await expect(rowWithText(page, title)).toHaveClass(/is-selected/)
 }
 
 test('copied rows paste as copies with their children, after the row the caret is in', async () => {
@@ -169,7 +162,7 @@ test('the row menu duplicates a selection', async () => {
     await gotoSection(page, 'Notebook')
     await selectRow(page, 'Bruno')
     await text(page, 'Plans').click({ modifiers: ['ControlOrMeta'] })
-    await row(page, 'Bruno').click({ button: 'right' })
+    await rowWithText(page, 'Bruno').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Duplicate 2 blocks' }).click()
     await expect.poll(() => rows(page)).toEqual(['Meeting', 'Bruno', 'Plans', 'Bruno', 'Plans', 'see Meeting'])
   } finally {
@@ -202,7 +195,7 @@ test('Select All climbs from a nested row: itself, its parent, the parent\'s sib
   try {
     const { page, app } = ws
     await gotoSection(page, 'Notebook')
-    await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
+    await rowWithText(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await text(page, 'Agreed on budget').click()
     const selected = () =>
       page.locator('.outline-item-row.is-selected .block-editor-input').evaluateAll(els => els.map(el => el.textContent.replace(/\u200b/g, '')))
@@ -236,7 +229,7 @@ test('Paste as Clones places the copied row itself', async () => {
     await selectRow(page, 'Bruno')
     await page.keyboard.press('ControlOrMeta+c')
     await page.keyboard.press('Escape')
-    await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
+    await rowWithText(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await selectRow(page, 'Agreed on budget')
     await clickMenu(app, 'Paste as Clones')
     await expect.poll(() => org(ws.dir)).toContain(`**** Agreed on budget\n**** [[ref:${ANDRE}][Bruno]]\n`)

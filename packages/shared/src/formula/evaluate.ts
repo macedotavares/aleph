@@ -27,6 +27,7 @@ import {
   EMPTY,
   ERRORS,
   fromDayNumber,
+  holds,
   num,
   text,
   toText,
@@ -39,23 +40,6 @@ const MISSING: FormulaNode = { kind: 'missing', from: 0, to: 0 }
 
 function scalar(v: FormulaValue, direct = true): Scalar {
   return { kind: 'scalar', v, direct }
-}
-
-function holds(op: string, c: -1 | 0 | 1): boolean {
-  switch (op) {
-    case '=':
-      return c === 0
-    case '<>':
-      return c !== 0
-    case '<':
-      return c < 0
-    case '>':
-      return c > 0
-    case '<=':
-      return c <= 0
-    default:
-      return c >= 0
-  }
 }
 
 class Evaluation {

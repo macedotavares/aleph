@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace, workspaceText } from './workspace.js'
+import { exactly } from './rows.js'
 import { writtenValues } from '../test-support/org-text.js'
 import { present } from '@aleph/shared'
 
@@ -169,7 +170,6 @@ function fileLibrary(ws: Workspace): string[] {
 
 // ---- gestures -------------------------------------------------------------
 
-const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\u200B?$`)
 
 const rowOf = (page: Page, text: string) =>
   page
@@ -258,6 +258,16 @@ async function redo(page: Page) {
  * Open Home with Groceries expanded: a section's rows start collapsed. Cmd+↓
  * opens the focused row and is not an undo step.
  */
+/** Undo shows `before`, redo `after`, and undo `before` again. */
+async function undoRedoUndo(page: Page, before: string[], after: string[]) {
+  await undo(page)
+  await expectScreen(page, before)
+  await redo(page)
+  await expectScreen(page, after)
+  await undo(page)
+  await expectScreen(page, before)
+}
+
 async function openHome(page: Page) {
   await gotoSection(page, 'Notebook')
   await editorOf(page, 'Groceries').click()
@@ -299,12 +309,7 @@ test.describe('text', () => {
       const typed = replace(HOME, 'Plans for May', 'Plans for May and June')
       await expectScreen(page, typed)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, typed)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, typed)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -317,12 +322,7 @@ test.describe('text', () => {
       const deleted = replace(HOME, 'Plans for May', 'Plans for Ma')
       await expectScreen(page, deleted)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, deleted)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, deleted)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -335,12 +335,7 @@ test.describe('text', () => {
       const deleted = replace(HOME, 'Plans for May', 'Plans for ')
       await expectScreen(page, deleted)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, deleted)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, deleted)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -569,12 +564,7 @@ test.describe('rows', () => {
       const split = replace(HOME, 'Plans for May', ['Plans', 'for May'])
       await expectScreen(page, split)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, split)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, split)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -593,12 +583,7 @@ test.describe('rows', () => {
       expect(await screen(page)).toEqual(split)
       await expectScreen(page, split)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, split)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, split)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -743,12 +728,7 @@ test.describe('rows', () => {
       const joined = HOME.filter((l) => l !== '  eggs').map((l) => (l === '  milk' ? '  milkeggs' : l))
       await expectScreen(page, joined)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, joined)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, joined)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -774,12 +754,7 @@ test.describe('rows', () => {
       const joined = HOME.filter((l) => l !== '  eggs').map((l) => (l === '  milk' ? '  milkeggs' : l))
       await expectScreen(page, joined)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, joined)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, joined)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -823,23 +798,13 @@ test.describe('rows', () => {
       await page.keyboard.press('Tab')
       const indented = HOME.map((l) => (l === 'Plans for May' ? '  Plans for May' : l))
       await expectScreen(page, indented)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, indented)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, indented)
 
       await caretIn(page, 'eggs', 'end')
       await page.keyboard.press('Shift+Tab')
       const outdented = HOME.map((l) => (l === '  eggs' ? 'eggs' : l))
       await expectScreen(page, outdented)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, outdented)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, outdented)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -879,12 +844,7 @@ test.describe('rows', () => {
       await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
       const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Eduardo] tomorrow', 'Eduardo #pessoa']
       await expectScreen(page, up)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, up)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, up)
 
       await caretIn(page, 'milk', 'end')
       await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
@@ -911,12 +871,7 @@ test.describe('rows', () => {
       await page.mouse.up()
       const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Eduardo] tomorrow', 'Eduardo #pessoa']
       await expectScreen(page, up)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, up)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, up)
       await expectScreen(await afterReload(ws), HOME)
     })
   })
@@ -942,12 +897,7 @@ test.describe('rows', () => {
       await page.keyboard.press('ControlOrMeta+Shift+Backspace')
       const gone = HOME.filter((l) => !['Groceries', '  milk', '  eggs'].includes(l))
       await expectScreen(page, gone)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, gone)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, gone)
       await expectScreen(await afterReload(ws), HOME)
     })
   })
@@ -962,12 +912,7 @@ test.describe('rows', () => {
       })
       const pasted = replace(HOME, 'Plans for May', ['Plans for May 1', 'two', 'three'])
       await expectScreen(page, pasted)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, pasted)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, pasted)
       await expectScreen(await afterReload(ws), HOME)
     })
   })
@@ -981,12 +926,7 @@ test.describe('rows', () => {
       await page.keyboard.press('Tab')
       const indented = HOME.map((l) => (l === 'Plans for May' || l === 'Call [Eduardo] tomorrow' ? `  ${l}` : l))
       await expectScreen(page, indented)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, indented)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, indented)
 
       await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
       await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
@@ -1008,12 +948,7 @@ test.describe('rows', () => {
       await page.keyboard.press('Backspace')
       const gone = HOME.filter((l) => l !== 'Plans for May' && l !== 'Call [Eduardo] tomorrow')
       await expectScreen(page, gone)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, gone)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, gone)
       await expectScreen(await afterReload(ws), HOME)
     })
   })
@@ -1031,12 +966,7 @@ test.describe('tags', () => {
       const tagged = replace(HOME, 'Plans for May', 'Plans for May #pessoa')
       await expectScreen(page, tagged)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, tagged)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, tagged)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -1052,12 +982,7 @@ test.describe('tags', () => {
       const tagged = replace(HOME, 'Plans for May', 'Plans for May #trip')
       await expectScreen(page, tagged)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, tagged)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, tagged)
 
       const reloaded = await afterReload(ws)
       await expectScreen(reloaded, HOME)
@@ -1082,12 +1007,7 @@ test.describe('tags', () => {
       await blur(page)
       const tagged = replace(HOME, 'Plans for May', ['Plans for May #projeto', '  Goals', '  Risks'])
       await expectScreen(page, tagged)
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, tagged)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, tagged)
       await expectScreen(await afterReload(ws), HOME)
       // The rows the tag made went for good: nothing of them in the Trash
       // (the answer of 2026-11-13, take-away.ts).
@@ -1103,12 +1023,7 @@ test.describe('tags', () => {
       const untagged = replace(HOME, 'Eduardo #pessoa', 'Eduardo')
       await expectScreen(page, untagged)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, untagged)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, untagged)
 
       await expectScreen(await afterReload(ws), HOME)
       expect(fileValues(ws, EDUARDO, 'role')).toEqual(['designer'])
@@ -1377,12 +1292,7 @@ test.describe('pills and links', () => {
       const linked = replace(HOME, 'Plans for May', 'Plans for May with [Eduardo]')
       await expectScreen(page, linked)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, linked)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, linked)
 
       await expectScreen(await afterReload(ws), HOME)
     })
@@ -1397,12 +1307,7 @@ test.describe('pills and links', () => {
       const gone = replace(HOME, 'Call [Eduardo] tomorrow', 'Call tomorrow')
       await expectScreen(page, gone)
 
-      await undo(page)
-      await expectScreen(page, HOME)
-      await redo(page)
-      await expectScreen(page, gone)
-      await undo(page)
-      await expectScreen(page, HOME)
+      await undoRedoUndo(page, HOME, gone)
 
       await expectScreen(await afterReload(ws), HOME)
     })

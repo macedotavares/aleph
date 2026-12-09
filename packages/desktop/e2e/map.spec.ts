@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { colourDistance, mainColour, pixelsDiffer, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
 /** A stand-in for OpenFreeMap: the tiles' index, and an empty answer for every piece. */
 async function standIn(): Promise<{ url: string; asked: IncomingMessage[]; close: () => Promise<void> }> {
@@ -49,6 +50,27 @@ async function jumpTo(page: Page, lng: number, lat: number, zoom: number): Promi
   await settled(page)
 }
 
+/** The Map opened, its built-in world drawn, and its question answered: offline. */
+async function openMapOffline(page: Page): Promise<void> {
+  await gotoSection(page, 'Map')
+  await settled(page)
+  await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+}
+
+/** How many shapes the map draws for the selected place's reach. */
+const reachShapes = (page: Page) =>
+  page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
+    return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
+  })
+
+/** The main colour of a patch right of the map's middle: the open sea, once the map shows the Atlantic off Portugal. */
+async function seaColour(page: Page): Promise<Rgb> {
+  const box = present(await page.locator('.map-view').boundingBox())
+  return mainColour(page, { x: box.x + box.width * 0.55, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
+}
+
 const hex = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const
 const WATER = { light: hex('#a9cdf0'), dark: hex('#0e1a2b') }
 
@@ -64,8 +86,7 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
 
     // The world, from the app alone: the open Atlantic off Portugal is water.
     await jumpTo(page, -20, 38, 4)
-    const box = present(await page.locator('.map-view').boundingBox())
-    const sea = await mainColour(page, { x: box.x + box.width * 0.55, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
+    const sea = await seaColour(page)
     expect(colourDistance(sea, WATER.light)).toBeLessThan(0.03)
 
     // The question, and nothing sent while it waits.
@@ -129,16 +150,13 @@ test('the credit unfolds and folds, its words centred on its glass, in both them
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
     const credit = page.locator('.map-credit')
     for (const scheme of ['light', 'dark'] as const) {
       await page.evaluate((s) => { document.documentElement.setAttribute('data-theme', s) }, scheme)
       await jumpTo(page, -20, 38, 4)
       // The map takes the theme's colours.
-      const box = present(await page.locator('.map-view').boundingBox())
-      const sea = await mainColour(page, { x: box.x + box.width * 0.55, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
+      const sea = await seaColour(page)
       expect(colourDistance(sea, WATER[scheme])).toBeLessThan(0.03)
 
       // A capital's ink, centred on the glass it sits on.
@@ -164,9 +182,7 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
     await jumpTo(page, -9.14, 38.72, 6)
     const held = () => page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map?: unknown }).__map !== undefined })
 
@@ -202,9 +218,7 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
     // Central Europe: land behind the sidebar, far from the sea's colour.
     await jumpTo(page, 10, 50, 5)
     const [edge, height] = await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [inPage(document.querySelector('aside.sidebar')).getBoundingClientRect().right, innerHeight] })
@@ -257,8 +271,6 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
 // a click selects it, shows its reach and opens its page in the side pane,
 // with Made here; a double click opens it in the main view; a note written
 // beside the open map moves its count.
-const STAMP = '[2026-11-01 Sun 09:00]'
-const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const PORTUGAL = 'ab000000-0000-4000-a000-000900000001'
 const PORTO = 'ab000000-0000-4000-a000-000900000002'
 const CASA = 'ab000000-0000-4000-a000-000900000003'
@@ -285,9 +297,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
   const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
 
     // The first open fits every place: Casa, Kitchen and Porto, 1.7 km apart,
     // touch at this zoom and group, their counts summed; Portugal is a dot.
@@ -330,13 +340,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect(madeHere).toContainText('Coffee at Casa')
     await expect(madeHere).toContainText('Lunch at Casa')
     await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
-          const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
-          return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
-        }),
-      )
+      .poll(() => reachShapes(page))
       .toBeGreaterThan(0)
 
     // A note written beside the open map moves Casa's count.
@@ -361,13 +365,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     // Let go, Casa joins Kitchen again, which shares its point.
     await expect(group(CASA)).toHaveText('3')
     await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
-          const map = (inPage(document.querySelector('.map-canvas')) as HTMLElement & { __map: { queryRenderedFeatures(o: object): unknown[] } }).__map
-          return map.queryRenderedFeatures({ layers: ['aleph-reach-fill'] }).length
-        }),
-      )
+      .poll(() => reachShapes(page))
       .toBe(0)
     await expect(page.locator('.outliner-marquee-shield')).toHaveCount(0)
 
@@ -431,9 +429,7 @@ test('a pin with a page open to the side takes a tab of its own; the next pin re
     await page.locator('.app-main .block-editor-input', { hasText: /^Coffee at Casa$/ }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side.locator('.hoist-title').last()).toHaveText('Coffee at Casa')
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
 
     // The first fit was made with no pane: the map is moved to where the open pane leaves Portugal in view.
     await jumpTo(page, -8.13, 39.66, 6)
@@ -516,9 +512,7 @@ test('a name the map writes under a pin hides while the pin covers it, and shows
   const ws = await launchWith(ROOM, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
     await jumpTo(page, -8.6, 41.75, 5)
     await expect(pin(page, PORTO)).toHaveText('1')
     await expect(pin(page, NEAR_VIGO)).toHaveText('1')
@@ -570,9 +564,7 @@ test('the search finds your places at once, and the world’s after a yes, one o
   const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9', ALEPH_PHOTON_URL: photon.url, ALEPH_PLACES_URL: nominatim.url } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Map')
-    await settled(page)
-    await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+    await openMapOffline(page)
     const search = page.getByRole('searchbox', { name: 'Search places' })
     const results = page.getByRole('listbox', { name: 'Places' })
 

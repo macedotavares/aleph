@@ -13,9 +13,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
+import { rowOf } from './rows.js'
 
-const STAMP = '[2026-10-09 Fri 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 /** A page read whole, and one held in part: past `LIST_FIRST_WINDOW`, 500. */
 const SIZES = [400, 1_200]
 const LINK_TO = 300
@@ -35,7 +35,6 @@ function source(N: number): string {
 
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
-const row = (page: Page, id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
 const main = (page: Page) => page.locator('.app-main')
 const mounted = (page: Page) => page.locator('.outliner .outline-item-row[data-placement-id]').count()
 const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent ?? null)
@@ -173,8 +172,8 @@ for (const N of SIZES) {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      const bullet = present(await row(page, rowId(1)).locator('.outline-item-bullet').first().boundingBox())
-      const target = present(await row(page, rowId(5)).boundingBox())
+      const bullet = present(await rowOf(page, rowId(1)).locator('.outline-item-bullet').first().boundingBox())
+      const target = present(await rowOf(page, rowId(5)).boundingBox())
       await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
       await page.mouse.down()
       await page.mouse.move(bullet.x + bullet.width / 2, target.y + target.height - 2, { steps: 10 })
@@ -228,7 +227,7 @@ for (const N of SIZES) {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      const parent = row(page, rowId(WITH_CHILDREN))
+      const parent = rowOf(page, rowId(WITH_CHILDREN))
       await parent.locator('.outline-item-bullet').first().click()
       await expect(editor(page, 'Child 1')).toBeVisible()
       const top = await parent.evaluate((el) => {
@@ -261,10 +260,10 @@ for (const N of SIZES) {
       // The row's text, then its siblings: the page's every row.
       await clickMenu(ws, 'Select All')
       await clickMenu(ws, 'Select All')
-      await expect(row(page, rowId(1))).toHaveClass(/is-selected/)
+      await expect(rowOf(page, rowId(1))).toHaveClass(/is-selected/)
       // The last row, mounted only once scrolled to, is selected too.
       await scrollToEnd(page, `Row ${N}`)
-      await expect(row(page, rowId(N))).toHaveClass(/is-selected/)
+      await expect(rowOf(page, rowId(N))).toHaveClass(/is-selected/)
 
       // Copy holds every row.
       await page.keyboard.press('ControlOrMeta+c')

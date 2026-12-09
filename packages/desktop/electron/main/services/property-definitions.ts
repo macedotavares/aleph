@@ -279,6 +279,34 @@ export function deletePropertyDefinition(ctx: Ctx, id: string): void {
   ctx.requestOrgSync()
 }
 
+/**
+ * A definition from a row of the columns `getPropertyDefinitions` and
+ * `getPropertyDefinition` select, in their order, with the per-tag settings
+ * the caller read for it.
+ */
+function definitionOfRow(ctx: Ctx, row: unknown[], tagSettings: PropertyDefinition['tagSettings']): PropertyDefinition {
+  const id = row[0] as string
+  const type = row[2] as PrimitiveType
+  const declaration = readDeclaration(row, 4)
+  return {
+    id,
+    name: row[1] as string,
+    type,
+    multi: (row[3] as number) !== 0,
+    ...declaration,
+    ...sourceOf(ctx, id, type, declaration.valuesMode),
+    defaultValue: (row[8] as string | null) ?? null,
+    setBy: liveVariable(row[9], type),
+    inverseName: (row[10] as string | null) ?? null,
+    partOf: (row[11] as number) !== 0,
+    fromParent: (row[12] as number) !== 0,
+    onTags: JSON.parse(row[13] as string) as string[],
+    tagSettings,
+    createdAt: row[6] as number,
+    updatedAt: row[7] as number,
+  }
+}
+
 export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const byField = tagSettingsByField(ctx.db)
   const rows = rawAll(
@@ -291,26 +319,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
       'ORDER BY pd.created_at ASC',
   )
-  return rows.map((row) => {
-    const declaration = readDeclaration(row, 4)
-    return {
-      id: row[0] as string,
-      name: row[1] as string,
-      type: row[2] as PrimitiveType,
-      multi: (row[3] as number) !== 0,
-      ...declaration,
-      ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType, declaration.valuesMode),
-      defaultValue: (row[8] as string | null) ?? null,
-      setBy: liveVariable(row[9], row[2] as PrimitiveType),
-      inverseName: (row[10] as string | null) ?? null,
-      partOf: (row[11] as number) !== 0,
-      fromParent: (row[12] as number) !== 0,
-      onTags: JSON.parse(row[13] as string) as string[],
-      tagSettings: byField.get(row[0] as string) ?? [],
-      createdAt: row[6] as number,
-      updatedAt: row[7] as number,
-    }
-  })
+  return rows.map((row) => definitionOfRow(ctx, row, byField.get(row[0] as string) ?? []))
 }
 
 export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition {
@@ -327,22 +336,5 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
   if (row === undefined) {
     throw AppError.notFound(id)
   }
-  const declaration = readDeclaration(row, 4)
-  return {
-    id: row[0] as string,
-    name: row[1] as string,
-    type: row[2] as PrimitiveType,
-    multi: (row[3] as number) !== 0,
-    ...declaration,
-    ...sourceOf(ctx, id, row[2] as PrimitiveType, declaration.valuesMode),
-    defaultValue: (row[8] as string | null) ?? null,
-    setBy: liveVariable(row[9], row[2] as PrimitiveType),
-    inverseName: (row[10] as string | null) ?? null,
-    partOf: (row[11] as number) !== 0,
-    fromParent: (row[12] as number) !== 0,
-    onTags: JSON.parse(row[13] as string) as string[],
-    tagSettings: tagSettingsByField(ctx.db, id).get(id) ?? [],
-    createdAt: row[6] as number,
-    updatedAt: row[7] as number,
-  }
+  return definitionOfRow(ctx, row, tagSettingsByField(ctx.db, id).get(id) ?? [])
 }

@@ -34,16 +34,16 @@
 // `DEADLINE:` on the planning line are kept; and the lines before the first
 // heading are the file's preamble (`parsePreamble`).
 
-import { parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
+import { parseInverseFor, parsePartOfFor } from './tag-field-settings.js'
 import { parseAliases } from './aliases.js'
 import { readHeadingLine } from './heading-line.js'
 import { normalizeNote, unescapeNoteLine } from './note.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
-import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
+import { plainOrgBlock, RESERVED_KEYS, type OrgBlock } from './types.js'
 import { foldPropertiesOutlines } from './properties-outline.js'
-import { CODE_KIND, present, QUOTE_KIND, type TaskState } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND } from '@aleph/shared'
 import { scanHeadings } from './cut.js'
 
 /**
@@ -116,52 +116,12 @@ function parsePlanning(line: string, zone: string): { closedAt: number | null; p
   return { closedAt, planning: kept.length > 0 ? kept.join(' ') : null }
 }
 
-interface Accum {
-  level: number
-  content: string
-  id: string | null
-  tags: string[]
-  createdAt: number | null
-  updatedAt: number | null
-  aliases: string[]
-  properties: Array<[string, string]>
-  propType: string | null
-  propMulti: boolean | null
-  propValuesMode: string | null
-  propSuggest: boolean | null
-  propDefault: string | null
-  propSetBy: string | null
-  propInverse: string | null
-  propPartOf: boolean
-  propFromParent: boolean
-  propInverseFor: TagInverse[]
-  propPartOfFor: TagPartOf[]
-  requiredIds: string[]
-  hiddenKeys: string[]
-  templateDeleted: string[]
-  kind: string | null
-  queryJson: string | null
-  trailFrom: string | null
-  trailTo: string | null
-  viewSort: string | null
-  viewGroup: string | null
-  viewFilter: string | null
-  viewWhere: string | null
-  viewShow: string | null
-  templateTag: string | null
-  templateSourceId: string | null
-  color: string | null
-  extends: string[]
-  tagChildren: string | null
-  tagTask: OrgTagTask | null
-  tagClippings: boolean
+/**
+ * What the parser reads of a heading beside its block, until the next
+ * heading: the note's lines, the planning line, the code block and the quote.
+ */
+interface Reading {
   noteLines: string[]
-  task: TaskState | null
-  closedAt: number | null
-  planning: string | null
-  lastRepeat: number | null
-  trashedAt: number | null
-  trashedFrom: string[]
   /** Lines read since the heading, to spot a planning line right under it. */
   bodyLines: number
   /** The first of those was the planning line. */
@@ -174,7 +134,6 @@ interface Accum {
   /** The source block was read, so a later one is note text. */
   srcRead: boolean
   codeLines: string[]
-  codeHeader: string | null
   /**
    * A quote block's Org quote block (MD2): open while inside it. Only a
    * `:KIND: quote` heading's first one is read.
@@ -183,88 +142,22 @@ interface Accum {
   /** The quote block was read, so a later one is note text. */
   quoteRead: boolean
   quoteLines: string[]
-  /** `:NOTER_PAGE:`, as written. */
-  clipPlace: string | null
-  /** `:NOTER_DOCUMENT:`, as written (MD2b). */
-  clipDocument: string | null
-  origin: string | null
-  changedBy: string | null
-  madeAt: string | null
-  geo: string | null
-  radius: string | null
-  quiet: boolean
-  role: string | null
-  propertyOf: string | null
 }
 
-function emptyAccum(): Accum {
+function emptyReading(): Reading {
   return {
-    level: 0,
-    content: '',
-    id: null,
-    tags: [],
-    createdAt: null,
-    updatedAt: null,
-    aliases: [],
-    properties: [],
-    propType: null,
-    propMulti: null,
-    propValuesMode: null,
-    propSuggest: null,
-    propDefault: null,
-    propSetBy: null,
-    propInverse: null,
-    propPartOf: false,
-    propFromParent: false,
-    propInverseFor: [],
-    propPartOfFor: [],
-    requiredIds: [],
-    hiddenKeys: [],
-    templateDeleted: [],
-    kind: null,
-    queryJson: null,
-    trailFrom: null,
-    trailTo: null,
-    viewSort: null,
-    viewGroup: null,
-    viewFilter: null,
-    viewWhere: null,
-    viewShow: null,
-    templateTag: null,
-    templateSourceId: null,
-    color: null,
-    extends: [],
-    tagChildren: null,
-    tagTask: null,
-    tagClippings: false,
     noteLines: [],
-    task: null,
-    closedAt: null,
-    planning: null,
-    lastRepeat: null,
-    trashedAt: null,
-    trashedFrom: [],
     bodyLines: 0,
     planningRead: false,
     srcIndent: null,
     srcRead: false,
     codeLines: [],
-    codeHeader: null,
     quoteOpen: false,
     quoteRead: false,
     quoteLines: [],
-    clipPlace: null,
-    clipDocument: null,
-    origin: null,
-    changedBy: null,
-    madeAt: null,
-    geo: null,
-    radius: null,
-    quiet: false,
-    role: null,
-    propertyOf: null,
   }
 }
+
 
 /** `:KIND:`-style fields coerce the empty string to null. */
 function emptyToNull(v: string): string | null {
@@ -283,7 +176,8 @@ export function parse(content: string, zone: string): OrgBlock[] {
 /** The blocks of `content` as its lines write them. */
 function parseLines(content: string, zone: string): OrgBlock[] {
   const blocks: OrgBlock[] = []
-  let cur = emptyAccum()
+  let cur = plainOrgBlock('', 0)
+  let read = emptyReading()
   let inProps = false
   let hasBlock = false
 
@@ -291,69 +185,18 @@ function parseLines(content: string, zone: string): OrgBlock[] {
     // A code block's content is its code (C3). Text on its heading, which
     // only Emacs writes, opens the note; a code heading with no source block
     // keeps its heading text as the code.
-    const isCode = cur.kind === CODE_KIND && cur.srcRead
+    const isCode = cur.kind === CODE_KIND && read.srcRead
     // A quote block's content is its passage (MD2), the same way.
-    const isQuote = cur.kind === QUOTE_KIND && cur.quoteRead
-    const noteLines = (isCode || isQuote) && cur.content !== '' ? [cur.content, ...cur.noteLines] : cur.noteLines
-    blocks.push({
-      level: cur.level,
-      content: isCode ? cur.codeLines.join('\n') : isQuote ? joinQuoteLines(cur.quoteLines) : cur.content,
-      codeHeader: isCode ? cur.codeHeader : null,
-      clipPlace: cur.kind === QUOTE_KIND ? cur.clipPlace : null,
-      clipDocument: cur.clipDocument,
-      origin: cur.origin,
-      changedBy: cur.changedBy,
-      madeAt: cur.madeAt,
-      geo: cur.geo,
-      radius: cur.radius,
-      quiet: cur.quiet,
-      role: cur.role,
-      propertyOf: cur.propertyOf,
-      id: cur.id,
-      tags: cur.tags,
-      // With no `:CREATED:`, the time its id holds (EA12c).
-      createdAt: cur.createdAt ?? (cur.id === null ? null : createdOfId(cur.id)),
-      updatedAt: cur.updatedAt,
-      aliases: cur.aliases,
-      properties: cur.properties,
-      propType: cur.propType,
-      propMulti: cur.propMulti,
-      propValuesMode: cur.propValuesMode,
-      propSuggest: cur.propSuggest,
-      propDefault: cur.propDefault,
-      propSetBy: cur.propSetBy,
-      propInverse: cur.propInverse,
-      propPartOf: cur.propPartOf,
-      propFromParent: cur.propFromParent,
-      propInverseFor: cur.propInverseFor,
-      propPartOfFor: cur.propPartOfFor,
-      requiredIds: cur.requiredIds,
-      hiddenKeys: cur.hiddenKeys,
-      templateDeleted: cur.templateDeleted,
-      kind: cur.kind,
-      queryJson: cur.queryJson,
-      trailFrom: cur.trailFrom,
-      trailTo: cur.trailTo,
-      viewSort: cur.viewSort,
-      viewGroup: cur.viewGroup,
-      viewFilter: cur.viewFilter,
-      viewWhere: cur.viewWhere,
-      viewShow: cur.viewShow,
-      templateTag: cur.templateTag,
-      templateSourceId: cur.templateSourceId,
-      color: cur.color,
-      extends: cur.extends,
-      tagChildren: cur.tagChildren,
-      tagTask: cur.tagTask,
-      tagClippings: cur.tagClippings,
-      note: normalizeNote(noteLines.join('\n')),
-      task: cur.task,
-      closedAt: cur.closedAt,
-      planning: cur.planning,
-      lastRepeat: cur.lastRepeat,
-      trashedAt: cur.trashedAt,
-      trashedFrom: cur.trashedFrom,
-    })
+    const isQuote = cur.kind === QUOTE_KIND && read.quoteRead
+    const noteLines = (isCode || isQuote) && cur.content !== '' ? [cur.content, ...read.noteLines] : read.noteLines
+    if (isCode) cur.content = read.codeLines.join('\n')
+    else if (isQuote) cur.content = joinQuoteLines(read.quoteLines)
+    if (!isCode) cur.codeHeader = null
+    if (cur.kind !== QUOTE_KIND) cur.clipPlace = null
+    // With no `:CREATED:`, the time its id holds (EA12c).
+    cur.createdAt ??= cur.id === null ? null : createdOfId(cur.id)
+    cur.note = normalizeNote(noteLines.join('\n'))
+    blocks.push(cur)
   }
 
   for (const line of rustLines(content)) {
@@ -363,16 +206,16 @@ function parseLines(content: string, zone: string): OrgBlock[] {
     // `#+end_src`, written as typed: no drawer, no planning line, no note.
     // A heading still ends it, as it ends any block in Org: the writer's
     // comma escape keeps a line of code from reading as one.
-    if (hasBlock && cur.srcIndent !== null && !isHeading(t)) {
-      if (isSrcEnd(t)) cur.srcIndent = null
-      else cur.codeLines.push(readSrcLine(line, cur.srcIndent))
+    if (hasBlock && read.srcIndent !== null && !isHeading(t)) {
+      if (isSrcEnd(t)) read.srcIndent = null
+      else read.codeLines.push(readSrcLine(line, read.srcIndent))
       continue
     }
     // Inside a quote block's quote block (MD2), every line is the passage
     // until `#+end_quote`; a heading still ends it.
-    if (hasBlock && cur.quoteOpen && !isHeading(t)) {
-      if (isQuoteEnd(t)) cur.quoteOpen = false
-      else cur.quoteLines.push(t)
+    if (hasBlock && read.quoteOpen && !isHeading(t)) {
+      if (isQuoteEnd(t)) read.quoteOpen = false
+      else read.quoteLines.push(t)
       continue
     }
 
@@ -387,11 +230,9 @@ function parseLines(content: string, zone: string): OrgBlock[] {
         if (hasBlock) push()
 
         const { content: headingContent, task, tags } = readHeadingLine(line.slice(stars))
-        cur = emptyAccum()
-        cur.level = stars
-        cur.content = headingContent
+        cur = plainOrgBlock(headingContent, stars, task)
         cur.tags = tags
-        cur.task = task
+        read = emptyReading()
         inProps = false
         hasBlock = true
         continue
@@ -400,19 +241,19 @@ function parseLines(content: string, zone: string): OrgBlock[] {
 
     // Org's planning line (O8b): only directly under the heading, indented
     // or not. Anywhere else it is note text.
-    if (hasBlock && cur.bodyLines === 0) {
+    if (hasBlock && read.bodyLines === 0) {
       const planning = parsePlanning(trimStart(t), zone)
       if (planning !== null) {
         cur.closedAt = planning.closedAt
         cur.planning = planning.planning
-        cur.planningRead = true
-        cur.bodyLines += 1
+        read.planningRead = true
+        read.bodyLines += 1
         continue
       }
     }
     // Where the drawer goes: right under the heading, or its planning line.
-    const underHeading = hasBlock && cur.bodyLines === (cur.planningRead ? 1 : 0)
-    if (hasBlock) cur.bodyLines += 1
+    const underHeading = hasBlock && read.bodyLines === (read.planningRead ? 1 : 0)
+    if (hasBlock) read.bodyLines += 1
     // A drawer line, read without the indent Emacs gives it.
     const d = trimStart(t)
 
@@ -598,22 +439,22 @@ function parseLines(content: string, zone: string): OrgBlock[] {
       // with ':'.
     } else if (hasBlock) {
       // A code heading's first source block is its code (C3).
-      const begin = cur.kind === CODE_KIND && !cur.srcRead ? readSrcBegin(t) : null
+      const begin = cur.kind === CODE_KIND && !read.srcRead ? readSrcBegin(t) : null
       if (begin !== null) {
-        cur.srcIndent = begin.indent
-        cur.srcRead = true
+        read.srcIndent = begin.indent
+        read.srcRead = true
         cur.codeHeader = begin.header
         continue
       }
       // A quote heading's first quote block is its passage (MD2).
-      if (cur.kind === QUOTE_KIND && !cur.quoteRead && isQuoteBegin(t)) {
-        cur.quoteOpen = true
-        cur.quoteRead = true
+      if (cur.kind === QUOTE_KIND && !read.quoteRead && isQuoteBegin(t)) {
+        read.quoteOpen = true
+        read.quoteRead = true
         continue
       }
       // Anything else under a heading is its note (O6). Lines before the
       // first heading belong to no block and are dropped.
-      cur.noteLines.push(unescapeNoteLine(t))
+      read.noteLines.push(unescapeNoteLine(t))
     }
   }
 

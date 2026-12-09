@@ -875,14 +875,10 @@ function PropertyValueRow({
         return true
       }
       if (!suggestOpen(row)) return false
-      if (e.key === 'ArrowDown') {
+      const to = arrowIndex(e.key, selectedSuggestIndex, firstIndex, lastIndex, true)
+      if (to !== null) {
         e.preventDefault()
-        moveTo(Math.max(firstIndex, Math.min(selectedSuggestIndex + 1, lastIndex)))
-        return true
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        moveTo(Math.min(selectedSuggestIndex, Math.max(selectedSuggestIndex - 1, firstIndex)))
+        moveTo(to)
         return true
       }
       if (e.key === 'Enter' && (suggestNavigated || enterPicks)) {
@@ -911,14 +907,10 @@ function PropertyValueRow({
   const handlePillKeyDown = useCallback((e: React.KeyboardEvent<HTMLElement>): boolean => {
     if (!isFocused || !openedOnPill.current || suggestRowCount === 0) return false
     if (e.metaKey || e.ctrlKey || e.altKey) return false
-    if (e.key === 'ArrowDown') {
+    const to = arrowIndex(e.key, selectedSuggestIndex, firstIndex, lastIndex, false)
+    if (to !== null) {
       e.preventDefault()
-      moveTo(Math.max(firstIndex, Math.min(selectedSuggestIndex + 1, lastIndex)))
-      return true
-    }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      moveTo(Math.max(selectedSuggestIndex - 1, firstIndex))
+      moveTo(to)
       return true
     }
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -1090,6 +1082,14 @@ function PropertyValueRow({
 }
 
 /** A collapsed caret at offset 0 of `el`. */
+/** The suggestion ↓ or ↑ highlights from `at`, null for another key. ↑ from none stays at none with `upStays` (the typed value's list), else takes the first (the pill's). */
+function arrowIndex(key: string, at: number, first: number, last: number, upStays: boolean): number | null {
+  if (key === 'ArrowDown') return Math.max(first, Math.min(at + 1, last))
+  if (key !== 'ArrowUp') return null
+  const up = Math.max(at - 1, first)
+  return upStays ? Math.min(at, up) : up
+}
+
 function caretAtStart(el: HTMLElement): boolean {
   const sel = window.getSelection()
   return sel !== null && sel.isCollapsed && getCursorOffset(el) === 0

@@ -7,11 +7,11 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { drawer } from '../test-support/org-headings.js'
+import { editorOf } from './rows.js'
 
-const STAMP = '[2026-10-06 Tue 09:00]'
-const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const IMG = 'in000000-0000-4000-a000-000000000001'
 const TEXT = 'in000000-0000-4000-a000-000000000002'
 const COPY = 'in000000-0000-4000-a000-000000000003'
@@ -34,7 +34,6 @@ ${drawer(COPY)}*** Meeting
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 const asset = (ws: Workspace, name: string) => existsSync(join(ws.dir, 'assets', name))
-const editor = (page: Page, id: string) => page.locator(`.block-editor-input[data-block-id="${id}"]`).first()
 
 async function open(): Promise<Workspace> {
   const ws = await launchWith(SOURCE)
@@ -48,11 +47,11 @@ test("a mention of an image is the image's chip, and opens its figure", async ()
   const ws = await open()
   const { page } = ws
   try {
-    const chip = editor(page, TEXT).locator('.file-chip')
+    const chip = editorOf(page, TEXT).locator('.file-chip')
     await expect(chip).toHaveAttribute('data-link-id', IMG)
     await expect(chip).toHaveAttribute('data-file-path', 'assets/beach.png')
-    await expect(editor(page, TEXT).locator('.inline-link')).toHaveCount(0)
-    const row = page.locator('.outline-item', { has: editor(page, TEXT) }).first()
+    await expect(editorOf(page, TEXT).locator('.inline-link')).toHaveCount(0)
+    const row = page.locator('.outline-item', { has: editorOf(page, TEXT) }).first()
     await chip.click()
     await expect(row.locator('.attachment-image').first()).toBeVisible()
     // The file still says it is a link to the node.
@@ -125,7 +124,7 @@ test("Cmd+. on a selected chip opens the image's page; its title renames the fil
   const ws = await open()
   const { page } = ws
   try {
-    await editor(page, TEXT).locator('.file-chip').click()
+    await editorOf(page, TEXT).locator('.file-chip').click()
     await page.keyboard.press('ControlOrMeta+.')
     const title = page.locator('.hoist-title--file')
     await expect(title).toHaveText('beach.png')
@@ -240,7 +239,7 @@ test("a chip's right-click menu opens its page", async () => {
   const ws = await open()
   const { page } = ws
   try {
-    await editor(page, COPY).locator('.file-chip').click({ button: 'right' })
+    await editorOf(page, COPY).locator('.file-chip').click({ button: 'right' })
     await page.getByText('Open image page').click()
     await expect(page.locator('.hoist-title--file')).toHaveText('beach.png')
   } finally {

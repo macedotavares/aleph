@@ -20,6 +20,165 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-08, the test audit's EA13: part 1's specs build with the harness
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1464), on f1f8392. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`, Electron 44.12.1. The specs
+ran against a Linux package of a08ca84, whose app code is the commit's: the
+change is the specs' and their harness's alone. The five spec files with a
+failure not on the list below ran again as they were at 0d3f135, without the
+change, against the same package.
+
+What ran:
+
+- **Type check and lint:** `tsc -p e2e`, eslint and knip over the changed
+  specs and the harness's new files: clean.
+- **E2E (45.9 min):** the 76 specs of part 1 the change touched, 302 of 336.
+  Without the change (5.9 min): the five files, 22 of 31.
+
+Failures, 34:
+
+- **Any machine.** None found.
+- **The cloud's.** 25 are on the list below. Seven more fail the same without
+  the change, and join it: device-take-line.spec.ts's "a large change from
+  another device shows a quiet line…" and graph-glass.spec.ts's light panel
+  and its bars over the Graph and the Map, dark (drawing measured in pixels);
+  global-search.spec.ts's "a result marks the words it shares with the
+  query…" (no model for search by meaning); graph-drag.spec.ts's "a drop saves
+  its dragged node…" (#1459, already to check on the Mac); and
+  graph-preview.spec.ts's "Alt over a node shows its first level…", whose
+  hover tooltip never shows here, as graph-drag's tooltip case doesn't.
+- **Flaky here.** graph-drag.spec.ts's "a press moves nothing…" and "a
+  middle-button drag pans the graph…" failed in the long run and passed with
+  and without the change when their file ran alone (the change twice).
+- **To check on the Mac.** graph-preview.spec.ts's "Alt over a node shows its
+  first level…", above.
+
+## 2026-12-08, the test audit's RA5: Settings' fold a primitive
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1463), on 2e47d7d. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`, Electron 44.12.1. The e2e
+specs ran against a Linux package of the change, and the four that failed
+ran again against ce52d45's package, without it.
+
+What ran:
+
+- **Unit tests:** settings-layout.test.ts and SettingsPane.test.tsx, 50 of
+  50. With a hand-written fold put back in a section, the layout test fails
+  again (1 of 38), as RA5 asks.
+- **E2E (1.7 min):** where-made, sidebar-recent and command-palette, the
+  specs that open the two folds: 10 of 14.
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** All four fail the same way on ce52d45, and each is listed
+  in an earlier run: command-palette.spec.ts's "Cmd+K lists the actions with
+  their keys, and runs one" and "every command with keys is in the palette"
+  (Linux's key names), where-made.spec.ts's "a row made with Places on links
+  to where it was made" (words that name the Mac) and "Settings says when the
+  system can't tell where you are" (macOS's own).
+- **To check on the Mac.** None.
+
+## 2026-12-08, #1452: Electron 44.12.1
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1461), on 1cf4bf9. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`. The e2e specs ran against a
+Linux package on Electron 44.12.1, built in the session's scratchpad; the one
+that failed was run again on it and on group N's package, on 44.3.0.
+
+What ran:
+
+- **Unit tests:** none. Vitest runs under Node, not Electron, so the bump
+  doesn't reach them.
+- **Audits:** `pnpm audit:deps` and `pnpm audit:osv` each find 5 known
+  advisories no longer reported (Electron 44.3.0's four, and one the list held
+  already), and 7 the list doesn't hold, in tar and glob under
+  electron-builder and Vitest's coverage, the same on 1cf4bf9's lockfile
+  (macedotavares/aleph-backlog#1387).
+- **E2E (6.6 min):** packaged-app, quit, welcome, workspace-vault,
+  window-state, tabs-and-windows, index-outlives-launch, live-reload,
+  long-lists, live-search, phone-snapshot, at-key and settings-across-windows:
+  78 of 79. The packaged-app spec passes whole: the windows' settings, the
+  page's policy, the asar and the fuses.
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** tabs-and-windows.spec.ts's "a row opens in a new tab; each
+  tab keeps its view; Ctrl+Tab steps; × closes", listed under 2026-12-02's
+  run: a click on the second tab left the first active. Run alone it passes 4
+  of 4 on 44.12.1 and 4 of 4 on 44.3.0.
+- **To check on the Mac.** None.
+
+## 2026-12-08, CH3 group N: the appliers of outline-edits.ts take one object for the lists
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1460), on e7fa0e6. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`. The e2e specs ran against a
+Linux package of the change, built in the session's scratchpad, and the three
+that failed were run again against a package of e7fa0e6 without it.
+
+What ran:
+
+- **Unit tests:** shared's outline-edits.test.ts and
+  outline-edits-gestures.test.ts, 90 of 90; the desktop's
+  outline-edit.test.ts (its random walks among them), DataVersion.test.tsx
+  and held-list.test.ts, 44 of 44 (5.3 min). The type check and lint pass;
+  jscpd finds 6 clones, from 10.
+- **E2E (9.8 min):** block-notes, task-blocks, undo-gestures,
+  windowed-outline and at-key, the specs whose gestures land at the key
+  through the appliers: 129 of 132.
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** All three fail the same way on e7fa0e6, and each is
+  listed under 2026-12-02's run: undo-gestures.spec.ts's "a deleted word
+  comes back" and "a value's text edited is put back" (the Mac's text keys),
+  and block-notes.spec.ts's "a row's note starts where its text starts, past
+  a task's box" (drawing measured in pixels).
+- **To check on the Mac.** None.
+
+## 2026-12-08, CH3 group M: the request threads' one supervisor
+
+Branch `claude/dazzling-lovelace-ms6ju3` (the working note
+macedotavares/aleph-backlog#1458), on main's cb55c8d. The machine: the
+cloud's container, Linux, Node 24 first on the `PATH`. The e2e specs ran
+against a Linux package of the change, built in the session's scratchpad, and
+the one that failed was run again against a package of cb55c8d without it.
+
+What ran:
+
+- **Unit tests:** threads.test.ts (new), search-runs.test.ts,
+  graph-places.test.ts, save-bytes.test.ts, snapshot-thread.test.ts,
+  snapshot.test.ts and save-pool.test.ts, 81 of 81. The type check, lint,
+  knip and dependency-cruiser pass; jscpd finds 10 clones, from 12.
+- **E2E (4.4 min):** the specs that reach the five threads.
+  - graph-drag.spec.ts, 8 of 9 (the places thread);
+  - phone-snapshot.spec.ts, 1 of 1 (the snapshot thread);
+  - map.spec.ts, 7 of 11 (the map's cuts);
+  - long-lists.spec.ts, 8 of 8, and live-search.spec.ts, 5 of 5 (the search
+    thread);
+  - quit.spec.ts, 1 of 1 (the save thread at a quit).
+
+Failures:
+
+- **Any machine.** None found.
+- **The cloud's.** map.spec.ts's four, each listed under 2026-12-02's run:
+  "draws the built-in world", "the credit unfolds", "with no network" (what
+  the container can't fetch) and "a name the map writes under a pin"
+  (drawing measured in pixels).
+- **To check on the Mac.** graph-drag.spec.ts:319, "a drop saves its dragged
+  node and what lies under it": a neighbour's place is in the files right
+  after the drop (`aa000000-…-902 in the files after the drop`). It fails
+  three times of three with the change and twice of two on cb55c8d without
+  it, so the change doesn't cause it. Filed as
+  macedotavares/aleph-backlog#1459.
+
 ## 2026-12-03, #1299's five items: the fused build and the new tests
 
 Branch `claude/optimistic-clarke-7d2xpd` (the hand-off
@@ -667,6 +826,8 @@ isn't is new, and is the run's to report.
 #### The cloud's: checked on the Mac, where they pass
 
 - graph-drag.spec.ts › a tooltip over a node at the bottom-right corner stays inside the window
+- graph-drag.spec.ts › a drop saves its dragged node and what lies under it, leaves a neighbour’s place out of the files until the close, and loses no place across a relaunch (#1459, not yet checked)
+- graph-preview.spec.ts › Alt over a node shows its first level, the pointer in the preview keeps it, Escape closes it, and its bullet opens the node (not yet checked)
 - selection.spec.ts › a text drag past its line's start stays the text's, and one into the next row sweeps rows
 - text-fields.spec.ts › the corner holds when the keyboard focuses a control: the Graph's field and a title bar button
 - trash-scroll.spec.ts › scrolling up the Trash moves only up, and reaches its top
@@ -713,6 +874,7 @@ isn't is new, and is the run's to report.
 - connect-trail.spec.ts › a path by meaning beside what you wrote; once that is gone, Answer again shows the closest by meaning, marked
 - connect-trail.spec.ts › Connect…’s picker finds Y by meaning, as Cmd+F does
 - global-search.spec.ts › meaning finds a note that shares no word with the query
+- global-search.spec.ts › a result marks the words it shares with the query, and a result by meaning alone marks none
 - related-blocks.spec.ts › a page lists what is near it in meaning and tied to it by nothing, and Copy Link copies a link
 - related-blocks.spec.ts › a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under Home
 - search-meaning.spec.ts › a meaning clause finds the closest block, and the list completes as the index does
@@ -750,6 +912,10 @@ isn't is new, and is the run's to report.
 - caret-look.spec.ts › is 3px at 1×, and re-centres on its boundary when the density changes
 - corners.spec.ts › a field, a button, a chip, a menu and the Cmd+F modal are squircles; a switch and a clear wash stay round
 - drawn-caret.spec.ts › is as tall as the selection band, on a row, beside a pill, in code, a note, the title and a field
+- device-take-line.spec.ts › a large change from another device shows a quiet line while the window stays editable (a key typed lands; no Cancel, no bar; the capital on the pill’s middle in both themes; the pill rises and leaves by frame)
+- graph-glass.spec.ts › the graph's panel is frosted from the first frame of each opening, in the light theme
+- graph-glass.spec.ts › the bars frost the Graph from the first frame of a fade into it and out of it, and every step of the way out, in the dark theme
+- graph-glass.spec.ts › the bars frost the Map from the first frame of a fade into it and out of it, and every step of the way out, in the dark theme
 - graph-glass.spec.ts › the graph's panel is frosted from the first frame of each opening, in the dark theme
 - inverse-relations.spec.ts › a field on two tags sets each one’s heading and switch apart, and the value lists them apart
 - map.spec.ts › a name the map writes under a pin hides while the pin covers it, and shows once it has room

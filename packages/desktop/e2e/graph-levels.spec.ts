@@ -9,10 +9,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { present } from '@aleph/shared'
+import { drawer } from '../test-support/org-headings.js'
 
-const STAMP = '[2026-09-30 Wed 09:00]'
 const id = (n: number) => `cf000000-0000-4000-a000-${String(n).padStart(12, '0')}`
-const drawer = (i: string) => `:PROPERTIES:\n:ID: ${i}\n:CREATED: ${STAMP}\n:END:\n`
 
 // 21,000 blocks, each linking a hub one time in three and an earlier block,
 // a tenth of them tagged (the tag hidden, as the Graph opens). Fixed by a seed.

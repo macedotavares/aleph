@@ -12,12 +12,11 @@ import {
   type RemovedRow,
   type ContentKind,
   type ConvertedToClone,
-  type Block,
   type BlockWithPlacement,
   present,
 } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, flattenOrgLabel } from '@aleph/org'
-import { AppError, nowMs, toBlock, type Ctx } from './context.js'
+import { AppError, blockOfColumns, nowMs, toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { countOr, rawGet, pluckGet, requireRow } from './sql-rows.js'
 import { isInsideItself } from './placement-edits.js'
@@ -367,24 +366,7 @@ export function convertToClone(
   const placementCount = countOr(ctx.db, 1, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', referencedBlockId)
   const propValueRefs = fieldCount(ctx.db, referencedBlockId)
 
-  const blockRow = requireRow(rawGet(ctx.db, 'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?', referencedBlockId)) as [
-    string,
-    string,
-    string | null,
-    number,
-    number,
-    string | null,
-  ]
-
-  const block: Block = toBlock({
-    id: blockRow[0],
-    content: blockRow[1],
-    type: blockRow[2],
-    kind: blockRow[5],
-    created_at: blockRow[3],
-    updated_at: blockRow[4],
-    template_tag: null,
-  })
+  const block = blockOfColumns(requireRow(rawGet(ctx.db, 'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?', referencedBlockId)))
 
   const mentionsCount = countBlockMentions(ctx, referencedBlockId)
   return {
@@ -519,25 +501,10 @@ export function reifyPlacementToWrapper(
 
   // 6. Return the wrapper as a BlockWithPlacement so the caller can drop it
   // straight into its children-override cache without a re-query.
-  const blockRow = requireRow(rawGet(ctx.db, 'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?', wrapperId)) as [
-    string,
-    string,
-    string | null,
-    number,
-    number,
-    string | null,
-  ]
+  const blockRow = requireRow(rawGet(ctx.db, 'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?', wrapperId))
 
   return {
-    block: toBlock({
-      id: blockRow[0],
-      content: blockRow[1],
-      type: blockRow[2],
-      kind: blockRow[5],
-      created_at: blockRow[3],
-      updated_at: blockRow[4],
-      template_tag: null,
-    }),
+    block: blockOfColumns(blockRow),
     placement: {
       id: placementId,
       blockId: wrapperId,

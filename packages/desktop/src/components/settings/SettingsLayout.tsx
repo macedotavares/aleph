@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react'
+import { CollapsibleBody } from '../CollapsibleBody.js'
 import { Icon } from '../Icon.js'
 import { EmptyState } from '../EmptyState.js'
 
 /*
  * The Settings pane's layout (design-system D92). Every section is built
- * from these four, and no section draws a row, a label or a note of its own:
+ * from these five, and no section draws a row, a label or a note of its own:
  *
  *   <SettingsPage lead?>
  *     <SettingsGroup title? note? actions?>
  *       <SettingsRow label description? stacked?>{control}</SettingsRow>
+ *       <SettingsFold open>{rows}</SettingsFold>  (rows a switch above shows)
  *       <SettingsEmpty>…</SettingsEmpty>          (a list with nothing in it)
  *     </SettingsGroup>
+ *     <SettingsFold open of="group">{group}</SettingsFold>
  *   </SettingsPage>
  *
  * A row is a line of the form: its label, with what it does under it, on the
@@ -101,6 +104,20 @@ export function SettingsRow({
       </div>
       {children !== undefined && <div className="settings-item-control">{children}</div>}
     </div>
+  )
+}
+
+/**
+ * Rows shown only while a switch above them is on, or a whole group with
+ * `of="group"`: a fold that grows in and out (`CollapsibleBody`), its rows
+ * ruled above as any two rows are, and the row after it too (Settings ›
+ * Sidebar's Recent count, Settings › Places, 2026-11-17).
+ */
+export function SettingsFold({ open, of = 'rows', children }: { open: boolean; of?: 'rows' | 'group'; children: ReactNode }) {
+  return (
+    <CollapsibleBody open={open} className={of === 'group' ? 'settings-group-fold' : 'settings-item-fold'}>
+      {children}
+    </CollapsibleBody>
   )
 }
 

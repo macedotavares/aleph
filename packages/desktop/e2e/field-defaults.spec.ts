@@ -8,6 +8,7 @@ import { gotoSection, launchWith, type Workspace, workspaceText } from './worksp
 import { elementInk, textInk } from './ink.js'
 import { propertyTexts, valueLines } from '../test-support/org-text.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -15,8 +16,7 @@ import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 await awayFromMidnight()
 
 const STAMP = '[2026-10-09 Fri 09:00]'
-const h = (lvl: number, title: string, id: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const { heading } = madeAt(STAMP)
 const id = (n: number) => `df000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const ROW = id(1)
 const OTHER = id(2)
@@ -29,27 +29,27 @@ const MADE = id(15)
 const AGE = id(17)
 
 const SOURCE =
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Write the report', ROW) +
-  h(3, 'Already doing', OTHER, `:estado: [[id:${DOING}][doing]]\n`) +
-  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  h(3, 'tarefa', id(20)) +
-  h(4, 'Fields', id(21), ':KIND: fields\n') +
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Write the report', ROW) +
+  heading(3, 'Already doing', OTHER, `:estado: [[id:${DOING}][doing]]\n`) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'tarefa', id(20)) +
+  heading(4, 'Fields', id(21), ':KIND: fields\n') +
   `***** [[ref:${STAGE}][estado]]\n` +
   `***** [[ref:${WHEN}][quando]]\n` +
   `***** [[ref:${NOTE}][nota]]\n` +
   `***** [[ref:${MADE}][criado]]\n` +
   `***** [[ref:${AGE}][idade]]\n` +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'estado', STAGE, `:TYPE: free\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
-  h(4, 'Options', id(16), ':KIND: options\n') +
-  h(5, 'to do', TODO) +
-  h(5, 'doing', DOING) +
-  h(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
-  h(3, 'nota', NOTE, ':TYPE: free\n:MULTI: false\n:DEFAULT: por ver\n') +
-  h(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
-  h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n')
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'estado', STAGE, `:TYPE: free\n:MULTI: false\n:VALUES: fixed\n:DEFAULT: [[id:${TODO}][to do]]\n`) +
+  heading(4, 'Options', id(16), ':KIND: options\n') +
+  heading(5, 'to do', TODO) +
+  heading(5, 'doing', DOING) +
+  heading(3, 'quando', WHEN, ':TYPE: date\n:MULTI: false\n:DEFAULT: today\n') +
+  heading(3, 'nota', NOTE, ':TYPE: free\n:MULTI: false\n:DEFAULT: por ver\n') +
+  heading(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
+  heading(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n')
 
 /** A block's drawer, as the file holds it: a definition's settings, a block's own keys. */
 const drawerOf = (ws: Workspace, blockId: string) => {
@@ -104,10 +104,10 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
 // locked look.
 test("a system field's value has a bullet where the other values' bullets are, and it does nothing", async () => {
   const TAGGED = id(40)
-  const doing = h(3, 'Already doing', OTHER, `:estado: [[id:${DOING}][doing]]\n`)
+  const doing = heading(3, 'Already doing', OTHER, `:estado: [[id:${DOING}][doing]]\n`)
   const source = SOURCE.replace(
     doing,
-    doing + h(3, 'Tagged row  :tarefa:', TAGGED, ':nota: por ver\n'),
+    doing + heading(3, 'Tagged row  :tarefa:', TAGGED, ':nota: por ver\n'),
   )
   const ws = await launchWith(source)
   const { page } = ws
@@ -360,15 +360,15 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
   const SHIP = id(30)
   const DONE_AT = id(31)
   const source =
-    h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-    h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-    h(3, 'TODO Ship it  :tarefa:', SHIP) +
-    h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-    h(3, 'tarefa', id(32), ':TASK: on\n') +
-    h(4, 'Fields', id(33), ':KIND: fields\n') +
+    heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+    heading(3, 'TODO Ship it  :tarefa:', SHIP) +
+    heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+    heading(3, 'tarefa', id(32), ':TASK: on\n') +
+    heading(4, 'Fields', id(33), ':KIND: fields\n') +
     `***** [[ref:${DONE_AT}][feito]]\n` +
-    h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-    h(3, 'feito', DONE_AT, ':TYPE: date\n:MULTI: false\n:SET_BY: done\n')
+    heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+    heading(3, 'feito', DONE_AT, ':TYPE: date\n:MULTI: false\n:SET_BY: done\n')
   const ws = await launchWith(source)
   const { page } = ws
   try {
@@ -398,21 +398,21 @@ const PROJECTO = id(32)
 const BOOK = id(38)
 const HOME_ID = '00000000-0000-0000-0000-000000000008'
 const FROM_PARENT =
-  h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Harbor weekly alignment  :reuniao:', MEETING, `:projecto: [[id:${CARD}][Brightpath]]\n`) +
-  h(4, 'Send the brief', id(33)) +
-  h(3, 'Book the room  :tarefa:', BOOK) +
-  h(3, 'Brightpath', CARD) +
-  h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  h(3, 'tarefa', id(34)) +
-  h(4, 'Fields', id(35), ':KIND: fields\n') +
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Harbor weekly alignment  :reuniao:', MEETING, `:projecto: [[id:${CARD}][Brightpath]]\n`) +
+  heading(4, 'Send the brief', id(33)) +
+  heading(3, 'Book the room  :tarefa:', BOOK) +
+  heading(3, 'Brightpath', CARD) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'tarefa', id(34)) +
+  heading(4, 'Fields', id(35), ':KIND: fields\n') +
   `***** [[ref:${PROJECTO}][projecto]]\n` +
-  h(3, 'reuniao', id(36)) +
-  h(4, 'Fields', id(37), ':KIND: fields\n') +
+  heading(3, 'reuniao', id(36)) +
+  heading(4, 'Fields', id(37), ':KIND: fields\n') +
   `***** [[ref:${PROJECTO}][projecto]]\n` +
-  h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'projecto', PROJECTO, ':TYPE: free\n:MULTI: false\n:FROM_PARENT: t\n')
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'projecto', PROJECTO, ':TYPE: free\n:MULTI: false\n:FROM_PARENT: t\n')
 
 test('a task tagged under a meeting takes its projecto, and undo takes it away with the tag', async () => {
   const ws = await launchWith(FROM_PARENT)
