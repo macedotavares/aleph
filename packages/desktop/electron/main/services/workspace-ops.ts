@@ -134,6 +134,120 @@ export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: F
 
 // --- the ops -------------------------------------------------------------------------
 
+type OpOf<K extends WorkspaceOp['op']> = Extract<WorkspaceOp, { op: K }>
+
+/** What one op reads from its batch: the context, the rows named so far, and the two lookups over them. */
+interface OpRun {
+  ctx: Ctx
+  named: Map<string, string>
+  aliases: Readonly<Record<string, string>>
+  ref: (r: string) => string
+  at: (parent: string, where: At | undefined) => string
+}
+
+function applyAdd(run: OpRun, op: OpOf<'add'>): string {
+  const { ctx, named, aliases, ref, at } = run
+  const { db } = ctx
+  const parent = ref(op.parent)
+  const id = createBlock(ctx, op.text, null, parent, at(parent, op.at), op.id === undefined ? {} : { id: op.id }).block.id
+  for (const tag of op.tags ?? []) addTag(ctx, id, tag)
+  if (op.note !== undefined) setBlockNote(ctx, id, op.note)
+  for (const [field, values] of Object.entries(op.fields ?? {})) {
+    for (const v of Array.isArray(values) ? values : [values]) addFieldValue(ctx, id, field, v, named, aliases)
+  }
+  if (op.query !== undefined) {
+    setBlockKind(ctx, id, 'search')
+    setSearchQuery(ctx, id, op.query)
+  }
+  if (op.view !== undefined) setBlockView(ctx, id, { ...NO_VIEW, ...op.view })
+  if (op.created !== undefined) {
+    const t = localTime(op.created)
+    db.prepare('UPDATE blocks SET created_at = ?, updated_at = ? WHERE id = ?').run(t, t, id)
+    // The Library keeps its pages in the order they were made (EA12).
+    refileByCreation(db, id)
+  }
+  if (op.as !== undefined) named.set(op.as, id)
+  return `added ${id} under ${parent}: ${op.text.slice(0, 60)}`
+}
+
+function applyTick(run: OpRun, op: OpOf<'tick'> | OpOf<'untick'>): string {
+  const { ctx, ref } = run
+  const id = ref(op.id)
+  setTaskState(ctx, id, op.op === 'tick' ? 'done' : 'todo')
+  if (op.op === 'tick' && op.on !== undefined) {
+    const t = localTime(op.on)
+    ctx.db.prepare(`UPDATE blocks SET closed_at = ?, updated_at = ? WHERE id = ? AND task_state = 'done'`).run(t, t, id)
+  }
+  return `${op.op === 'tick' ? 'ticked' : 'unticked'} ${id}`
+}
+
+function applyDefine(run: OpRun, op: OpOf<'define'>): string {
+  const { ctx } = run
+  // What a new field in a tag's Fields makes: its definition under
+  // Properties, its Options when its values are fixed, and the binding.
+  if (getPropertyDefinitions(ctx).some((d) => d.name === op.field)) throw new Error(`a field named “${op.field}” exists already`)
+  const def = createPropertyDefinition(ctx, op.field, op.type ?? 'free', op.multi ?? false).id
+  if (op.options !== undefined) {
+    updatePropertyDefinition(ctx, def, { valuesMode: 'fixed' })
+    const container = getOptionsContainer(ctx, def)
+    if (container === null) throw new Error(`a ${op.type ?? 'free'} field takes no options`)
+    for (const name of op.options) createBlock(ctx, name, null, container, positionAfterLast(ctx.db, container))
+  }
+  addTagProperty(ctx, op.tag, def)
+  return `defined ${op.field} on #${op.tag}: ${def}`
+}
+
+function applyMove(run: OpRun, op: OpOf<'move'>): string {
+  const { ctx, ref, at } = run
+  const id = ref(op.id)
+  const to = ref(op.to)
+  movePlacement(ctx, placementOf(ctx.db, id, op.from === undefined ? null : ref(op.from)), to, at(to, op.at))
+  return `moved ${id} under ${to}`
+}
+
+function applyTask(run: OpRun, op: OpOf<'task'>): string {
+  const id = run.ref(op.id)
+  setTaskState(run.ctx, id, op.state)
+  return `task of ${id}: ${op.state ?? 'none'}`
+}
+
+function applyField(run: OpRun, op: OpOf<'field'>): string {
+  const { ctx, named, aliases, ref } = run
+  const id = ref(op.id)
+  const value: FieldValue | undefined = op.ref !== undefined ? { ref: op.ref } : op.value
+  if (value === undefined) throw new Error('a field op takes a value or a ref')
+  addFieldValue(ctx, id, op.field, value, named, aliases)
+  return `${op.field} of ${id}: ${String(op.value ?? op.ref)}`
+}
+
+function applyRemove(run: OpRun, op: OpOf<'remove'>): string {
+  const { ctx, ref } = run
+  const id = ref(op.id)
+  deleteRendering(ctx, placementOf(ctx.db, id, op.from === undefined ? null : ref(op.from)))
+  return `removed ${id}${op.from === undefined ? '' : ` from ${op.from}`}`
+}
+
+function applyQuery(run: OpRun, op: OpOf<'query'>): string {
+  const { ctx, ref } = run
+  const id = ref(op.id)
+  const kind = ctx.db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null
+  if (kind !== 'search') throw new Error(`${id} is no search node`)
+  setSearchQuery(ctx, id, op.query)
+  return `query of ${id}`
+}
+
+function applyDefinition(run: OpRun, op: OpOf<'definition'>): string {
+  const { ctx } = run
+  // A field's settings, through the service its settings rows call: a
+  // field a variable sets stays single whatever the patch says.
+  const def = definitionNamed(ctx, op.field)
+  const after = updatePropertyDefinition(ctx, def.id, {
+    ...(op.multi === undefined ? {} : { multi: op.multi }),
+    ...(op.partOf === undefined ? {} : { partOf: op.partOf }),
+  })
+  return `${op.field}: multi ${String(after.multi)}, part of ${String(after.partOf)}`
+}
+
 /**
  * One op made through Aleph's own services, as the backlog script and the
  * connections make them: what it did, in a line. `named` holds the rows an
@@ -142,51 +256,27 @@ export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: F
  */
 export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): string {
   const { db } = ctx
-  const ref = (r: string) => resolveRef(db, r, named, aliases)
-  const at = (parent: string, where: At | undefined) => positionAt(db, parent, where, named, aliases)
-  const value = (blockId: string, field: string, given: FieldValue) => { addFieldValue(ctx, blockId, field, given, named, aliases) }
+  const run: OpRun = {
+    ctx,
+    named,
+    aliases,
+    ref: (r) => resolveRef(db, r, named, aliases),
+    at: (parent, where) => positionAt(db, parent, where, named, aliases),
+  }
+  const { ref } = run
   switch (op.op) {
-    case 'add': {
-      const parent = ref(op.parent)
-      const id = createBlock(ctx, op.text, null, parent, at(parent, op.at), op.id === undefined ? {} : { id: op.id }).block.id
-      for (const tag of op.tags ?? []) addTag(ctx, id, tag)
-      if (op.note !== undefined) setBlockNote(ctx, id, op.note)
-      for (const [field, values] of Object.entries(op.fields ?? {})) {
-        for (const v of Array.isArray(values) ? values : [values]) value(id, field, v)
-      }
-      if (op.query !== undefined) {
-        setBlockKind(ctx, id, 'search')
-        setSearchQuery(ctx, id, op.query)
-      }
-      if (op.view !== undefined) setBlockView(ctx, id, { ...NO_VIEW, ...op.view })
-      if (op.created !== undefined) {
-        const t = localTime(op.created)
-        db.prepare('UPDATE blocks SET created_at = ?, updated_at = ? WHERE id = ?').run(t, t, id)
-        // The Library keeps its pages in the order they were made (EA12).
-        refileByCreation(db, id)
-      }
-      if (op.as !== undefined) named.set(op.as, id)
-      return `added ${id} under ${parent}: ${op.text.slice(0, 60)}`
-    }
-    case 'move': {
-      const id = ref(op.id)
-      const to = ref(op.to)
-      movePlacement(ctx, placementOf(db, id, op.from === undefined ? null : ref(op.from)), to, at(to, op.at))
-      return `moved ${id} under ${to}`
-    }
+    case 'add':
+      return applyAdd(run, op)
+    case 'move':
+      return applyMove(run, op)
     case 'text': {
       const id = ref(op.id)
       const type = db.prepare('SELECT type FROM blocks WHERE id = ?').pluck().get(id) as string | null
       updateBlock(ctx, id, op.text, type)
       return `text of ${id}: ${op.text.slice(0, 60)}`
     }
-    case 'query': {
-      const id = ref(op.id)
-      const kind = db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null
-      if (kind !== 'search') throw new Error(`${id} is no search node`)
-      setSearchQuery(ctx, id, op.query)
-      return `query of ${id}`
-    }
+    case 'query':
+      return applyQuery(run, op)
     case 'note': {
       const id = ref(op.id)
       setBlockNote(ctx, id, op.note)
@@ -198,33 +288,18 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
     case 'untag':
       removeTag(ctx, ref(op.id), op.tag)
       return `untagged ${op.id} #${op.tag}`
-    case 'field': {
-      const id = ref(op.id)
-      const value: FieldValue | undefined = op.ref !== undefined ? { ref: op.ref } : op.value
-      if (value === undefined) throw new Error('a field op takes a value or a ref')
-      addFieldValue(ctx, id, op.field, value, named, aliases)
-      return `${op.field} of ${id}: ${String(op.value ?? op.ref)}`
-    }
+    case 'field':
+      return applyField(run, op)
     case 'unfield': {
       const id = ref(op.id)
       const n = clearField(ctx, id, definitionNamed(ctx, op.field).id)
       return `${op.field} of ${id}: ${n} value(s) gone`
     }
     case 'tick':
-    case 'untick': {
-      const id = ref(op.id)
-      setTaskState(ctx, id, op.op === 'tick' ? 'done' : 'todo')
-      if (op.op === 'tick' && op.on !== undefined) {
-        const t = localTime(op.on)
-        db.prepare(`UPDATE blocks SET closed_at = ?, updated_at = ? WHERE id = ? AND task_state = 'done'`).run(t, t, id)
-      }
-      return `${op.op === 'tick' ? 'ticked' : 'unticked'} ${id}`
-    }
-    case 'task': {
-      const id = ref(op.id)
-      setTaskState(ctx, id, op.state)
-      return `task of ${id}: ${op.state ?? 'none'}`
-    }
+    case 'untick':
+      return applyTick(run, op)
+    case 'task':
+      return applyTask(run, op)
     case 'take-away': {
       // What an undo of a row it made does: gone for good, held for a redo.
       const id = ref(op.id)
@@ -236,11 +311,8 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       bringBack(ctx, id)
       return `brought back ${id}`
     }
-    case 'remove': {
-      const id = ref(op.id)
-      deleteRendering(ctx, placementOf(db, id, op.from === undefined ? null : ref(op.from)))
-      return `removed ${id}${op.from === undefined ? '' : ` from ${op.from}`}`
-    }
+    case 'remove':
+      return applyRemove(run, op)
     case 'trash': {
       // What Delete on its last place does to a node: the file then writes
       // none of its places, and the rows only it held go with it.
@@ -251,30 +323,10 @@ export function applyOp(ctx: Ctx, op: WorkspaceOp, named: Map<string, string>, a
       trashBlock(ctx, id)
       return `trashed ${id}`
     }
-    case 'define': {
-      // What a new field in a tag's Fields makes: its definition under
-      // Properties, its Options when its values are fixed, and the binding.
-      if (getPropertyDefinitions(ctx).some((d) => d.name === op.field)) throw new Error(`a field named “${op.field}” exists already`)
-      const def = createPropertyDefinition(ctx, op.field, op.type ?? 'free', op.multi ?? false).id
-      if (op.options !== undefined) {
-        updatePropertyDefinition(ctx, def, { valuesMode: 'fixed' })
-        const container = getOptionsContainer(ctx, def)
-        if (container === null) throw new Error(`a ${op.type ?? 'free'} field takes no options`)
-        for (const name of op.options) createBlock(ctx, name, null, container, positionAfterLast(db, container))
-      }
-      addTagProperty(ctx, op.tag, def)
-      return `defined ${op.field} on #${op.tag}: ${def}`
-    }
-    case 'definition': {
-      // A field's settings, through the service its settings rows call: a
-      // field a variable sets stays single whatever the patch says.
-      const def = definitionNamed(ctx, op.field)
-      const after = updatePropertyDefinition(ctx, def.id, {
-        ...(op.multi === undefined ? {} : { multi: op.multi }),
-        ...(op.partOf === undefined ? {} : { partOf: op.partOf }),
-      })
-      return `${op.field}: multi ${String(after.multi)}, part of ${String(after.partOf)}`
-    }
+    case 'define':
+      return applyDefine(run, op)
+    case 'definition':
+      return applyDefinition(run, op)
     default:
       throw new Error(`unknown op: ${JSON.stringify(op)}`)
   }
