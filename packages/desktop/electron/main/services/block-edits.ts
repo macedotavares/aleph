@@ -24,7 +24,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { isCalendarBlock, assertNotIntoCalendar } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'
 import { assertNotIntoLibrary, reconcileLibraryFiling } from './library-filing.js'
-import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
+import { assertDefinitionNameFree, assertNameFreeOnHolders, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
 import { routeUnderTag } from './tag-routing.js'
 import { ensureTagColors } from './tag-colors.js'
@@ -472,6 +472,8 @@ function assertNameFree(db: Ctx['db'], id: string, content: string, isTagRow: bo
         id,
       ) ?? 0
     if (collision > 0) throw AppError.invalidInput(`Property "${trimmed}" already exists.`)
+    // Its holders take the name as their rows' key (`followText`).
+    if (pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', id) !== content) assertNameFreeOnHolders(db, id, content)
   }
 }
 

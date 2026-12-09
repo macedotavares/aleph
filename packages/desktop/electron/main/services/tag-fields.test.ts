@@ -13,7 +13,7 @@ import { openDatabase } from '../db/index.js'
 import { markIndexDirty } from '../org-file-state.js'
 import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { renderFolder, serializeWorkspace } from '../org-sync/sync.js'
+import { renderFolder, renderWorkspace, serializeWorkspace } from '../org-sync/sync.js'
 import { saveFolder, writeFolderText } from '../org-sync/test-support.js'
 import {
   addTag,
@@ -23,7 +23,11 @@ import { createBlock, updateBlock } from './block-edits.js'
 import { addTagProperty, getTagSchema, removeSchemaProperty, removeTagProperty, reorderTagProperties } from './tag-schema.js'
 import { syncTagTemplate } from './tag-blocks.js'
 import { addPropertyValue, getBlockProperties, hideBlockField, unhideBlockField, removePropertyValue, showBlockField } from './block-properties.js'
-import { deletePropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
+import { createPropertyDefinition, deletePropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { deleteForGood } from './trash-view.js'
+import { loadFiles } from '../org-sync/load-files.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import type { Ctx } from './context.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagExtends } from './tag-extends.js'
@@ -324,6 +328,88 @@ describe('× hides a tag field on one block', () => {
       },
       (ctx) => { expect(ctx.db.prepare('SELECT block_id, property_id FROM block_hidden_fields').raw().all()).toEqual([[DUNE, AUTHOR]]) },
     )
+  })
+})
+
+// A field in the Trash kept its name on the rows that held it: a new field of that name was refused on them, and a
+// rename onto the name failed with SQLite's own error (backlog #1374). A row is one per definition now, and a node's
+// names count its live fields only.
+describe('a field in the Trash leaves its name free on its rows', () => {
+  /** The node's field rows, `[key, definition]`, in a fixed order. */
+  const rowsOf = (ctx: Ctx, blockId: string) =>
+    (ctx.db.prepare('SELECT key, property_id FROM block_properties WHERE block_id = ?').raw().all(blockId) as Array<[string, string | null]>)
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  const sorted = (rows: Array<[string, string | null]>) => rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  const venueOn = (ctx: Ctx, blockId: string, value: string): string => {
+    const id = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+    addPropertyValue(ctx, { id: fieldRowId(blockId, id), blockId, propertyId: id }, value, null)
+    return id
+  }
+  const valuesOf = (ctx: Ctx, blockId: string, propertyId: string) =>
+    present(getBlockProperties(ctx, blockId).find(p => p.propertyId === propertyId)).values.map(v => writtenLabel(ctx.db, v.id) ?? v.value)
+
+  it('a new field of its name takes a value on a row that held it, and a load of the files reads both', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-trashed-field-name-'))
+    try {
+      withCtx((ctx) => {
+        const first = venueOn(ctx, DUNE, 'Cinema Nova')
+        trashBlock(ctx, first)
+        const second = venueOn(ctx, DUNE, 'Teatro Sul')
+        expect(rowsOf(ctx, DUNE)).toEqual(sorted([['Venue', first], ['rating', RATING], ['Venue', second]]))
+        expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5', 'Venue adhoc = Teatro Sul'])
+        const { text, written } = renderWorkspace(ctx.db)
+        const loaded = openDatabase(join(root, 'loaded'))
+        try {
+          loadFiles(loaded, text, { zone: hostTimeZone(), trash: renderTrash(ctx.db, written).text, now: Date.now() })
+          expect(rowsOf({ db: loaded, requestOrgSync: () => {} }, DUNE)).toEqual(rowsOf(ctx, DUNE))
+          restoreBlock({ db: loaded, requestOrgSync: () => {} }, first)
+          expect(valuesOf({ db: loaded, requestOrgSync: () => {} }, DUNE, first)).toEqual(['Cinema Nova'])
+        } finally {
+          loaded.close()
+        }
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('a field renamed onto its name, by its settings or its row, keeps its values', () => {
+    withCtx((ctx) => {
+      addPropertyValue(ctx, field(ctx, DUNE, AUTHOR), 'Frank Herbert', null)
+      trashBlock(ctx, venueOn(ctx, DUNE, 'Cinema Nova'))
+      updatePropertyDefinition(ctx, AUTHOR, { name: 'Venue' })
+      expect(valuesOf(ctx, DUNE, AUTHOR)).toEqual(['Frank Herbert'])
+      updateBlock(ctx, AUTHOR, 'author', null)
+      updateBlock(ctx, AUTHOR, 'Venue', null)
+      expect(field(ctx, DUNE, AUTHOR).key).toBe('Venue')
+    })
+  })
+
+  it('a rename onto the name of a loose field one of its nodes holds is refused, by its settings and by its row', () => {
+    const loose = SOURCE.replace(':rating: 5\n', ':rating: 5\n:Venue: Cinema Nova\n')
+    withCtx((ctx) => {
+      addPropertyValue(ctx, field(ctx, DUNE, AUTHOR), 'Frank Herbert', null)
+      const words = 'Can’t rename this property to “Venue”. A node that holds it has another property called “Venue”.'
+      expect(() => updatePropertyDefinition(ctx, AUTHOR, { name: 'Venue' })).toThrow(words)
+      expect(() => updateBlock(ctx, AUTHOR, 'Venue', null)).toThrow(words)
+      expect(ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(AUTHOR)).toBe('author')
+      expect(fields(ctx, DUNE)).toEqual(['author tag = Frank Herbert', 'rating tag = 5', 'Venue adhoc = Cinema Nova'])
+    }, loose)
+  })
+
+  it('deleted for good, it joins the live field of its name on a node holding both, its values after the live one’s', () => {
+    withCtx((ctx) => {
+      const first = venueOn(ctx, DUNE, 'Cinema Nova')
+      trashBlock(ctx, first)
+      const third = venueOn(ctx, EMMA, 'Odeon')
+      trashBlock(ctx, third)
+      const second = venueOn(ctx, DUNE, 'Teatro Sul')
+      deleteForGood(ctx, [first, third])
+      expect(rowsOf(ctx, DUNE)).toEqual(sorted([['rating', RATING], ['Venue', second]]))
+      expect(valuesOf(ctx, DUNE, second)).toEqual(['Teatro Sul', 'Cinema Nova'])
+      // A node holding no live field of its name keeps it as a field of its own.
+      expect(rowsOf(ctx, EMMA)).toEqual([['Venue', null]])
+    })
   })
 })
 

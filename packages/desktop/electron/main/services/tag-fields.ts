@@ -75,6 +75,11 @@ export function isBoundOn(db: Database, blockId: string, propertyId: string): bo
   return boundFieldIds(db, blockId).includes(propertyId)
 }
 
+/** A node's row holding a name as a loose field or a live definition's (`?` the node, then the name). */
+const LIVE_NAME_ON_NODE =
+  'SELECT id FROM block_properties WHERE block_id = ? AND key = ? ' +
+  'AND (property_id IS NULL OR property_id NOT IN (SELECT block_id FROM trash)) ORDER BY property_id IS NULL LIMIT 1'
+
 /**
  * The field's stored row, created when it has none yet, and its id. A new
  * row takes the address's id, and the source the read would give it: `tag`
@@ -93,21 +98,24 @@ export function ensureFieldRow(db: Database, field: FieldAddress, now: number): 
     | string
     | undefined
   if (name === undefined) throw AppError.notFound(field.propertyId)
+  // A node holds one live field of a name: a loose field or a live field's row of the name refuses it. A field
+  // in the Trash holds no name, so its row stays beside the new one (backlog #1374).
+  if (statement(db, LIVE_NAME_ON_NODE).get(field.blockId, name) !== undefined) {
+    throw AppError.invalidInput(`Another field on this block is called "${name}".`)
+  }
   const source = isBoundOn(db, field.blockId, field.propertyId) ? 'tag' : 'adhoc'
-  // OR IGNORE: another field of the block with the same name holds the key.
   statement(
     db,
-    'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
+    'INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ' +
       "VALUES (?, ?, ?, '', ?, ?, ?, ?)",
   ).run(field.id, field.blockId, name, source, field.propertyId, now, now)
-  const id = rowOf.get(field.blockId, field.propertyId) as string | undefined
-  if (id === undefined) throw AppError.invalidInput(`Another field on this block is called "${name}".`)
   statement(db, 'DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(
     field.blockId,
     field.propertyId,
   )
-  return id
+  return field.id
 }
+
 
 /**
  * The stored rows a tag of their block binds. An uncorrelated `IN` reads the
@@ -169,11 +177,47 @@ export function settleStoredSources(db: Database, among?: readonly string[]): vo
  * The fields that held a definition now gone, as a load of the files reads
  * them: each a field of its own on its row, by the name it had (the key a
  * rename keeps), with its values. The files write it as a heading with that
- * name and no link (docs/plans/blocks-gone-for-good.md, 2026-11-30).
+ * name and no link (docs/plans/blocks-gone-for-good.md, 2026-11-30). On a
+ * node that holds a live field of that name, or a field of its own by it,
+ * the row joins that one, its values after the field's own (backlog #1374):
+ * a node holds one live field of a name, and a load reads the name so.
  */
 export function fieldsOfGoneDefinitions(db: Database, ids: readonly string[]): void {
   if (ids.length === 0) return
-  statement(db, "UPDATE block_properties SET property_id = NULL, source = 'adhoc' WHERE property_id IN (SELECT value FROM json_each(?))").run(JSON.stringify(ids))
+  const gone = JSON.stringify(ids)
+  // The rows that meet a name on their node: a live or loose row of it, or a gone row before them of it.
+  const joining = statement(
+    db,
+    'SELECT bp.id, bp.block_id, bp.key FROM block_properties bp WHERE bp.property_id IN (SELECT value FROM json_each(@gone)) AND EXISTS (' +
+      'SELECT 1 FROM block_properties o WHERE o.block_id = bp.block_id AND o.key = bp.key AND o.id != bp.id AND (' +
+      'o.property_id IS NULL OR o.property_id NOT IN (SELECT block_id FROM trash) AND o.property_id NOT IN (SELECT value FROM json_each(@gone)) ' +
+      'OR o.property_id IN (SELECT value FROM json_each(@gone)) AND o.rowid < bp.rowid)) ORDER BY bp.rowid',
+  ).all({ gone }) as Array<{ id: string; block_id: string; key: string }>
+  const loose = statement(
+    db,
+    "UPDATE block_properties SET property_id = NULL, source = 'adhoc' WHERE property_id IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT value FROM json_each(?))",
+  )
+  loose.run(gone, JSON.stringify(joining.map((r) => r.id)))
+  // The live field of the name first, else the field of its own by it.
+  const into = statement(
+    db,
+    'SELECT id FROM block_properties WHERE block_id = @block AND key = @key AND id != @id AND (property_id IS NULL OR ' +
+      'property_id NOT IN (SELECT block_id FROM trash) AND property_id NOT IN (SELECT value FROM json_each(@gone))) ORDER BY property_id IS NULL LIMIT 1',
+    { pluck: true },
+  )
+  for (const row of joining) moveFieldValues(db, row.id, present(into.get({ block: row.block_id, key: row.key, id: row.id, gone }) as string | undefined))
+}
+
+/**
+ * A field row's values moved into another row of its node, after that row's
+ * own and in their order (positions are unique per row), and the emptied row
+ * gone: two fields of a name on a node become one.
+ */
+export function moveFieldValues(db: Database, fromRowId: string, toRowId: string): void {
+  const last = statement(db, 'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?', { pluck: true }).get(toRowId) as number
+  const first = statement(db, 'SELECT COALESCE(MIN(position), 0) FROM block_property_values WHERE property_id = ?', { pluck: true }).get(fromRowId) as number
+  statement(db, 'UPDATE block_property_values SET property_id = ?, position = position - ? + ? WHERE property_id = ?').run(toRowId, first, last + 1, fromRowId)
+  statement(db, 'DELETE FROM block_properties WHERE id = ?').run(fromRowId)
 }
 
 /** A field's row with no value: the file holds no line for it, so a load builds none. */

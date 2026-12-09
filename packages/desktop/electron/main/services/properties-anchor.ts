@@ -46,6 +46,35 @@ export function assertDefinitionNameFree(db: Database, name: string, exceptId: s
 }
 
 /**
+ * Whether a node holding the definition's field holds `name` as another
+ * field: a field of its own (no definition) or a live definition's. A field
+ * in the Trash holds no name (backlog #1374), so its row is passed.
+ */
+export function isNameHeldOnHolders(db: Database, definitionId: string, name: string): boolean {
+  return exists(
+    db,
+    'SELECT 1 FROM block_properties mine JOIN block_properties other ON other.block_id = mine.block_id ' +
+      'WHERE mine.property_id = ? AND other.key = ? AND other.id != mine.id ' +
+      'AND (other.property_id IS NULL OR other.property_id NOT IN (SELECT block_id FROM trash))',
+    definitionId,
+    name,
+  )
+}
+
+/**
+ * A node holds one live field of a name: a rename of a definition onto a
+ * name one of its holders holds as another field is refused, by its
+ * settings and by its row alike, before anything is written. A live
+ * definition of the name is refused by `assertDefinitionNameFree`; this
+ * catches a field of its own, which a load would join to the renamed one.
+ */
+export function assertNameFreeOnHolders(db: Database, definitionId: string, name: string): void {
+  if (isNameHeldOnHolders(db, definitionId, name)) {
+    throw AppError.invalidInput(`Can’t rename this property to “${name}”. A node that holds it has another property called “${name}”.`)
+  }
+}
+
+/**
  * Make `blockId` a definition with the defaults the loader gives a heading
  * that has no drawer: text, multiple, freeform, suggesting saved values.
  * A no-op for a block that already is one. Callers check the name first.

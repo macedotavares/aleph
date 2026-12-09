@@ -28,6 +28,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
 import { sourceOf } from './node-sources.js'
 import { statement } from '../db/statements.js'
+import { assertNameFreeOnHolders } from './properties-anchor.js'
 
 /**
  * A new definition's block, named, and its place last under Properties:
@@ -149,7 +150,10 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   const now = nowMs()
   const before = getPropertyDefinition(ctx, id)
   const name = patch.name ?? before.name
-  if (name !== before.name) assertFieldNameFree(db, name, id)
+  if (name !== before.name) {
+    assertFieldNameFree(db, name, id)
+    assertNameFreeOnHolders(db, id, name)
+  }
   const propType = patch.type ?? before.type
   const valuesMode = patch.valuesMode ?? before.valuesMode
   const suggestSaved = patch.suggestSaved ?? before.suggestSaved

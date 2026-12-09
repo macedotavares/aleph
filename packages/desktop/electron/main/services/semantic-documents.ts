@@ -133,7 +133,10 @@ const VALUES = `
     JOIN block_property_values v ON v.property_id = bp.id
     LEFT JOIN blocks r ON r.id = v.ref_block_id`
 
-/** Each holder's values by field, in the order read; a value with no text is left out. */
+/**
+ * Each holder's values by field, in the order read; a value with no text is left out. Two rows of a node can share a
+ * name, a field in the Trash beside a live one (backlog #1374): the reads order them by row, so each read lists them alike.
+ */
 function fieldsBy(values: readonly ValueRow[]): Map<string, Map<string, string[]>> {
   const fields = new Map<string, Map<string, string[]>>()
   for (const v of values) {
@@ -275,7 +278,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
   }
 
   const tags = tagsBy(ctx.db.prepare('SELECT block_id, tag FROM block_tags ORDER BY tag').all() as Array<{ block_id: string; tag: string }>)
-  const fields = fieldsBy(ctx.db.prepare(`${VALUES} ORDER BY bp.block_id, bp.key, v.position`).all() as ValueRow[])
+  const fields = fieldsBy(ctx.db.prepare(`${VALUES} ORDER BY bp.block_id, bp.key, bp.id, v.position`).all() as ValueRow[])
   const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
   return rows.map((row) =>
     documentOf(row, chainOf(row.id, parentOf), label, { tags: tags.get(row.id), fields: fields.get(row.id), rows: options.rows === true ? rowsUnder(row.id) : [] }),
@@ -323,7 +326,7 @@ export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocu
     }>,
   )
   const fields = fieldsBy(
-    statement(db, `${VALUES} WHERE bp.block_id ${IN} ORDER BY bp.block_id, bp.key, v.position`).all(JSON.stringify(written)) as ValueRow[],
+    statement(db, `${VALUES} WHERE bp.block_id ${IN} ORDER BY bp.block_id, bp.key, bp.id, v.position`).all(JSON.stringify(written)) as ValueRow[],
   )
   const valueRows = new Map<string, DocumentRow | undefined>()
   const rowOf = (id: string): DocumentRow | undefined => {

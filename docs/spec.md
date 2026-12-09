@@ -2560,6 +2560,12 @@ shows only once the list is known empty.
   its name comes back as the next free one, "Venue 2", then "Venue 3",
   with its values; saved searches keep naming the live field (since
   2026-12-09).
+- A field in the trash leaves its name free on the nodes that held it: a
+  new field of that name takes a value on them, and another field can be
+  renamed to it (since 2026-12-09). A node still holds one live field of a
+  name: a rename onto a name one of its nodes holds as another field is
+  refused, and a field deleted for good joins the live field of its name
+  on a node that holds both, its values after that field's own.
 
 What Delete does depends on the row:
 

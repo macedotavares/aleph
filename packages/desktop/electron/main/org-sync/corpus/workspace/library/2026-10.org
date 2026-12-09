@@ -98,6 +98,8 @@ A note on the screening.
 :END:
 *** [[id:fb000000-0000-4000-a000-0000000000a1][Venue]]
 **** Cinema Nova
+*** [[id:fb000000-0000-4000-a000-0000000000a2][Venue]]
+**** Teatro Sul
 *** mood
 **** quiet, with a row under it
 :PROPERTIES:

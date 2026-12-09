@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { INDEX_VERSION, IndexVersionMismatch, openDatabase } from './index.js'
+import { v51 } from './migrations/v51.js'
 
 function withDir<T>(fn: (dir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-index-'))
@@ -45,6 +46,42 @@ describe('the index schema', () => {
       newer.exec('CREATE TABLE t (x)')
       newer.close()
       expect(() => openDatabase(dir)).toThrow(IndexVersionMismatch)
+    })
+  })
+})
+
+// A node holds one field row per definition (backlog #1374): v51 takes the index's uniqueness from a row's name to its
+// definition. A node's rows of one definition under two names, which the old index let stand, become one.
+describe('v51, a field row unique by its definition', () => {
+  it('joins two rows of one definition on a node, values in order, and then holds rows by definition and loose ones by name', () => {
+    withDir((dir) => {
+      const db = openDatabase(dir)
+      db.exec(`
+        DROP INDEX uq_block_properties_block_field;
+        DROP INDEX uq_block_properties_block_adhoc_key;
+        CREATE UNIQUE INDEX uq_block_properties_block_key ON block_properties(block_id, key);
+        INSERT INTO blocks (id, content, created_at, updated_at) VALUES ('node', 'A node', 0, 0), ('def', 'Venue', 0, 0), ('def2', 'Venue', 0, 0), ('v1', 'One', 0, 0), ('v2', 'Two', 0, 0);
+        INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES ('def', 'free', 1, 0, 0);
+        INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES
+          ('a', 'node', 'Venue', '', 'adhoc', 'def', 0, 0), ('b', 'node', 'Old venue', '', 'adhoc', 'def', 0, 0);
+        INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES
+          ('x', 'a', 'One', 'v1', 0, 0, 0), ('y', 'b', 'Two', 'v2', 0, 0, 0);
+      `)
+      db.transaction(() => {
+        v51(db)
+      })()
+      expect(db.prepare('SELECT id FROM block_properties').pluck().all()).toEqual(['a'])
+      expect(db.prepare("SELECT id FROM block_property_values WHERE property_id = 'a' ORDER BY position").pluck().all()).toEqual(['x', 'y'])
+      const insert = db.prepare(
+        "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, 'node', ?, '', 'adhoc', ?, 0, 0)",
+      )
+      db.prepare("INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES ('def2', 'free', 1, 0, 0)").run()
+      // A second definition of the name, as one in the Trash leaves it, and a loose field of it.
+      insert.run('c', 'Venue', 'def2')
+      insert.run('d', 'Venue', null)
+      expect(() => insert.run('e', 'Other', 'def')).toThrow(/UNIQUE/u)
+      expect(() => insert.run('f', 'Venue', null)).toThrow(/UNIQUE/u)
+      db.close()
     })
   })
 })

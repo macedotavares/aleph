@@ -233,7 +233,9 @@ function writeFields(db: Database, blockId: string, block: FragmentNode['block']
     db,
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
-  const findProp = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND key = ?')
+  // A row by its definition, or a loose one by its key (backlog #1374: two definitions of one name each keep a row).
+  const findField = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?')
+  const findLoose = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND key = ? AND property_id IS NULL')
   const insertValueBlock = statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
   const insertValue = statement(
     db,
@@ -246,7 +248,8 @@ function writeFields(db: Database, blockId: string, block: FragmentNode['block']
     if (values.length === 0) continue
     const row = drawerFieldRow(lookups, blockId, key, canonicalTags, values)
     insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
-    const actualPropId = (findProp.get(blockId, row.key) as { id: string } | undefined)?.id ?? row.id
+    const found = row.propertyId === null ? findLoose.get(blockId, row.key) : findField.get(blockId, row.propertyId)
+    const actualPropId = (found as { id: string } | undefined)?.id ?? row.id
     values.forEach(([val, refId], pos) => {
       let ref = refId
       let label = val
@@ -260,10 +263,9 @@ function writeFields(db: Database, blockId: string, block: FragmentNode['block']
       insertValue.run(randomUUID(), actualPropId, label, ref, pos, now, now)
     })
   }
-  const hasFieldRow = statement(db, 'SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
   for (const key of hiddenKeys) {
     const propertyId = fieldOfKey(lookups, key)
-    if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
+    if (propertyId === null || findField.get(blockId, propertyId) !== undefined) continue
     statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(blockId, propertyId, now)
   }
 }

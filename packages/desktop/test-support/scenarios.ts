@@ -31,7 +31,7 @@ import { moveFilling } from '../electron/main/services/field-from-parent.js'
 import { rebindValue, removeValue, restoreRemovedValue } from '../electron/main/services/value-removal.js'
 import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
 import { restoreBlocks, trashBlock, trashBlocks } from '../electron/main/services/trash.js'
-import { emptyTrash } from '../electron/main/services/trash-view.js'
+import { deleteForGood, emptyTrash } from '../electron/main/services/trash-view.js'
 import { setDatePropertyValue } from '../electron/main/services/date-values.js'
 import { promoteAdhocKey, unpromoteAdhocKey } from '../electron/main/services/adhoc-properties.js'
 import { keepOtherDeviceText } from '../electron/main/services/text-copy.js'
@@ -505,6 +505,25 @@ const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Ch
       check('a live field made under its name')
       restoreBlocks(ctx, [room])
       check('the first one back as Room 2')
+    },
+  ],
+  [
+    'after a field holding a value goes to the Trash, a field of its name takes a value on that row, another is renamed onto the name there, and the first is deleted for good (backlog #1374)',
+    (ctx, check) => {
+      const hall = createPropertyDefinition(ctx, 'Hall', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, hall), blockId: WRITE, propertyId: hall }, 'Todo', TODO)
+      trashBlock(ctx, hall)
+      check('a field holding a value in the Trash')
+      const again = createPropertyDefinition(ctx, 'Hall', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, again), blockId: WRITE, propertyId: again }, 'Done', DONE)
+      check('a field of its name holding a value on the same row')
+      trashBlock(ctx, again)
+      const stage = createPropertyDefinition(ctx, 'Stage', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, stage), blockId: WRITE, propertyId: stage }, 'Todo', TODO)
+      updatePropertyDefinition(ctx, stage, { name: 'Hall' })
+      check('both in the Trash, a third field renamed onto their name on that row')
+      deleteForGood(ctx, [hall])
+      check('the first deleted for good, joined to the live field of its name')
     },
   ],
 ]

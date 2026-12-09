@@ -120,7 +120,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // #1366), where 33 read it as a field of its own named by its key; the first screening's "Venue".
 // Version 35 reads a hidden mark and a view naming a field in the trash by its id, `prop@<id>` (backlog #1376), where
 // 34 dropped them; the first screening sorts by the "Venue" in the trash, and a row named with @ hides it.
-const RECORDED = { version: 35, digest: '31cc1bcf84494f42' }
+// Version 36 keeps a row of each definition on a node that holds a field in the trash and a live one of its name
+// (backlog #1374, migration v51), where 35 put the live one's values in the trashed one's row; the first screening
+// holds a second, live "Venue".
+const RECORDED = { version: 36, digest: 'bb31be53aac9b966' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -16,6 +16,7 @@ import { PROPERTIES_BLOCK_ID, resolveDrawerKey, slugifyPropertyName } from '@ale
 import { findOrCreatePropertyDefinition } from './property-definitions.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { moveFieldValues } from './tag-fields.js'
 
 export function promoteAdhocKey(ctx: Ctx, rawKey: string): PromotedAdhocKey {
   const { db } = ctx
@@ -127,18 +128,13 @@ export function rebindKeysTo(ctx: Ctx, definitionId: string): void {
   )
   const own = statement(db, 'SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', { pluck: true })
   const relink = statement(db, 'UPDATE block_properties SET key = ?, property_id = ?, source = ?, updated_at = ? WHERE id = ?')
-  const valuesOf = statement(db, 'SELECT id FROM block_property_values WHERE property_id = ? ORDER BY position')
-  const lastPosition = statement(db, 'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?', { pluck: true })
-  const moveValue = statement(db, 'UPDATE block_property_values SET property_id = ?, position = ? WHERE id = ?')
-  const dropRow = statement(db, 'DELETE FROM block_properties WHERE id = ?')
   const unhide = statement(db, 'DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?')
   for (const row of rows) {
     const existing = own.get(row.block_id, definitionId) as string | undefined
     if (existing === undefined) {
       relink.run(name, definitionId, tagged.get(row.block_id, definitionId) === 1 ? 'tag' : 'adhoc', now, row.id)
     } else {
-      for (const v of valuesOf.all(row.id) as Array<{ id: string }>) moveValue.run(existing, (lastPosition.get(existing) as number) + 1, v.id)
-      dropRow.run(row.id)
+      moveFieldValues(db, row.id, existing)
     }
     // A field that holds a value is shown (P3): a mark that hid it goes.
     unhide.run(row.block_id, definitionId)
