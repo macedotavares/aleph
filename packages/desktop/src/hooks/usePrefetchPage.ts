@@ -1,5 +1,5 @@
 import { useCallback, useContext } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import type { Block, BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { childrenTopic, DataVersionContext } from '../contexts/DataVersion.js'
 import { historyScope } from '../lib/history-scope.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -10,6 +10,12 @@ import { readSearchAhead, searchRunAt } from './useSearchResults.js'
 
 /** How long a page waits for a search node's results before it opens: a frame is 16 ms, a wait reads as slow from about 100. */
 const RESULTS_WAIT_MS = 100
+
+/** The search a prefetched search node runs, or null when the block is no search or a read failed. */
+function searchOf(block: PromiseSettledResult<Block>, query: PromiseSettledResult<SearchQuery | null>): SearchQuery | { filter: null } | null {
+  if (block.status !== 'fulfilled' || block.value.kind !== 'search' || query.status !== 'fulfilled') return null
+  return query.value ?? { filter: null }
+}
 
 /**
  * A page's node, children and properties, read before the view opens it and
@@ -40,9 +46,7 @@ export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolea
       localDataService.getBlock(blockId),
       localDataService.getSearchQuery(blockId),
     ])
-    const search = block.status === 'fulfilled' && block.value.kind === 'search' && query.status === 'fulfilled'
-      ? query.value ?? { filter: null }
-      : null
+    const search = searchOf(block, query)
     // A search node's rows are its results: the page waits for them, up to
     // `RESULTS_WAIT_MS`. A run slower than that (a whole run on the search
     // thread) lets the page open, and its rows land when it answers.

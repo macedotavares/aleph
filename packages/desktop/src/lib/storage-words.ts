@@ -40,33 +40,33 @@ export interface CleanedUp {
   failed: boolean
 }
 
+/** The sentence for the files the system kept Aleph from moving. */
+function refusedLine(refused: number, unused: number, w: SystemWords): string {
+  const all = refused === unused
+  if (all) {
+    return refused === 1
+      ? `${w.system} didn’t let Aleph move it. You can move it in ${w.fileManager}.`
+      : `${w.system} didn’t let Aleph move them. You can move them in ${w.fileManager}.`
+  }
+  return refused === 1
+    ? `${w.system} didn’t let Aleph move one of them. You can move it in ${w.fileManager}.`
+    : `${w.system} didn’t let Aleph move ${count(refused)} of them. You can move those in ${w.fileManager}.`
+}
+
+/** The sentence for the files moved, "the other" ones when some were refused. */
+function movedLine(moved: number, refused: number, w: SystemWords): string {
+  if (refused > 0) {
+    return moved === 1 ? `Aleph moved the other file to ${w.trash}.` : `Aleph moved the other ${count(moved)} files to ${w.trash}.`
+  }
+  return moved === 1 ? `Aleph moved 1 file to ${w.trash}.` : `Aleph moved ${count(moved)} files to ${w.trash}.`
+}
+
 /** What the last clean-up did, in sentences: the files the system kept, right after the count that holds them, then the ones moved. */
 function outcome(done: CleanedUp, unused: number, w: SystemWords): string[] {
   const out: string[] = []
   const { refused, moved } = done
-  if (refused > 0) {
-    const all = refused === unused
-    out.push(
-      all && refused === 1
-        ? `${w.system} didn’t let Aleph move it. You can move it in ${w.fileManager}.`
-        : all
-          ? `${w.system} didn’t let Aleph move them. You can move them in ${w.fileManager}.`
-          : refused === 1
-            ? `${w.system} didn’t let Aleph move one of them. You can move it in ${w.fileManager}.`
-            : `${w.system} didn’t let Aleph move ${count(refused)} of them. You can move those in ${w.fileManager}.`,
-    )
-  }
-  if (moved > 0) {
-    out.push(
-      refused > 0
-        ? moved === 1
-          ? `Aleph moved the other file to ${w.trash}.`
-          : `Aleph moved the other ${count(moved)} files to ${w.trash}.`
-        : moved === 1
-          ? `Aleph moved 1 file to ${w.trash}.`
-          : `Aleph moved ${count(moved)} files to ${w.trash}.`,
-    )
-  }
+  if (refused > 0) out.push(refusedLine(refused, unused, w))
+  if (moved > 0) out.push(movedLine(moved, refused, w))
   if (done.failed) out.push(CLEAN_UP_FAILED)
   return out
 }

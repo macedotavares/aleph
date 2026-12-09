@@ -50,16 +50,10 @@ export function pastedNodes(payloadJson: string | null, text: string, asClones: 
   return out
 }
 
-/**
- * A Duplicate's copy of a row, as the window builds it from the rows it
- * holds (`held`, by parent): null when a row in it is anything a plain copy
- * can't make, or when the rows under one aren't all held.
- */
-export function copiedNode(row: BlockWithPlacement, held: (parentId: string) => readonly BlockWithPlacement[] | undefined): PastedNode | null {
+/** Whether a row holds nothing a plain copy can't make. */
+function isPlainCopy(row: BlockWithPlacement, facts: NonNullable<BlockWithPlacement['facts']>): boolean {
   const b = row.block
-  const facts = row.facts
-  const plain =
-    facts !== undefined &&
+  return (
     (b.kind ?? null) === null &&
     row.isClone !== true &&
     row.placementCount === 1 &&
@@ -74,7 +68,18 @@ export function copiedNode(row: BlockWithPlacement, held: (parentId: string) => 
     isNoView(b.view) &&
     // A link to a node gone becomes its label in a copy.
     Object.values(facts.links).every((tags) => tags !== null)
-  if (!plain) return null
+  )
+}
+
+/**
+ * A Duplicate's copy of a row, as the window builds it from the rows it
+ * holds (`held`, by parent): null when a row in it is anything a plain copy
+ * can't make, or when the rows under one aren't all held.
+ */
+export function copiedNode(row: BlockWithPlacement, held: (parentId: string) => readonly BlockWithPlacement[] | undefined): PastedNode | null {
+  const b = row.block
+  const facts = row.facts
+  if (facts === undefined || !isPlainCopy(row, facts)) return null
   const own = facts.children === 0 ? [] : held(b.id)
   if (own?.length !== facts.children) return null
   const children: PastedNode[] = []
@@ -130,30 +135,35 @@ function plainNode(node: FragmentNode, origin: string | null): PastedNode | null
 /** Nothing a load would write beside the row's text, note and box. */
 function plainBlock(b: OrgBlock): boolean {
   return (
-    b.kind === null &&
+    NULL_IN_PLAIN.every((key) => b[key] === null) &&
     b.tags.length === 0 &&
     b.properties.length === 0 &&
     b.hiddenKeys.length === 0 &&
     b.requiredIds.length === 0 &&
-    b.queryJson === null &&
-    b.trailFrom === null &&
-    b.trailTo === null &&
-    b.viewSort === null &&
-    b.viewGroup === null &&
-    b.viewFilter === null &&
-    b.viewWhere === null &&
-    b.viewShow === null &&
-    b.templateTag === null &&
-    b.templateSourceId === null &&
-    b.planning === null &&
-    b.lastRepeat === null &&
-    b.codeHeader === null &&
-    b.clipPlace === null &&
-    b.clipDocument === null &&
-    b.propType === null &&
-    b.trashedAt === null &&
     // A link to a node is settled against the index (`settleLinks`).
     !b.content.includes('[[id:') &&
     !b.content.includes('[[ref:')
   )
 }
+
+/** The fields a plain block leaves unset. */
+const NULL_IN_PLAIN = [
+  'kind',
+  'queryJson',
+  'trailFrom',
+  'trailTo',
+  'viewSort',
+  'viewGroup',
+  'viewFilter',
+  'viewWhere',
+  'viewShow',
+  'templateTag',
+  'templateSourceId',
+  'planning',
+  'lastRepeat',
+  'codeHeader',
+  'clipPlace',
+  'clipDocument',
+  'propType',
+  'trashedAt',
+] as const satisfies ReadonlyArray<keyof OrgBlock>

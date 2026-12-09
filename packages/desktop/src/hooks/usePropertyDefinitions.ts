@@ -40,20 +40,7 @@ export function usePropertyDefinitions() {
     const prior = definitions?.find(d => d.id === id)
     const updated = await localDataService.updatePropertyDefinition(id, patch)
     if (prior) {
-      const before: PropertyDefinitionPatch = {}
-      if (patch.name !== undefined) before.name = prior.name
-      if (patch.type !== undefined) before.type = prior.type
-      if (patch.multi !== undefined) before.multi = prior.multi
-      if (patch.valuesMode !== undefined) before.valuesMode = prior.valuesMode
-      if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
-      if (patch.defaultValue !== undefined) before.defaultValue = prior.defaultValue
-      // Set by turns Multi off (the service's rule), so its undo puts Multi back too.
-      if (patch.setBy !== undefined) {
-        before.setBy = prior.setBy
-        before.multi = prior.multi
-      }
-      if (patch.inverseName !== undefined) before.inverseName = prior.inverseName
-      if (patch.partOf !== undefined) before.partOf = prior.partOf
+      const before = inversePatch(patch, prior)
       historyStore.run({ kind: 'updatePropertyDefinition', id, before, after: patch }, id)
     }
     setDefinitions(prev => (prev ?? []).map(d => d.id === id ? updated : d))
@@ -93,6 +80,25 @@ export function usePropertyDefinitions() {
   }, [refresh, bump])
 
   return { definitions: definitions ?? NONE, create, update, setValuesMode, remove, refresh, setTagSetting }
+}
+
+/** The patch that puts back what `patch` names, read off the definition as it stands. */
+function inversePatch(patch: PropertyDefinitionPatch, prior: PropertyDefinition): PropertyDefinitionPatch {
+  const before: PropertyDefinitionPatch = {}
+  if (patch.name !== undefined) before.name = prior.name
+  if (patch.type !== undefined) before.type = prior.type
+  if (patch.multi !== undefined) before.multi = prior.multi
+  if (patch.valuesMode !== undefined) before.valuesMode = prior.valuesMode
+  if (patch.suggestSaved !== undefined) before.suggestSaved = prior.suggestSaved
+  if (patch.defaultValue !== undefined) before.defaultValue = prior.defaultValue
+  // Set by turns Multi off (the service's rule), so its undo puts Multi back too.
+  if (patch.setBy !== undefined) {
+    before.setBy = prior.setBy
+    before.multi = prior.multi
+  }
+  if (patch.inverseName !== undefined) before.inverseName = prior.inverseName
+  if (patch.partOf !== undefined) before.partOf = prior.partOf
+  return before
 }
 
 const NONE: PropertyDefinition[] = []

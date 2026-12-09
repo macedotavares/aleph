@@ -42,6 +42,20 @@ function parseHm(s: string): { h: number; min: number } | null {
 /** An ISO date and time with no offset, which reads in the zone. */
 const ISO_LOCAL = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/u
 
+/** `YYYY-MM-DD Dow HH:MM` or `YYYY-MM-DD Dow` in `zone`; null for any other shape. */
+function parseBracketed(inner: string, zone: string): number | null {
+  const parts = inner.split(/\s+/u).filter(p => p.length > 0)
+  if (parts.length === 3) {
+    const date = parseYmd(present(parts[0]))
+    const time = parseHm(present(parts[2]))
+    if (date && time) return zonedInstant(date.y, date.m, date.d, time.h, time.min, zone)
+  } else if (parts.length === 2) {
+    const date = parseYmd(present(parts[0]))
+    if (date) return zonedInstant(date.y, date.m, date.d, 0, 0, zone)
+  }
+  return null
+}
+
 /**
  * Accepts, in order:
  *   1. `[YYYY-MM-DD Dow HH:MM]` or `[YYYY-MM-DD Dow]`  (day-of-week unvalidated), in `zone`
@@ -52,16 +66,8 @@ export function parseCreatedValue(raw: string, zone: string): number | null {
   const s = raw.trim()
 
   if (s.startsWith('[') && s.endsWith(']')) {
-    const inner = s.slice(1, -1)
-    const parts = inner.split(/\s+/u).filter(p => p.length > 0)
-    if (parts.length === 3) {
-      const date = parseYmd(present(parts[0]))
-      const time = parseHm(present(parts[2]))
-      if (date && time) return zonedInstant(date.y, date.m, date.d, time.h, time.min, zone)
-    } else if (parts.length === 2) {
-      const date = parseYmd(present(parts[0]))
-      if (date) return zonedInstant(date.y, date.m, date.d, 0, 0, zone)
-    }
+    const bracketed = parseBracketed(s.slice(1, -1), zone)
+    if (bracketed !== null) return bracketed
     // Any other token count falls through to the forms below.
   }
 

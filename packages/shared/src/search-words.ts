@@ -321,6 +321,31 @@ export function rankByNames<T>(items: readonly T[], query: string, namesOf: (ite
     .map(({ item, match }) => ({ item, match }))
 }
 
+/** The runs a typed word holds inside `w` when no word starts with it. */
+function insideMarks(text: string, w: WordAt, wanted: readonly string[], startsSome: ReadonlySet<string>): Array<[number, number]> {
+  const marks: Array<[number, number]> = []
+  for (const t of wanted) {
+    if (startsSome.has(t) || t.length < 3) continue
+    const at = w.word.indexOf(t)
+    if (at > 0) marks.push(insideRange(text, w, at, t.length))
+  }
+  return marks
+}
+
+/** The runs where the typed words stand in order, whole, the last as a prefix. */
+function typedRuns(text: string, words: readonly WordAt[], typed: readonly string[]): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  if (typed.length > 1) {
+    for (let i = 0; i + typed.length <= words.length; i++) {
+      const run = words.slice(i, i + typed.length)
+      if (!run.every((w, k) => (k === typed.length - 1 ? w.word.startsWith(present(typed[k])) : w.word === typed[k]))) continue
+      out.push([present(run[0]).start, prefixEnd(text, present(run.at(-1)), present(typed.at(-1)))])
+      i += typed.length - 1
+    }
+  }
+  return out
+}
+
 /**
  * Where `text` shows what was typed (The rule; Cmd+F's marks): the typed
  * words in order, whole, as one run; then in each other word, as much of it
@@ -334,16 +359,7 @@ export function matchRanges(text: string, query: string, near: readonly string[]
   const typed = searchWords(query)
   if (typed.length === 0) return []
   const words = wordsAt(text)
-  const out: Array<[number, number]> = []
-  // The typed words in order, whole, the last as a prefix.
-  if (typed.length > 1) {
-    for (let i = 0; i + typed.length <= words.length; i++) {
-      const run = words.slice(i, i + typed.length)
-      if (!run.every((w, k) => (k === typed.length - 1 ? w.word.startsWith(present(typed[k])) : w.word === typed[k]))) continue
-      out.push([present(run[0]).start, prefixEnd(text, present(run.at(-1)), present(typed.at(-1)))])
-      i += typed.length - 1
-    }
-  }
+  const out = typedRuns(text, words, typed)
   const long = typed.filter((t) => t.length >= 3)
   const wanted = long.length > 0 ? long : typed
   const variants = new Map(wanted.map((t) => [t, wordVariants(t)]))
@@ -355,11 +371,7 @@ export function matchRanges(text: string, query: string, near: readonly string[]
     const prefix = wanted.filter((t) => w.word.startsWith(t)).sort((a, b) => b.length - a.length)[0]
     if (prefix !== undefined) { marks.push([w.start, prefixEnd(text, w, prefix)]); continue }
     if (wanted.some((t) => present(variants.get(t)).includes(w.word)) || near.includes(w.word)) { marks.push([w.start, w.end]); continue }
-    for (const t of wanted) {
-      if (startsSome.has(t) || t.length < 3) continue
-      const at = w.word.indexOf(t)
-      if (at > 0) marks.push(insideRange(text, w, at, t.length))
-    }
+    marks.push(...insideMarks(text, w, wanted, startsSome))
   }
   return [...out, ...marks].sort((a, b) => a[0] - b[0])
 }

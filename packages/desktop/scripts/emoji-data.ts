@@ -39,17 +39,22 @@ function read(lang: EmojiLang, file: string): unknown {
   return JSON.parse(readFileSync(join(dataDir(), lang, file), 'utf8'))
 }
 
+/** One emoji's entry: its labels and search words in every language, and its five skin tones when it has them. */
+function emojiEntry(e: Emojibase, group: number, byLang: Record<EmojiLang, Map<string, Emojibase>>): EmojiEntry {
+  const labels = EMOJI_LANGS.map((l) => capital(byLang[l].get(e.hexcode)?.label ?? e.label))
+  const words = new Set<string>()
+  for (const l of EMOJI_LANGS) for (const tag of byLang[l].get(e.hexcode)?.tags ?? []) for (const w of searchWords(tag)) words.add(w)
+  const skins = e.skins?.filter((s) => typeof s.tone === 'number').sort((a, b) => (a.tone as number) - (b.tone as number)).map((s) => s.emoji)
+  return skins?.length === 5 ? [e.emoji, group, e.version, labels, [...words].join(' '), skins] : [e.emoji, group, e.version, labels, [...words].join(' ')]
+}
+
 /** The six languages' data, joined. */
 export function buildEmojiData(): EmojiData {
   const byLang = Object.fromEntries(EMOJI_LANGS.map((l) => [l, new Map((read(l, 'data.json') as Emojibase[]).map((e) => [e.hexcode, e]))])) as Record<EmojiLang, Map<string, Emojibase>>
   const emojis: EmojiEntry[] = []
   for (const e of byLang.en.values()) {
     if (e.group === undefined || e.group === COMPONENTS) continue
-    const labels = EMOJI_LANGS.map((l) => capital(byLang[l].get(e.hexcode)?.label ?? e.label))
-    const words = new Set<string>()
-    for (const l of EMOJI_LANGS) for (const tag of byLang[l].get(e.hexcode)?.tags ?? []) for (const w of searchWords(tag)) words.add(w)
-    const skins = e.skins?.filter((s) => typeof s.tone === 'number').sort((a, b) => (a.tone as number) - (b.tone as number)).map((s) => s.emoji)
-    emojis.push(skins?.length === 5 ? [e.emoji, e.group, e.version, labels, [...words].join(' '), skins] : [e.emoji, e.group, e.version, labels, [...words].join(' ')])
+    emojis.push(emojiEntry(e, e.group, byLang))
   }
   const groups: string[] = []
   for (const g of (read('en', 'messages.json') as Messages).groups) groups[g.order] = g.order === COMPONENTS ? '' : capital(g.message)

@@ -29,6 +29,37 @@ const IN = 'IN (SELECT value FROM json_each(?))'
  */
 export const ROW_FACTS_CAP = 500
 
+/** The blocks whose tag fills a field as it comes, added to `fills`. */
+function fillingBlocks(db: Ctx['db'], tags: ReadonlyArray<[string, string]>, fieldsOf: ReadonlyMap<string, string[]>, bound: readonly string[], fills: Set<string>): void {
+  // The fields a tag fills as it comes, as `addTag` fills them: from the row
+  // above where switched on (`fillFromParent`), then a default (FD4,
+  // `applyFieldDefaults`); a field a variable sets takes neither.
+  const filling = new Set(
+    statement(
+      db,
+      `SELECT id FROM property_definitions WHERE id ${IN} AND id NOT IN (SELECT block_id FROM trash) AND set_by IS NULL
+         AND (from_parent = 1 OR (default_value IS NOT NULL AND default_value <> ''))`,
+      { pluck: true },
+    ).all(JSON.stringify(bound)) as string[],
+  )
+  if (filling.size === 0) return
+  const pairs: Array<[string, string]> = []
+  for (const [blockId, tag] of tags) for (const pid of present(fieldsOf.get(tag))) if (filling.has(pid)) pairs.push([blockId, pid])
+  if (pairs.length === 0) return
+  // Each such field the block holds no value in and didn't take off.
+  for (const id of statement(
+    db,
+    `SELECT DISTINCT json_extract(j.value, '$[0]') FROM json_each(?) j
+      WHERE NOT EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
+                         WHERE bp.block_id = json_extract(j.value, '$[0]') AND bp.property_id = json_extract(j.value, '$[1]'))
+        AND NOT EXISTS (SELECT 1 FROM block_hidden_fields h
+                         WHERE h.block_id = json_extract(j.value, '$[0]') AND h.property_id = json_extract(j.value, '$[1]'))`,
+    { pluck: true },
+  ).all(JSON.stringify(pairs)) as string[]) {
+    fills.add(id)
+  }
+}
+
 /**
  * Each block's fields, as its bullet reads them from `getBlockProperties`:
  * `held` when a field of it holds a value, `shown` when a tag of it binds a
@@ -70,33 +101,7 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): { fields
     if (out.has(blockId)) continue
     if (present(fieldsOf.get(tag)).some(pid => live.has(pid))) out.set(blockId, 'shown')
   }
-  // The fields a tag fills as it comes, as `addTag` fills them: from the row
-  // above where switched on (`fillFromParent`), then a default (FD4,
-  // `applyFieldDefaults`); a field a variable sets takes neither.
-  const filling = new Set(
-    statement(
-      db,
-      `SELECT id FROM property_definitions WHERE id ${IN} AND id NOT IN (SELECT block_id FROM trash) AND set_by IS NULL
-         AND (from_parent = 1 OR (default_value IS NOT NULL AND default_value <> ''))`,
-      { pluck: true },
-    ).all(JSON.stringify(bound)) as string[],
-  )
-  if (filling.size === 0) return { fields: out, fills }
-  const pairs: Array<[string, string]> = []
-  for (const [blockId, tag] of tags) for (const pid of present(fieldsOf.get(tag))) if (filling.has(pid)) pairs.push([blockId, pid])
-  if (pairs.length === 0) return { fields: out, fills }
-  // Each such field the block holds no value in and didn't take off.
-  for (const id of statement(
-    db,
-    `SELECT DISTINCT json_extract(j.value, '$[0]') FROM json_each(?) j
-      WHERE NOT EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
-                         WHERE bp.block_id = json_extract(j.value, '$[0]') AND bp.property_id = json_extract(j.value, '$[1]'))
-        AND NOT EXISTS (SELECT 1 FROM block_hidden_fields h
-                         WHERE h.block_id = json_extract(j.value, '$[0]') AND h.property_id = json_extract(j.value, '$[1]'))`,
-    { pluck: true },
-  ).all(JSON.stringify(pairs)) as string[]) {
-    fills.add(id)
-  }
+  fillingBlocks(db, tags, fieldsOf, bound, fills)
   return { fields: out, fills }
 }
 

@@ -54,6 +54,21 @@ function own(db: Database, propertyId: string): { inverseName: string | null; pa
   return { inverseName: def.inverse_name, partOf: def.part_of !== 0 }
 }
 
+/** What a patch leaves a tag setting: a value equal to the field's own is no setting. */
+function settingToKeep(
+  patch: TagFieldSettingPatch,
+  before: TagFieldSettingPatch,
+  field: { inverseName: string | null; partOf: boolean },
+): { inverseName: string | null; partOf: boolean | null } {
+  let inverseName = patch.inverseName !== undefined ? patch.inverseName : before.inverseName ?? null
+  let partOf = patch.partOf !== undefined ? patch.partOf : before.partOf ?? null
+  if (inverseName !== null) inverseName = inverseName.trim()
+  // As the field's own: no line of its own.
+  if (inverseName !== null && inverseName === (field.inverseName ?? '')) inverseName = null
+  if (partOf !== null && partOf === field.partOf) partOf = null
+  return { inverseName, partOf }
+}
+
 /**
  * Set what a tag sets on a field; a setting equal to the field's own goes
  * back to "as the field", so the drawer writes only what differs. Returns
@@ -66,12 +81,7 @@ export function setTagFieldSetting(ctx: Ctx, propertyId: string, tag: string, pa
     | { inverse_name: string | null; part_of: number | null; position: number }
     | undefined
   const before: TagFieldSettingPatch = { inverseName: was?.inverse_name ?? null, partOf: was === undefined || was.part_of === null ? null : was.part_of !== 0 }
-  let inverseName = patch.inverseName !== undefined ? patch.inverseName : before.inverseName ?? null
-  let partOf = patch.partOf !== undefined ? patch.partOf : before.partOf ?? null
-  if (inverseName !== null) inverseName = inverseName.trim()
-  // As the field's own: no line of its own.
-  if (inverseName !== null && inverseName === (field.inverseName ?? '')) inverseName = null
-  if (partOf !== null && partOf === field.partOf) partOf = null
+  const { inverseName, partOf } = settingToKeep(patch, before, field)
   if (inverseName === null && partOf === null) {
     db.prepare('DELETE FROM tag_field_settings WHERE property_id = ? AND tag = ?').run(propertyId, tag)
   } else {
