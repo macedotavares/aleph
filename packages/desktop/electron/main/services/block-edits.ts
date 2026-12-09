@@ -57,6 +57,16 @@ export function setBlockNote(
   return normalized
 }
 
+/** Only content with a place in the outline can be a task. */
+function assertCanBeTask(ctx: Ctx, id: string, kind: string | null, placeCount: number): void {
+  const { db } = ctx
+  if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) {
+    throw AppError.invalidInput('only content can be a task')
+  }
+  if (kind !== null && kind !== '') throw AppError.invalidInput(`a ${kind} block cannot be a task`)
+  if (placeCount === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
+}
+
 /**
  * Give a block a checkbox, tick or untick it, or take it off (`null`) (O8,
  * docs/plans/o8-task-blocks.md). Only content can be a task: anchors, the
@@ -79,13 +89,7 @@ export function setTaskState(
   const row = db.prepare('SELECT kind FROM blocks WHERE id = ?').get(id) as { kind: string | null } | undefined
   if (row === undefined) throw AppError.notFound(id)
   const parents = db.prepare('SELECT DISTINCT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck().all(id) as string[]
-  if (state !== null) {
-    if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) {
-      throw AppError.invalidInput('only content can be a task')
-    }
-    if (row.kind !== null && row.kind !== '') throw AppError.invalidInput(`a ${row.kind} block cannot be a task`)
-    if (parents.length === 0) throw AppError.invalidInput('a block with no place in the outline cannot be a task')
-  }
+  if (state !== null) assertCanBeTask(ctx, id, row.kind, parents.length)
   const now = at ?? nowMs()
   const before = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as TaskState | null) ?? null
   // A tick on a repeating task moves its dates on and leaves it to do, as
@@ -101,6 +105,54 @@ export function setTaskState(
   const fields = state !== null && state !== before ? applyBoxToFields(db, id, state, now) : []
   ctx.requestOrgSync()
   return { parents, fields, repeat: null }
+}
+
+/**
+ * The tag a template block belongs to, or null. An error walking the chain
+ * leaves the templates alone rather than failing the write (the Rust matched
+ * only on `Ok(Some(_))`).
+ */
+function templateTagOf(ctx: Ctx, blockId: string): [string, string] | null {
+  try {
+    return resolveTagForTemplateBlock(ctx, blockId)
+  } catch {
+    return null // why: an error walking the chain leaves the templates alone.
+  }
+}
+
+/** A block just made, with its place: its own home, with no tags, no ancestors and no value references yet. */
+function newBlockResult(
+  made: { blockId: string; content: string; blockType: string | null; placementId: string; parentId: string | null; position: string },
+  createdAt: number,
+  now: number,
+  placementCount: number,
+): BlockWithPlacement {
+  const { blockId, content, blockType, placementId, parentId, position } = made
+  return {
+    block: {
+      id: blockId,
+      content,
+      type: blockType as ContentKind | null,
+      kind: null,
+      createdAt,
+      updatedAt: now,
+    },
+    placement: {
+      id: placementId,
+      blockId,
+      parentId,
+      position,
+      createdAt: now,
+      // Fresh block = its own home, not a reference to anything.
+      isReference: false,
+    },
+    placementCount,
+    // Newly-created blocks have no property-value references yet.
+    propValueRefCount: 0,
+    referenceCount: placementCount,
+    tags: [],
+    ancestors: [],
+  }
 }
 
 export function createBlock(
@@ -146,8 +198,8 @@ export function createBlock(
   statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(blockId, content, blockType, createdAt, now)
   // A row an app made through a connection you turned on says so
   // (docs/plans/mcp-and-api.md, F6).
-  if (ctx.actor !== undefined) statement(db, 'UPDATE blocks SET origin = ? WHERE id = ?').run(`mcp ${ctx.actor}`, blockId)
-  else if (given.origin !== undefined) statement(db, 'UPDATE blocks SET origin = ? WHERE id = ?').run(given.origin, blockId)
+  const madeOrigin = ctx.actor !== undefined ? `mcp ${ctx.actor}` : given.origin
+  if (madeOrigin !== undefined) statement(db, 'UPDATE blocks SET origin = ? WHERE id = ?').run(madeOrigin, blockId)
   if (underProperties) ensureDefinitionRow(db, blockId, now)
 
   // `parentId = null` means "orphan block, not placed in the tree" —
@@ -172,45 +224,13 @@ export function createBlock(
   // alive — adding a new line to a tag's template instantly seeds it
   // on every existing tagged node.
   if (parentId !== null) {
-    let resolved: [string, string] | null
-    try {
-      resolved = resolveTagForTemplateBlock(ctx, parentId)
-    } catch {
-      // why: the Rust matched only on `Ok(Some(_))`; an error walking the
-      // chain leaves the template untouched rather than failing the
-      // create.
-      resolved = null
-    }
+    const resolved = templateTagOf(ctx, parentId)
     if (resolved !== null) {
       syncTagTemplate(ctx, resolved[1], now)
     }
   }
 
-  const result: BlockWithPlacement = {
-    block: {
-      id: blockId,
-      content,
-      type: blockType as ContentKind | null,
-      kind: null,
-      createdAt,
-      updatedAt: now,
-    },
-    placement: {
-      id: placementId,
-      blockId,
-      parentId,
-      position,
-      createdAt: now,
-      // Fresh block = its own home, not a reference to anything.
-      isReference: false,
-    },
-    placementCount,
-    // Newly-created blocks have no property-value references yet.
-    propValueRefCount: 0,
-    referenceCount: placementCount,
-    tags: [],
-    ancestors: [],
-  }
+  const result = newBlockResult({ blockId, content, blockType, placementId, parentId, position }, createdAt, now, placementCount)
 
   ctx.requestOrgSync()
 
@@ -253,63 +273,9 @@ export function updateBlock(
   // other and to no canonical at all. See ./canonical.ts.
   const linked = isCode ? rawContent : canonicalizeContentLinks(db, rawContent, id)
 
-  // Two tag blocks sharing a name are one tag in every lookup and two rows
-  // in the Tags outline. Same rule, same inline refusal, as definitions.
   const isTagRow = pluckGet<number>(db, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', id, TAGS_BLOCK_ID) ?? 0
-
-  // A tag block's name is always in Org form (`canonicalTagName`). The Tags
-  // outline shows it with spaces (`displayTagName`), and every path that
-  // saves the row's text (Enter, paste, a merge, the typing autosave) handed
-  // the spaced form over: the tag then named nothing its carriers carry, its
-  // new fields bound to that name, and the next load made a second block for
-  // the real one. A name that folds to nothing stays as typed.
-  const orgName = isTagRow > 0 ? canonicalTagName(linked) : ''
-  // Whitespace around a sole link is stored trimmed, for the same reason the
-  // loader trims it (packages/org parse.ts): content that differs from one
-  // link only by invisible spaces wore a clone's look while behaving as a
-  // wrapper (TASKS.md, Xavier, 2026-10-02).
-  const soleTrimmed = linked.trim()
-  const normalized = !isCode && soleTrimmed !== linked && soleLinkTarget(soleTrimmed) !== null ? soleTrimmed : linked
-  const content = orgName !== '' ? orgName : normalized
-  if (isTagRow > 0 && content.trim() !== '') {
-    const taken =
-      pluckGet<number>(
-        db,
-        'SELECT EXISTS(SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-          'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? ' +
-          'AND b.id NOT IN (SELECT block_id FROM trash))',
-        TAGS_BLOCK_ID,
-        content.trim(),
-        id,
-      ) ?? 0
-    if (taken > 0) throw AppError.invalidInput(`Tag "${content.trim()}" already exists.`)
-  }
-
-  // Property-definition rename collision check. Property defs are
-  // matched by name via `findOrCreatePropertyDefinition`; two defs
-  // sharing a name produces undefined lookup behavior. When this block
-  // is a property def and the new name (trimmed) is already owned by a
-  // different def, reject the rename. Caller surfaces the error inline.
-  const isPropertyDef = pluckGet<number>(db, 'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)', id) ?? 0
-  if (isPropertyDef > 0) {
-    const trimmed = content.trim()
-    if (trimmed !== '') {
-      const collision =
-        pluckGet<number>(
-          db,
-          'SELECT EXISTS( ' +
-            'SELECT 1 FROM property_definitions pd ' +
-            'CROSS JOIN blocks b ON b.id = pd.id ' +
-            'WHERE b.content = ? AND pd.id != ? ' +
-            'AND b.id NOT IN (SELECT block_id FROM trash))',
-          trimmed,
-          id,
-        ) ?? 0
-      if (collision > 0) {
-        throw AppError.invalidInput(`Property "${trimmed}" already exists.`)
-      }
-    }
-  }
+  const content = nameInOrgForm(linked, isCode, isTagRow > 0)
+  assertNameFree(db, id, content, isTagRow > 0)
 
   // Capture the pre-update content so we can decide which template
   // copies are still "unedited" (i.e., match the source) and should
@@ -317,19 +283,40 @@ export function updateBlock(
   // the source's old content are user-edited and stay put.
   const priorContent = pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', id)
 
-  const rows = db.prepare('UPDATE blocks SET content = ?, type = ?, updated_at = ? WHERE id = ?').run(content, blockType, now, id).changes
+  writeText(ctx, { id, content, blockType, now, origin, changed: priorContent !== content })
 
-  if (rows === 0) {
-    throw AppError.notFound(id)
-  }
-  if (origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
-  else if (priorContent !== content) markTextEdit(ctx, id)
+  const written: Written = { id, content, priorContent, priorKind, now, isTagRow: isTagRow > 0, isCode }
+  followTemplates(ctx, written)
 
+  const block = readBlockRow(db, id)
+
+  followText(ctx, written, labels)
+
+  ctx.requestOrgSync()
+
+  return block
+}
+
+/** What one text write changed, as the steps after it read it. */
+interface Written {
+  id: string
+  content: string
+  priorContent: string | null | undefined
+  priorKind: string | null
+  now: number
+  isTagRow: boolean
+  isCode: boolean
+}
+
+/** The tag colours and Fields a new tag takes, and the template copies and sync a template source's edit reaches. */
+function followTemplates(ctx: Ctx, w: Written): void {
+  const { db } = ctx
+  const { id, content, priorContent, priorKind, now, isTagRow } = w
   // A blank Tags row just named is a tag that came to exist, and takes its
   // colour here (docs/plans/tag-colours.md), and its Fields: a tag
   // has its Fields row from the start (Miguel's answer of 2026-10-08, asked
   // again 2026-10-13), empty until a field is added.
-  if (isTagRow > 0 && (priorContent ?? '').trim() === '' && content.trim() !== '') {
+  if (isTagRow && (priorContent ?? '').trim() === '' && content.trim() !== '') {
     ensureTagColors(db)
     ensureTagContainer(ctx, id, FIELDS_KIND, now)
   }
@@ -342,16 +329,14 @@ export function updateBlock(
   // overwritten. Without this, users would have to type their template
   // names twice (once at the source, once on every existing copy),
   // and the bullet-but-no-content rendering bug returns.
-  if (priorContent !== undefined && priorContent !== null) {
-    if (priorContent !== content) {
-      // Only a copy of the same kind: code never lands in a plain row's
-      // heading, nor a row's text in a code block (C3).
-      db.prepare(
-        'UPDATE blocks SET content = ?, updated_at = ? ' +
-          'WHERE template_source_id = ? AND content = ? AND kind IS ? ' +
-          'AND id NOT IN (SELECT block_id FROM trash)',
-      ).run(content, now, id, priorContent, priorKind)
-    }
+  if (priorContent !== undefined && priorContent !== null && priorContent !== content) {
+    // Only a copy of the same kind: code never lands in a plain row's
+    // heading, nor a row's text in a code block (C3).
+    db.prepare(
+      'UPDATE blocks SET content = ?, updated_at = ? ' +
+        'WHERE template_source_id = ? AND content = ? AND kind IS ? ' +
+        'AND id NOT IN (SELECT block_id FROM trash)',
+    ).run(content, now, id, priorContent, priorKind)
   }
 
   // When the edit is on a tag-template node (descendant of a tag
@@ -361,35 +346,20 @@ export function updateBlock(
   // first keystroke into it lands here, which is when the sync
   // should propagate. Idempotent for non-template blocks (resolves
   // to null and does nothing).
-  let resolvedTag: [string, string] | null
-  try {
-    resolvedTag = resolveTagForTemplateBlock(ctx, id)
-  } catch {
-    resolvedTag = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
+  const resolvedTag = templateTagOf(ctx, id)
+  // Skip when the source is still empty — same rule as
+  // the broadcast (./template-broadcast.ts) — and when priorContent was already
+  // non-empty (in which case the in-place propagation above
+  // covered it; running sync would be redundant).
+  if (resolvedTag !== null && content !== '' && (priorContent ?? '') === '') {
+    syncTagTemplate(ctx, resolvedTag[1], now)
   }
-  if (resolvedTag !== null) {
-    // Skip when the source is still empty — same rule as
-    // the broadcast (./template-broadcast.ts) — and when priorContent was already
-    // non-empty (in which case the in-place propagation above
-    // covered it; running sync would be redundant).
-    if (content !== '' && (priorContent ?? '') === '') {
-      syncTagTemplate(ctx, resolvedTag[1], now)
-    }
-  }
+}
 
-  const blockRow = rawAll(db, 'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?', id)[0]
-  if (blockRow === undefined) {
-    throw AppError.notFound(id)
-  }
-  const block: Block = {
-    id: blockRow[0] as string,
-    content: blockRow[1] as string,
-    type: blockRow[2] as ContentKind | null,
-    kind: blockRow[5] as Block['kind'],
-    createdAt: blockRow[3] as number,
-    updatedAt: blockRow[4] as number,
-  }
-
+/** The labels, definition keys, Library filing and boxes that follow a text write. */
+function followText(ctx: Ctx, w: Written, labels: 'now' | 'later' | 'keep'): void {
+  const { db } = ctx
+  const { id, content, priorContent, priorKind, now, isCode } = w
   // The labels that follow the block's main name, on mentions and on values
   // (./labels.ts). A typing save defers them to the edit's end; any other
   // write relabels from the text they still read; a swap of names
@@ -397,14 +367,8 @@ export function updateBlock(
   // What the relabel changed is kept for the step that records this write
   // (`takeRelabelReceipt`); `keep` is undo's, which puts labels back itself.
   const labelsFrom = takeDeferredLabels(db, id) ?? priorContent ?? ''
-  if (labels === 'later') {
-    deferLabels(db, id, labelsFrom)
-    keepRelabelReceipt(db, id, undefined)
-  } else if (labels === 'now') {
-    keepRelabelReceipt(db, id, relabelRename(db, id, labelsFrom, content, priorKind, now))
-  } else {
-    keepRelabelReceipt(db, id, undefined)
-  }
+  if (labels === 'later') deferLabels(db, id, labelsFrom)
+  keepRelabelReceipt(db, id, labels === 'now' ? relabelRename(db, id, labelsFrom, content, priorKind, now) : undefined)
 
   // If this block is a property definition, update block_properties.key
   // for all properties referencing this definition.
@@ -420,10 +384,95 @@ export function updateBlock(
 
   // A value's text is a Boolean's value: `true` ticks a box it maps (T9).
   syncBoxesFromValueBlock(db, id, now, { before: priorContent ?? '', after: content })
+}
 
-  ctx.requestOrgSync()
+/** The block's row as the write reads it back, or not found. */
+function readBlockRow(db: Ctx['db'], id: string): Block {
+  const blockRow = rawAll(db, 'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?', id)[0]
+  if (blockRow === undefined) {
+    throw AppError.notFound(id)
+  }
+  return {
+    id: blockRow[0] as string,
+    content: blockRow[1] as string,
+    type: blockRow[2] as ContentKind | null,
+    kind: blockRow[5] as Block['kind'],
+    createdAt: blockRow[3] as number,
+    updatedAt: blockRow[4] as number,
+  }
+}
 
-  return block
+/** The text and kind written, and where the edit came from marked. */
+function writeText(
+  ctx: Ctx,
+  w: { id: string; content: string; blockType: string | null; now: number; origin: string | null | undefined; changed: boolean },
+): void {
+  const { db } = ctx
+  const { id, content, blockType, now, origin } = w
+  const rows = db.prepare('UPDATE blocks SET content = ?, type = ?, updated_at = ? WHERE id = ?').run(content, blockType, now, id).changes
+
+  if (rows === 0) {
+    throw AppError.notFound(id)
+  }
+  if (origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
+  else if (w.changed) markTextEdit(ctx, id)
+}
+
+/**
+ * A tag block's name is always in Org form (`canonicalTagName`). The Tags
+ * outline shows it with spaces (`displayTagName`), and every path that
+ * saves the row's text (Enter, paste, a merge, the typing autosave) handed
+ * the spaced form over: the tag then named nothing its carriers carry, its
+ * new fields bound to that name, and the next load made a second block for
+ * the real one. A name that folds to nothing stays as typed. Whitespace around
+ * a sole link is stored trimmed, for the same reason the loader trims it
+ * (packages/org parse.ts): content that differs from one link only by
+ * invisible spaces wore a clone's look while behaving as a wrapper
+ * (TASKS.md, Xavier, 2026-10-02).
+ */
+function nameInOrgForm(linked: string, isCode: boolean, isTagRow: boolean): string {
+  const orgName = isTagRow ? canonicalTagName(linked) : ''
+  const soleTrimmed = linked.trim()
+  const normalized = !isCode && soleTrimmed !== linked && soleLinkTarget(soleTrimmed) !== null ? soleTrimmed : linked
+  return orgName !== '' ? orgName : normalized
+}
+
+/**
+ * Two tag blocks sharing a name are one tag in every lookup and two rows in
+ * the Tags outline, and two property definitions sharing a name make lookup by
+ * name undefined (`findOrCreatePropertyDefinition`): a rename onto a name
+ * another owns is refused, and the caller surfaces the error inline.
+ */
+function assertNameFree(db: Ctx['db'], id: string, content: string, isTagRow: boolean): void {
+  if (isTagRow && content.trim() !== '') {
+    const taken =
+      pluckGet<number>(
+        db,
+        'SELECT EXISTS(SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+          'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? ' +
+          'AND b.id NOT IN (SELECT block_id FROM trash))',
+        TAGS_BLOCK_ID,
+        content.trim(),
+        id,
+      ) ?? 0
+    if (taken > 0) throw AppError.invalidInput(`Tag "${content.trim()}" already exists.`)
+  }
+  const isPropertyDef = pluckGet<number>(db, 'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)', id) ?? 0
+  const trimmed = content.trim()
+  if (isPropertyDef > 0 && trimmed !== '') {
+    const collision =
+      pluckGet<number>(
+        db,
+        'SELECT EXISTS( ' +
+          'SELECT 1 FROM property_definitions pd ' +
+          'CROSS JOIN blocks b ON b.id = pd.id ' +
+          'WHERE b.content = ? AND pd.id != ? ' +
+          'AND b.id NOT IN (SELECT block_id FROM trash))',
+        trimmed,
+        id,
+      ) ?? 0
+    if (collision > 0) throw AppError.invalidInput(`Property "${trimmed}" already exists.`)
+  }
 }
 
 /**
