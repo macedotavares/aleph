@@ -12,11 +12,23 @@ import type { FileNode } from '@aleph/shared'
 let byId = new Map<string, FileNode>()
 let byPath = new Map<string, FileNode>()
 
-/** The file nodes as the main process lists them. */
-export function setFileNodes(nodes: readonly FileNode[]): void {
+/**
+ * The file nodes as the main process lists them. Returns the ids of the nodes
+ * that came, went or changed their file or label: the mentions of them are
+ * drawn from the old list, and an editor showing one draws it again.
+ */
+export function setFileNodes(nodes: readonly FileNode[]): Set<string> {
+  const before = byId
   byId = new Map(nodes.map((n) => [n.id, n]))
   byPath = new Map()
   for (const n of nodes) if (!byPath.has(n.path)) byPath.set(n.path, n)
+  const changed = new Set<string>()
+  for (const [id, n] of byId) {
+    const old = before.get(id)
+    if (old?.path !== n.path || old.label !== n.label) changed.add(id)
+  }
+  for (const id of before.keys()) if (!byId.has(id)) changed.add(id)
+  return changed
 }
 
 /**

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { renderLinksHTML } from './render-links.js'
 import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks } from './editor-dom.js'
 import { present } from '@aleph/shared'
+import { setFileNodes } from './file-nodes.js'
+import { redrawMentionsOf } from './redraw-mentions.js'
 
 const ZWSP = '\u200b'
 
@@ -493,5 +495,31 @@ describe('splitAtCursor', () => {
     expect(head).toBe('see [[id:aa000000-0000-4000-a000-000000000001][the label]]')
     expect(tail).toBe(' after')
     el.remove()
+  })
+})
+
+describe('redrawMentionsOf', () => {
+  const FILE = 'aaaaaaaa-0000-4000-a000-000000000001'
+  const text = `Read the [[id:${FILE}][Harbour notes]] first`
+
+  it('draws a mention as a pill with its stored label once its node holds no file, and as a chip when it holds one', async () => {
+    setFileNodes([{ id: FILE, path: 'assets/harbour.pdf', label: 'harbour.pdf' }])
+    const el = makeEditor()
+    el.dataset['blockId'] = 'bbbbbbbb-0000-4000-a000-000000000002'
+    el.className = 'block-editor-input'
+    setEditorContent(el, text)
+    document.body.appendChild(el)
+    try {
+      expect(el.querySelector('.file-chip')).not.toBeNull()
+      const stored = () => Promise.resolve(text)
+      await redrawMentionsOf(setFileNodes([]), stored)
+      expect(el.querySelector('.file-chip')).toBeNull()
+      expect(el.querySelector('.inline-link')?.textContent).toBe('Harbour notes')
+      await redrawMentionsOf(setFileNodes([{ id: FILE, path: 'assets/harbour.pdf', label: 'harbour.pdf' }]), stored)
+      expect(el.querySelector('.file-chip')).not.toBeNull()
+    } finally {
+      el.remove()
+      setFileNodes([])
+    }
   })
 })

@@ -43,3 +43,21 @@ test('a mention of a file node keeps its chip across a relaunch, and loses it wh
     await ws.close()
   }
 })
+
+test("a mention of a file node loses its chip at once when the node's text becomes plain words, with no relaunch", async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await expect(editorOf(ws.page, TEXT).locator('.file-chip')).toHaveAttribute('data-link-id', FILE)
+
+    await editorOf(ws.page, FILE).click()
+    await ws.page.keyboard.press('ControlOrMeta+a')
+    await ws.page.keyboard.type('Harbour notes')
+    await ws.page.keyboard.press('Escape')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** Harbour notes')
+    await expect(editorOf(ws.page, TEXT).locator('.file-chip')).toHaveCount(0)
+    await expect(editorOf(ws.page, TEXT)).toContainText('Read the Harbour notes first')
+  } finally {
+    await ws.close()
+  }
+})
