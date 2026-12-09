@@ -37,6 +37,7 @@ import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
 import { libraryPosition, valueTargets } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/org-links.js'
+import { settleDateValues } from '../org-sync/date-stamps.js'
 import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
@@ -307,6 +308,8 @@ export class Applier {
       this.writeDeclined(id, (rec.own['templateDeleted'] as string[] | undefined) ?? [], now)
       if (this.writeFields(id, rec, tagName, contentOf, now, named)) fieldsWritten.push(id)
     }
+    // A date value's string is its stamp's date, as a load settles it (`settleDateValues`).
+    settleDateValues(db, fieldsWritten)
 
     // The trash, which says whether a day holds a row and which of two tags
     // of one name is live; then the lists, the Library's marks and each

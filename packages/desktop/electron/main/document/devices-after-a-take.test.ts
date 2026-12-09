@@ -58,7 +58,6 @@ const TAKE_DRIFTS: ReadonlyArray<readonly [start: string, bug: string]> = [
   ['after definitions renamed, retyped', 'a field renamed leaves the old name on the taker, #1328'],
   ['after a field hidden, renamed while hidden', 'a field renamed leaves the old name on the taker, #1328'],
   ['after a view set, its field renamed', 'a field renamed leaves the old name on the taker, #1328'],
-  ['after a page kept from a link', 'a kept page’s date reads in another form on the taker, #1329'],
   ['after tags added, removed, renamed', 'a deleted tag leaves its extends row on the taker, #1330'],
 ]
 
