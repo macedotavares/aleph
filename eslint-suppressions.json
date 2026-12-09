@@ -1156,22 +1156,10 @@
   },
   "packages/desktop/electron/main/services/block-edits.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
     },
     "max-params": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-collapsible-if": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/services/block-properties.ts": {
@@ -1391,16 +1379,7 @@
     }
   },
   "packages/desktop/electron/main/services/placement-edits.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "max-params": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -1475,14 +1454,8 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/search-queries.ts": {
@@ -1558,17 +1531,6 @@
   "packages/desktop/electron/main/services/tag-lineage.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/tag-replace.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/services/tag-schema.ts": {
@@ -1647,25 +1609,8 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/views.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/workspace-ops.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "max-params": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

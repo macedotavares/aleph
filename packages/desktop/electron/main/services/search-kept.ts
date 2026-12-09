@@ -154,6 +154,20 @@ interface Kept {
 
 const IN = 'IN (SELECT value FROM json_each(?))'
 
+/** What one `take` carries from step to step. */
+interface TakeState {
+  ctx: Ctx
+  changes: SearchChanges
+  now: Set<string>
+  later: Set<string>
+  touched: Set<string>
+  definitions: boolean
+  tagSettings: boolean
+  fieldsChanged: boolean
+  movedBelow: string[]
+  movedTooMany: boolean
+}
+
 /** The open workspace's kept search results. */
 export class SearchKeeper implements SearchesPort {
   private readonly kept = new Map<string, Kept>()
@@ -274,12 +288,7 @@ export class SearchKeeper implements SearchesPort {
       this.clear()
       return named()
     }
-    // A search node whose question or view changed, or whose rows did; and
-    // one below a block that moved, whose "this node" and what it never
-    // lists move with it.
-    for (const id of changes.queries) if (this.keyOf.has(id)) now.add(id)
-    for (const id of changes.lists) if (id !== null && this.keyOf.has(id)) now.add(id)
-    for (const id of changes.places) for (const node of this.nodesBelow.get(id) ?? []) now.add(node)
+    this.nameWatchedNodes(changes, now)
     const definitions = changes.globals.includes('definitions')
     const tagSettings = changes.globals.includes('tag-settings')
     // A holder whose value follows its node changed with the node, which
@@ -299,6 +308,30 @@ export class SearchKeeper implements SearchesPort {
       fields.length > 0 ||
       definitions ||
       (changes.tags.length > 0 && statement(ctx.db, 'SELECT EXISTS (SELECT 1 FROM tag_field_settings)', { pluck: true }).get() === 1)
+    const { movedBelow, movedTooMany } = this.rowsMovedBelow(ctx, changes)
+    const t: TakeState = { ctx, changes, now, later, touched, definitions, tagSettings, fieldsChanged, movedBelow, movedTooMany }
+    this.retestPastReads(t)
+    const valued = this.retestValued(t)
+    this.markRunsAgain(t, valued)
+    if (touched.size === 0) return named()
+    this.retestReached(t)
+    for (const id of now) later.delete(id)
+    return named()
+  }
+
+  /**
+   * A search node whose question or view changed, or whose rows did; and
+   * one below a block that moved, whose "this node" and what it never
+   * lists move with it.
+   */
+  private nameWatchedNodes(changes: SearchChanges, now: Set<string>): void {
+    for (const id of changes.queries) if (this.keyOf.has(id)) now.add(id)
+    for (const id of changes.lists) if (id !== null && this.keyOf.has(id)) now.add(id)
+    for (const id of changes.places) for (const node of this.nodesBelow.get(id) ?? []) now.add(node)
+  }
+
+  /** The rows under the blocks a write moved, or too many of them to list. */
+  private rowsMovedBelow(ctx: Ctx, changes: SearchChanges): { movedBelow: string[]; movedTooMany: boolean } {
     let movedBelow: string[] = []
     let movedTooMany = false
     if (changes.places.length > 0 && [...this.kept.values()].some((k) => !k.stale && (k.past?.below.length ?? 0) > 0)) {
@@ -306,6 +339,12 @@ export class SearchKeeper implements SearchesPort {
       if (rows === null) movedTooMany = true
       else movedBelow = rows
     }
+    return { movedBelow, movedTooMany }
+  }
+
+  /** The kept queries a write changed what they read past their blocks, or that no re-test keeps. */
+  private retestPastReads(t: TakeState): void {
+    const { ctx, changes, now, later, definitions, tagSettings, fieldsChanged, movedTooMany } = t
     for (const kept of this.kept.values()) {
       if (kept.stale) continue
       if (!kept.retest) {
@@ -320,13 +359,19 @@ export class SearchKeeper implements SearchesPort {
         this.name(kept, now)
       }
     }
-    // A clause on a field reads the node a value names: its text, whether
-    // it is in the trash, its links and whether it has a place
-    // (`VALUE_TEXT_SQL`, `VALUE_IS_FILLED_SQL`, `VALUE_MENTIONS_SQL`). A
-    // query with one on a field whose values name a block the writes changed
-    // runs whole once writing pauses, as a query past its blocks does: a
-    // node many values name re-tests none of its holders at each word typed
-    // in it (EA15b part 2, E22).
+  }
+
+  /**
+   * A clause on a field reads the node a value names: its text, whether
+   * it is in the trash, its links and whether it has a place
+   * (`VALUE_TEXT_SQL`, `VALUE_IS_FILLED_SQL`, `VALUE_MENTIONS_SQL`). A
+   * query with one on a field whose values name a block the writes changed
+   * runs whole once writing pauses, as a query past its blocks does: a
+   * node many values name re-tests none of its holders at each word typed
+   * in it (EA15b part 2, E22). The fields naming a changed block come back.
+   */
+  private retestValued(t: TakeState): Set<string> {
+    const { ctx, changes, later } = t
     const valued = this.fieldsNaming(ctx, [...new Set([...changes.blocks, ...changes.places])])
     if (valued.size > 0) {
       for (const kept of this.kept.values()) {
@@ -335,29 +380,46 @@ export class SearchKeeper implements SearchesPort {
         this.name(kept, later)
       }
     }
+    return valued
+  }
+
+  /** A run out that read what the writes changed runs again. */
+  private markRunsAgain(t: TakeState, valued: ReadonlySet<string>): void {
+    const { changes, touched, definitions, tagSettings, fieldsChanged } = t
     for (const running of this.running.values()) {
       if (definitions || tagSettings) running.again = true
       // What it reads past its blocks changed while it ran: a run again.
       const past = running.past
-      if (past !== null && (changes.places.length > 0 || fieldsChanged || changes.globals.includes('trash') || past.linkedFrom.some((x) => changes.blocks.includes(x)))) {
+      if (
+        past !== null &&
+        (changes.places.length > 0 || fieldsChanged || changes.globals.includes('trash') || past.linkedFrom.some((x) => changes.blocks.includes(x)))
+      ) {
         running.again = true
       }
       if (running.readsValues && valued.size > 0) running.again = true
       for (const id of touched) running.since.add(id)
     }
-    if (touched.size === 0) return named()
+  }
 
-    const ids = [...touched]
-    // A move into or out of the Calendar's first levels makes the rows two
-    // below it a month or a day, or no longer one: they are tested too.
-    const below = belowMoves(ctx, changes)
-    for (const id of below.calendar) if (!touched.has(id)) ids.push(id)
+  /** The kept queries the blocks `ids` could reach: the loose ones, those matching one, those anchored on a node related to one. */
+  private keptReaching(ctx: Ctx, ids: readonly string[]): Set<Kept> {
     const reach = new Set<Kept>(this.loose)
     for (const id of ids) for (const kept of this.byMatch.get(id) ?? []) reach.add(kept)
     if (this.byAnchor.size > 0) {
       for (const node of relatedNodes(ctx, ids)) for (const kept of this.byAnchor.get(node) ?? []) reach.add(kept)
     }
-    for (const kept of reach) {
+    return reach
+  }
+
+  /** Each kept query a touched block could reach is re-tested, and the lists holding a touched row named. */
+  private retestReached(t: TakeState): void {
+    const { ctx, changes, now, touched, movedBelow } = t
+    const ids = [...touched]
+    // A move into or out of the Calendar's first levels makes the rows two
+    // below it a month or a day, or no longer one: they are tested too.
+    const below = belowMoves(ctx, changes)
+    for (const id of below.calendar) if (!touched.has(id)) ids.push(id)
+    for (const kept of this.keptReaching(ctx, ids)) {
       if (kept.stale) continue
       const tested = movedBelow.length > 0 && (kept.past?.below.length ?? 0) > 0 ? [...ids, ...movedBelow] : ids
       if (this.retest(ctx, kept, tested)) this.name(kept, now)
@@ -367,8 +429,6 @@ export class SearchKeeper implements SearchesPort {
     // counts them); so does one holding a row a move above it took into or
     // out of the outline's reach.
     for (const id of [...ids, ...changes.refs, ...below.reach]) for (const kept of this.byMatch.get(id) ?? []) this.name(kept, now)
-    for (const id of now) later.delete(id)
-    return named()
   }
 
   /**
@@ -616,23 +676,10 @@ function dropFrom<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
  */
 function anchorsOf(node: FilterNode): Set<string> | null {
   switch (node.kind) {
-    case 'all': {
-      for (const child of node.children) {
-        const anchors = anchorsOf(child)
-        if (anchors !== null) return anchors
-      }
-      return null
-    }
-    case 'any': {
-      if (node.children.length === 0) return null
-      const out = new Set<string>()
-      for (const child of node.children) {
-        const anchors = anchorsOf(child)
-        if (anchors === null) return null
-        for (const a of anchors) out.add(a)
-      }
-      return out
-    }
+    case 'all':
+      return anchorsOfAll(node.children)
+    case 'any':
+      return anchorsOfAny(node.children)
     case 'property': {
       const nodes = namedNodes(node)
       return nodes === null || nodes.some(isThisNode) ? null : new Set(nodes)
@@ -644,6 +691,27 @@ function anchorsOf(node: FilterNode): Set<string> | null {
     default:
       return null
   }
+}
+
+/** The first anchors an `all`'s clause holds: any one clause narrows the rest. */
+function anchorsOfAll(children: readonly FilterNode[]): Set<string> | null {
+  for (const child of children) {
+    const anchors = anchorsOf(child)
+    if (anchors !== null) return anchors
+  }
+  return null
+}
+
+/** The anchors of an `any`, held only when every arm has some. */
+function anchorsOfAny(children: readonly FilterNode[]): Set<string> | null {
+  if (children.length === 0) return null
+  const out = new Set<string>()
+  for (const child of children) {
+    const anchors = anchorsOf(child)
+    if (anchors === null) return null
+    for (const a of anchors) out.add(a)
+  }
+  return out
 }
 
 const PAST_RELATIONS: ReadonlySet<string> = new Set(['descendant-of', 'ancestor-of', 'linked-from', 'part-of', 'made-at'])
@@ -676,12 +744,14 @@ function pastChanged(ctx: Ctx, past: PastReads, changes: SearchChanges, fieldsCh
   if (past.partOf && (fieldsChanged || changes.globals.includes('trash'))) return true
   if (past.linkedFrom.some((x) => changes.blocks.includes(x))) return true
   if (past.below.length > 0 && movedTooMany) return true
-  if (past.above.length > 0 && changes.places.length > 0) {
-    const moved = new Set(changes.places)
-    for (const y of past.above) {
-      if (moved.has(y)) return true
-      for (const id of statement(ctx.db, ABOVE_SQL, { pluck: true }).all(y) as string[]) if (moved.has(id)) return true
-    }
+  return past.above.length > 0 && changes.places.length > 0 && aboveMoved(ctx, past.above, new Set(changes.places))
+}
+
+/** Whether a block `above` names, or one above it, is among the `moved`. */
+function aboveMoved(ctx: Ctx, above: readonly string[], moved: ReadonlySet<string>): boolean {
+  for (const y of above) {
+    if (moved.has(y)) return true
+    for (const id of statement(ctx.db, ABOVE_SQL, { pluck: true }).all(y) as string[]) if (moved.has(id)) return true
   }
   return false
 }

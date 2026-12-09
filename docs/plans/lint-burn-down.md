@@ -919,3 +919,24 @@ Skipped, with the reason:
 - Other files with three or more structural findings (not held) were not reached in this pass.
 
 Checks: eslint with an empty suppression file on each file, `lint:prune`, `tsc` (shared; desktop all four programs), `check:ratchet`, `check:readmes`, `check:dependencies`, the commit hook; vitest for shared `outline-edits*` and `paste-outline`; desktop `outline-edit` (the prediction walk), `kept-index`, the paste, take-away, write-line, origin, field-from-parent, tag-children, trail-keep, clippings, file-nodes, long-write and paste-step tests; the search, meaning, kept, candidate, template-copy, code-block, value-label and change-set tests; SearchSetupPanel and its round-trip; list-window, list-filter, list-kept, kept-during-write and statement-scans. One timing assertion in `value-labels.test.ts` (50 ms a step) failed under load and passed alone. Not run: e2e, timings, the full suite.
+
+## Pass 12: structural rules in tag-replace, search-kept, views, block-edits, workspace-ops and placement-edits (2026-12-09)
+
+Frozen findings of `sonarjs/cognitive-complexity`, `complexity`, `max-lines-per-function`, `max-depth` and `max-params`, by file:
+
+| File | Before | After | What stays |
+| --- | --- | --- | --- |
+| `services/tag-replace.ts` | 5 | 0 | |
+| `services/search-kept.ts` | 6 | 1 | the cognitive complexity of the `run` closure |
+| `services/views.ts` | 5 | 0 | |
+| `services/block-edits.ts` | 6 | 1 | `max-params` of the exported `createBlock` (383 callers) |
+| `services/workspace-ops.ts` | 4 | 1 | `max-params` of the exported `addFieldValue` |
+| `services/placement-edits.ts` | 4 | 1 | `max-params` of the exported `movePlacement` (also an IPC pair) |
+
+How: `replaceTag` is one function per numbered part of its header comment; `SearchKeeper.take` is named steps over a `TakeState` object (the order of every read and write is the old one); `viewOrder`'s comparison is `compareGroups` then `compareSortKeys`; `updateBlock` is `nameInOrgForm`, `assertNameFree`, `writeText`, `followTemplates`, `followText`; `applyOp` dispatches to one function per op over an `OpRun` object; `movePlacement` is `assertTagRowsStay`, `moveTarget`, `readPlacement`, `syncTemplateAbove`. SQL text is unchanged and no `prepare` moved into a loop.
+
+Skipped, with the reason:
+
+- `connection-tools.ts` `runTool` (198 lines, 18 tools in one switch) and `connection-query.ts` `node`/`value`: want a table of tool handlers and a reader per filter kind; not reached for budget.
+- `graph-kept.ts` `buildGraph` (graph, held by the Graph work), `workspace-session.ts` `createWorkspaceSession` (658 lines, 16 parameters, the session's wiring), `local-data-service.ts` (IPC pairs).
+- The held folders of pass 8.

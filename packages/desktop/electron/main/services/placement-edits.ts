@@ -118,6 +118,103 @@ export function isInsideItself(db: Ctx['db'], blockId: string, parentId: string)
   return false
 }
 
+interface PlacedAt {
+  block_id: string
+  parent_id: string | null
+}
+
+/**
+ * Moved directly onto a tag, a plain block goes into its Template (C2).
+ * A row of the tag's own Fields or Template is refused (Shift+Tab out of
+ * either rings): a tag holds its configuration alone, and out of Template
+ * the row would only go back to its end
+ * (docs/plans/tag-page-config-only.md). Any Fields or Template on the
+ * tag, as the window reads a row (`configRowOf`): from a second one the
+ * move went through, into the first (backlog #155).
+ */
+function assertTagRowsStay(ctx: Ctx, before: PlacedAt, requestedParentId: string | null): void {
+  if (
+    requestedParentId !== null &&
+    before.parent_id !== requestedParentId &&
+    before.parent_id !== null &&
+    isTagBlock(ctx, requestedParentId) &&
+    isTagContainerOnTag(ctx, before.parent_id, [FIELDS_KIND, TEMPLATE_KIND], requestedParentId)
+  ) {
+    throw AppError.invalidInput('A tag’s rows stay in its Fields or Template.')
+  }
+  // And a tag's Fields and Template stay on it.
+  if (before.parent_id !== requestedParentId && isTagContainerOnTag(ctx, before.block_id, [FIELDS_KIND, TEMPLATE_KIND])) {
+    throw AppError.invalidInput('A tag’s Fields and Template stay on it.')
+  }
+}
+
+/** Where a move lands, once the tag and the Library have had their say; refused when it would cut a block off. */
+function moveTarget(
+  ctx: Ctx,
+  before: PlacedAt,
+  want: { requestedParentId: string | null; requestedPosition: string; restoringLibrary: boolean },
+): { newParentId: string | null; newPosition: string } {
+  const { requestedParentId, requestedPosition, restoringLibrary } = want
+  const newParentId = before.parent_id === requestedParentId ? requestedParentId : routeUnderTag(ctx, requestedParentId, blockShape(ctx, before.block_id))
+  if (newParentId !== null && isInsideItself(ctx.db, before.block_id, newParentId)) {
+    // A block placed under itself or one of its descendants is cut off from
+    // every root: nothing reaches it again, and the org file can't write it.
+    throw AppError.invalidInput('A block cannot move inside itself.')
+  }
+  if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
+  assertNotIntoCalendar(ctx.db, newParentId) // rows go in a day, never straight under the Calendar, a year or a month
+  // The Library keeps its pages in the order they were made (EA12): a page
+  // goes back where it was when that keeps the order, else to its
+  // creation's place, and none is moved within it.
+  if (before.parent_id === LIBRARY_BLOCK_ID && newParentId === LIBRARY_BLOCK_ID && !restoringLibrary) {
+    throw AppError.invalidInput('The Library keeps its pages in the order they were made.')
+  }
+  const newPosition =
+    newParentId === LIBRARY_BLOCK_ID
+      ? libraryPositionAt(ctx.db, before.block_id, requestedPosition)
+      : newParentId === requestedParentId
+        ? requestedPosition
+        : positionAfterLast(ctx.db, newParentId ?? '')
+  return { newParentId, newPosition }
+}
+
+/** The placement as stored. */
+function readPlacement(ctx: Ctx, placementId: string): Placement {
+  const row = requireRow(rawGet(ctx.db, 'SELECT id, block_id, parent_id, position, created_at, is_reference FROM placements WHERE id = ?', placementId)) as [
+    string,
+    string,
+    string | null,
+    string,
+    number,
+    number,
+  ]
+
+  return toPlacement({
+    id: row[0],
+    block_id: row[1],
+    parent_id: row[2],
+    position: row[3],
+    created_at: row[4],
+    is_reference: row[5],
+  })
+}
+
+/** A move into a tag block's subtree pushes the template out to every tagged block. */
+function syncTemplateAbove(ctx: Ctx, newParentId: string): void {
+  // Template broadcast: if the move puts the block inside a tag block's
+  // subtree, push the resulting template state out to every existing tagged
+  // block. Same hook as createBlock — keeps tagged nodes in sync with the
+  // canonical template. A failure to resolve the tag is not fatal: the move
+  // itself already succeeded.
+  let resolved: [string, string] | null
+  try {
+    resolved = resolveTagForTemplateBlock(ctx, newParentId)
+  } catch {
+    resolved = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
+  }
+  if (resolved !== null) syncTagTemplate(ctx, resolved[1], nowMs())
+}
+
 export function movePlacement(
   ctx: Ctx,
   placementId: string,
@@ -147,46 +244,8 @@ export function movePlacement(
     | undefined
   if (before === undefined) throw AppError.notFound(placementId)
   assertCalendarStays(ctx.db, before.parent_id, before.block_id) // a year, a month or a day stays at its date (#1308), before any write
-  // Moved directly onto a tag, a plain block goes into its Template (C2).
-  // A row of the tag's own Fields or Template is refused (Shift+Tab out of
-  // either rings): a tag holds its configuration alone, and out of Template
-  // the row would only go back to its end
-  // (docs/plans/tag-page-config-only.md). Any Fields or Template on the
-  // tag, as the window reads a row (`configRowOf`): from a second one the
-  // move went through, into the first (backlog #155).
-  if (
-    requestedParentId !== null &&
-    before.parent_id !== requestedParentId &&
-    before.parent_id !== null &&
-    isTagBlock(ctx, requestedParentId) &&
-    isTagContainerOnTag(ctx, before.parent_id, [FIELDS_KIND, TEMPLATE_KIND], requestedParentId)
-  ) {
-    throw AppError.invalidInput('A tag’s rows stay in its Fields or Template.')
-  }
-  // And a tag's Fields and Template stay on it.
-  if (before.parent_id !== requestedParentId && isTagContainerOnTag(ctx, before.block_id, [FIELDS_KIND, TEMPLATE_KIND])) {
-    throw AppError.invalidInput('A tag’s Fields and Template stay on it.')
-  }
-  const newParentId = before.parent_id === requestedParentId ? requestedParentId : routeUnderTag(ctx, requestedParentId, blockShape(ctx, before.block_id))
-  if (newParentId !== null && isInsideItself(ctx.db, before.block_id, newParentId)) {
-    // A block placed under itself or one of its descendants is cut off from
-    // every root: nothing reaches it again, and the org file can't write it.
-    throw AppError.invalidInput('A block cannot move inside itself.')
-  }
-  if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
-  assertNotIntoCalendar(ctx.db, newParentId) // rows go in a day, never straight under the Calendar, a year or a month
-  // The Library keeps its pages in the order they were made (EA12): a page
-  // goes back where it was when that keeps the order, else to its
-  // creation's place, and none is moved within it.
-  if (before.parent_id === LIBRARY_BLOCK_ID && newParentId === LIBRARY_BLOCK_ID && !restoringLibrary) {
-    throw AppError.invalidInput('The Library keeps its pages in the order they were made.')
-  }
-  const newPosition =
-    newParentId === LIBRARY_BLOCK_ID
-      ? libraryPositionAt(ctx.db, before.block_id, requestedPosition)
-      : newParentId === requestedParentId
-        ? requestedPosition
-        : positionAfterLast(ctx.db, newParentId ?? '')
+  assertTagRowsStay(ctx, before, requestedParentId)
+  const { newParentId, newPosition } = moveTarget(ctx, before, { requestedParentId, requestedPosition, restoringLibrary })
   const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
   const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
   if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
@@ -210,47 +269,14 @@ export function movePlacement(
   if (fromFields !== null) reconcileTagFields(ctx, fromFields)
   if (toFields !== null && toFields !== fromFields) reconcileTagFields(ctx, toFields)
 
-  const row = requireRow(rawGet(ctx.db, 'SELECT id, block_id, parent_id, position, created_at, is_reference FROM placements WHERE id = ?', placementId)) as [
-    string,
-    string,
-    string | null,
-    string,
-    number,
-    number,
-  ]
-
-  const placement = toPlacement({
-    id: row[0],
-    block_id: row[1],
-    parent_id: row[2],
-    position: row[3],
-    created_at: row[4],
-    is_reference: row[5],
-  })
+  const placement = readPlacement(ctx, placementId)
 
   // A Template row's copy moved out of the node it came with stays out of
   // it; moved into one, that node takes it again
   // (docs/plans/template-rows-you-delete.md).
   if (before.parent_id !== newParentId) noteCopyMoved(ctx, before.block_id, before.parent_id, newParentId)
 
-  // Template broadcast: if the move puts the block inside a tag block's
-  // subtree, push the resulting template state out to every existing tagged
-  // block. Same hook as createBlock — keeps tagged nodes in sync with the
-  // canonical template. A failure to resolve the tag is not fatal: the move
-  // itself already succeeded.
-  if (newParentId !== null) {
-    let resolved: [string, string] | null
-    try {
-      resolved = resolveTagForTemplateBlock(ctx, newParentId)
-    } catch {
-      resolved = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
-    }
-    if (resolved !== null) {
-      const tag = resolved[1]
-      const now = nowMs()
-      syncTagTemplate(ctx, tag, now)
-    }
-  }
+  if (newParentId !== null) syncTemplateAbove(ctx, newParentId)
 
   ctx.requestOrgSync()
 
