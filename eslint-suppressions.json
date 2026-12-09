@@ -3479,22 +3479,16 @@
   },
   "packages/desktop/src/services/history/history-store.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 9
+      "count": 3
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-depth": {
       "count": 3
     },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/desktop/src/services/history/record.ts": {

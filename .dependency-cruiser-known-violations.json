@@ -2297,6 +2297,45 @@
   },
   {
     "type": "cycle",
+    "from": "packages/desktop/src/services/history/apply-command.ts",
+    "to": "packages/desktop/src/services/local-data-service.ts",
+    "unresolvedTo": "../local-data-service.js",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/desktop/src/services/local-data-service.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/services/history/history-store.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/services/history/apply-command.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "packages/desktop/src/services/history/history-store.ts",
     "to": "packages/desktop/src/services/local-data-service.ts",
     "unresolvedTo": "../local-data-service.js",
