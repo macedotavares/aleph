@@ -14,7 +14,6 @@
 // A large save renders in the jobs process (EA15b part 3, `../save-job.ts`):
 // one walk sends every save there, from what the writer hands over (`away`),
 // and holds the folder to a full render as the others do.
-
 import { linkRows } from '../../../test-support/link-rows.js'
 import {
   DIRECTOR,
@@ -168,7 +167,6 @@ const unscoped = { checks: 0, whole: 0 }
  * (E107, docs/plans/e107-catch-up-memory.md).
  */
 const left = { checks: 0, steps: 0, pages: 0 }
-
 /** The saves of a walk through the jobs process's render that it answered, and those the writer rendered whole (EA15b part 3). */
 const away = { saves: 0, whole: 0 }
 
@@ -456,7 +454,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
 }
 
 describe('a save that reads what changed writes what a full render writes', () => {
-  for (const [name, run] of SCENARIOS) it(name, () => withWorkspace(run))
+  for (const [name, run] of SCENARIOS) it(name, async () => { const before = unscoped.checks; await withWorkspace(run); expect(unscoped.checks, 'the scenario held its saves to a full render at least once').toBeGreaterThan(before) })
 })
 
 // docs/plans/leaner-files.md: a month and a day write their `:ID:` and no
@@ -636,6 +634,7 @@ const FIRST_SEED = Number(process.env['WRITER_SEED_FROM'] ?? 0)
 
 describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => FIRST_SEED + i))('1,000 steps keeping one file, each other file started again from its text, each save equal to a full render (seed %i)', async seed => {
+    const before = unscoped.checks
     await withWorkspace(
       async (ctx, check) => {
         const { ops, at, pick } = walkOps(ctx, seeded(0x15b + seed))
@@ -644,6 +643,7 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
       hostTimeZone(),
       1,
     )
+    expect(unscoped.checks - before, 'the walk\'s steps were held to a full render').toBeGreaterThanOrEqual(1000)
   }, 300_000)
 
   it('a Tab in a page of 50,000 rows reads the rows it moved and the lists above them', () => {

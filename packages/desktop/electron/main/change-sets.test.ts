@@ -438,6 +438,7 @@ describe('a change set names what each write changed', () => {
     it(name, () => {
       const { ctx, changes, misses } = session()
       run(ctx, checking(ctx, changes, misses).check)
+      expect(misses()).toBe('')
     })
   }
 
@@ -674,6 +675,8 @@ describe("a random walk over the writer's operations, and the rest of a change s
       }
       check(`step ${at.n}`)
     }
+    expect(at.n).toBe(STEPS)
+    expect(misses()).toBe('')
   }, 300_000)
 })
 

@@ -155,6 +155,7 @@ describe('which computer writes the files', () => {
     await until(() => b.writesFiles())
     updateBlock(ctxOf(b), OTHER, 'Written once the first closed', null)
     await until(() => file().includes('Written once the first closed'))
+    expect(file()).toContain('Written once the first closed')
   }, 60_000)
 
   it('hands the files over without writing over one edited outside Aleph in that moment, and both edits stand', async () => {

@@ -260,6 +260,7 @@ describe('a search node\'s kept results', () => {
       const steps: string[] = []
       run(ctx, label => steps.push(label))
       await check(`after ${steps.join(', ')}`)
+      expect(steps.length, 'the case wrote at least one step').toBeGreaterThan(0)
       // And after every step before the last. The check reads through promises, which the case's own steps
       // cannot wait for, so the case runs again on a fresh index for each step, stopped after it, and compared
       // there: a step that leaves the kept results wrong fails, though a later step repairs them.
@@ -358,6 +359,8 @@ describe('a search node\'s kept results', () => {
     await check('five rows moved in, past the rows a re-test takes')
     movePlacement(ctx, placement(small), HOME, 'z2')
     await check('moved out')
+    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(small)).toBe(HOME)
+    expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(large)).toBe(PROJECT)
   })
 
   it('names at midnight the nodes whose query reads the clock, and runs them again', async () => {
@@ -445,6 +448,7 @@ describe('a search node\'s kept results', () => {
       else write()
       await check(`step ${at.n}`)
     }
+    expect(at.n).toBe(STEPS)
   }, 300_000)
 })
 

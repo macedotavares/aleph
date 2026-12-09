@@ -221,7 +221,9 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
 describe("a large save's render in the jobs process gives what a full render writes", () => {
   for (const [name, run] of SCENARIOS) {
     it(name, async () => {
+      const checked = tally.away + tally.whole
       await withWorkspace(ws => { run(ws.ctx, ws.check) })
+      expect(tally.away + tally.whole, 'the case checked at least one save').toBeGreaterThan(checked)
       tally.cases++
     })
   }

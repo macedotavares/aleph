@@ -474,9 +474,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
-    },
-    "@vitest/expect-expect": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/change-sets.ts": {
@@ -941,9 +938,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/org-writer.test.ts": {
-    "@vitest/expect-expect": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
     }
@@ -1138,9 +1132,6 @@
   "packages/desktop/electron/main/save-job.test.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    },
-    "@vitest/expect-expect": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/save-job.ts": {
@@ -1315,11 +1306,6 @@
   },
   "packages/desktop/electron/main/services/field-mentions.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/graph-kept.test.ts": {
-    "@vitest/expect-expect": {
       "count": 1
     }
   },
@@ -1570,11 +1556,6 @@
   "packages/desktop/electron/main/services/row-facts.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/search-kept.test.ts": {
-    "@vitest/expect-expect": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/services/search-kept.ts": {
@@ -1997,11 +1978,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/writer-role.test.ts": {
-    "@vitest/expect-expect": {
       "count": 1
     }
   },
@@ -3816,11 +3792,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/org/src/part.test.ts": {
-    "@vitest/expect-expect": {
-      "count": 2
     }
   },
   "packages/org/src/part.ts": {

@@ -145,7 +145,7 @@ describe('a changed file read in part (EA15b part 4)', () => {
    * two texts hold, picked by a generator of their own, so the edits are
    * the same ones either way.
    */
-  const walkCorpus = (asking: boolean): void => {
+  const walkCorpus = (asking: boolean): { kept: number; headings: number; windowed: number } => {
     const corpus = resolve(import.meta.dirname, '../../desktop/electron/main/org-sync/corpus/workspace')
     const files = (readdirSync(corpus, { recursive: true }) as string[]).filter(path => path.endsWith('.org')).sort()
     expect(files.length).toBeGreaterThanOrEqual(8)
@@ -217,16 +217,23 @@ describe('a changed file read in part (EA15b part 4)', () => {
         before = after.text
       }
     })
+    return count
+  }
+
+  it('keeps headings that read as the whole text’s, over the corpus’s files with 40 one-line edits each', () => {
     // The parts keep headings, and leave headings out.
+    const count = walkCorpus(false)
+    expect(count.kept).toBeGreaterThan(0)
+    expect(count.kept).toBeLessThan(count.headings)
+  })
+
+  it('keeps headings that read as the whole text’s over the same edits, with a window and three headings asked for at each', () => {
+    const count = walkCorpus(true)
     expect(count.kept).toBeGreaterThan(0)
     expect(count.kept).toBeLessThan(count.headings)
     // Lists were read by their windows.
-    if (asking) expect(count.windowed).toBeGreaterThan(0)
-  }
-
-  it('keeps headings that read as the whole text’s, over the corpus’s files with 40 one-line edits each', () => { walkCorpus(false) })
-
-  it('keeps headings that read as the whole text’s over the same edits, with a window and three headings asked for at each', () => { walkCorpus(true) })
+    expect(count.windowed).toBeGreaterThan(0)
+  })
 })
 
 describe('a list read by its window, and the headings asked for (EA15b part 4c)', () => {
