@@ -6,7 +6,7 @@
 // moment, Block created the block's own; an option is named by its link;
 // anything else is the text. A field set by a variable takes no default.
 
-import { newBlockId, present } from '@aleph/shared'
+import { present } from '@aleph/shared'
 import { formatDateValue, picksNodes, readValuesMode, resolveSystemVariable, systemVariable, type PrimitiveType } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
@@ -20,18 +20,6 @@ import { stripOrgLinks } from './org-links.js'
 /** The node an option default names, `[[id:X][Label]]`, or null for text. */
 function optionTarget(raw: string): string | null {
   return /^\[\[id:([^\]]+)\](?:\[[^\]]*\])?\]$/.exec(raw.trim())?.[1] ?? null
-}
-
-/** A value block of its own, unplaced, as every value the app makes has. */
-function valueBlock(ctx: Ctx, content: string, now: number): string {
-  const id = newBlockId(now)
-  statement(ctx.db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
-    id,
-    content,
-    now,
-    now,
-  )
-  return id
 }
 
 /** The statements a fill reads, prepared once per call. */
@@ -83,7 +71,7 @@ function writeDefault(ctx: Ctx, r: ReturnType<typeof reads>, at: { blockId: stri
       now: new Date(now),
     })
     if (date === null) return null
-    const value = addPropertyValue(ctx, field, '', valueBlock(ctx, '', now))
+    const value = addPropertyValue(ctx, field, '', null)
     setDatePropertyValue(ctx, value.id, formatDateValue(date))
     return value.id
   }
@@ -96,7 +84,7 @@ function writeDefault(ctx: Ctx, r: ReturnType<typeof reads>, at: { blockId: stri
     if (name === undefined) return null
     return addPropertyValue(ctx, field, stripOrgLinks(name), target).id
   }
-  return addPropertyValue(ctx, field, raw, valueBlock(ctx, raw, now)).id
+  return addPropertyValue(ctx, field, raw, null).id
 }
 
 /** Writes the defaults `tag` brings to `blockId`; the ids of the values written. */

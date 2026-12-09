@@ -370,7 +370,11 @@ line, `[[id:…][label]]`, the placement line a clone writes (rule 2; one
 typed with no label reads as its node's, The folder and its files). A
 value the line says whole (a Date's stamp, a web link with its label, text
 holding pills) is a bare heading holding the line, which each load makes a
-block of again with a fresh id and its holder's times. The trash file
+block of again with a fresh id and its holder's times. Every value in
+the index names a node, as every value a load reads does: a value added
+with none (`addPropertyValue` given no ref) gets a block of its own, placed
+nowhere, holding its text (#1324; until then the index held such a value as
+bare text, and a load of the file it wrote held a block). The trash file
 writes an entry's outline as the org file does; rows copied to the
 clipboard write every value as its line (`serializeSubtree`).
 

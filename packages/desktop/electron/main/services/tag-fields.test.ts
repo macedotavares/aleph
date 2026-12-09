@@ -251,7 +251,9 @@ describe('× hides a tag field on one block', () => {
       const before = serializeWorkspace(ctx.db)
       const receipt = hideBlockField(ctx, DUNE, AUTHOR)
       expect(receipt.hidden).toBe(true)
-      expect(receipt.values.map(v => v['value'])).toEqual(['Frank Herbert'])
+      // Each value with its node, whose text the label follows (empty): the undo puts both back.
+      const text = (id: unknown) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+      expect(receipt.values.map(v => [v['value'], text(v['ref_block_id'])])).toEqual([['', 'Frank Herbert']])
       unhideBlockField(ctx, receipt)
       expect(serializeWorkspace(ctx.db)).toBe(before)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM block_hidden_fields').pluck().get()).toBe(0)

@@ -216,7 +216,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       createPlacement(ctx, DETAIL, HOME, 'zz')
       createPlacement(ctx, PERSON, PROJECT, 'zz', { isReference: true })
       aMinuteOn()
-      // Fields: an option, a number with no block of its own, a value holding a pill.
+      // Fields: an option, a number given no node (it gets one of its own, #1324), a value holding a pill.
       addTag(ctx, PROJECT, 'task')
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
       const company = createPropertyDefinition(ctx, 'company', 'free', true)
@@ -224,7 +224,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       addTagProperty(ctx, 'task', company.id)
       const fields = getBlockProperties(ctx, PROJECT)
       addPropertyValue(ctx, present(fields.find(f => f.propertyId === STATUS)), 'Done', DONE)
-      addPropertyValue(ctx, present(fields.find(f => f.propertyId === rating.id)), '5', null)
+      const five = addPropertyValue(ctx, present(fields.find(f => f.propertyId === rating.id)), '5', null)
       const withAna = createBlock(ctx, `[[id:${PERSON}][Ana]] and Rui`, null, null, 'a0')
       addPropertyValue(ctx, present(fields.find(f => f.propertyId === company.id)), 'Ana and Rui', withAna.block.id)
       setBlockNote(ctx, PROJECT, 'Why this matters.')
@@ -304,10 +304,10 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(live.days).toEqual({ '2026-10-20': dayId })
       expect(present(n[monthId]).rows).toEqual([{ id: dayId }])
       expect(present(n[dayId]).rows).toEqual([{ id: onTheDay.block.id }])
-      // Fields: an option by its node, a number as its text, a value with a pill as its node.
+      // Fields: an option by its node, a number by its own node, a value with a pill as its node.
       expect(present(n[PROJECT]).fields).toEqual([
         { field: STATUS, values: [DONE] },
-        { field: rating.id, values: ['5'] },
+        { field: rating.id, values: [present(five.refBlockId)] },
         { field: company.id, values: [withAna.block.id] },
       ])
       expect(n[withAna.block.id]).toMatchObject({ title: 'Ana and Rui', runs: [{ t: 'link', s: 'Ana', id: PERSON }, { t: 'text', s: ' and Rui' }] })

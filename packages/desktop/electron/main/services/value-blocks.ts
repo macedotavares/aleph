@@ -1,10 +1,9 @@
 // A field's value as its editor makes it (`PropertyField`): a block of its
 // own holding the text, placed nowhere, which the value names; a Date's
 // text written through its writer (`setDatePropertyValue`), as its picker
-// writes it. A value with no block of its own (`addPropertyValue` with no
-// ref) loads as one from the file, but until then a window showing the
-// field draws nothing for it: a write made outside the editor (a kept page,
-// the backlog's tool, a connection) goes through here.
+// writes it. A write made outside the editor (a kept page, the backlog's
+// tool, a connection) goes through here. `addPropertyValue` given no ref
+// makes the value's block too (#1324); a Date's text needs its writer.
 
 import type { PropertyValue } from '@aleph/shared'
 import { createBlock } from './block-edits.js'

@@ -185,11 +185,10 @@ const LIBRARY_VIEW = {
 
 describe('an index opened without a load is the one a rebuild makes', () => {
   // Each of the writer's fixed cases, on the writer's own workspace (W13): its writes, then the files, then
-  // the index kept and the index a rebuild makes. Two cases are apart today, each filed (the case's name
-  // starts as listed); `it.fails` turns red when one is put right, and the entry goes.
+  // the index kept and the index a rebuild makes. One case is apart today, filed (the case's name
+  // starts as listed); `it.fails` turns red when it is put right, and the entry goes.
   const APART = [
     ['after rows Aleph takes away for good', 1323],
-    ['after a field bound by a typed row and unbound', 1324],
   ] as const
   for (const [name, run] of SCENARIOS) {
     const apart = APART.some(([start]) => name.startsWith(start))
@@ -201,6 +200,19 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       expectSame(kept, rebuilt)
     })
   }
+
+  // A value given no node of its own: a load backs every value with a block, so the index holds one too (#1324).
+  // Until then the kept index held the two values as bare text, and a rebuild of its files held two blocks.
+  it('after values added with no node of their own', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const list = createPropertyDefinition(ctx, 'ingredients', 'free', true).id
+      const field = { id: fieldRowId(PROJECT, list), blockId: PROJECT, propertyId: list }
+      addPropertyValue(ctx, field, 'flour', null)
+      addPropertyValue(ctx, field, 'water', null)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
 
   // The load's clone repairs (./clone-repairs.ts) are part of what a
   // rebuild makes, so a kept index already carries them.

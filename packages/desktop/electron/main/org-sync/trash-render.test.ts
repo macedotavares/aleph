@@ -84,9 +84,9 @@ function roundTrip(ctx: Ctx, again: (trash: string, main: string) => Database) {
 }
 
 /**
- * Whether a load of `main` and `trash` writes them back unchanged. A value
- * the session holds as text is a node of its own after a load, and the org
- * file writes it so from then on: the two files are stable from there.
+ * Whether a load of `main` and `trash` writes them back unchanged: every
+ * value is a node of its own, in the session as after a load (#1324), and
+ * the files write it so.
  */
 function stable(again: (trash: string, main: string) => Database, main: string, trash: string): boolean {
   const loaded = again(trash, main)
@@ -99,24 +99,21 @@ describe('the trash file', () => {
     withIndex((ctx, again) => {
       addTag(ctx, SECOND, 'book')
       const rating = present(getBlockProperties(ctx, SECOND).find(p => p.propertyId === RATING))
-      addPropertyValue(ctx, rating, '4', null)
+      const four = addPropertyValue(ctx, rating, '4', null)
       trashBlock(ctx, SECOND)
       const { main, trash, loaded, back, trashBack } = roundTrip(ctx, again)
       expect(main).not.toContain(`:ID: ${SECOND}`)
       expect(trash).toMatch(new RegExp(`^\\* Second  :book:\\n:PROPERTIES:\\n:ID: ${SECOND}\\n`))
-      expect(writtenValues(trash, SECOND)).toEqual([{ property: 'rating', definition: RATING, title: '4', id: null }])
+      // The value given no node has one of its own (#1324), written in full in its holder's outline.
+      expect(writtenValues(trash, SECOND)).toEqual([{ property: 'rating', definition: RATING, title: '4', id: present(four.refBlockId) }])
       expect(trash).toMatch(/:TRASHED: \[\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}\]\n/)
       // Its Library entry first, a tagged row's home, then where it stood.
       expect(trash).toContain(`:TRASHED_FROM: [[id:${LIBRARY}][Library]]`)
       expect(trash).toContain(`:TRASHED_FROM+: [[id:${HOME}][Home]] after [[id:${FIRST}][First]]\n`)
       expect(trash).toContain(`** Under the second\n:PROPERTIES:\n:ID: ${UNDER}\n`)
-      // A load of the two gives them back, the value a node of its own.
+      // A load of the two gives them back, the value the same node (docs/plans/fields-as-rows.md).
       expect(back).toBe(main)
-      // Loaded, the value is a node of its own: the trash writes it in full in
-      // its holder's outline (docs/plans/fields-as-rows.md).
-      const backValues = writtenValues(trashBack, SECOND)
-      expect(backValues.map(v => [v.definition, v.title])).toEqual([[RATING, '4']])
-      expect(present(backValues[0]).id).not.toBeNull()
+      expect(trashBack).toBe(trash)
       expect(stable(again, back, trashBack)).toBe(true)
       expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(SECOND)).toBeDefined()
     })

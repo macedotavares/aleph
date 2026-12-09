@@ -322,7 +322,10 @@ describe('the Trash view', () => {
     addTag(ctx, carrier.block.id, 'gone')
     const subject = present(getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id))
     addPropertyValue(ctx, subject, 'Ana', null)
-    const kept = () => getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id)?.values.map(v => v.value)
+    // A value's text: its label, or its node's when the label follows the node (empty).
+    const shown = (v: { value: string; refBlockId: string | null }) =>
+      v.value !== '' || v.refBlockId === null ? v.value : (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(v.refBlockId) as string)
+    const kept = () => getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id)?.values.map(shown)
     deleteTag(ctx, 'gone')
     const bound = () => ctx.db.prepare('SELECT tag FROM tag_properties WHERE property_id = ? ORDER BY tag').pluck().all(field.id)
     expect(bound()).toEqual(['kept'])

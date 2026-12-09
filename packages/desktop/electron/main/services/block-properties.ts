@@ -13,6 +13,7 @@ import { statement } from '../db/statements.js'
 import { pluckGet } from './sql-rows.js'
 import { readDeclaration, liveVariable } from './property-definitions.js'
 import {
+  newBlockId,
   repeaterOf,
   parseOrgDate,
   formatRepeater,
@@ -207,7 +208,11 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
 /**
  * Add a value to a field. An empty tag field has no row yet, so the call
  * names the field by its address, and the first value creates the row
- * under the address's id (./tag-fields.ts).
+ * under the address's id (./tag-fields.ts). A value given no node
+ * (`refBlockId` null) gets a block of its own holding its text, placed
+ * nowhere, as a load gives every value it reads (`org-sync/load.ts`): an
+ * index holding a value with no block was one no load of its files builds
+ * (backlog #1324).
  */
 export function addPropertyValue(
   ctx: Ctx,
@@ -227,9 +232,11 @@ export function addPropertyValue(
   // ever leaks in we'd round-trip into the same nested-link corruption
   // that updateBlock guards against. Strip pills here too.
   const stripped = stripOrgLinks(value)
+  // The value's own block holds the text as given, links and all, as a load's does.
+  const ref = refBlockId ?? ownValueBlock(db, value, now)
   db.prepare(
     'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' + 'VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ).run(valId, propertyId, stripped, refBlockId, position, now, now)
+  ).run(valId, propertyId, stripped, ref, position, now, now)
   db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(stripped, now, propertyId)
   // A field a tag maps the checkbox onto ticks or unticks it (T9).
   syncBoxFromFieldRow(db, propertyId, now)
@@ -243,11 +250,18 @@ export function addPropertyValue(
     id: valId,
     propertyId,
     value: stripped,
-    refBlockId,
+    refBlockId: ref,
     position,
     createdAt: now,
     updatedAt: now,
   }
+}
+
+/** A value's block of its own, holding `content`, placed nowhere, as every value the app makes has. */
+function ownValueBlock(db: Ctx['db'], content: string, now: number): string {
+  const id = newBlockId(now)
+  statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(id, content, now, now)
+  return id
 }
 
 /**
