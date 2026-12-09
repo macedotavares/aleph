@@ -1,0 +1,56 @@
+// A formula's result as the row shows it (FX2, docs/plans/fx2-formula-rows.md
+// §2.7): a number grouped in threes by a narrow no-break space, in the
+// workspace's decimal mark; an error as its token and its words.
+
+import { formatDayLabel, MONTH_NAMES } from '../day-label.js'
+import type { FormulaValue } from '../types/formula.js'
+import { formatNumber } from './numbers.js'
+import type { DateValue } from './values.js'
+import { type ErrorDetail, formulaErrorWords } from './words.js'
+
+const GROUP = ' '
+
+/** What a result shows: its text, and for an error its token as the text and its words. */
+export interface FormulaShown {
+  readonly text: string
+  readonly error?: { readonly code: string; readonly words: string }
+}
+
+/** A number in the workspace's mark, its whole part grouped in threes from four digits. */
+export function groupedNumber(n: number, mark: '.' | ','): string {
+  const text = formatNumber(n, mark)
+  if (text.includes('E')) return text
+  const m = /^(-?)(\d+)(.*)$/u.exec(text)
+  if (m === null) return text
+  const [, sign = '', whole = '', rest = ''] = m
+  if (whole.length < 4) return text
+  return `${sign}${whole.replace(/\B(?=(\d{3})+$)/gu, GROUP)}${rest}`
+}
+
+function dateShown(v: DateValue): string {
+  const [y, m, d] = v.day.split('-').map(Number)
+  const month = MONTH_NAMES[(m ?? 0) - 1]
+  const day = month === undefined ? v.day : formatDayLabel(d ?? 0, month, y ?? 0)
+  if (v.minutes === undefined) return day
+  const hh = String(Math.floor(v.minutes / 60)).padStart(2, '0')
+  const mm = String(v.minutes % 60).padStart(2, '0')
+  return `${day} ${hh}:${mm}`
+}
+
+/** A result as a row shows it at rest. `detail` names what an error's words name. */
+export function formulaShown(value: FormulaValue, options: { readonly decimalMark: '.' | ',' }, detail?: ErrorDetail): FormulaShown {
+  switch (value.kind) {
+    case 'number':
+      return { text: groupedNumber(value.value, options.decimalMark) }
+    case 'text':
+      return { text: value.value }
+    case 'boolean':
+      return { text: value.value ? 'TRUE' : 'FALSE' }
+    case 'date':
+      return { text: dateShown(value) }
+    case 'empty':
+      return { text: '' }
+    case 'error':
+      return { text: value.code, error: { code: value.code, words: formulaErrorWords(value, detail) } }
+  }
+}

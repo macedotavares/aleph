@@ -1,0 +1,118 @@
+// The words an error shows in place of a value (FX2, docs/plans/fx2-formula-rows.md
+// §2.7), written to docs/voice-and-words.md. They live here so the main
+// process, the window and the snapshot (which carries them to the phone) say
+// the same. The token shows first (`#NAME?`), then the words.
+
+import type { FormulaNode, FormulaWhy, ParsedFormula } from '../types/formula.js'
+import { ZWSP } from '../org-code.js'
+import type { ErrorValue } from './values.js'
+
+/** What the words of some errors name: the unknown word, the text where parsing stopped. */
+export interface ErrorDetail {
+  /** `unknown-name`: the word that is no function. */
+  readonly word?: string
+  /** `parse`: the formula holds nothing after its `=`. */
+  readonly nothing?: true
+  /** `parse`: the text holds no `=`. */
+  readonly noEquals?: true
+  /** `parse`: the text from where parsing stopped. */
+  readonly rest?: string
+  /** `unknown-name`: the formula reads a field, which FX4 builds. */
+  readonly field?: true
+}
+
+/** The longest stretch of the formula's text a parse error quotes. */
+const REST_LENGTH = 12
+
+const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name'>, string>> = {
+  arguments: 'A function here is given too many or too few values.',
+  'not-a-number': 'A value here isn’t a number.',
+  'list-as-value': 'A link here stands for its children. SUM(…) adds them up.',
+  'wrong-type': 'A value here is of a kind this can’t take, such as a date multiplied.',
+  'not-a-block': 'A web or file link holds no value.',
+  trashed: 'A node this formula links to is in the Trash.',
+  cycle: 'This formula reads its own value, through the formulas it links.',
+  'division-by-zero': 'This formula divides by zero.',
+  'out-of-range': 'The result is too large to hold, or isn’t a number.',
+  'lists-differ': 'SUMIF’s two lists differ in length.',
+}
+
+/** The few words an error says, for why it is and what it names. */
+export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): string {
+  const why = error.why
+  if (why === 'parse') return parseWords(detail)
+  if (why === 'unknown-name') {
+    if (detail.field === true) return 'Properties can’t be read in a formula yet.'
+    return `${detail.word === undefined ? 'A word here' : detail.word.toUpperCase()} isn’t a function or a word formulas know.`
+  }
+  return FIXED[why]
+}
+
+function parseWords(detail: ErrorDetail): string {
+  if (detail.noEquals === true) return 'Type = before the formula.'
+  if (detail.nothing === true) return 'Type a formula after the = sign.'
+  if (detail.rest === undefined) return 'This formula can’t be read.'
+  return `This formula can’t be read from “${detail.rest}”.`
+}
+
+/** The text from `at`, 12 characters at most, then … when more follows; no zero-width spaces. */
+function restOf(text: string, at: number): string {
+  const rest = text.slice(at).split(ZWSP).join('').trim()
+  const chars = Array.from(rest)
+  return chars.length > REST_LENGTH ? `${chars.slice(0, REST_LENGTH).join('')}…` : rest
+}
+
+/** The first `name` node of a tree, in reading order; undefined when it has none. */
+function firstName(node: FormulaNode): string | undefined {
+  switch (node.kind) {
+    case 'name':
+      return node.name
+    case 'call':
+      for (const arg of node.args) {
+        const found = firstName(arg)
+        if (found !== undefined) return found
+      }
+      return undefined
+    case 'unary':
+    case 'percent':
+      return firstName(node.arg)
+    case 'binary':
+      return firstName(node.left) ?? firstName(node.right)
+    case 'field':
+      return firstName(node.of)
+    default:
+      return undefined
+  }
+}
+
+function readsField(node: FormulaNode): boolean {
+  switch (node.kind) {
+    case 'field':
+      return true
+    case 'call':
+      return node.args.some(readsField)
+    case 'unary':
+    case 'percent':
+      return readsField(node.arg)
+    case 'binary':
+      return readsField(node.left) || readsField(node.right)
+    default:
+      return false
+  }
+}
+
+/**
+ * What an error's words name, read from the row's text and its parse: the
+ * first unknown word, a field read standing in for a name, where parsing
+ * stopped. `parsed` is null when the text holds no `=`.
+ */
+export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDetail {
+  if (parsed === null) return { noEquals: true }
+  if (parsed.body === null) {
+    if (text.slice(parsed.bodyFrom).split(ZWSP).join('').trim() === '') return { nothing: true }
+    return parsed.error === null ? {} : { rest: restOf(text, parsed.error.at) }
+  }
+  const word = firstName(parsed.body)
+  if (word !== undefined) return { word }
+  return readsField(parsed.body) ? { field: true } : {}
+}

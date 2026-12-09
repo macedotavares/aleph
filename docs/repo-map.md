@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 626, most imported first.
+Showing 50 of 629, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 261 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
@@ -42,10 +42,10 @@ Showing 50 of 626, most imported first.
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
+- `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `codeTitle` (function) packages/shared/src/code-block.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
-- `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
