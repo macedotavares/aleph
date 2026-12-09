@@ -11,56 +11,12 @@
 // answers.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, FORMULA_KIND, LIBRARY_BLOCK_ID, rowValue, type FormulaValue } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, FORMULA_KIND, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { calendarDayDate, dayIso } from './calendar-blocks.js'
-import { soleLinkTarget } from './canonical.js'
-
-/** What a row yields of itself, as a list keeps it in a byte: its number, nothing, another value, a formula's result, or a link's target's value. */
-export const CELL_NUMBER = 0
-export const CELL_EMPTY = 1
-export const CELL_VALUE = 2
-export const CELL_FORMULA = 3
-export const CELL_LINK = 4
-
-/** One row's own value: a number, nothing, a value of another kind, a formula (the keeper's), a link (its target's). */
-export type Cell =
-  | { readonly kind: typeof CELL_NUMBER; readonly num: number }
-  | { readonly kind: typeof CELL_EMPTY }
-  | { readonly kind: typeof CELL_VALUE; readonly value: FormulaValue }
-  | { readonly kind: typeof CELL_FORMULA }
-  | { readonly kind: typeof CELL_LINK; readonly target: string }
-
-const EMPTY_CELL: Cell = { kind: CELL_EMPTY }
-const FORMULA_CELL: Cell = { kind: CELL_FORMULA }
-
-/** The cell of a row whose text is `content` and kind `kind`, read by the workspace's decimal mark; `day` its date when it is a calendar day. */
-export function cellOf(content: string, kind: string | null, mark: '.' | ',', day?: string): Cell {
-  if (kind === FORMULA_KIND) return FORMULA_CELL
-  if (kind === null && content.startsWith('[[')) {
-    const target = soleLinkTarget(content)
-    if (target !== null) return { kind: CELL_LINK, target }
-  }
-  const value = rowValue(content, mark, day)
-  if (value.kind === 'number') return { kind: CELL_NUMBER, num: value.value }
-  if (value.kind === 'empty') return EMPTY_CELL
-  return { kind: CELL_VALUE, value }
-}
-
-/**
- * A list's rows as columns: each row's block and placement rowid in the
- * list's order, its cell's kind and number, and the value or target of the
- * rows whose cell is no number, by block. What a whole read answers, sent
- * between threads.
- */
-export interface ListColumns {
-  blocks: string[]
-  rowids: number[]
-  kinds: number[]
-  nums: number[]
-  own: Array<[string, FormulaValue | string]>
-}
+import { cellOf, type Cell } from './formula-cells.js'
+import { ColumnsBuilder, rowHash, type ListColumns, type RowHash } from './formula-columns.js'
 
 /** Whether `parentId` is a month of the Calendar, whose rows are days. */
 function isCalendarMonth(db: Database, parentId: string): boolean {
@@ -83,28 +39,23 @@ const LIST_ROWS =
 /** A row of a list as its read gives it: its block, its placement's rowid, its text and kind. */
 type ListRow = [string, number, string, string | null]
 
-/** Rows read, as columns, their cells read by `mark`; a month's rows dated. */
-function columnsOf(db: Database, parentId: string, rows: readonly ListRow[], mark: '.' | ','): ListColumns {
-  const out: ListColumns = { blocks: [], rowids: [], kinds: [], nums: [], own: [] }
-  let month: boolean | null = null
+/** Rows read, as columns, their cells read by `mark` and their ids hashed by `hash`; a month's rows dated. */
+function columnsOf(db: Database, parentId: string, rows: Iterable<ListRow>, mark: '.' | ',', hash: RowHash): ListColumns {
+  const out = new ColumnsBuilder(hash)
+  // Asked before the rows are walked: no statement runs while a read iterates.
+  const month = isCalendarMonth(db, parentId)
   for (const [block, rowid, content, kind] of rows) {
-    const iso = kind === null ? dayIso(content) : null
-    if (iso !== null) month ??= isCalendarMonth(db, parentId)
-    const cell = cellOf(content, kind, mark, iso !== null && month === true ? iso : undefined)
-    out.blocks.push(block)
-    out.rowids.push(rowid)
-    out.kinds.push(cell.kind)
-    out.nums.push(cell.kind === CELL_NUMBER ? cell.num : 0)
-    if (cell.kind === CELL_VALUE) out.own.push([block, cell.value])
-    else if (cell.kind === CELL_LINK) out.own.push([block, cell.target])
+    const iso = month && kind === null ? dayIso(content) : null
+    out.push(block, rowid, cellOf(content, kind, mark, iso ?? undefined))
   }
-  return out
+  return out.done()
 }
 
 /** A node's rows in their order in the file, the Trash's left out, as columns; null for a node gone. */
-export function readListColumns(db: Database, parentId: string, mark: '.' | ','): ListColumns | null {
+export function readListColumns(db: Database, parentId: string, mark: '.' | ',', hash: RowHash = rowHash): ListColumns | null {
   if (!liveNode(db, parentId)) return null
-  return columnsOf(db, parentId, statement(db, LIST_ROWS, { raw: true }).all(parentId) as ListRow[], mark)
+  // Row by row: a million rows never stand as one array of their texts.
+  return columnsOf(db, parentId, statement(db, LIST_ROWS, { raw: true }).iterate(parentId) as Iterable<ListRow>, mark, hash)
 }
 
 /** How many rows a node has, as its list counts them (`list_rows`). */
@@ -113,7 +64,13 @@ export function listLength(db: Database, parentId: string): number {
 }
 
 /** The rows of `blocks` under `parentId`, live, in their order, as columns with each one's position: the rows a change set names in a long list. */
-export function readNamedRows(db: Database, parentId: string, blocks: readonly string[], mark: '.' | ','): { columns: ListColumns; positions: string[] } {
+export function readNamedRows(
+  db: Database,
+  parentId: string,
+  blocks: readonly string[],
+  mark: '.' | ',',
+  hash: RowHash = rowHash,
+): { columns: ListColumns; positions: string[] } {
   const rows = statement(
     db,
     'SELECT p.block_id, p.rowid, b.content, b.kind, p.position FROM placements p JOIN blocks b ON b.id = p.block_id ' +
@@ -127,6 +84,7 @@ export function readNamedRows(db: Database, parentId: string, blocks: readonly s
       parentId,
       rows.map(([block, rowid, content, kind]): ListRow => [block, rowid, content, kind]),
       mark,
+      hash,
     ),
     positions: rows.map((r) => r[4]),
   }
@@ -137,24 +95,48 @@ export function placeOfRowid(db: Database, rowid: number): string | null {
   return (statement(db, 'SELECT position FROM placements WHERE rowid = ?', { pluck: true }).get(rowid) as string | undefined) ?? null
 }
 
-/** Each named block's cell, or null for one gone or in the Trash. */
-export function readCells(db: Database, ids: readonly string[], mark: '.' | ','): Map<string, Cell | null> {
-  const out = new Map<string, Cell | null>()
+/**
+ * A block's cell as a read gives it, with what says which kept rows it is: its
+ * block's rowid (a search node's results are kept by it) and its placements'
+ * rowids (a node's rows are). The cell is null in the Trash.
+ */
+export interface CellRead {
+  cell: Cell | null
+  rowid: number
+  places: readonly number[]
+}
+
+const CELLS = 'SELECT id, rowid, content, kind, id IN (SELECT block_id FROM trash) FROM blocks WHERE id IN (SELECT value FROM json_each(?))'
+const CELLS_PLACED =
+  'SELECT b.id, b.rowid, b.content, b.kind, b.id IN (SELECT block_id FROM trash), ' +
+  '(SELECT json_group_array(p.rowid) FROM placements p WHERE p.block_id = b.id) FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))'
+
+/** Each named block's cell and rowid, with its placements' rowids when `placed`; null for one no block is. */
+export function readCells(db: Database, ids: readonly string[], mark: '.' | ',', placed = false): Map<string, CellRead | null> {
+  const out = new Map<string, CellRead | null>()
   if (ids.length === 0) return out
-  const rows = statement(db, 'SELECT id, content, kind, id IN (SELECT block_id FROM trash) FROM blocks WHERE id IN (SELECT value FROM json_each(?))', {
-    raw: true,
-  }).all(JSON.stringify(ids)) as Array<[string, string, string | null, number]>
-  for (const [id, content, kind, trashed] of rows) {
-    if (trashed === 1) {
-      out.set(id, null)
-      continue
-    }
+  const rows = statement(db, placed ? CELLS_PLACED : CELLS, { raw: true }).all(JSON.stringify(ids)) as Array<
+    [string, number, string, string | null, number, string?]
+  >
+  for (const [id, rowid, content, kind, trashed, places] of rows) {
     const iso = kind === null ? dayIso(content) : null
-    const day = iso === null ? undefined : (calendarDayDate(db, id) ?? undefined)
-    out.set(id, cellOf(content, kind, mark, day))
+    const day = iso === null || trashed === 1 ? undefined : (calendarDayDate(db, id) ?? undefined)
+    out.set(id, {
+      cell: trashed === 1 ? null : cellOf(content, kind, mark, day),
+      rowid,
+      places: places === undefined ? [] : (JSON.parse(places) as number[]),
+    })
   }
   for (const id of ids) if (!out.has(id)) out.set(id, null)
   return out
+}
+
+/** The placements of the named rowids, each with its block and its parent: the rows a long list may have lost, confirmed. */
+export function readPlacementsByRowid(db: Database, rowids: readonly number[]): Map<number, { block: string; parent: string | null }> {
+  const rows = statement(db, 'SELECT rowid, block_id, parent_id FROM placements WHERE rowid IN (SELECT value FROM json_each(?))', { raw: true }).all(
+    JSON.stringify(rowids),
+  ) as Array<[number, string, string | null]>
+  return new Map(rows.map(([rowid, block, parent]) => [rowid, { block, parent }]))
 }
 
 /** A node's kind (null for none), or undefined for a node gone or in the Trash. */

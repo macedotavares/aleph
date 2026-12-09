@@ -18,7 +18,7 @@ import { restartingThread } from '../threads.js'
 import type { OrderColumns } from './list-kept.js'
 import type { HolderColumns } from './holders-kept.js'
 import type { UnlinkedColumns } from './unlinked-kept.js'
-import type { ListColumns } from './formula-world.js'
+import type { ListColumns } from './formula-columns.js'
 import type { UnlinkedRule } from './unlinked-mentions.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
 

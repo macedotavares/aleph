@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 652, most imported first.
+Showing 50 of 653, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 261 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 86 files
@@ -40,9 +40,9 @@ Showing 50 of 652, most imported first.
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `AncestorEntry` (interface) packages/shared/src/types/block.ts, 14 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
@@ -54,12 +54,12 @@ Showing 50 of 652, most imported first.
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 10 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 9 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 9 files
 - `OwnTagRole` (type) packages/shared/src/types/own-roles.ts, 9 files
 
 ## packages/org
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1482, most imported first.
+Showing 60 of 1490, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 125 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 107 files

@@ -52,8 +52,8 @@ export function testWorld(
       const node = nodes[id]
       if (node === undefined || node.gone === true) return ERRORS.trashed
       if (node.formula !== undefined) {
-        if (visiting.has(id)) return ERRORS.cycle
-        const inner = testWorld({ ...spec, self: id }, options, counts, new Set([...visiting, id]))
+        if (visiting.has(String(id))) return ERRORS.cycle
+        const inner = testWorld({ ...spec, self: String(id) }, options, counts, new Set([...visiting, String(id)]))
         return evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse
       }
       return asValue(node.value)

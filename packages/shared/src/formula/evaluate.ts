@@ -12,6 +12,7 @@ import type {
   FormulaNode,
   FormulaOptions,
   FormulaReads,
+  FormulaRow,
   FormulaValue,
   FormulaWorld,
   ParsedFormula,
@@ -172,14 +173,14 @@ class Evaluation {
     return scalar(this.world.field(owner, node.field.id), false)
   }
 
-  private rowsOf(id: string): readonly string[] | ErrorValue {
+  private rowsOf(id: string): readonly FormulaRow[] | ErrorValue {
     const ids = this.world.rows(id)
     if (ids === null) return ERRORS.trashed
     this.rows.add(id)
     return ids.filter((row) => row !== this.world.self)
   }
 
-  private aboveRows(): readonly string[] {
+  private aboveRows(): readonly FormulaRow[] {
     this.above = true
     return this.world.above(this.world.self).filter((row) => row !== this.world.self)
   }

@@ -29,7 +29,9 @@ import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import { movePlacement } from './placement-edits.js'
 import type { Ctx } from './context.js'
+import { rowHash, type RowHash } from './formula-columns.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { readFormulas, readListColumns } from './formula-world.js'
 import { executeSearchQuery, searchResultIds, setBlockKind } from './search.js'
@@ -59,7 +61,8 @@ afterEach(() => {
  * after have gone. `short`: the keeper's lengths lowered, so the walk's
  * lists take the long path.
  */
-function session(options: { late?: boolean; short?: boolean } = {}) {
+function session(options: { late?: boolean; short?: boolean; hash?: RowHash } = {}) {
+  const hash = options.hash ?? rowHash
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
   const changes = new ChangeSets(db)
@@ -71,13 +74,14 @@ function session(options: { late?: boolean; short?: boolean } = {}) {
     wholeRows:
       options.late === true
         ? async (parent, mark) => {
-            const columns = readListColumns(db, parent, mark)
+            const columns = readListColumns(db, parent, mark, hash)
             await new Promise((resolve) => setImmediate(resolve))
             return { columns }
           }
         : null,
     heard: (ids) => heard.push(ids),
     ...(options.short === true ? { limits: { whole: 3, moved: 4, thread: 6 } } : {}),
+    hash,
   })
   const ctx: Ctx = {
     db,
@@ -117,6 +121,9 @@ function kept(keeper: FormulaKeeper): Record<string, KeptFormula | undefined> {
 const formulaIds = () =>
   db.prepare(`SELECT id FROM blocks WHERE kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash) ORDER BY rowid`).pluck().all() as string[]
 
+/** A hash as weak as can be: every id in one of three. */
+const weakHash: RowHash = (id) => id.charCodeAt(id.length - 1) % 3
+
 /** `id` made a formula of `typed`, as the gesture and the typing do. */
 function asFormula(ctx: Ctx, id: string, typed: string): void {
   setBlockKind(ctx, id, FORMULA_KIND)
@@ -126,12 +133,14 @@ function asFormula(ctx: Ctx, id: string, typed: string): void {
 describe('the kept formulas', () => {
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
   const runs = [
-    { seed: 0xf02a, late: false, short: false },
-    { seed: 0xf02b, late: true, short: true },
+    { seed: 0xf02a, late: false, short: false, weak: false },
+    { seed: 0xf02b, late: true, short: true, weak: false },
+    // Every id in one of three hashes: each row a change set names is found among others, and its read picks it out.
+    { seed: 0xf02c, late: true, short: true, weak: true },
   ] as const
-  for (const { seed, late, short } of runs) {
-    it(`equal a keeper built from scratch after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${short ? ', lists past the keeper’s lengths, read late' : ''})`, async () => {
-      const { ctx, keeper, step } = session({ late, short })
+  for (const { seed, late, short, weak } of runs) {
+    it(`equal a keeper built from scratch after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${short ? ', lists past the keeper’s lengths, read late' : ''}${weak ? ', ids sharing three hashes' : ''})`, async () => {
+      const { ctx, keeper, step } = session({ late, short, ...(weak ? { hash: weakHash } : {}) })
       const random = seeded(seed)
       const { ops, at, pick, live } = walkOps(ctx, random, { calendar: false })
       const any = () => pick([...live(), ...formulaIds()])
@@ -319,5 +328,35 @@ describe('a formula', () => {
     await keeper.settled()
     expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 20.5 } })
     expect(heard).toEqual(['all'])
+  })
+})
+
+// Two ids sharing a 32-bit hash (FX2, 2.4 as built): the keeper's columns keep
+// no ids, so a change set's id finds both rows by its hash, and the read of
+// its cell confirms which is its own by the row's placement.
+describe('two rows whose ids share a hash', () => {
+  it('keep each its own value when one is written, and when one moves out of a long list', async () => {
+    const ctx0: Ctx = { db, requestOrgSync: () => {} }
+    const list = createBlock(ctx0, 'Shared', null, HOME, 'zl').block.id
+    const a = createBlock(ctx0, '12', null, list, 'a0').block.id
+    const b = createBlock(ctx0, '8', null, list, 'a1').block.id
+    for (let i = 0; i < 6; i++) createBlock(ctx0, '1', null, list, `a${String(i + 2)}`)
+    const hash: RowHash = (id) => (id === a || id === b ? 7 : rowHash(id))
+    const { ctx, keeper, step } = session({ short: true, hash })
+    const total = createBlock(ctx, '', null, HOME, 'zm').block.id
+    asFormula(ctx, total, `=SUM([[id:${list}][Shared]])`)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 26 } })
+    // A written, B found beside it by the hash: B keeps its 8.
+    updateBlock(ctx, a, '15', null)
+    expect(step()).toEqual([total])
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 29 } })
+    // B moved out of the list, placed row by row past the short lengths: A stays.
+    movePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(b, list) as string, PROJECT, 'zz')
+    step()
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 21 } })
+    expect(kept(keeper)).toEqual(await fromScratch())
   })
 })

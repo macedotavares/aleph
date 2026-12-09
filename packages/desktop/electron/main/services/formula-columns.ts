@@ -1,0 +1,302 @@
+// A list a formula reads, kept as columns that hold no id strings (FX2,
+// docs/plans/fx2-formula-rows.md 2.4 as built). A million rows read cost 25
+// bytes each: a row's identity (its placement's rowid, or its block's for a
+// search node's results), its cell's kind and number, a 32-bit hash of its
+// block's id, and its place in the list's rows sorted by that hash. Only a
+// formula row keeps its id (the evaluator leaves the formula's own row out by
+// it), and only a row whose cell is no number keeps its value.
+//
+// A change set names blocks by id: the hash finds the rows that may be it in
+// a binary search, and the read that fetches their cells confirms each by its
+// identity (`formula-world.ts`'s `readCells` with the placements), so two ids
+// sharing a hash never give a row the other's value. `formula-kept.ts` keeps
+// the lists; `formula-world.ts` reads them.
+
+import type { FormulaRow, FormulaValue } from '@aleph/shared'
+import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
+
+/** A block id's 32-bit hash (FNV-1a over its UTF-16 code units). */
+export function rowHash(id: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return h | 0
+}
+
+/** How the keeper hashes a block's id: `rowHash`, or a weaker one a test sets to make collisions. */
+export type RowHash = (id: string) => number
+
+/**
+ * A list's rows as a read gives them, in the list's order, sent between
+ * threads: each row's identity, cell kind, number and id hash, the rows
+ * sorted by hash, and the ids of its formula rows and the values of its rows
+ * whose cell is no number, by row.
+ */
+export interface ListColumns {
+  rowids: Float64Array
+  kinds: Uint8Array
+  nums: Float64Array
+  hashes: Int32Array
+  order: Int32Array
+  formulas: Array<[number, string]>
+  own: Array<[number, FormulaValue | string]>
+}
+
+/** Rows gathered one at a time, then made columns. */
+export class ColumnsBuilder {
+  private readonly rowids: number[] = []
+  private readonly kinds: number[] = []
+  private readonly nums: number[] = []
+  private readonly hashes: number[] = []
+  private readonly formulas: Array<[number, string]> = []
+  private readonly own: Array<[number, FormulaValue | string]> = []
+
+  constructor(private readonly hash: RowHash) {}
+
+  push(id: string, rowid: number, cell: Cell): void {
+    const i = this.rowids.length
+    this.rowids.push(rowid)
+    this.kinds.push(cell.kind)
+    this.nums.push(cell.kind === CELL_NUMBER ? cell.num : 0)
+    this.hashes.push(this.hash(id))
+    if (cell.kind === CELL_FORMULA) this.formulas.push([i, id])
+    else if (cell.kind === CELL_VALUE) this.own.push([i, cell.value])
+    else if (cell.kind === CELL_LINK) this.own.push([i, cell.target])
+  }
+
+  done(): ListColumns {
+    const hashes = Int32Array.from(this.hashes)
+    return {
+      rowids: Float64Array.from(this.rowids),
+      kinds: Uint8Array.from(this.kinds),
+      nums: Float64Array.from(this.nums),
+      hashes,
+      order: hashOrder(hashes),
+      formulas: this.formulas,
+      own: this.own,
+    }
+  }
+}
+
+const SLOT_BITS = 2 ** 21
+
+/** The rows' indexes sorted by hash, then by index: one numeric sort of packed keys while the list is under two million rows. */
+function hashOrder(hashes: Int32Array): Int32Array {
+  const n = hashes.length
+  if (n >= SLOT_BITS) {
+    return Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => (hashes[a] ?? 0) - (hashes[b] ?? 0) || a - b)
+  }
+  // (hash + 2^31) · 2^21 + index stays under 2^53: exact in a double.
+  const keys = new Float64Array(n)
+  for (let i = 0; i < n; i++) keys[i] = ((hashes[i] ?? 0) + 2 ** 31) * SLOT_BITS + i
+  keys.sort()
+  const order = new Int32Array(n)
+  for (let k = 0; k < n; k++) order[k] = (keys[k] ?? 0) % SLOT_BITS
+  return order
+}
+
+/** A row put in by a placement: where among the rows kept it goes, and its columns' row. */
+export interface PlacedRow {
+  at: number
+  from: ListColumns
+  j: number
+}
+
+/** A list a formula reads, as columns. */
+export class KeptList {
+  search = false
+  /** `reading`: its first read is out, and its readers are pending. `gone`: its node is gone, and it has no rows. */
+  state: 'ready' | 'reading' | 'gone' = 'reading'
+  /** A read out; `touched` when a change set named the list meanwhile, so the read lands and is made again. */
+  out = false
+  touched = false
+  rowids: Float64Array = new Float64Array(0)
+  kinds: Uint8Array = new Uint8Array(0)
+  nums: Float64Array = new Float64Array(0)
+  hashes: Int32Array = new Int32Array(0)
+  order: Int32Array = new Int32Array(0)
+  /** The formula rows' ids, by row. */
+  formulaAt = new Map<number, string>()
+  /** The ids of its formula rows: a change of their value reaches this list's readers. */
+  formulaRows = new Set<string>()
+  /** The value, or the link's target, of each row whose cell is no number, by row. */
+  own = new Map<number, FormulaValue | string>()
+
+  constructor(readonly node: string) {}
+
+  get length(): number {
+    return this.rowids.length
+  }
+
+  /** Whether a change set named the list while its read was out, cleared. */
+  takeTouched(): boolean {
+    const was = this.touched
+    this.touched = false
+    return was
+  }
+
+  /** Columns set from a read, or let go with null (its node gone). */
+  set(columns: ListColumns | null): void {
+    this.formulaAt.clear()
+    this.formulaRows.clear()
+    this.own.clear()
+    if (columns === null) {
+      this.state = 'gone'
+      this.rowids = new Float64Array(0)
+      this.kinds = new Uint8Array(0)
+      this.nums = new Float64Array(0)
+      this.hashes = new Int32Array(0)
+      this.order = new Int32Array(0)
+      return
+    }
+    this.state = 'ready'
+    this.rowids = columns.rowids
+    this.kinds = columns.kinds
+    this.nums = columns.nums
+    this.hashes = columns.hashes
+    this.order = columns.order
+    for (const [i, id] of columns.formulas) {
+      this.formulaAt.set(i, id)
+      this.formulaRows.add(id)
+    }
+    for (const [i, v] of columns.own) this.own.set(i, v)
+  }
+
+  /** The rows whose block's id hashes to `hash`: those that may be it, which a read confirms. */
+  rowsHashed(hash: number): number[] {
+    let lo = 0
+    let hi = this.order.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((this.hashes[this.order[mid] ?? 0] ?? 0) < hash) lo = mid + 1
+      else hi = mid
+    }
+    const out: number[] = []
+    for (let k = lo; k < this.order.length; k++) {
+      const i = this.order[k] ?? 0
+      if (this.hashes[i] !== hash) break
+      out.push(i)
+    }
+    return out
+  }
+
+  /** The cell of row `i`; a formula row's when `isFormula` says its id is still a formula. */
+  cellAt(i: number, isFormula: (id: string) => boolean): Cell {
+    switch (this.kinds[i]) {
+      case CELL_NUMBER:
+        return { kind: CELL_NUMBER, num: this.nums[i] ?? 0 }
+      case CELL_FORMULA: {
+        const id = this.formulaAt.get(i)
+        return id !== undefined && isFormula(id) ? { kind: CELL_FORMULA } : { kind: CELL_EMPTY }
+      }
+      case CELL_LINK: {
+        const target = this.own.get(i)
+        return typeof target === 'string' ? { kind: CELL_LINK, target } : { kind: CELL_EMPTY }
+      }
+      case CELL_VALUE: {
+        const v = this.own.get(i)
+        return v === undefined || typeof v === 'string' ? { kind: CELL_EMPTY } : { kind: CELL_VALUE, value: v }
+      }
+      default:
+        return { kind: CELL_EMPTY }
+    }
+  }
+
+  /** The rows before `upTo` as the evaluator names them: a formula row by its id, any other by its index. */
+  refs(upTo = this.length): FormulaRow[] {
+    const out: FormulaRow[] = new Array<FormulaRow>(upTo)
+    for (let i = 0; i < upTo; i++) out[i] = this.kinds[i] === CELL_FORMULA ? (this.formulaAt.get(i) ?? i) : i
+    return out
+  }
+
+  /** Row `i`'s cell set from a read of block `id`; null for a row gone (the list's own read takes it away). */
+  setCell(i: number, id: string, cell: Cell | null): void {
+    const was = this.formulaAt.get(i)
+    this.own.delete(i)
+    this.formulaAt.delete(i)
+    if (was !== undefined && ![...this.formulaAt.values()].includes(was)) this.formulaRows.delete(was)
+    const kind = cell === null ? CELL_EMPTY : cell.kind
+    this.kinds[i] = kind
+    this.nums[i] = cell?.kind === CELL_NUMBER ? cell.num : 0
+    if (cell?.kind === CELL_VALUE) this.own.set(i, cell.value)
+    else if (cell?.kind === CELL_LINK) this.own.set(i, cell.target)
+    else if (kind === CELL_FORMULA) {
+      this.formulaAt.set(i, id)
+      this.formulaRows.add(id)
+    }
+  }
+
+  /**
+   * The rows `gone` taken out and the rows `placed` put in, each before the
+   * kept row at its `at` (an index among the rows kept, in their order): the
+   * columns and the hash order made again in one walk each, with no sort of
+   * the rows kept.
+   */
+  splice(gone: ReadonlySet<number>, placed: readonly PlacedRow[]): void {
+    const n = this.length - gone.size + placed.length
+    const next: ListColumns = {
+      rowids: new Float64Array(n),
+      kinds: new Uint8Array(n),
+      nums: new Float64Array(n),
+      hashes: new Int32Array(n),
+      order: new Int32Array(n),
+      formulas: [],
+      own: [],
+    }
+    const moved = new Int32Array(this.length).fill(-1)
+    const fresh: number[] = []
+    const byAt = new Map<number, PlacedRow[]>()
+    for (const p of placed) byAt.set(p.at, [...(byAt.get(p.at) ?? []), p])
+    let w = 0
+    let kept = 0
+    const put = (from: ListColumns | KeptList, j: number, formula: string | undefined, own: FormulaValue | string | undefined) => {
+      next.rowids[w] = from.rowids[j] ?? 0
+      next.kinds[w] = from.kinds[j] ?? CELL_EMPTY
+      next.nums[w] = from.nums[j] ?? 0
+      next.hashes[w] = from.hashes[j] ?? 0
+      if (formula !== undefined) next.formulas.push([w, formula])
+      if (own !== undefined) next.own.push([w, own])
+      w++
+    }
+    const placeAt = (at: number) => {
+      for (const p of byAt.get(at) ?? []) {
+        fresh.push(w)
+        put(p.from, p.j, p.from.formulas.find(([j]) => j === p.j)?.[1], p.from.own.find(([j]) => j === p.j)?.[1])
+      }
+    }
+    for (let i = 0; i < this.length; i++) {
+      if (gone.has(i)) continue
+      placeAt(kept++)
+      moved[i] = w
+      put(this, i, this.formulaAt.get(i), this.own.get(i))
+    }
+    placeAt(kept)
+    next.order = this.mergedOrder(moved, fresh, next.hashes)
+    this.set(next)
+  }
+
+  /** The hash order of the rows kept, renumbered, merged with the rows put in. */
+  private mergedOrder(moved: Int32Array, fresh: number[], hashes: Int32Array): Int32Array {
+    const old: number[] = []
+    for (const i of this.order) {
+      const to = moved[i] ?? -1
+      if (to >= 0) old.push(to)
+    }
+    const key = (i: number) => hashes[i] ?? 0
+    fresh.sort((a, b) => key(a) - key(b) || a - b)
+    const out = new Int32Array(old.length + fresh.length)
+    let a = 0
+    let b = 0
+    for (let k = 0; k < out.length; k++) {
+      const x = old[a]
+      const y = fresh[b]
+      const takeOld = y === undefined || (x !== undefined && (key(x) < key(y) || (key(x) === key(y) && x < y)))
+      out[k] = takeOld ? (x ?? 0) : y
+      if (takeOld) a++
+      else b++
+    }
+    return out
+  }
+}

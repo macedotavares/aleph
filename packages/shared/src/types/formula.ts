@@ -103,6 +103,14 @@ export interface FormulaOptions {
 }
 
 /**
+ * A row a world lists: its node's id, or a number of the world's own for a
+ * row whose id it doesn't keep. FX2's keeper names a number row by its place
+ * in its list, so a list of a million rows holds no id strings (2.4, as built).
+ * The evaluator only hands a row back to the world that listed it.
+ */
+export type FormulaRow = string | number
+
+/**
  * The evaluator's one door to blocks. FX2 implements it over the index,
  * the phone over its store, and the tests over a map. Every id is a node's
  * (a clone is its node).
@@ -111,15 +119,15 @@ export interface FormulaWorld {
   /** The node the formula belongs to: the row, or the block whose field holds it. */
   readonly self: string
   /** What a link to the node yields as a value: a number row's number, a formula's result, a day's date, plain text's text; an error for a node gone (`trashed`) or a cycle. */
-  value(node: string): FormulaValue
+  value(node: FormulaRow): FormulaValue
   /** Whether the node is a formula, whose result stands for it even when it is text. */
-  isFormula(node: string): boolean
+  isFormula(node: FormulaRow): boolean
   /** Its rows in order: a node's rows, a search node's results, a tag's blocks. Null for a node gone. */
-  rows(node: string): readonly string[] | null
+  rows(node: string): readonly FormulaRow[] | null
   /** The rows before the node, in its first place. */
-  above(node: string): readonly string[]
+  above(node: string): readonly FormulaRow[]
   /** The value of a node's field, by the field's definition id (FX4). */
-  field(node: string, field: string): FormulaValue
+  field(node: FormulaRow, field: string): FormulaValue
   /** Today, in the workspace's zone (`YYYY-MM-DD`). */
   readonly today: string
 }

@@ -18,21 +18,9 @@ import { createBlock } from './block-edits.js'
 import { getOrCreateDate } from './calendar-dates.js'
 import type { Ctx } from './context.js'
 import { pinBlock } from './favorites.js'
-import {
-  CELL_EMPTY,
-  CELL_FORMULA,
-  CELL_LINK,
-  CELL_NUMBER,
-  CELL_VALUE,
-  cellOf,
-  firstPlace,
-  nodeKind,
-  readCells,
-  readFormulas,
-  readFormulasAmong,
-  readListColumns,
-  readNamedRows,
-} from './formula-world.js'
+import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, cellOf } from './formula-cells.js'
+import { rowHash, type ListColumns } from './formula-columns.js'
+import { firstPlace, nodeKind, readCells, readFormulas, readFormulasAmong, readListColumns, readNamedRows } from './formula-world.js'
 import { createPlacement } from './placement-edits.js'
 import { setBlockKind } from './search.js'
 import { trashBlock } from './trash.js'
@@ -58,6 +46,11 @@ function list(texts: readonly string[]): { node: string; rows: string[] } {
   const node = createBlock(ctx, 'Budget', null, HOME, 'zz').block.id
   const rows = texts.map((text, at) => createBlock(ctx, text, null, node, `a${String(at).padStart(3, '0')}`).block.id)
   return { node, rows }
+}
+
+/** The blocks a list's columns hold, from their placements' rowids: the columns keep no ids. */
+function blocksOf(columns: ListColumns | null): string[] {
+  return [...(columns?.rowids ?? [])].map((rowid) => db.prepare('SELECT block_id FROM placements WHERE rowid = ?').pluck().get(rowid) as string)
 }
 
 function formula(id: string, typed: string): void {
@@ -87,13 +80,21 @@ describe('a node’s rows', () => {
     formula(total, '=SUM(ABOVE)')
     trashBlock(ctx, rows[4] ?? '')
     const columns = readListColumns(db, node, '.')
-    expect(columns?.blocks).toEqual([...rows.slice(0, 4), total])
-    expect(columns?.kinds).toEqual([CELL_NUMBER, CELL_VALUE, CELL_EMPTY, CELL_LINK, CELL_FORMULA])
+    const blocks = blocksOf(columns)
+    expect(blocks).toEqual([...rows.slice(0, 4), total])
+    expect([...(columns?.kinds ?? [])]).toEqual([CELL_NUMBER, CELL_VALUE, CELL_EMPTY, CELL_LINK, CELL_FORMULA])
     expect(columns?.nums[0]).toBe(12)
+    // A formula row keeps its id, a row that is no number its value; a number row neither.
+    expect(columns?.formulas).toEqual([[4, total]])
     expect(columns?.own).toEqual([
-      [rows[1], { kind: 'text', value: 'Words' }],
-      [rows[3], PROJECT],
+      [1, { kind: 'text', value: 'Words' }],
+      [3, PROJECT],
     ])
+    // Each row's id hashed, and the rows in the order of their hashes.
+    expect([...(columns?.hashes ?? [])]).toEqual(blocks.map(rowHash))
+    const order = [...(columns?.order ?? [])]
+    expect([...order].sort()).toEqual([0, 1, 2, 3, 4])
+    expect(order.map((i) => columns?.hashes[i] ?? 0)).toEqual([...(columns?.hashes ?? [])].sort((a, b) => a - b))
     trashBlock(ctx, node)
     expect(readListColumns(db, node, '.')).toBeNull()
   })
@@ -101,18 +102,18 @@ describe('a node’s rows', () => {
   it('a month’s rows are its days, each its date', () => {
     const { monthId, dayId } = getOrCreateDate(ctx, 2026, 12, 9)
     const columns = readListColumns(db, monthId, '.')
-    const at = columns?.blocks.indexOf(dayId) ?? -1
+    const at = blocksOf(columns).indexOf(dayId)
     expect(columns?.kinds[at]).toBe(CELL_VALUE)
-    expect(columns?.own).toContainEqual([dayId, { kind: 'date', day: '2026-12-09' }])
-    expect(readCells(db, [dayId], '.').get(dayId)).toEqual({ kind: CELL_VALUE, value: { kind: 'date', day: '2026-12-09' } })
+    expect(columns?.own).toContainEqual([at, { kind: 'date', day: '2026-12-09' }])
+    expect(readCells(db, [dayId], '.').get(dayId)?.cell).toEqual({ kind: CELL_VALUE, value: { kind: 'date', day: '2026-12-09' } })
   })
 
   it('named in a long list come in their order with their positions, the Trash’s and other lists’ left out', () => {
     const { node, rows } = list(['1', '2', '3', '4'])
     trashBlock(ctx, rows[2] ?? '')
     const named = readNamedRows(db, node, [rows[3] ?? '', rows[0] ?? '', rows[2] ?? '', PROJECT], '.')
-    expect(named.columns.blocks).toEqual([rows[0], rows[3]])
-    expect(named.columns.nums).toEqual([1, 4])
+    expect(blocksOf(named.columns)).toEqual([rows[0], rows[3]])
+    expect([...named.columns.nums]).toEqual([1, 4])
     expect(named.positions).toEqual(['a000', 'a003'])
   })
 })
@@ -122,8 +123,15 @@ describe('a node by its id', () => {
     const { rows } = list(['42', '=x'])
     formula(rows[1] ?? '', '=1')
     trashBlock(ctx, rows[0] ?? '')
-    const cells = readCells(db, [rows[0] ?? '', rows[1] ?? '', 'no-such-block'], '.')
-    expect(Object.fromEntries(cells)).toEqual({ [rows[0] ?? '']: null, [rows[1] ?? '']: { kind: CELL_FORMULA }, 'no-such-block': null })
+    const cells = readCells(db, [rows[0] ?? '', rows[1] ?? '', 'no-such-block'], '.', true)
+    const placeOf = (id: string) => db.prepare('SELECT rowid FROM placements WHERE block_id = ?').pluck().all(id) as number[]
+    const rowidOf = (id: string) => db.prepare('SELECT rowid FROM blocks WHERE id = ?').pluck().get(id) as number
+    // A block in the Trash has no cell, and keeps what says which rows it is.
+    expect(Object.fromEntries(cells)).toEqual({
+      [rows[0] ?? '']: { cell: null, rowid: rowidOf(rows[0] ?? ''), places: placeOf(rows[0] ?? '') },
+      [rows[1] ?? '']: { cell: { kind: CELL_FORMULA }, rowid: rowidOf(rows[1] ?? ''), places: placeOf(rows[1] ?? '') },
+      'no-such-block': null,
+    })
     expect(nodeKind(db, rows[1] ?? '')).toBe(FORMULA_KIND)
     expect(nodeKind(db, PROJECT)).toBeNull()
     expect(nodeKind(db, rows[0] ?? '')).toBeUndefined()

@@ -33,7 +33,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { FormulaKeeper } from './formula-kept.js'
-import { readListColumns, type ListColumns } from './formula-world.js'
+import type { ListColumns } from './formula-columns.js'
+import { readListColumns } from './formula-world.js'
 import { setBlockKind } from './search.js'
 
 const SIZES = (process.env['ALEPH_PERF_FORMULA_SIZES'] ?? '100000,1000000').split(',').map(Number)
@@ -156,7 +157,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the formulas’ keeper meets its ta
       const m = await measure(blocks)
       results.set(blocks, m)
       const line = (what: string, value: string, target: string) => {
-        console.log(`${blocks.toLocaleString('en')} blocks, ${what}: ${value} (target ${target})`)
+        // Straight to the terminal: the run's console is shown only for a test that fails.
+        process.stdout.write(`${blocks.toLocaleString('en')} blocks, ${what}: ${value} (target ${target})\n`)
       }
       line('a write naming nothing a formula reads', `${String(m.quiet.runs)} statements, ${m.quiet.ms.toFixed(3)} ms`, '0, 0.1 ms')
       line(`a digit in a SUM over ${SHORT.toLocaleString('en')} rows`, `${String(m.short.runs)} statements, ${m.short.ms.toFixed(2)} ms`, '3, 2 ms')
