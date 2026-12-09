@@ -22,8 +22,8 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
 /** The rebuild's load, refused for the cases that hold the old index reopened. */
 const refuse = vi.hoisted(() => ({ on: false, asked: 0, reload: false }))
-vi.mock('./org-sync/reload.js', async (original) => {
-  const real = await original<typeof import('./org-sync/reload.js')>()
+vi.mock('./org-sync/reload-files.js', async (original) => {
+  const real = await original<typeof import('./org-sync/reload-files.js')>()
   return {
     ...real,
     reloadByFiles: (...args: Parameters<typeof real.reloadByFiles>) => {
