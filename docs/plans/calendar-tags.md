@@ -1,0 +1,143 @@
+# Calendar tags
+
+Backlog macedotavares/aleph-backlog#59, from your Inbox of 2026-11-19: in
+Settings › Calendar, a tag of your choosing for each level (year, month,
+day), carried by every node of that level, past ones included, so that days
+can carry useful searches in their tag's Template (tasks, reminders,
+ongoing projects). Taken off, the tag leaves its fields and Template rows
+behind.
+
+**Status: planned 2026-12-09** (cloud, `claude/ecstatic-hamilton-n6gj8c`).
+Not built. The filing asked for the plan to come to you before code: the
+questions at the end come first.
+
+## Your answers so far (2026-11-20)
+
+1. **The tag is implied by the setting.** Every day shows the tag's fields
+   and its Template's rows. Nothing is written for a day until you fill
+   one of its fields or change one of its rows, so empty days stay out of
+   the files and nothing grows with the years. This is a second way for a
+   node to carry a tag, and every reader of tags learns it.
+2. **No chip.** A level's own tag draws no chip on its days, months and
+   years. It is managed in Settings › Calendar.
+3. **One tag a level**, with three pickers. A tag that extends others
+   combines them.
+
+Taken as, the same day: days never file in the Library, tagged or not; a
+day made later carries the tag from its making; the phone shows a day's
+fields and Template rows as it does for any tagged node.
+
+## What exists
+
+- **Tags in the index**: `block_tags`, which 75 files of the main process
+  read (search by tag, the Tags page's counts, the fields a tag gives, the
+  Library's filing, the snapshot, the clone rule and more).
+- **A tag's Template** is copied onto each node it is on, and the rows you
+  delete from a copy are remembered (`:TEMPLATE_DELETED:`,
+  `docs/plans/template-rows-you-delete.md`).
+- **Rows drawn from no block**: a tag's page draws its Template while it
+  has none (`lib/tag-slots.ts`, `unwritten:template:<tag>`), and its + row
+  or Enter makes it. TQ5 draws a path's rows the same way.
+- **The Library files every tagged node** (`services/library-filing.ts`).
+- **Empty calendar nodes stay out of the files** (EA12c).
+- **Kept searches** (P5, EA8): every search node is kept current after
+  every write.
+- **Settings › Calendar** (`CalendarSettingsSection.tsx`): Continuous
+  scrolling today.
+
+## Decided (the cloud's, 2026-12-09; each yours to change)
+
+- **The setting names each tag by its id** (`calendarTags: { year, month,
+  day }` in `.aleph/settings.json`, kept in the index like every setting).
+  A tag you rename keeps its level (rule §12). A tag sent to the Trash
+  leaves its level empty. Restored, it takes the level back.
+- **The implied tag is a row of the index, marked as implied.**
+  `block_tags` gains `implied` (a migration). For each existing node of the
+  level, one row says the setting gives it the tag. Every reader that only
+  reads tags sees it with no change: search by tag, the Tags page, the
+  fields a tag gives, extends. The places that must tell implied tags
+  apart learn the mark:
+  - the files write no implied tag;
+  - the chips draw none;
+  - the Library's filing skips calendar nodes altogether;
+  - the snapshot sends it, so the phone shows the fields;
+  - the document between your devices leaves it out, since each device
+    derives it from the setting it already shares.
+
+  A load adds the rows from the setting after reading the files, so the
+  index stays what a load builds. Changing the setting swaps the level's
+  rows in one statement, past nodes included. That is a few thousand rows
+  over years of days, read and written once.
+- **Fields**: a day shows the fields its level's tag gives, empty. Filling
+  one writes the value as any value is written, in the day's Properties
+  outline. The day is then written to its file, its heading carrying no
+  tag. Removing the tag later leaves the value where it is, a field of the
+  day's own, as removing any tag does today.
+- **Template rows**: on a calendar node, the tag's Template rows are drawn
+  from no block (`unwritten:calendar-template:<node>:<row>`), as a tag's
+  page draws its Template. They show where a copy would stand, and are
+  never written. Changing one makes its copy, the rows above it in the
+  Template first so the order holds, in one undo step: editing its text,
+  ticking it, adding a row under it, or moving it. Deleting a drawn row
+  records it in `:TEMPLATE_DELETED:`, which writes the day. Taking the tag
+  off removes the drawn rows and leaves the copies that were made.
+- **Searches in a day's Template** stay drawn, and run only while their day
+  is on screen, through `executeSearchQuery`, never kept by P5. A thousand
+  days of a Template search then cost nothing until you look at one. A
+  search you change on a day becomes that day's own search node, kept like
+  any other.
+- **Months and years** work the same as days, each with its own tag.
+
+## States and motion
+
+- **Settings › Calendar** gains three rows, Year, Month and Day, each with
+  a tag picker and a × to clear it (the settings layout's rows, D13). A
+  change applies at once, with no motion of its own; a day on screen
+  redraws in place.
+- **A day's drawn Template rows** look like the rows they will become,
+  with no mark of their own, as a tag page's drawn Template does. A drawn
+  row becomes a real one in place, with no motion. Whether they need a mark
+  is for the first look on the Mac.
+- **A level's tag removed**: its drawn rows leave as a view's rows leave,
+  at once. Fields and rows you filled stay.
+
+## Parts
+
+1. **The setting and the implied tag**: the settings key; the migration;
+   the load's rows; the setting's swap; no chip; the Library's skip; the
+   files' skip; Settings › Calendar's three pickers. Tests:
+   - `calendar-tags.test.ts`: a load equals the index after the setting
+     changes, past days included;
+   - a rename keeps the level (rule §12, joining `places.test.ts`'s
+     renames);
+   - the Tags page counts days;
+   - search by tag finds days;
+   - `e2e/calendar-tags.spec.ts`.
+2. **Fields on days**: the day's fields table shows the tag's fields;
+   filling one writes the day. Tests: the file after a filled field, and
+   after the tag is taken off.
+3. **Template rows drawn on calendar nodes**, made on change, deleted into
+   `:TEMPLATE_DELETED:`. Tests: an empty day writes nothing; a changed
+   row writes the day with its copy; undo takes the copy and the day's
+   heading back.
+4. **Searches in the Template**, run on screen only. Its efficiency step:
+   "a day with a Template search, opened" at 100k blocks.
+5. **The phone**: shows the fields and the drawn rows, from the snapshot.
+
+## Questions before code
+
+1. **A written day in Emacs**: once a day is written (a field filled), should
+   its heading carry the tag in the file, so plain Emacs shows why it has
+   the field? The plan says no: the setting implies it, and the value stands
+   on its own.
+2. **"Due today" searches**: your example, days surfacing tasks or
+   reminders, needs a clause that reads the date of the day the search sits
+   on ("due on this day"). Should that clause be part 4, or an item of its
+   own?
+3. **Undo of the setting**: should choosing or clearing a level's tag be one
+   undo step, as a tag's other changes are? Settings take no undo today.
+
+## Not in this plan
+
+- Tags for weeks, or for a calendar of your own.
+- Moving existing day content under the tag's Template.
