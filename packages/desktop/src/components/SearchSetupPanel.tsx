@@ -86,69 +86,100 @@ function clauseToFilter(
   c: ClauseDraft,
   keyById: (id: string) => string | undefined,
 ): FilterNode | null {
-  let inner: FilterNode | null
-  if (c.kind === 'tag') {
-    // A list op with no tags yet says nothing; the presence ops need none.
-    const takesTags = c.op === 'has-any' || c.op === 'has-all'
-    if (takesTags && c.tags.length === 0) return null
-    inner = { kind: 'tag', op: c.op, tags: takesTags ? c.tags : [] }
-  } else if (c.kind === 'relation') {
-    if (!c.target) return null
-    inner = {
-      kind: 'relation',
-      relation: c.relation,
-      target: c.target,
-      ...(c.relation === 'part-of' && c.depth >= 1 ? { depth: Math.floor(c.depth) } : {}),
-    }
-  } else if (c.kind === 'text') {
-    if (c.text.trim() === '') return null
-    inner = { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
-  } else if (c.kind === 'meaning') {
-    if (c.text.trim() === '') return null
-    const count = Number.isFinite(c.count) && c.count >= 1
-      ? Math.min(Math.floor(c.count), 1000)
-      : MEANING_DEFAULT_COUNT
-    // Written out even at the default, so the `:QUERY:` line reads whole.
-    inner = { kind: 'meaning', text: c.text.trim(), count }
-    return inner
-  } else if (c.kind === 'task') {
-    inner = { kind: 'task', state: c.state }
-  } else if (c.kind === 'shape') {
-    inner = { kind: 'shape', shape: c.shape }
-  } else if (c.kind === BLOCK_KIND) {
-    inner = { kind: BLOCK_KIND, is: c.is }
-  } else if (c.kind === 'origin') {
-    inner = { kind: 'origin', from: c.from, ...(c.edited === 'any' ? {} : { edited: c.edited }) }
-  } else if (c.kind === 'time') {
-    if (c.op === 'within') {
-      if (!(c.days > 0)) return null
-      inner = { kind: 'time', field: c.field, op: 'within', days: c.days }
-    } else {
-      if (!c.date) return null
-      inner = { kind: 'time', field: c.field, op: c.op, date: c.date }
-    }
-  } else {
-    // exists / not-exists ignore the values list; everything else needs at
-    // least one value to be a meaningful filter.
-    const valuelessOp = c.op === 'exists' || c.op === 'not-exists'
-    if (!valuelessOp && c.values.length === 0) return null
-    if (!c.propertyId) {
-      // No id, but the stored clause named a key we could not resolve. Write
-      // the key straight back rather than returning null: dropping it would
-      // silently delete a filter the user can still see on screen, because a
-      // definition was renamed. It starts resolving again the moment a
-      // property answers to that name.
-      if (!c.unresolvedKey) return null
-      inner = { kind: 'property', key: c.unresolvedKey, op: c.op, values: c.values }
-    } else {
-      // A definition trashed while the panel was open keeps the key the
-      // clause was read with, so the filter survives and matches nothing.
-      const key = keyById(c.propertyId) ?? c.unresolvedKey
-      if (!key) return null
-      inner = { kind: 'property', key, op: c.op, values: c.values }
-    }
-  }
+  const inner = clauseInner(c, keyById)
+  if (inner === null) return null
+  // A meaning clause offers no Not (S4): written as it stands.
+  if (c.kind === 'meaning') return inner
   return c.not ? { kind: 'not', child: inner } : inner
+}
+
+type DraftOf<K extends ClauseDraft['kind']> = Extract<ClauseDraft, { kind: K }>
+
+/** The filter a clause says, without its Not; null where it says nothing yet. */
+function clauseInner(c: ClauseDraft, keyById: (id: string) => string | undefined): FilterNode | null {
+  switch (c.kind) {
+    case 'tag':
+      return tagInner(c)
+    case 'relation':
+      return relationInner(c)
+    case 'text':
+      return textInner(c)
+    case 'meaning':
+      return meaningInner(c)
+    case 'task':
+      return { kind: 'task', state: c.state }
+    case 'shape':
+      return { kind: 'shape', shape: c.shape }
+    case BLOCK_KIND:
+      return { kind: BLOCK_KIND, is: c.is }
+    case 'origin':
+      return { kind: 'origin', from: c.from, ...(c.edited === 'any' ? {} : { edited: c.edited }) }
+    case 'time':
+      return timeInner(c)
+    case 'property':
+      return propertyInner(c, keyById)
+  }
+}
+
+function tagInner(c: DraftOf<'tag'>): FilterNode | null {
+  // A list op with no tags yet says nothing; the presence ops need none.
+  const takesTags = c.op === 'has-any' || c.op === 'has-all'
+  if (takesTags && c.tags.length === 0) return null
+  return { kind: 'tag', op: c.op, tags: takesTags ? c.tags : [] }
+}
+
+function relationInner(c: DraftOf<'relation'>): FilterNode | null {
+  if (!c.target) return null
+  return {
+    kind: 'relation',
+    relation: c.relation,
+    target: c.target,
+    ...(c.relation === 'part-of' && c.depth >= 1 ? { depth: Math.floor(c.depth) } : {}),
+  }
+}
+
+function textInner(c: DraftOf<'text'>): FilterNode | null {
+  if (c.text.trim() === '') return null
+  return { kind: 'text', text: c.text.trim(), ...(c.exact ? { exact: true } : {}) }
+}
+
+function meaningInner(c: DraftOf<'meaning'>): FilterNode | null {
+  if (c.text.trim() === '') return null
+  const count = Number.isFinite(c.count) && c.count >= 1
+    ? Math.min(Math.floor(c.count), 1000)
+    : MEANING_DEFAULT_COUNT
+  // Written out even at the default, so the `:QUERY:` line reads whole.
+  return { kind: 'meaning', text: c.text.trim(), count }
+}
+
+function timeInner(c: DraftOf<'time'>): FilterNode | null {
+  if (c.op === 'within') {
+    if (!(c.days > 0)) return null
+    return { kind: 'time', field: c.field, op: 'within', days: c.days }
+  }
+  if (!c.date) return null
+  return { kind: 'time', field: c.field, op: c.op, date: c.date }
+}
+
+function propertyInner(c: DraftOf<'property'>, keyById: (id: string) => string | undefined): FilterNode | null {
+  // exists / not-exists ignore the values list; everything else needs at
+  // least one value to be a meaningful filter.
+  const valuelessOp = c.op === 'exists' || c.op === 'not-exists'
+  if (!valuelessOp && c.values.length === 0) return null
+  if (!c.propertyId) {
+    // No id, but the stored clause named a key we could not resolve. Write
+    // the key straight back rather than returning null: dropping it would
+    // silently delete a filter the user can still see on screen, because a
+    // definition was renamed. It starts resolving again the moment a
+    // property answers to that name.
+    if (!c.unresolvedKey) return null
+    return { kind: 'property', key: c.unresolvedKey, op: c.op, values: c.values }
+  }
+  // A definition trashed while the panel was open keeps the key the
+  // clause was read with, so the filter survives and matches nothing.
+  const key = keyById(c.propertyId) ?? c.unresolvedKey
+  if (!key) return null
+  return { kind: 'property', key, op: c.op, values: c.values }
 }
 
 export function draftToQuery(
@@ -197,67 +228,70 @@ function filterToClause(
   idByKey: (key: string) => string | undefined,
 ): ClauseDraft | null {
   const { not, inner } = unwrap(node)
-  if (inner.kind === 'tag') {
-    const { op, tags } = tagFilterParts(inner)
-    return { id: nextDraftId(), kind: 'tag', op, tags, not }
-  }
-  if (inner.kind === 'relation') {
-    // A stored Part of with no depth goes through the whole chain; another
-    // relation keeps the default, for a switch to Part of.
-    const depth = inner.relation === 'part-of' ? (inner.depth ?? 0) : PART_OF_DEFAULT_DEPTH
-    return { id: nextDraftId(), kind: 'relation', relation: inner.relation, target: inner.target, depth, not }
-  }
-  if (inner.kind === 'text') {
-    return { id: nextDraftId(), kind: 'text', text: inner.text, exact: inner.exact ?? false, not }
-  }
-  if (inner.kind === 'meaning') {
-    // A Not around it (only an edit outside Aleph writes one) matches
-    // nothing until saved again; the draft shows the clause itself.
-    return { id: nextDraftId(), kind: 'meaning', text: inner.text, count: inner.count ?? MEANING_DEFAULT_COUNT, not: false }
-  }
-  if (inner.kind === 'task') {
-    return { id: nextDraftId(), kind: 'task', state: inner.state, not }
-  }
-  if (inner.kind === 'shape') {
-    return { id: nextDraftId(), kind: 'shape', shape: inner.shape, not }
-  }
-  if (inner.kind === BLOCK_KIND) {
-    return { id: nextDraftId(), kind: BLOCK_KIND, is: inner.is, not }
-  }
-  if (inner.kind === 'origin') {
-    return { id: nextDraftId(), kind: 'origin', from: inner.from, edited: inner.edited ?? 'any', not }
-  }
-  if (inner.kind === 'time') {
-    return {
-      id: nextDraftId(),
-      kind: 'time',
-      field: inner.field,
-      op: inner.op,
-      date: inner.date ?? '',
-      days: inner.days ?? 7,
-      not,
+  switch (inner.kind) {
+    case 'tag': {
+      const { op, tags } = tagFilterParts(inner)
+      return { id: nextDraftId(), kind: 'tag', op, tags, not }
     }
-  }
-  if (inner.kind === 'property') {
-    // An unresolvable key yields an empty id, which renders as an unset
-    // property picker rather than a silently wrong one, but the key itself
-    // is kept so the next save can hand it back intact.
-    const resolved = inner.key !== undefined ? idByKey(inner.key) : undefined
-    const propertyId = resolved ?? ''
-    return {
-      id: nextDraftId(),
-      kind: 'property',
-      propertyId,
-      op: inner.op ?? 'has-any',
-      values: inner.values ?? [],
-      not,
-      ...(inner.key !== undefined && resolved === undefined
-        ? { unresolvedKey: inner.key }
-        : {}),
+    case 'relation': {
+      // A stored Part of with no depth goes through the whole chain; another
+      // relation keeps the default, for a switch to Part of.
+      const depth = inner.relation === 'part-of' ? (inner.depth ?? 0) : PART_OF_DEFAULT_DEPTH
+      return { id: nextDraftId(), kind: 'relation', relation: inner.relation, target: inner.target, depth, not }
     }
+    case 'text':
+      return { id: nextDraftId(), kind: 'text', text: inner.text, exact: inner.exact ?? false, not }
+    case 'meaning':
+      // A Not around it (only an edit outside Aleph writes one) matches
+      // nothing until saved again; the draft shows the clause itself.
+      return { id: nextDraftId(), kind: 'meaning', text: inner.text, count: inner.count ?? MEANING_DEFAULT_COUNT, not: false }
+    case 'task':
+      return { id: nextDraftId(), kind: 'task', state: inner.state, not }
+    case 'shape':
+      return { id: nextDraftId(), kind: 'shape', shape: inner.shape, not }
+    case BLOCK_KIND:
+      return { id: nextDraftId(), kind: BLOCK_KIND, is: inner.is, not }
+    case 'origin':
+      return { id: nextDraftId(), kind: 'origin', from: inner.from, edited: inner.edited ?? 'any', not }
+    case 'time':
+      return {
+        id: nextDraftId(),
+        kind: 'time',
+        field: inner.field,
+        op: inner.op,
+        date: inner.date ?? '',
+        days: inner.days ?? 7,
+        not,
+      }
+    case 'property':
+      return propertyClause(inner, not, idByKey)
+    default:
+      // Nested groups aren't represented in the flat MVP UI — drop them.
+      return null
   }
-  // Nested groups aren't represented in the flat MVP UI — drop them.
-  return null
+}
+
+function propertyClause(
+  inner: Extract<FilterNode, { kind: 'property' }>,
+  not: boolean,
+  idByKey: (key: string) => string | undefined,
+): ClauseDraft {
+  // An unresolvable key yields an empty id, which renders as an unset
+  // property picker rather than a silently wrong one, but the key itself
+  // is kept so the next save can hand it back intact.
+  const resolved = inner.key !== undefined ? idByKey(inner.key) : undefined
+  const propertyId = resolved ?? ''
+  return {
+    id: nextDraftId(),
+    kind: 'property',
+    propertyId,
+    op: inner.op ?? 'has-any',
+    values: inner.values ?? [],
+    not,
+    ...(inner.key !== undefined && resolved === undefined
+      ? { unresolvedKey: inner.key }
+      : {}),
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -289,24 +323,37 @@ export function allowedPropertiesFor(
   for (const c of clauses) {
     const tags = positiveTagsOf(c)
     if (c.kind !== 'tag' || tags.length === 0) continue
-    const schemas = tags.map(schemaOf)
-    let clauseSet: Set<string> | null = null
-    if (c.op === 'has-all') {
-      for (const ids of schemas) {
-        if (!ids) continue
-        if (clauseSet === null) clauseSet = new Set(ids)
-        else for (const v of clauseSet) if (!ids.has(v)) clauseSet.delete(v)
-      }
-    } else {
-      if (schemas.some((ids) => ids === undefined)) continue
-      clauseSet = new Set()
-      for (const ids of schemas) for (const v of present(ids)) clauseSet.add(v)
-    }
+    const clauseSet = clauseProperties(c.op, tags.map(schemaOf))
     if (clauseSet === null) continue
     if (out === null) out = clauseSet
-    else for (const v of out) if (!clauseSet.has(v)) out.delete(v)
+    else keepOnly(out, clauseSet)
   }
   return out
+}
+
+/** The properties one tag clause allows, from its tags' schemas; null when they constrain nothing yet. */
+function clauseProperties(op: TagOp, schemas: Array<Set<string> | undefined>): Set<string> | null {
+  if (op === 'has-all') return intersectionOf(schemas)
+  if (schemas.some((ids) => ids === undefined)) return null
+  const union = new Set<string>()
+  for (const ids of schemas) for (const v of present(ids)) union.add(v)
+  return union
+}
+
+/** What every loaded schema holds; null when none is loaded. */
+function intersectionOf(schemas: Array<Set<string> | undefined>): Set<string> | null {
+  let clauseSet: Set<string> | null = null
+  for (const ids of schemas) {
+    if (!ids) continue
+    if (clauseSet === null) clauseSet = new Set(ids)
+    else keepOnly(clauseSet, ids)
+  }
+  return clauseSet
+}
+
+/** `set` without what `keep` lacks. */
+function keepOnly(set: Set<string>, keep: ReadonlySet<string>): void {
+  for (const v of set) if (!keep.has(v)) set.delete(v)
 }
 
 // ---------------------------------------------------------------------------
