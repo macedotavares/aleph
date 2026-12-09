@@ -1,7 +1,8 @@
 // Rows and lists for the row gestures' cases (outline-edits.test.ts and
 // outline-edits-gestures.test.ts): a list of rows, with the facts a row shows.
 
-import type { BlockWithPlacement, RowFacts, TaskState } from './types/block.js'
+import type { BlockWithPlacement, TaskState } from './types/block.js'
+import type { RowFacts } from './types/row-facts.js'
 
 export const facts = (children: number, total = 0, done = 0): RowFacts => ({ places: 1, children, tasks: { done, total }, fields: 'none', links: {} })
 

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { present, type BlockWithPlacement, type GraphSnapshot, type SnapshotNode } from '@aleph/shared'
-import { hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, formulaStoredText, hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -39,7 +39,8 @@ import { createWorkspaceSession, type WorkspaceSession } from '../workspace-sess
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { loadSerializeData } from './serialize-data.js'
-import { buildSnapshot, filteredListsOf, filterResults, searchNodesOf, searchResults, SnapshotWriter, withResults } from './snapshot.js'
+import { buildSnapshot, filteredListsOf, filterResults, formulaNodesOf, searchNodesOf, searchResults, SnapshotWriter, withFormulas, withResults } from './snapshot.js'
+import { FormulaKeeper } from '../services/formula-kept.js'
 import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
 import { DB_FILENAME } from '../db/index.js'
 import { readFolderText, saveFolder, writeFolderText } from './test-support.js'
@@ -460,6 +461,45 @@ async function after(ms: number): Promise<void> {
   await turns()
 }
 
+// A formula row on the phone (FX2, 2.10): its title is its text as typed, links
+// by their labels; its result rides in `formula`, none while pending.
+describe('a formula row on the phone', () => {
+  let root: string
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'aleph-snapshot-'))
+  })
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('carries its text as typed and the result the keeper holds, and none while it is pending', async () => {
+    writeFolderText(root, SOURCE)
+    const db = openIndex(join(root, 'index'), root)
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    try {
+      updateBlock(ctx, STEP, '800', null)
+      setBlockKind(ctx, DETAIL, 'formula')
+      updateBlock(ctx, DETAIL, formulaStoredText(`Yearly =[[id:${STEP}][Rent]]*12`, FILE_FORMULA_OPTIONS), null)
+      const snapshot = present(buildSnapshot(ctx, loadSerializeData(db)))
+      expect(formulaNodesOf(snapshot)).toEqual([DETAIL])
+      expect(present(snapshot.nodes[DETAIL]).title).toBe('Yearly =[[Rent]]*12')
+      expect(present(snapshot.nodes[DETAIL]).runs).toBeUndefined()
+      expect(present(snapshot.nodes[DETAIL]).formula).toBeUndefined()
+      const keeper = new FormulaKeeper()
+      const withKeeper: Ctx = { ...ctx, formulas: keeper }
+      keeper.open(withKeeper)
+      expect(keeper.snapshotOf([DETAIL]).size).toBe(0)
+      await keeper.settled()
+      const written = withFormulas(snapshot, keeper.snapshotOf(formulaNodesOf(snapshot)))
+      // As the Mac shows it at rest, its thousands set apart by a narrow space.
+      expect(present(written.nodes[DETAIL]).formula).toEqual({ name: 'Yearly', value: '9\u202f600' })
+      expect(snapshotProblems(written)).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+})
+
 describe('the snapshot’s cadence', () => {
   let root: string
   let db: Database
@@ -565,6 +605,25 @@ describe('the snapshot’s cadence', () => {
       expect(stoppedAt()?.limit).toBe(1)
       s.close()
     })
+  })
+
+  // A formula reading the clock changes at midnight with nothing saved (FX2, 2.10).
+  it('writes a formula’s value changed at midnight within its quiet, with nothing saved', async () => {
+    setBlockKind(ctx, STEP, 'formula')
+    edit(formulaStoredText('=TODAY()', FILE_FORMULA_OPTIONS))
+    const keeper = new FormulaKeeper()
+    keeper.open({ ...ctx, formulas: keeper }, new Date(2026, 9, 20, 23, 59))
+    await keeper.settled()
+    const s = new SnapshotWriter({ folder: root, ctx: () => ctx, builds: () => snapshotsHere(root, () => db), pending: () => false, siteIcons: () => ({}), formulas: ids => keeper.snapshotOf(ids) })
+    s.saved()
+    await after(10_000)
+    const before = present(present(present(written()).nodes[STEP]).formula)
+    expect(keeper.midnight(ctx, new Date(2026, 9, 21, 0, 0, 1))).toEqual([STEP])
+    s.formulasChanged()
+    await after(10_000)
+    expect(present(present(written()).nodes[STEP]).formula).toEqual(keeper.snapshotOf([STEP]).get(STEP))
+    expect(present(present(written()).nodes[STEP]).formula).not.toEqual(before)
+    s.close()
   })
 
   it('is written 10 s after the last save', async () => {

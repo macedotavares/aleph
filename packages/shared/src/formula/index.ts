@@ -8,6 +8,6 @@ export { escapeFormulaMarkup, formulaShownText, formulaStoredText } from './stor
 export { rowValue } from './row-value.js'
 export { readNumber, formatNumber } from './numbers.js'
 export { FORMULA_SIGNATURES } from './functions.js'
-export { toText as formulaValueText } from './values.js'
+export { toText as formulaValueText, ERRORS as FORMULA_ERRORS } from './values.js'
 export { errorDetail, formulaErrorWords, type ErrorDetail } from './words.js'
 export { formulaShown, groupedNumber, type FormulaShown } from './shown.js'

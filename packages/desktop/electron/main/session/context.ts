@@ -23,6 +23,7 @@ import { HolderKeeper } from '../services/holders-kept.js'
 import { UnlinkedKeeper } from '../services/unlinked-kept.js'
 import { DaysKeeper } from '../services/days-kept.js'
 import { ListFilters } from '../services/list-filter.js'
+import type { FormulaKeeper } from '../services/formula-kept.js'
 import type { SearchRuns } from '../services/search-runs.js'
 import type { OpenedByJob } from '../open-job.js'
 import type { RebuildBehind, StartRebuild } from '../rebuild-behind.js'
@@ -267,12 +268,14 @@ export interface SessionOpen {
   unlinked: UnlinkedKeeper
   days: DaysKeeper
   filters: ListFilters
+  formulas: FormulaKeeper
   later: Set<string>
   laterTimer: NodeJS.Timeout | null
   midnightTimer: NodeJS.Timeout | null
   armMidnight: () => void
   keeping: (from: ChangeSets) => { drain: () => ChangeSetBody | null }
   clearKept: () => void
+  numbersMayHaveChanged: () => void
   // `./copies.ts`
   copiesRole: {
     writes: () => boolean

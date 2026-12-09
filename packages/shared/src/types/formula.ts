@@ -140,6 +140,14 @@ export interface FormulaReads {
   readonly clock: boolean
 }
 
+/**
+ * A formula's result as the main process keeps it (FX2,
+ * docs/plans/fx2-formula-rows.md 2.4): its value, or pending while the
+ * keeper's first build or a long list's read is out. Also what a link to any
+ * node yields, for the faint values beside a formula's links.
+ */
+export type KeptFormula = { readonly value: FormulaValue } | { readonly pending: true }
+
 /** What a function's argument takes: one value, a list, or either (a link standing for a value or its rows). */
 export type FormulaSlot = 'value' | 'list' | 'either'
 

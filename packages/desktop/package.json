@@ -19,7 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:guarded": "bash scripts/vitest-guarded.sh",
-    "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf open-heap version-scan",
+    "test:perf": "ALEPH_PERF=1 vitest run pipeline-perf open-heap version-scan formula-perf",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p e2e && tsc --noEmit -p audit",
     "test:e2e": "playwright test",
     "efficiency": "playwright test --config audit/playwright.config.ts",

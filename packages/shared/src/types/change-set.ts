@@ -16,8 +16,10 @@ import type { GraphDelta } from './graph.js'
  * into one), and the calendar's days (a list of the Calendar, a year or a
  * month changed): a new one's id names no list or row a window shows before.
  * `meaning`: the semantic index's status, at each pass's end (EA9).
+ * `formulas`: every formula's value, worked out again (FX2): the keeper
+ * rebuilt at a reload, a whole take or a change of the numbers settings.
  */
-export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days' | 'meaning'
+export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days' | 'meaning' | 'formulas'
 
 /** What one or more writes changed. Ids by kind. */
 export interface ChangeSet {
@@ -64,6 +66,12 @@ export interface ChangeSet {
    * Made here where a page shows it.
    */
   pins?: string[]
+  /**
+   * Formula rows whose values changed (FX2, docs/plans/fx2-formula-rows.md
+   * 2.4): a window showing one reads its value again
+   * (`read_formula_values`). Present only when there are some.
+   */
+  formulas?: string[]
   /**
    * What the writes changed of the kept graph (EA14b,
    * docs/plans/ea14-the-graph-at-a-million.md, §1), when they changed it.

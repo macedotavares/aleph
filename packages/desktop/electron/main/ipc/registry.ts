@@ -13,6 +13,7 @@ import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityRepo
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
+import * as formulaKept from '../services/formula-kept.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
@@ -158,6 +159,8 @@ const UNCHECKED: Record<string, Handler> = {
   get_list_counts: (c, x) => rowFacts.listCounts(c, a(x, 'ids')),
   list_file_nodes: c => assetLinks.listFileNodes(c),
   list_calendar_days: c => calendarBlocks.calendarDays(c),
+  // Each id's value as a link to it yields it, a formula's kept (FX2).
+  read_formula_values: (c, x) => formulaKept.readFormulaValues(c, a<string[]>(x, 'ids')),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => { tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')) },
   get_clippings_tag: c => tagClippings.getClippingsTag(c),

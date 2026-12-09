@@ -26,7 +26,8 @@ import {
   type Merge,
 } from './outline-edits.js'
 import { facts, outline, ranked, row } from './outline-test-rows.js'
-import type { BlockWithPlacement, RowFacts } from './types/block.js'
+import type { BlockWithPlacement } from './types/block.js'
+import type { RowFacts } from './types/row-facts.js'
 import type { TaskState } from './types/block.js'
 import type { MadeUnder, OutlineOp } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'

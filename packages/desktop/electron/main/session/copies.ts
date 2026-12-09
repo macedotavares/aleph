@@ -46,5 +46,7 @@ export function installCopies(s: SessionOpen): void {
     builds: () => s.snapshotBuilds,
     pending: () => s.dirty || s.timer !== null || s.flight !== null || s.saveOwed || s.taking || s.writing,
     siteIcons: () => keptSiteIcons(s.appDataDir, workspaceSettings(s.folder).previews),
+    // Each formula's result as the keeper holds it (FX2): one still pending is written without.
+    formulas: (ids) => s.formulas.snapshotOf(ids),
   })
 }

@@ -16,7 +16,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { present, TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
+import { FORMULA_KIND, present, TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import {
   DIRECTOR,
   DONE,
@@ -34,6 +34,7 @@ import {
   TODO,
   WRITE,
   seeded,
+  storedFormula,
   walkOps,
   type Check,
 } from '../../test-support/writer-workspace.js'
@@ -488,6 +489,33 @@ describe('a change set names what each write changed', () => {
     expect(globalsOf(changes)).not.toContain('days')
     createBlock(ctx, 'under it', null, DAY, 'a0')
     expect(globalsOf(changes)).not.toContain('days')
+  })
+
+  // The formulas' keeper reads again the rows that are formulas or were (FX2,
+  // `services/formula-kept.ts`): made, written, turned back, trashed and
+  // restored. A write to any other row names none, so the keeper runs no
+  // statement for it.
+  it('names the rows that are formulas or were, and no other, to the formulas’ keeper', () => {
+    const { ctx, changes } = session()
+    const formulaRows = () => changes.drain()?.formulaRows ?? []
+    updateBlock(ctx, STEP, 'Text', null)
+    expect(formulaRows()).toEqual([])
+    setBlockKind(ctx, STEP, FORMULA_KIND)
+    expect(formulaRows()).toEqual([STEP])
+    updateBlock(ctx, STEP, storedFormula('Total =SUM(ABOVE)'), null)
+    expect(formulaRows()).toEqual([STEP])
+    setBlockNote(ctx, STEP, 'A note')
+    expect(formulaRows()).toEqual([])
+    trashBlock(ctx, STEP)
+    expect(formulaRows()).toEqual([STEP])
+    restoreBlock(ctx, STEP)
+    expect(formulaRows()).toEqual([STEP])
+    setBlockKind(ctx, STEP, null)
+    expect(formulaRows()).toEqual([STEP])
+    const made = createBlock(ctx, storedFormula('=1'), null, HOME, 'zz').block.id
+    expect(formulaRows()).toEqual([])
+    setBlockKind(ctx, made, FORMULA_KIND)
+    expect(formulaRows()).toEqual([made])
   })
 
   it('a row whose text holds a date names no days', () => {

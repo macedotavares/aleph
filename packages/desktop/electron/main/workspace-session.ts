@@ -576,7 +576,9 @@ export function createWorkspaceSession(
     keepSettingsIn(folder, {
       read: () => settingsFromIndex(s.db),
       write: next => {
-        if (writeSettingsToIndex(s.db, next, Date.now())) s.requestOrgSync()
+        if (!writeSettingsToIndex(s.db, next, Date.now())) return
+        s.requestOrgSync()
+        s.numbersMayHaveChanged()
       },
       // Checking writes the index: a large write of your own in slices goes first, and the next ask checks (EA15b part 3).
       check: () => {
@@ -587,6 +589,7 @@ export function createWorkspaceSession(
         const { library } = settingsFromIndex(s.db)
         if (!settingsEqual(was.library, library)) applyLibraryView(s.db, library, Date.now())
         s.requestOrgSync()
+        s.numbersMayHaveChanged()
       },
     })
     // A folder whose settings record no zone records the one the open read in, now in the index.
@@ -608,6 +611,7 @@ export function createWorkspaceSession(
         unlinked: s.unlinked,
         days: s.days,
         filters: s.filters,
+        formulas: s.formulas,
         workspace: workspaceKey(folder),
         indexDir: dir,
         folder,
@@ -658,6 +662,8 @@ export function createWorkspaceSession(
     s.syncLabelsNote()
     s.startWatching()
     s.armMidnight()
+    // Every formula found, and its value worked out in tasks after the open (FX2).
+    s.formulas.open(current.ctx)
     if (s.indexLoad !== LOAD_STAMP) s.rebuildBehind()
     // A rename's holders an earlier session left behind (a quit or a crash
     // mid-catch-up) follow once the launch's writes pause (EA15b part 2c).

@@ -186,6 +186,18 @@ export function sendMeaning(related: readonly string[]): void {
 }
 
 /**
+ * Formulas whose values changed with no write (FX2, `../services/formula-kept.ts`):
+ * a long list's read landed, the clock passed midnight; or every formula's,
+ * worked out again (the first build's end, a change of the numbers settings).
+ * A window showing one reads its value again.
+ */
+export function sendFormulas(ids: readonly string[] | 'all'): void {
+  if (ids !== 'all' && ids.length === 0) return
+  const base = { seq: ++seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [] }
+  send(ids === 'all' ? { ...base, globals: ['formulas'] } : { ...base, formulas: [...ids], globals: [] })
+}
+
+/**
  * Lists whose rows changed with no write: a filtered list letting go of a
  * row you stopped typing in (`list-filter.ts`). A window reads them again.
  */

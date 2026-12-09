@@ -22,7 +22,7 @@
 // tables since the last one (`change-set-check.ts`).
 
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
+import { DAYS_BLOCK_ID, FORMULA_KIND, TAGS_BLOCK_ID, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
 import { statement } from './db/statements.js'
 import { ChangeSetCheck } from './change-set-check.js'
 import { settleCounts } from './services/kept-counts.js'
@@ -48,6 +48,13 @@ export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
   followers?: string[]
   /** The years whose days the Calendar's kept list reads again (`services/days-kept.ts`); the main process's alone, taken off before the windows hear the rest. */
   daysIn?: { calendar: boolean; years: string[] }
+  /**
+   * Blocks that are formulas or were, whose text or kind changed, made,
+   * deleted, trashed or restored: the formulas' keeper reads them again
+   * (`services/formula-kept.ts`, FX2); the main process's alone, taken off
+   * before the windows hear the rest.
+   */
+  formulaRows?: string[]
 }
 
 /**
@@ -61,6 +68,8 @@ export type RawKind =
   | 'kind'
   /** A block whose text or kind changed: the semantic pass reads the rows under it again. */
   | 'label'
+  /** A block that is a formula or was, whose text or kind changed, made, deleted, trashed or restored (FX2). */
+  | 'formula'
   /** A block whose text changed from or to a date's shape (`2026-09-30 …`): a day's date may change with it. */
   | 'dayText'
   /** A block ticked, unticked or given a box: its parents count their tasks again (a row's "2/5"). */
@@ -144,9 +153,18 @@ const WATCHED: readonly Watch[] = [
       { kind: 'task', id: 'new.id', when: 'new.task_state IS NOT NULL' },
       // A take or a reload writes a row with its Made at already set: its place follows, as on a stamp.
       { kind: 'refs', id: 'new.made_at', when: 'new.made_at IS NOT NULL' },
+      { kind: 'formula', id: 'new.id', when: `new.kind = '${FORMULA_KIND}'` },
     ],
-    delete: [{ kind: 'refs', id: 'old.made_at', when: 'old.made_at IS NOT NULL' }],
+    delete: [
+      { kind: 'refs', id: 'old.made_at', when: 'old.made_at IS NOT NULL' },
+      { kind: 'formula', id: 'old.id', when: `old.kind = '${FORMULA_KIND}'` },
+    ],
     update: [
+      {
+        kind: 'formula',
+        id: 'new.id',
+        when: `(old.kind IS '${FORMULA_KIND}' OR new.kind IS '${FORMULA_KIND}') AND (old.content IS NOT new.content OR old.kind IS NOT new.kind)`,
+      },
       { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
       { kind: 'label', id: 'new.id', when: 'old.content IS NOT new.content OR old.kind IS NOT new.kind' },
       {
@@ -185,7 +203,13 @@ const WATCHED: readonly Watch[] = [
     ],
     delete: [{ kind: 'placed', id: 'old.block_id', when: NO_OTHER_PLACE('old') }],
   },
-  { table: 'trash', names: r => [{ kind: 'trash', id: `${r}.block_id` }] },
+  {
+    table: 'trash',
+    names: r => [{ kind: 'trash', id: `${r}.block_id` }],
+    // A formula trashed or restored: the formulas' keeper reads it again (FX2).
+    insert: [{ kind: 'formula', id: 'new.block_id', when: `EXISTS (SELECT 1 FROM main.blocks WHERE id = new.block_id AND kind = '${FORMULA_KIND}')` }],
+    delete: [{ kind: 'formula', id: 'old.block_id', when: `EXISTS (SELECT 1 FROM main.blocks WHERE id = old.block_id AND kind = '${FORMULA_KIND}')` }],
+  },
   { table: 'block_tags', names: r => [{ kind: 'tags', id: `${r}.block_id` }, { kind: 'tagName', id: `${r}.tag` }] },
   { table: 'block_properties', names: r => [{ kind: 'fields', id: `${r}.block_id` }] },
   { table: 'block_hidden_fields', names: r => [{ kind: 'fields', id: `${r}.block_id` }] },
@@ -511,6 +535,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     globals: [...globals],
     ...(get('label').size > 0 ? { renamed: [...get('label')] } : {}),
     ...(daysIn === null ? {} : { daysIn }),
+    ...(get('formula').size > 0 ? { formulaRows: [...get('formula')] } : {}),
   }
 }
 

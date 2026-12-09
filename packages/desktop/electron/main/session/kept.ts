@@ -1,10 +1,10 @@
 // The kept views: the search nodes' results, the long lists, the holders, the Unlinked mentions,
-// the Calendar's days and the filtered lists, each change set taken into them, and the search
-// nodes whose answers turn with the clock.
+// the Calendar's days, the filtered lists and the formulas' values, each change set taken into
+// them, and the search nodes and formulas whose answers turn with the clock.
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import { takeGraphDelta } from '../services/graph-kept.js'
-import { changeSeq, sendLists, sendSearchResults, setChangeSource } from '../ipc/graph-changed.js'
+import { changeSeq, sendFormulas, sendLists, sendSearchResults, setChangeSource } from '../ipc/graph-changed.js'
 import { ChangeSets } from '../change-sets.js'
 import { SearchKeeper } from '../services/search-kept.js'
 import { ListKeeper } from '../services/list-kept.js'
@@ -12,6 +12,9 @@ import { HolderKeeper } from '../services/holders-kept.js'
 import { UnlinkedKeeper } from '../services/unlinked-kept.js'
 import { DaysKeeper } from '../services/days-kept.js'
 import { ListFilters } from '../services/list-filter.js'
+import { FormulaKeeper } from '../services/formula-kept.js'
+import { getSearchQuery } from '../services/search-queries.js'
+import { searchResultIds } from '../services/search.js'
 import { type SessionOpen } from './context.js'
 
 /** After the last change set, how long before the search nodes no re-test keeps are named (EA8). */
@@ -38,6 +41,17 @@ export function installKept(s: SessionOpen): void {
   // a change set names the lists whose shown rows it changed. The
   // Library's is built on the same thread (docs/plans/library-filter.md).
   s.filters = new ListFilters(sendLists, { runs: searchRuns === null ? null : (filter, limit, meaning) => searchRuns.run(filter, limit, meaning) })
+  // And every formula's value (FX2, docs/plans/fx2-formula-rows.md 2.4):
+  // a long list it reads is read on the same thread, a search node's
+  // results come from the kept searches, and a value that lands outside a
+  // change set goes to the windows in one of its own.
+  s.formulas = new FormulaKeeper({
+    wholeRows: searchRuns === null ? null : (parentId, mark) => searchRuns.formulaRows(parentId, mark),
+    searchRows: async (ctx, id) => (getSearchQuery(ctx, id) === null ? null : await searchResultIds(ctx, id)),
+    heard: (ids) => {
+      if (s.current !== null) sendFormulas(ids)
+    },
+  })
   // Each change set names the search nodes whose results changed, and
   // the phone's snapshot hears them; a node whose query no re-test keeps
   // is named once writing pauses, in a change set of its own.
@@ -57,6 +71,10 @@ export function installKept(s: SessionOpen): void {
           const nodes = s.searches.midnight()
           s.snapshots.searchesChanged(nodes)
           sendSearchResults(nodes)
+          // A formula reading TODAY changes too, and the phone's snapshot is written again with it.
+          const formulas = s.formulas.midnight(s.current.ctx)
+          sendFormulas(formulas)
+          if (formulas.length > 0) s.snapshots.formulasChanged()
         }
         s.armMidnight()
       },
@@ -83,9 +101,10 @@ export function installKept(s: SessionOpen): void {
       delete body.renamed
       // The holders a node's name settled names are the kept searches'
       // to leave out (EA15b part 2); a window reads them as any.
-      const { followers, daysIn } = body
+      const { followers, daysIn, formulaRows } = body
       delete body.followers
       delete body.daysIn
+      delete body.formulaRows
       if (s.current === null) return body
       if (s.taking) {
         // A large take lands in ticks (part 8c): the kept searches and
@@ -101,6 +120,11 @@ export function installKept(s: SessionOpen): void {
       s.days.take(s.current.ctx.db, body, daysIn)
       const named = s.searches.take(s.current.ctx, followers === undefined ? body : { ...body, followers })
       body.results = named.now
+      // The formulas, once the search nodes' results are known (FX2).
+      // A search node named later is read again now, its query run whole where no re-test keeps it.
+      const taken = { ...body, results: [...named.now, ...named.later], ...(formulaRows === undefined ? {} : { formulaRows }) }
+      const formulas = s.formulas.take(s.current.ctx, taken)
+      if (formulas.length > 0) body.formulas = formulas
       s.snapshots.searchesChanged([...named.now, ...named.later])
       for (const id of named.later) s.later.add(id)
       if (s.later.size > 0) {
@@ -116,9 +140,16 @@ export function installKept(s: SessionOpen): void {
     },
   })
   setChangeSource(s.keeping(s.changes))
+  // A change of the numbers settings, from a window, the file or another device, works every
+  // formula out again, and the phone's snapshot is written again with them (FX2).
+  s.numbersMayHaveChanged = () => {
+    if (s.current !== null && s.formulas.numbersChanged(s.current.ctx)) s.snapshots.formulasChanged()
+  }
   // The kept views read everything again: the index built again, a large write rolled back, or a take landed.
   s.clearKept = () => {
     for (const kept of [s.searches, s.lists, s.holders, s.unlinked, s.days, s.filters]) kept.clear()
     s.snapshots.searchesChanged('all')
+    // The formulas are worked out again on the index open then, in a task (FX2).
+    s.formulas.rebuild(() => s.current?.ctx ?? null)
   }
 }

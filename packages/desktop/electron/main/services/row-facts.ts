@@ -10,7 +10,7 @@
 // `row-facts.test.ts` holds each fact to the per-block read it replaces
 // (`getPlaceCount`, `getBlockProperties`) over the writer's cases and walk.
 
-import { repeatOrgDates, type RowFacts, present } from '@aleph/shared'
+import { FORMULA_KIND, repeatOrgDates, type KeptFormula, type RowFacts, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
@@ -266,7 +266,7 @@ function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<s
  */
 export function attachRowFacts(
   ctx: Ctx,
-  all: Array<{ block: { id: string }; facts?: RowFacts }>,
+  all: Array<{ block: { id: string; kind?: string | null }; facts?: RowFacts }>,
   places: ReadonlyMap<string, { places: number }>,
   cap = ROW_FACTS_CAP,
 ): void {
@@ -289,6 +289,13 @@ export function attachRowFacts(
       ...(dates.repeats.has(id) ? { repeats: true as const } : {}),
       ...(dates.dated.has(id) ? { dated: true as const } : {}),
       ...origins.get(id),
+      ...formulaFact(ctx, row.block),
     }
   }
+}
+
+/** A formula row's value as the keeper holds it, or pending (FX2); nothing for another row, or with no keeper. */
+function formulaFact(ctx: Ctx, block: { id: string; kind?: string | null }): { formula?: KeptFormula } {
+  if (ctx.formulas === undefined || block.kind !== FORMULA_KIND) return {}
+  return { formula: ctx.formulas.fact(block.id) ?? { pending: true } }
 }

@@ -6,7 +6,8 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { BlockKind, RemovedRow, RowFacts, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { BlockKind, RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { RowFacts } from './row-facts.js'
 
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {

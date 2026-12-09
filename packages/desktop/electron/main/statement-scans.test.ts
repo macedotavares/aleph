@@ -43,13 +43,14 @@ import {
 import { getBlockReferences, getInverseRelations } from './services/references.js'
 import { getChildren } from './services/child-rows.js'
 import { isClonePlacement } from './services/complete-rows.js'
-import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
+import { compileQuery, executeSearchQuery, retestBlocks, setBlockKind } from './services/search.js'
 import { madeUnder } from './services/outline-edit.js'
 import { setTagChildTag } from './services/tag-children.js'
 import { restoreBlock } from './services/trash.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
-import { LIBRARY_RESTING_VIEW, hostTimeZone, present, type BlockView, type FilterNode } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, FORMULA_KIND, LIBRARY_RESTING_VIEW, formulaStoredText, hostTimeZone, present, type BlockView, type FilterNode } from '@aleph/shared'
+import { FormulaKeeper } from './services/formula-kept.js'
 import { PlacesCopy, placesHere } from './graph-places.js'
 import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { markIndexDirty, readOrgFileRecords } from './org-file-state.js'
@@ -494,6 +495,43 @@ describe("the statements a gesture's services run", () => {
     expect([...ran.keys()].filter((sql) => sql.includes('WHERE m.parent_id = ?'))).toHaveLength(1)
     expect(scans).toEqual([])
     expect(lists).toEqual([])
+  })
+
+  // The formulas' keeper (FX2, `services/formula-kept.ts`) opens on the
+  // formula rows alone, and what they read: a list's rows, a node by its id,
+  // the row above. A write to a row a formula reads reads that row again.
+  // Neither reads a large table whole.
+  it("the formulas' keeper, opening and taking a write to a row a formula reads, reads no table whole", async () => {
+    const changes = new ChangeSets(ctx.db)
+    changes.install()
+    const shorten = (sql: string) => sql.replace(/\s+/g, ' ').slice(0, 220)
+    const made = [id(5), id(6), id(7)]
+    const typed = ['Total =SUM(CHILDREN)', `=[[id:${id(1)}][a]]*2`, '=SUM(ABOVE)']
+    try {
+      made.forEach((row, at) => {
+        setBlockKind(ctx, row, FORMULA_KIND)
+        updateBlock(ctx, row, formulaStoredText(present(typed[at]), FILE_FORMULA_OPTIONS), null)
+      })
+      changes.drain()
+      const keeper = new FormulaKeeper()
+      const kept: Ctx = { ...ctx, formulas: keeper }
+      ran.clear()
+      recording = true
+      try {
+        keeper.open(kept)
+        await keeper.settled()
+        updateBlock(ctx, id(1), '42', null)
+        keeper.take(kept, { ...(changes.drain() ?? { blocks: [], places: [], lists: [] }), results: [] })
+      } finally {
+        recording = false
+      }
+      expect(keeper.fact(present(made[1]))).toEqual({ value: { kind: 'number', value: 84 } })
+      expect(ran.size).toBeGreaterThan(0)
+      const scans = [...ran].flatMap(([sql, { db, args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${shorten(sql)}`))
+      expect(scans).toEqual([])
+    } finally {
+      changes.uninstall()
+    }
   })
 
   // A kept order runs at every write a long sorted list could see (EA10):

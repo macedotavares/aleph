@@ -110,8 +110,11 @@ export function installDevices(s: SessionOpen): void {
     console.log(`[document] took another device's writes in ${Math.round(performance.now() - start)} ms (${written(applied)})`)
     // The windows hear it as another device's (EA13b): a row being typed in follows it as a reload's.
     asDevice(s.requestOrgSync)
-    // And the settings it brought (EA13c).
-    if (applied.tables.includes('workspace_settings')) settingsTaken(s.folder)
+    // And the settings it brought (EA13c), the numbers among them (FX2).
+    if (applied.tables.includes('workspace_settings')) {
+      settingsTaken(s.folder)
+      s.numbersMayHaveChanged()
+    }
   }
 
   /**

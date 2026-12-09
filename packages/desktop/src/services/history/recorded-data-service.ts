@@ -522,6 +522,7 @@ export class RecordedLocalDataService implements LocalDataService {
   listFileNodes() { return this.raw.listFileNodes() }
   listClippingIds() { return this.raw.listClippingIds() }
   listCalendarDays() { return this.raw.listCalendarDays() }
+  readFormulaValues(ids: string[]) { return this.raw.readFormulaValues(ids) }
   fileNodeFor(path: string, exceptId: string) { return this.raw.fileNodeFor(path, exceptId) }
   // Choosing a colour is outside undo (docs/plans/tag-colours.md), like a pin.
   async setTagColor(tagId: string, color: string) {

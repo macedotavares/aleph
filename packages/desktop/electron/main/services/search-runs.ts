@@ -8,7 +8,8 @@
 // (EA10, `list-kept.ts`), and reads a node's holders whole in References'
 // order (EA15b part 9, `holders-kept.ts`), and a page's Unlinked mentions
 // (EA15b part 10, `unlinked-kept.ts`), and the Calendar's days by year
-// (E110, `days-kept.ts`). A thread that dies starts again a few times a session; past
+// (E110, `days-kept.ts`), and a long list's rows for a formula (FX2,
+// `formula-kept.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import type { BlockView, CalendarYear, FilterNode } from '@aleph/shared'
@@ -17,6 +18,7 @@ import { restartingThread } from '../threads.js'
 import type { OrderColumns } from './list-kept.js'
 import type { HolderColumns } from './holders-kept.js'
 import type { UnlinkedColumns } from './unlinked-kept.js'
+import type { ListColumns } from './formula-world.js'
 import type { UnlinkedRule } from './unlinked-mentions.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
 
@@ -35,6 +37,8 @@ export type SearchRunsRequest =
   | { type: 'unlinked'; id: number; pageId: string; rule: UnlinkedRule }
   /** The Calendar's days, read whole by year (E110). */
   | { type: 'days'; id: number }
+  /** A node's rows in their order, with each one's own value, read whole for a formula (FX2, `formula-kept.ts`). */
+  | { type: 'formula-rows'; id: number; parentId: string; mark: '.' | ',' }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -46,6 +50,8 @@ export interface SearchRunReply {
   holders?: HolderColumns
   unlinked?: UnlinkedColumns
   days?: CalendarYear[]
+  /** A node's rows for a formula: its columns, or null for a node gone. */
+  formulaRows?: { columns: ListColumns | null }
   error?: string
 }
 
@@ -60,6 +66,8 @@ export interface SearchRuns {
   unlinked(pageId: string, rule: UnlinkedRule): Promise<UnlinkedColumns | null>
   /** The Calendar's days read whole, by year, in the Calendar's order; null when the thread can't. */
   days(): Promise<CalendarYear[] | null>
+  /** A node's rows read whole with their own values by `mark` (`readListColumns`); null when the thread can't. */
+  formulaRows(parentId: string, mark: '.' | ','): Promise<{ columns: ListColumns | null } | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void
   stop(): void
@@ -103,6 +111,9 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
     },
     async days() {
       return (await ask((id) => ({ type: 'days', id }), 'search:days'))?.days ?? null
+    },
+    async formulaRows(parentId, mark) {
+      return (await ask((id) => ({ type: 'formula-rows', id, parentId, mark }), 'search:formula-rows'))?.formulaRows ?? null
     },
     reopened() {
       thread.post({ type: 'reopen' } satisfies SearchRunsRequest)

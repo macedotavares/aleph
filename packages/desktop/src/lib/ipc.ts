@@ -107,7 +107,7 @@ export function answerLocally(answers: LocalAnswers): void {
   localAnswers = answers
 }
 
-function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
+export function invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T> {
   const local = localAnswers?.(channel, args)
   if (local !== undefined) return local as Promise<T>
   // A past version in view: the call answers from it (H2).

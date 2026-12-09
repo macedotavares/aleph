@@ -134,7 +134,7 @@ export function installState(s: SessionOpen): void {
       s.document?.park()
       // No whole run starts on the search thread until it ends: the thread
       // reads committed rows alone, and would miss the slices made so far.
-      for (const kept of [s.searches, s.lists, s.holders, s.unlinked, s.days]) kept.hold()
+      for (const kept of [s.searches, s.lists, s.holders, s.unlinked, s.days, s.formulas]) kept.hold()
       s.filters.holdRuns()
       // The rows held for a redo, as they stand: a rollback puts them back so.
       markTaking(s.db)
@@ -164,7 +164,7 @@ export function installState(s: SessionOpen): void {
         }
       }
       // The runs that waited start now, on the write committed or rolled back.
-      for (const kept of [s.searches, s.lists, s.holders, s.unlinked, s.days]) kept.unhold()
+      for (const kept of [s.searches, s.lists, s.holders, s.unlinked, s.days, s.formulas]) kept.unhold()
       s.filters.unholdRuns()
       // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
       try {

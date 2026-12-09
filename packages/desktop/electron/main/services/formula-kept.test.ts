@@ -1,0 +1,323 @@
+// Every formula's value kept as the writes come (FX2, docs/plans/fx2-formula-rows.md
+// 2.4, `formula-kept.ts`). Over the writer's walk, with steps that write number
+// rows, make formulas reading links, CHILDREN, ABOVE and a search node, make
+// mention rows, make a cycle and break it, and trash and restore formulas (the
+// walk itself places clones, moves rows, trashes and restores them and edits
+// text), every kept value equals a keeper built from scratch after each write:
+// with the lists short, and with them past the keeper's lengths, read whole on
+// a thread that answers late and placed row by row. Then a formula never sums
+// itself, a cycle shows on each formula in it, TODAY changes at midnight, a
+// change set naming nothing a formula reads runs no statement, and a window's
+// read of values.
+//
+// The oracle is a second keeper, opened on the index as it stands: the same
+// evaluator over the same reads, so what is held is that each change set
+// reaches every value it changes. The evaluator's own answers are held by
+// `packages/shared/src/formula/evaluate.test.ts`; `formula-world.test.ts`
+// holds what a row yields.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { FORMULA_KIND, type KeptFormula } from '@aleph/shared'
+import { HOME, PROJECT, SEARCH, SOURCE, seeded, storedFormula, walkOps } from '../../../test-support/writer-workspace.js'
+import { counted } from '../../../test-support/counted.js'
+import { letGo } from '../../../test-support/let-go.js'
+import { ChangeSets } from '../change-sets.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import type { Ctx } from './context.js'
+import { FormulaKeeper } from './formula-kept.js'
+import { readFormulas, readListColumns } from './formula-world.js'
+import { executeSearchQuery, searchResultIds, setBlockKind } from './search.js'
+import { SearchKeeper } from './search-kept.js'
+import { getSearchQuery } from './search-queries.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { TrashHeldWatch } from './trash-held.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-formula-kept-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/**
+ * The walk's index with a keeper beside it and the kept searches before it,
+ * each change set given to both as the session's drain gives them. `late`:
+ * a long list is read on a thread that answers once the writes made right
+ * after have gone. `short`: the keeper's lengths lowered, so the walk's
+ * lists take the long path.
+ */
+function session(options: { late?: boolean; short?: boolean } = {}) {
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  const changes = new ChangeSets(db)
+  changes.install()
+  const searches = new SearchKeeper()
+  const heard: Array<readonly string[] | 'all'> = []
+  const keeper = new FormulaKeeper({
+    searchRows: async (c, id) => (getSearchQuery(c, id) === null ? null : await searchResultIds(c, id)),
+    wholeRows:
+      options.late === true
+        ? async (parent, mark) => {
+            const columns = readListColumns(db, parent, mark)
+            await new Promise((resolve) => setImmediate(resolve))
+            return { columns }
+          }
+        : null,
+    heard: (ids) => heard.push(ids),
+    ...(options.short === true ? { limits: { whole: 3, moved: 4, thread: 6 } } : {}),
+  })
+  const ctx: Ctx = {
+    db,
+    requestOrgSync: () => {
+      trashHeld.settle()
+    },
+    searches,
+    formulas: keeper,
+  }
+  const step = (): string[] => {
+    const body = changes.drain()
+    if (body === null) return []
+    const named = searches.take(ctx, body)
+    return keeper.take(ctx, { ...body, results: [...named.now, ...named.later] })
+  }
+  return { ctx, keeper, step, heard, changes }
+}
+
+/** Every live formula's value as a keeper opened now works it out. */
+async function fromScratch(): Promise<Record<string, KeptFormula | undefined>> {
+  const plain: Ctx = { db, requestOrgSync: () => {} }
+  const fresh = new FormulaKeeper({
+    searchRows: async (c, id) => {
+      const query = getSearchQuery(c, id)
+      return query === null ? null : (await executeSearchQuery(plain, id, query)).map((r) => r.block.id)
+    },
+  })
+  fresh.open(plain)
+  await fresh.settled()
+  return Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)]))
+}
+
+function kept(keeper: FormulaKeeper): Record<string, KeptFormula | undefined> {
+  return Object.fromEntries(readFormulas(db).map(([id]) => [id, keeper.fact(id)]))
+}
+
+const formulaIds = () =>
+  db.prepare(`SELECT id FROM blocks WHERE kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash) ORDER BY rowid`).pluck().all() as string[]
+
+/** `id` made a formula of `typed`, as the gesture and the typing do. */
+function asFormula(ctx: Ctx, id: string, typed: string): void {
+  setBlockKind(ctx, id, FORMULA_KIND)
+  updateBlock(ctx, id, storedFormula(typed), null)
+}
+
+describe('the kept formulas', () => {
+  const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 300)
+  const runs = [
+    { seed: 0xf02a, late: false, short: false },
+    { seed: 0xf02b, late: true, short: true },
+  ] as const
+  for (const { seed, late, short } of runs) {
+    it(`equal a keeper built from scratch after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${short ? ', lists past the keeper’s lengths, read late' : ''})`, async () => {
+      const { ctx, keeper, step } = session({ late, short })
+      const random = seeded(seed)
+      const { ops, at, pick, live } = walkOps(ctx, random, { calendar: false })
+      const any = () => pick([...live(), ...formulaIds()])
+      const home = new Set(db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(HOME) as string[])
+      const homeRows = () =>
+        live().filter((id) => home.has(id) || db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(id, HOME) !== undefined)
+      ops.push(
+        // Number rows, written and made, Home's most of all, whose rows many formulas read.
+        () => updateBlock(ctx, pick(live()), String(Math.floor(random() * 100) / 4), null),
+        () => updateBlock(ctx, pick(homeRows()), String(Math.floor(random() * 100) / 4), null),
+        () => createBlock(ctx, String(at.n % 17), null, pick([HOME, ...live()]), `f${String(at.n).padStart(5, '0')}`),
+        // Formulas over their rows, over links, over a search node's results, over the clock.
+        () => {
+          asFormula(ctx, pick(live()), `Sum ${String(at.n)} =SUM(CHILDREN)`)
+        },
+        () => {
+          asFormula(ctx, pick(live()), `=[[id:${any()}][a]]+[[id:${any()}][b]]*2`)
+        },
+        () => {
+          asFormula(ctx, pick(live()), `=COUNT([[id:${SEARCH}][Open tasks]])+SUM([[id:${pick([HOME, ...live()])}][x]])`)
+        },
+        () => {
+          asFormula(ctx, pick(live()), `=IF(TODAY()>0;SUM(ABOVE);0)`)
+        },
+        // A row that is one link, which reads as its node.
+        () => updateBlock(ctx, pick(live()), `[[id:${any()}][m]]`, null),
+        // A cycle made, and broken.
+        () => {
+          const [a, b] = [pick(formulaIds()), pick(formulaIds())]
+          updateBlock(ctx, a, storedFormula(`=[[id:${b}][b]]+1`), null)
+          updateBlock(ctx, b, storedFormula(`=[[id:${a}][a]]`), null)
+        },
+        () => updateBlock(ctx, pick(formulaIds()), storedFormula(`=${String(at.n)}`), null),
+        // A formula trashed, and brought back.
+        () => {
+          trashBlock(ctx, pick(formulaIds()))
+        },
+        () => restoreBlock(ctx, pick(db.prepare('SELECT block_id FROM trash ORDER BY rowid').pluck().all() as string[])),
+      )
+      keeper.open(ctx)
+      await keeper.settled()
+      let changed = 0
+      let numbers = 0
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
+        if (step().length > 0) changed++
+        await keeper.settled()
+        const now = kept(keeper)
+        expect(now, `step ${String(at.n)}`).toEqual(await fromScratch())
+        if (Object.values(now).some((v) => v !== undefined && 'value' in v && v.value.kind === 'number')) numbers++
+        if (at.n % 10 === 9) await letGo()
+      }
+      // The walk made formulas, its writes changed their values often (46 and 52 steps of 300
+      // when written), and most steps held a formula whose value is a number.
+      expect(formulaIds().length).toBeGreaterThan(3)
+      expect(changed).toBeGreaterThan(STEPS / 20)
+      expect(numbers).toBeGreaterThan(STEPS / 2)
+    }, 240_000)
+  }
+})
+
+/** Home's rows: `12`, `8`, a formula, a row that is no number. */
+function budget(ctx: Ctx) {
+  const row = (text: string, n: number) => createBlock(ctx, text, null, HOME, `z${String(n).padStart(3, '0')}`).block.id
+  const twelve = row('12', 1)
+  const eight = row('8', 2)
+  const total = row('', 3)
+  asFormula(ctx, total, 'Total =SUM(ABOVE)')
+  const words = row('Some words', 4)
+  return { twelve, eight, total, words }
+}
+
+describe('a formula', () => {
+  it('sums the rows above it and follows a number typed in one, in the change set that typed it', async () => {
+    const { ctx, keeper, step } = session()
+    const { twelve, total } = budget(ctx)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 20 } })
+    updateBlock(ctx, twelve, '15', null)
+    expect(step()).toEqual([total])
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 23 } })
+  })
+
+  it('never sums itself: a list of its own node’s rows leaves it out', async () => {
+    const { ctx, keeper, step } = session()
+    const { eight } = budget(ctx)
+    const parent = createBlock(ctx, 'Parent', null, HOME, 'zz').block.id
+    createBlock(ctx, '5', null, parent, 'a')
+    const own = createBlock(ctx, '', null, parent, 'b').block.id
+    asFormula(ctx, own, `=SUM([[id:${parent}][Parent]])+[[id:${eight}][8]]`)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(own)).toEqual({ value: { kind: 'number', value: 13 } })
+  })
+
+  it('in a cycle shows #REF! on every formula in it, and its value again once the cycle is broken', async () => {
+    const { ctx, keeper, step } = session()
+    const { total } = budget(ctx)
+    const a = createBlock(ctx, '', null, HOME, 'za').block.id
+    const b = createBlock(ctx, '', null, HOME, 'zb').block.id
+    asFormula(ctx, a, `=[[id:${b}][b]]+1`)
+    asFormula(ctx, b, `=IFERROR([[id:${a}][a]];7)`)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const cycle = { value: { kind: 'error', code: '#REF!', why: 'cycle' } }
+    expect(keeper.fact(a)).toEqual(cycle)
+    expect(keeper.fact(b)).toEqual(cycle)
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 20 } })
+    updateBlock(ctx, a, storedFormula('=2'), null)
+    expect(step().sort()).toEqual([a, b].sort())
+    expect(keeper.fact(b)).toEqual({ value: { kind: 'number', value: 2 } })
+  })
+
+  it('reading the clock changes at midnight, and only those formulas are named', async () => {
+    const { ctx, keeper, step } = session()
+    const { total } = budget(ctx)
+    const day = createBlock(ctx, '', null, HOME, 'zd').block.id
+    asFormula(ctx, day, '=TODAY()')
+    step()
+    keeper.open(ctx, new Date(2026, 11, 9, 23, 59))
+    await keeper.settled()
+    expect(keeper.fact(day)).toEqual({ value: { kind: 'date', day: '2026-12-09' } })
+    expect(keeper.midnight(ctx, new Date(2026, 11, 10, 0, 0, 1))).toEqual([day])
+    expect(keeper.fact(day)).toEqual({ value: { kind: 'date', day: '2026-12-10' } })
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 20 } })
+  })
+
+  it('a change set naming nothing a formula reads runs no statement', async () => {
+    const { ctx, keeper, step, changes } = session()
+    budget(ctx)
+    // A row under a node no formula reads: Home's rows are read, the Project's are not.
+    const other = createBlock(ctx, 'Elsewhere', null, PROJECT, 'zq').block.id
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    setBlockNote(ctx, other, 'A note')
+    const body = changes.drain()
+    expect(body?.blocks).toContain(other)
+    const taken = counted(db, () => keeper.take(ctx, { ...(body ?? { blocks: [], places: [], lists: [], results: [] }), results: [] }))
+    expect(taken.result).toEqual([])
+    expect(taken.runs).toBe(0)
+  })
+
+  it('gives a window each value as a link yields it: a formula’s kept result, any other node’s own', async () => {
+    const { ctx, keeper, step } = session()
+    const { twelve, total, words } = budget(ctx)
+    step()
+    keeper.open(ctx)
+    expect(keeper.valuesOf(ctx, [total])).toEqual({ [total]: { pending: true } })
+    await keeper.settled()
+    expect(keeper.valuesOf(ctx, [total, twelve, words])).toEqual({
+      [total]: { value: { kind: 'number', value: 20 } },
+      [twelve]: { value: { kind: 'number', value: 12 } },
+      [words]: { value: { kind: 'text', value: 'Some words' } },
+    })
+  })
+
+  it('is worked out again whole when the numbers settings change, and the windows hear every value', async () => {
+    const { ctx, keeper, step, heard } = session()
+    const { eight, total } = budget(ctx)
+    updateBlock(ctx, eight, '8,5', null)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    // A point workspace: "8,5" is no number, and SUM leaves it out.
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 12 } })
+    expect(keeper.numbersChanged(ctx)).toBe(false)
+    db.prepare('INSERT OR REPLACE INTO workspace_settings (key, value, updated_at) VALUES (?, ?, 0), (?, ?, 0)').run(
+      JSON.stringify(['numbers', 'decimalMark']),
+      JSON.stringify(','),
+      JSON.stringify(['numbers', 'separator']),
+      JSON.stringify(';'),
+    )
+    heard.length = 0
+    expect(keeper.numbersChanged(ctx)).toBe(true)
+    expect(keeper.fact(total)).toEqual({ pending: true })
+    await keeper.settled()
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 20.5 } })
+    expect(heard).toEqual(['all'])
+  })
+})

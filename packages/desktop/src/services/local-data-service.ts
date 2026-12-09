@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -79,6 +79,7 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
+import { readFormulaValues } from '../lib/formula-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
@@ -237,6 +238,7 @@ export interface LocalDataService {
   listClippingIds(): Promise<string[]>
   /** Every calendar day with its date: what draws a year after a link to a day outside this year. */
   listCalendarDays(): Promise<CalendarDay[]>
+  readFormulaValues(ids: string[]): Promise<Record<string, KeptFormula>>
   /** The file node a row holding `path` alone stands for (the oldest other one), or null. */
   fileNodeFor(path: string, exceptId: string): Promise<string | null>
   setTagColor(tagId: string, color: string): Promise<void>
@@ -583,6 +585,7 @@ class ElectronLocalDataService implements LocalDataService {
   listFileNodes() { return ipc.listFileNodes() }
   listClippingIds() { return ipc.listClippingIds() }
   listCalendarDays() { return ipc.listCalendarDays() }
+  readFormulaValues(ids: string[]) { return readFormulaValues(ids) }
   fileNodeFor(path: string, exceptId: string) { return ipc.fileNodeFor(path, exceptId) }
   setTagColor(tagId: string, color: string) { return ipc.setTagColor(tagId, color) }
   getTagChildTag(tagId: string) { return ipc.getTagChildTag(tagId) }

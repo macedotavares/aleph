@@ -13,6 +13,7 @@ import type {
   CalendarDay,
   ContentKind,
   HistoryWriter,
+  KeptFormula,
   LongWriteKind,
   OpenedVersion,
   Placement,
@@ -83,6 +84,12 @@ export interface Ctx {
    * tests that read no filtered list.
    */
   filters?: FiltersPort
+  /**
+   * The open workspace's formulas, their values kept as the writes come
+   * (`formula-kept.ts`, FX2); absent in tests that read no formula and in a
+   * past version, where a formula row carries no value.
+   */
+  formulas?: FormulasPort
   /**
    * The app a connection you turned on writes for (the MCP, the API): a row
    * it makes says so, and its edit of yours marks it until your next
@@ -200,6 +207,14 @@ export interface SearchesPort {
   ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null>
   /** Local midnight: a query that reads the clock runs whole at its next ask; the nodes it names. */
   midnight(): string[]
+}
+
+/** The formulas' values kept (`formula-kept.ts`, FX2). */
+interface FormulasPort {
+  /** A formula row's value or pending; undefined for a block that is no formula. */
+  fact(id: string): KeptFormula | undefined
+  /** Each id's value as a link to it yields it. */
+  valuesOf(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula>
 }
 
 /** The long sorted lists and the Library's orphans kept (`list-kept.ts`). */

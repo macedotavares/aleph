@@ -11,17 +11,19 @@
 // snapshot is built on the main process, as it is in the tests.
 
 import type { Database } from 'better-sqlite3'
-import type { GraphSnapshot, SnapshotFilter } from '@aleph/shared'
+import type { GraphSnapshot, SnapshotFilter, SnapshotFormula } from '@aleph/shared'
 import { readOrgFileState } from '../org-file-state.js'
 import { restartingThread } from '../threads.js'
 import { loadSerializeData } from './serialize-data.js'
-import { buildSnapshot, filteredListsOf, snapshotLimit, snapshotStopped, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
+import { buildSnapshot, filteredListsOf, formulaNodesOf, snapshotLimit, snapshotStopped, withFormulas, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
 
 /** A snapshot built: its search nodes, which the main process runs, and the file its index names. */
 export interface SnapshotBuilt {
   searchNodes: string[]
   /** Its filtered lists, whose filters the main process runs too (docs/plans/view-filter.md). */
   filteredLists: string[]
+  /** Its formula nodes, whose results the main process's keeper answers (FX2, docs/plans/fx2-formula-rows.md 2.10). */
+  formulaNodes: string[]
   orgSha256: string
   /** Past the limit (EA15b part 13): nothing was built, and the write writes the marker. */
   stopped?: { blocks: number; limit: number }
@@ -30,7 +32,15 @@ export interface SnapshotBuilt {
 /** What the main process asks of the thread. */
 export type SnapshotRequest =
   | { type: 'build'; id: number }
-  | { type: 'write'; id: number; results: Array<[string, string[]]>; sha: string; siteIcons: Record<string, string>; filters: Array<[string, SnapshotFilter]> }
+  | {
+      type: 'write'
+      id: number
+      results: Array<[string, string[]]>
+      sha: string
+      siteIcons: Record<string, string>
+      filters: Array<[string, SnapshotFilter]>
+      formulas: Array<[string, SnapshotFormula]>
+    }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -44,12 +54,13 @@ export interface SnapshotReply {
 export interface SnapshotBuilds {
   /** Build the snapshot from the index as the last save left it; null with no record, or a write since. */
   build(): Promise<SnapshotBuilt | null>
-  /** Write the snapshot last built, its search nodes holding `results` and its lists `filters`, run on the file `sha`, with the sites' icons. */
+  /** Write the snapshot last built, its search nodes holding `results`, its lists `filters` and its formula nodes `formulas`, run on the file `sha`, with the sites' icons. */
   write(
     results: ReadonlyMap<string, readonly string[]>,
     sha: string,
     siteIcons: Readonly<Record<string, string>>,
     filters?: ReadonlyMap<string, SnapshotFilter>,
+    formulas?: ReadonlyMap<string, SnapshotFormula>,
   ): Promise<void>
   /** The index was built again. */
   reopened(): void
@@ -93,21 +104,23 @@ export class SnapshotBuilder {
     })()
     this.filtered = new Set(filteredLists)
     this.stopped = stopped
-    if (stopped !== null) return { searchNodes: [], filteredLists: [], orgSha256: sha, stopped }
+    if (stopped !== null) return { searchNodes: [], filteredLists: [], formulaNodes: [], orgSha256: sha, stopped }
     if (this.built === null) return null
     return {
       searchNodes: Object.entries(this.built.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : [])),
       filteredLists,
+      formulaNodes: formulaNodesOf(this.built),
       orgSha256: this.built.orgSha256,
     }
   }
 
-  /** The snapshot built last, written with `results` and the sites' icons; nothing without one. */
+  /** The snapshot built last, written with `results`, the formulas' results and the sites' icons; nothing without one. */
   write(
     results: ReadonlyMap<string, readonly string[]>,
     sha: string,
     siteIcons: Readonly<Record<string, string>> = {},
     filters: ReadonlyMap<string, SnapshotFilter> = new Map(),
+    formulas: ReadonlyMap<string, SnapshotFormula> = new Map(),
   ): void {
     if (this.stopped !== null) {
       writeSnapshotStopped(this.folder, this.stopped)
@@ -117,7 +130,7 @@ export class SnapshotBuilder {
     const snapshot = this.built
     this.built = null
     if (snapshot === null) return
-    const written = withResults(snapshot, results, sha, filters, this.filtered)
+    const written = withFormulas(withResults(snapshot, results, sha, filters, this.filtered), formulas)
     if (Object.keys(siteIcons).length > 0) written.siteIcons = { ...siteIcons }
     writeSnapshot(this.folder, written)
   }
@@ -131,7 +144,7 @@ export function snapshotsHere(folder: string, db: () => Database | null): Snapsh
       const open = db()
       return open === null ? null : builder.build(open)
     },
-    write: async (results, sha, siteIcons, filters) => { builder.write(results, sha, siteIcons, filters) },
+    write: async (results, sha, siteIcons, filters, formulas) => { builder.write(results, sha, siteIcons, filters, formulas) },
     reopened: () => {},
     stop: () => {},
   }
@@ -157,8 +170,8 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
       if (reply.error !== undefined) throw new Error(reply.error)
       return reply.built ?? null
     },
-    async write(results, sha, siteIcons, filters = new Map()) {
-      if (builtHere) return here.write(results, sha, siteIcons, filters)
+    async write(results, sha, siteIcons, filters = new Map(), formulas = new Map()) {
+      if (builtHere) return here.write(results, sha, siteIcons, filters, formulas)
       const reply = await thread.ask((id) => ({
         type: 'write',
         id,
@@ -166,6 +179,7 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
         sha,
         siteIcons: { ...siteIcons },
         filters: [...filters],
+        formulas: [...formulas],
       }))
       if (reply?.error !== undefined) throw new Error(reply.error)
     },

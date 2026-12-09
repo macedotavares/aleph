@@ -35,6 +35,11 @@ import { auditScope } from '../audit.js'
 import { join } from 'node:path'
 import { CODE_KIND,
   DAYS_BLOCK_ID,
+  FORMULA_KIND,
+  formulaOptionsOfNumbers,
+  formulaShownText,
+  type FormulaOptions,
+  type SnapshotFormula,
   FAVORITES_BLOCK_ID,
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
@@ -61,7 +66,7 @@ import { loadSerializeData } from './serialize-data.js'
 import type { SnapshotBuilds } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
-import { SETTINGS_DIR } from '../workspace-settings.js'
+import { SETTINGS_DIR, numbersFromIndex } from '../workspace-settings.js'
 import { listCalendarDays } from '../services/calendar-blocks.js'
 import { soleLinkTarget } from '../services/canonical.js'
 import type { Ctx } from '../services/context.js'
@@ -136,13 +141,23 @@ function runOf(p: LinkPiece): SnapshotRun {
 }
 
 /** `content` read as the windows read it (`linkPieces`): runs only when it holds markup. */
-function readRowText(content: string, kind: BlockKind | undefined): RowText {
+function readRowText(content: string, kind: BlockKind | undefined, options: FormulaOptions): RowText {
+  // A formula by its text as you type and read it (FX2, 2.10), so the phone's search finds it by
+  // what you typed; its value and name ride in its `formula`, which the phone draws.
+  if (kind === FORMULA_KIND) return { title: formulaTitle(formulaShownText(content, options)) }
   const title = blockTitleText({ content, kind: kind ?? null })
   // A code block's code is drawn whole, as code (C3).
   if (kind === CODE_KIND) return content === '' ? { title } : { title, runs: [{ t: 'code', s: content }] }
   const pieces = linkPieces(content)
   if (pieces.every(p => p.kind === 'text' && p.em.length === 0)) return { title }
   return { title, runs: pieces.map(runOf) }
+}
+
+/** A formula's text as the phone shows it with no value: its links by their labels, `Yearly =[[Monthly]]*12`. */
+function formulaTitle(shown: string): string {
+  return linkPieces(shown)
+    .map(p => (p.kind === 'link' ? `[[${p.label}]]` : p.kind === 'text' || p.kind === 'code' ? p.text : p.label))
+    .join('')
 }
 
 // --- the build ----------------------------------------------------------------------
@@ -300,10 +315,11 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
       .all() as Array<[string, string]>,
   )
   const nodes: Record<string, SnapshotNode> = {}
+  const options = formulaOptionsOfNumbers(numbersFromIndex(db))
   for (const id of reached) {
     const [content, created, updated] = present(data.blocks.get(id))
     const kind = kindOf(data.blockKinds.get(id))
-    const text = readRowText(content, kind)
+    const text = readRowText(content, kind, options)
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
     if (text.runs !== undefined) node.runs = text.runs
     if (kind !== undefined) node.kind = kind
@@ -422,6 +438,11 @@ export function searchNodesOf(snapshot: GraphSnapshot): string[] {
   return Object.entries(snapshot.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : []))
 }
 
+/** The formula nodes a snapshot holds, whose results the formulas' keeper answers (FX2, 2.10). */
+export function formulaNodesOf(snapshot: GraphSnapshot): string[] {
+  return Object.entries(snapshot.nodes).flatMap(([id, node]) => (node.kind === FORMULA_KIND ? [id] : []))
+}
+
 /**
  * The filtered lists a snapshot holds, which `filterResults` runs: each node
  * whose view filters its list, a search node aside, whose View has no
@@ -489,6 +510,15 @@ export function withResults(
     present(snapshot.nodes[id]).filter = { matched: filter.matched, total: filter.total, shown, ...(filter.ownRows === true ? { ownRows: true as const } : {}) }
   }
   snapshot.resultsSha256 = sha
+  return snapshot
+}
+
+/** `snapshot` with each formula node `formulas` names holding its result, as the keeper holds it (FX2, 2.10). */
+export function withFormulas(snapshot: GraphSnapshot, formulas: ReadonlyMap<string, SnapshotFormula>): GraphSnapshot {
+  for (const [id, formula] of formulas) {
+    const node = Object.hasOwn(snapshot.nodes, id) ? snapshot.nodes[id] : undefined
+    if (node?.kind === FORMULA_KIND) node.formula = { ...formula }
+  }
   return snapshot
 }
 
@@ -600,6 +630,8 @@ export interface SnapshotSession {
   pending(): boolean
   /** The icons of the sites whose previews show, which the phone draws before their links (docs/plans/web-link-pill.md). */
   siteIcons(): Readonly<Record<string, string>>
+  /** The named formulas' results as the keeper holds them, those pending left out (FX2, 2.10); none without a keeper. */
+  formulas?(ids: readonly string[]): ReadonlyMap<string, SnapshotFormula>
 }
 
 /**
@@ -669,6 +701,16 @@ export class SnapshotWriter {
     }
   }
 
+  /** Formula values changed with nothing saved (midnight, the numbers settings): the snapshot is written again, as after a save (FX2). */
+  formulasChanged(): void {
+    this.saved()
+  }
+
+  /** The named formulas' results, from the session's keeper. */
+  private formulasOf(ids: readonly string[]): ReadonlyMap<string, SnapshotFormula> {
+    return this.session.formulas?.(ids) ?? new Map()
+  }
+
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
   saved(now: number = Date.now()): void {
     if (this.closed) return
@@ -724,7 +766,13 @@ export class SnapshotWriter {
       if (snapshot === null) return
       this.keptResults()
       const filters = this.filters ?? new Map<string, SnapshotFilter>()
-      writeSnapshot(this.session.folder, withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot))))
+      writeSnapshot(
+        this.session.folder,
+        withFormulas(
+          withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot))),
+          this.formulasOf(formulaNodesOf(snapshot)),
+        ),
+      )
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     }
@@ -773,7 +821,7 @@ export class SnapshotWriter {
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map())
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.formulasOf(snapshot.formulaNodes))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -837,7 +885,7 @@ export class SnapshotWriter {
       this.filters = filters
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters)
+      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.formulasOf(snapshot.formulaNodes))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

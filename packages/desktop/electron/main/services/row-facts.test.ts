@@ -11,8 +11,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, present } from '@aleph/shared'
-import { DIRECTOR, HOME, PROJECT, SOURCE, STATUS, STEP, WRITE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
+import { FORMULA_KIND, generateKeyBetween, present } from '@aleph/shared'
+import { DIRECTOR, HOME, PROJECT, SOURCE, STATUS, STEP, WRITE, seeded, storedFormula, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -33,6 +33,8 @@ import { stampMadeAt } from './places.js'
 import { listCounts, ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
+import { FormulaKeeper } from './formula-kept.js'
+import { setBlockKind } from './search.js'
 import { readTrashWindows } from './trash-view.js'
 import { countTasks } from '../../../src/lib/task.js'
 
@@ -265,6 +267,28 @@ describe("a row's facts are the reads they replace", () => {
     expect(present(getChildrenOf(ctx, [PROJECT])[0]).find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
     const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
     expect(wrong).toEqual([])
+  })
+})
+
+// A formula row draws its value from its facts (FX2, `formula-kept.ts`): the
+// keeper's value, pending while the keeper works it out, and none where no
+// keeper runs (a past version).
+describe("a formula row's facts", () => {
+  it("carry the keeper's value, pending until the keeper has it, and nothing without a keeper", async () => {
+    const plain = ctxOf()
+    createBlock(plain, '12', null, HOME, 'zx')
+    const total = createBlock(plain, storedFormula('=SUM(ABOVE)'), null, HOME, 'zy').block.id
+    setBlockKind(plain, total, FORMULA_KIND)
+    const factOf = (c: Ctx) => present(getChildrenOf(c, [HOME])[0]).find(r => r.block.id === total)?.facts?.formula
+    expect(factOf(plain)).toBeUndefined()
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { ...plain, formulas: keeper }
+    expect(factOf(ctx)).toEqual({ pending: true })
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(factOf(ctx)).toEqual({ value: { kind: 'number', value: 12 } })
+    // Every other row carries none.
+    expect(present(getChildrenOf(ctx, [HOME])[0]).filter(r => r.facts?.formula !== undefined).map(r => r.block.id)).toEqual([total])
   })
 })
 
