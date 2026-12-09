@@ -258,3 +258,17 @@ of the fields that apply. Under it, on a search node, "Paths" and a switch
 - The first look found the details wrapping alone under a tagged row's
   bullet in a narrow window, the text keeping two thirds of the row; they
   sit inside the tags' group since, and wrap with it.
+
+## The View options in line under a page's title (2026-12-09)
+
+Backlog macedotavares/aleph-backlog#73, plan [view-options-in-line.md](./view-options-in-line.md); design-system D147.
+
+**Your answers.** 2026-11-24: in line for a page's title alone (its button and the view's chip open it); a row's chip and menu keep the floating panel; the button looks pressed while open; the options stay open while you click in the rows; the button again, Esc or leaving the page closes them. 2026-12-09, answer 2: the options open right under the title, above the Properties, whether or not the page has Properties.
+
+**How it works.**
+- One state for the page (`contexts/PageViewOptions.tsx`, `PageViewOptionsProvider` in `Outliner`): open for one page, shut by an effect when the page changes, so a hoist, Back, a crumb or a jump leaves it closed.
+- One renderer, two containers: `ViewOptions` (in `ViewPanel.tsx`) holds the rows; `ViewPanel` floats it, `PageViewCard` (in `components/outliner/PageLines.tsx`) carries it in line, in a `CollapsibleBody` that grows once its contents have loaded. Loading and saving moved to `hooks/useBlockViewSettings.ts`.
+- The card sits after the title and its "Made in" line, above the Properties; the view's chip keeps its own line above the list. A chip press with the title scrolled out above sends the page to its top in one frame.
+- A key press on the button or chip, and View… from the title's menu (`BlockMenu`'s `openView`), focus the first control once loaded; closing from inside returns focus to the button. Esc on `window` (bubble phase) closes it after a row or a popover has had its turn.
+
+**Tests.** `src/contexts/PageViewOptions.test.tsx` (eight cases), `e2e/view-options-in-line.spec.ts` (14 tests), the inline test in `e2e/view-panel-layout.spec.ts`, and `e2e/pressed-buttons.spec.ts` for the button's pressed look.

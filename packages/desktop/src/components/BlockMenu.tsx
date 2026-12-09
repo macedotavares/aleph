@@ -75,6 +75,8 @@ interface BlockMenuProps {
   namesFixed?: boolean | undefined
   /** The rendering shows the block's list: "View…" sets how (V1). */
   listView?: boolean | undefined
+  /** A page title's menu: View… opens the page's options in line. */
+  openView?: (() => void) | undefined
   /** Which entries the surface offers, by id; unset offers every one (`RowGestures.menuOffers`). */
   offers?: ((id: string) => boolean) | undefined
 }
@@ -124,6 +126,7 @@ export function BlockMenu({
   onPickLanguage,
   namesFixed,
   listView,
+  openView,
   offers,
 }: BlockMenuProps) {
   // The right-click menu comes from the BLOCK, through the same hook every
@@ -185,7 +188,7 @@ export function BlockMenu({
     onToggleCheckbox: batch ? undefined : onToggleCheckbox,
     // A node's names belong to one block too.
     onOtherNames: batch || !otherNamesAllowed ? undefined : () => { setNamesAnchor(anchorRef.current) },
-    onView: batch || listView !== true ? undefined : () => { setViewAnchor(anchorRef.current) },
+    onView: batch || listView !== true ? undefined : (openView ?? (() => { setViewAnchor(anchorRef.current) })),
     onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
     // Inside the side pane, the other pane: the main view (your answer, 2026-11-18).

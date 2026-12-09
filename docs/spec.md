@@ -3815,7 +3815,12 @@ a view, set on a parent or a search node and kept in the file on it
 
 - **View…**, on the row menu, the page title's and the palette, and on a
   button at the title's top right (shown while the pointer is over the
-  title, with a dot while a view is on), opens a panel under the row: Sort (your order, text, date created, date edited,
+  title, with a dot while a view is on), opens its options: on a page's
+  title (its button, the chip above its list, its menu, and the palette's
+  View… while the title holds the caret) in line under the title, above its
+  Properties, where they stay open while you work in the rows and the
+  button again, Esc or leaving the page closes them; from a row's menu or
+  chip, in a panel under the row. Sort (your order, text, date created, date edited,
   or a field; ascending or descending), Group (none, or a field) and
   Completed (show, hide), Show (the fields each row shows at its end, each
   a chip with its ×, more added from a select) and, on a search node,
@@ -3873,7 +3878,7 @@ a view, set on a parent or a search node and kept in the file on it
   · Shows tempo, data"), the
   sentence in its tooltip, while the row is open; on a page and under an
   open row, on its own line right above the list, under the Properties.
-  A click opens View…; "Clear" beside it, centred on the chip, takes the
+  A click opens View… (on a page, in line under its title); "Clear" beside it, centred on the chip, takes the
   view off.
 
 A copy of a row, by a Duplicate or a paste, keeps the row's view (since

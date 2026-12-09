@@ -11,6 +11,7 @@ import { Button } from '../buttons/Button.js'
 import { CalendarDatePicker } from '../CalendarDatePicker.js'
 import { Icon } from '../Icon.js'
 import { PageViewButton } from '../PageViewButton.js'
+import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
 import { TodayMarker } from '../TodayMarker.js'
 
 /** The date a day's page is for, from its heading; null off a day. */
@@ -35,6 +36,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
   const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter((id) => id !== rootId).length + 1
 
   const isDay = calendarDepth === 3
+  const viewOptions = usePageViewOptions()
   const currentDate = useDayDate(isDay ? hoistedBlockId : null)
 
   const { navigateByOffset, navigateToToday, navigateToDate, inPast, pastDays, pastPrev, pastNext, pastToday, goToPastDay } = useCalendarDayNav(
@@ -138,6 +140,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           namesFixed
           // A day's page shows its list: "View…" sets how (V1).
           listView={isDay}
+          openView={isDay ? viewOptions.show : undefined}
           canDelete={false}
           onDelete={() => {}}
           editorRef={titleRef}

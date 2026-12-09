@@ -18,9 +18,10 @@ import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { OutlinerInner } from './outliner/OutlinerInner.js'
 import { HoistTitle } from './outliner/HoistTitle.js'
 import { CalendarTitle } from './outliner/CalendarTitle.js'
-import { MadeInLine, PageViewLine, SectionTitle } from './outliner/PageLines.js'
+import { MadeInLine, PageViewCard, PageViewLine, SectionTitle } from './outliner/PageLines.js'
 import { DayStream, type DayStreamHandle } from './DayStream.js'
 import { DayControls } from './DayControls.js'
+import { PageViewOptionsProvider } from '../contexts/PageViewOptions.js'
 import { useCalendarContinuous } from '../hooks/useCalendarView.js'
 import '../styles/outliner.css'
 
@@ -77,6 +78,10 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
   const showCalendarTitle = isCalendar && calendarDepth >= 0 && calendarDepth <= 3 && !dayStream
   const showHoistTitle = hoistedBlockId !== rootId && !showCalendarTitle && !dayStream
 
+  // Whether the page's title offers View…: a section's, a hoisted node's, a
+  // day's; a year and a month list the calendar.
+  const pageTakesView = Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle)
+
   // Per-view collapse storage key. Each section root (calendar/library/
   // properties and any standalone block view) keeps its own expansion state
   // so a node expanded in one workspace view doesn't appear expanded
@@ -85,91 +90,92 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
 
   return (
     <LibraryFilterContext.Provider value={libraryFilterState}>
-      <OutlinerShell
-        collapseStorageKey={storageKey}
-        defaultCollapsed
-        hoistedBlockId={hoistedBlockId}
-        onHoistFocused={hoistFocusedBlock}
-        onUnhoist={unhoistOneLevel}
-      >
-        {/* A past page's bar first, above its path (your Inbox, 2026-10-18). */}
-        {historyOpen && <HistoryBar />}
-        <BreadcrumbBar
-          hoistStack={hoistStack}
-          pathFrom={pathFrom}
-          rootId={rootId}
+      <PageViewOptionsProvider pageId={hoistedBlockId}>
+        <OutlinerShell
+          collapseStorageKey={storageKey}
+          defaultCollapsed
           hoistedBlockId={hoistedBlockId}
-          onNavigate={navigateTo}
-          days={dayStream}
-          trailing={dayStream ? <DayControls stream={dayStreamRef} /> : undefined}
-        />
-        {title && hoistedBlockId === rootId ? (
-          <SectionTitle title={title} blockId={rootId} />
-        ) : title && hoistedBlockId !== rootId ? (
-          <AnimatePresence mode="popLayout" initial={false}>
-            <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
-          </AnimatePresence>
-        ) : showCalendarTitle ? (
-          <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
-        ) : showHoistTitle ? (
-          <AnimatePresence mode="popLayout" initial={false}>
-            <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
-          </AnimatePresence>
-        ) : null}
-        {showHoistTitle && <MadeInLine blockId={hoistedBlockId} />}
-        {hoistedBlockId !== rootId && (
-          <BlockPropertiesSection
-            blockId={hoistedBlockId}
-            onHoist={hoist}
-            ancestorIds={[hoistedBlockId]}
-          />
-        )}
-        {hoistedBlockId !== rootId && isSearchKindHoisted && (
-          // A search node's setup, under its Properties (its tags bind fields
-          // as any node's do, 2026-10-11) and above its results.
-          <SearchSetupPanel blockId={hoistedBlockId} />
-        )}
-        {/* On a page whose title offers View…: a section's, a hoisted node's,
-            a day's; a year and a month list the calendar. */}
-        {(Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle)) && (
-          <PageViewLine blockId={hoistedBlockId} />
-        )}
-        {dayStream ? (
-          <DayStream onHoist={hoist} onNavigateAbsolute={navigateAbsolute} handle={dayStreamRef} landingDayId={landingDayId} />
-        ) : (
-          <OutlinerInner
-            hoistedBlockId={hoistedBlockId}
+          onHoistFocused={hoistFocusedBlock}
+          onUnhoist={unhoistOneLevel}
+        >
+          {/* A past page's bar first, above its path (your Inbox, 2026-10-18). */}
+          {historyOpen && <HistoryBar />}
+          <BreadcrumbBar
             hoistStack={hoistStack}
-            onHoist={hoist}
-            listsCalendar={isCalendar && calendarDepth <= 2}
+            pathFrom={pathFrom}
+            rootId={rootId}
+            hoistedBlockId={hoistedBlockId}
+            onNavigate={navigateTo}
+            days={dayStream}
+            trailing={dayStream ? <DayControls stream={dayStreamRef} /> : undefined}
           />
-        )}
-        {hoistedBlockId !== rootId && hoistedBlock?.kind === TRAIL_KIND && (
-          // A trail's question asked live, under its rows (TQ3).
-          <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} />
-        )}
-        {hoistedBlockId !== rootId && (
-          // What points at the page's node, by name: below its content,
-          // above References, under Relations (your answer of 2026-11-17).
-          <InverseRelationsSection blockId={hoistedBlockId} atPage onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
-        )}
-        {hoistedBlockId !== rootId && (
-          <ReferencesSection
-            key={`refs-${hoistedBlockId}`}
-            blockId={hoistedBlockId}
-            rank={RANK.referencesAtRoot}
-            // The place you came through, which the page already shows; a jump
-            // came through none, so References lists every place.
-            currentParentId={hoistStack.length > pathFrom ? hoistStack[hoistStack.length - 1] ?? null : null}
-            onHoist={hoist}
-            onNavigateAbsolute={navigateAbsolute}
-          />
-        )}
-        {hoistedBlockId !== rootId && (
-          // The blocks nearest the page in meaning that nothing ties to it (RB1).
-          <RelatedSection key={`related-${hoistedBlockId}`} blockId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
-        )}
-      </OutlinerShell>
+          {title && hoistedBlockId === rootId ? (
+            <SectionTitle title={title} blockId={rootId} />
+          ) : title && hoistedBlockId !== rootId ? (
+            <AnimatePresence mode="popLayout" initial={false}>
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
+            </AnimatePresence>
+          ) : showCalendarTitle ? (
+            <CalendarTitle hoistedBlockId={hoistedBlockId} hoistStack={hoistStack} rootId={rootId} onNavigateToDate={navigateToDate} />
+          ) : showHoistTitle ? (
+            <AnimatePresence mode="popLayout" initial={false}>
+              <HoistTitle key={hoistedBlockId} blockId={hoistedBlockId} ancestorIds={hoistStack} onHoist={hoist} onDeleted={unhoistOneLevel} onRelocated={refreshHoistPath} />
+            </AnimatePresence>
+          ) : null}
+          {showHoistTitle && <MadeInLine blockId={hoistedBlockId} />}
+          {/* The page's View options, in line under its title and above its Properties (the answer of 2026-12-09). */}
+          {pageTakesView && <PageViewCard key={hoistedBlockId} blockId={hoistedBlockId} />}
+          {hoistedBlockId !== rootId && (
+            <BlockPropertiesSection
+              blockId={hoistedBlockId}
+              onHoist={hoist}
+              ancestorIds={[hoistedBlockId]}
+            />
+          )}
+          {hoistedBlockId !== rootId && isSearchKindHoisted && (
+            // A search node's setup, under its Properties (its tags bind fields
+            // as any node's do, 2026-10-11) and above its results.
+            <SearchSetupPanel blockId={hoistedBlockId} />
+          )}
+          {/* On a page whose title offers View… (`pageTakesView`). */}
+          {pageTakesView && <PageViewLine blockId={hoistedBlockId} />}
+          {dayStream ? (
+            <DayStream onHoist={hoist} onNavigateAbsolute={navigateAbsolute} handle={dayStreamRef} landingDayId={landingDayId} />
+          ) : (
+            <OutlinerInner
+              hoistedBlockId={hoistedBlockId}
+              hoistStack={hoistStack}
+              onHoist={hoist}
+              listsCalendar={isCalendar && calendarDepth <= 2}
+            />
+          )}
+          {hoistedBlockId !== rootId && hoistedBlock?.kind === TRAIL_KIND && (
+            // A trail's question asked live, under its rows (TQ3).
+            <TrailAgainSection key={`again-${hoistedBlockId}`} trailId={hoistedBlockId} />
+          )}
+          {hoistedBlockId !== rootId && (
+            // What points at the page's node, by name: below its content,
+            // above References, under Relations (your answer of 2026-11-17).
+            <InverseRelationsSection blockId={hoistedBlockId} atPage onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
+          )}
+          {hoistedBlockId !== rootId && (
+            <ReferencesSection
+              key={`refs-${hoistedBlockId}`}
+              blockId={hoistedBlockId}
+              rank={RANK.referencesAtRoot}
+              // The place you came through, which the page already shows; a jump
+              // came through none, so References lists every place.
+              currentParentId={hoistStack.length > pathFrom ? hoistStack[hoistStack.length - 1] ?? null : null}
+              onHoist={hoist}
+              onNavigateAbsolute={navigateAbsolute}
+            />
+          )}
+          {hoistedBlockId !== rootId && (
+            // The blocks nearest the page in meaning that nothing ties to it (RB1).
+            <RelatedSection key={`related-${hoistedBlockId}`} blockId={hoistedBlockId} onHoist={hoist} onNavigateAbsolute={navigateAbsolute} />
+          )}
+        </OutlinerShell>
+      </PageViewOptionsProvider>
     </LibraryFilterContext.Provider>
   )
 }

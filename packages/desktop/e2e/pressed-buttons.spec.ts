@@ -354,11 +354,11 @@ test.describe('the pressed look', () => {
             on: async () => {
               await wrapper.hover()
               await button.click()
-              await expect(page.locator('.overlay-surface.view-panel')).toBeVisible()
+              await expect(page.locator('.page-view-options .view-panel')).toBeVisible()
             },
             off: async () => {
               await page.keyboard.press('Escape')
-              await expect(page.locator('.overlay-surface.view-panel')).toHaveCount(0)
+              await expect(page.locator('.page-view-options .view-panel')).toHaveCount(0)
             },
             rest: async () => {
               await wrapper.hover()
@@ -367,7 +367,7 @@ test.describe('the pressed look', () => {
           // The button's box centre against the ink of the title's first capital.
           await wrapper.hover()
           await button.click()
-          await expect(page.locator('.overlay-surface.view-panel')).toBeVisible()
+          await expect(page.locator('.page-view-options .view-panel')).toBeVisible()
           const title = wrapper.locator(c.title).first()
           const text = (await title.innerText()).trim()
           const cap = await textInk(page, title, text.slice(0, 1))
@@ -376,7 +376,7 @@ test.describe('the pressed look', () => {
           logged.push(`${c.name} (${theme}): button centre ${offset.toFixed(2)} px from the title's first capital`)
           expect(Math.abs(offset), `${c.name} (${theme}): level with the title`).toBeLessThanOrEqual(MAX_OFFSET)
           await page.keyboard.press('Escape')
-          await expect(page.locator('.overlay-surface.view-panel')).toHaveCount(0)
+          await expect(page.locator('.page-view-options .view-panel')).toHaveCount(0)
         }
       }
     } finally {

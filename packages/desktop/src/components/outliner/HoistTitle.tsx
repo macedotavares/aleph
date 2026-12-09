@@ -23,6 +23,7 @@ import { useNoteSlot } from '../../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../../hooks/useAttachFiles.js'
 import { PageViewButton } from '../PageViewButton.js'
+import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
 import { getCursorOffset, linkifyAfterInput, selectAllContents, setCursorAtEnd } from '../../lib/editor-dom.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 import { useTags } from '../../hooks/useTags.js'
@@ -149,6 +150,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   const codeLanguage = useCodeBlock(ref, isCode, block?.codeHeader ?? null, block?.content ?? '')
   // A tag, a field's definition and the containers under them list in the
   // schema's order: no View button, no "View…" (2026-10-11).
+  const viewOptions = usePageViewOptions()
   const takesView = !isTagBlock && role.role !== 'property-definition' && !isSchemaContainerKind(block?.kind)
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false)
 
@@ -479,6 +481,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
           protectedBlock={false}
           // The page shows the title's list: "View…" sets how (V1).
           listView={takesView}
+          openView={takesView ? viewOptions.show : undefined}
           onKindChanged={() => {
             bump()
           }}

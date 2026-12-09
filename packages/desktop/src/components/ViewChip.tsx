@@ -25,7 +25,20 @@ import { Button } from './buttons/Button.js'
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
 
-export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockView }) {
+export function ViewChip({
+  blockId,
+  view: own,
+  onToggle,
+  expanded,
+  controls,
+}: {
+  blockId: string
+  view: BlockView
+  /** A page's chip: the press opens or closes the page's options in line; a row's chip leaves it out and opens the floating View…. */
+  onToggle?: ((byKey: boolean) => void) | undefined
+  expanded?: boolean | undefined
+  controls?: string | undefined
+}) {
   // The list's resting view names nothing.
   const view = isRestingView(blockId, own) ? NO_VIEW : own
   const ref = useRef<HTMLButtonElement>(null)
@@ -82,7 +95,12 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
         className="view-chip chip chip--muted row-inline-chip"
         title={said.join(' ')}
         onMouseDown={(e) => { e.preventDefault() }}
-        onClick={() => { setOpen((o) => !o) }}
+        aria-expanded={onToggle ? expanded : undefined}
+        aria-controls={onToggle ? controls : undefined}
+        onClick={(e) => {
+          if (onToggle) onToggle(e.detail === 0)
+          else setOpen((o) => !o)
+        }}
       >
         {parts.join(' · ')}
         {shown !== null && <ShownNames ids={shown} lead={parts.length > 0} />}
@@ -96,7 +114,7 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
       >
         Clear
       </Button>
-      {open && (
+      {open && onToggle === undefined && (
         <ViewPanel blockId={blockId} onClose={() => { setOpen(false) }} anchorEl={ref.current} trigger={ref.current} />
       )}
     </>

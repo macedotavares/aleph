@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, present, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { useCallback, useId, useRef } from 'react'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, isRestingView, present, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
 import { SegmentedControl } from './buttons/SegmentedControl.js'
 import { Switch } from './buttons/Switch.js'
 import { useDismiss } from '../hooks/useDismiss.js'
+import { useBlockViewSettings } from '../hooks/useBlockViewSettings.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
-import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-import { localDataService } from '../services/local-data-service.js'
 import { outlineArea } from '../lib/chrome.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
@@ -42,11 +41,12 @@ import { Button } from './buttons/Button.js'
 //
 // Its layout (your answer of 2026-11-20): one line of settings, Sort, Group,
 // Show, Completed and Paths, each a label and its control at one distance,
-// wrapping where the panel is narrow; Filter's label on a line of its own
-// with its editor open under it, from the panel's left edge; Clear at the
-// foot's right. Kept to the outline area, clear of the sidebar, and no wider
-// than the room it has there. It pops from its chip as every overlay does
-// (motion rule: the overlay's pop), and its rows change in place.
+// wrapping where its container is narrow; Filter's label on a line of its own
+// with its editor open under it, from the left edge; Clear at the foot's
+// right. `ViewOptions` holds every row; two containers carry it: `ViewPanel`
+// below, floating, and the page's in-line card (`PageViewCard`,
+// docs/plans/view-options-in-line.md). Both read and save through
+// `useBlockViewSettings`.
 
 const NONE = ''
 
@@ -67,6 +67,12 @@ function sortValue(view: BlockView): string {
   return s.by === 'field' ? `field:${s.propertyId ?? ''}` : s.by
 }
 
+/**
+ * The floating container: a row's chip, a row's menu View… and the panel's
+ * own pop. Kept to the outline area, clear of the sidebar, and no wider than
+ * the room it has there. It pops from its chip as every overlay does (motion
+ * rule: the overlay's pop), and its rows change in place.
+ */
 export function ViewPanel({
   blockId,
   anchorEl,
@@ -80,52 +86,40 @@ export function ViewPanel({
   onClose: () => void
 }) {
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const controlId = useId()
   useDismiss(surfaceRef, onClose, { trigger })
-  const { bump } = useDataVersion()
-  const [view, setView] = useState<BlockView | null>(null)
-  const [applicable, setApplicable] = useState<ReadonlySet<string> | null>(null)
+  const { view, applicable, save, filterSource } = useBlockViewSettings(blockId)
+  // Kept inside the outline area, clear of the sidebar, measured at each placement.
+  const inOutlineArea = useCallback(() => outlineArea(anchorEl), [anchorEl])
+  if (view === null || applicable === null) return null
+  return (
+    <PortaledAutocomplete className="view-panel" anchorEl={anchorEl} surfaceRef={surfaceRef} boundary={inOutlineArea}>
+      <ViewOptions blockId={blockId} view={view} applicable={applicable} save={save} filterSource={filterSource} />
+    </PortaledAutocomplete>
+  )
+}
+
+/** Every row of View…, for a view read already: the same in either container. */
+export function ViewOptions({
+  blockId,
+  view,
+  applicable,
+  save,
+  filterSource,
+}: {
+  blockId: string
+  view: BlockView
+  applicable: ReadonlySet<string>
+  save: (next: BlockView) => Promise<void>
+  filterSource: QuerySource
+}) {
+  const controlId = useId()
   const { items: definitions } = useChildren(PROPERTIES_BLOCK_ID, true, WHOLE_LIST)
-  const blockVersion = useTopicVersion(`block:${blockId}`)
-  const childrenVersion = useTopicVersion(`children:${blockId}`)
-  const searchVersion = useTopicVersion(`search:${blockId}`)
-  const sortFieldId = view?.sort?.by === 'field' ? view.sort.propertyId : null
+  const sortFieldId = view.sort?.by === 'field' ? view.sort.propertyId : null
   const sortFieldName = useFieldName(sortFieldId)
-  const groupFieldName = useFieldName(view?.groupPropertyId ?? null)
+  const groupFieldName = useFieldName(view.groupPropertyId)
   const libraryFilter = useLibraryFilter(blockId)
   const { block } = useBlock(blockId)
   const isSearch = block?.kind === 'search'
-  // Kept inside the outline area, clear of the sidebar, measured at each placement.
-  const inOutlineArea = useCallback(() => outlineArea(anchorEl), [anchorEl])
-  // The filter is kept in the view, read fresh at each save: the panel's
-  // other rows may have changed the view since it opened.
-  const filterSource = useRef<QuerySource>({
-    load: async () => (await localDataService.getBlockView(blockId))?.where ?? null,
-    save: async (where) => {
-      const now = (await localDataService.getBlockView(blockId)) ?? NO_VIEW
-      await localDataService.setBlockView(blockId, { ...now, where })
-    },
-  })
-
-  useEffect(() => {
-    let cancelled = false
-    void Promise.all([localDataService.getBlockView(blockId), localDataService.viewFieldIds(blockId)]).then(([v, ids]) => {
-      if (cancelled) return
-      setView(v ?? NO_VIEW)
-      setApplicable(new Set(ids))
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [blockId, blockVersion, childrenVersion, searchVersion])
-
-  const save = async (next: BlockView) => {
-    setView(next)
-    await localDataService.setBlockView(blockId, next)
-    bump()
-  }
-
-  if (view === null || applicable === null) return null
   const shown = shownFieldIds(view)
   const set = new Set([view.sort?.propertyId, view.groupPropertyId, ...shown].filter((id): id is string => id != null))
   const fields = definitions
@@ -142,126 +136,124 @@ export function ViewPanel({
   }
 
   return (
-    <PortaledAutocomplete className="view-panel" anchorEl={anchorEl} surfaceRef={surfaceRef} boundary={inOutlineArea}>
-      <div className="view-panel-body" role="group" aria-label="View">
-        <div className="view-panel-line">
-          {libraryFilter !== null && <LibraryFilterRow filter={libraryFilter} />}
-          <div className="view-panel-field">
-            <label className="view-panel-label" htmlFor={`${controlId}-sort`}>
-              Sort
-            </label>
-            <div className="view-panel-control">
-              <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => { sortBy(e.target.value) }}>
-                {/* The Library keeps its own order and is always sorted (your note of 2026-11-23). */}
-                {blockId !== LIBRARY_BLOCK_ID && <option value={NONE}>Your order</option>}
-                <option value="text">Text</option>
-                <option value="created">Date created</option>
-                <option value="edited">Date edited</option>
-                {fields.map((f) => (
-                  <option key={f.id} value={`field:${f.id}`}>
-                    {f.name}
-                  </option>
-                ))}
-              </Select>
-              {view.sort !== null && (
-                <SegmentedControl
-                  segments={DIRECTIONS}
-                  value={view.sort.desc ? 'desc' : 'asc'}
-                  onChange={(d) => void save({ ...view, sort: { ...present(view.sort), desc: d === 'desc' } })}
-                  label="Sort direction"
-                />
-              )}
-            </div>
-          </div>
-          <div className="view-panel-field">
-            <label className="view-panel-label" htmlFor={`${controlId}-group`}>
-              Group
-            </label>
-            <Select
-              id={`${controlId}-group`}
-              aria-label="Group by"
-              value={view.groupPropertyId ?? NONE}
-              onChange={(e) => void save({ ...view, groupPropertyId: e.target.value === NONE ? null : e.target.value })}
-            >
-              <option value={NONE}>None</option>
+    <div className="view-panel-body" role="group" aria-label="View">
+      <div className="view-panel-line">
+        {libraryFilter !== null && <LibraryFilterRow filter={libraryFilter} />}
+        <div className="view-panel-field">
+          <label className="view-panel-label" htmlFor={`${controlId}-sort`}>
+            Sort
+          </label>
+          <div className="view-panel-control">
+            <Select id={`${controlId}-sort`} aria-label="Sort by" value={sortValue(view)} onChange={(e) => { sortBy(e.target.value) }}>
+              {/* The Library keeps its own order and is always sorted (your note of 2026-11-23). */}
+              {blockId !== LIBRARY_BLOCK_ID && <option value={NONE}>Your order</option>}
+              <option value="text">Text</option>
+              <option value="created">Date created</option>
+              <option value="edited">Date edited</option>
               {fields.map((f) => (
-                <option key={f.id} value={f.id}>
+                <option key={f.id} value={`field:${f.id}`}>
                   {f.name}
                 </option>
               ))}
             </Select>
-          </div>
-          {/* Nothing to show, and no field the rows have: no field. */}
-          {(shown.length > 0 || fields.length > 0) && (
-            <div className="view-panel-field view-panel-field--show">
-              <span className="view-panel-label">Show</span>
-              <div className="view-panel-show">
-                {shown.map((id) => (
-                  <ShownField key={id} id={id} onRemove={() => void save({ ...view, showFields: shown.filter((s) => s !== id) })} />
-                ))}
-                {fields.some((f) => !shown.includes(f.id)) && (
-                  <Select
-                    aria-label="Show a field"
-                    value={NONE}
-                    onChange={(e) => {
-                      if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
-                    }}
-                  >
-                    <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a field'}</option>
-                    {fields
-                      .filter((f) => !shown.includes(f.id))
-                      .map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                  </Select>
-                )}
-              </div>
-            </div>
-          )}
-          {(!isSearch || view.hideDone) && (
-            <div className="view-panel-field">
-              <span className="view-panel-label">Completed</span>
+            {view.sort !== null && (
               <SegmentedControl
-                segments={COMPLETED}
-                value={view.hideDone ? 'hide' : 'show'}
-                onChange={(c) => void save({ ...view, hideDone: c === 'hide' })}
-                label="Completed tasks"
+                segments={DIRECTIONS}
+                value={view.sort.desc ? 'desc' : 'asc'}
+                onChange={(d) => void save({ ...view, sort: { ...present(view.sort), desc: d === 'desc' } })}
+                label="Sort direction"
               />
-            </div>
-          )}
-          {isSearch && (
-            <label className="view-panel-field">
-              <span className="view-panel-label">Paths</span>
-              <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
-            </label>
-          )}
+            )}
+          </div>
         </div>
-        {!isSearch && (
-          <div className="view-panel-row--filter">
-            <span className="view-panel-label">Filter</span>
-            <div className="view-panel-filter">
-              <SearchSetupPanel blockId={blockId} source={filterSource.current} bare />
+        <div className="view-panel-field">
+          <label className="view-panel-label" htmlFor={`${controlId}-group`}>
+            Group
+          </label>
+          <Select
+            id={`${controlId}-group`}
+            aria-label="Group by"
+            value={view.groupPropertyId ?? NONE}
+            onChange={(e) => void save({ ...view, groupPropertyId: e.target.value === NONE ? null : e.target.value })}
+          >
+            <option value={NONE}>None</option>
+            {fields.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {/* Nothing to show, and no field the rows have: no field. */}
+        {(shown.length > 0 || fields.length > 0) && (
+          <div className="view-panel-field view-panel-field--show">
+            <span className="view-panel-label">Show</span>
+            <div className="view-panel-show">
+              {shown.map((id) => (
+                <ShownField key={id} id={id} onRemove={() => void save({ ...view, showFields: shown.filter((s) => s !== id) })} />
+              ))}
+              {fields.some((f) => !shown.includes(f.id)) && (
+                <Select
+                  aria-label="Show a field"
+                  value={NONE}
+                  onChange={(e) => {
+                    if (e.target.value !== NONE) void save({ ...view, showFields: [...shown, e.target.value] })
+                  }}
+                >
+                  <option value={NONE}>{shown.length === 0 ? 'Nothing' : 'Add a field'}</option>
+                  {fields
+                    .filter((f) => !shown.includes(f.id))
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                </Select>
+              )}
             </div>
           </div>
         )}
-        {(!isRestingView(blockId, view) || libraryFilter?.value === 'orphans') && (
-          <div className="view-panel-footer">
-            <Button
-              variant="ghost"
-              onMouseDown={(e) => { e.preventDefault() }}
-              onClick={() => {
-                libraryFilter?.set('all')
-                if (!isRestingView(blockId, view)) void save(restingView(blockId))
-              }}
-            >
-              Clear
-            </Button>
+        {(!isSearch || view.hideDone) && (
+          <div className="view-panel-field">
+            <span className="view-panel-label">Completed</span>
+            <SegmentedControl
+              segments={COMPLETED}
+              value={view.hideDone ? 'hide' : 'show'}
+              onChange={(c) => void save({ ...view, hideDone: c === 'hide' })}
+              label="Completed tasks"
+            />
           </div>
+        )}
+        {isSearch && (
+          <label className="view-panel-field">
+            <span className="view-panel-label">Paths</span>
+            <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
+          </label>
         )}
       </div>
-    </PortaledAutocomplete>
+      {!isSearch && (
+        <div className="view-panel-row--filter">
+          <span className="view-panel-label">Filter</span>
+          <div className="view-panel-filter">
+            <SearchSetupPanel blockId={blockId} source={filterSource} bare />
+          </div>
+        </div>
+      )}
+      {(!isRestingView(blockId, view) || libraryFilter?.value === 'orphans') && (
+        <div className="view-panel-footer">
+          <Button
+            variant="ghost"
+            onMouseDown={(e) => { e.preventDefault() }}
+            onClick={() => {
+              libraryFilter?.set('all')
+              if (!isRestingView(blockId, view)) void save(restingView(blockId))
+            }}
+          >
+            Clear
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 

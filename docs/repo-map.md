@@ -33,7 +33,7 @@ Showing 50 of 635, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 18 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
@@ -198,7 +198,7 @@ Showing 60 of 1458, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1630, most imported first.
+Showing 60 of 1635, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 134 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
@@ -216,12 +216,12 @@ Showing 60 of 1630, most imported first.
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
+- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 13 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
-- `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 12 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 12 files
@@ -257,9 +257,9 @@ Showing 60 of 1630, most imported first.
 - `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 8 files
 - `listingRow` (function) packages/desktop/src/lib/decoration.ts, 8 files
 - `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 8 files
+- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 8 files
 - `useOverlayLeave` (function) packages/desktop/src/hooks/useOverlayLeave.ts, 8 files
 - `useRowList` (function) packages/desktop/src/contexts/RowsModelContext.tsx, 8 files
-- `GraphScene` (interface) packages/desktop/src/lib/graph-scene.ts, 7 files
 
 ## packages/site
 

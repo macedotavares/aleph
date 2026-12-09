@@ -1,4 +1,10 @@
+import { useEffect, useLayoutEffect } from 'react'
 import { isRestingView, NO_VIEW } from '@aleph/shared'
+import { useBlockViewSettings } from '../../hooks/useBlockViewSettings.js'
+import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
+import { useHoldReveal } from '../../contexts/RevealGate.js'
+import { CollapsibleBody } from '../CollapsibleBody.js'
+import { ViewOptions } from '../ViewPanel.js'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useMadeIn } from '../../hooks/useMadeIn.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
@@ -51,15 +57,60 @@ export function SectionTitle({ title, blockId }: { title: string; blockId: strin
  * above the list, under the page's Properties or a search node's setup, as
  * on a row. Under the title it read as the Properties' and met the title's
  * tags (2026-10-11). Its own component, so a change to the block re-renders
- * the line alone.
+ * the line alone. A click opens or closes the page's View options under the
+ * title (`PageViewCard`).
  */
 export function PageViewLine({ blockId }: { blockId: string }) {
   const { block } = useBlock(blockId)
+  const options = usePageViewOptions()
   const orphansOnly = useOrphansOnly(blockId)
   if ((block?.view === undefined || isRestingView(blockId, block.view)) && !orphansOnly) return null
   return (
     <div className="hoist-title-view">
-      <ViewChip blockId={blockId} view={block?.view ?? NO_VIEW} />
+      <ViewChip blockId={blockId} view={block?.view ?? NO_VIEW} onToggle={options.toggle} expanded={options.open} controls={options.regionId} />
+    </div>
+  )
+}
+
+/**
+ * The page's View options, in line under its title and its "Made in" line,
+ * above its Properties (backlog #73, docs/plans/view-options-in-line.md; your
+ * answers of 2026-11-24 and 2026-12-09). The title's button, the view's chip
+ * and the title's menu open it; it stays open while you work in the rows, and
+ * the button again, Esc or leaving the page closes it (D147). It grows under
+ * the title once its contents have loaded and pushes what is below, as every
+ * disclosure does, and shrinks the same way.
+ */
+export function PageViewCard({ blockId }: { blockId: string }) {
+  const options = usePageViewOptions()
+  return (
+    <CollapsibleBody open={options.open} className="page-view-options" clipAlways>
+      <PageViewCardBody blockId={blockId} />
+    </CollapsibleBody>
+  )
+}
+
+function PageViewCardBody({ blockId }: { blockId: string }) {
+  const options = usePageViewOptions()
+  const { view, applicable, save, filterSource } = useBlockViewSettings(blockId)
+  const loading = view === null || applicable === null
+  useHoldReveal(loading)
+  // The card grows where the title is. With the title scrolled out above (the
+  // chip opened it far down the page), the page goes to its top first, in one
+  // frame, so the card is not opened out of sight.
+  useLayoutEffect(() => {
+    if (loading) return
+    const card = options.regionRef.current
+    const scroller = card?.closest('.app-main')
+    if (card && scroller && card.getBoundingClientRect().top < scroller.getBoundingClientRect().top) scroller.scrollTop = 0
+  }, [loading, options.regionRef])
+  const { takeFocus } = options
+  useEffect(() => {
+    if (!loading) takeFocus()
+  }, [loading, takeFocus])
+  return (
+    <div ref={options.regionRef} id={options.regionId} className="view-panel view-panel--inline">
+      {!loading && <ViewOptions blockId={blockId} view={view} applicable={applicable} save={save} filterSource={filterSource} />}
     </div>
   )
 }

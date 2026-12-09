@@ -162,6 +162,33 @@ test('the View panel on a page: one line of settings at one distance, the filter
   }
 })
 
+test("the View options in line under a page's title: the same layout, at one distance, both themes", async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
+  try {
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
+    await page.waitForTimeout(400)
+    await gotoSection(page, 'Notebook')
+    await page.locator('.block-editor-input', { hasText: /^Recipes$/ }).first().locator('xpath=ancestor::*[contains(@class,"outline-item-row")][1]').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Recipes'])
+    await page.waitForTimeout(400)
+    for (const theme of ['light', 'dark']) {
+      await setTheme(page, theme)
+      await page.locator('.hoist-title-wrapper').hover()
+      await page.locator('.hoist-title-wrapper .page-view-button').click()
+      await expect(page.locator('.page-view-options .view-panel')).toBeVisible()
+      await page.waitForTimeout(400)
+      await check(page, ['Sort', 'Group', 'Show', 'Completed'], `inline-${theme}`)
+      await page.locator('.hoist-title-wrapper .page-view-button').click()
+      await expect(page.locator('.page-view-options')).toHaveCount(0)
+    }
+  } finally {
+    await page.evaluate((t) => { if (t === null) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t) }, before).catch(() => {})
+    await ws.close()
+  }
+})
+
 test("the View panel on a search node: Sort, Group, Show and Paths on one line at one distance", async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws

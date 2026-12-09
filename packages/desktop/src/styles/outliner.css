@@ -6887,6 +6887,25 @@ button.day-heading-label:hover {
   margin-top: var(--space-1);
 }
 
+/* View… in line under a page's title (D147): an edge on the page's own
+   ground, as wide as the column, where the chip line would start under the
+   same title, so its Filter editor keeps the sunken box it has in the
+   floating panel. Its margins sit inside the disclosure's clip
+   (`clipAlways`), so they grow with it. */
+.view-panel.view-panel--inline {
+  z-index: auto;
+  width: auto;
+  max-width: none;
+  margin: var(--space-5) 0 var(--space-6);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+/* Right under a hoisted title, which keeps its 12px inside its wrapper. */
+.hoist-title-wrapper + .page-view-options > .view-panel--inline {
+  margin-top: 0;
+}
+
 /* "This node" in a clause (FD2): a word in a muted chip, removed by its ×. */
 .search-clause-this {
   gap: var(--space-2);
