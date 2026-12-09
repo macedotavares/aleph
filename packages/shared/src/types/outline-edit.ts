@@ -6,7 +6,7 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { RemovedRow, RowFacts, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { BlockKind, RemovedRow, RowFacts, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
 
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {
@@ -165,6 +165,12 @@ export interface TextOp {
    * leaves (`, edited`): a paste that fills an empty row.
    */
   origin?: OriginChange
+  /**
+   * The row's kind changes with its text, as one write (a formula: `=` typed
+   * alone on an empty row makes it one, FX2). The main process refuses the
+   * edit whole when the row's kind isn't `before`.
+   */
+  rowKind?: { before: BlockKind | null; after: BlockKind | null }
 }
 
 /**

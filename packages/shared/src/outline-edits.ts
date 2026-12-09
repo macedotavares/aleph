@@ -9,6 +9,7 @@ import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import type { CopyOp, CreateOp, MadeUnder, MoveOp, NoteOp, OutlineEdit, OutlineOp, ReifyOp, RestoreOp, TaskOp, TextOp, TrashOp, UnwrapOp } from './types/outline-edit.js'
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
+import { splitsKind, splitContent, keptText, formulaMergeRefused, landedKind } from './outline-formula-rules.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
 import { present } from './present'
 import { keyBetween, keysBetween, laidOut, moveOp } from './outline-keys.js'
@@ -197,13 +198,13 @@ export interface Split {
  */
 export function splitEdit(s: Split): KeyEdit | null {
   const { row, list, where } = s
-  if (row.view !== undefined || (row.block.kind ?? null) !== null) return null
+  if (row.view !== undefined || !splitsKind(row)) return null
   if (where === 'first' && (s.children === null || !editableList(row))) return null
   const at = list.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
   const position = splitPosition(s, at)
   if (position === null) return null
-  const content = where === 'above' ? '' : s.tail
+  const content = splitContent(s)
   const links = linkTints(content, row)
   if (links === null) return null
   const create: CreateOp = {
@@ -219,9 +220,8 @@ export function splitEdit(s: Split): KeyEdit | null {
   const under = s.under ?? null
   if (!takesUnder(create, under)) return null
   const ops: OutlineOp[] = []
-  // The row keeps its head; above, it keeps its tail, which differs from
-  // what it held only when a selection from its start was cut out.
-  const kept = where === 'above' ? s.tail : s.head
+  // The row keeps its head, or its tail above, which differs from what it held only when a selection from its start was cut out.
+  const kept = keptText(s)
   if (kept !== s.before) ops.push({ kind: 'text', blockId: row.block.id, content: kept, before: s.before, at: s.made.at })
   ops.push(create)
   const lists = new Map<string, readonly BlockWithPlacement[]>()
@@ -778,7 +778,7 @@ export interface Merge {
  */
 export function mergeEdit(m: Merge): KeyEdit | 'refused' | null {
   const { into, away } = m
-  if (mergeRefused(m)) return null
+  if (mergeRefused(m)) return formulaMergeRefused(m, emptyRowText(away.block.content)) ? 'refused' : null
   const ops: OutlineOp[] = []
   if (m.content !== m.before) {
     const text = mergeTextOp(m)
@@ -1332,7 +1332,7 @@ function applyCreate(op: Pick<CreateOp, 'placementId' | 'parentId'>, held: HeldL
 function applyText(op: TextOp, held: HeldLists): void {
   const linked = idLinks(op.content)
   changeShown(held, op.blockId, (r) => {
-    const block = { ...r.block, content: op.content, type: contentKind(op.content, r.block.kind ?? null), updatedAt: op.at }
+    const block = { ...r.block, ...landedKind(op, r.block.kind), content: op.content, updatedAt: op.at }
     if (r.facts === undefined) return { ...r, block }
     const tints = r.facts.links
     // In the order the links table lists them, by node.

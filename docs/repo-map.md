@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 629, most imported first.
+Showing 50 of 635, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 261 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 77 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 79 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 75 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
@@ -21,18 +21,18 @@ Showing 50 of 629, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
-- `Block` (interface) packages/shared/src/types/block.ts, 24 files
+- `Block` (interface) packages/shared/src/types/block.ts, 25 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 22 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
+- `BlockKind` (type) packages/shared/src/types/block.ts, 20 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
-- `BlockKind` (type) packages/shared/src/types/block.ts, 18 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
