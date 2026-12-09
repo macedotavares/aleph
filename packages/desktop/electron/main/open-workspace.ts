@@ -30,11 +30,11 @@
 
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
-import { existsSync, renameSync, statSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { HOME_FILE, LIBRARY_BLOCK_ID, joinFolder, namedByLayout } from '@aleph/org'
+import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present } from '@aleph/shared'
-import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
+import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import {
   compactUnwritten,
@@ -51,8 +51,8 @@ import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { settleTrashHeld } from './services/trash-held.js'
-import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
-import { keepLayout, layoutById } from './services/graph-kept.js'
+import { isCalendarBlock } from './services/calendar-blocks.js'
+import { NO_LOCAL_STATE, buildIndex, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
 import { readPlaceFiles, takePlaces } from './graph-places.js'
 import {
   blobId,
@@ -66,6 +66,7 @@ import {
   recordOrgFiles,
   unwrittenBlocks,
   type OrgFileRecord,
+  type OrgFileState,
 } from './org-file-state.js'
 import type { HistoryWriter } from './history/workspace-history.js'
 import {
@@ -78,7 +79,6 @@ import {
   settleCopies,
   type CopyRules,
   type FoundText,
-  type LocalCopies,
 } from './workspace-files.js'
 import {
   TRASH_FILE,
@@ -109,7 +109,9 @@ import {
   type FolderListing,
   type FolderTexts,
 } from './workspace-folder.js'
-import { placeholders, quoteIdent } from './db/sql.js'
+
+// What a load can't rebuild moved to `local-state.ts`; the session's files still import these from here.
+export { carryLocalState, readAheadIfAny, replaceIndex } from './local-state.js'
 
 /**
  * How the open went. `kept`: the index as it was. `recovered`: the open
@@ -303,30 +305,112 @@ export function keptIndexZone(dir: string): string | null {
   }
 }
 
+/**
+ * What one open holds from step to step (docs/plans/open-workspace-split.md):
+ * its inputs, and what its steps read and settle.
+ */
+interface OpenRun {
+  readonly dir: string
+  readonly folder: string
+  readonly opts: OpenOptions
+  readonly start: number
+  readonly now: () => number
+  readonly copies: LastWritten
+  /** What the open couldn't read: a place or a file, with its error's code (#1345). */
+  readonly unread: Map<string, string>
+  /** The open's write of the files: none while another computer writes them (EA13b), which holds them back. */
+  readonly hold: boolean
+  /** How the JSON copies are taken (EA13c): a version a computer named is its write. */
+  readonly copyRules: CopyRules | undefined
+  left: string[]
+  listing: FolderListing
+  trashFile: FoundText
+  /** The files as found went into the history once, before anything writes them. */
+  foundRecorded: boolean
+  kept: Database | null
+  /** An index at a version this build doesn't read is rebuilt, with what a load can't rebuild read straight off its tables. */
+  stale: LocalState | null
+  settledMemo: ReturnType<typeof readCopies> | null
+  placeFilesMemo: ReturnType<typeof readPlaceFiles> | null
+}
+
+/** What the catch-up of a kept index reads and judges. */
+interface KeptRun {
+  readonly kept: Database
+  state: OrgFileState | null
+  readonly records: ReturnType<typeof readOrgFileRecords>
+  readonly changed: ReturnType<typeof changedFiles>
+  readonly heldChanged: boolean
+  trashLeft: boolean
+  matches: boolean
+  path: LaunchPath
+  serves: boolean
+  version: string
+}
+
+type Listed = { ok: true; listing: FolderListing } | { ok: false; error: unknown }
+
 /** Open the index in `dir` for the workspace folder `folder`. */
 export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOptions): OpenedWorkspace {
   const start = performance.now()
   const now = opts.now ?? Date.now
   const staging = orgWriteStaging(dir)
   const copies = new LastWritten(lastWrittenDir(dir))
-  let left: string[] = []
-  /** What the open couldn't read: a place or a file, with its error's code (#1345). */
-  const unread = new Map<string, string>()
-  const done = (db: Database, path: LaunchPath, builtBy?: string, heldBack?: boolean): OpenedWorkspace => ({
+  const hold = opts.named?.leave === true
+  const copyRules: CopyRules | undefined = opts.named === undefined ? undefined : { named: opts.named.copy, leave: hold }
+  const listed = listFolder(folder, staging)
+  if (!listed.ok) return listed
+  const run: OpenRun = {
+    dir,
+    folder,
+    opts,
+    start,
+    now,
+    copies,
+    unread: new Map<string, string>(),
+    hold,
+    copyRules,
+    left: [...listed.listing.files.keys()].filter(p => !namedByLayout(p)).sort(),
+    listing: listed.listing,
+    trashFile: readTrashFile(folder),
+    foundRecorded: false,
+    kept: null,
+    stale: null,
+    settledMemo: null,
+    placeFilesMemo: null,
+  }
+  openKept(run)
+  if (run.kept !== null && opts.rebuild !== true && opts.content === undefined) {
+    try {
+      const opened = catchUpKept(run, run.kept)
+      if (opened !== null) return opened
+    } catch (err) {
+      console.error('[startup] the index failed to catch up with the files; building it again:', err)
+    }
+  }
+  return rebuildFromFiles(run)
+}
+
+/** The open's result: the index and how it was reached. */
+function done(run: OpenRun, db: Database, path: LaunchPath, builtBy?: string, heldBack?: boolean): OpenedWorkspace {
+  return {
     ok: true,
     db,
     path,
-    ms: Math.round(performance.now() - start),
+    ms: Math.round(performance.now() - run.start),
     ...(builtBy === undefined ? {} : { builtBy }),
-    leftOut: left,
+    leftOut: run.left,
     ...(heldBack === true ? { heldBack } : {}),
-    unread,
-  })
-  /** The open's write of the files: none while another computer writes them (EA13b), which holds them back. */
-  const hold = opts.named?.leave === true
-  /** How the JSON copies are taken (EA13c): a version a computer named is its write. */
-  const copyRules: CopyRules | undefined = opts.named === undefined ? undefined : { named: opts.named.copy, leave: hold }
+    unread: run.unread,
+  }
+}
 
+/** The folder's copies, read once for the open's rules (V2), the Graph's places by group (EA14d, part 5), and its trash (EA4). A fresh open (part 8) skips the passes that read them, so they are read on need. */
+const settled = (run: OpenRun) => (run.settledMemo ??= readCopies(run.folder, run.now()))
+const placeFiles = (run: OpenRun) => (run.placeFilesMemo ??= readPlaceFiles(run.folder))
+
+/** Finish a cut-short save and list the folder; a folder that is no workspace this open can read fails here. */
+function listFolder(folder: string, staging: string): Listed {
   let listing: FolderListing
   try {
     // A save of several files cut short lands first.
@@ -341,191 +425,259 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   if (rootCode !== undefined) return { ok: false, error: unreadError(folder, '', rootCode) }
   // A workspace folder holds its home.org, or iCloud's placeholder of it (#1363): without it nothing is loaded, or written.
   if (!listing.files.has(HOME_FILE) && listing.unread.get(HOME_FILE) !== CLOUD_ONLY_CODE) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
-  left = [...listing.files.keys()].filter(p => !namedByLayout(p)).sort()
-  // The folder's copies, read once for the open's rules (V2), the Graph's
-  // places by group (EA14d, part 5), and its trash (EA4). A fresh open
-  // (part 8) skips the passes that read them, so they are read on need.
-  let settledMemo: ReturnType<typeof readCopies> | null = null
-  const settled = () => (settledMemo ??= readCopies(folder, now()))
-  let placeFilesMemo: ReturnType<typeof readPlaceFiles> | null = null
-  const placeFiles = () => (placeFilesMemo ??= readPlaceFiles(folder))
-  let trashFile = readTrashFile(folder)
+  return { ok: true, listing }
+}
 
-  /** The files as found went into the history once, before anything writes them. */
-  let foundRecorded = false
-  let kept: Database | null = null
-  // An index at a version this build doesn't read is rebuilt, with what a
-  // load can't rebuild read straight off its tables.
-  let stale: LocalState | null = null
-  if (existsSync(join(dir, DB_FILENAME))) {
-    try {
-      kept = openDatabase(dir)
-    } catch (err) {
-      if (err instanceof IndexVersionMismatch) {
-        console.info(`[startup] ${err.message}; building it again from the files`)
-        stale = readStaleLocalState(join(dir, DB_FILENAME))
-      } else {
-        console.error('[startup] the index failed to open; building it again:', err)
-      }
-      removeIndex(dir)
+/** Open the kept index; one at a version this build doesn't read, or that won't open, is removed. */
+function openKept(run: OpenRun): void {
+  const { dir } = run
+  if (!existsSync(join(dir, DB_FILENAME))) return
+  try {
+    run.kept = openDatabase(dir)
+  } catch (err) {
+    if (err instanceof IndexVersionMismatch) {
+      console.info(`[startup] ${err.message}; building it again from the files`)
+      run.stale = readStaleLocalState(join(dir, DB_FILENAME))
+    } else {
+      console.error('[startup] the index failed to open; building it again:', err)
     }
+    removeIndex(dir)
   }
+}
 
-  if (kept !== null && opts.rebuild !== true && opts.content === undefined) {
-    try {
-      let state = readOrgFileState(kept)
-      const records = readOrgFileRecords(kept)
-      // The files whose text differs from what the index recorded, read; those that won't read are unread (#1345), and so is one whose bytes a sync service keeps online only, which a read here would download (#1399).
-      const changed = changedFiles(folder, records, namedByLayout, withOnlineOnly(folder, listing, () => records, namedByLayout), undefined, undefined, undefined, unread)
-      for (const [key, code] of unread) {
-        console.error(
-          `[startup] ${key === '' ? 'the workspace folder' : key} could not be read (${code}): its rows stay as the index holds them, and the session reads it again`,
-        )
-      }
-      // A file held back that changed outside Aleph: the index holds an edit the files lack, and the file wins through a rebuild.
-      const heldChanged = !hold && changed.size > 0 && readAheadIfAny(kept).some(path => changed.has(path))
-      // Those another computer wrote, recorded as written; with another
-      // writing now, those changed outside Aleph left to it (EA13b).
-      let trashLeft = false
-      if (opts.named !== undefined) {
-        const found = new Map<string, OrgFileRecord>()
-        const gone: string[] = []
-        for (const [path, text] of [...changed]) {
-          if (opts.named.file(path, text === null ? null : blobId(text))) {
-            if (text === null) gone.push(path)
-            else found.set(path, recordOf(folder, path, text))
-            copies.write(new Map([[path, text]]))
-            records.delete(path)
-            if (text !== null) records.set(path, present(found.get(path)))
-            changed.delete(path)
-          } else if (opts.named.leave) changed.delete(path)
-        }
-        if (found.size > 0 || gone.length > 0) recordFound(kept, found, gone)
-        if (trashFile.kind === 'text' && !trashFileStands(trashRecord(kept), trashFile)) {
-          if (opts.named.trash(trashFile.sha256)) recordFile(kept, TRASH_FILE, trashFile.sha256, now())
-          else trashLeft = opts.named.leave
-        }
-      }
-      // What Aleph last wrote to each file, kept beside the index: a file
-      // still as Aleph wrote it gives its copy when the copy is missing.
-      for (const path of records.keys()) if (!changed.has(path) && !copies.has(path) && !isUnread(unread, path)) copies.copyFrom(folder, path)
-      // The history has Aleph's last write before anything after it, unless
-      // a rename's holders were left behind in it (a quit or a crash
-      // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
-      if (!labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), path => copies.fileOf(path))
-      let matches = state !== null && records.size > 0 && changed.size === 0
-      let path: LaunchPath = 'kept'
-      // Another version of the load built it: it serves, when the caller
-      // rebuilds behind the window, and what the open writes says so.
-      const serves = state !== null && (state.loadVersion === opts.loadVersion || opts.behind === true)
-      const version = state?.loadVersion ?? opts.loadVersion
-      if (state !== null && records.size > 0 && !matches) {
-        // The files changed outside Aleph since Aleph last wrote them, while
-        // Aleph was closed: they load, and the history keeps them as an edit
-        // made outside (LR1, Miguel's answer of 2026-10-19). An index holding
-        // an edit the files lack (Aleph stopped within a second of it) has its
-        // version kept in the history first.
-        if (state.dirty || heldChanged) {
-          const held = renderFolder(kept).files
-          const ours = new Map<string, string | null>([...held].filter(([p, text]) => records.get(p)?.blob !== blobId(text)))
-          for (const p of records.keys()) if (!held.has(p)) ours.set(p, null)
-          opts.history?.record(ours, 'aleph')
-        }
-        opts.history?.record(changed, 'outside')
-        foundRecorded = true
-        // A clean index this load built takes them by heading (EA11): from
-        // what Aleph last wrote, which it holds, to the files, and writes back
-        // what the passes changed. Otherwise it is built again, below.
-        if (opts.reload !== undefined && !state.dirty && serves && !heldChanged) {
-          const last = copies.readAll(records.keys())
-          const found = withChanges(last, changed)
-          const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
-          const trash = trashToLoad(trashFile, trashRecord(kept), () => ownTrash(present(kept)))
-          if (opts.reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
-            writeWorkspaceFiles(kept, folder, dir, version, now(), found, true, trashFile, false, unread)
-            trashFile = readTrashFile(folder)
-            state = readOrgFileState(kept)
-            matches = true
-            path = 'reloaded'
-          }
-        }
-      }
-      if (state !== null && matches) {
-        // The jobs process built or joined this index within this open
-        // (part 8): every pass below ran there moments ago, with the lock
-        // held and nothing written since, so the continuation returns on
-        // its reads alone.
-        if (opts.fresh === true && serves && !state.dirty) {
-          return done(kept, path, version === opts.loadVersion ? undefined : version)
-        }
-        // The index holds an edit the files lack, and nothing else has
-        // written them since Aleph did: writing the index loses nothing.
-        if (state.dirty) {
-          if (hold) holdWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)))
-          else writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false, undefined, false, unread)
-          trashFile = readTrashFile(folder)
-          path = 'recovered'
-        }
-        // The kept index stands with the trash file as this Mac left it: one
-        // another writer changed is loaded, joined by this Mac's newer
-        // entries. A binding, an Extends, a child tag or a task setting naming
-        // a definition or a tag in the trash is one no load keeps
-        // (`namesTrashedSchema`): the index is rebuilt, once.
-        if (serves && (trashLeft || trashFileStands(trashRecord(kept), trashFile)) && !namesTrashedSchema(kept)) {
-          // A year, month or day the files leave out stays, with its id: a
-          // page, an undo step or Recent may name it (`keepCalendarBlocks`).
-          const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
-          const zone = readIndexZone(kept)
-          if (zone !== opts.zone) console.log(`[startup] the index read the files' times in ${zone}; reading them in ${opts.zone}`)
-          else if (!needsRebuild(kept, unwritten)) {
-            settleFieldSources(kept)
-            settleTrails(kept)
-            settleSearchQueries(kept)
-            if (compactUnwritten(kept, unwritten, now()).length > 0) {
-              if (hold) holdWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)))
-              else writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false, undefined, false, unread)
-            } else if (unwritten.length > 0) {
-              kept.prepare('DELETE FROM org_unwritten').run()
-            }
-            // The compaction's deletes logged the blocks it dropped: the log
-            // ends the open empty (EA15b part 6).
-            if (unwritten.length > 0) settleOwedFields(kept)
-            // What the trash holds, settled however the session ended (EA4).
-            settleTrashHeld(kept)
-            // A trash file gone from the folder, or unreadable, is written
-            // again from the index; its record says nothing of it now. One
-            // kept online only keeps its record and waits (#1400).
-            if (trashFile.kind !== 'text' && trashFile.kind !== 'away' && !hold) {
-              forgetFile(kept, TRASH_FILE)
-              if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), now())
-            }
-            // The folder's copies, reconciled in place, and the places' groups
-            // that changed taken as their layout; the session writes them.
-            reconcileKept(kept, settled(), copyRules)
-            settleCopies(kept, folder, settled(), now(), copyRules)
-            takePlaces(kept, placeFiles(), copyRules, readRecords(kept), now())
-            return done(kept, path, version === opts.loadVersion ? undefined : version)
-          }
-        }
-      }
-    } catch (err) {
-      console.error('[startup] the index failed to catch up with the files; building it again:', err)
-    }
+/** The path of a kept index that serves: the load's version that built it, when it is another one. */
+function builtByOther(run: OpenRun, k: KeptRun): string | undefined {
+  return k.version === run.opts.loadVersion ? undefined : k.version
+}
+
+/** The files the kept index's record says differ, read; null when the kept index can't serve as it is. */
+function catchUpKept(run: OpenRun, kept: Database): OpenedWorkspace | null {
+  const { folder, opts, unread, copies } = run
+  const state = readOrgFileState(kept)
+  const records = readOrgFileRecords(kept)
+  // The files whose text differs from what the index recorded, read; those that won't read are unread (#1345), and so is one whose bytes a sync service keeps online only, which a read here would download (#1399).
+  const changed = changedFiles(folder, records, namedByLayout, withOnlineOnly(folder, run.listing, () => records, namedByLayout), undefined, undefined, undefined, unread)
+  for (const [key, code] of unread) {
+    console.error(
+      `[startup] ${key === '' ? 'the workspace folder' : key} could not be read (${code}): its rows stay as the index holds them, and the session reads it again`,
+    )
   }
+  // A file held back that changed outside Aleph: the index holds an edit the files lack, and the file wins through a rebuild.
+  const heldChanged = !run.hold && changed.size > 0 && readAheadIfAny(kept).some(path => changed.has(path))
+  const k: KeptRun = { kept, state, records, changed, heldChanged, trashLeft: false, matches: false, path: 'kept', serves: false, version: opts.loadVersion }
+  adoptNamed(run, k)
+  // What Aleph last wrote to each file, kept beside the index: a file
+  // still as Aleph wrote it gives its copy when the copy is missing.
+  for (const path of records.keys()) if (!changed.has(path) && !copies.has(path) && !isUnread(unread, path)) copies.copyFrom(folder, path)
+  // The history has Aleph's last write before anything after it, unless
+  // a rename's holders were left behind in it (a quit or a crash
+  // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
+  if (!labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), path => copies.fileOf(path))
+  k.matches = state !== null && records.size > 0 && changed.size === 0
+  // Another version of the load built it: it serves, when the caller
+  // rebuilds behind the window, and what the open writes says so.
+  k.serves = state !== null && (state.loadVersion === opts.loadVersion || opts.behind === true)
+  k.version = state?.loadVersion ?? opts.loadVersion
+  recordOutside(run, k)
+  const now = k.state
+  if (now === null || !k.matches) return null
+  return standKept(run, k, now)
+}
 
-  // A rebuild reads every file, one whose bytes are online only too, which downloads as it is read (#1399): the kept open's note of one goes.
-  for (const [key, code] of [...unread]) if (code === ONLINE_ONLY_CODE) unread.delete(key)
-  // Every file is read: a rebuild loads them all.
-  let found: Map<string, string>
+/**
+ * Those another computer wrote, recorded as written; with another writing
+ * now, those changed outside Aleph left to it (EA13b).
+ */
+function adoptNamed(run: OpenRun, k: KeptRun): void {
+  const { named } = run.opts
+  if (named === undefined) return
+  adoptFiles(run, k, named)
+  adoptNamedTrash(run, k, named)
+}
+
+type Named = NonNullable<OpenOptions['named']>
+
+function adoptFiles(run: OpenRun, k: KeptRun, named: Named): void {
+  const { kept, changed, records } = k
+  const found = new Map<string, OrgFileRecord>()
+  const gone: string[] = []
+  for (const [path, text] of [...changed]) {
+    if (named.file(path, text === null ? null : blobId(text))) {
+      if (text === null) gone.push(path)
+      else found.set(path, recordOf(run.folder, path, text))
+      run.copies.write(new Map([[path, text]]))
+      records.delete(path)
+      if (text !== null) records.set(path, present(found.get(path)))
+      changed.delete(path)
+    } else if (named.leave) changed.delete(path)
+  }
+  if (found.size > 0 || gone.length > 0) recordFound(kept, found, gone)
+}
+
+function adoptNamedTrash(run: OpenRun, k: KeptRun, named: Named): void {
+  const { trashFile } = run
+  if (trashFile.kind === 'text' && !trashFileStands(trashRecord(k.kept), trashFile)) {
+    if (named.trash(trashFile.sha256)) recordFile(k.kept, TRASH_FILE, trashFile.sha256, run.now())
+    else k.trashLeft = named.leave
+  }
+}
+
+/**
+ * The files changed outside Aleph since Aleph last wrote them, while Aleph
+ * was closed: they load, and the history keeps them as an edit made outside
+ * (LR1, Miguel's answer of 2026-10-19). An index holding an edit the files
+ * lack (Aleph stopped within a second of it) has its version kept in the
+ * history first.
+ */
+function recordOutside(run: OpenRun, k: KeptRun): void {
+  const { kept, state, records, changed } = k
+  if (state === null || records.size === 0 || k.matches) return
+  const { opts } = run
+  if (state.dirty || k.heldChanged) {
+    const held = renderFolder(kept).files
+    const ours = new Map<string, string | null>([...held].filter(([p, text]) => records.get(p)?.blob !== blobId(text)))
+    for (const p of records.keys()) if (!held.has(p)) ours.set(p, null)
+    opts.history?.record(ours, 'aleph')
+  }
+  opts.history?.record(changed, 'outside')
+  run.foundRecorded = true
+  // A clean index this load built takes them by heading (EA11): from
+  // what Aleph last wrote, which it holds, to the files, and writes back
+  // what the passes changed. Otherwise it is built again, below.
+  if (opts.reload !== undefined && !state.dirty && k.serves && !k.heldChanged) reloadByHeading(run, k, opts.reload)
+}
+
+function reloadByHeading(run: OpenRun, k: KeptRun, reload: NonNullable<OpenOptions['reload']>): void {
+  const { kept, records, changed } = k
+  const last = run.copies.readAll(records.keys())
+  const found = withChanges(last, changed)
+  const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
+  const trash = trashToLoad(run.trashFile, trashRecord(kept), () => ownTrash(kept))
+  if (reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
+    writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), found, true, run.trashFile, false, run.unread)
+    run.trashFile = readTrashFile(run.folder)
+    k.state = readOrgFileState(kept)
+    k.matches = true
+    k.path = 'reloaded'
+  }
+}
+
+/** The index's write while the open keeps it: held back for another computer, or written. */
+function writeKept(run: OpenRun, k: KeptRun): void {
+  const { kept } = k
+  if (run.hold) holdWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), blobs(readOrgFileRecords(kept)))
+  else writeWorkspaceFiles(kept, run.folder, run.dir, k.version, run.now(), blobs(readOrgFileRecords(kept)), false, undefined, false, run.unread)
+}
+
+/** A kept index that matches its files: returned as it is, written back when dirty, or settled in place. */
+function standKept(run: OpenRun, k: KeptRun, state: OrgFileState): OpenedWorkspace | null {
+  const { kept } = k
+  // The jobs process built or joined this index within this open
+  // (part 8): every pass below ran there moments ago, with the lock
+  // held and nothing written since, so the continuation returns on
+  // its reads alone.
+  if (run.opts.fresh === true && k.serves && !state.dirty) {
+    return done(run, kept, k.path, builtByOther(run, k))
+  }
+  // The index holds an edit the files lack, and nothing else has
+  // written them since Aleph did: writing the index loses nothing.
+  if (state.dirty) {
+    writeKept(run, k)
+    run.trashFile = readTrashFile(run.folder)
+    k.path = 'recovered'
+  }
+  // The kept index stands with the trash file as this Mac left it: one
+  // another writer changed is loaded, joined by this Mac's newer
+  // entries. A binding, an Extends, a child tag or a task setting naming
+  // a definition or a tag in the trash is one no load keeps
+  // (`namesTrashedSchema`): the index is rebuilt, once.
+  if (k.serves && (k.trashLeft || trashFileStands(trashRecord(kept), run.trashFile)) && !namesTrashedSchema(kept)) {
+    return settleKept(run, k)
+  }
+  return null
+}
+
+function settleKept(run: OpenRun, k: KeptRun): OpenedWorkspace | null {
+  const { kept } = k
+  // A year, month or day the files leave out stays, with its id: a
+  // page, an undo step or Recent may name it (`keepCalendarBlocks`).
+  const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
+  const zone = readIndexZone(kept)
+  if (zone !== run.opts.zone) {
+    console.log(`[startup] the index read the files' times in ${zone}; reading them in ${run.opts.zone}`)
+    return null
+  }
+  if (needsRebuild(kept, unwritten)) return null
+  settleInPlace(run, k, unwritten)
+  return done(run, kept, k.path, builtByOther(run, k))
+}
+
+/** The passes that bring a kept index up to date without a load. */
+function settleInPlace(run: OpenRun, k: KeptRun, unwritten: string[]): void {
+  const { kept } = k
+  const { folder, hold } = run
+  settleFieldSources(kept)
+  settleTrails(kept)
+  settleSearchQueries(kept)
+  if (compactUnwritten(kept, unwritten, run.now()).length > 0) {
+    writeKept(run, k)
+  } else if (unwritten.length > 0) {
+    kept.prepare('DELETE FROM org_unwritten').run()
+  }
+  // The compaction's deletes logged the blocks it dropped: the log
+  // ends the open empty (EA15b part 6).
+  if (unwritten.length > 0) settleOwedFields(kept)
+  // What the trash holds, settled however the session ended (EA4).
+  settleTrashHeld(kept)
+  // A trash file gone from the folder, or unreadable, is written
+  // again from the index; its record says nothing of it now. One
+  // kept online only keeps its record and waits (#1400).
+  if (run.trashFile.kind !== 'text' && run.trashFile.kind !== 'away' && !hold) {
+    forgetFile(kept, TRASH_FILE)
+    if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), run.now())
+  }
+  // The folder's copies, reconciled in place, and the places' groups
+  // that changed taken as their layout; the session writes them.
+  reconcileKept(kept, settled(run), run.copyRules)
+  settleCopies(kept, folder, settled(run), run.now(), run.copyRules)
+  takePlaces(kept, placeFiles(run), run.copyRules, readRecords(kept), run.now())
+}
+
+/** Every file read, a rebuild's input; a place or a file that won't read refuses the rebuild. */
+function readEveryFile(run: OpenRun): { ok: true; found: Map<string, string> } | { ok: false; error: unknown } {
+  const { folder } = run
   try {
     // A file iCloud keeps online only is asked for, and the open job waits for it (#1363); a place or a file that still won't
     // read refuses the rebuild (#1345): an index built without it would drop its rows.
-    listing = waitForCloud(folder, listing, opts.cloudWaitMs ?? 0, namedByLayout)
-    found = readOrgTexts(folder, [...wholeListing(folder, listing, namedByLayout).keys()].filter(namedByLayout))
+    run.listing = waitForCloud(folder, run.listing, run.opts.cloudWaitMs ?? 0, namedByLayout)
+    return { ok: true, found: readOrgTexts(folder, [...wholeListing(folder, run.listing, namedByLayout).keys()].filter(namedByLayout)) }
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the files were only read.
     return { ok: false, error }
   }
+}
+
+/** What the repair passes changed reaches the files, and the record starts. */
+function writeRebuilt(run: OpenRun, db: Database, found: Map<string, string>): void {
+  // A write that fails leaves no record, so the next open rebuilds again.
+  // Another computer writing the files, nothing is written: held back.
+  try {
+    if (run.hold) holdWorkspaceFiles(db, run.folder, run.dir, run.opts.loadVersion, run.now(), found)
+    else writeWorkspaceFiles(db, run.folder, run.dir, run.opts.loadVersion, run.now(), found, true, run.trashFile, true)
+  } catch (err) {
+    console.error('[org] the write after the load failed:', err)
+  }
+}
+
+/** Build the index again from every file, carrying what a load can't rebuild. */
+function rebuildFromFiles(run: OpenRun): OpenedWorkspace {
+  const { dir, folder, opts, unread, kept } = run
+  // A rebuild reads every file, one whose bytes are online only too, which downloads as it is read (#1399): the kept open's note of one goes.
+  for (const [key, code] of [...unread]) if (code === ONLINE_ONLY_CODE) unread.delete(key)
+  // Every file is read: a rebuild loads them all.
+  const read = readEveryFile(run)
+  if (!read.ok) return read
+  const { found } = read
   // The note a rename's catch-up left in the folder (EA15b part 2d): the
   // nodes whose holders' files may still hold a name they had, which the
   // load reads as following them.
@@ -537,12 +689,12 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // version of their own (docs/plans/ea15-the-budgets.md, part 2d, decision
   // 17): the version after the catch-up takes every file, as after a quit
   // mid-catch-up on the kept index.
-  if (!foundRecorded && behind.size === 0) opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
-  const local = (kept === null ? stale : readLocalState(kept)) ?? NO_LOCAL_STATE
+  if (!run.foundRecorded && behind.size === 0) opts.history?.recordAll(found, opts.history.fromBundle === true ? 'outside' : 'aleph')
+  const local = (kept === null ? run.stale : readLocalState(kept)) ?? NO_LOCAL_STATE
   const heldBack = (local.ahead?.length ?? 0) > 0
   // The trash the rebuild loads, read off the old index before it closes
   // when it is to join another writer's file, or stand for a missing one.
-  const trash = opts.trash ?? trashToLoad(trashFile, local.records.get(TRASH_FILE) ?? null, kept === null ? null : () => ownTrash(kept))
+  const trash = opts.trash ?? trashToLoad(run.trashFile, local.records.get(TRASH_FILE) ?? null, kept === null ? null : () => ownTrash(kept))
   try {
     kept?.close()
   } catch {
@@ -551,25 +703,17 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
 
   let db: Database
   try {
-    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(), copyRules) })
+    db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => { opts.load(d, c, trash, behind) }, { ...local, ...seedCopies(local, settled(run), run.copyRules) })
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
   }
-  // What the repair passes changed reaches the files, and the record starts.
-  // A write that fails leaves no record, so the next open rebuilds again.
-  // Another computer writing the files, nothing is written: held back.
-  try {
-    if (hold) holdWorkspaceFiles(db, folder, dir, opts.loadVersion, now(), found)
-    else writeWorkspaceFiles(db, folder, dir, opts.loadVersion, now(), found, true, trashFile, true)
-  } catch (err) {
-    console.error('[org] the write after the load failed:', err)
-  }
-  settleCopies(db, folder, settled(), now(), copyRules)
+  writeRebuilt(run, db, found)
+  settleCopies(db, folder, settled(run), run.now(), run.copyRules)
   // The places' groups that changed since the old index knew them, taken over
   // the layout it carried (EA14d, part 5).
-  takePlaces(db, placeFiles(), copyRules, local.records, now())
-  return done(db, 'rebuilt', undefined, heldBack)
+  takePlaces(db, placeFiles(run), run.copyRules, local.records, run.now())
+  return done(run, db, 'rebuilt', undefined, heldBack)
 }
 
 /** The records as the blobs the folder holds, for `writeWorkspaceFiles` to compare. */
@@ -689,203 +833,6 @@ export function holdWorkspaceFiles(
   if (texts.size > 0) copies.replaceAll(texts)
   // What the index renders otherwise, held back, starts from no copy (EA15b).
   else copies.unmark(ahead)
-}
-
-/** What a load can't rebuild: the graph's node positions and image rows'
- *  resized widths (A2), with the record of the folder's files (V2, EA4);
- *  and the placements' ids, which a load mints afresh. */
-export interface LocalState extends LocalCopies {
-  /**
-   * The windows key each row by its placement's id, and so do a row's
-   * collapse state and the undo steps: a rebuild that kept them would
-   * otherwise remount every row, losing the caret, and open or close rows
-   * at random (LR1, a reload in place). A placement is known by its block
-   * and its parent, one per pair.
-   */
-  placements: Array<{ id: string; block_id: string; parent_id: string | null }>
-  /**
-   * A run of the whole graph's places, by node id (EA14d, part 5): the index
-   * keeps them by slot, which a rebuild gives out afresh. None from an index
-   * made before them.
-   */
-  layout?: Array<[id: string, x: number, y: number]>
-  /**
-   * The years, months and days, with their ids: the file leaves out a day
-   * holding no rows, and a load would make it again with another id, leaving
-   * a page on it empty (`keepCalendarBlocks`).
-   */
-  calendar: KeptCalendarBlock[]
-  /** The files it held back (EA13b, `org_files_ahead`); none from an index made before them. */
-  ahead?: string[]
-}
-
-/** No old index, or one that can't be read: the folder's copies alone. */
-export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], settings: [], records: new Map(), placements: [], calendar: [] }
-
-export function readLocalState(db: Database): LocalState | null {
-  try {
-    return {
-      positions: db
-        .prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions')
-        .all() as LocalState['positions'],
-      assetWidths: db
-        .prepare('SELECT block_id, path, width, updated_at FROM asset_widths')
-        .all() as LocalState['assetWidths'],
-      settings: readSettingsIfAny(db),
-      records: readRecords(db),
-      placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
-      layout: readLayoutIfAny(db),
-      calendar: readCalendarBlocks(db),
-      ahead: readAheadIfAny(db),
-    }
-  } catch (err) {
-    console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
-    return null
-  }
-}
-
-/** The layout's places an index keeps, when it is one that keeps them (EA14d, part 5). */
-function readLayoutIfAny(db: Database): Array<[id: string, x: number, y: number]> {
-  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'graph_layout'").pluck().get() !== undefined
-  return has ? layoutById(db) : []
-}
-
-/** The settings an index keeps, when it is one that keeps them (EA13c). */
-function readSettingsIfAny(db: Database): LocalState['settings'] {
-  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspace_settings'").pluck().get() !== undefined
-  return has ? (db.prepare('SELECT key, value, updated_at FROM workspace_settings').all() as LocalState['settings']) : []
-}
-
-/** The files an index held back, when it is one that keeps them (EA13b). */
-export function readAheadIfAny(db: Database): string[] {
-  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_files_ahead'").pluck().get() !== undefined
-  return has ? (db.prepare('SELECT path FROM org_files_ahead').pluck().all() as string[]) : []
-}
-
-/** The local state of an index at another version, opened read-only as it is. */
-function readStaleLocalState(path: string): LocalState | null {
-  let db: Database | null = null
-  try {
-    db = new Sqlite(path, { readonly: true })
-    return readLocalState(db)
-  } catch (err) {
-    console.error('[startup] the old index could not be read; its graph positions and widths come from the folder alone:', err)
-    return null
-  } finally {
-    db?.close()
-  }
-}
-
-/** Give each placement the id it had in the index the rebuild replaces. */
-function keepPlacementIds(db: Database, placements: LocalState['placements']): void {
-  try {
-    const keep = db.prepare('UPDATE placements SET id = ? WHERE block_id = ? AND parent_id IS ? AND id != ?')
-    db.transaction(() => {
-      for (const p of placements) keep.run(p.id, p.block_id, p.parent_id, p.id)
-    })()
-  } catch (err) {
-    // The rows remount; nothing in the index depends on the ids.
-    console.error('[startup] the placements’ ids could not be kept through the rebuild:', err)
-  }
-}
-
-/**
- * Load `content` into a fresh index named `name` in `dir`, carrying what a
- * load can't rebuild (`local`), and close it: a rebuild's first half, which
- * the background rebuild runs in the jobs process (EA11; EA15b part 8,
- * `./workspace-jobs.ts`).
- */
-export function buildIndex(
-  dir: string,
-  name: string,
-  content: string,
-  load: (db: Database, content: string) => void,
-  local: LocalState,
-): void {
-  removeIndex(dir, name)
-  const db = openDatabase(dir, name)
-  try {
-    // Positions and widths name blocks the load has not made yet.
-    db.pragma('foreign_keys = OFF')
-    db.transaction(() => {
-      const position = db.prepare(
-        'INSERT OR IGNORE INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)',
-      )
-      for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
-      const width = db.prepare(
-        'INSERT OR IGNORE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)',
-      )
-      for (const r of local.assetWidths) width.run(r.block_id, r.path, r.width, r.updated_at)
-      const setting = db.prepare('INSERT OR IGNORE INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
-      for (const r of local.settings) setting.run(r.key, r.value, r.updated_at)
-    })()
-    db.pragma('foreign_keys = ON')
-    load(db, content)
-    keepCalendarBlocks(db, local.calendar)
-    keepLayout(db, local.layout ?? [])
-    keepPlacementIds(db, local.placements)
-    db.close()
-  } catch (err) {
-    try {
-      db.close()
-    } catch {
-      // why: the failed build is closed only to be removed; the next line removes it and the error is rethrown below.
-    }
-    removeIndex(dir, name)
-    throw err
-  }
-}
-
-/**
- * What a load can't rebuild, carried from the index `from` into `db`, one
- * built from the files: graph positions and the layout's, image widths, the record of the
- * folder's files and the calendar's own days, as `from` holds them now. The
- * rebuild behind the window's swap (EA11, §2); the places' ids came with the
- * build, and its catch-up took the rest.
- */
-export function carryLocalState(db: Database, from: Database): void {
-  const positions = from.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions']
-  const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
-  const settings = readSettingsIfAny(from)
-  const records = readRecords(from)
-  const calendar = readCalendarBlocks(from)
-  // The Library's view, which no file holds (EA12c).
-  const libraryView = from.prepare('SELECT * FROM block_views WHERE block_id = ?').get(LIBRARY_BLOCK_ID) as Record<string, unknown> | undefined
-  db.pragma('foreign_keys = OFF')
-  try {
-    db.transaction(() => {
-      db.prepare('DELETE FROM graph_node_positions').run()
-      const position = db.prepare('INSERT INTO graph_node_positions (node_id, x, y, updated_at) VALUES (?, ?, ?, ?)')
-      for (const r of positions) position.run(r.node_id, r.x, r.y, r.updated_at)
-      db.prepare('DELETE FROM asset_widths').run()
-      const width = db.prepare('INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)')
-      for (const r of widths) width.run(r.block_id, r.path, r.width, r.updated_at)
-      db.prepare('DELETE FROM workspace_settings').run()
-      const setting = db.prepare('INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
-      for (const r of settings) setting.run(r.key, r.value, r.updated_at)
-      for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
-      db.prepare('DELETE FROM block_views WHERE block_id = ?').run(LIBRARY_BLOCK_ID)
-      if (libraryView !== undefined) {
-        const columns = Object.keys(libraryView)
-        db.prepare(`INSERT INTO block_views (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders(columns.length)})`).run(...columns.map(c => libraryView[c]))
-      }
-    })()
-  } finally {
-    db.pragma('foreign_keys = ON')
-  }
-  keepCalendarBlocks(db, calendar)
-  keepLayout(db, readLayoutIfAny(from), true)
-}
-
-/** Give the index `name` in `dir` the index's own name, the old one gone; it must be closed. */
-export function replaceIndex(dir: string, name: string): void {
-  removeIndex(dir)
-  const from = indexFiles(name)
-  const to = indexFiles(DB_FILENAME)
-  for (let i = 0; i < from.length; i++) {
-    const src = join(dir, present(from[i]))
-    if (existsSync(src)) renameSync(src, join(dir, present(to[i])))
-  }
 }
 
 /**

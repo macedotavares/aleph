@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 620, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 257 files
+- `present` (function) packages/shared/src/present.ts, 258 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 75 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 74 files
@@ -131,7 +131,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1442, most imported first.
+Showing 60 of 1445, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 120 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 102 files
@@ -153,6 +153,7 @@ Showing 60 of 1442, most imported first.
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 9 files
+- `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 9 files
@@ -160,7 +161,6 @@ Showing 60 of 1442, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
-- `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 8 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 8 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
@@ -171,6 +171,7 @@ Showing 60 of 1442, most imported first.
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 8 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 8 files
+- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
@@ -179,7 +180,6 @@ Showing 60 of 1442, most imported first.
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
-- `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 7 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files

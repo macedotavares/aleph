@@ -891,3 +891,9 @@ Checks: eslint on each file with an empty suppression file, `lint:prune`, `tsc` 
 desktop node program, `check:ratchet` and the commit hook, the org and shared formula/snapshot suites, and
 the desktop tests of template copies and declines, history, `found-job`, `reload-parts`, `load-version`.
 Not run: e2e, timings, the full suite.
+
+## Pass 10: `openWorkspaceIndex` (2026-12-09)
+
+`open-workspace.ts`: the launch sequence is named steps over one state object (`docs/plans/open-workspace-split.md`). Frozen
+`complexity` 1 to 0, `max-depth` 14 to 0, `max-lines-per-function` 1 to 0, `sonarjs/cognitive-complexity` 2 to 1
+(`writeWorkspaceFiles` stays). The local-state half of the file moved to `local-state.ts` to hold the size limit.
