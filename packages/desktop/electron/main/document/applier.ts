@@ -427,7 +427,7 @@ export class Applier {
       }
       for (const owner of owners) {
         const want = side.settings(table, owner)
-        if (same(reader.settings(table, owner).sort(byKey), want)) continue
+        if (same(reader.settings(table, owner, true).sort(byKey), want)) continue
         this.writeSettings(table, owner, want, contentOf, now)
         settings++
       }
@@ -663,7 +663,7 @@ export class Applier {
       this.writeDefinition(owner, rows[0], now)
       return
     }
-    const where = table.where === undefined ? '' : ` AND ${table.where}`
+    const where = table.where === undefined || table.undoKept === true ? '' : ` AND ${table.where}`
     // A binding names its tag by name.
     const by = table.table === 'tag_properties' ? (owner.startsWith('name:') ? owner.slice(5) : (contentOf(owner)?.content ?? null)) : owner
     if (table.owner === null) statement(db, `DELETE FROM ${table.table} WHERE 1${where}`).run()
