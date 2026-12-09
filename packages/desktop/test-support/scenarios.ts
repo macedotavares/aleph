@@ -32,6 +32,9 @@ import { rebindValue, removeValue, restoreRemovedValue } from '../electron/main/
 import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
 import { restoreBlocks, trashBlock, trashBlocks } from '../electron/main/services/trash.js'
 import { emptyTrash } from '../electron/main/services/trash-view.js'
+import { setDatePropertyValue } from '../electron/main/services/date-values.js'
+import { promoteAdhocKey, unpromoteAdhocKey } from '../electron/main/services/adhoc-properties.js'
+import { keepOtherDeviceText } from '../electron/main/services/text-copy.js'
 import { clearGraphPositions } from '../electron/main/services/graph-kept.js'
 import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
 import { fileCapture } from '../electron/main/services/quick-capture.js'
@@ -492,5 +495,46 @@ const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Ch
   ],
 ]
 
+// The last write paths no walk ran (audit W26): a Date value set, a key left by a field gone for good made a field
+// and undone, and another computer's text kept beside a row, as a row being typed in keeps it.
+const LAST_PATHS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after a Date value set to a moment, then to a day repeating weekly (audit W26)',
+    (ctx, check) => {
+      const when = createPropertyDefinition(ctx, 'When', 'date', false).id
+      // As the window makes one: an empty value from the field's + row, then the day its picker sets.
+      const value = addPropertyValue(ctx, { id: fieldRowId(STEP, when), blockId: STEP, propertyId: when }, '', null).id
+      setDatePropertyValue(ctx, value, '2026-11-05')
+      check('a Date value on a row')
+      setDatePropertyValue(ctx, value, '2026-11-06T09:30')
+      check('the value set to a moment')
+      setDatePropertyValue(ctx, value, '2026-11-07', '+1w')
+      check('the value set to a day, repeating weekly')
+    },
+  ],
+  [
+    'after a field gone for good leaves its key on a row, the key is made a field, and that is undone (audit W26)',
+    (ctx, check) => {
+      const mood = createPropertyDefinition(ctx, 'Mood', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, mood), blockId: WRITE, propertyId: mood }, 'Todo', TODO)
+      check('a field holding a value')
+      deletePropertyDefinition(ctx, mood)
+      emptyTrash(ctx)
+      check('the field gone for good, its key left on the row')
+      const promoted = promoteAdhocKey(ctx, 'Mood')
+      check('the key made a field')
+      unpromoteAdhocKey(ctx, promoted)
+      check('the key a field no more')
+    },
+  ],
+  [
+    'after another computer’s text kept beside a row (audit W26)',
+    (ctx, check) => {
+      keepOtherDeviceText(ctx, STEP, 'Lunch, as the other computer has it')
+      check('the other text kept beside the row')
+    },
+  ],
+]
+
 /** The writer's cases, then the gaps' and the many-row calls'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS] as const
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS, ...LAST_PATHS] as const

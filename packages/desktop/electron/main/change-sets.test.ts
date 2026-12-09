@@ -45,7 +45,13 @@ import { ChangeSets, type ChangeSetBody } from './change-sets.js'
 import { TrashHeldWatch } from './services/trash-held.js'
 import { planReload, reloadByHeading } from './org-sync/reload-plan.js'
 import type { Reloaded, WorkspaceTexts } from './org-sync/reload-types.js'
-import { renderWorkspace } from './org-sync/sync.js'
+import { renderFolder, renderWorkspace } from './org-sync/sync.js'
+import { reloadByFiles } from './org-sync/reload-files.js'
+import { joinFolder, splitText } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
+import { filesReload } from '../../test-support/reload-harness.js'
+import { changedOutside, reloadInSlices, rowsToChange } from '../../test-support/outside-reload.js'
+import { settled, withDevices } from '../../test-support/devices.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import type { Ctx } from './services/context.js'
 import {
@@ -90,17 +96,17 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** The index as a session holds it: the writer's triggers, the trash's watch and the change sets, the check on. */
-function session(): { ctx: Ctx; changes: ChangeSets; misses: () => string } {
-  const writer = new OrgWriter(db)
+/** The index as a session holds it: the writer's triggers, the trash's watch and the change sets, the check on; `on`, a device's index, or the test's. */
+function session(on: Database = db, name = 'change-set-misses.log'): { ctx: Ctx; changes: ChangeSets; misses: () => string } {
+  const writer = new OrgWriter(on)
   writer.install()
   writer.render()
-  const trashHeld = new TrashHeldWatch(db)
+  const trashHeld = new TrashHeldWatch(on)
   trashHeld.install()
-  const log = join(dir, 'change-set-misses.log')
-  const changes = new ChangeSets(db, log)
+  const log = join(dir, name)
+  const changes = new ChangeSets(on, log)
   changes.install()
-  const ctx: Ctx = { db, requestOrgSync: () => { trashHeld.settle() } }
+  const ctx: Ctx = { db: on, requestOrgSync: () => { trashHeld.settle() } }
   return { ctx, changes, misses: () => (existsSync(log) ? readFileSync(log, 'utf8') : '') }
 }
 
@@ -155,7 +161,7 @@ const entryRows = (entries: readonly BlockWithPlacement[]) =>
   )
 
 function shown(ctx: Ctx): Shown {
-  const live = new Set(db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[])
+  const live = new Set(ctx.db.prepare('SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY rowid').pluck().all() as string[])
   const parents = [...live]
   const lists = new Map<string, string[]>()
   const rows: Shown['rows'] = new Map()
@@ -182,7 +188,7 @@ function shown(ctx: Ctx): Shown {
   const inverse = new Map<string, Entries>()
   for (const id of live) {
     fields.set(id, JSON.stringify(getBlockProperties(ctx, id)))
-    ticks.set(id, canTick(db, id))
+    ticks.set(id, canTick(ctx.db, id))
     const r = getBlockReferences(ctx, id, 1000, 0, 1000, 0, 1000, 0, null)
     references.set(id, {
       shown: JSON.stringify([
@@ -224,10 +230,10 @@ function shown(ctx: Ctx): Shown {
       rows: entryRows(relations.flatMap(rel => rel.entries)),
     })
   }
-  const tagBlocks = db
+  const tagBlocks = ctx.db
     .prepare(`SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash)`)
     .all(TAGS_BLOCK_ID) as Array<{ id: string; content: string }>
-  const names = new Set([...(db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]), ...tagBlocks.map(t => t.content)])
+  const names = new Set([...(ctx.db.prepare('SELECT DISTINCT tag FROM block_tags').pluck().all() as string[]), ...tagBlocks.map(t => t.content)])
   const tagged = new Map(
     [...names].map(name => {
       const page = readTaggedWindow(ctx, name, 0, 200).rows
@@ -262,7 +268,7 @@ function shown(ctx: Ctx): Shown {
       return { shown: JSON.stringify(ids), ids }
     })(),
     days: (() => {
-      const days = listCalendarDays(db)
+      const days = listCalendarDays(ctx.db)
       return { shown: JSON.stringify(days), ids: days.map(d => d.blockId) }
     })(),
   }
@@ -724,7 +730,15 @@ const RELOAD_EDITS: ReadonlyArray<readonly [string, (text: string) => string]> =
   ['a row removed with the row under it', (t) => editing(t, STEP, (lines, at, end) => void lines.splice(at, end - at))],
   ['a row copied with its ids', (t) => editing(t, STEP, (lines, at, end) => void lines.splice(end, 0, ...lines.slice(at, end)))],
   ['a tag typed on a heading', (t) => editing(t, PERSON, (lines, at) => void (lines[at] = `${lines[at] ?? ''}  :note:`))],
-  ['a field’s value changed', (t) => withLine(t, WRITE, ':status:', `:status: [[id:${DONE}][Done]]`)],
+  [
+    'a field’s value changed',
+    // A value is a line under its property's heading in the node's Properties outline (docs/plans/fields-as-rows.md).
+    (t) => editing(t, WRITE, (lines, at, end) => {
+      const line = lines.findIndex((l, i) => i > at && i < end && l.endsWith(`[[id:${TODO}][Todo]]`))
+      if (line === -1) throw new Error('no Todo value under the row')
+      lines[line] = (lines[line] ?? '').replace(`[[id:${TODO}][Todo]]`, `[[id:${DONE}][Done]]`)
+    }),
+  ],
   ['a note typed under a row', (t) => editing(t, STEP, (lines, at) => void lines.splice(lines.indexOf(':END:', at) + 1, 0, 'A line typed in Emacs.'))],
   ['a search node’s query changed', (t) => withLine(t, SEARCH, ':QUERY:', `:QUERY: {"filter":{"kind":"relation","relation":"child-of","target":"${PERSON}"}}`)],
   ['a list’s view set', (t) => withLine(t, PROJECT, ':SORT:', ':SORT: text desc')],
@@ -806,6 +820,141 @@ describe("a reload by heading's change sets, held to what a window shows", () =>
         return text
       })
       expect(sent.length).toBeGreaterThan(0)
+    })
+  }
+})
+
+describe("a reload by file's change sets, and a reload's in slices, held to what a window shows (test audit W20)", () => {
+  const opts = {
+    syncTagTemplate: (d: Database, tag: string, at: number) => {
+      syncTagTemplate({ db: d, requestOrgSync: () => {} }, tag, at)
+    },
+  }
+
+  /** The folder a save writes, `edit` made to it outside, reloaded by file (EA12a) into the session's index, the check run on its change set. */
+  function byFiles(edit: (text: string) => string): ChangeSetBody[] {
+    const { ctx, changes, misses } = session()
+    const { check, sent } = checking(ctx, changes, misses)
+    const { files, written } = renderFolder(db)
+    const trash = renderTrash(db, written).text
+    const after = splitText(edit(joinFolder(files).text), hostTimeZone())
+    const done = reloadByFiles(db, filesReload(files, after, { before: trash, after: trash }), opts)
+    expect(done.ok, 'the reload took the edit').toBe(true)
+    check('the reload by file')
+    return sent
+  }
+
+  /**
+   * `edit` reloaded in slices, as the session runs a reload of many headings: each slice drains its change set and
+   * its rows are held to it, and the window, whose calls wait behind the write (`WriteLine`: nothing reads half a
+   * write), reads what any of them names once it commits. Its slices.
+   */
+  async function inSlices(held: ReturnType<typeof session>, edit: (text: string) => string): Promise<number> {
+    const before = shown(held.ctx)
+    const bodies: ChangeSetBody[] = []
+    let slices = 0
+    const drained = (label: string) => {
+      const body = held.changes.drain()
+      if (body !== null) bodies.push(body)
+      const missed = held.misses()
+      if (missed !== '') expect.fail(`${label}: the change set missed rows the step wrote\n${missed}`)
+    }
+    await reloadInSlices(db, edit, () => {
+      drained(`slice ${String(++slices)}`)
+    })
+    drained('the commit')
+    const all = <T,>(of: (b: ChangeSetBody) => readonly T[]) => bodies.flatMap(of)
+    const heard: ChangeSetBody = {
+      ...(bodies.some((b) => b.all === true) ? { all: true as const } : {}),
+      blocks: all((b) => b.blocks),
+      lists: all((b) => b.lists),
+      places: all((b) => b.places),
+      tags: all((b) => b.tags),
+      tagNames: all((b) => b.tagNames),
+      fields: all((b) => b.fields),
+      refs: all((b) => b.refs),
+      queries: all((b) => b.queries),
+      results: all((b) => b.results),
+      related: all((b) => b.related),
+      globals: all((b) => b.globals),
+    }
+    const wrong = unnamed(before, shown(held.ctx), heard)
+    if (wrong.length > 0) expect.fail(`a window would show wrongly once the reload committed\n  ${wrong.join('\n  ')}`)
+    return slices
+  }
+
+  for (const [name, edit] of [...RELOAD_EDITS, ['a task ticked', TICKED] as const]) {
+    it(`by file, after ${name}`, () => {
+      expect(byFiles(edit).length).toBeGreaterThan(0)
+    })
+
+    it(`in slices, after ${name}`, async () => {
+      expect(await inSlices(session(), edit)).toBeGreaterThan(0)
+    })
+  }
+
+  it('in slices, after 40 rows changed outside and 12 made under one list', async () => {
+    const held = session()
+    const rows = rowsToChange(held.ctx)
+    held.changes.drain()
+    expect(await inSlices(held, (text) => changedOutside(text, rows))).toBeGreaterThan(1)
+  })
+
+  for (let seed = 1; seed <= 6; seed++) {
+    it(`by file, after random edits, a few at a time, seed ${String(seed)}`, () => {
+      const random = seeded(seed)
+      const sent = byFiles((t) => {
+        let text = t
+        for (let n = 0; n < 3; n++) {
+          const edit = RELOAD_EDITS[Math.floor(random() * RELOAD_EDITS.length)]?.[1]
+          try {
+            if (edit !== undefined) text = edit(text)
+          } catch {
+            // The row the edit names is gone from the text.
+          }
+        }
+        return text
+      })
+      expect(sent.length).toBeGreaterThan(0)
+    })
+  }
+})
+
+// --- Another computer's take, held to what a window shows (test audit W21) ---
+
+describe("a take's change sets, held to what a window shows (test audit W21)", () => {
+  // Seeded from the files Aleph saved, as a computer new to the workspace is: the case that starts from a row only the
+  // writer's own load makes is left out, as devices-cases.test.ts leaves it (W14).
+  const LEFT_OUT = 'after a value takes children, loses them, and is shared'
+  // A take inserts a row with its Made at set, and the insert names no place: the place's row keeps its orphan mark
+  // (macedotavares/aleph-backlog#1478). It fails until that is fixed; the day it passes, it comes off this list.
+  const KNOWN = new Map([['after a place named, made quiet', 'macedotavares/aleph-backlog#1478']])
+  for (const [name, run] of SCENARIOS) {
+    if (name.startsWith(LEFT_OUT)) continue
+    const bug = [...KNOWN].find(([start]) => name.startsWith(start))?.[1]
+    const test = bug === undefined ? it : it.fails
+    test(`${name}, written on one computer and taken on the other${bug === undefined ? '' : ` (known: ${bug})`}`, async () => {
+      await withDevices((a, b) => {
+        const taker = session(b.ctx.db, 'taker-misses.log')
+        const { check } = checking(taker.ctx, taker.changes, taker.misses)
+        let crossed = 0
+        run(a.ctx, (label) => {
+          a.clock.now += 60_000
+          settled(a)
+          // As `exchange`, the taker's window told after its take and after what its settle writes, a pass at a time.
+          for (let pass = 0; ; pass++) {
+            if (pass === 6) throw new Error('the devices still write after six passes')
+            const wrote = [a.doc.take(), b.doc.take()].some((took) => took !== null)
+            check(`${label}, the take of pass ${String(pass)}`)
+            settled(a)
+            settled(b)
+            check(`${label}, the settle of pass ${String(pass)}`)
+            if (!wrote) break
+          }
+          crossed++
+        })
+        expect(crossed).toBeGreaterThan(0)
+      })
     })
   }
 })

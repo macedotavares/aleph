@@ -47,13 +47,9 @@ const writes = Object.entries(CHANNELS)
 
 /** The write and upkeep channels no shared walk reaches, each with what holds it instead. */
 const EXCUSED: Readonly<Record<string, string>> = {
-  keep_device_text: "another computer's text kept: devices.test.ts (W14 asks for the walk across two computers)",
   restore_names: 'an undo of other names: other-names.test.ts',
   get_or_create_tag_block: 'upkeep: a tag made to open it, held by tag-children.test.ts and clippings.test.ts',
   remove_schema_property: 'nothing in the window calls it (W8): the cleanup removes the channel',
-  set_date_property_value: "a date value's text and repeat: datetime.test.ts and kept-index.test.ts's cases",
-  unpromote_adhoc_key: 'an undo of an ad-hoc key turned into a field: adhoc-properties.test.ts',
-  promote_adhoc_key: "an ad-hoc key turned into a field: adhoc-properties.test.ts, and the holders' and the counts' walks' own steps",
   get_or_create_today: 'upkeep, a read of the clock: the day node made to open it (calendar-today.test.ts); the walk makes days by date',
   delete_renderings: "a selection's Delete in one call: write-line.test.ts, removed-rows.test.ts (W26); the walk deletes a rendering at a time",
   restore_block: 'a row taken away brought back, else restoreBlock: the walk calls restoreBlock, and the case with the connection runs the bring-back op',

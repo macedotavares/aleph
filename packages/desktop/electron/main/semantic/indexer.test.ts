@@ -41,6 +41,7 @@ import {
   walkOps,
 } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
+import { exchange, settled, withDevices } from '../../../test-support/devices.js'
 import { ChangeSets } from '../change-sets.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renameTag } from '../services/tag-edits.js'
@@ -199,6 +200,11 @@ describe('a pass by change', () => {
   async function session(source = WRITER_SOURCE) {
     const db = openDatabase(join(dir, `ws-${Math.random().toString(36).slice(2)}`))
     loadWorkspace(db, source)
+    return heldOn(db, true)
+  }
+
+  /** `db` as a session holds it, with a store and an index after a whole pass; `owned`, closed with them. */
+  async function heldOn(db: Database, owned: boolean) {
     const writer = new OrgWriter(db)
     writer.install()
     writer.render()
@@ -243,7 +249,7 @@ describe('a pass by change', () => {
     const pass = (embed = fakeEmbedder().embed) => runChanges(ctx, store, index, embed, gathered.take())
     const close = () => {
       store.close()
-      db.close()
+      if (owned) db.close()
     }
     return { db, ctx, store, index, drain, differences, pass, close }
   }
@@ -285,6 +291,30 @@ describe('a pass by change', () => {
           again.close()
         }
       }
+    })
+  }
+
+  // After another computer's take (test audit W21): the taker gathers what its take and its settle wrote, as the
+  // session drains a take's change set for the index, and a pass then leaves its store as a whole pass would. The case
+  // a seed from the saved files can't start is left out, as devices-cases.test.ts leaves it (W14).
+  for (const [name, run] of SCENARIOS) {
+    if (name.startsWith('after a value takes children, loses them, and is shared')) continue
+    it(`leaves the store as a whole pass would: ${name}, taken from another computer`, async () => {
+      await withDevices(async (a, b) => {
+        const taker = await heldOn(b.ctx.db, false)
+        try {
+          run(a.ctx, () => {
+            a.clock.now += 60_000
+            settled(a)
+            exchange([a, b])
+            taker.drain()
+          })
+          await taker.pass()
+          expect(taker.differences(name)).toBe('')
+        } finally {
+          taker.close()
+        }
+      })
     })
   }
 
