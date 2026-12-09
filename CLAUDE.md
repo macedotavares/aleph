@@ -150,9 +150,13 @@ The repo map (`docs/repo-map.md`, `pnpm repo-map`) lists each area's most-import
 exported symbols: read the area's part before writing a helper. Each code folder
 under a package's `src` and under `electron/main` holds a three-line `README.md`
 (purpose, exports, what it must not import), held by `pnpm check:readmes`: read the
-folder's before adding a file to it. Before a split or a move, ask who calls the
-code with Codebase-Memory's command line (`docs/quality/gates.md`, Finding what
-exists), then grep the test files, which it leaves out.
+folder's before adding a file to it. Ask Codebase-Memory's command line
+(`docs/quality/gates.md`, Finding what exists, which lists its tools) before a
+split, a move or a rename (who calls the code), before a change to a shared
+function or a written field (who reaches it: `detect_changes` on the diff), when
+planning a step that edits many files, when choosing which tests to run, and when
+an item says "find where". Then grep the test files, which it leaves out. A brief
+to a planner or an executor names it for these.
 A session starts with the ratchet's scoreboard in front of it, and a new file in a
 `lib/`, `utils/` or `services/` folder brings a reminder to search first.
 
