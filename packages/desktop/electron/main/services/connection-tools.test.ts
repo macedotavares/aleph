@@ -350,7 +350,7 @@ describe('a connection', () => {
     const { answer } = await call('edit_search_node', { id: SEARCH, query: { kind: 'task', state: 'any' } })
     expect(getSearchQuery(ctx(), SEARCH)).toEqual({ filter: { kind: 'task', state: 'any' } })
     applyStepOps(ctx(), present(answer.step).undo, null)
-    expect(getSearchQuery(ctx(), SEARCH)).toEqual({ filter: { kind: 'relation', target: PROJECT } })
+    expect(getSearchQuery(ctx(), SEARCH)).toEqual({ filter: { kind: 'relation', relation: 'descendant-of', target: PROJECT } })
     await expect(call('edit_search_node', { id: PROJECT, query: { kind: 'task', state: 'any' } })).rejects.toThrow('is no search node')
   })
 

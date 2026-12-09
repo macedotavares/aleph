@@ -9,10 +9,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { present, type GraphSnapshot } from '@aleph/shared'
-import { SOURCE, STEP } from '../../../test-support/writer-workspace.js'
+import { SEARCH, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
 import { DB_FILENAME } from '../db/index.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
+import { searchResults } from './snapshot.js'
 import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
 import { writeFolderText } from './test-support.js'
 
@@ -69,9 +70,13 @@ describe('the snapshot thread once the index is built again', () => {
       expect(again).toEqual(await snapshotsHere(folder, () => db).build())
       expect(again.orgSha256).not.toBe(first.orgSha256)
       // The snapshot the thread writes holds the row as the new index does.
-      await thread.write(new Map(), again.orgSha256, {})
+      // A search node's results are run on that index too.
+      const results = present(await searchResults({ db, requestOrgSync: () => {} }, again.searchNodes))
+      expect(results.get(SEARCH)).toContain(STEP)
+      await thread.write(results, again.orgSha256, {})
       const written = JSON.parse(readFileSync(join(folder, '.aleph', 'snapshot.json'), 'utf8')) as GraphSnapshot
       expect(present(written.nodes[STEP]).title).toBe('A step renamed')
+      expect(written.nodes[SEARCH]?.results).toEqual(results.get(SEARCH))
       expect(written.orgSha256).toBe(again.orgSha256)
     } finally {
       thread.stop()

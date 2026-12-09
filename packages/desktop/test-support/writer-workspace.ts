@@ -96,7 +96,7 @@ export const SOURCE =
   h(3, `Lunch with [[id:${PERSON}][Ana]]`, MENTION) +
   h(3, 'TODO Write the thing  :task:', WRITE, `:status: [[id:${TODO}][Todo]]\n`) +
   h(3, 'In the Mood for Love', FILM, `:director: Directed by [[id:${PERSON}][Ana]]\n`) +
-  h(3, 'Open tasks', SEARCH, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","target":"${PROJECT}"}}\n`) +
+  h(3, 'Open tasks', SEARCH, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","relation":"descendant-of","target":"${PROJECT}"}}\n`) +
   h(2, 'Calendar', DAYS_BLOCK_ID) +
   dated(3, '2026', YEAR) +
   dated(4, '2026-09 September', MONTH) +
@@ -346,7 +346,7 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
   [
     'after a search node made and its query changed',
     (ctx, check) => {
-      setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', target: PERSON } } as never)
+      setSearchQuery(ctx, SEARCH, { filter: { kind: 'relation', relation: 'links-to', target: PERSON } })
       check('query')
       const row = createBlock(ctx, 'People', null, HOME, 'zz')
       setBlockKind(ctx, row.block.id, 'search')
