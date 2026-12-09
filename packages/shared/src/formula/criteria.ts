@@ -28,6 +28,17 @@ function wildcard(pattern: string): RegExp | null {
   return new RegExp(`^${source}$`, 'iu')
 }
 
+const isEmptyValue = (item: FormulaValue): boolean => item.kind === 'empty' || (item.kind === 'text' && item.value === '')
+
+/** What a criterion's text after its operator compares against: a number, a truth as 1 or 0, a day, or the text. */
+function operandOf(rest: string, mark: '.' | ','): FormulaValue {
+  const n = readNumber(rest, mark)
+  if (n !== null) return num(n)
+  const upper = rest.toUpperCase()
+  if (upper === 'TRUE' || upper === 'FALSE') return num(upper === 'TRUE' ? 1 : 0)
+  return readDay(rest) ?? text(rest)
+}
+
 /** The test a criterion makes of each item. Booleans are the numbers 1 and 0 here, as LibreOffice matches them. */
 export function criterion(given: FormulaValue, mark: '.' | ','): (item: FormulaValue) => boolean {
   const c = asNumberIfBoolean(given)
@@ -39,15 +50,11 @@ export function criterion(given: FormulaValue, mark: '.' | ','): (item: FormulaV
   const op = (m[1] ?? '=') as ComparisonOp
   const rest = m[2] ?? ''
   if (rest === '') {
-    const empty = (item: FormulaValue): boolean => item.kind === 'empty' || (item.kind === 'text' && item.value === '')
-    if (op === '=') return empty
-    if (op === '<>') return (item) => !empty(item)
+    if (op === '=') return isEmptyValue
+    if (op === '<>') return (item) => !isEmptyValue(item)
     return () => false
   }
-  const n = readNumber(rest, mark)
-  const upper = rest.toUpperCase()
-  const operand: FormulaValue =
-    n !== null ? num(n) : upper === 'TRUE' || upper === 'FALSE' ? num(upper === 'TRUE' ? 1 : 0) : (readDay(rest) ?? text(rest))
+  const operand = operandOf(rest, mark)
   if (operand.kind === 'text') {
     const re = op === '=' || op === '<>' ? wildcard(rest) : null
     return (item) => {

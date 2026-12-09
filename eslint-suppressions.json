@@ -3270,11 +3270,6 @@
       "count": 1
     }
   },
-  "packages/shared/src/formula/criteria.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/shared/src/formula/evaluate.ts": {
     "complexity": {
       "count": 1
@@ -3284,25 +3279,7 @@
     }
   },
   "packages/shared/src/formula/functions.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
     "sonarjs/no-duplicated-branches": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/formula/parse.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/formula/values.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/link-spans.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -3312,11 +3289,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "packages/shared/src/origin.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "packages/shared/src/outline-edits.test.ts": {
@@ -3364,11 +3336,6 @@
   },
   "packages/shared/src/types/property-capabilities.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/types/sidebar.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

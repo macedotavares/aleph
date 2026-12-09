@@ -84,7 +84,7 @@ function numbers(call: FormulaCall): number[] | ErrorValue {
   for (const { v, direct } of allItems(call)) {
     if (v.kind === 'error') return v
     if (v.kind === 'number' || v.kind === 'boolean') {
-      out.push(v.kind === 'number' ? v.value : v.value ? 1 : 0)
+      out.push(v.kind === 'number' ? v.value : Number(v.value))
       continue
     }
     if (!direct) continue
@@ -98,6 +98,14 @@ function sum(values: readonly number[]): number {
   return values.reduce((a, b) => approxAdd(a, b), 0)
 }
 
+/** What `MIN` and `MAX` read of one item: its number and whether it is a date; null for one they skip, an error for typed text. */
+function extremeItem(v: FormulaValue, direct: boolean): { n: number; isDate: boolean } | ErrorValue | null {
+  if (v.kind === 'number') return { n: v.value, isDate: false }
+  if (v.kind === 'boolean') return { n: v.value ? 1 : 0, isDate: false }
+  if (v.kind === 'date') return { n: dayNumber(v), isDate: true }
+  return direct && v.kind === 'text' ? ERRORS.notNumber : null
+}
+
 /** `MIN` and `MAX`: over numbers, or over dates, giving a date; both kinds at once are an error. */
 function extreme(call: FormulaCall, pick: (a: number, b: number) => boolean): FormulaValue {
   let best: number | null = null
@@ -105,15 +113,10 @@ function extreme(call: FormulaCall, pick: (a: number, b: number) => boolean): Fo
   let withTime = false
   for (const { v, direct } of allItems(call)) {
     if (v.kind === 'error') return v
-    let n: number
-    let isDate = false
-    if (v.kind === 'number') n = v.value
-    else if (v.kind === 'boolean') n = v.value ? 1 : 0
-    else if (v.kind === 'date') {
-      n = dayNumber(v)
-      isDate = true
-    } else if (direct && v.kind === 'text') return ERRORS.notNumber
-    else continue
+    const item = extremeItem(v, direct)
+    if (item === null) continue
+    if ('kind' in item) return item
+    const { n, isDate } = item
     if (dates !== null && dates !== isDate) return ERRORS.wrongType
     dates = isDate
     if (best === null || pick(n, best)) {

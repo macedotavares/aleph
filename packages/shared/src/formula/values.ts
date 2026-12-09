@@ -142,6 +142,14 @@ export function asNumberIfBoolean(v: FormulaValue): FormulaValue {
   return v.kind === 'boolean' ? num(v.value ? 1 : 0) : v
 }
 
+/** `compareValues` when either side is empty, which takes the other side's kind; null when neither is. */
+function compareWithEmpty(a: FormulaValue, b: FormulaValue): -1 | 0 | 1 | ErrorValue | null {
+  if (a.kind === 'empty' && b.kind === 'empty') return 0
+  if (a.kind === 'empty') return b.kind === 'date' ? -1 : compareValues(zeroOf(b), b)
+  if (b.kind === 'empty') return a.kind === 'date' ? 1 : compareValues(a, zeroOf(a))
+  return null
+}
+
 /**
  * Two values compared, -1, 0 or 1; an error when either is one, or when a
  * date meets anything but a date or an empty value. Numbers (booleans among
@@ -153,9 +161,8 @@ export function compareValues(x: FormulaValue, y: FormulaValue): -1 | 0 | 1 | Er
   const b = asNumberIfBoolean(y)
   if (a.kind === 'error') return a
   if (b.kind === 'error') return b
-  if (a.kind === 'empty' && b.kind === 'empty') return 0
-  if (a.kind === 'empty') return b.kind === 'date' ? -1 : compareValues(zeroOf(b), b)
-  if (b.kind === 'empty') return a.kind === 'date' ? 1 : compareValues(a, zeroOf(a))
+  const withEmpty = compareWithEmpty(a, b)
+  if (withEmpty !== null) return withEmpty
   if (a.kind === 'date' || b.kind === 'date') {
     if (a.kind !== 'date' || b.kind !== 'date') return ERRORS.wrongType
     return compareNumbers(dayNumber(a), dayNumber(b))

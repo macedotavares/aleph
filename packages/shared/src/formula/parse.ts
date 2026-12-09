@@ -8,15 +8,7 @@
 
 import { linkSpans } from '../link-spans.js'
 import { ZWSP_RE } from '../org-code.js'
-import type {
-  FormulaBinaryOp,
-  FormulaLinkNode,
-  FormulaNode,
-  FormulaOptions,
-  FormulaWord,
-  FormulaWordNode,
-  ParsedFormula,
-} from '../types/formula.js'
+import type { FormulaBinaryOp, FormulaLinkNode, FormulaNode, FormulaOptions, FormulaWord, FormulaWordNode, ParsedFormula } from '../types/formula.js'
 import { FormulaSyntaxError, lexFormula, readFormulaLink, type Token } from './lex.js'
 import { present } from '../present'
 
@@ -110,6 +102,16 @@ class Parser {
     return left
   }
 
+  /** `[@[link]]` after its opening: the field of this row that the link names. */
+  private thisField(from: number): FormulaNode {
+    const link = this.next()
+    if (link.t !== 'link') throw new FormulaSyntaxError(link.from)
+    const close = this.next()
+    if (close.t !== ']') throw new FormulaSyntaxError(close.from)
+    const of: FormulaWordNode = { kind: 'word', word: 'THIS', from, to: from }
+    return { kind: 'field', of, field: link.link, from, to: close.to }
+  }
+
   private prefix(): FormulaNode {
     const token = this.next()
     const { from, to } = token
@@ -127,14 +129,8 @@ class Parser {
         return this.fieldAfter({ kind: 'link', link: token.link, from, to })
       case 'other-link':
         return { kind: 'other-link', from, to }
-      case '[@': {
-        const link = this.next()
-        if (link.t !== 'link') throw new FormulaSyntaxError(link.from)
-        const close = this.next()
-        if (close.t !== ']') throw new FormulaSyntaxError(close.from)
-        const of: FormulaWordNode = { kind: 'word', word: 'THIS', from, to: from }
-        return { kind: 'field', of, field: link.link, from, to: close.to }
-      }
+      case '[@':
+        return this.thisField(from)
       case 'ident': {
         if (this.peek().t === '(') return this.call(token.name, from)
         const upper = token.name.toUpperCase()

@@ -30,12 +30,9 @@ export function linkSpans(content: string): Array<[number, number]> {
         i = end
         continue
       }
-    } else if (content[i] === 'h' || content[i] === 'H' || content[i] === 'w' || content[i] === 'W') {
-      BARE.lastIndex = i
-      if (BARE.test(content) && (i === 0 || !WORD_CHAR.test(present(content[i - 1])))) {
-        let end = i
-        while (end < content.length && !/[\s<>]/u.test(present(content[end]))) end++
-        end = i + content.slice(i, end).replace(TRAILING, '').length
+    } else {
+      const end = bareEnd(content, i)
+      if (end !== null) {
         spans.push([i, end])
         i = end
         continue
@@ -44,6 +41,16 @@ export function linkSpans(content: string): Array<[number, number]> {
     i++
   }
   return spans
+}
+
+/** The end of the bare address starting at `i` (trailing punctuation left out), or null when none starts there. */
+function bareEnd(content: string, i: number): number | null {
+  if (content[i] !== 'h' && content[i] !== 'H' && content[i] !== 'w' && content[i] !== 'W') return null
+  BARE.lastIndex = i
+  if (!BARE.test(content) || (i !== 0 && WORD_CHAR.test(present(content[i - 1])))) return null
+  let end = i
+  while (end < content.length && !/[\s<>]/u.test(present(content[end]))) end++
+  return i + content.slice(i, end).replace(TRAILING, '').length
 }
 
 /** The end of the id, file or web link starting at `i`, or null when none starts there. */

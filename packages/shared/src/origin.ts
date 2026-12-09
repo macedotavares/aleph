@@ -19,13 +19,19 @@ export function parseOrigin(origin: string): Origin {
   return { from: 'other', edited }
 }
 
+/** Where a block came from, in words. */
+function originPlace(o: ReturnType<typeof parseOrigin>, origin: string): string {
+  if (o.from === 'pasted') return 'Pasted'
+  if (o.from === 'phone') return 'Captured on the phone'
+  return o.from === 'app' ? `Written by ${String(o.app)}` : `From ${origin}`
+}
+
 /** The tooltip's words, or null for a block you typed and no app changed. */
 export function originWords(origin: string | undefined, changedBy: string | undefined): string | null {
   const said: string[] = []
   if (origin !== undefined && origin !== '') {
     const o = parseOrigin(origin)
-    const where =
-      o.from === 'pasted' ? 'Pasted' : o.from === 'phone' ? 'Captured on the phone' : o.from === 'app' ? `Written by ${String(o.app)}` : `From ${origin}`
+    const where = originPlace(o, origin)
     said.push(o.edited ? `${where}, then edited by you` : where)
   }
   if (changedBy !== undefined && changedBy !== '') said.push(`Changed by ${changedBy} since your last edit`)
