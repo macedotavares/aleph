@@ -1362,17 +1362,6 @@
       "count": 3
     }
   },
-  "packages/desktop/electron/main/services/list-window.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 5
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/desktop/electron/main/services/mention-links.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
