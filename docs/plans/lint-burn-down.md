@@ -744,3 +744,64 @@ Prepares per run can only fall: a text prepared once is reused.
 - No budgets run: the budgets count executions of a statement by its text, and no
   text changed. A change set's, a save's and a load's counts are held by the same
   unit tests, which pass. No timing run.
+
+
+## Pass 7: six smaller rules (2026-12-09)
+
+Counts of frozen findings, before and after (the frozen file holds 2,127 in all after):
+
+| Rule | Before | After | Commit |
+| --- | --- | --- | --- |
+| `no-unnecessary-type-conversion` | 17 | 3 | `String()` over a string and `Number()` over a number dropped |
+| `no-unnecessary-type-parameters` | 6 | 4 | `finishRows` and emoji-data's `read` |
+| `@vitest/expect-expect` | 12 | 0 | each test holds an assertion of its own |
+| `react-hooks/exhaustive-deps` | 43 | 13 | hook lists made complete, unnecessary names removed |
+| `sonarjs/no-duplicate-string` | 15 | 4 | one named constant or helper each |
+| `no-unnecessary-condition` | 247 | 242 | one constant loop condition; 4 more fell with the other edits |
+
+What stays, and why:
+
+- **`no-unnecessary-type-conversion` (3):** `electron/main/ipc/index.ts` keeps `String(url)` and
+  `String(site)` on arguments a renderer supplies. The channel types say `string`; the wire does not.
+  A narrower `measure.ts` site now reads `String(e instanceof Error ? e.message : e)`, which prints the
+  thrown value where the old line printed `undefined` for a non-Error.
+- **`no-unnecessary-type-parameters` (4):** `a<T>()` in `ipc/registry.ts`, `pluckGet<T>` in
+  `services/sql-rows.ts`, `invokeAnswer<T>` in the preload, and the test helper `call<T>`: each is a
+  caller-chosen return type, a cast the caller writes at the call site. Removing the parameter moves the
+  cast into every caller (41 in `connection-tools.test.ts`, hundreds for `a` and `pluckGet`).
+- **`no-duplicate-string` (4):** the `v24` and `v46` migrations (migrations are never edited, rule 6).
+- **`exhaustive-deps` (13):** `PropertyValueOutlineItem` (`moveTo` is a function made each render, so
+  listing it ends the memo), `DataVersion` `readUnwrapAhead` and `readViewAhead` (declared after the
+  callback: listing them reads them before their `const`), `ReferencesSection` `list` (keyed by its JSON
+  text on purpose), `useBlock`, `useBlockProperties`, `useSearchResults`, `useBlockDecoration` (a version
+  or key listed as a refetch trigger), `useRowGestures` `onShiftEnterRow` (a conditional made at render),
+  `PropertySettingsRows` (a ref in a cleanup), and the held `components/outliner/*` files.
+- **`no-unnecessary-condition` (242):** the classes of pass 4 remain. A flag a closure flips
+  (`this.closed`, `running.again`, a `let made = null` set inside a callback) reads as constant to
+  TypeScript. `localDataService.getBlock` is declared to return a block and returns `null` for a
+  missing one over IPC, so every caller's `block?.content` is a real check; the fix is the declared
+  type, which then lists every caller to repair. A saved view's filter, a receipt, a spawn's stdout and
+  an IPC argument are data from outside. The typing path (`editor-dom.ts`, 17) and the held folders
+  are skipped. Pass 8 starts with `getBlock`'s type.
+
+Method notes:
+
+- A `react-hooks/exhaustive-deps` finding names one kind at a time: after the missing names are added,
+  the rule shows the unnecessary ones. Removing those left some destructured props unused (lint
+  caught them) and `useRowPointer` shrank.
+- A name was added only where its change cannot alter the handler today: a setter from
+  `useRememberedState` (one stable `useCallback`), `hiddenIn` and `closeSlash` (stable callbacks),
+  `atLibraryTop` (`parentBlockId === LIBRARY`, a dependency already), `flushPendingSave` (changes with
+  `blockId` and `saveContent`, already listed), refs and primitives.
+- A test that asserts through a helper (`check`) fails inside the helper and has no `expect` of its
+  own. Each such test now asserts that the helper ran, by a counter the helper moves
+  (`unscoped.checks`, `tally`, the steps recorded). A file at its size ceiling pays for the lines by
+  removing blank lines (`org-writer.test.ts`, `workspace-history.ts`, `graph-kept.ts`).
+
+Checks: eslint with an empty suppression file on each touched file, `lint:prune` after each rule,
+`tsc` for every program touched, `pnpm check:ratchet`, the commit hook, and the unit tests of the
+touched modules (`change-sets`, `save-job`, `org-writer`, `graph-kept`, `search-kept`,
+`writer-role`, `kept-counts`, `workspace-history`, `session-history`, `restore`, `ipc` guards,
+`DataVersion`, `useChildren`, `useSearchResults`, `useTheme`, `SearchSetupPanel`, `editor-dom`, the
+org `part` tests, the shared `snapshot-format` test). No e2e or timing run: the row hooks gained
+dependencies that are stable today, and no Graph kernel or typing-path file changed.
