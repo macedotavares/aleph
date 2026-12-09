@@ -196,7 +196,7 @@ Showing 60 of 1442, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1609, most imported first.
+Showing 60 of 1610, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 133 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 50 files
@@ -209,10 +209,10 @@ Showing 60 of 1609, most imported first.
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 26 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 17 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
@@ -232,6 +232,9 @@ Showing 60 of 1609, most imported first.
 - `GraphShape` (interface) packages/desktop/src/lib/held-graph.ts, 10 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 10 files
+- `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 10 files
+- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 10 files
+- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 9 files
@@ -239,9 +242,6 @@ Showing 60 of 1609, most imported first.
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
-- `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
-- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
-- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files

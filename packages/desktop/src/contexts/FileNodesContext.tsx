@@ -5,6 +5,7 @@ import { useShowBlocks, useTopicVersions } from './DataVersion.js'
 import { FILE_LINKS_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setFileNodes } from '../lib/file-nodes.js'
+import { redrawMentionsOf } from '../lib/redraw-mentions.js'
 import { setClippingIds } from '../lib/clipping-ids.js'
 import { CLIPPINGS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -35,8 +36,9 @@ export function FileNodesProvider({ children }: { children: ReactNode }) {
       Promise.all([localDataService.listFileNodes(), localDataService.listClippingIds()])
         .then(([nodes, clippings]) => {
           if (cancelled) return
-          setFileNodes(nodes)
+          const changed = setFileNodes(nodes)
           setClippingIds(clippings)
+          void redrawMentionsOf(changed, (id) => localDataService.getBlock(id).then((b) => b.content))
           setRead({ nodes, clippings })
           setReady(true)
         })
