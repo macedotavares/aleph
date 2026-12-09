@@ -1,7 +1,7 @@
 import express from 'express'
 import { createExpressMiddleware } from '@trpc/server/adapters/express'
 import { appRouter } from './routers/_app.js'
-import { createContext } from './trpc.js'
+import { createContext, type ApiRequest, type ApiResponse } from './trpc.js'
 import { config } from './config.js'
 
 const app = express()
@@ -16,7 +16,7 @@ app.use(
   }),
 )
 
-app.get('/health', (_req, res) => {
+app.get('/health', (_req: ApiRequest, res: ApiResponse) => {
   res.json({ ok: true })
 })
 

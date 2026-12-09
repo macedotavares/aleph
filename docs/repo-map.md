@@ -109,9 +109,11 @@ Showing 40 of 109, most imported first.
 
 ## packages/api
 
-Showing 7 of 7, most imported first.
+Showing 9 of 9, most imported first.
 
 - `router` (const) packages/api/src/trpc.ts, 2 files
+- `ApiRequest` (type) packages/api/src/trpc.ts, 1 file
+- `ApiResponse` (type) packages/api/src/trpc.ts, 1 file
 - `appRouter` (const) packages/api/src/routers/_app.ts, 1 file
 - `blocksRouter` (const) packages/api/src/routers/blocks.ts, 1 file
 - `blocksService` (const) packages/api/src/services/blocks.ts, 1 file
