@@ -401,7 +401,7 @@ export function reifyPlacementToWrapper(
   ctx.db.prepare('UPDATE placements SET block_id = ? WHERE id = ?').run(wrapperId, placementId)
   if (!isReference) {
     let own = ownWrappers.get(ctx.db)
-    if (own === undefined) ownWrappers.set(ctx.db, (own = new Map()))
+    if (own === undefined) ownWrappers.set(ctx.db, (own = new Map<string, string>()))
     own.set(wrapperId, canonicalId)
   }
   // The wrapper stands for the canonical, so its places are unchanged; asked

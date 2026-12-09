@@ -251,9 +251,8 @@ async function memoryNow(app: ElectronApplication, cdp: CDPSession): Promise<Mem
  */
 async function liveNow(app: ElectronApplication, cdp: CDPSession): Promise<{ main: number; window: number }> {
   const main = await app.evaluate(() => {
-    const builtin = (name: string) => (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule(name)
-    builtin('node:v8').setFlagsFromString('--expose-gc')
-    const gc = builtin('node:vm').runInNewContext('gc') as () => void
+    process.getBuiltinModule('node:v8').setFlagsFromString('--expose-gc')
+    const gc = process.getBuiltinModule('node:vm').runInNewContext('gc') as () => void
     gc()
     return process.memoryUsage().heapUsed
   })

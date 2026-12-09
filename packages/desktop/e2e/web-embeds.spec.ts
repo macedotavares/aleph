@@ -508,7 +508,7 @@ ${drawer(OTHER)}`
     await expect(row.locator('.web-embed-card')).toHaveCount(2)
     // In the row's order: the picture, the address, the labelled link.
     const order = await row.locator('.attachment-previews > *').evaluateAll((els) =>
-      els.map((el) => (el.querySelector('.attachment-image') !== null ? 'pic' : (el.querySelector('[data-href]') as HTMLElement | null)?.dataset['href'] ?? '?')),
+      els.map((el) => (el.querySelector('.attachment-image') !== null ? 'pic' : el.querySelector<HTMLElement>('[data-href]')?.dataset['href'] ?? '?')),
     )
     expect(order).toEqual(['pic', `${origin}/moss`, `${origin}/lichens`])
 

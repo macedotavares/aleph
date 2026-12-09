@@ -154,7 +154,7 @@ function fitPlaces(map: MapLibreMap, pins: readonly MapPin[]): void {
 type ProbeHost = HTMLDivElement & { __map?: MapLibreMap }
 
 export default function MapSection({ shown }: { shown: boolean }) {
-  const container = useRef<HTMLDivElement>(null)
+  const container = useRef<ProbeHost>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [settings, setSettings] = useMapSettings()
   const detail: MapDetail | null = settings?.detail ?? null
@@ -195,7 +195,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
   // The map, made once the switch is read, so its first pieces come from the right places.
   const known = detail !== null
   useEffect(() => {
-    const el = container.current as ProbeHost | null
+    const el = container.current
     if (!known || !alive || el === null) return
     setLoading(true)
     const camera = readCamera() ?? WORLD
@@ -288,7 +288,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
   const reach = place === null ? null : { lat: place.lat, lon: place.lon, radius: place.radius }
   useEffect(() => {
     if (map === null || loading) return
-    const source = () => map.getSource(REACH) as GeoJSONSource | undefined
+    const source = () => map.getSource<GeoJSONSource>(REACH)
     if (reach === null) {
       void source()?.setData({ type: 'FeatureCollection', features: [] })
       return

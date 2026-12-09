@@ -250,7 +250,8 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
         }
         return null
       }
-      inPage(find(inPage(Menu.getApplicationMenu()).items)).click()
+      const item = inPage(find(inPage(Menu.getApplicationMenu()).items))
+      item.click.call(item)
     })
     await expect(page.locator('.global-search-modal')).toBeVisible()
     await page.keyboard.type('far node')

@@ -223,7 +223,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
         const now = shown.current
         const kept = refresh && now.references !== null ? keepUnchangedReferences(now.references, refs) : refs
         const keptUnlinked = unlinked === null ? now.unlinkedMentions : refresh ? keepUnchangedUnlinked(now.unlinkedMentions, unlinked) : unlinked
-        const pages = keepPages(refresh ? now.propertyPages : new Map(), pagesOf(kept, limits.property))
+        const pages = keepPages(refresh ? now.propertyPages : new Map<string, PropertyPagination>(), pagesOf(kept, limits.property))
         if (refresh && kept === now.references && keptUnlinked === now.unlinkedMentions && pages === now.propertyPages) return
         const update = () => {
           setReferences(kept)

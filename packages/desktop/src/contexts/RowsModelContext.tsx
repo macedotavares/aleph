@@ -75,7 +75,7 @@ export function RowList({ rank, keys, fill = null }: { rank: Rank; keys: readonl
 export function useRowsHandle(containerRef: RefObject<HTMLElement | null>): void {
   const { rows } = useOutlinerContext()
   useEffect(() => {
-    const el = containerRef.current as (HTMLElement & { __rows?: RowsModel }) | null
+    const el: (HTMLElement & { __rows?: RowsModel }) | null = containerRef.current
     if (el !== null) el.__rows = rows
   }, [rows, containerRef])
 }

@@ -208,9 +208,9 @@ export function usePillModeEditor({
   useEffect(() => {
     const root = divRef.current
     if (!root) return
-    const pill = root.querySelector(
+    const pill = root.querySelector<HTMLSpanElement>(
       isVirtualPill ? '.inline-link[data-link-id]' : '.clone-pill'
-    ) as HTMLSpanElement | null
+    )
     if (!pill) return
     if (isPillSelected) pill.dataset.selected = 'true'
     else delete pill.dataset.selected

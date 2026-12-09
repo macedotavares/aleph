@@ -42,7 +42,7 @@ describe('a workspace’s index folder', () => {
       mkdirSync(ws)
       writeFileSync(join(ws, 'home.org'), '')
       const dir = workspaceIndexDir(join(root, 'data'), ws)
-      const note = JSON.parse(readFileSync(join(dir, 'workspace.json'), 'utf8'))
+      const note = JSON.parse(readFileSync(join(dir, 'workspace.json'), 'utf8')) as { dir: string }
       expect(note.dir).toContain('Notes')
     })
   })

@@ -90,13 +90,15 @@ interface SqlCount extends AuditSql {
   database: Database.Database
 }
 
+type GitTally = AuditTally & { bytes: number; scopes: Record<string, number> }
+
 interface State {
   since: number
   calls: Map<string, AuditIpcCall>
   trips: Map<string, AuditIpcCall>
   sql: Map<string, SqlCount>
   files: Map<string, AuditFile>
-  git: Map<string, AuditTally & { bytes: number; scopes: Record<string, number> }>
+  git: Map<string, GitTally>
   sends: Map<string, { count: number; bytes: number }>
   scopes: Map<string, AuditTally>
 }
@@ -139,8 +141,8 @@ function tally<T extends AuditTally>(map: Map<string, T>, key: string, make: () 
 
 function settle<T>(out: T, done: (value: unknown) => void): T {
   if (out instanceof Promise) {
-    return out.then(
-      v => {
+    return out.then<unknown>(
+      (v: unknown) => {
         done(v)
         return v
       },
@@ -186,7 +188,7 @@ export function auditCall<T>(channel: string, args: unknown, fn: () => T): T {
 export function auditGit(args: readonly string[], ms: number, bytes: number): void {
   if (scopes === null || paused) return
   const scope = currentScope()
-  const t = tally(state.git, args[0] ?? '?', () => ({ count: 0, ms: 0, bytes: 0, scopes: {} as Record<string, number> }), ms)
+  const t = tally(state.git, args[0] ?? '?', (): GitTally => ({ count: 0, ms: 0, bytes: 0, scopes: {} }), ms)
   t.bytes += bytes
   t.scopes[scope] = (t.scopes[scope] ?? 0) + 1
   busy(scope)
@@ -431,7 +433,7 @@ export function auditSend(channel: string, payload: unknown): void {
 function patchIpc(app: App, ipcMain: IpcMain): void {
   const handle = ipcMain.handle.bind(ipcMain)
   ipcMain.handle = (channel: string, listener: (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown) =>
-    { handle(channel, (event, ...args) => {
+    { handle(channel, (event, ...args: unknown[]) => {
       const start = performance.now()
       return settle(listener(event, ...args), value => {
         const t = tally(state.trips, channel, () => ({ count: 0, ms: 0, bytesIn: 0, bytesOut: 0 }), performance.now() - start)
@@ -441,7 +443,7 @@ function patchIpc(app: App, ipcMain: IpcMain): void {
     }) }
   const on = ipcMain.on.bind(ipcMain)
   ipcMain.on = ((channel: string, listener: (event: Electron.IpcMainEvent, ...args: unknown[]) => void) =>
-    on(channel, (event, ...args) => {
+    on(channel, (event, ...args: unknown[]) => {
       const start = performance.now()
       listener(event, ...args)
       const t = tally(state.trips, channel, () => ({ count: 0, ms: 0, bytesIn: 0, bytesOut: 0 }), performance.now() - start)

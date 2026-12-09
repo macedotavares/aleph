@@ -31,5 +31,5 @@ export function edgeScrollDelta(clientY: number, scroller: HTMLElement): number 
 
 /** The element that scrolls the outline: `.app-main`, else the container. */
 export function outlineScroller(container: HTMLElement): HTMLElement {
-  return (container.closest('.app-main') as HTMLElement | null) ?? container
+  return container.closest<HTMLElement>('.app-main') ?? container
 }

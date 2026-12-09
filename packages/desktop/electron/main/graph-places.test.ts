@@ -350,7 +350,7 @@ describe('the session’s places', () => {
     await settle()
     put(g, placesText(group.map(i => [i, 8, 8])))
     expect(c.checkPlaces()).toEqual([])
-    expect(JSON.parse(present(renderPlaceGroups(db, [g])[0])[1])[id(8)]).toEqual([1, 1])
+    expect((JSON.parse(present(renderPlaceGroups(db, [g])[0])[1]) as Record<string, number[]>)[id(8)]).toEqual([1, 1])
     c.close()
   })
 
@@ -405,12 +405,12 @@ describe('in a session', () => {
     const ctx = present(s.getCtx())
     writeGraphPositions(ctx, [[id(1), 1, 2]])
     await until(() => existsSync(groupFile(id(1))))
-    expect(JSON.parse(readFileSync(groupFile(id(1)), 'utf8'))[id(1)]).toEqual([1, 2])
+    expect((JSON.parse(readFileSync(groupFile(id(1)), 'utf8')) as Record<string, number[]>)[id(1)]).toEqual([1, 2])
     // A window whose copy holds every change set so far.
     saveLayout(ctx, () => [3, 4], Number.MAX_SAFE_INTEGER)
     s.close()
     session = null
-    expect(JSON.parse(readFileSync(groupFile(id(2)), 'utf8'))[id(2)]).toEqual([3, 4])
+    expect((JSON.parse(readFileSync(groupFile(id(2)), 'utf8')) as Record<string, number[]>)[id(2)]).toEqual([3, 4])
   })
 
   // E84: a drop's neighbour is a layout place in the index at once, reaches

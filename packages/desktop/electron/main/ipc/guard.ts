@@ -27,7 +27,8 @@ export function handleFromApp(channel: string, listener: InvokeListener): void {
     if (!fromAppPage(event.senderFrame)) throw refusal(channel)
     const problem = checkAppChannelArguments(channel, args)
     if (problem !== null) throw AppError.invalidInput(problem)
-    return listener(event, ...args)
+    const answer: unknown = listener(event, ...args)
+    return answer
   })
 }
 

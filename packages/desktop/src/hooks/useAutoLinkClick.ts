@@ -20,7 +20,7 @@ import { isModKey } from '../lib/keys.js'
 export function useAutoLinkClick() {
   return useCallback((e: ReactMouseEvent<HTMLElement>) => {
     if (!isModKey(e)) return
-    const span = (e.target as HTMLElement).closest('.auto-link, .web-link') as HTMLElement | null
+    const span = (e.target as HTMLElement).closest<HTMLElement>('.auto-link, .web-link')
     if (!span) return
     const raw = (span.dataset['href'] ?? span.textContent).trim()
     if (!raw) return

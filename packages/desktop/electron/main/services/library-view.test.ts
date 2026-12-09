@@ -52,7 +52,7 @@ describe("the Library's view (EA12c)", () => {
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
       setBlockView(ctx, LIBRARY, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
       expect(readWorkspaceSettings(folder).library).toEqual({ view: { sort: 'field rating', group: null, filter: 'hide-done', where: null, show: null } })
-      expect(JSON.parse(readFileSync(join(folder, '.aleph', 'settings.json'), 'utf8')).library).toBeDefined()
+      expect((JSON.parse(readFileSync(join(folder, '.aleph', 'settings.json'), 'utf8')) as { library?: unknown }).library).toBeDefined()
       expect(serializeWorkspace(ctx.db)).toMatch(/\*\* Library\n:PROPERTIES:\n:ID: [^\n]+\n:END:\n/)
       // Turned off: the pages oldest first, kept as no view.
       setBlockView(ctx, LIBRARY, null)

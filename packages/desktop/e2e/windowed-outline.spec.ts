@@ -77,7 +77,7 @@ async function clickMenu(ws: Workspace, label: string): Promise<void> {
     }
     const item = find(Menu.getApplicationMenu()?.items ?? [])
     if (!item) throw new Error(`no menu item ${l}`)
-    item.click()
+    item.click.call(item)
   }, label)
 }
 

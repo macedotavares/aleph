@@ -266,7 +266,8 @@ test("the Edit menu's Select All, with the capture open, selects the draft's tex
         }
         return null
       }
-      inPage(find(inPage(Menu.getApplicationMenu()).items)).click()
+      const item = inPage(find(inPage(Menu.getApplicationMenu()).items))
+      item.click.call(item)
     })
     await expect.poll(() => capture.evaluate(() => getSelection()?.toString())).toBe('Hello world')
     await page.waitForTimeout(300)
@@ -298,7 +299,8 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
         }
         return null
       }
-      inPage(find(inPage(Menu.getApplicationMenu()).items)).click()
+      const item = inPage(find(inPage(Menu.getApplicationMenu()).items))
+      item.click.call(item)
     })
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveText('Draft pasted')
     await page.waitForTimeout(500)

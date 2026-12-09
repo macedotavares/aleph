@@ -55,6 +55,6 @@ export function usePinRoom(map: MapLibreMap, markers: readonly RoomMarker[]): vo
   }, [map])
 
   useEffect(() => {
-    void (map.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(data)
+    void map.getSource<GeoJSONSource>(SOURCE)?.setData(data)
   }, [map, data])
 }

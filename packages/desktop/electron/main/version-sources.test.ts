@@ -13,11 +13,13 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), 'utf8')
 
 describe("Aleph's version", () => {
   it('is 0.phase.stage in the root package.json', () => {
-    expect(JSON.parse(read('package.json')).version).toMatch(/^0\.[1-5]\.\d+$/)
+    expect((JSON.parse(read('package.json')) as { version: string }).version).toMatch(/^0\.[1-5]\.\d+$/)
   })
 
   it('reaches the desktop bundle through the package script', () => {
-    expect(JSON.parse(read('packages/desktop/package.json')).scripts.package).toContain('$(node scripts/aleph-version.mjs --builder)')
+    expect((JSON.parse(read('packages/desktop/package.json')) as { scripts: { package: string } }).scripts.package).toContain(
+      '$(node scripts/aleph-version.mjs --builder)',
+    )
   })
 
   it('reaches the phone bundle through its Version phase, which reads the root package.json and runs after the Info.plist', () => {

@@ -976,3 +976,29 @@ Skipped, with the reason:
 - The empty catch in `useHoistNavigation.ts` (`refreshHoistPath`) and `local-state.ts` (the close inside a failing build) stay: a `return` there is a useless one or a new variable.
 
 Checks: eslint on every touched file, `lint:prune` (no suppression changed), `tsc` for the four desktop programs, shared and api, `check:ratchet`, `check:dependencies`, `check:readmes`, vitest for the six hook tests, `link-preview`, `assets`, `asset-program`, `reload-files`, `reload-parts`, `reload-plan`, `blocks`, `blocks-reads`, `removed-rows`, `trash-render`, `canonical`, `placements`, `library-home`, `take-away` and four `ipc` tests, and the api test. Not run: e2e, `useHoistNavigation` (no unit test), timings, the full suite, a new `pnpm quality:baseline`.
+
+## Pass 15: type assertions, the unsafe family and two small ones (2026-12-09)
+
+| Rule | Before | After | Commit |
+| --- | --- | --- | --- |
+| `no-unnecessary-type-assertion` | 55 | 35 | `61cfd130` |
+| `no-unsafe-member-access` | 131 | 95 | `f8704fe3` |
+| `no-unsafe-assignment` | 76 | 57 | `f8704fe3` |
+| `no-unsafe-call` | 71 | 60 | `f8704fe3` |
+| `no-unsafe-argument` | 43 | 29 | `f8704fe3` |
+| `no-unsafe-return` | 23 | 15 | `f8704fe3` |
+| `restrict-plus-operands` | 7 | 5 | `5e59f2fc` |
+
+How: a cast that only named an element type became a typed query (`querySelector<HTMLElement>`, `getSource<GeoJSONSource>`, `getByLabelText<HTMLInputElement>`); a ref took the type the cast gave it (`useRef<ProbeHost>`); a cast that `isPhoneCapture` had already made true went (the version check after the guard was dead). The camera's d3-zoom `filter` and `zoom` handler take `MouseEvent | TouchEvent | WheelEvent` and `D3ZoomEvent`. Electron types `MenuItem.click` as `Function`, so the menu helpers in the e2e specs call `item.click.call(item)`. An empty `new Map()` or `new Array(n)` names its element type; each `JSON.parse` of a settings or package file names the field it reads; `Object.fromEntries` takes typed tuples; `Reflect.get` reads the history store's private lists (the ratchet's `as unknown as` counter stays put).
+
+Skipped, with the reason:
+
+- `no-unsafe-*` in `audit/graph/src` (about 190 of the rest), in `site/src/inserts` and `site/test/inline.test.ts` (the `.astro` imports type as error until `astro check` types them), `expect.any`, `expect.objectContaining` and `expect.closeTo` inside `toEqual` (vitest types them `any`; 14 test sites), `workspace-history.ts`, `document/*`, `DataVersion.tsx` and the shared tree's edited tests (`change-sets`, `indexer`, `reload-harness`).
+- `no-unnecessary-type-assertion` in `audit/graph/src`, `document/*`, `outliner/*` and the graph e2e (20).
+- `no-confusing-void-expression`: the one non-held site (`App.tsx` previous-tab) changes the line holding the key string `'Ctrl+Shift+Tab'`, which gitleaks reports as a generic API key; a fingerprint needs a `ratchet:` commit. The rest are graph files and `OutlineItem.tsx`.
+- `prefer-optional-chain` (`a === null || a.b === null`): the rule's fix is `a?.b == null`, which `eqeqeq` bans; nothing mechanical.
+- `no-meaningless-void-operator` in `value-labels.test.ts`: the `void` sits on a getter read kept for its effect; dropping it leaves an unused expression.
+- `require-await`, `no-dynamic-delete`, `prefer-nullish-coalescing`: each fix changes runtime behaviour (a sync throw becomes a rejection, a `Map` for a keyed object, `||` on an empty string).
+- `sonarjs/no-duplicate-string` (4) and `no-misused-spread` (0): the four are in migrations; none to fix.
+
+Checks: `tsc` for the four desktop programs, shared, org, embeddings, `lint:prune` after each commit, `check:ratchet`, `check:dependencies`, `check:readmes`, the commit hook; vitest for `history-store`, `row-window`, `held-list`, `graph-places`, `library-view`, `place-pins`, `tag-inheritance`, `version-sources`, `workspace-index`, `query-rewrite`, `clones`, `take-away`, `semantic-documents`, the `ipc` folder, the whole org and embeddings packages, `snapshot-format`, site `readonly`. Not run: e2e (the menu helpers, `workspace-menu`, `index-outlives-launch`), the camera's zoom filter (no unit test), `astro check`, timings, the full suite.

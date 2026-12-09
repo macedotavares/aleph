@@ -517,7 +517,7 @@ describe('historyStore', () => {
         )
         await historyStore.undo()
 
-        const pill = editor.querySelector('span.inline-link') as HTMLElement | null
+        const pill = editor.querySelector<HTMLElement>('span.inline-link')
         expect(pill).not.toBeNull()
         expect(present(pill).dataset.linkId).toBe('lg')
         expect(present(pill).textContent).toBe('old friend')
@@ -750,7 +750,7 @@ describe('historyStore', () => {
   })
 
   describe('typing that meant a command', () => {
-    const past = () => (historyStore as any).past as Array<{ label: string; commands: Command[] }>
+    const past = () => Reflect.get(historyStore, 'past') as Array<{ label: string; commands: Command[] }>
 
     it("gives way to it: a tag row's new name is one rename step", () => {
       historyStore.record('typing', [updateCommand('tag-row', 'pessoa', 'pessoal')], 'tag-row')
@@ -838,7 +838,7 @@ describe('historyStore', () => {
   })
 
   describe('a blank row the latest step made', () => {
-    const past = () => (historyStore as any).past as Array<{ label: string; commands: Command[] }>
+    const past = () => Reflect.get(historyStore, 'past') as Array<{ label: string; commands: Command[] }>
 
     it('goes with that step when the step made nothing else', async () => {
       historyStore.run({ kind: 'createBlock', blockId: 'blank' })
@@ -887,7 +887,7 @@ describe('historyStore', () => {
       expect(await historyStore.cleanUpCreation('blank', 'pl-blank', remove)).toBe(false)
       expect(remove).not.toHaveBeenCalled()
       // The redo is still there.
-      expect((historyStore as any).future).toHaveLength(1)
+      expect(Reflect.get(historyStore, 'future') as unknown[]).toHaveLength(1)
     })
 
     it('hasRedo tells a walk back from a fresh state', async () => {

@@ -35,7 +35,7 @@ async function standIn(): Promise<{ url: string; asked: IncomingMessage[]; close
 /** Waits until the map has drawn every piece it asked for. */
 async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() => {
-    const map = (document.querySelector('.map-canvas') as (HTMLElement & { __map?: { loaded(): boolean; areTilesLoaded(): boolean } }) | null)?.__map
+    const map = document.querySelector<HTMLElement & { __map?: { loaded(): boolean; areTilesLoaded(): boolean } }>('.map-canvas')?.__map
     return map !== undefined && map.loaded() && map.areTilesLoaded()
   }, undefined, { timeout: 20_000 })
   await page.waitForTimeout(300)
