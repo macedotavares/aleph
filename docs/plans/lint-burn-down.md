@@ -940,3 +940,20 @@ Skipped, with the reason:
 - `connection-tools.ts` `runTool` (198 lines, 18 tools in one switch) and `connection-query.ts` `node`/`value`: want a table of tool handlers and a reader per filter kind; not reached for budget.
 - `graph-kept.ts` `buildGraph` (graph, held by the Graph work), `workspace-session.ts` `createWorkspaceSession` (658 lines, 16 parameters, the session's wiring), `local-data-service.ts` (IPC pairs).
 - The held folders of pass 8.
+
+## Pass 13: connection-tools, connection-query, SearchSetupPanel and org-inline (2026-12-09)
+
+Frozen findings of `sonarjs/cognitive-complexity`, `complexity`, `max-lines-per-function`, `no-unnecessary-condition` (the panel's two), `prefer-nullish-coalescing` aside, by file:
+
+| File | Before | After | What stays |
+| --- | --- | --- | --- |
+| `services/connection-tools.ts` | 4 structural | 0 | the `no-unnecessary-condition` of `valuesOf` |
+| `services/connection-query.ts` | 4 | 0 | |
+| `components/SearchSetupPanel.tsx` | 3 (and 2 `no-unnecessary-condition`, 1 `prefer-optional-chain`) | 0 | |
+| `shared/src/org-inline.ts` | 5 | 3 | `scan` (110 lines, a nested parse closure) and `writeInline`'s cognitive complexity |
+
+How: `runTool` is a `HANDLERS` table of one function per tool (a tool name outside it throws the old message; the lookup is guarded by `Object.hasOwn`), the tools that came in pairs (`tag`/`untag`, `tick`/`untick`, `set_property`/`clear_property`) are one factory each, and `add_nodes` keeps its transaction in `addNodes` with its undo and redo in `addNodesStep`. `Reader.node` is a `byKind` table of one reader per condition kind; `value` is one reader per value type. The panel's draft model (the clause drafts, `draftToQuery`, `queryToDraft`, `allowedPropertiesFor`, `QuerySource`, the "+" buttons' clauses) moved to `lib/search-draft.ts`; its state and effects are `useSearchDraft` (hydrate, debounced save, save on unmount, clause edits), `useSearchConstraints` (tags and properties that limit each other, the combinator's refusal) and `useClauseDrag`, in the order the effects had; the component is the wiring, `SearchSetupBody` the markup with the same class names. The one `eslint-disable` of the old panel is gone: the allowed-tags effect depends on the properties' JSON key and reads its list from it.
+
+Skipped, with the reason: `canvasHooks.ts`, `serialize.ts`, `reload-plan.ts`, `document/*`, `session/*`, `org-writer.ts`, `load.ts`, `useBlockEditor.ts`, `useRowGestures.tsx`, `DataVersion.tsx`, `graph-*`, `editor-dom.ts`, `history-store.ts` and the other `org-sync/*` files are held. `PillWidget.tsx` (6) holds the pill and caret rules and wants its own plan; `org/src/merge.ts` sits in a jscpd clone, whose fingerprint is the gates session's.
+
+Checks: eslint with an empty suppression file on each file, `lint:prune`, `tsc` for the desktop main, renderer and e2e programs and for shared, `check:ratchet`, `check:dependencies`, `check:readmes`, `depcruise` (no new violation; 2 stale known ones, not touched), the commit hook; vitest for `connection-tools`, `connection-query`, `connections`, `SearchSetupPanel.save`, `search-query-roundtrip`, shared `org-inline`, the whole org package and desktop `editor-dom`. Not run: e2e (`search-panel`, `connections` and the search specs need a scratch build), timings, the full suite.
