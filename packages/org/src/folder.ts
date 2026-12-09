@@ -237,6 +237,41 @@ export interface JoinedFolder {
   leftOut: string[]
 }
 
+/** home.org's top, read; null with no home file. */
+function readHome(text: string | undefined): Top | null {
+  return text === undefined ? null : readTop(cut(text).top, 'Home', HOME_BLOCK_ID)
+}
+
+/** The Root heading with its drawer, which takes the home node's `:CREATED:` as written. */
+function rootHeading(created: string | null): string {
+  const times = created === null ? '' : `:CREATED: ${created}\n`
+  return `* Root\n:PROPERTIES:\n:ID: ${ROOT_BLOCK_ID}\n${times}:END:\n`
+}
+
+/** The files under the Calendar (each year's own file and its months') and the Library's month files, by their paths; the Library's in date order. */
+function calendarFiles(paths: Iterable<string>): {
+  years: Map<number, { path: string | null; months: Array<{ m: number; path: string }> }>
+  library: Array<{ y: number; m: number; path: string }>
+} {
+  const years = new Map<number, { path: string | null; months: Array<{ m: number; path: string }> }>()
+  const yearOf = (y: number) => {
+    let year = years.get(y)
+    if (year === undefined) years.set(y, (year = { path: null, months: [] }))
+    return year
+  }
+  const library: Array<{ y: number; m: number; path: string }> = []
+  for (const path of paths) {
+    const year = YEAR_FILE.exec(path)
+    if (year !== null) yearOf(Number(year[1])).path = path
+    const month = readMonth(MONTH_FILE.exec(path))
+    if (month !== null) yearOf(month.y).months.push({ m: month.m, path })
+    const page = readMonth(LIBRARY_FILE.exec(path))
+    if (page !== null) library.push({ ...page, path })
+  }
+  library.sort((a, b) => a.y - b.y || a.m - b.m)
+  return { years, library }
+}
+
 /**
  * The folder's files, by their paths inside it, as the one text a load
  * reads: Root, then each anchor's file with the files under it, every
@@ -253,22 +288,7 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
   }
 
   // The files under the Calendar and the Library, by their paths.
-  const years = new Map<number, { path: string | null; months: Array<{ m: number; path: string }> }>()
-  const yearOf = (y: number) => {
-    let year = years.get(y)
-    if (year === undefined) years.set(y, (year = { path: null, months: [] }))
-    return year
-  }
-  const library: Array<{ y: number; m: number; path: string }> = []
-  for (const path of files.keys()) {
-    const year = YEAR_FILE.exec(path)
-    if (year !== null) yearOf(Number(year[1])).path = path
-    const month = readMonth(MONTH_FILE.exec(path))
-    if (month !== null) yearOf(month.y).months.push({ m: month.m, path })
-    const page = readMonth(LIBRARY_FILE.exec(path))
-    if (page !== null) library.push({ ...page, path })
-  }
-  library.sort((a, b) => a.y - b.y || a.m - b.m)
+  const { years, library } = calendarFiles(files.keys())
 
   /** A node's file at `level`: its own lines, the files under it, then the headings it holds. */
   const node = (text: string | undefined, level: number, title: string, anchorId: string | null, under?: () => void): Top | null => {
@@ -281,11 +301,9 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
   }
 
   const homeText = take(present(ANCHOR_FILES[0])[1])
-  const home = homeText === undefined ? null : readTop(cut(homeText).top, 'Home', HOME_BLOCK_ID)
+  const home = readHome(homeText)
   if (home !== null) out.push(home.preamble)
-  const created = home?.created ?? null
-  const times = created === null ? '' : `:CREATED: ${created}\n`
-  out.push(`* Root\n:PROPERTIES:\n:ID: ${ROOT_BLOCK_ID}\n${times}:END:\n`)
+  out.push(rootHeading(home?.created ?? null))
 
   for (const [id, path] of ANCHOR_FILES) {
     const text = id === HOME_BLOCK_ID ? homeText : take(path)
@@ -348,6 +366,23 @@ function levelOf(line: string): number {
   return n === line.length || line[n] === ' ' || line.slice(n).trim() === '' ? n : 0
 }
 
+/** The `:ID:` and `:CREATED:` of the drawer that opens the body whose first line is `from` (after a planning line, when it has one), the time read in `zone`, or with none the id's. */
+function readDrawer(lines: readonly string[], from: number, zone: string): { id: string | null; created: number | null } {
+  let id: string | null = null
+  let created: number | null = null
+  let j = from
+  if (j < lines.length && PLANNING.test(present(lines[j]).trimStart())) j++
+  if (j < lines.length && present(lines[j]).trim() === ':PROPERTIES:') {
+    for (j++; j < lines.length && present(lines[j]).trim() !== ':END:' && levelOf(present(lines[j])) === 0; j++) {
+      id ??= DRAWER_ID.exec(present(lines[j]))?.[1] ?? null
+      const stamp = DRAWER_CREATED.exec(present(lines[j]))?.[1]
+      if (stamp !== undefined && created === null) created = parseCreatedValue(stamp, zone)
+    }
+    if (created === null && id !== null) created = createdOfId(id)
+  }
+  return { id, created }
+}
+
 /** The headings of `lines`, as a tree: each with its drawer's id and time, read in `zone`. */
 function headingsOf(lines: readonly string[], zone: string): Heading[] {
   const top: Heading[] = []
@@ -356,18 +391,7 @@ function headingsOf(lines: readonly string[], zone: string): Heading[] {
     const level = levelOf(present(lines[i]))
     if (level === 0) continue
     while (open.length > 0 && present(open[open.length - 1]).level >= level) present(open.pop()).end = i
-    let id: string | null = null
-    let created: number | null = null
-    let j = i + 1
-    if (j < lines.length && PLANNING.test(present(lines[j]).trimStart())) j++
-    if (j < lines.length && present(lines[j]).trim() === ':PROPERTIES:') {
-      for (j++; j < lines.length && present(lines[j]).trim() !== ':END:' && levelOf(present(lines[j])) === 0; j++) {
-        id ??= DRAWER_ID.exec(present(lines[j]))?.[1] ?? null
-        const stamp = DRAWER_CREATED.exec(present(lines[j]))?.[1]
-        if (stamp !== undefined && created === null) created = parseCreatedValue(stamp, zone)
-      }
-      if (created === null && id !== null) created = createdOfId(id)
-    }
+    const { id, created } = readDrawer(lines, i + 1, zone)
     const heading: Heading = { at: i, level, text: present(lines[i]).slice(level).trim(), id, created, end: lines.length, children: [] }
     ;(open.length === 0 ? top : present(open[open.length - 1]).children).push(heading)
     open.push(heading)

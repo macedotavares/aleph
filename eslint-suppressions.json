@@ -3209,34 +3209,9 @@
       "count": 1
     }
   },
-  "packages/org/src/cut.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "packages/org/src/folder.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/org/src/merge.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     }
   },
   "packages/org/src/parse.ts": {
@@ -3285,14 +3260,6 @@
   "packages/org/src/timestamp.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/org/src/trash.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/org/src/version-page.ts": {

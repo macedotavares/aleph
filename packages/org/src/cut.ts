@@ -102,38 +102,21 @@ export function scanHeadings(text: string): Headings {
   while (at !== -1) {
     const n = starsAt(text, at)
     while (outlines.length > 0 && present(outlines[outlines.length - 1]) >= n) outlines.pop()
-    /** A property heading, or a value's: its outline's own, which keys no line. */
-    const inOutline = outlines.length > 0 && n <= present(outlines[outlines.length - 1]) + 2
+    const inOutline = inOutlineAt(outlines, n)
     const eol = endOfLine(text, at)
-    let line = Math.min(eol + 1, text.length)
-    const c = text.charCodeAt(line)
-    if (
-      (c === C && text.startsWith('CLOSED: ', line)) ||
-      (c === S && text.startsWith('SCHEDULED: ', line)) ||
-      (c === D && text.startsWith('DEADLINE: ', line))
-    ) {
-      line = Math.min(endOfLine(text, line) + 1, text.length)
-    }
+    const line = afterPlanning(text, Math.min(eol + 1, text.length))
     let id: string | null = null
     let full = false
     if (text.charCodeAt(line) === COLON && text.startsWith(':PROPERTIES:\n', line)) {
       full = true
-      const drawer = line + 13
-      if (text.startsWith(':ID: ', drawer)) id = text.slice(drawer + 5, endOfLine(text, drawer))
-      else if (!inOutline && text.startsWith(PROPERTIES_MARKER, drawer)) outlines.push(n)
+      id = drawerId(text, line + 13)
+      if (id === null && !inOutline && text.startsWith(PROPERTIES_MARKER, line + 13)) outlines.push(n)
     } else if (!inOutline && text.startsWith(SPACE_BRACKET, at + n)) {
-      // A placement line: the heading's text is its link, ` [[id:` or ` [[ref:`.
-      const scheme = at + n + 3
-      const from = text.startsWith('id:', scheme) ? scheme + 3 : text.startsWith('ref:', scheme) ? scheme + 4 : -1
-      const close = from === -1 ? -1 : text.indexOf(']', from)
-      if (close !== -1 && close < eol) id = text.slice(from, close)
+      id = placementId(text, at + n, eol)
     } else if (!inOutline) {
       // A month or a day of the Calendar written bare (docs/plans/leaner-files.md): keyed by the id its date gives it.
-      const dated = datedIdOfHeading(text.slice(at + n, eol))
-      if (dated !== null) {
-        id = dated
-        full = true
-      }
+      id = datedIdOfHeading(text.slice(at + n, eol))
+      full = id !== null
     }
     out.starts.push(at)
     out.levels.push(n)
@@ -142,6 +125,37 @@ export function scanHeadings(text: string): Headings {
     at = nextHeading(text, Math.min(eol + 1, text.length))
   }
   return out
+}
+
+/** Whether a heading of level `n` is a property heading, or a value's: its outline's own, which keys no line. */
+function inOutlineAt(outlines: readonly number[], n: number): boolean {
+  return outlines.length > 0 && n <= present(outlines[outlines.length - 1]) + 2
+}
+
+/** `line`, or the line after it when it is a planning line (`CLOSED:`, `SCHEDULED:`, `DEADLINE:`). */
+function afterPlanning(text: string, line: number): number {
+  const c = text.charCodeAt(line)
+  if (
+    (c === C && text.startsWith('CLOSED: ', line)) ||
+    (c === S && text.startsWith('SCHEDULED: ', line)) ||
+    (c === D && text.startsWith('DEADLINE: ', line))
+  ) {
+    return Math.min(endOfLine(text, line) + 1, text.length)
+  }
+  return line
+}
+
+/** The `:ID:` a drawer opens with (`drawer` is where its first key stands); null when it opens with another key. */
+function drawerId(text: string, drawer: number): string | null {
+  return text.startsWith(':ID: ', drawer) ? text.slice(drawer + 5, endOfLine(text, drawer)) : null
+}
+
+/** A placement line's id: the heading's text is its link, ` [[id:` or ` [[ref:` (`afterStars` is where its space stands); null when no `]` closes it on the line. */
+function placementId(text: string, afterStars: number, eol: number): string | null {
+  const scheme = afterStars + 3
+  const from = text.startsWith('id:', scheme) ? scheme + 3 : text.startsWith('ref:', scheme) ? scheme + 4 : -1
+  const close = from === -1 ? -1 : text.indexOf(']', from)
+  return close !== -1 && close < eol ? text.slice(from, close) : null
 }
 
 /** The node a file's top names: its drawer's `:ID:`, or a month written bare, by its `#+title:` (docs/plans/leaner-files.md). */
@@ -343,16 +357,20 @@ export class HeadingCut implements SubtreeCache, CutSource {
       open.push(i)
       if (!index) continue
       const id = ids[i]
-      if (id === null || id === undefined) continue
-      const known = this.byBlock.get(id)
-      if (known === undefined) this.byBlock.set(id, i)
-      else if (typeof known === 'number') this.byBlock.set(id, [known, i])
-      else known.push(i)
+      if (id !== null && id !== undefined) this.indexBlock(id, i)
     }
     for (const i of open) this.ends[i] = text.length
     this.top = fileTopNode(text.slice(0, count === 0 ? text.length : starts[0]))
     this.node = node ?? this.top
     this.dropped = new Uint8Array(count)
+  }
+
+  /** Notes heading `i` as one of `id`'s: the index holds a number for one heading and a list for several. */
+  private indexBlock(id: string, i: number): void {
+    const known = this.byBlock.get(id)
+    if (known === undefined) this.byBlock.set(id, i)
+    else if (typeof known === 'number') this.byBlock.set(id, [known, i])
+    else known.push(i)
   }
 
   /** How many headings the text holds. */
