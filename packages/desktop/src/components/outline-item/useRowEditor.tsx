@@ -7,6 +7,8 @@ import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { historyStore, flushTextEdit, attachToTextEdit } from '../../services/history/index.js'
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
+import { useFormulaRow } from '../../hooks/useFormulaRow.js'
+import { shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
 import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
@@ -33,6 +35,7 @@ export function useRowEditor(
   const { fieldHolderId, item, rowGestures } = props
   const {
     addTag,
+    atKeyRow,
     atLibraryTop,
     closeTagInput,
     codeHeader,
@@ -44,6 +47,7 @@ export function useRowEditor(
     isProcessing,
     isPropertyDefinition,
     isTagBlock,
+    liveBlock,
     openNoteRef,
     rereadRowRef,
     rowKey,
@@ -84,6 +88,14 @@ export function useRowEditor(
     !PROTECTED_IDS.has(item.block.id) &&
     !isTagBlock &&
     !isPropertyDefinition
+  // And by typing `=`, one with no box (FX2); a formula row edits its formula.
+  const { isFormula, onFormulaPrefix, formula } = useFormulaRow({
+    item,
+    atKey: atKeyRow && liveBlock === null,
+    canBecome: canBecomeCode && taskState === null,
+    divRef,
+    bump,
+  })
 
   // A tag row's name when the user started editing it. On blur, a change is
   // a rename of the tag everywhere it is used, not just of this row.
@@ -121,11 +133,11 @@ export function useRowEditor(
     closeSelectionMention,
   } = useBlockEditor({
     blockId: item.block.id,
-    initialContent: isTagBlock ? displayTagName(item.block.content) : item.block.content,
+    initialContent: isTagBlock ? displayTagName(item.block.content) : isFormula ? shownFormula(item.block.content) : item.block.content,
     divRef,
-    // A tag row draws its display name; text a write elsewhere gives the
-    // editor is drawn the same way, and taken as the name the row had at focus.
-    shownText: isTagBlock ? displayTagName : undefined,
+    // A tag row draws its display name, and a formula its text at the workspace's marks (FX2); text a write
+    // elsewhere gives the editor is drawn the same way, and taken as the name the row had at focus.
+    shownText: isTagBlock ? displayTagName : isFormula ? shownFormula : undefined,
     onTextTaken: (text) => {
       nameAtFocusRef.current = text
     },
@@ -203,6 +215,8 @@ export function useRowEditor(
           bump()
         }
       : undefined,
+    onFormulaPrefix,
+    formula,
     mentions: decoration.mentions,
     // A row of an outline: a paste that fills it marks it pasted (F6).
     origin: item.placement !== null ? (item.facts?.origin ?? null) : undefined,

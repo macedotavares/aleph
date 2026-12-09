@@ -778,7 +778,7 @@ export interface Merge {
  */
 export function mergeEdit(m: Merge): KeyEdit | 'refused' | null {
   const { into, away } = m
-  if (mergeRefused(m)) return formulaMergeRefused(m, emptyRowText(away.block.content)) ? 'refused' : null
+  if (mergeRefused(m)) return formulaMergeRefused(m, m.content === m.before) ? 'refused' : null
   const ops: OutlineOp[] = []
   if (m.content !== m.before) {
     const text = mergeTextOp(m)

@@ -9,6 +9,7 @@ import {
   ANCHOR_BLOCK_IDS,
   newBlockId,
   CODE_KIND,
+  FORMULA_KIND,
   canonicalTagName,
   type TaskState,
   type TaskStateChange,
@@ -29,6 +30,7 @@ import { positionAfterLast } from './positions.js'
 import { routeUnderTag } from './tag-routing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { writeBox, applyBoxToFields, syncBoxesFromValueBlock } from './tag-tasks.js'
+import { storedFormulaText } from './formula-text.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -274,7 +276,9 @@ export function updateBlock(
   const linked = isCode ? rawContent : canonicalizeContentLinks(db, rawContent, id)
 
   const isTagRow = pluckGet<number>(db, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', id, TAGS_BLOCK_ID) ?? 0
-  const content = nameInOrgForm(linked, isCode, isTagRow > 0)
+  // A formula's text is kept in its one stored form, whoever writes it (FX2).
+  const named = nameInOrgForm(linked, isCode, isTagRow > 0)
+  const content = priorKind === FORMULA_KIND ? storedFormulaText(db, named) : named
   assertNameFree(db, id, content, isTagRow > 0)
 
   // Capture the pre-update content so we can decide which template

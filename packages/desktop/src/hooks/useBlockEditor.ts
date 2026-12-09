@@ -134,6 +134,11 @@ interface UseBlockEditorProps {
   // "```" typed alone on a plain row (C3): it becomes a code block. The
   // backticks are already gone from the text when this runs.
   onCodePrefix?: (() => void | Promise<void>) | undefined
+  // "=" typed alone on an empty plain row (FX2): it becomes a formula, the `=` its text.
+  onFormulaPrefix?: (() => void) | undefined
+  // A formula row's editor (FX2, docs/plans/fx2-formula-rows.md 2.5): its text as the index keeps it, and Backspace
+  // on `=` alone making the row plain. Enter leaves it whole, a paste is one line, and no tag, action, code or emphasis opens.
+  formula?: { kept: (typed: string) => string; onUnmake: () => void } | undefined
   // Whether `@` opens the mention list. Off in a value cell whose field
   // keeps only a pick: the field's own list picks there.
   mentions?: boolean
@@ -182,6 +187,8 @@ export function useBlockEditor({
   onCodeExit,
   onCodeEmptyBackspace,
   onCodePrefix,
+  onFormulaPrefix,
+  formula,
   mentions = true,
   origin,
   shownText,
@@ -189,6 +196,8 @@ export function useBlockEditor({
 }: UseBlockEditorProps) {
   const originRef = useRef(origin)
   originRef.current = origin
+  const formulaRef = useRef(formula)
+  formulaRef.current = formula
   const ctx = useOutlinerContext()
   const selectRowFrom = useKeyboardRowSelection()
   const { bump } = useDataVersion()
@@ -232,7 +241,7 @@ export function useBlockEditor({
         // A typing save: a rename's labels wait for the edit to end
         // (`settleLabels`, docs/plans/other-names.md).
         labelsDeferred.current = true
-        const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+        const stored = await rawLocalDataService.updateBlock(blockId, formulaRef.current?.kept(content) ?? content, null, { labelsLater: true })
         outsideStored.current(stored.content)
       } catch (err) {
         if (NAME_TAKEN.test(String(err))) {
@@ -475,47 +484,13 @@ export function useBlockEditor({
   holdSplitTailRef.current = holdSplitTail
 
   // Stable ref so keydown handler never needs to be recreated when callbacks change.
-  const handlersRef = useRef({
-    onEnter,
-    onEnterEmpty,
-    onShiftEnter,
-    onAltEnter,
-    onBackspaceEmpty,
-    onMergeWithPrev,
-    onMergeWithNext,
-    onTab,
-    onShiftTab,
-    onMoveUp,
-    onMoveDown,
-    onMultiLinePaste,
-    onRowsPaste,
-    onDuplicate,
-    onDeleteInstance,
-    onToggleTask,
-    onCodeExit,
-    onCodeEmptyBackspace,
-  })
+  const handlers = {
+    onEnter, onEnterEmpty, onShiftEnter, onAltEnter, onBackspaceEmpty, onMergeWithPrev, onMergeWithNext, onTab, onShiftTab,
+    onMoveUp, onMoveDown, onMultiLinePaste, onRowsPaste, onDuplicate, onDeleteInstance, onToggleTask, onCodeExit, onCodeEmptyBackspace,
+  }
+  const handlersRef = useRef(handlers)
   useEffect(() => {
-    handlersRef.current = {
-      onEnter,
-      onEnterEmpty,
-      onShiftEnter,
-      onAltEnter,
-      onBackspaceEmpty,
-      onMergeWithPrev,
-      onMergeWithNext,
-      onTab,
-      onShiftTab,
-      onMoveUp,
-      onMoveDown,
-      onMultiLinePaste,
-      onRowsPaste,
-      onDuplicate,
-      onDeleteInstance,
-      onToggleTask,
-      onCodeExit,
-      onCodeEmptyBackspace,
-    }
+    handlersRef.current = handlers
   })
 
   // Set initial content on mount only — content is then owned by the DOM.
@@ -780,7 +755,7 @@ export function useBlockEditor({
   // editor takes the text once the writes pause, unless it holds text the
   // index doesn't have yet (docs/plans/open-editors-take-their-text.md).
   const outside = useOutsideText({
-    blockId, ref: divRef, shown: shownText,
+    blockId, ref: divRef, shown: shownText, kept: formula?.kept,
     busy: () => saveTimer.current !== null || savesInFlight.current > 0 || isMentionOpenRef.current || isTagOpenRef.current
       || isSlashOpenRef.current || isSelectionMentionOpenRef.current || nameTakenRef.current
       || (divRef.current !== null && isRowHeld(divRef.current)),
@@ -954,7 +929,7 @@ export function useBlockEditor({
       if (emphasis !== null) {
         e.preventDefault()
         closeTypingRun()
-        if (toggleEmphasis(el, emphasis) === 'refused') {
+        if (formulaRef.current !== undefined || toggleEmphasis(el, emphasis) === 'refused') {
           ringRowBell(el)
           return
         }
@@ -970,7 +945,7 @@ export function useBlockEditor({
       if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') {
         e.preventDefault()
         closeTypingRun()
-        if (toggleInlineCode(el) === 'refused') {
+        if (formulaRef.current !== undefined || toggleInlineCode(el) === 'refused') {
           ringRowBell(el)
           return
         }
@@ -1021,6 +996,11 @@ export function useBlockEditor({
         // Empty block + Enter → outdent (or no-op at root).
         if (canonical.length === 0) {
           void handlersRef.current.onEnterEmpty()
+          return
+        }
+        // A formula stays whole: Enter anywhere in it makes a plain row below (FX2).
+        if (formulaRef.current !== undefined) {
+          void handlersRef.current.onEnter(canonical, '')
           return
         }
 
@@ -1079,10 +1059,12 @@ export function useBlockEditor({
 
       if (e.key === 'Backspace') {
         const canonical = serializeEditorDOM(el)
-        if (canonical.length === 0) {
+        // So is a formula's `=` alone, the caret after it, which makes the row plain again (FX2).
+        const unmake = canonical === '=' && getCursorOffset(el) === 1 ? formulaRef.current?.onUnmake : undefined
+        if (canonical.length === 0 || (unmake !== undefined && window.getSelection()?.isCollapsed)) {
           e.preventDefault()
           closeTypingRun()
-          void handlersRef.current.onBackspaceEmpty()
+          void (unmake ?? handlersRef.current.onBackspaceEmpty)()
           return
         }
         if (window.getSelection()?.isCollapsed && getCursorOffset(el) === 0) {
@@ -1207,8 +1189,8 @@ export function useBlockEditor({
     // canonical content stays clean.
     ensureTrailingTextNode(el)
     // Code spans back in shape, and backticks just closed around text made
-    // code (C2), before anything reads the text.
-    repairInlineCode(el, { event: e.nativeEvent })
+    // code (C2), before anything reads the text. A formula holds no code (FX2).
+    if (formulaRef.current === undefined) repairInlineCode(el, { event: e.nativeEvent })
     // Mention/tag trigger detection runs against visible text (what the user
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
     const visible = el.textContent
@@ -1231,6 +1213,13 @@ export function useBlockEditor({
       void onSearchPrefix()
       return
     }
+    // `=` alone on a plain row makes it a formula at the key (FX2): the `=` stays, its text.
+    if (onFormulaPrefix && visible === '=' && cursorOffset === 1) {
+      if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+      settleTextEdit(blockId, '')
+      onFormulaPrefix()
+      return
+    }
     // "[] " or "TODO " typed first on a row makes it a task (O8); the
     // prefix leaves the text, and the rest of the row stays as it was.
     const prefix = onTaskPrefix ? typedTaskPrefix(visible, cursorOffset) : 0
@@ -1247,7 +1236,7 @@ export function useBlockEditor({
     // menus open on typing alone, and only where a word starts
     // (`findTriggerQuery`).
     const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
-    let trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el))
+    let trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el), formulaRef.current !== undefined)
     // Inside code, typing stays text: no menu (C2).
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
     // Where mentions are off, `@` is a character like any other.
@@ -1299,7 +1288,7 @@ export function useBlockEditor({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     scheduleSave(serialized)
-  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onTaskPrefix, scheduleSave, codeChanged, mentions, closeSlash])
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onFormulaPrefix, onTaskPrefix, scheduleSave, codeChanged, mentions, closeSlash])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands
@@ -1430,7 +1419,8 @@ export function useBlockEditor({
       const payload = e.clipboardData.getData(ROWS_CLIPBOARD_MIME) || null
       const asClones = takePasteAsClones()
       const rowsPaste = handlersRef.current.onRowsPaste
-      if (rowsPaste && !singleRowRef.current && (payload !== null || pasteHasStructure(text))) {
+      const oneLine = singleRowRef.current || formulaRef.current !== undefined
+      if (rowsPaste && !oneLine && (payload !== null || pasteHasStructure(text))) {
         e.preventDefault()
         closeTypingRun()
         flushPendingSave(el)
@@ -1446,7 +1436,7 @@ export function useBlockEditor({
       const before = el.textContent.slice(0, getCursorOffset(el))
       const lines = pasteLines(text, startsRow(before))
 
-      if (lines.length === 1 || singleRowRef.current) {
+      if (lines.length === 1 || oneLine) {
         // Single-line paste — strip formatting by inserting plain text at
         // the cursor. execCommand is deprecated but still the cleanest cross-
         // browser path that fires a proper input event so the autosave runs.

@@ -57,6 +57,21 @@ describe('findTriggerQuery', () => {
     // A # at a word start keeps opening before a digit: a tag can be a year.
     expect(findTriggerQuery('#2026', 5)).toEqual({ kind: 'tag', index: 0, query: '2026', wordStart: true })
   })
+
+  // FX2, docs/plans/fx2-formula-rows.md 2.5: `/` divides and `#` starts an error's token.
+  it('in a formula, keeps / and # as characters, and opens the mention menu on an @ after anything but a letter or a digit', () => {
+    expect(findTriggerQuery('=10 /2', 6, undefined, true)).toBeNull()
+    expect(findTriggerQuery('= #REF', 6, undefined, true)).toBeNull()
+    expect(findTriggerQuery('=SUM(@Ren', 9, undefined, true)).toEqual({ kind: 'mention', index: 5, query: 'Ren', wordStart: true })
+    expect(findTriggerQuery('=2*@Rent', 8, undefined, true)).toEqual({ kind: 'mention', index: 3, query: 'Rent', wordStart: true })
+    expect(findTriggerQuery('=@Rent', 6, undefined, true)).toEqual({ kind: 'mention', index: 1, query: 'Rent', wordStart: true })
+    // After a letter or a digit it stays text, as an address's does.
+    expect(findTriggerQuery('=A@b', 4, undefined, true)).toBeNull()
+    expect(findTriggerQuery('=2@b', 4, undefined, true)).toBeNull()
+    // Outside a formula, the same texts open the menus they always did, or none.
+    expect(findTriggerQuery('=SUM(@Ren', 9)).toBeNull()
+    expect(findTriggerQuery('= #REF', 6)).toEqual({ kind: 'tag', index: 2, query: 'REF', wordStart: true })
+  })
 })
 
 describe('the / that opens the row’s actions (K1)', () => {

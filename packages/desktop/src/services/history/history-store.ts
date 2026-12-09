@@ -685,10 +685,12 @@ function replayOps(batch: Batch, dir: 'undo' | 'redo', at: number): OutlineOp[] 
         break
       }
       case 'updateBlock': {
-        if ((c.labels?.length ?? 0) > 0 || c.beforeKind !== c.afterKind) return null
+        if ((c.labels?.length ?? 0) > 0) return null
         const [from, to] = undo ? [c.after, c.before] : [c.before, c.after]
         const origin = c.origin === undefined ? {} : { origin: undo ? { before: c.origin.after, after: c.origin.before } : c.origin }
-        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at, ...origin })
+        // A kind that changed with the text (a formula made or unmade, FX2) changes back with it, in the same op.
+        const rowKind = c.beforeKind === c.afterKind ? {} : { rowKind: undo ? { before: c.afterKind, after: c.beforeKind } : { before: c.beforeKind, after: c.afterKind } }
+        ops.push({ kind: 'text', blockId: c.blockId, content: to, before: from, at, ...origin, ...rowKind })
         break
       }
       case 'setBlockNote': {

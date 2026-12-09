@@ -18,18 +18,20 @@ const identity = (content: string): string => content
  * copy. A focused editor that takes the text keeps its caret at its offset.
  *
  * `shown` is how the editor draws a block's text (a tag's display name);
- * `busy` names what holds text the index doesn't have yet; `stored` takes
- * what each of the editor's own saves stored.
+ * `kept`, how the index keeps what the editor shows, where that differs (a
+ * formula's stored text); `busy` names what holds text the index doesn't
+ * have yet; `stored` takes what each of the editor's own saves stored.
  */
-export function useOutsideText({ blockId, ref, shown, busy, onTaken }: {
+export function useOutsideText({ blockId, ref, shown, kept, busy, onTaken }: {
   blockId: string
   ref: React.RefObject<HTMLElement | null>
   shown?: ((content: string) => string) | undefined
+  kept?: ((shown: string) => string) | undefined
   busy: () => boolean
   onTaken?: ((text: string) => void) | undefined
 }): { stored: (content: string) => void } {
-  const latest = useRef({ blockId, shown, busy, onTaken })
-  latest.current = { blockId, shown, busy, onTaken }
+  const latest = useRef({ blockId, shown, kept, busy, onTaken })
+  latest.current = { blockId, shown, kept, busy, onTaken }
   const lastStored = useRef<string | null>(null)
   const composing = useRef(false)
   const attached = useRef<HTMLElement | null>(null)
@@ -42,12 +44,13 @@ export function useOutsideText({ blockId, ref, shown, busy, onTaken }: {
       outside: (e: Event) => {
         const el = attached.current
         if (el === null) return
-        const { blockId: id, shown: draw, busy: isBusy, onTaken: taken } = latest.current
+        const { blockId: id, shown: draw, kept: keep, busy: isBusy, onTaken: taken } = latest.current
         const { text, source, seen } = (e as CustomEvent<OutsideText>).detail
         const next = (draw ?? identity)(text)
+        const dom = serializeEditorDOM(el)
         const action = outsideTextAction({
-          dom: serializeEditorDOM(el), seen, text: next, lastStored: lastStored.current,
-          busy: composing.current || isBusy(), source,
+          dom, seen, text: next, lastStored: lastStored.current,
+          busy: composing.current || isBusy(), source, ...(keep !== undefined ? { kept: { dom: keep(dom), text } } : {}),
         })
         if (action === 'agree') {
           lastStored.current = next
