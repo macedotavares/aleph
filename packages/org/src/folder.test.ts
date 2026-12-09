@@ -245,6 +245,45 @@ describe('the folder', () => {
     })
   })
 
+  // The folder's own reader of a heading's drawer (O9 of the test audit): a planning line before the drawer,
+  // indented and not, an indented drawer with its keys in other case, and a drawer left open.
+  it('dates each page by its drawer in a text edited outside Aleph', () => {
+    const now = at(2026, 10, 28)
+    const files = splitText(
+      [
+        '* Root',
+        '** Library',
+        '  :PROPERTIES:',
+        `  :ID: ${LIBRARY_BLOCK_ID}`,
+        '  :END:',
+        '*** a planned page',
+        'SCHEDULED: <2026-09-03 Thu>',
+        ':PROPERTIES:',
+        ':CREATED: [2026-08-14 Fri 09:00]',
+        ':END:',
+        '*** an indented page',
+        '  DEADLINE: <2026-09-03 Thu>',
+        '  :PROPERTIES:',
+        '  :created: [2026-07-02 Thu 09:00]',
+        '  :END:',
+        '*** a page left open',
+        ':PROPERTIES:',
+        '*** a dated page',
+        ':PROPERTIES:',
+        ':CREATED: [2026-06-10 Wed 09:00]',
+        ':END:',
+        '',
+      ].join('\n'),
+      ZONE,
+      now,
+    )
+    expect(files.get('home.org') ?? '').not.toContain('Library')
+    expect(files.get('library/2026-08.org')).toContain('* a planned page\n')
+    expect(files.get('library/2026-07.org')).toContain('* an indented page\n')
+    expect(files.get('library/2026-10.org')).toBe('* a page left open\n:PROPERTIES:\n')
+    expect(files.get('library/2026-06.org')).toContain('* a dated page\n')
+  })
+
   it('names the layout’s files', () => {
     for (const path of ['home.org', 'calendar/2026.org', 'calendar/2026-12.org', 'library/2026-01.org', 'favorites.org']) {
       expect(namedByLayout(path)).toBe(true)

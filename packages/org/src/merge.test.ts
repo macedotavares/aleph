@@ -156,6 +156,10 @@ describe('mergeSequence at its edges', () => {
     expect(mergeSequence(['a'], [], [])).toEqual([])
   })
 
+  it('puts Aleph’s insertion first when both insert at the same place, also when the file’s order leads', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'm', 'b', 'c'], ['c', 'a', 't', 'b'])).toEqual(['c', 'a', 'm', 't', 'b'])
+  })
+
   it('ends the merged list with an insertion that ended the other side’s', () => {
     expect(mergeSequence(['a', 'b'], ['a', 'm', 'b'], ['a', 'b', 'z'])).toEqual(['a', 'm', 'b', 'z'])
   })
