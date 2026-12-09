@@ -3723,17 +3723,11 @@
     }
   },
   "packages/shared/src/outline-edits.ts": {
-    "complexity": {
-      "count": 6
-    },
     "max-lines": {
       "count": 1
     },
     "max-params": {
-      "count": 5
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 8
+      "count": 4
     }
   },
   "packages/shared/src/paste-outline.ts": {
