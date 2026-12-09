@@ -111,21 +111,23 @@ export function settlePins(db: Database): Set<string> {
  */
 const SETTLE_CHUNK = 1_000
 
+type NoteRow = [string, string, number]
+
+/** Note rows keyed by place and note. */
+function noteMap(rows: readonly NoteRow[]): Map<string, NoteRow> {
+  const map = new Map<string, NoteRow>()
+  for (const row of rows) map.set(`${row[0]}\u0000${row[1]}`, row)
+  return map
+}
+
 /** The notes' rows made again, a chunk at a time, the counts moved by the difference. */
 function settleNotes(db: Database, ids: readonly string[], changed: Set<string>): void {
   const put = statement(db, 'INSERT INTO place_notes (place_id, block_id, how) VALUES (?, ?, ?) ON CONFLICT (place_id, block_id) DO UPDATE SET how = excluded.how')
   const drop = statement(db, 'DELETE FROM place_notes WHERE place_id = ? AND block_id = ?')
-  const key = (place: string, note: string) => `${place}\u0000${note}`
   for (let at = 0; at < ids.length; at += SETTLE_CHUNK) {
     const chunk = JSON.stringify(ids.slice(at, at + SETTLE_CHUNK))
-    const before = new Map<string, [string, string, number]>()
-    for (const [place, note, how] of statement(db, 'SELECT place_id, block_id, how FROM place_notes WHERE block_id IN (SELECT value FROM json_each(?))', { raw: true }).all(chunk) as Array<[string, string, number]>) {
-      before.set(key(place, note), [place, note, how])
-    }
-    const after = new Map<string, [string, string, number]>()
-    for (const [place, note, how] of statement(db, `SELECT place_id, block_id, how FROM (${grouped('notes')})`, { raw: true }).all({ ids: chunk }) as Array<[string, string, number]>) {
-      after.set(key(place, note), [place, note, how])
-    }
+    const before = noteMap(statement(db, 'SELECT place_id, block_id, how FROM place_notes WHERE block_id IN (SELECT value FROM json_each(?))', { raw: true }).all(chunk) as NoteRow[])
+    const after = noteMap(statement(db, `SELECT place_id, block_id, how FROM (${grouped('notes')})`, { raw: true }).all({ ids: chunk }) as NoteRow[])
     for (const [k, [place, note, how]] of before) {
       const now = after.get(k)?.[2] ?? 0
       if (now === how) continue

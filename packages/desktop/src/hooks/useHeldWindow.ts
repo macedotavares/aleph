@@ -109,7 +109,7 @@ export function useHeldWindow({ items, hoistedBlockId, hoistStack, hoistedBlock,
     const container = ctx.containerRef.current
     if (container === null || !partial) return
     const onWanted = (e: Event) => {
-      const blockId = (e as CustomEvent<{ blockId?: unknown }>).detail?.blockId
+      const blockId = (e as CustomEvent<{ blockId?: unknown } | null>).detail?.blockId
       if (typeof blockId !== 'string') return
       // A list that changed while it was read lands on its own; a row still
       // missing after it is read around again, inside the window's wait.

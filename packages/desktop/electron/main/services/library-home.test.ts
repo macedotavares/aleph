@@ -92,6 +92,8 @@ const idOf = (ctx: Ctx, content: string) =>
 
 const placementUnder = (ctx: Ctx, blockId: string, parentId: string) =>
   ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) as string
+const hasPlacementUnder = (ctx: Ctx, blockId: string, parentId: string) =>
+  ctx.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(blockId, parentId) !== undefined
 
 const isReferenceUnder = (ctx: Ctx, blockId: string, parentId: string) =>
   ctx.db
@@ -305,7 +307,7 @@ describe('a listing', () => {
 // `[[ref:…]]` line carries across a reload (your answers of 2026-11-19,
 // docs/plans/exact-clones.md, revised).
 describe('a row made with @', () => {
-  const inLibrary = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, LIBRARY) !== undefined
+  const inLibrary = (ctx: Ctx, blockId: string) => hasPlacementUnder(ctx, blockId, LIBRARY)
 
   // A link to a node in no other place is a link, and stays one (your words
   // of 2026-11-19: "i want it to *be* a link!", exact-clones.md, decision 9).
@@ -547,7 +549,7 @@ ${drawer(DONE)}`
 // docs/plans/library-out-of-paths.md, §5.
 describe('a pin goes with the node\'s last place', () => {
   const FAVORITES = '00000000-0000-0000-0000-000000000006'
-  const pinned = (ctx: Ctx, blockId: string) => placementUnder(ctx, blockId, FAVORITES) !== undefined
+  const pinned = (ctx: Ctx, blockId: string) => hasPlacementUnder(ctx, blockId, FAVORITES)
 
   it('takes the pin off a tagged node left in the Library alone, and says so for the undo', () => {
     withCtx(ctx => {

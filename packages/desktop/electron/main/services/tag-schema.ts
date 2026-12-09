@@ -101,7 +101,7 @@ export function removeSchemaProperty(ctx: Ctx, tag: string, key: string): TagSch
   const { db } = ctx
   // Find property definition by name
   const defId = pluckGet<string>(db, 'SELECT pd.id FROM property_definitions pd ' + 'CROSS JOIN blocks b ON b.id = pd.id ' + 'WHERE b.content = ?', key)
-  if (defId !== undefined && defId !== null) {
+  if (defId !== undefined) {
     return removeTagProperty(ctx, tag, defId)
   }
   return getTagSchemaInner(db, tag)

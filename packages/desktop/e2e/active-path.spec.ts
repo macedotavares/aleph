@@ -168,7 +168,7 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
         const start = performance.now()
         const step = () => {
           const row = [...document.querySelectorAll('.outline-item')].find((el) =>
-            el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent?.startsWith('Weekly summary'))
+            el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent.startsWith('Weekly summary'))
           const list = row?.parentElement?.closest('.outline-item-children')
           if (row !== undefined && list !== null && list !== undefined) {
             let shift = 0

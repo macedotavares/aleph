@@ -98,7 +98,7 @@ test('a portal opens whole: no frame shows its box without its rows', async () =
       const tick = () => {
         const box = document.querySelector('.portal-view')
         const shown = box?.closest('.portal-view-body') ?? box
-        w.frames.push({ h: shown?.getBoundingClientRect().height ?? 0, rows: box?.textContent?.includes('alpha child') ?? false })
+        w.frames.push({ h: shown?.getBoundingClientRect().height ?? 0, rows: box?.textContent.includes('alpha child') ?? false })
         if (w.sampling) requestAnimationFrame(tick)
       }
       requestAnimationFrame(tick)

@@ -71,19 +71,18 @@ function visitFilterNodes(value: unknown, kind: string, field: string, visit: (n
     }
     return hit
   }
-  if (typeof value === 'object' && value !== null) {
-    const map = value as Record<string, unknown>
-    let hit = false
-    const isTargetNode = typeof map['kind'] === 'string' && map['kind'] === kind
-    if (isTargetNode && Object.prototype.hasOwnProperty.call(map, field)) {
-      if (visit(map)) hit = true
-    }
-    for (const key of Object.keys(map)) {
-      if (visitFilterNodes(map[key], kind, field, visit)) hit = true
-    }
-    return hit
-  }
+  if (typeof value === 'object' && value !== null) return visitFilterMap(value as Record<string, unknown>, kind, field, visit)
   return false
+}
+
+function visitFilterMap(map: Record<string, unknown>, kind: string, field: string, visit: (node: Record<string, unknown>) => boolean): boolean {
+  let hit = false
+  const isTargetNode = typeof map['kind'] === 'string' && map['kind'] === kind
+  if (isTargetNode && Object.prototype.hasOwnProperty.call(map, field) && visit(map)) hit = true
+  for (const key of Object.keys(map)) {
+    if (visitFilterNodes(map[key], kind, field, visit)) hit = true
+  }
+  return hit
 }
 
 /**
@@ -97,7 +96,7 @@ function visitFilterNodes(value: unknown, kind: string, field: string, visit: (n
 function stringifyStable(value: unknown): string {
   if (value === null || value === undefined) return 'null'
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return JSON.stringify(value) ?? 'null'
+    return JSON.stringify(value)
   }
   if (Array.isArray(value)) {
     return `[${value.map(stringifyStable).join(',')}]`

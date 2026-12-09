@@ -214,11 +214,11 @@ export function inheritedTagFields(db: Database, tag: string): InheritedTagField
   return fields
 }
 
-function computeInheritedTagFields(db: Database, tag: string): InheritedTagField[] {
-  const lineage = lineageOf(db, tag).filter(l => l.depth > 0)
-  if (lineage.length === 0) return []
-  const own = new Set(bindingsOf(db, tag).map(b => b.property_id))
-  const byTag = lineage.map(l => ({ ...l, bindings: bindingsOf(db, l.tag) }))
+/** For each field, the depth of its nearest binding up the lineage and whether that binding is Required. */
+function nearestBindings(byTag: ReadonlyArray<{ depth: number; bindings: ReadonlyArray<{ property_id: string; required: number }> }>): {
+  nearest: Map<string, number>
+  required: Map<string, boolean>
+} {
   const nearest = new Map<string, number>()
   const required = new Map<string, boolean>()
   for (const l of byTag) {
@@ -232,6 +232,15 @@ function computeInheritedTagFields(db: Database, tag: string): InheritedTagField
       }
     }
   }
+  return { nearest, required }
+}
+
+function computeInheritedTagFields(db: Database, tag: string): InheritedTagField[] {
+  const lineage = lineageOf(db, tag).filter(l => l.depth > 0)
+  if (lineage.length === 0) return []
+  const own = new Set(bindingsOf(db, tag).map(b => b.property_id))
+  const byTag = lineage.map(l => ({ ...l, bindings: bindingsOf(db, l.tag) }))
+  const { nearest, required } = nearestBindings(byTag)
   const out: InheritedTagField[] = []
   const listed = new Set<string>()
   for (const l of byTag) {

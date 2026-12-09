@@ -10,7 +10,7 @@
 // The settings are the workspace's, in its `.aleph/settings.json`
 // (`../workspace-settings.ts`), kept and read as the rest of its settings.
 
-import { ANCHOR_BLOCK_IDS, type BlockWithPlacement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, present, type BlockWithPlacement } from '@aleph/shared'
 import { getBlockRows } from './result-rows.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { completeRows } from './complete-rows.js'
@@ -18,6 +18,18 @@ import type { Ctx } from './context.js'
 
 /** Views read at a time, newest first, while Recent fills. */
 const PAGE = 64
+
+/** The nodes among `views` not seen before and not an anchor or a Calendar block; each is marked seen. */
+function freshNodes(ctx: Ctx, views: ReadonlyArray<{ id: number; block: string }>, seen: Set<string>): string[] {
+  const fresh: string[] = []
+  for (const { block } of views) {
+    if (seen.has(block)) continue
+    seen.add(block)
+    if (ANCHOR_BLOCK_IDS.has(block) || isCalendarBlock(ctx.db, block)) continue
+    fresh.push(block)
+  }
+  return fresh
+}
 
 /** The last `limit` distinct nodes opened, the latest first. */
 export function recentNodes(ctx: Ctx, limit: number): BlockWithPlacement[] {
@@ -29,14 +41,8 @@ export function recentNodes(ctx: Ctx, limit: number): BlockWithPlacement[] {
   for (;;) {
     const views = log.recentViews(PAGE, before)
     if (views.length === 0) break
-    const fresh: string[] = []
-    for (const { id, block } of views) {
-      before = id
-      if (seen.has(block)) continue
-      seen.add(block)
-      if (ANCHOR_BLOCK_IDS.has(block) || isCalendarBlock(ctx.db, block)) continue
-      fresh.push(block)
-    }
+    const fresh = freshNodes(ctx, views, seen)
+    before = present(views.at(-1)).id
     // Live ones only: a node trashed or gone since is no row.
     const rows = getBlockRows(ctx, fresh)
     for (const id of fresh) {

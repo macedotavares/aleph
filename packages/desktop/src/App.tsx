@@ -901,7 +901,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
         <div className="graph-keeper" data-showing={graphShowing ? 'true' : 'false'}>
           <GraphView
             shown={graphShowing}
-            focusBlockId={graphShowing && view.type === 'section' ? (view.focusBlockId ?? null) : null}
+            focusBlockId={graphShowing ? (view.focusBlockId ?? null) : null}
           />
         </div>
       )}
@@ -1171,8 +1171,7 @@ function SideTabFrame({ tab, active }: { tab: SideTab; active: boolean }) {
 
 /** A tool's body: in the main view's navigation, so its links walk the main view. */
 function SideTool({ tool, onClose }: { tool: Extract<SideTab, { kind: 'tool' }>['tool']; onClose: () => void }) {
-  if (tool.kind === 'connect') return <ConnectTool from={tool.from} onClose={onClose} />
-  return null
+  return <ConnectTool from={tool.from} onClose={onClose} />
 }
 
 /**

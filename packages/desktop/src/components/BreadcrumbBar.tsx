@@ -51,40 +51,47 @@ function useTodayBlock(blockId: string | null): Block | null {
   return blockId === null ? null : today
 }
 
+interface CrumbLabelFacts {
+  blockId: string
+  rootId: string
+  calendarLevel: CrumbProps['calendarLevel']
+  yearShown: boolean
+  isTag: boolean
+  block: ReturnType<typeof useBlock>['block']
+  raw: string
+}
+
+/** The words a crumb shows. */
+function crumbLabel({ blockId, rootId, calendarLevel, yearShown, isTag, block, raw }: CrumbLabelFacts): string {
+  if (blockId === rootId) {
+    const known = ROOT_LABELS[rootId]
+    if (known) return known
+    // Unknown anchor at the root position. This shouldn't happen — every
+    // navigable anchor is a real block somewhere in the tree, and the
+    // intentional roots (Calendar, Library, Properties) are listed
+    // above. Fall back to the block's own content so the UI degrades
+    // gracefully, and warn unconditionally so any future routing bug
+    // shows up loudly instead of rendering the meaningless 'Home' string.
+    // The condition itself shouldn't fire in normal operation; a warn in
+    // prod is acceptable because it signals a real upstream bug.
+    console.warn('[BreadcrumbBar] Unknown root anchor:', rootId)
+    return contentToPlainText(raw)
+  }
+  const calendar = calendarLevel === null ? null : calendarLabel(calendarLevel, raw, yearShown ? 'never' : 'other-years')
+  if (calendar !== null) return calendar
+  const label = (block ? blockTitleText(block) : raw).trim() || '…'
+  // A tag's page: its name, with spaces.
+  return isTag ? displayTagName(label) : label
+}
+
 function Crumb({ blockId, rootId, calendarLevel, yearShown = false, isTag = false, onClick }: CrumbProps) {
   const { block: shown, missing } = useBlock(blockId)
   const absent = useHistoryInView() && missing && blockId !== rootId
   const today = useTodayBlock(absent ? blockId : null)
   const block = shown ?? today
-  const raw = block?.content?.trim() || '…'
+  const raw = block?.content.trim() || '…'
 
-  let label: string
-  if (blockId === rootId) {
-    const known = ROOT_LABELS[rootId]
-    if (known) {
-      label = known
-    } else {
-      // Unknown anchor at the root position. This shouldn't happen — every
-      // navigable anchor is a real block somewhere in the tree, and the
-      // intentional roots (Calendar, Library, Properties) are listed
-      // above. Fall back to the block's own content so the UI degrades
-      // gracefully, and warn unconditionally so any future routing bug
-      // shows up loudly instead of rendering the meaningless 'Home' string.
-      // The condition itself shouldn't fire in normal operation; a warn in
-      // prod is acceptable because it signals a real upstream bug.
-      console.warn('[BreadcrumbBar] Unknown root anchor:', rootId)
-      label = contentToPlainText(raw)
-    }
-  } else {
-    const calendar = calendarLevel === null ? null : calendarLabel(calendarLevel, raw, yearShown ? 'never' : 'other-years')
-    if (calendar !== null) {
-      label = calendar
-    } else {
-      label = (block ? blockTitleText(block) : raw).trim() || '…'
-      // A tag's page: its name, with spaces.
-      if (isTag) label = displayTagName(label)
-    }
-  }
+  const label = crumbLabel({ blockId, rootId, calendarLevel, yearShown, isTag, block, raw })
 
   if (absent) return <CrumbItem label={label} absent />
   return <CrumbItem label={label} section={blockId === rootId ? anchorSection(rootId) : null} onClick={onClick} />

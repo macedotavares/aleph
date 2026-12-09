@@ -37,7 +37,7 @@ export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   const kind = pluckGet<string>(db, 'SELECT kind FROM blocks WHERE id = ?', fieldsBlockId)
   if (kind !== FIELDS_KIND) return
   const tag = pluckGet<string>(db, 'SELECT t.content FROM placements p JOIN blocks t ON t.id = p.parent_id WHERE p.block_id = ?', fieldsBlockId)
-  if (tag === undefined || tag === null || tag === '') return
+  if (tag === undefined || tag === '') return
   // A tag in the trash, or its Fields, binds nothing, as a load reads it
   // (EA4): its bindings went with it, and a live tag of the same name keeps
   // its own.

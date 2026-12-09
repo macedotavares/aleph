@@ -757,7 +757,7 @@ export function namedNodes(node: Extract<FilterNode, { kind: 'property' }>): str
   const refs = node.values.map((v) => v.refBlockId ?? null)
   if (node.op === 'has-all') {
     const first = refs.find((r) => r !== null)
-    return first === undefined || first === null ? null : [first]
+    return first === undefined ? null : [first]
   }
   if (node.op !== 'eq' && node.op !== 'has-any') return null
   if (refs.length === 0 || refs.some((r) => r === null)) return null

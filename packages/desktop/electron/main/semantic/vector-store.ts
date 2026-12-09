@@ -30,7 +30,7 @@ export interface EncodedVector {
 /** A unit vector encoded: each component in steps of its largest over 127. */
 export function encodeVector(v: Float32Array): EncodedVector {
   let max = 0
-  for (let k = 0; k < v.length; k++) max = Math.max(max, Math.abs((v[k] ?? 0)))
+  for (const x of v) max = Math.max(max, Math.abs(x))
   const scale = max === 0 ? 1 : max / 127
   const q8 = new Int8Array(v.length)
   for (let k = 0; k < v.length; k++) q8[k] = Math.round((v[k] ?? 0) / scale)

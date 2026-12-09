@@ -121,7 +121,7 @@ export function assertCanEnterProperties(db: Database, blockId: string, placemen
   if (kind !== null && kind !== undefined && kind !== '') {
     throw AppError.invalidInput('This block cannot become a property.')
   }
-  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId) as string
+  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(blockId) as string | undefined
   assertDefinitionNameFree(db, content ?? '', blockId)
 }
 

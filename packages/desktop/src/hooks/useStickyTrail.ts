@@ -36,6 +36,17 @@ function trailLine(wrap: HTMLElement, scroller: HTMLElement): { top: number; lin
   return { top, line: top + height }
 }
 
+/** Whether the outermost row found sits in the page's own outline. */
+function inOutline(outermost: HTMLElement | null, page: HTMLElement): boolean {
+  const above = outermost?.parentElement ?? null
+  const windowHost = above?.classList.contains('outline-window-item') === true ? above.parentElement?.parentElement ?? null : null
+  return (
+    above === page ||
+    windowHost === page ||
+    (windowHost?.classList.contains('day-stream') === true && windowHost.parentElement === page)
+  )
+}
+
 /** The rows of the page's outline open around the line, outermost first. */
 function rowsUnder(page: HTMLElement, line: number): TrailRow[] {
   const box = page.getBoundingClientRect()
@@ -69,13 +80,7 @@ function rowsUnder(page: HTMLElement, line: number): TrailRow[] {
   // in the window's wrappers on a windowed page (VZ1, stage 3), the
   // continuous calendar's days among them (VZ2). References, the day's
   // walks and the fields aren't under the title.
-  const above = outermost?.parentElement ?? null
-  const windowHost = above?.classList.contains('outline-window-item') === true ? above.parentElement?.parentElement ?? null : null
-  const inPage =
-    above === page ||
-    windowHost === page ||
-    (windowHost?.classList.contains('day-stream') === true && windowHost.parentElement === page)
-  return inPage ? rows : []
+  return inOutline(outermost, page) ? rows : []
 }
 
 function read(wrap: HTMLElement, page: HTMLElement, scroller: HTMLElement, titleless: boolean): StickyTrail {

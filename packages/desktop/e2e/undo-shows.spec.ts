@@ -53,7 +53,7 @@ function marked(page: Page, ms: number) {
     const start = performance.now()
     const tick = () => {
       for (const row of document.querySelectorAll('[data-undo-mark]')) {
-        seen.add((row.querySelector('.block-editor-input')?.textContent ?? row.textContent ?? '').trim())
+        seen.add((row.querySelector('.block-editor-input')?.textContent ?? row.textContent).trim())
       }
       if (performance.now() - start < ms) requestAnimationFrame(tick)
       else resolve([...seen].sort())

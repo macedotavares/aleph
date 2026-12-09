@@ -219,6 +219,29 @@ interface LinkLoneMentions {
 
 const isLinkLoneMentions = (op: unknown): op is LinkLoneMentions => (op as { op?: string }).op === 'link-lone-mentions'
 
+/** The text of a node a lone mention may turn, or null when the node is left as it is. */
+function loneMentionText(ctx: Ctx, blockId: string, only: Set<string> | null, places: number | undefined): string | null {
+  if (only !== null && !only.has(blockId)) return null
+  if (places !== 1 || !isFileable(ctx.db, blockId)) return null
+  const text = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(blockId) as string
+  // A row whose node is a link already: a link row as it is.
+  if (/^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(text.trim())) return null
+  return text
+}
+
+/** A node's rows moved under its link row, in order; one line each for the report. */
+function moveUnderLink(ctx: Ctx, nodeId: string, linkId: string): string[] {
+  const moved: string[] = []
+  const children = statement(ctx.db, `SELECT p.id, p.position, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
+            WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`)
+    .all(nodeId) as Array<{ id: string; position: string; content: string }>
+  for (const child of children) {
+    movePlacement(ctx, child.id, linkId, child.position)
+    moved.push(`    moved under the link: ${child.content.slice(0, 80)}`)
+  }
+  return moved
+}
+
 /**
  * Every row made with @ (`[[ref:…]]`) whose node the Library files and has no
  * other place becomes a row of its own holding a link to it, `[[id:X][label]]`,
@@ -246,11 +269,8 @@ function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions, named: Map<string, str
   const made: string[] = []
   const left: string[] = []
   for (const row of rows) {
-    if (only !== null && !only.has(row.block_id)) continue
-    if (counts.get(row.block_id)?.places !== 1 || !isFileable(ctx.db, row.block_id)) continue
-    const text = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(row.block_id) as string
-    // A row whose node is a link already: a link row as it is.
-    if (/^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(text.trim())) continue
+    const text = loneMentionText(ctx, row.block_id, only, counts.get(row.block_id)?.places)
+    if (text === null) continue
     const under = rowsUnder.get(row.block_id) as number
     if (under > 0 && op.withRows !== true) {
       left.push(`${row.block_id} ${text} (${under} rows under it)`)
@@ -258,16 +278,7 @@ function linkLoneMentions(ctx: Ctx, op: LinkLoneMentions, named: Map<string, str
     }
     const link = reifyPlacementToWrapper(ctx, row.id)
     statement(ctx.db, 'UPDATE placements SET is_reference = 0 WHERE id = ?').run(row.id)
-    const moved: string[] = []
-    if (under > 0) {
-      const children = statement(ctx.db, `SELECT p.id, p.position, b.content FROM placements p JOIN blocks b ON b.id = p.block_id
-            WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.position`)
-        .all(row.block_id) as Array<{ id: string; position: string; content: string }>
-      for (const child of children) {
-        movePlacement(ctx, child.id, link.block.id, child.position)
-        moved.push(`    moved under the link: ${child.content.slice(0, 80)}`)
-      }
-    }
+    const moved = under > 0 ? moveUnderLink(ctx, row.block_id, link.block.id) : []
     reconcileLibraryFiling(ctx, row.block_id, link.block.id)
     made.push(`${row.block_id} → ${link.block.id} ${link.block.content}${moved.length > 0 ? `\n${moved.join('\n')}` : ''}`)
   }

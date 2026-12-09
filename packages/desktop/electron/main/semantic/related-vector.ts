@@ -19,10 +19,7 @@ export function rankVector(own: Float32Array, levels: ReadonlyArray<readonly Flo
     for (const v of level) for (let k = 0; k < out.length; k++) out[k] = (out[k] ?? 0) + share * (v[k] ?? 0)
   }
   let norm = 0
-  for (let k = 0; k < out.length; k++) {
-    const x = out[k] ?? 0
-    norm += x * x
-  }
+  for (const x of out) norm += x * x
   norm = Math.sqrt(norm)
   if (norm > 0) for (let k = 0; k < out.length; k++) out[k] = (out[k] ?? 0) / norm
   return out

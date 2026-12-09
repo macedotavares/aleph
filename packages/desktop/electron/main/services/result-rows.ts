@@ -172,6 +172,27 @@ export function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlace
   return items.filter((i) => live.has(i.block.id))
 }
 
+/** The #tags of each block among `ids`, in tag order, one IN-list query. */
+function tagsOf(db: Ctx['db'], ids: readonly string[]): Map<string, string[]> {
+  const tagMap = new Map<string, string[]>()
+  if (ids.length === 0) return tagMap
+  const placeholders = ids.map(() => '?').join(',')
+  const sql = `SELECT block_id, tag FROM block_tags
+             WHERE block_id IN (${placeholders})
+             ORDER BY tag ASC`
+  for (const row of rawAll(db, sql, ...ids)) {
+    const blockId = row[0] as string
+    const tag = row[1] as string
+    const list = tagMap.get(blockId)
+    if (list === undefined) {
+      tagMap.set(blockId, [tag])
+    } else {
+      list.push(tag)
+    }
+  }
+  return tagMap
+}
+
 /**
  * Fill in what a mention / global-search row displays beyond the block
  * itself: its reference count, its #tags and the breadcrumb of its
@@ -188,23 +209,7 @@ export function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): Bloc
   // Batch-load tags so mention / global-search rows can render the
   // block's #tags inline without a per-row fetch. One IN-list query
   // for the whole result set.
-  const tagMap = new Map<string, string[]>()
-  if (ids.length > 0) {
-    const placeholders = ids.map(() => '?').join(',')
-    const sql = `SELECT block_id, tag FROM block_tags
-             WHERE block_id IN (${placeholders})
-             ORDER BY tag ASC`
-    for (const row of rawAll(db, sql, ...ids)) {
-      const blockId = row[0] as string
-      const tag = row[1] as string
-      const list = tagMap.get(blockId)
-      if (list === undefined) {
-        tagMap.set(blockId, [tag])
-      } else {
-        list.push(tag)
-      }
-    }
-  }
+  const tagMap = tagsOf(db, ids)
 
   // Batch-walk ancestor chains for breadcrumb display. Reuses the same
   // helper that powers the references panel breadcrumbs.

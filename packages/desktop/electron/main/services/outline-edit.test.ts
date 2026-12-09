@@ -689,7 +689,7 @@ describe('a gesture made at the key', () => {
         // make that row a clone already (docs/plans/exact-clones.md, revised
         // 2026-11-19), which leaves it a node to place twice all the same.
         const rowsOf = ctx.db.prepare("SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT '00000000-0000-0000-0000-000000000002'").pluck()
-        const node = pick(homeRows.filter((r) => (rowsOf.get(r.block.id) as number) === 1 && (r.block.kind ?? null) === null))
+        const node = pick<(typeof homeRows)[number] | undefined>(homeRows.filter((r) => (rowsOf.get(r.block.id) as number) === 1 && (r.block.kind ?? null) === null))
         try {
           if (node !== undefined && /^[a-zA-Z0-9]+$/.test(last ?? 'a0')) {
             const p = generateKeyBetween(last, null)
@@ -730,7 +730,7 @@ describe('a gesture made at the key', () => {
       // sorted, grouped, done tasks hidden, fields shown.
       if (step % 10 === 7) {
         const outline = [...everyList(ctx).values()].flat().filter((r) => outlineRow(r) && (r.block.kind ?? null) === null)
-        const row = pick(outline)
+        const row = pick<(typeof outline)[number] | undefined>(outline)
         const view = pick<BlockView | null>([
           null,
           { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false },
@@ -1003,7 +1003,7 @@ describe('a gesture made at the key', () => {
             made_ = outdentRunsEdit(run, parentOf, held, wrappers, hiddenOf)
           } else {
             const parents = [...before.values()].flat().filter((r) => outlineRow(r) && !run.some((x) => x.block.id === r.block.id))
-            const parentRow = pick(parents)
+            const parentRow = pick<(typeof parents)[number] | undefined>(parents)
             if (parentRow === undefined) continue
             if (run.some((r) => childTagsUnder(ctx, parentRow.block.id).length < 0 || r.block.id === parentRow.block.id)) continue
             const targetRows = before.get(listKey(parentRow.block.id)) ?? []
@@ -1431,13 +1431,11 @@ describe('a gesture made at the key', () => {
     }
     // A row made between the two, then ticked: the view hides it.
     const ticked = enterAfterFirst()
-    if (ticked.kind !== 'create') throw new Error('no row made')
     const tick = present(tickEdit(present(getChildren(ctx, PROJECT).find((r) => r.block.id === ticked.blockId)), 'done', 1_800_000_000_001))
     applyOutlineEdit(ctx, tick.edit)
     expect(getChildren(ctx, PROJECT).some((r) => r.block.id === ticked.blockId)).toBe(false)
     // Enter after the first again: clear of it.
     const again = enterAfterFirst(hiddenOf)
-    if (again.kind !== 'create') throw new Error('no row made')
     expect(hiddenOf(listKey(PROJECT))).toEqual([ticked.position])
     expect(again.position).not.toBe(ticked.position)
     expect(tiesMadeBy({ ops: [again] })).toEqual([])

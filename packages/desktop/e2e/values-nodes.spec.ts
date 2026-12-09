@@ -407,7 +407,7 @@ test('undoing a first pick, then opening another page within 250 ms, leaves no e
       // The undo lands and the cell mounts on the empty value; the page then
       // changes well inside the cell's 250 ms.
       await new Promise(r => setTimeout(r, 120))
-      const lib = [...document.querySelectorAll<HTMLElement>('.sidebar-folded .sidebar-item-label')].find(e => e.textContent?.includes('Library'))
+      const lib = [...document.querySelectorAll<HTMLElement>('.sidebar-folded .sidebar-item-label')].find(e => e.textContent.includes('Library'))
       if (!lib) throw new Error('no Library item')
       lib.click()
     })

@@ -1206,7 +1206,7 @@ function DateClauseValue({
   const closePicker = () => { setPickerAnchor(null) }
 
   const triggerLabel = isConstant
-    ? value?.dateConstant
+    ? value.dateConstant
     : point !== null
       ? dateValueLabel(point)
       : value?.raw || 'Pick a date'

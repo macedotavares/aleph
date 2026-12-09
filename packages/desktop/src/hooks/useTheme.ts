@@ -39,7 +39,7 @@ function apply(pref: ThemePreference, animate = false): void {
   const next = pref === 'system' ? null : pref
   if (switching?.pref === pref) return
   const startViewTransition = (
-    document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => { ready: Promise<void>; finished: Promise<void> } }
+    document as Omit<Document, 'startViewTransition'> & { startViewTransition?: (cb: () => Promise<void> | void) => { ready: Promise<void>; finished: Promise<void> } }
   ).startViewTransition
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   // Launch, and a window following the theme with nothing to change, set it
