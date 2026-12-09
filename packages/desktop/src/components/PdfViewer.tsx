@@ -33,6 +33,8 @@ const CLIPPED_MS = 1200
 const PULSE_MS = 1800
 /** A thumbnail's width, in the rail. */
 const THUMB_WIDTH = 148
+/** The viewer's scale preset that fits a page to the width. */
+const PAGE_WIDTH = 'page-width'
 /** Pinch steps once this much wheel delta adds up. */
 const PINCH_STEP = 24
 /** The Clip button's height, and its gap from the selection. */
@@ -290,7 +292,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     busRef.current = eventBus
     let cancelled = false
     const onPagesInit = () => {
-      viewer.currentScaleValue = 'page-width'
+      viewer.currentScaleValue = PAGE_WIDTH
       const at = openAt.current
       const pdf = docRef.current
       if (at && pdf) void scrollTo(viewer, pdf, at.place).catch(() => { /* why: a page that can't be scrolled to leaves the document where it opened. */ })
@@ -301,7 +303,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     }
     const onScale = (e: { scale: number; presetValue?: string | undefined }) => {
       setScale(e.scale)
-      fitsWidth.current = e.presetValue === 'page-width'
+      fitsWidth.current = e.presetValue === PAGE_WIDTH
     }
     const onCount = (e: { matchesCount: { current: number; total: number } }) => { setMatches(e.matchesCount) }
     const onFindState = (e: { state: number; matchesCount: { current: number; total: number } }) => {
@@ -416,7 +418,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       if (container.clientWidth === width) return
       width = container.clientWidth
       const viewer = viewerRef.current
-      if (viewer && fitsWidth.current && viewer.pdfDocument) viewer.currentScaleValue = 'page-width'
+      if (viewer && fitsWidth.current && viewer.pdfDocument) viewer.currentScaleValue = PAGE_WIDTH
     })
     observer.observe(container)
     return () => { observer.disconnect() }
@@ -504,7 +506,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
         } else if (e.key === '0') {
           e.stopPropagation()
           e.preventDefault()
-          viewer.currentScaleValue = 'page-width'
+          viewer.currentScaleValue = PAGE_WIDTH
         }
       }
     }
@@ -647,7 +649,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             onZoomOut={() => viewerRef.current?.decreaseScale()}
             onZoomIn={() => viewerRef.current?.increaseScale()}
             onFit={() => {
-              if (viewerRef.current) viewerRef.current.currentScaleValue = 'page-width'
+              if (viewerRef.current) viewerRef.current.currentScaleValue = PAGE_WIDTH
             }}
             fitTitle="Fit the width"
           />

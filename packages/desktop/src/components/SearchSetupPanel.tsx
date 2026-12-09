@@ -73,6 +73,7 @@ interface PanelDraft {
   clauses: ClauseDraft[]
 }
 
+const BLOCK_KIND = 'block-kind'
 let draftIdSeq = 0
 const nextDraftId = () => `c-${Date.now()}-${draftIdSeq++}`
 
@@ -114,8 +115,8 @@ function clauseToFilter(
     inner = { kind: 'task', state: c.state }
   } else if (c.kind === 'shape') {
     inner = { kind: 'shape', shape: c.shape }
-  } else if (c.kind === 'block-kind') {
-    inner = { kind: 'block-kind', is: c.is }
+  } else if (c.kind === BLOCK_KIND) {
+    inner = { kind: BLOCK_KIND, is: c.is }
   } else if (c.kind === 'origin') {
     inner = { kind: 'origin', from: c.from, ...(c.edited === 'any' ? {} : { edited: c.edited }) }
   } else if (c.kind === 'time') {
@@ -220,8 +221,8 @@ function filterToClause(
   if (inner.kind === 'shape') {
     return { id: nextDraftId(), kind: 'shape', shape: inner.shape, not }
   }
-  if (inner.kind === 'block-kind') {
-    return { id: nextDraftId(), kind: 'block-kind', is: inner.is, not }
+  if (inner.kind === BLOCK_KIND) {
+    return { id: nextDraftId(), kind: BLOCK_KIND, is: inner.is, not }
   }
   if (inner.kind === 'origin') {
     return { id: nextDraftId(), kind: 'origin', from: inner.from, edited: inner.edited ?? 'any', not }
@@ -849,7 +850,7 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
                 + Shape
               </DashedAddButton>
               <DashedAddButton
-                onClick={() => { addClause({ id: nextDraftId(), kind: 'block-kind', is: 'search', not: false }) }}
+                onClick={() => { addClause({ id: nextDraftId(), kind: BLOCK_KIND, is: 'search', not: false }) }}
               >
                 + Kind
               </DashedAddButton>

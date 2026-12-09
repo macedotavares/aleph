@@ -107,11 +107,13 @@ export interface IpcDeps {
   mapPieces?: () => MapPieces | null
 }
 
+const noWorkspace = () => AppError.invalidInput('No workspace is open')
+
 /** The absolute file a renderer-supplied relPath may touch: inside the
  *  open workspace's assets/, or refused. */
 function requireAsset(deps: IpcDeps, relPath: string): string {
   const dir = deps.getWorkspaceDir()
-  if (dir === null) throw AppError.invalidInput('No workspace is open')
+  if (dir === null) throw noWorkspace()
   const file = resolveAssetPath(dir, relPath)
   if (file === null) throw AppError.invalidInput(`Not an attachment path: ${relPath}`)
   return file
@@ -447,7 +449,7 @@ export function registerIpc(deps: IpcDeps): void {
   // ordinary text edit, so this writes no SQLite and asks for no sync.
   handleFromApp('aleph:save_asset', (_e, name: string, bytes: ArrayBuffer) => {
     const dir = deps.getWorkspaceDir()
-    if (dir === null) throw AppError.invalidInput('No workspace is open')
+    if (dir === null) throw noWorkspace()
     return saveAsset(dir, name, new Uint8Array(bytes))
   })
   // A2 (docs/plans/attachments.md): the row menu's "Attach file…" picks
@@ -455,7 +457,7 @@ export function registerIpc(deps: IpcDeps): void {
   // relPath, resolved through the same gate as the aleph-asset: protocol.
   handleFromApp('aleph:pick_attachments', async (e) => {
     const dir = deps.getWorkspaceDir()
-    if (dir === null) throw AppError.invalidInput('No workspace is open')
+    if (dir === null) throw noWorkspace()
     // From quick capture's window, which would go at the dialog's focus.
     const result = await overCapture(e.sender, () => dialog.showOpenDialog({
       title: 'Attach files',
@@ -479,14 +481,14 @@ export function registerIpc(deps: IpcDeps): void {
     inTurn(async () => {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
-      if (dir === null || ctx === null) throw AppError.invalidInput('No workspace is open')
+      if (dir === null || ctx === null) throw noWorkspace()
       return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), deps.assetHold())
     }),
   )
   handleFromApp('aleph:rename_asset', (_e, relPath: string, newName: string) =>
     inTurn((): RenamedAsset => {
       const dir = deps.getWorkspaceDir()
-      if (dir === null) throw AppError.invalidInput('No workspace is open')
+      if (dir === null) throw noWorkspace()
       const renamed = renameAsset(dir, relPath, newName)
       // Every link to the file follows it, and its widths (./services/asset-links.ts).
       const ctx = deps.getCtx()
@@ -594,7 +596,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:keep_page', async (event, request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
     const ctx = deps.getCtx()
     const dir = deps.getWorkspaceDir()
-    if (ctx === null || dir === null) throw AppError.invalidInput('No workspace is open')
+    if (ctx === null || dir === null) throw noWorkspace()
     const { url, parts } = request
     const tell = (p: Omit<KeepProgress, 'url'>) => { event.sender.send('aleph:keep-page-progress', { url, ...p }) }
     const failed: Array<keyof KeepParts> = []
@@ -736,7 +738,7 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:add_world_place', (_e, pick: WorldPlace) =>
     inTurn(async () => {
       const ctx = deps.getCtx()
-      if (ctx === null) throw AppError.invalidInput('No workspace is open')
+      if (ctx === null) throw noWorkspace()
       if (!worldOn()) throw AppError.invalidInput('Searching places in the world is off')
       const valid = typeof pick?.name === 'string' && pick.name.trim() !== '' && Number.isFinite(pick.lat) && Number.isFinite(pick.lon)
       if (!valid) throw AppError.invalidInput('Not a place')

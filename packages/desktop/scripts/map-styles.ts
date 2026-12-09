@@ -64,6 +64,7 @@ function palette(): Record<Theme, Record<string, string>> {
 }
 
 /** Which palette colour each base layer takes, by layer id. Unlisted layers keep the base's. */
+const CASING = 'road-casing'
 const PAINT: Record<string, Record<string, string>> = {
   background: { 'background-color': 'land' },
   park: { 'fill-color': 'park' },
@@ -74,20 +75,20 @@ const PAINT: Record<string, Record<string, string>> = {
   landcover_wood: { 'fill-color': 'wood' },
   waterway: { 'line-color': 'water' },
   building: { 'fill-color': 'building', 'fill-outline-color': 'building-outline' },
-  tunnel_motorway_casing: { 'line-color': 'road-casing' },
+  tunnel_motorway_casing: { 'line-color': CASING },
   tunnel_motorway_inner: { 'line-color': 'road-motorway-subtle' },
   'aeroway-taxiway': { 'line-color': 'road-minor' },
-  'aeroway-runway-casing': { 'line-color': 'road-casing' },
+  'aeroway-runway-casing': { 'line-color': CASING },
   'aeroway-area': { 'fill-color': 'road-major-subtle' },
   'aeroway-runway': { 'line-color': 'road-major' },
   road_area_pier: { 'fill-color': 'land' },
   road_pier: { 'line-color': 'land' },
   highway_path: { 'line-color': 'road-minor' },
   highway_minor: { 'line-color': 'road-minor' },
-  highway_major_casing: { 'line-color': 'road-casing' },
+  highway_major_casing: { 'line-color': CASING },
   highway_major_inner: { 'line-color': 'road-major' },
   highway_major_subtle: { 'line-color': 'road-major-subtle' },
-  highway_motorway_casing: { 'line-color': 'road-casing' },
+  highway_motorway_casing: { 'line-color': CASING },
   highway_motorway_inner: { 'line-color': 'road-motorway' },
   highway_motorway_subtle: { 'line-color': 'road-motorway-subtle' },
   railway_transit: { 'line-color': 'rail' },
@@ -96,7 +97,7 @@ const PAINT: Record<string, Record<string, string>> = {
   railway_service_dashline: { 'line-color': 'land' },
   railway: { 'line-color': 'rail' },
   railway_dashline: { 'line-color': 'land' },
-  highway_motorway_bridge_casing: { 'line-color': 'road-casing' },
+  highway_motorway_bridge_casing: { 'line-color': CASING },
   highway_motorway_bridge_inner: { 'line-color': 'road-motorway' },
   boundary_3: { 'line-color': 'border' },
   boundary_2: { 'line-color': 'border' },

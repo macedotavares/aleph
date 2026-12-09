@@ -79,7 +79,7 @@ import {
 /** The two kinds of slot, as `graph_free` and `graph_chunks` name them. */
 export const NODES = 0
 const EDGES = 1
-
+const UNPLACE = 'DELETE FROM graph_node_positions WHERE node_id = ?'
 export const TAG_PREFIX = 'tag:'
 
 /** The slots each connection's settles changed, for its next change set. */
@@ -244,7 +244,7 @@ export function buildGraph(db: Database): void {
   ).run(TAGS_BLOCK_ID)
   // A value that lives only in its field draws no node, and keeps no place.
   const addFolded = db.prepare('INSERT INTO graph_folded (id, holder) VALUES (?, ?)')
-  const unplace = db.prepare('DELETE FROM graph_node_positions WHERE node_id = ?')
+  const unplace = db.prepare(UNPLACE)
   for (const [value, holders] of graph.folded) {
     for (const holder of new Set(holders)) addFolded.run(value, holder)
     unplace.run(value)
@@ -460,7 +460,7 @@ class Keep {
     statement(this.db, 'DELETE FROM graph_folded WHERE id = ?').run(id)
     if (!this.folded(id)) return
     for (const holder of this.holdersOf(id)) statement(this.db, 'INSERT INTO graph_folded (id, holder) VALUES (?, ?)').run(id, holder)
-    statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+    statement(this.db, UNPLACE).run(id)
   }
 
   /** Whether an untagged row is a fixed field's option: under an `Options` container, to two levels, not by reference. */
@@ -694,7 +694,7 @@ class Keep {
     }
     // A block gone from the index takes its place with it; one in the
     // trash keeps it, so an undo finds it where it was.
-    if (this.factsOf(x) === null) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(x)
+    if (this.factsOf(x) === null) statement(this.db, UNPLACE).run(x)
   }
 
   /**
@@ -705,7 +705,7 @@ class Keep {
   placed(id: string): void {
     const slot = this.slotOf(id)
     if (slot !== undefined) this.nodesWritten.add(slot)
-    else if (!this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+    else if (!this.named(id)) statement(this.db, UNPLACE).run(id)
   }
 
   /**
@@ -761,7 +761,7 @@ class Keep {
       this.nodesWritten.add(slot)
       this.out.born.add(slot)
       // A tag no block carries and no tag block names takes its place with it.
-      if (id.startsWith(TAG_PREFIX) && !this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+      if (id.startsWith(TAG_PREFIX) && !this.named(id)) statement(this.db, UNPLACE).run(id)
     }
     // A tag let go earlier keeps its place while a block carries it (one in
     // the trash included) or a tag block names it. The last of those gone (a
@@ -777,7 +777,7 @@ class Keep {
             AND NOT EXISTS (SELECT 1 FROM graph_nodes n WHERE n.id = p.node_id)`,
         { pluck: true },
       ).all() as string[]
-      for (const id of undrawn) if (!this.named(id)) statement(this.db, 'DELETE FROM graph_node_positions WHERE node_id = ?').run(id)
+      for (const id of undrawn) if (!this.named(id)) statement(this.db, UNPLACE).run(id)
     }
     for (const id of logged) {
       const slot = this.slotOf(id)

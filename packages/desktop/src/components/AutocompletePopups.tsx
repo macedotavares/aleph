@@ -22,6 +22,9 @@ import { entryKey, type FieldEntry } from '../hooks/useFieldNamePicker.js'
 import { Button } from './buttons/Button.js'
 import { EmptyState } from './EmptyState.js'
 
+/** The class a picked row of a popup takes. */
+const SELECTED = ' mention-autocomplete-item--selected'
+
 // Anchor to the trigger character (the `@` or `#` that opened the popup)
 // rather than to the editor's left edge. floating-ui accepts a "virtual
 // element" — anything exposing getBoundingClientRect — so a caret-derived
@@ -204,7 +207,7 @@ function PopupRow({ selected, rowRef, onPick, children }: { selected: boolean; r
   return (
     <button
       ref={rowRef}
-      className={`mention-autocomplete-item${selected ? ' mention-autocomplete-item--selected' : ''}`}
+      className={`mention-autocomplete-item${selected ? SELECTED : ''}`}
       onMouseDown={(e) => { e.preventDefault(); onPick() }}
     >
       {children}
@@ -347,7 +350,7 @@ export function SelectionMentionAutocomplete({
         />
         {address !== null ? (
           <button
-            className={`mention-autocomplete-create${removePicked ? '' : ' mention-autocomplete-item--selected'}`}
+            className={`mention-autocomplete-create${removePicked ? '' : SELECTED}`}
             title={address}
             onMouseDown={(e) => { e.preventDefault(); onLinkAddress(address) }}
           >
@@ -356,7 +359,7 @@ export function SelectionMentionAutocomplete({
         ) : (
           <button
             ref={createRef}
-            className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+            className={`mention-autocomplete-create${selectedIndex === -1 ? SELECTED : ''}`}
             onMouseDown={(e) => { e.preventDefault(); void onCreate() }}
           >
             + Create "{label}"
@@ -365,7 +368,7 @@ export function SelectionMentionAutocomplete({
       </div>
       {linkedHref !== null && (
         <button
-          className={`mention-autocomplete-item${address !== null && removePicked ? ' mention-autocomplete-item--selected' : ''}`}
+          className={`mention-autocomplete-item${address !== null && removePicked ? SELECTED : ''}`}
           onMouseDown={(e) => { e.preventDefault(); onRemoveLink() }}
         >
           Remove link
@@ -420,7 +423,7 @@ export function MentionAutocomplete({
       <div className="mention-autocomplete-scroll">
       <button
         ref={createRef}
-        className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+        className={`mention-autocomplete-create${selectedIndex === -1 ? SELECTED : ''}`}
         onMouseDown={(e) => {
           e.preventDefault()
           void onCreateBlock()
@@ -496,7 +499,7 @@ export function TagAutocomplete({
       {showCreate && (
         <button
           ref={createRef}
-          className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+          className={`mention-autocomplete-create${selectedIndex === -1 ? SELECTED : ''}`}
           onMouseDown={(e) => { e.preventDefault(); onCreate() }}
         >
           + {createLabel}
@@ -509,7 +512,7 @@ export function TagAutocomplete({
         <button
           key={tag}
           ref={el => { itemRefs.current[i] = el }}
-          className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+          className={`mention-autocomplete-item${i === selectedIndex ? SELECTED : ''}`}
           onMouseDown={(e) => { e.preventDefault(); void onSelect(tag) }}
         >
           <TagName tag={tag} />
@@ -545,7 +548,7 @@ export function ActionAutocomplete({
         <button
           key={action.id}
           ref={el => { itemRefs.current[i] = el }}
-          className={`mention-autocomplete-item action-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
+          className={`mention-autocomplete-item action-autocomplete-item${i === selectedIndex ? SELECTED : ''}`}
           onMouseDown={(e) => { e.preventDefault(); onPick(action) }}
         >
           <span className="palette-item-name">{action.name}</span>
@@ -590,7 +593,7 @@ export function PropertyValueSuggestAutocomplete({
       {create !== null && (
         <button
           ref={createRef}
-          className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
+          className={`mention-autocomplete-create${selectedIndex === -1 ? SELECTED : ''}`}
           onMouseDown={(e) => { e.preventDefault(); create.onCreate() }}
         >
           {create.tag === undefined ? (

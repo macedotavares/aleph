@@ -762,9 +762,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/index.ts": {
@@ -809,9 +806,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/no-duplicate-string": {
       "count": 1
     }
   },
@@ -1321,9 +1315,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/services/graph-links.ts": {
@@ -1996,11 +1987,6 @@
       "count": 1
     }
   },
-  "packages/desktop/scripts/map-styles.ts": {
-    "sonarjs/no-duplicate-string": {
-      "count": 1
-    }
-  },
   "packages/desktop/scripts/mcp-eval.ts": {
     "complexity": {
       "count": 1
@@ -2058,9 +2044,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/no-duplicate-string": {
       "count": 1
     }
   },
@@ -2220,9 +2203,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 1
     }
   },
   "packages/desktop/src/components/PillWidget.tsx": {
@@ -2335,9 +2315,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 3
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 1
     }
   },
   "packages/desktop/src/components/TagSettingsRows.tsx": {
@@ -2634,9 +2611,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 1
     }
   },
   "packages/desktop/src/components/outline-item/useRowMenu.tsx": {
@@ -3243,9 +3217,6 @@
       "count": 3
     },
     "@typescript-eslint/unbound-method": {
-      "count": 1
-    },
-    "sonarjs/no-duplicate-string": {
       "count": 1
     }
   },

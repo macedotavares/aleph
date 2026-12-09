@@ -5,6 +5,7 @@ import { beginTheme, onThemeChanged, setNativeTheme } from '../lib/ipc.js'
 export { type ThemePreference } from '@aleph/shared'
 
 const STORAGE_KEY = 'aleph.theme'
+const THEME_ATTRIBUTE = 'data-theme'
 
 function readStored(): ThemePreference {
   try {
@@ -43,10 +44,10 @@ function apply(pref: ThemePreference, animate = false): void {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   // Launch, and a window following the theme with nothing to change, set it
   // at once; so does reduced motion, telling the other windows first.
-  if (!animate || (switching === null && next === root.getAttribute('data-theme')) || reduced || !startViewTransition) {
+  if (!animate || (switching === null && next === root.getAttribute(THEME_ATTRIBUTE)) || reduced || !startViewTransition) {
     if (animate) void beginTheme(pref)
-    if (next === null) root.removeAttribute('data-theme')
-    else root.setAttribute('data-theme', next)
+    if (next === null) root.removeAttribute(THEME_ATTRIBUTE)
+    else root.setAttribute(THEME_ATTRIBUTE, next)
     void setNativeTheme(pref)
     return
   }
@@ -70,7 +71,7 @@ function apply(pref: ThemePreference, animate = false): void {
     if (switching !== run) return
     root.classList.add('theme-switching')
     const transition = startViewTransition.call(document, () => {
-      root.setAttribute('data-theme', scheme)
+      root.setAttribute(THEME_ATTRIBUTE, scheme)
     })
     await transition.ready.catch(() => { /* why: a skipped transition rejects here, and the theme is set already. */ })
     if (material && switching === run) {
@@ -82,7 +83,7 @@ function apply(pref: ThemePreference, animate = false): void {
     await transition.finished.catch(() => { /* why: a skipped transition rejects here, and the theme is set already. */ })
     if (switching !== run) return
     switching = null
-    if (next === null) root.removeAttribute('data-theme')
+    if (next === null) root.removeAttribute(THEME_ATTRIBUTE)
     root.classList.remove('theme-switching', 'theme-cover')
   })()
 }
