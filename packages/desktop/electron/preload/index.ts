@@ -221,7 +221,7 @@ const api = {
   pickAttachments: (): Promise<Array<{ relPath: string; fileName: string }>> =>
     ipcRenderer.invoke('aleph:pick_attachments'),
   assetStorageStats: (): Promise<unknown> => ipcRenderer.invoke('aleph:asset_storage_stats'),
-  trashUnusedAssets: (): Promise<TrashedAssets> => ipcRenderer.invoke('aleph:trash_unused_assets'),
+  trashUnusedAssets: (names: string[]): Promise<TrashedAssets> => ipcRenderer.invoke('aleph:trash_unused_assets', names),
   revealAssets: (relPaths: string[]): Promise<void> => ipcRenderer.invoke('aleph:reveal_assets', relPaths),
   renameAsset: (
     relPath: string,

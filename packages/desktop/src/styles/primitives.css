@@ -2262,6 +2262,95 @@
   display: block;
 }
 
+/* The clean-up dialog's list of unused files (Settings › Storage, #1354): a
+   head with the count and the two selection buttons, then a scrolling list,
+   a row each: tick box, preview, name, size, all centred on one line. The
+   dialog takes a wider box for it. */
+.confirm-dialog--wide {
+  width: min(520px, calc(100vw - 2 * var(--space-6)));
+}
+
+.unused-files {
+  margin-top: var(--space-3);
+}
+
+.unused-files-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+}
+
+.unused-files-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.unused-files-list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  max-height: 240px;
+  border-block: 1px solid var(--rule);
+}
+
+.unused-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding-block: var(--space-1);
+  cursor: default;
+}
+
+.unused-file + .unused-file {
+  border-top: 1px solid var(--rule);
+}
+
+.unused-file-check.task-checkbox {
+  margin: 0;
+  align-self: center;
+}
+
+/* The preview is the chip's own thumbnail or mark, drawn larger. */
+.unused-file-preview {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+}
+
+.unused-file-preview .file-chip-thumb,
+.unused-file-preview .file-chip-mark {
+  width: 32px;
+  height: 32px;
+}
+
+.unused-file-preview .file-chip-thumb {
+  border-radius: var(--radius-xs);
+}
+
+.unused-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-body-size);
+  color: var(--ink);
+}
+
+.unused-file-size {
+  flex: none;
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* A readout in place of a control: a count, a size. */
 .settings-item-value {
   font-size: var(--type-caption-size);

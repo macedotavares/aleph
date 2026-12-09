@@ -135,16 +135,87 @@ it('tries every unused file, reports each the OS refuses, and leaves named ones 
     try {
       loadWorkspace(db, SOURCE)
       const asked: string[] = []
-      const result = await trashUnusedAssets(root, db, async (path) => {
-        asked.push(path)
-        if (path.endsWith('b.png')) throw new Error('“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.')
-      })
+      const result = await trashUnusedAssets(
+        root,
+        db,
+        async (path) => {
+          asked.push(path)
+          if (path.endsWith('b.png')) throw new Error('“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.')
+        },
+        ['a.png', 'b.png', 'c.png', 'd.png'],
+      )
       expect(asked).toEqual(['a.png', 'b.png', 'c.png', 'd.png'].map((name) => join(assets, name)))
       expect(result).toEqual({
         moved: 3,
         failed: [{ name: 'b.png', relPath: 'assets/b.png', reason: '“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.' }],
         held: null,
       })
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// The dialog lists each unused file with a tick, and only the ticked ones go (backlog #1354). The list is
+// recomputed at the action, so a name that became used since the list was drawn stays, and a name nothing
+// lists as unused (a used file, one that is not there) is ignored.
+it('moves only the chosen files, keeps one that became used, and ignores a name that is not unused', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    for (const name of ['used.png', 'valor.png', 'a.png', 'b.png', 'c.png']) writeFileSync(join(assets, name), Buffer.alloc(5))
+    const db = openDatabase(root)
+    try {
+      loadWorkspace(db, SOURCE)
+      const asked: string[] = []
+      const trash = (path: string) => {
+        asked.push(path)
+        return Promise.resolve()
+      }
+      // b.png is left unticked; used.png and gone.png are named though nothing lists them unused.
+      const result = await trashUnusedAssets(root, db, trash, ['a.png', 'c.png', 'used.png', 'gone.png'])
+      expect(asked).toEqual([join(assets, 'a.png'), join(assets, 'c.png')])
+      expect(result).toEqual({ moved: 2, failed: [], held: null })
+      // Nothing ticked moves nothing.
+      asked.length = 0
+      expect(await trashUnusedAssets(root, db, trash, [])).toEqual({ moved: 0, failed: [], held: null })
+      expect(asked).toEqual([])
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps a chosen file that a block names by the time of the action', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    for (const name of ['used.png', 'valor.png', 'late.png']) writeFileSync(join(assets, name), Buffer.alloc(5))
+    const db = openDatabase(root)
+    try {
+      // The list drawn before the link: late.png is unused.
+      loadWorkspace(db, SOURCE)
+      expect(assetStorageStats(root, db).unused.map((u) => u.name)).toEqual(['late.png'])
+      // A block names it, then the person presses Clean up with it still ticked.
+      loadWorkspace(db, SOURCE.replace('[[file:assets/valor.png][valor.png]]', '[[file:assets/late.png][late.png]]'))
+      const asked: string[] = []
+      const result = await trashUnusedAssets(
+        root,
+        db,
+        (path) => {
+          asked.push(path)
+          return Promise.resolve()
+        },
+        ['late.png', 'valor.png'],
+      )
+      expect(asked).toEqual([join(assets, 'valor.png')])
+      expect(result.moved).toBe(1)
     } finally {
       db.close()
     }
@@ -193,6 +264,7 @@ describe.each(['not-writer', 'not-in-step'] as const)('on a computer held as %s'
             asked.push(path)
             return Promise.resolve()
           },
+          ['orphan.png'],
           held,
         )
         expect(asked).toEqual([])

@@ -92,7 +92,7 @@ declare global {
       saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
       pickAttachments(): Promise<SavedAsset[]>
       assetStorageStats(): Promise<AssetStorageStats>
-      trashUnusedAssets(): Promise<TrashedAssets>
+      trashUnusedAssets(names: string[]): Promise<TrashedAssets>
       revealAssets(relPaths: string[]): Promise<void>
       renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
       openAsset(relPath: string): Promise<void>

@@ -107,14 +107,25 @@ export function unusedLine(
   return [head, ...done].join(' ')
 }
 
-/** The clean-up dialog's title: the action as a question. */
+/** The clean-up dialog's title: the action as a question, or the ask while no file is ticked. */
 export function cleanUpTitle(n: number, w: SystemWords = HERE): string {
+  if (n === 0) return `Choose the files to move to ${w.trash}`
   return n === 1 ? `Move 1 unused file to ${w.trash}?` : `Move ${count(n)} unused files to ${w.trash}?`
 }
 
 /** The clean-up dialog's body: what moves, and what Undo can't bring back. */
 export function cleanUpBody(n: number, bytes: number, w: SystemWords = HERE): string {
+  if (n === 0) return 'Tick each file you want to move.'
   return n === 1
     ? `No node links to this file (${formatBytes(bytes)}). Undo can’t bring it back. It waits in ${w.trash} until you empty it.`
     : `No node links to these ${count(n)} files (${formatBytes(bytes)}). Undo can’t bring them back. They wait in ${w.trash} until you empty it.`
 }
+
+/** The list's count of ticked files. */
+export const selectedLine = (ticked: number, total: number): string => `${count(ticked)} of ${count(total)} selected`
+
+/** A tick box's name for a screen reader: the file it moves. */
+export const moveFileLabel = (name: string): string => `Move ${name}`
+
+export const SELECT_ALL = 'Select all'
+export const CLEAR_SELECTION = 'Clear selection'

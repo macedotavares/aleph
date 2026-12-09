@@ -486,7 +486,7 @@ export interface LocalDataService {
   /** The Storage section's numbers (A3). */
   assetStorageStats(): Promise<AssetStorageStats>
   /** Move every unused attachment to the OS trash; how many went, and each the OS refused (A3). */
-  trashUnusedAssets(): Promise<TrashedAssets>
+  trashUnusedAssets(names: string[]): Promise<TrashedAssets>
   /** Show attachments in the file manager, selected together: the files Clean up couldn't move. */
   revealAssets(relPaths: string[]): Promise<void>
   /** Rename an attachment's file; every link to it follows, in any block. */
@@ -508,7 +508,7 @@ class ElectronLocalDataService implements LocalDataService {
   saveAsset(name: string, bytes: ArrayBuffer) { return ipc.saveAsset(name, bytes) }
   pickAttachments() { return ipc.pickAttachments() }
   assetStorageStats() { return ipc.assetStorageStats() }
-  trashUnusedAssets() { return ipc.trashUnusedAssets() }
+  trashUnusedAssets(names: string[]) { return ipc.trashUnusedAssets(names) }
   revealAssets(relPaths: string[]) { return ipc.revealAssets(relPaths) }
   renameAsset(relPath: string, newName: string) { return ipc.renameAsset(relPath, newName) }
   openAsset(relPath: string) { return ipc.openAsset(relPath) }
