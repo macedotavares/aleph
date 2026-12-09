@@ -382,7 +382,7 @@ test('the gestures', async () => {
     // A node near the middle of the screen, read from the scene as drawn (`__graphNow`).
     const nodeOnScreen = () =>
       s.page.evaluate(() => {
-        const view = document.querySelector('.graph-view') as (HTMLElement & { __graphNow?: () => { nodes: Array<{ sx: number; sy: number; sr: number; hidden: boolean }> } }) | null
+        const view = document.querySelector<HTMLElement & { __graphNow?: () => { nodes: Array<{ sx: number; sy: number; sr: number; hidden: boolean }> } }>('.graph-view')
         const r = view?.getBoundingClientRect()
         if (view?.__graphNow === undefined || r === undefined) return null
         const cx = r.left + r.width / 2

@@ -517,7 +517,7 @@ describe('historyStore', () => {
         )
         await historyStore.undo()
 
-        const pill = editor.querySelector('span.inline-link') as HTMLElement | null
+        const pill = editor.querySelector<HTMLElement>('span.inline-link')
         expect(pill).not.toBeNull()
         expect(present(pill).dataset.linkId).toBe('lg')
         expect(present(pill).textContent).toBe('old friend')

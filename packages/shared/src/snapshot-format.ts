@@ -5,7 +5,7 @@
 // desktop's tests hold what it writes to them.
 
 import { SNAPSHOT_FILE, type GraphSnapshot } from './types/snapshot.js'
-import { isPhoneCapture, type PhoneCapture } from './types/capture.js'
+import { isPhoneCapture } from './types/capture.js'
 
 /** The snapshot's format version, which a change a reader must know of raises. */
 export const SNAPSHOT_VERSION = 1
@@ -151,6 +151,6 @@ export function snapshotProblems(v: unknown): string[] {
 
 /** What is wrong with `v` as a phone's capture; empty when it is one. */
 export function captureProblems(v: unknown): string[] {
-  if (isPhoneCapture(v)) return (v as PhoneCapture).version === CAPTURE_VERSION ? [] : [`version is ${(v as PhoneCapture).version}`]
+  if (isPhoneCapture(v)) return []
   return ['not a capture: { version: 1, day: "YYYY-MM-DD", draft: { id (a UUID), content, note, tags, task, createdAt } }']
 }

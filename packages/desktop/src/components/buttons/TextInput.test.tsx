@@ -109,7 +109,7 @@ describe('TextInput', () => {
     it('clicking it runs the field\'s own change with an empty string and leaves the caret in the field', () => {
       const seen: string[] = []
       render(<Held initial="porto" search onChange={(v) => seen.push(v)} />)
-      const input = screen.getByLabelText('Find') as HTMLInputElement
+      const input = screen.getByLabelText<HTMLInputElement>('Find')
       expect(document.activeElement).not.toBe(input)
       fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
       expect(seen).toEqual([''])

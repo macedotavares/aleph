@@ -67,11 +67,11 @@ test('an AI app adds a node through the MCP, as itself, and the window undoes it
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    const off = (await page.evaluate(() => (window as unknown as { aleph: { getConnections: () => Promise<ConnectionsState> } }).aleph.getConnections())) as ConnectionsState
+    const off = await page.evaluate(() => (window as unknown as { aleph: { getConnections: () => Promise<ConnectionsState> } }).aleph.getConnections())
     expect(off.mcp).toBe(false)
     expect(off.api).toBe(false)
 
-    const on = (await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))) as ConnectionsState
+    const on = await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))
     const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
     expect(env['ALEPH_TOKEN']).toBe(on.token)
 
@@ -131,7 +131,7 @@ test('an AI app reads the guide, makes a search node the window shows, and the w
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    const on = (await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))) as ConnectionsState
+    const on = await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))
     const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
 
     const replies = await mcp(env, [
@@ -179,7 +179,7 @@ test('the API on while another app holds its port says so in Settings, and serve
   await new Promise<void>((resolve) => other.listen(port, '127.0.0.1', resolve))
   const ws = await launchWith(SOURCE, { env: { ALEPH_API_PORT: String(port) } })
   const { page } = ws
-  const set = (patch: object) => page.evaluate((p) => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections(p), patch) as Promise<ConnectionsState>
+  const set = (patch: object) => page.evaluate((p) => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections(p), patch)
   try {
     await gotoSection(page, 'Notebook')
     const blocked = await set({ api: true })

@@ -12,11 +12,6 @@
       "count": 1
     }
   },
-  "packages/desktop/audit/gestures.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/audit/graph/src/app-draw.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -315,11 +310,6 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/connections.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
-    }
-  },
   "packages/desktop/e2e/continuous-calendar.spec.ts": {
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
@@ -360,11 +350,6 @@
   },
   "packages/desktop/e2e/long-lists.spec.ts": {
     "@typescript-eslint/no-unsafe-call": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/map.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -423,11 +408,6 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/web-embeds.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/windowed-outline.spec.ts": {
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
@@ -447,9 +427,6 @@
     }
   },
   "packages/desktop/electron/main/audit.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
@@ -2178,11 +2155,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/components/buttons/TextInput.test.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/components/buttons/TextInput.tsx": {
     "complexity": {
       "count": 1
@@ -2310,9 +2282,6 @@
     }
   },
   "packages/desktop/src/components/map/MapSection.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
     "complexity": {
       "count": 1
     },
@@ -2681,11 +2650,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/contexts/RowsModelContext.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/contexts/SidePaneContext.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -2693,11 +2657,6 @@
   },
   "packages/desktop/src/hooks/useAddTagSlotRow.ts": {
     "@typescript-eslint/require-await": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/hooks/useAutoLinkClick.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -2848,11 +2807,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/hooks/useLinkClickHoist.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/hooks/useListWindow.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -2885,9 +2839,6 @@
     }
   },
   "packages/desktop/src/hooks/usePillModeEditor.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -2895,11 +2846,6 @@
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/hooks/usePinRoom.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -2998,11 +2944,6 @@
   },
   "packages/desktop/src/lib/code-highlight.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/edge-scroll.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -3342,9 +3283,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 3
     }
@@ -3624,14 +3562,6 @@
   "packages/shared/src/search-words.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/shared/src/snapshot-format.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "packages/shared/src/time-zone.ts": {

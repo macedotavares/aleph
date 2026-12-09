@@ -90,13 +90,15 @@ interface SqlCount extends AuditSql {
   database: Database.Database
 }
 
+type GitTally = AuditTally & { bytes: number; scopes: Record<string, number> }
+
 interface State {
   since: number
   calls: Map<string, AuditIpcCall>
   trips: Map<string, AuditIpcCall>
   sql: Map<string, SqlCount>
   files: Map<string, AuditFile>
-  git: Map<string, AuditTally & { bytes: number; scopes: Record<string, number> }>
+  git: Map<string, GitTally>
   sends: Map<string, { count: number; bytes: number }>
   scopes: Map<string, AuditTally>
 }
@@ -186,7 +188,7 @@ export function auditCall<T>(channel: string, args: unknown, fn: () => T): T {
 export function auditGit(args: readonly string[], ms: number, bytes: number): void {
   if (scopes === null || paused) return
   const scope = currentScope()
-  const t = tally(state.git, args[0] ?? '?', () => ({ count: 0, ms: 0, bytes: 0, scopes: {} as Record<string, number> }), ms)
+  const t = tally(state.git, args[0] ?? '?', (): GitTally => ({ count: 0, ms: 0, bytes: 0, scopes: {} }), ms)
   t.bytes += bytes
   t.scopes[scope] = (t.scopes[scope] ?? 0) + 1
   busy(scope)

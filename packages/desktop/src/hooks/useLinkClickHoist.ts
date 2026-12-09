@@ -27,7 +27,7 @@ export function useLinkClickHoist(
       // "Edit label" on a pill; navigating on its mousedown left the row
       // before the menu could open.
       if (e.button !== 0) return
-      const target = (e.target as HTMLElement).closest('.inline-link') as HTMLElement | null
+      const target = (e.target as HTMLElement).closest<HTMLElement>('.inline-link')
       if (!target) return
       const linkId = target.dataset.linkId
       if (!linkId) return
