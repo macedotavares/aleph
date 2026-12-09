@@ -14,7 +14,6 @@ const ROLES: BlockRole[] = [
   { role: 'regular' },
   { role: 'search' },
   { role: 'property-definition' },
-  { role: 'calendar', depth: 'day' },
   { role: 'date-value' },
   { role: 'anchor', anchor: 'library' },
 ]
@@ -22,7 +21,7 @@ const ROLES: BlockRole[] = [
 const CAPABILITIES = ['editors', 'structural', 'pillable', 'draggable'] as const
 
 describe('row capabilities', () => {
-  it('are all on by default, for every role', () => {
+  it("are all on by default, for every role but the Calendar's", () => {
     // A row is fully capable until a surface says otherwise. The opposite
     // default would mean every new surface silently starts crippled.
     for (const role of ROLES) {
@@ -81,6 +80,25 @@ describe('row capabilities', () => {
     const d = defaultsFor({ role: 'regular' })
     expect(d.trailingChips).toEqual([])
     expect(d.editors).toBe(true)
+  })
+})
+
+describe("the Calendar's rows", () => {
+  it('a year, a month and a day stay at their date: no drag, no tree gesture, a place that is fixed (#1334)', () => {
+    for (const depth of ['year', 'month', 'day'] as const) {
+      expect(defaultsFor({ role: 'calendar', depth }), depth).toMatchObject({
+        bullet: 'calendar-readonly',
+        draggable: false,
+        structural: false,
+        placeFixed: true,
+        editors: true,
+        pillable: true,
+      })
+    }
+  })
+
+  it("no other role has a fixed place: a Date value's block is a row like any other", () => {
+    for (const role of ROLES) expect(defaultsFor(role).placeFixed, role.role).toBeUndefined()
   })
 })
 

@@ -32,6 +32,7 @@ export function entryRowFacts(
     notTreePosition: !decoration.structural,
     hidden: false,
     calendar: decoration.bullet === 'calendar-readonly' && decoration.contentCell === null,
+    placeFixed: decoration.placeFixed === true,
     stayOpen: false,
     foldable: true,
     foldShows: false,

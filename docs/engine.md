@@ -43,7 +43,10 @@ the drawer). The Library's pages are written in a file per month of their making
 keeps them in the order they were made; rows go in a day, never straight under the
 Calendar, a year or a month, and a year, a month or a day stays at its date: a move
 of one is refused, as a new heading or other names for one are (#1308,
-`calendar-stays.test.ts`). The folder is Root, which no file holds: a load makes it
+`calendar-stays.test.ts`). The window offers none of it (#1334): a year, a month or a
+day takes no drag, and Tab, Shift+Tab, a move and Move to… on a selection holding one
+ring the bell, from the row's decoration (`placeFixed`); a paste or Enter on Calendar's,
+a year's or a month's page rings too (`e2e/calendar-stays.spec.ts`). The folder is Root, which no file holds: a load makes it
 from Home's creation. Files the layout doesn't name are left out of the load.
 
 A place or a file Aleph can't read is unread (#1345, `workspace-folder.ts`):

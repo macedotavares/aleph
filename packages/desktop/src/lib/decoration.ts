@@ -182,6 +182,15 @@ export interface Decoration {
    */
   dayHeading?: boolean
   /**
+   * The row is a place in the page's tree that it can't leave: a year, a
+   * month or a day of the Calendar, whose place is its date. It takes no
+   * drag and no tree gesture (`draggable` and `structural` are off), and a
+   * selection holding it takes none either: the key rings (#1334). Its rows
+   * are the page's own all the same, so a drop still lands among them.
+   * Absent everywhere else.
+   */
+  placeFixed?: boolean
+  /**
    * The row stands in the sidebar's lists, Pinned and Recent (R4,
    * docs/plans/r4-pinned-rows.md): its name alone on one line, cut with an
    * ellipsis, a press on it opening the node, and its bullet in its tags'
@@ -342,8 +351,11 @@ export function defaultsFor(role: BlockRole): Decoration {
     // name). A day can be tagged, and a tagged block shows its property
     // table: `belowSlots` is READ now, so it lists what the row does.
     case 'date-value':
-    case 'calendar':
       return rowOf({ bullet: 'calendar-readonly' })
+    // A year, a month or a day stays at its date: no drag, no Tab, no move
+    // (#1334). The main process refuses such a move too (`assertCalendarStays`).
+    case 'calendar':
+      return rowOf({ bullet: 'calendar-readonly', draggable: false, structural: false, placeFixed: true })
     // Same as the calendar case: what an anchor does today, not what it was
     // hoped to do. An anchor cannot be tagged, so the properties slot is
     // empty in practice — but that is the data saying so, not this table.

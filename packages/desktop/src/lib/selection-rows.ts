@@ -1,4 +1,5 @@
 import type { KnownRow, RowsModel } from './visible-rows.js'
+import { ringRowBell } from './row-bell.js'
 
 // The reads selection needs, in one place (O3), from the visible-rows model
 // (`lib/visible-rows.ts`, VZ1 stage 2): the rows on screen in order, each
@@ -24,6 +25,19 @@ export function rangeKeys(rows: readonly KnownRow[], from: string, to: string): 
  */
 export function topMostSelected(rows: RowsModel, keys: ReadonlySet<string>): KnownRow[] {
   return topMostOf(rows.known(), keys)
+}
+
+/**
+ * A selection holding a row that can't leave its place, a year, a month or a
+ * day of the Calendar, takes no tree gesture: Tab, Shift+Tab, a move and
+ * Move to… do nothing for any of its rows, and the bell rings on the row
+ * that stays, the first on screen (#1334). True when it refused.
+ */
+export function ringsFixed(rows: RowsModel, keys: ReadonlySet<string>): boolean {
+  const fixed = rows.known().filter((r) => keys.has(r.key) && r.placeFixed)
+  if (fixed.length === 0) return false
+  ringRowBell(fixed.find((r) => r.el !== null)?.el)
+  return true
 }
 
 /** `topMostSelected` over rows already read from the model. */

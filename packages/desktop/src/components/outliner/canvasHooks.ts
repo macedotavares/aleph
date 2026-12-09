@@ -20,8 +20,8 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { chromeInset } from '../../lib/chrome.js'
 import { fieldAddressOf } from '../../lib/property-keys.js'
 import { edgeScrollDelta, outlineScroller } from '../../lib/edge-scroll.js'
-import { focusedRowKey, pageRows, rangeKeys, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
-import { ROW_FOCUSABLE, RowsModel, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
+import { focusedRowKey, pageRows, rangeKeys, ringsFixed, topMostSelected, widenedSelection } from '../../lib/selection-rows.js'
+import { ROW_FOCUSABLE, RowsModel, listsCalendar, type KnownRow, type VisibleRow } from '../../lib/visible-rows.js'
 import { contentToPlainText, parseSoleLink } from '../../lib/render-links.js'
 import { editAtKey } from '../../services/outline-edit.js'
 import {
@@ -547,7 +547,7 @@ export function useSelectionActions(
 
     async function moveSelected(direction: 'up' | 'down') {
       const ids = selectedIdsRef.current
-      if (ids.size === 0) return
+      if (ids.size === 0 || ringsFixed(model, ids)) return
 
       // The model's order is the visual order; for "up" we process
       // top-to-bottom so a group of contiguous selected siblings migrates
@@ -694,7 +694,7 @@ export function useSelectionActions(
     // of the nearest unselected sibling above it, as single-row Tab does.
     async function indentSelected() {
       const rows = structuralRows()
-      if (rows.length === 0) return
+      if (rows.length === 0 || ringsFixed(model, selectedIdsRef.current)) return
       // At the key, from what the window shows (P4): the moves as one edit,
       // the rows they go under opened in its commit.
       const shown = rowsAtKey(rows)
@@ -757,7 +757,7 @@ export function useSelectionActions(
     // calendar day stay, as with single-row Shift+Tab.
     async function outdentSelected() {
       const rows = structuralRows()
-      if (rows.length === 0) return
+      if (rows.length === 0 || ringsFixed(model, selectedIdsRef.current)) return
       // At the key, from what the window shows (P4): the moves as one edit. A
       // wrapper a run leaves empty becomes a clone of its node, the main
       // process's way.
@@ -823,7 +823,7 @@ export function useSelectionActions(
     // destination, in order.
     async function moveSelectedTo(destinationId: string) {
       const rows = structuralRows()
-      if (rows.length === 0) return
+      if (rows.length === 0 || ringsFixed(model, selectedIdsRef.current)) return
       const touched = new Set<string>([destinationId])
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-move-to', async () => {
@@ -935,14 +935,10 @@ export function useSelectionActions(
         e.preventDefault()
         e.stopPropagation()
         void deleteSelected()
-      } else if (isModKey(e) && e.key === 'ArrowUp') {
+      } else if (isModKey(e) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault()
         e.stopPropagation()
-        void moveSelected('up')
-      } else if (isModKey(e) && e.key === 'ArrowDown') {
-        e.preventDefault()
-        e.stopPropagation()
-        void moveSelected('down')
+        void moveSelected(e.key === 'ArrowUp' ? 'up' : 'down')
       } else if (e.shiftKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault()
         e.stopPropagation()
@@ -990,7 +986,7 @@ export function useSelectionActions(
         }
         // A References entry or a search result stands for its node. A cut
         // moves tree rows only: a Library entry's delete dissolves the node.
-        const listed = row.notTreePosition || row.inReferences
+        const listed = (row.notTreePosition && !row.placeFixed) || row.inReferences
         if (forCut && (listed || row.libraryEntry)) return null
         out.push(listed ? { placementId: row.placementId, blockId, listed: true } : { placementId: row.placementId, blockId })
       }
@@ -1064,9 +1060,13 @@ export function useSelectionActions(
         selectAfter = true
         atKey = last.el?.dataset.atKey === 'true'
       } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body)) {
-        // Nothing focused: at the end of the page.
-        target = { kind: 'end', parentId: pageIdRef.current }
+        // Nothing focused: at the end of the page, which Calendar, a year or a month refuses (#1334).
         const pageId = pageIdRef.current
+        if (listsCalendar(model.visible(), pageId)) {
+          ringRowBell(model.visible()[0]?.el)
+          return
+        }
+        target = { kind: 'end', parentId: pageId }
         atKey = model.visible().some((r) => r.parentBlockId === pageId && r.el?.dataset.atKey === 'true')
       }
       if (target === null) return
@@ -1851,16 +1851,16 @@ export function useFocusKeeper(
         })
         return
       }
-      if (e.shiftKey) return
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Enter') return
+      if (e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Enter')) return
       // Enter on a focused button keeps its meaning.
-      if (e.key === 'Enter' && !onBody) return
-      if (keyboardOwnerOpen()) return
+      if ((e.key === 'Enter' && !onBody) || keyboardOwnerOpen()) return
       const all = rowFocusables(model)
-      const target =
-        resumeTarget() ??
-        (e.key === 'ArrowUp' ? all[all.length - 1] : all[0])
-      if (!target) return
+      const target = resumeTarget() ?? (e.key === 'ArrowUp' ? all[all.length - 1] : all[0])
+      if (!target) {
+        // No row to type in, as on a year's or a month's page: heard, and refused (#1334).
+        if (e.key === 'Enter') ringRowBell(model.visible()[0]?.el)
+        return
+      }
       e.preventDefault()
       focusRowAtEnd(target)
     }
