@@ -17,13 +17,14 @@ import { inOrderQuery, matchQuery } from './search-match.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
-import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './calendar-blocks.js'
+import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, fieldCountSql } from './node-places.js'
 import { statement } from '../db/statements.js'
 import { getSearchQuery } from './search-queries.js'
+import { assertKindChangeAllowed, followKindChange } from './block-kind-change.js'
 
 // ---------------------------------------------------------------------------
 // Value resolution
@@ -155,89 +156,17 @@ const VALUE_MENTIONS_SQL =
  * statement and must preserve the order.
  */
 export function translate(node: FilterNode, params: string[], resolved: Resolved): string {
-  const { lineage, meaning } = resolved
   switch (node.kind) {
-    case 'all': {
-      if (node.children.length === 0) {
-        return '1=1'
-      }
-      const parts = node.children.map((c) => translate(c, params, resolved))
-      return `(${parts.join(' AND ')})`
-    }
-    case 'any': {
-      if (node.children.length === 0) {
-        return '1=0'
-      }
-      const parts = node.children.map((c) => translate(c, params, resolved))
-      return `(${parts.join(' OR ')})`
-    }
-    case 'not': {
-      const inner = translate(node.child, params, resolved)
-      return `NOT (${inner})`
-    }
-    case 'tag': {
-      const { op, tags } = tagFilterParts(node)
-      switch (op) {
-        case 'exists':
-          return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)'
-        case 'not-exists':
-          return 'NOT EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)'
-        case 'has-any': {
-          // Empty set: nothing carries one of no tags — same as has-any
-          // on a property.
-          if (tags.length === 0) return '1=0'
-          // A block tagged with a tag that extends one of these counts as
-          // one of its blocks (T7, docs/plans/t7-tag-inheritance.md). The
-          // `+` reads the row's own tags and tests each against the list:
-          // a seek for each tag of a lineage of six cost a whole run of
-          // thousands of rows 10% more (P5).
-          const carriers = withExtensions(tags, lineage)
-          params.push(...carriers)
-          return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND +bt.tag IN (${marks(carriers)}))`
-        }
-        case 'has-all': {
-          if (tags.length === 0) return '1=1'
-          const parts = tags.map((t) => {
-            const carriers = withExtensions([t], lineage)
-            params.push(...carriers)
-            return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND +bt.tag IN (${marks(carriers)}))`
-          })
-          return `(${parts.join(' AND ')})`
-        }
-        default: // An op this version doesn't know (a query is read unchecked) matches nothing, as a lost field does.
-          return '1=0'
-      }
-    }
-    case 'property': {
-      // Unresolvable property (deleted definition, or a key with no
-      // match) — match nothing rather than dropping the constraint.
-      const propertyId = node.propertyId
-      if (propertyId === undefined || propertyId === null) {
-        return '1=0'
-      }
-      const values = node.values ?? []
-      switch (node.op) {
-        case 'exists':
-          params.push(propertyId)
-          return `EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
-        case 'not-exists':
-          params.push(propertyId)
-          return `NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
-        case 'has-any':
-          return hasValuesSql(propertyId, values, params, false)
-        case 'has-all':
-          return hasValuesSql(propertyId, values, params, true)
-        case 'eq':
-        case 'neq':
-        case 'lt':
-        case 'lte':
-        case 'gt':
-        case 'gte':
-          return compareValuesSql(propertyId, node.op, values, params)
-        default: // An op this version doesn't know: nothing, as above.
-          return '1=0'
-      }
-    }
+    case 'all':
+      return groupSql(node.children, ' AND ', '1=1', params, resolved)
+    case 'any':
+      return groupSql(node.children, ' OR ', '1=0', params, resolved)
+    case 'not':
+      return `NOT (${translate(node.child, params, resolved)})`
+    case 'tag':
+      return tagSql(node, params, resolved.lineage)
+    case 'property':
+      return propertySql(node, params)
     case 'relation':
       return relationSql(node.relation, node.target, params, node.depth, resolved.rows === true)
     case 'text':
@@ -251,22 +180,103 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
     case 'origin':
       return originSql(node)
     case 'block-kind':
-      // A value the type doesn't know (a query edited outside Aleph) matches nothing.
-      if (!(KIND_FILTERS as readonly string[]).includes(node.is)) return '1=0'
-      params.push(node.is)
-      // What the text holds (FD3), worked out when it was written.
-      if ((CONTENT_KIND_FILTERS as readonly string[]).includes(node.is)) return 'b.type IS ?'
-      // `IS`: a plain row's kind is NULL, and Not has to find it.
-      return 'b.kind IS ?'
+      return blockKindSql(node.is, params)
     case 'meaning': {
       // The pre-pass resolved the clause against the semantic index; with
       // nothing resolved (no worker, an empty text) it matches nothing.
-      const ids = meaning?.ids.get(node) ?? []
+      const ids = resolved.meaning?.ids.get(node) ?? []
       if (ids.length === 0) return '1=0'
       params.push(...ids)
       return `b.id IN (${ids.map(() => '?').join(', ')})`
     }
   }
+}
+
+/** The children of an All or an Any joined by `glue`; `empty` when there are none. */
+function groupSql(children: readonly FilterNode[], glue: string, empty: string, params: string[], resolved: Resolved): string {
+  if (children.length === 0) {
+    return empty
+  }
+  const parts = children.map((c) => translate(c, params, resolved))
+  return `(${parts.join(glue)})`
+}
+
+/** A tag clause's SQL. */
+function tagSql(node: Extract<FilterNode, { kind: 'tag' }>, params: string[], lineage: TagLineage): string {
+  const { op, tags } = tagFilterParts(node)
+  switch (op) {
+    case 'exists':
+      return 'EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)'
+    case 'not-exists':
+      return 'NOT EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id)'
+    case 'has-any': {
+      // Empty set: nothing carries one of no tags — same as has-any
+      // on a property.
+      if (tags.length === 0) return '1=0'
+      // A block tagged with a tag that extends one of these counts as
+      // one of its blocks (T7, docs/plans/t7-tag-inheritance.md). The
+      // `+` reads the row's own tags and tests each against the list:
+      // a seek for each tag of a lineage of six cost a whole run of
+      // thousands of rows 10% more (P5).
+      const carriers = withExtensions(tags, lineage)
+      params.push(...carriers)
+      return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND +bt.tag IN (${marks(carriers)}))`
+    }
+    case 'has-all': {
+      if (tags.length === 0) return '1=1'
+      const parts = tags.map((t) => {
+        const carriers = withExtensions([t], lineage)
+        params.push(...carriers)
+        return `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND +bt.tag IN (${marks(carriers)}))`
+      })
+      return `(${parts.join(' AND ')})`
+    }
+    default: // An op this version doesn't know (a query is read unchecked) matches nothing, as a lost field does.
+      return '1=0'
+  }
+}
+
+/** A field clause's SQL. */
+function propertySql(node: Extract<FilterNode, { kind: 'property' }>, params: string[]): string {
+  // Unresolvable property (deleted definition, or a key with no
+  // match) — match nothing rather than dropping the constraint.
+  const propertyId = node.propertyId
+  if (propertyId === undefined || propertyId === null) {
+    return '1=0'
+  }
+  const values = node.values ?? []
+  switch (node.op) {
+    case 'exists':
+      params.push(propertyId)
+      return `EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
+    case 'not-exists':
+      params.push(propertyId)
+      return `NOT EXISTS (SELECT 1 ${FILLED_VALUES_SQL})`
+    case 'has-any':
+      return hasValuesSql(propertyId, values, params, false)
+    case 'has-all':
+      return hasValuesSql(propertyId, values, params, true)
+    case 'eq':
+    case 'neq':
+    case 'lt':
+    case 'lte':
+    case 'gt':
+    case 'gte':
+      return compareValuesSql(propertyId, node.op, values, params)
+    default: // An op this version doesn't know: nothing, as above.
+      return '1=0'
+  }
+}
+
+/** A kind clause's SQL. */
+function blockKindSql(is: string, params: string[]): string {
+  // A value the type doesn't know (a query edited outside Aleph) matches nothing.
+  if (!(KIND_FILTERS as readonly string[]).includes(is)) return '1=0'
+  params.push(is)
+  // What the text holds (FD3), worked out when it was written.
+  if ((CONTENT_KIND_FILTERS as readonly string[]).includes(is)) return 'b.type IS ?'
+  // `IS`: a plain row's kind is NULL, and Not has to find it.
+  return 'b.kind IS ?'
 }
 
 // ---------------------------------------------------------------------------
@@ -391,49 +401,12 @@ export function orderOf(meaning: MeaningResolution | null): (a: SearchMatch, b: 
  * clause, the fast path.
  */
 async function resolveMeaningClauses(ctx: Ctx, root: FilterNode): Promise<MeaningResolution | null> {
-  type MeaningNode = Extract<FilterNode, { kind: 'meaning' }>
-  const found: Array<{ node: MeaningNode; atRoot: boolean }> = []
-  const collect = (node: FilterNode): void => {
-    switch (node.kind) {
-      case 'meaning':
-        found.push({ node, atRoot: false })
-        return
-      case 'all':
-      case 'any':
-        node.children.forEach(collect)
-        return
-      case 'not':
-        collect(node.child)
-        return
-      default:
-        return
-    }
-  }
-  if (root.kind === 'meaning') {
-    found.push({ node: root, atRoot: true })
-  } else if (root.kind === 'all') {
-    for (const child of root.children) {
-      if (child.kind === 'meaning') found.push({ node: child, atRoot: true })
-      else collect(child)
-    }
-  } else {
-    collect(root)
-  }
+  const found = findMeaningClauses(root)
   if (found.length === 0) return null
 
   const resolution: MeaningResolution = { ids: new Map(), scores: new Map(), rootCount: null }
   for (const { node, atRoot } of found) {
-    const text = node.text?.trim() ?? ''
-    let hits: SemanticHit[] = []
-    if (text !== '' && ctx.semantic !== undefined) {
-      try {
-        hits = await ctx.semantic.pool(text, MEANING_POOL_LIMIT)
-      } catch (err) {
-        // A worker that is down answers like an empty index; the panel's
-        // status line says why.
-        console.error('[search] the semantic index did not answer', err)
-      }
-    }
+    const hits = await meaningHits(ctx, node.text?.trim() ?? '')
     const count = meaningCount(node)
     const taken = atRoot ? hits : hits.slice(0, count)
     resolution.ids.set(node, taken.map((h) => h.blockId))
@@ -446,6 +419,53 @@ async function resolveMeaningClauses(ctx: Ctx, root: FilterNode): Promise<Meanin
     }
   }
   return resolution
+}
+
+/** The meaning clauses of a query, each marked when it sits at the root. */
+function findMeaningClauses(root: FilterNode): Array<{ node: Extract<FilterNode, { kind: 'meaning' }>; atRoot: boolean }> {
+  const found: Array<{ node: Extract<FilterNode, { kind: 'meaning' }>; atRoot: boolean }> = []
+  if (root.kind === 'meaning') {
+    found.push({ node: root, atRoot: true })
+  } else if (root.kind === 'all') {
+    for (const child of root.children) {
+      if (child.kind === 'meaning') found.push({ node: child, atRoot: true })
+      else collectMeaning(child, found)
+    }
+  } else {
+    collectMeaning(root, found)
+  }
+  return found
+}
+
+/** The meaning clauses under `node`, below the root. */
+function collectMeaning(node: FilterNode, found: Array<{ node: Extract<FilterNode, { kind: 'meaning' }>; atRoot: boolean }>): void {
+  switch (node.kind) {
+    case 'meaning':
+      found.push({ node, atRoot: false })
+      return
+    case 'all':
+    case 'any':
+      for (const child of node.children) collectMeaning(child, found)
+      return
+    case 'not':
+      collectMeaning(node.child, found)
+      return
+    default:
+      return
+  }
+}
+
+/** The semantic index's candidates for a clause's text: none for an empty text or a worker that is down. */
+async function meaningHits(ctx: Ctx, text: string): Promise<SemanticHit[]> {
+  if (text === '' || ctx.semantic === undefined) return []
+  try {
+    return await ctx.semantic.pool(text, MEANING_POOL_LIMIT)
+  } catch (err) {
+    // A worker that is down answers like an empty index; the panel's
+    // status line says why.
+    console.error('[search] the semantic index did not answer', err)
+    return []
+  }
 }
 
 /**
@@ -662,22 +682,10 @@ function candidateSources(node: FilterNode, lineage: TagLineage, meaning?: Meani
 
 function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: MeaningResolution): CandidateSource | null {
   switch (node.kind) {
-    case 'tag': {
-      const { op, tags } = tagFilterParts(node)
-      if ((op !== 'has-any' && op !== 'has-all') || tags.length === 0) return null
-      // Every block that has all of them carries the first.
-      const named = op === 'has-any' ? tags : [present(tags[0])]
-      const carriers = withExtensions(named, lineage)
-      return { sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks(carriers)})`, params: carriers, tags: named }
-    }
-    case 'property': {
-      // A clause a row with no value passes looks nothing up; every other
-      // op needs the field filled.
-      if (node.propertyId === undefined || node.propertyId === null || passesEmpty(node)) return null
-      const nodes = namedNodes(node)
-      if (nodes !== null) return nodeValueCandidates(node.propertyId, nodes)
-      return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id = ?', params: [node.propertyId] }
-    }
+    case 'tag':
+      return tagCandidate(node, lineage)
+    case 'property':
+      return propertyCandidate(node)
     case 'relation':
       return relationCandidates(node.relation, node.target, node.depth)
     case 'text': {
@@ -686,11 +694,7 @@ function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: Meanin
       return { sql: 'SELECT b.id AS id FROM blocks b WHERE b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?)', params: [match] }
     }
     case 'task':
-      return {
-        sql: node.state === 'any' ? 'SELECT id FROM blocks WHERE task_state IS NOT NULL' : 'SELECT id FROM blocks WHERE task_state = ?',
-        params: node.state === 'any' ? [] : [node.state],
-        unique: true,
-      }
+      return taskCandidate(node.state)
     case 'origin':
       // Every block from elsewhere: those you typed hold none.
       return { sql: 'SELECT id FROM blocks WHERE origin IS NOT NULL', params: [], unique: true }
@@ -712,6 +716,35 @@ function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: Meanin
       return node.shape === 'multi-placed' ? { sql: 'SELECT block_id AS id FROM block_places WHERE places > 1', params: [] } : null
     default:
       return null
+  }
+}
+
+/** A tag clause's candidates: the carriers of the tags it names. */
+function tagCandidate(node: Extract<FilterNode, { kind: 'tag' }>, lineage: TagLineage): CandidateSource | null {
+  const { op, tags } = tagFilterParts(node)
+  if ((op !== 'has-any' && op !== 'has-all') || tags.length === 0) return null
+  // Every block that has all of them carries the first.
+  const named = op === 'has-any' ? tags : [present(tags[0])]
+  const carriers = withExtensions(named, lineage)
+  return { sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks(carriers)})`, params: carriers, tags: named }
+}
+
+/** A field clause's candidates: the blocks holding the field or one of the nodes it names. */
+function propertyCandidate(node: Extract<FilterNode, { kind: 'property' }>): CandidateSource | null {
+  // A clause a row with no value passes looks nothing up; every other
+  // op needs the field filled.
+  if (node.propertyId === undefined || node.propertyId === null || passesEmpty(node)) return null
+  const nodes = namedNodes(node)
+  if (nodes !== null) return nodeValueCandidates(node.propertyId, nodes)
+  return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id = ?', params: [node.propertyId] }
+}
+
+/** A task clause's candidates: every task, or the open or done ones. */
+function taskCandidate(state: TaskFilterState): CandidateSource {
+  return {
+    sql: state === 'any' ? 'SELECT id FROM blocks WHERE task_state IS NOT NULL' : 'SELECT id FROM blocks WHERE task_state = ?',
+    params: state === 'any' ? [] : [state],
+    unique: true,
   }
 }
 
@@ -1125,39 +1158,12 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
   // Normalize: empty string means "clear".
   const normalized = kind !== null && kind !== '' ? kind : null
 
-  // A container's kind IS its identity — overwriting it silently turns a
-  // tag's Fields or Template, or a property's Options, into something else.
-  // A definition is written as a synthesised heading with no :KIND:, so a
-  // kind given to one would be lost on the next save.
   const current = ctx.db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(blockId) as
     | string
     | null
     | undefined
   if (current === undefined) throw AppError.notFound(blockId)
-  if (current !== null && current !== normalized && (CONTAINER_KINDS as readonly string[]).includes(current)) {
-    throw AppError.invalidInput('A Fields, Template or Options container keeps its kind.')
-  }
-  if (
-    normalized !== null &&
-    ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)').pluck().get(blockId) === 1
-  ) {
-    throw AppError.invalidInput('A property cannot be turned into a search node.')
-  }
-  // A year, month or day of the calendar is its date's heading, which no
-  // kind changes: a day given one wrote a heading the files can't place, and
-  // the trash file named the rows around it otherwise than a full render
-  // (backlog 01a1e692-b414, the save walk's step 1219).
-  if (normalized !== null && isCalendarBlock(ctx.db, blockId)) {
-    throw AppError.invalidInput('A year, month or day of the calendar keeps no kind.')
-  }
-  // A tag block is written as a tag, whose heading is its name and whose
-  // drawer has no `:KIND:`: it has no room for code (C3).
-  if (
-    normalized === CODE_KIND &&
-    ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)').pluck().get(blockId, TAGS_BLOCK_ID) === 1
-  ) {
-    throw AppError.invalidInput('A tag cannot be turned into a code block.')
-  }
+  assertKindChangeAllowed(ctx, blockId, current, normalized)
 
   // A code block's header goes with its kind (C3).
   const info = ctx.db
@@ -1173,38 +1179,7 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
     ctx.db.prepare('DELETE FROM block_search_queries WHERE block_id = ?').run(blockId)
   }
 
-  // A template copy follows its source while nobody edits it (spec §7.1),
-  // into a code block and out of one: its text alone following would put
-  // code in a plain row's heading.
-  const followers: string[] = []
-  const follows = (k: string | null) => k === CODE_KIND || k === 'search'
-  if (follows(current) || follows(normalized)) {
-    followers.push(
-      ...(ctx.db
-        .prepare(
-          'SELECT id FROM blocks WHERE template_source_id = ? AND kind IS ? ' +
-            'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
-            'AND id NOT IN (SELECT block_id FROM trash)',
-        )
-        .pluck()
-        .all(blockId, current, blockId) as string[]),
-    )
-    const follow = ctx.db.prepare(
-      `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
-    )
-    for (const id of followers) follow.run(normalized, normalized, normalized, now, id)
-    // A copy that becomes a search node takes its source's query; one that
-    // stops being one leaves its own (FD2).
-    for (const id of followers) {
-      if (normalized === 'search') {
-        statement(ctx.db, 'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
-              'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?')
-          .run(id, now, blockId)
-      } else if (current === 'search') {
-        statement(ctx.db, 'DELETE FROM block_search_queries WHERE block_id = ?').run(id)
-      }
-    }
-  }
+  const followers = followKindChange(ctx, blockId, current, normalized, now)
 
   // Code that leaves a code block becomes a heading's text, which is one
   // line with no spaces at its ends: what the file holds, and what a load

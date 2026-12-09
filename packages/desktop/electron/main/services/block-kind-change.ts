@@ -1,0 +1,74 @@
+// What a block's kind change checks and carries along (`setBlockKind` in
+// `search.ts`): the changes a kind refuses, and the template copies that
+// follow it. A leaf of `search.ts`.
+import { CODE_KIND, CONTAINER_KINDS, QUOTE_KIND, TAGS_BLOCK_ID } from '@aleph/shared'
+import { statement } from '../db/statements.js'
+import { AppError, type Ctx } from './context.js'
+import { isCalendarBlock } from './calendar-blocks.js'
+
+/** Throws where a block's kind may not change from `current` to `normalized`. */
+export function assertKindChangeAllowed(ctx: Ctx, blockId: string, current: string | null, normalized: string | null): void {
+  // A container's kind IS its identity — overwriting it silently turns a
+  // tag's Fields or Template, or a property's Options, into something else.
+  // A definition is written as a synthesised heading with no :KIND:, so a
+  // kind given to one would be lost on the next save.
+  if (current !== null && current !== normalized && (CONTAINER_KINDS as readonly string[]).includes(current)) {
+    throw AppError.invalidInput('A Fields, Template or Options container keeps its kind.')
+  }
+  if (normalized !== null && ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)').pluck().get(blockId) === 1) {
+    throw AppError.invalidInput('A property cannot be turned into a search node.')
+  }
+  // A year, month or day of the calendar is its date's heading, which no
+  // kind changes: a day given one wrote a heading the files can't place, and
+  // the trash file named the rows around it otherwise than a full render
+  // (backlog 01a1e692-b414, the save walk's step 1219).
+  if (normalized !== null && isCalendarBlock(ctx.db, blockId)) {
+    throw AppError.invalidInput('A year, month or day of the calendar keeps no kind.')
+  }
+  // A tag block is written as a tag, whose heading is its name and whose
+  // drawer has no `:KIND:`: it has no room for code (C3).
+  if (
+    normalized === CODE_KIND &&
+    ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)').pluck().get(blockId, TAGS_BLOCK_ID) === 1
+  ) {
+    throw AppError.invalidInput('A tag cannot be turned into a code block.')
+  }
+}
+
+/** The template copies that follow a kind change, changed with it; their ids. */
+export function followKindChange(ctx: Ctx, blockId: string, current: string | null, normalized: string | null, now: number): string[] {
+  // A template copy follows its source while nobody edits it (spec §7.1),
+  // into a code block and out of one: its text alone following would put
+  // code in a plain row's heading.
+  const followers: string[] = []
+  const follows = (k: string | null) => k === CODE_KIND || k === 'search'
+  if (!follows(current) && !follows(normalized)) return followers
+  followers.push(
+    ...(ctx.db
+      .prepare(
+        'SELECT id FROM blocks WHERE template_source_id = ? AND kind IS ? ' +
+          'AND content = (SELECT content FROM blocks WHERE id = ?) ' +
+          'AND id NOT IN (SELECT block_id FROM trash)',
+      )
+      .pluck()
+      .all(blockId, current, blockId) as string[]),
+  )
+  const follow = ctx.db.prepare(
+    `UPDATE blocks SET kind = ?, code_header = CASE WHEN ? = '${CODE_KIND}' THEN code_header END, clip_place = CASE WHEN ? = '${QUOTE_KIND}' THEN clip_place END, updated_at = ? WHERE id = ?`,
+  )
+  for (const id of followers) follow.run(normalized, normalized, normalized, now, id)
+  // A copy that becomes a search node takes its source's query; one that
+  // stops being one leaves its own (FD2).
+  for (const id of followers) {
+    if (normalized === 'search') {
+      statement(
+        ctx.db,
+        'INSERT OR REPLACE INTO block_search_queries (block_id, query_json, updated_at) ' +
+          'SELECT ?, query_json, ? FROM block_search_queries WHERE block_id = ?',
+      ).run(id, now, blockId)
+    } else if (current === 'search') {
+      statement(ctx.db, 'DELETE FROM block_search_queries WHERE block_id = ?').run(id)
+    }
+  }
+  return followers
+}

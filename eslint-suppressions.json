@@ -1511,17 +1511,8 @@
     "aleph/no-sql-interpolation": {
       "count": 2
     },
-    "complexity": {
-      "count": 3
-    },
     "max-lines": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 4
     }
   },
   "packages/desktop/electron/main/services/semantic-documents.ts": {
