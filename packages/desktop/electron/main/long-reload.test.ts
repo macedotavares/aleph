@@ -26,7 +26,7 @@
 // round trips, and org-sync's serialize-canonical, bare-link-lines, row-ids-and-times and emacs-roundtrip); what the
 // load builds by load-version.test.ts's digest of every table.
 
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -187,7 +187,7 @@ async function untilLanded(s: WorkspaceSession): Promise<void> {
 
 const outsideIn = (text: string) => [...text.matchAll(/^\*+ outside row \d+$/gmu)].length
 const outsideRows = (s: WorkspaceSession) => ctx(s).db.prepare("SELECT COUNT(*) FROM blocks WHERE content LIKE 'outside row %'").pluck().get() as number
-const logged = (spy: ReturnType<typeof vi.spyOn>, line: RegExp) => spy.mock.calls.filter(call => line.test(String(call[0]))).length
+const logged = (spy: MockInstance, line: RegExp) => spy.mock.calls.filter((call: unknown[]) => line.test(String(call[0]))).length
 const LARGE = /^\[org\] a large write \(outside, (\d+)\) ran in (\d+) slices over/u
 const RELOADED = /^\[org\] reloaded 1 file by heading .*, in slices\)$/u
 

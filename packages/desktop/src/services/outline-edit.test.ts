@@ -33,7 +33,14 @@ let drop: MockInstance<typeof historyStore.dropStep>
 const sent = (): OutlineOp[] => (mocks.apply.mock.calls[0]?.[0] as OutlineEdit).ops
 
 beforeEach(() => {
-  bridge = { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => 7), settleEdit: vi.fn(), editRows: vi.fn(() => undefined) }
+  bridge = {
+    bump: vi.fn<LandingBridge['bump']>(),
+    hear: vi.fn<LandingBridge['hear']>(),
+    notify: vi.fn<LandingBridge['notify']>(),
+    landEdit: vi.fn(() => 7),
+    settleEdit: vi.fn<LandingBridge['settleEdit']>(),
+    editRows: vi.fn(() => undefined),
+  }
   setBumpBridge(bridge)
   record = vi.spyOn(historyStore, 'recordStep')
   drop = vi.spyOn(historyStore, 'dropStep')
