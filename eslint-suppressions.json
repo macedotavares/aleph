@@ -3608,11 +3608,6 @@
       "count": 2
     }
   },
-  "packages/desktop/src/services/history/text-edit-coalesce.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/services/history/touched.ts": {
     "complexity": {
       "count": 1
