@@ -571,6 +571,38 @@ export async function compareByFilesInSteps(change: (before: WorkspaceTexts) => 
   }
 }
 
+/**
+ * What a reload by file reads from, the folder's files `files` changed to
+ * `afterFiles` outside Aleph: the files that differ, each read in part
+ * (`textsInPart`, EA15b part 4) until the reload asks for it whole, as the
+ * session's watch hands them over.
+ */
+export function filesReload(files: ReadonlyMap<string, string>, afterFiles: ReadonlyMap<string, string>, trash: FilesReload['trash']): FilesReload {
+  const changed = new Map<string, string | null>()
+  for (const [path, text] of afterFiles) if (files.get(path) !== text) changed.set(path, text)
+  for (const path of files.keys()) if (!afterFiles.has(path)) changed.set(path, null)
+  const among = (texts: ReadonlyMap<string, string>, paths: ReadonlySet<string>) => new Map([...texts].filter(([path]) => paths.has(path)))
+  return {
+    changed,
+    all: new Set([...files.keys(), ...afterFiles.keys()]),
+    texts: (paths, whole, keep, open) => {
+      const part = textsInPart(among(files, paths), among(afterFiles, paths), whole, new Map(), keep, open)
+      reads.kept = part.kept
+      reads.parts = part.parts
+      reads.after = part.after
+      return {
+        before: joinFolder(part.before).text,
+        after: joinFolder(part.after).text,
+        conflicts: 0,
+        parts: part.parts,
+        ajar: part.ajar,
+        windowed: part.windowed,
+      }
+    },
+    trash,
+  }
+}
+
 /** A reload by file's case: the index to reload, what it reloads from, and the comparison of its result with a fresh load. */
 function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: WorkspaceTexts) {
   const root = mkdtempSync(join(tmpdir(), 'aleph-reload-files-'))
@@ -589,30 +621,8 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
     kept = index
     const edited = change(before)
     const afterFiles = splitText(edited.text, hostTimeZone(), NOW)
-    const changed = new Map<string, string | null>()
-    for (const [path, text] of afterFiles) if (files.get(path) !== text) changed.set(path, text)
-    for (const path of files.keys()) if (!afterFiles.has(path)) changed.set(path, null)
-    const among = (texts: ReadonlyMap<string, string>, paths: ReadonlySet<string>) => new Map([...texts].filter(([path]) => paths.has(path)))
-    const all = new Set([...files.keys(), ...afterFiles.keys()])
-    const reload: FilesReload = {
-      changed,
-      all,
-      texts: (paths, whole, keep, open) => {
-        const part = textsInPart(among(files, paths), among(afterFiles, paths), whole, new Map(), keep, open)
-        reads.kept = part.kept
-        reads.parts = part.parts
-        reads.after = part.after
-        return {
-          before: joinFolder(part.before).text,
-          after: joinFolder(part.after).text,
-          conflicts: 0,
-          parts: part.parts,
-          ajar: part.ajar,
-          windowed: part.windowed,
-        }
-      },
-      trash: { before: before.trash, after: edited.trash },
-    }
+    const reload = filesReload(files, afterFiles, { before: before.trash, after: edited.trash })
+    const all = reload.all
     const opts = {
       syncTagTemplate: (dd: Database, tag: string, at: number) => {
         syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at)
