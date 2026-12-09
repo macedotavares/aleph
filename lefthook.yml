@@ -34,9 +34,9 @@ pre-commit:
       glob: '{**/package.json,pnpm-lock.yaml,docs/dependencies.md,docs/quality/dependencies-known.json}'
       run: pnpm check:dependencies
     # The style tests read the stylesheets from disk, so no change selects them
-    # as the files it touches (test audit RB3): a stylesheet in the commit runs them.
+    # as the files it touches (test audit RB3): a stylesheet or a component in the commit runs them.
     style-tests:
-      glob: 'packages/desktop/src/**/*.css'
+      glob: 'packages/desktop/src/**/*.{css,tsx}'
       run: pnpm --dir packages/desktop test:guarded src/styles
     readmes:
       glob: 'packages/**/*.{ts,tsx,astro,mjs,md}'
