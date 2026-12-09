@@ -15,13 +15,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { present } from '@aleph/shared'
-import { drawer } from '../test-support/org-headings.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
 // (test-support/away-from-midnight.ts, docs/test-audit.md, EB6).
 await awayFromMidnight()
 
+const { drawer } = madeAt('[2026-11-16 Mon 09:00]')
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 const ARTICLE = `<!doctype html><html><head><title>On keeping pages</title><meta property="og:title" content="On keeping pages">
 </head><body><nav>Menu · Home · About</nav>

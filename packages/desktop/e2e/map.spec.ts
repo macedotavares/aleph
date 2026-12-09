@@ -11,7 +11,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { colourDistance, mainColour, pixelsDiffer, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { present } from '@aleph/shared'
-import { drawer } from '../test-support/org-headings.js'
+import { madeAt } from '../test-support/org-headings.js'
 
 /** A stand-in for OpenFreeMap: the tiles' index, and an empty answer for every piece. */
 async function standIn(): Promise<{ url: string; asked: IncomingMessage[]; close: () => Promise<void> }> {
@@ -271,6 +271,7 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
 // a click selects it, shows its reach and opens its page in the side pane,
 // with Made here; a double click opens it in the main view; a note written
 // beside the open map moves its count.
+const { drawer } = madeAt('[2026-11-01 Sun 09:00]')
 const PORTUGAL = 'ab000000-0000-4000-a000-000900000001'
 const PORTO = 'ab000000-0000-4000-a000-000900000002'
 const CASA = 'ab000000-0000-4000-a000-000900000003'
