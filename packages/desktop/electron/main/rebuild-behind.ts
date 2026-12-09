@@ -9,7 +9,7 @@
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
 import { DB_FILENAME } from './db/index.js'
-import { buildIndex, readLocalState, NO_LOCAL_STATE } from './open-workspace.js'
+import { buildIndex, readLocalState, NO_LOCAL_STATE } from './local-state.js'
 import { loadFiles } from './org-sync/load-files.js'
 import type { BehindEntry } from './services/labels-behind.js'
 

@@ -37,6 +37,12 @@ One state object, `OpenRun`, holds the inputs (`dir`, `folder`, `opts`, `now`, `
 `heldChanged`, `trashLeft`, `matches`, `path`, `serves`, `version`). Each step is a function of one or two
 of them, in the same file (a sibling would import `writeWorkspaceFiles` from here and make a loop).
 
+The steps add about 130 lines, which would take the file past the 1,000-line limit it has no ceiling for. The
+local state a load can't rebuild (`LocalState`, `readLocalState`, `buildIndex`, `carryLocalState`,
+`replaceIndex` and their helpers, no dependency on the open's flow) moves verbatim to `local-state.ts`.
+`open-workspace.ts` re-exports `carryLocalState`, `replaceIndex` and `readAheadIfAny`, which the held
+`session/` files import; `rebuild-behind.ts` imports from the new file.
+
 - `listFolder` (step 2), `openKept` (4), `catchUpKept` (5, the driver of 5a to 5d, calling the rest),
   `adoptNamed` and `adoptNamedTrash` (5b), `recordOutside` and `reloadByHeading` (5e), `standKept` (5f),
   `settleKept` and `settleInPlace` (5g), `rebuildFromFiles` with `readEveryFile` and `writeRebuilt` (6).
