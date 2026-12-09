@@ -46,6 +46,33 @@ function chainRules(): CSSStyleSheet {
   return chainSheet
 }
 
+/** A picture of the row `el`, in a shadow root of `stand` with the ancestors' own classes around it, that fades out. */
+function fadePicture(stand: HTMLElement, el: HTMLElement): void {
+  const root = stand.attachShadow({ mode: 'closed' })
+  root.adoptedStyleSheets = [pageSheet(), chainRules()]
+  let into: ParentNode = root
+  for (const ancestor of ancestorsOf(el)) {
+    const box = document.createElement('div')
+    box.className = `${ancestor.className} row-leave-chain`
+    for (const attr of ancestor.attributes) {
+      if (attr.name.startsWith('data-')) box.setAttribute(attr.name, attr.value)
+    }
+    into.appendChild(box)
+    into = box
+  }
+  const copy = el.cloneNode(true) as HTMLElement
+  copy.removeAttribute('data-row-leaving')
+  // motion's travel and an arrival's fade, mid-flight when the row went.
+  copy.style.transform = 'none'
+  copy.style.opacity = ''
+  into.appendChild(copy)
+  copy.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: tokenMs('--motion-quick'),
+    easing: token('--ease-out') || 'ease-out',
+    fill: 'forwards',
+  })
+}
+
 /**
  * Leaves a stand-in for the row `el` (its `.outline-item`) that closes over
  * the row spring while a picture of the row fades. Call it while React is
@@ -80,31 +107,7 @@ export function leaveAsSpace(el: HTMLElement): void {
   stand.style.cssText = `display: block; height: ${height}px; overflow: clip; pointer-events: none;`
   parent.insertBefore(stand, el)
 
-  if (!merged) {
-    const root = stand.attachShadow({ mode: 'closed' })
-    root.adoptedStyleSheets = [pageSheet(), chainRules()]
-    let into: ParentNode = root
-    for (const ancestor of ancestorsOf(el)) {
-      const box = document.createElement('div')
-      box.className = `${ancestor.className} row-leave-chain`
-      for (const attr of ancestor.attributes) {
-        if (attr.name.startsWith('data-')) box.setAttribute(attr.name, attr.value)
-      }
-      into.appendChild(box)
-      into = box
-    }
-    const copy = el.cloneNode(true) as HTMLElement
-    copy.removeAttribute('data-row-leaving')
-    // motion's travel and an arrival's fade, mid-flight when the row went.
-    copy.style.transform = 'none'
-    copy.style.opacity = ''
-    into.appendChild(copy)
-    copy.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: tokenMs('--motion-quick'),
-      easing: token('--ease-out') || 'ease-out',
-      fill: 'forwards',
-    })
-  }
+  if (!merged) fadePicture(stand, el)
 
   let removed = false
   const remove = () => {

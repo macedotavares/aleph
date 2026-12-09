@@ -1081,11 +1081,6 @@
       "count": 2
     }
   },
-  "packages/desktop/electron/main/services/clones.ts": {
-    "max-lines-per-function": {
-      "count": 3
-    }
-  },
   "packages/desktop/electron/main/services/connection-query.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1354,11 +1349,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/tag-colors.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/tag-field-settings.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
@@ -1398,9 +1388,6 @@
   },
   "packages/desktop/electron/main/services/take-away.ts": {
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -2784,21 +2771,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/block-role.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/caret-lines.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/code-highlight.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/editor-dom.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -3001,7 +2973,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/src/lib/ipc.ts": {
@@ -3018,12 +2990,6 @@
   "packages/desktop/src/lib/keymap.ts": {
     "@typescript-eslint/no-dynamic-delete": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/desktop/src/lib/land-changes.ts": {
@@ -3072,18 +3038,8 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/row-leave.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/row-window.ts": {
     "max-params": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/lib/selection-atoms.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -3209,49 +3165,14 @@
       "count": 1
     }
   },
-  "packages/org/src/cut.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "packages/org/src/folder.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "packages/org/src/links.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "packages/org/src/merge.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     }
   },
   "packages/org/src/parse.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
-    }
-  },
-  "packages/org/src/part.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 4
     }
   },
   "packages/org/src/properties-outline.ts": {
@@ -3297,23 +3218,10 @@
       "count": 1
     }
   },
-  "packages/org/src/trash.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "packages/org/src/version-page.ts": {
     "complexity": {
       "count": 1
     },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/formula/criteria.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -3327,25 +3235,7 @@
     }
   },
   "packages/shared/src/formula/functions.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
     "sonarjs/no-duplicated-branches": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/formula/parse.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/formula/values.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/link-spans.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -3355,11 +3245,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "packages/shared/src/origin.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "packages/shared/src/outline-edits.test.ts": {
@@ -3407,11 +3292,6 @@
   },
   "packages/shared/src/types/property-capabilities.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "packages/shared/src/types/sidebar.ts": {
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

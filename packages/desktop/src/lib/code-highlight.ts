@@ -92,6 +92,22 @@ function colorOf(classes: string): CodeColor | null {
   return SCOPE_COLORS[first.slice(5)] ?? null
 }
 
+/** The colour of the innermost scope that has one; null when none does. */
+function innermostColor(stack: ReadonlyArray<CodeColor | null>): CodeColor | null {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const color = stack[i] ?? null
+    if (color !== null) return color
+  }
+  return null
+}
+
+/** The token `[at, at + length)`, joined to the last one when it ends where this starts in the same colour. */
+function addToken(tokens: CodeToken[], at: number, length: number, color: CodeColor): void {
+  const last = tokens[tokens.length - 1]
+  if (last?.end === at && last.color === color) last.end = at + length
+  else tokens.push({ start: at, end: at + length, color })
+}
+
 /** highlight.js's HTML read back into tokens, the innermost colour winning. */
 function readOutput(html: string): CodeToken[] {
   const tokens: CodeToken[] = []
@@ -107,13 +123,8 @@ function readOutput(html: string): CodeToken[] {
       continue
     }
     const length = m[2] !== undefined && ENTITIES[m[2]] ? 1 : m[0].length
-    let color: CodeColor | null = null
-    for (let i = stack.length - 1; i >= 0 && color === null; i--) color = stack[i] ?? null
-    if (color !== null) {
-      const last = tokens[tokens.length - 1]
-      if (last?.end === at && last.color === color) last.end = at + length
-      else tokens.push({ start: at, end: at + length, color })
-    }
+    const color = innermostColor(stack)
+    if (color !== null) addToken(tokens, at, length, color)
     at += length
   }
   return tokens

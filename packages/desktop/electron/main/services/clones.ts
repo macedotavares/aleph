@@ -31,6 +31,36 @@ import { bareRow, bareRowButTrashed } from './removed-rows.js'
 // --- clone conversion ------------------------------------------------------
 
 /**
+ * The guards on what the row holds beyond its link, which the conversion
+ * would take away with the row: a note, a task, a tag or a field. A throw
+ * leaves it a block holding the link.
+ */
+function refuseRowHoldingMore(ctx: Ctx, containerBlockId: string): void {
+  // The conversion trashes the row, and a row with a note (O6) would take
+  // its note with it. It stays a block holding the link, as 1c's rows do.
+  const containerNote = rawGet(ctx.db, 'SELECT note FROM blocks WHERE id = ?', containerBlockId) as [string] | undefined
+  if (containerNote !== undefined && containerNote[0] !== '') {
+    throw AppError.invalidInput('a row with a note stays a block of its own')
+  }
+  // So does a task (O8): "TODO @Plato" is a task that links to Plato.
+  const containerTask = rawGet(ctx.db, 'SELECT task_state FROM blocks WHERE id = ?', containerBlockId) as [string | null] | undefined
+  if (containerTask !== undefined && containerTask[0] !== null) {
+    throw AppError.invalidInput('a task stays a block of its own')
+  }
+  // And so does a row with a tag or a field: "#colega @Anwar" carries more
+  // than its link, which the conversion would take away with the row.
+  const containerCarries = pluckGet<number>(
+    ctx.db,
+    'SELECT EXISTS (SELECT 1 FROM block_tags WHERE block_id = ?) OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = ?)',
+    containerBlockId,
+    containerBlockId,
+  )
+  if (containerCarries === 1) {
+    throw AppError.invalidInput('a row with a tag or a field stays a block of its own')
+  }
+}
+
+/**
  * The block a row whose whole text links to `requestedBlockId` would become
  * a placement of, or a throw when it stays a row holding the link. The
  * guards every conversion shares: the blur's (`convertToClone`) and the
@@ -70,28 +100,7 @@ export function cloneTarget(ctx: Ctx, parentId: string | null, containerBlockId:
     throw AppError.invalidInput('a calendar date can only be linked')
   }
 
-  // 1d. The conversion trashes the row, and a row with a note (O6) would take
-  // its note with it. It stays a block holding the link, as 1c's rows do.
-  const containerNote = rawGet(ctx.db, 'SELECT note FROM blocks WHERE id = ?', containerBlockId) as [string] | undefined
-  if (containerNote !== undefined && containerNote[0] !== '') {
-    throw AppError.invalidInput('a row with a note stays a block of its own')
-  }
-  // So does a task (O8): "TODO @Plato" is a task that links to Plato.
-  const containerTask = rawGet(ctx.db, 'SELECT task_state FROM blocks WHERE id = ?', containerBlockId) as [string | null] | undefined
-  if (containerTask !== undefined && containerTask[0] !== null) {
-    throw AppError.invalidInput('a task stays a block of its own')
-  }
-  // And so does a row with a tag or a field: "#colega @Anwar" carries more
-  // than its link, which the conversion would take away with the row.
-  const containerCarries = pluckGet<number>(
-    ctx.db,
-    'SELECT EXISTS (SELECT 1 FROM block_tags WHERE block_id = ?) OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = ?)',
-    containerBlockId,
-    containerBlockId,
-  )
-  if (containerCarries === 1) {
-    throw AppError.invalidInput('a row with a tag or a field stays a block of its own')
-  }
+  refuseRowHoldingMore(ctx, containerBlockId)
 
   // 1e. A mention of the row's own ancestor, the parent it sits under
   // included, would place that block inside itself: cut off from every
@@ -197,6 +206,28 @@ export function moveTrashedRowsOut(ctx: Ctx, blockId: string, parentId: string, 
   return rows.map((r) => ({ placementId: r.id, position: r.position }))
 }
 
+/** The container of a conversion goes (step 3 of `convertToClone`); the row it was, when it left for good. */
+function removeContainer(
+  ctx: Ctx,
+  containerPlacementId: string,
+  containerBlockId: string,
+  at: { parentId: string | null; position: string; now: number },
+): ReturnType<typeof bareRow> {
+  let removed = bareRow(ctx, containerPlacementId)
+  if (removed === null && at.parentId !== null && bareRowButTrashed(ctx, containerPlacementId) !== null) {
+    const held = moveTrashedRowsOut(ctx, containerBlockId, at.parentId, at.position)
+    removed = bareRow(ctx, containerPlacementId)
+    if (removed !== null) removed.held = held
+  }
+  if (removed !== null) {
+    // Held whole for its undo, every column (backlog #156).
+    takeAwayForGood(ctx, containerBlockId, removed.held ?? [], 'swapped')
+  } else {
+    ctx.db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(containerBlockId, at.now)
+  }
+  return removed
+}
+
 export function convertToClone(
   ctx: Ctx,
   containerPlacementId: string,
@@ -252,18 +283,7 @@ export function convertToClone(
   // 3. The container goes: for good when it holds nothing but its link and
   // this place, so the Trash lists only what you deleted (your answer of
   // 2026-10-28); to the trash otherwise, where an undo finds it.
-  let removed = bareRow(ctx, containerPlacementId)
-  if (removed === null && parentId !== null && bareRowButTrashed(ctx, containerPlacementId) !== null) {
-    const held = moveTrashedRowsOut(ctx, containerBlockId, parentId, position)
-    removed = bareRow(ctx, containerPlacementId)
-    if (removed !== null) removed.held = held
-  }
-  if (removed !== null) {
-    // Held whole for its undo, every column (backlog #156).
-    takeAwayForGood(ctx, containerBlockId, removed.held ?? [], 'swapped')
-  } else {
-    ctx.db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(containerBlockId, now)
-  }
+  const removed = removeContainer(ctx, containerPlacementId, containerBlockId, { parentId, position, now })
   // A clone of a definition landing in a tag's `Fields` binds it.
   if (parentId !== null) reconcileTagFields(ctx, parentId)
   // A new place: the rule files the block when it now has two, or keeps it
@@ -298,6 +318,42 @@ export function convertToClone(
     tags: [],
     ancestors: [],
     removed,
+  }
+}
+
+/** The row `reifyPlacementToWrapper` hands back as it is, when the block behind it is a wrapper already. */
+function unchangedWrapper(w: {
+  canonicalId: string
+  canonicalContent: string
+  placementId: string
+  parentId: string | null
+  position: string
+  isReference: boolean
+  now: number
+}): BlockWithPlacement {
+  return {
+    block: toBlock({
+      id: w.canonicalId,
+      content: w.canonicalContent,
+      type: null,
+      kind: null,
+      created_at: w.now,
+      updated_at: w.now,
+      template_tag: null,
+    }),
+    placement: {
+      id: w.placementId,
+      blockId: w.canonicalId,
+      parentId: w.parentId,
+      position: w.position,
+      createdAt: w.now,
+      isReference: w.isReference,
+    },
+    placementCount: 1,
+    propValueRefCount: 0,
+    referenceCount: 1,
+    tags: [],
+    ancestors: [],
   }
 }
 
@@ -358,30 +414,7 @@ export function reifyPlacementToWrapper(
   // it is. See ./canonical.ts.
   const canonicalIsCode = isCodeBlock(ctx.db, canonicalId)
   if (!canonicalIsCode && soleLinkTarget(canonicalContent) !== null) {
-    return {
-      block: toBlock({
-        id: canonicalId,
-        content: canonicalContent,
-        type: null,
-        kind: null,
-        created_at: now,
-        updated_at: now,
-        template_tag: null,
-      }),
-      placement: {
-        id: placementId,
-        blockId: canonicalId,
-        parentId,
-        position,
-        createdAt: now,
-        isReference,
-      },
-      placementCount: 1,
-      propValueRefCount: 0,
-      referenceCount: 1,
-      tags: [],
-      ancestors: [],
-    }
+    return unchangedWrapper({ canonicalId, canonicalContent, placementId, parentId, position, isReference, now })
   }
 
   const label = canonicalIsCode ? codeTitle(canonicalContent) : flattenOrgLabel(canonicalContent)

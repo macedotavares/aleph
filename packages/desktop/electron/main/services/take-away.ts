@@ -213,6 +213,18 @@ function ownedWhole(db: Database, root: string, ids: readonly string[], copies: 
   )
 }
 
+/** Whether anything holds the tag `root`, named `name`: a row, a trash entry, an extension, a field, a setting, a task, a clipping or a link. */
+function tagInUse(db: Database, any: (sql: string, ...args: unknown[]) => boolean, root: string, name: string): boolean {
+  if (any('SELECT 1 FROM trash WHERE block_id = ?', root)) return true
+  if (any('SELECT 1 FROM block_tags WHERE tag = ?', name)) return true
+  if (any('SELECT 1 FROM tag_extends WHERE tag_id = ? OR parent_id = ?', root, root)) return true
+  if (any('SELECT 1 FROM tag_properties WHERE tag = ?', name) || any('SELECT 1 FROM tag_field_settings WHERE tag = ?', name)) return true
+  if (any('SELECT 1 FROM tag_children WHERE tag_id = ? OR child_id = ?', root, root)) return true
+  if (any('SELECT 1 FROM tag_tasks WHERE tag_id = ?', root) || any('SELECT 1 FROM tag_clippings WHERE tag_id = ?', root)) return true
+  if (inField(db, root)) return true
+  return any("SELECT 1 FROM block_links WHERE target = ? AND NOT (source_kind = 'block' AND source_id = ?)", root, root)
+}
+
 /**
  * Whether `root` is a tag the undone step made new that nothing holds yet
  * (TASKS.md, Properties & tags, 2026-11-16): a block under Tags that no row
@@ -228,14 +240,7 @@ function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
   if (row === undefined) return false
   const name = row.content
   const any = (sql: string, ...args: unknown[]) => statement(db, sql).get(...args) !== undefined
-  if (any('SELECT 1 FROM trash WHERE block_id = ?', root)) return false
-  if (any('SELECT 1 FROM block_tags WHERE tag = ?', name)) return false
-  if (any('SELECT 1 FROM tag_extends WHERE tag_id = ? OR parent_id = ?', root, root)) return false
-  if (any('SELECT 1 FROM tag_properties WHERE tag = ?', name) || any('SELECT 1 FROM tag_field_settings WHERE tag = ?', name)) return false
-  if (any('SELECT 1 FROM tag_children WHERE tag_id = ? OR child_id = ?', root, root)) return false
-  if (any('SELECT 1 FROM tag_tasks WHERE tag_id = ?', root) || any('SELECT 1 FROM tag_clippings WHERE tag_id = ?', root)) return false
-  if (inField(db, root)) return false
-  if (any("SELECT 1 FROM block_links WHERE target = ? AND NOT (source_kind = 'block' AND source_id = ?)", root, root)) return false
+  if (tagInUse(db, any, root, name)) return false
   // Its containers alone under it, each empty.
   const under = ids.filter((id) => id !== root)
   if (under.length > 2) return false

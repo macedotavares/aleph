@@ -33,19 +33,21 @@ export function readSidebarSettings(raw: unknown): SidebarSettings {
   if (typeof r['recentCount'] === 'number' && Number.isInteger(r['recentCount']) && r['recentCount'] >= 1 && r['recentCount'] <= 50) {
     out.recentCount = r['recentCount']
   }
-  if (Array.isArray(r['sections'])) {
-    const seen = new Set<SidebarSectionId>()
-    const sections: SidebarSettings['sections'] = []
-    for (const s of r['sections'] as unknown[]) {
-      if (s === null || typeof s !== 'object') continue
-      const { id, shown } = s as Record<string, unknown>
-      if ((id !== 'pinned' && id !== 'recent') || seen.has(id) || typeof shown !== 'boolean') continue
-      seen.add(id)
-      sections.push({ id, shown })
-    }
-    // A section the stored list leaves out keeps its place at the end, shown.
-    for (const s of DEFAULT_SIDEBAR_SETTINGS.sections) if (!seen.has(s.id)) sections.push({ ...s })
-    out.sections = sections
-  }
+  if (Array.isArray(r['sections'])) out.sections = readSections(r['sections'] as unknown[])
   return out
+}
+
+/** The stored sections that are understood, each once; one the list leaves out keeps its place at the end, shown. */
+function readSections(stored: readonly unknown[]): SidebarSettings['sections'] {
+  const seen = new Set<SidebarSectionId>()
+  const sections: SidebarSettings['sections'] = []
+  for (const s of stored) {
+    if (s === null || typeof s !== 'object') continue
+    const { id, shown } = s as Record<string, unknown>
+    if ((id !== 'pinned' && id !== 'recent') || seen.has(id) || typeof shown !== 'boolean') continue
+    seen.add(id)
+    sections.push({ id, shown })
+  }
+  for (const s of DEFAULT_SIDEBAR_SETTINGS.sections) if (!seen.has(s.id)) sections.push({ ...s })
+  return sections
 }

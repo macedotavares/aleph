@@ -63,6 +63,25 @@ export interface MergeResult {
   conflicts: string[]
 }
 
+/** The key of a heading with no id: its placement line's link, or its words, under its parent. */
+function textKey(rest: string, parentKey: string): string {
+  const link = parsePlacementLine(rest)
+  return link !== null
+    ? `place:${parentKey}:${link.isReference ? 'ref' : 'id'}:${link.uuid}`
+    : `text:${parentKey}:${rest.trim()}`
+}
+
+/**
+ * A second heading under a key already read (a copy an edit outside
+ * Aleph made, or two headings with the same words) is a block of its own.
+ */
+function uniqueKey(nodes: ReadonlyMap<string, Node>, key: string): string {
+  if (!nodes.has(key)) return key
+  let n = 1
+  while (nodes.has(`${key}#${n}`)) n++
+  return `${key}#${n}`
+}
+
 function parseTree(text: string): Tree {
   const newline = text.endsWith('\n')
   const lines = text.split('\n')
@@ -83,21 +102,7 @@ function parseTree(text: string): Tree {
     const parentKey = stack.length > 0 ? present(stack[stack.length - 1]).key : ROOT
     const rest = line.slice(level)
     const id = drawerId(lines, i + 1)
-    let key: string
-    if (id !== null) key = id
-    else {
-      const link = parsePlacementLine(rest)
-      key = link !== null
-        ? `place:${parentKey}:${link.isReference ? 'ref' : 'id'}:${link.uuid}`
-        : `text:${parentKey}:${rest.trim()}`
-    }
-    // A second heading under a key already read (a copy an edit outside
-    // Aleph made, or two headings with the same words) is a block of its own.
-    if (nodes.has(key)) {
-      let n = 1
-      while (nodes.has(`${key}#${n}`)) n++
-      key = `${key}#${n}`
-    }
+    const key = uniqueKey(nodes, id ?? textKey(rest, parentKey))
     cur = { own: [rest], id: id !== null && key === id ? id : null, children: [] }
     nodes.set(key, cur)
     parent.set(key, parentKey)
@@ -109,6 +114,13 @@ function parseTree(text: string): Tree {
 
 const same = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Where the key at `other[i]` goes in `result`: after the nearest key before it that `result` holds, or first. */
+function afterPreceding(result: readonly string[], other: readonly string[], i: number): number {
+  let j = i - 1
+  while (j >= 0 && !result.includes(present(other[j]))) j--
+  return j < 0 ? 0 : result.indexOf(present(other[j])) + 1
+}
 
 /**
  * Three lists of unique keys merged as a sequence. The side that kept the
@@ -136,9 +148,7 @@ export function mergeSequence(base: readonly string[], ours: readonly string[], 
       result.push(k)
       continue
     }
-    let j = i - 1
-    while (j >= 0 && !result.includes(present(other[j]))) j--
-    let at = j < 0 ? 0 : result.indexOf(present(other[j])) + 1
+    let at = afterPreceding(result, other, i)
     // Two insertions at the same place keep both, Aleph's first.
     if (!theirsLead) while (at < result.length && !inB.has(present(result[at])) && !inOther.has(present(result[at]))) at++
     result.splice(at, 0, k)
@@ -146,96 +156,124 @@ export function mergeSequence(base: readonly string[], ours: readonly string[], 
   return result
 }
 
-/** Merge `ours` and `theirs`, both made from `base`. */
-export function mergeOrg(base: string, ours: string, theirs: string, opts: MergeOptions): MergeResult {
-  const b = parseTree(base)
-  const o = parseTree(ours)
-  const t = parseTree(theirs)
-  const conflicts: string[] = []
-
-  // Which blocks live on, with which lines.
-  const own = new Map<string, string[]>()
-  const keys = new Set([...o.nodes.keys(), ...t.nodes.keys(), ...b.nodes.keys()])
+/** What `mergeOrg` reads and builds: the three trees, the lines each block lives on with, and the conflicts found. */
+interface Merge {
+  readonly b: Tree
+  readonly o: Tree
+  readonly t: Tree
+  readonly opts: MergeOptions
+  readonly conflicts: string[]
+  /** Which blocks live on, with which lines. */
+  readonly own: Map<string, string[]>
   /** The copy each conflicted block keeps beside it, by the block's key. */
-  const copies = new Map<string, string>()
+  readonly copies: Map<string, string>
+}
+
+const isCopyKey = (key: string): boolean => key.startsWith('copy:') || key.startsWith('copy-note:')
+
+/** The lines a block lives on with when one side or the other, or both alike, changed it; undefined when both changed it differently. */
+function agreedLines(bn: Node | undefined, on: Node | undefined, tn: Node | undefined): string[] | null | undefined {
+  if (on === undefined && tn === undefined) return null
+  if (on === undefined) return bn !== undefined && same(present(tn).own, bn.own) ? null : present(tn).own
+  if (tn === undefined) return bn !== undefined && same(on.own, bn.own) ? null : on.own
+  if (same(on.own, tn.own)) return on.own
+  if (bn !== undefined && same(on.own, bn.own)) return tn.own
+  if (bn !== undefined && same(tn.own, bn.own)) return on.own
+  return undefined
+}
+
+/** A block changed on both sides: Aleph's lines stay and the file's go beside them, as a copy with a fresh id. */
+function keepConflict(m: Merge, key: string, on: Node, tn: Node): string[] {
+  const id = on.id ?? tn.id
+  if (id !== null && key !== ROOT) {
+    m.conflicts.push(id)
+    const copyId = m.opts.newId()
+    const copyKey = `copy:${copyId}`
+    m.own.set(copyKey, tn.own.map((line) => (DRAWER_ID.test(line) ? line.replace(id, copyId) : line)))
+    m.own.set(`copy-note:${copyId}`, [` ${m.opts.conflictNote}`])
+    m.copies.set(key, copyKey)
+  }
+  return on.own
+}
+
+/** Which blocks live on, with which lines. */
+function liveLines(m: Merge): void {
+  const keys = new Set([...m.o.nodes.keys(), ...m.t.nodes.keys(), ...m.b.nodes.keys()])
   for (const key of keys) {
-    const bn = b.nodes.get(key)
-    const on = o.nodes.get(key)
-    const tn = t.nodes.get(key)
-    let lines: string[] | null
-    if (on === undefined && tn === undefined) lines = null
-    else if (on === undefined) lines = bn !== undefined && same(present(tn).own, bn.own) ? null : present(tn).own
-    else if (tn === undefined) lines = bn !== undefined && same(on.own, bn.own) ? null : on.own
-    else if (same(on.own, tn.own)) lines = on.own
-    else if (bn !== undefined && same(on.own, bn.own)) lines = tn.own
-    else if (bn !== undefined && same(tn.own, bn.own)) lines = on.own
-    else {
-      lines = on.own
-      const id = on.id ?? tn.id
-      if (id !== null && key !== ROOT) {
-        conflicts.push(id)
-        const copyId = opts.newId()
-        const copyKey = `copy:${copyId}`
-        own.set(copyKey, tn.own.map((line) => (DRAWER_ID.test(line) ? line.replace(id, copyId) : line)))
-        own.set(`copy-note:${copyId}`, [` ${opts.conflictNote}`])
-        copies.set(key, copyKey)
-      }
-    }
-    if (lines !== null) own.set(key, lines)
+    const on = m.o.nodes.get(key)
+    const tn = m.t.nodes.get(key)
+    let lines = agreedLines(m.b.nodes.get(key), on, tn)
+    if (lines === undefined) lines = keepConflict(m, key, present(on), present(tn))
+    if (lines !== null) m.own.set(key, lines)
   }
+}
 
-  // Where each block goes: the side that moved it, Aleph's when both did.
+/** A block's parent: the side that moved it, Aleph's when both did. */
+function movedParent(pb: string | undefined, po: string | undefined, pt: string | undefined): string | undefined {
+  if (po === pt) return po
+  if (po === pb) return pt ?? po
+  if (pt === pb) return po ?? pt
+  return po ?? pt
+}
+
+/** Where each block goes. */
+function parentsOf(m: Merge): Map<string, string> {
   const parentOf = new Map<string, string>()
-  for (const key of own.keys()) {
-    if (key === ROOT || key.startsWith('copy:') || key.startsWith('copy-note:')) continue
-    const pb = b.parent.get(key)
-    const po = o.parent.get(key)
-    const pt = t.parent.get(key)
-    let p: string | undefined
-    if (po === pt) p = po
-    else if (po === pb) p = pt ?? po
-    else if (pt === pb) p = po ?? pt
-    else p = po ?? pt
-    parentOf.set(key, p ?? ROOT)
+  for (const key of m.own.keys()) {
+    if (key === ROOT || isCopyKey(key)) continue
+    parentOf.set(key, movedParent(m.b.parent.get(key), m.o.parent.get(key), m.t.parent.get(key)) ?? ROOT)
   }
+  return parentOf
+}
 
-  // Each list, merged, then cut to the blocks that live under it.
+/** Each list, merged, then cut to the blocks that live under it. */
+function mergedChildren(m: Merge, parentOf: ReadonlyMap<string, string>): Map<string, string[]> {
   const children = new Map<string, string[]>()
-  for (const key of own.keys()) {
-    if (key.startsWith('copy:') || key.startsWith('copy-note:')) continue
+  for (const key of m.own.keys()) {
+    if (isCopyKey(key)) continue
     const merged = mergeSequence(
-      b.nodes.get(key)?.children ?? [],
-      o.nodes.get(key)?.children ?? [],
-      t.nodes.get(key)?.children ?? [],
+      m.b.nodes.get(key)?.children ?? [],
+      m.o.nodes.get(key)?.children ?? [],
+      m.t.nodes.get(key)?.children ?? [],
     )
     const list: string[] = []
     const seen = new Set<string>()
     for (const k of merged) {
-      if (!own.has(k) || parentOf.get(k) !== key || seen.has(k)) continue
+      if (!m.own.has(k) || parentOf.get(k) !== key || seen.has(k)) continue
       seen.add(k)
       list.push(k)
-      const copy = copies.get(k)
+      const copy = m.copies.get(k)
       if (copy !== undefined) list.push(copy)
     }
     children.set(key, list)
   }
-  for (const copyKey of copies.values()) children.set(copyKey, [`copy-note:${copyKey.slice('copy:'.length)}`])
-  // A block that lost its place in every merged list (both sides moved
-  // around it) goes to its parent's end, so nothing is lost.
+  for (const copyKey of m.copies.values()) children.set(copyKey, [`copy-note:${copyKey.slice('copy:'.length)}`])
+  return children
+}
+
+/**
+ * A block that lost its place in every merged list (both sides moved
+ * around it) goes to its parent's end, so nothing is lost.
+ */
+function placeLost(m: Merge, parentOf: ReadonlyMap<string, string>, children: Map<string, string[]>): void {
   const placed = new Set<string>([ROOT])
   for (const list of children.values()) for (const k of list) placed.add(k)
   for (const [key, p] of parentOf) {
     if (placed.has(key)) continue
-    const side = o.nodes.has(key) ? o : t
+    const side = m.o.nodes.has(key) ? m.o : m.t
     const siblings = side.nodes.get(p)?.children ?? []
     const list = children.get(p) ?? present(children.get(ROOT))
     const before = siblings.slice(0, siblings.indexOf(key)).reverse().find((s) => list.includes(s))
     list.splice(before === undefined ? list.length : list.indexOf(before) + 1, 0, key)
     placed.add(key)
   }
+}
 
-  // Written from the root, each block once; one a cycle left unreached goes
-  // at the end of the file.
+/**
+ * Written from the root, each block once; one a cycle left unreached goes
+ * at the end of the file.
+ */
+function writeMerged(own: ReadonlyMap<string, string[]>, children: ReadonlyMap<string, string[]>): string[] {
   const out: string[] = [...(own.get(ROOT) ?? [])]
   const written = new Set<string>([ROOT])
   const write = (key: string, depth: number) => {
@@ -247,6 +285,25 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
   }
   for (const key of children.get(ROOT) ?? []) write(key, 1)
   for (const key of own.keys()) if (!written.has(key)) write(key, 1)
-  const newline = o.newline || t.newline
-  return { text: out.join('\n') + (newline ? '\n' : ''), conflicts }
+  return out
+}
+
+/** Merge `ours` and `theirs`, both made from `base`. */
+export function mergeOrg(base: string, ours: string, theirs: string, opts: MergeOptions): MergeResult {
+  const m: Merge = {
+    b: parseTree(base),
+    o: parseTree(ours),
+    t: parseTree(theirs),
+    opts,
+    conflicts: [],
+    own: new Map<string, string[]>(),
+    copies: new Map<string, string>(),
+  }
+  liveLines(m)
+  const parentOf = parentsOf(m)
+  const children = mergedChildren(m, parentOf)
+  placeLost(m, parentOf, children)
+  const out = writeMerged(m.own, children)
+  const newline = m.o.newline || m.t.newline
+  return { text: out.join('\n') + (newline ? '\n' : ''), conflicts: m.conflicts }
 }

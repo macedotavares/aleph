@@ -51,6 +51,21 @@ function liveTags(db: Database): LiveTag[] {
  * from the file alone. Each assignment is written to the tag, so it never
  * shifts afterwards: deleting a tag changes no other tag's colour.
  */
+/** The colour used least, ties broken by walking the palette from the entry after `cursor`, and how often it is used. */
+function leastUsed(counts: ReadonlyMap<TagColorName, number>, cursor: number): { pick: TagColorName; fewest: number } {
+  let pick: TagColorName = TAG_COLOR_NAMES[0]
+  let fewest = Number.POSITIVE_INFINITY
+  for (let step = 1; step <= TAG_COLOR_NAMES.length; step++) {
+    const name = present(TAG_COLOR_NAMES[(cursor + step) % TAG_COLOR_NAMES.length])
+    const used = present(counts.get(name))
+    if (used < fewest) {
+      fewest = used
+      pick = name
+    }
+  }
+  return { pick, fewest }
+}
+
 export function ensureTagColors(db: Database): number {
   const tags = liveTags(db)
   const counts = new Map<TagColorName, number>(TAG_COLOR_NAMES.map(n => [n, 0]))
@@ -65,16 +80,7 @@ export function ensureTagColors(db: Database): number {
   let assigned = 0
   for (const t of tags) {
     if (t.color === null) {
-      let pick: TagColorName = TAG_COLOR_NAMES[0]
-      let fewest = Number.POSITIVE_INFINITY
-      for (let step = 1; step <= TAG_COLOR_NAMES.length; step++) {
-        const name = present(TAG_COLOR_NAMES[(cursor + step) % TAG_COLOR_NAMES.length])
-        const used = present(counts.get(name))
-        if (used < fewest) {
-          fewest = used
-          pick = name
-        }
-      }
+      const { pick, fewest } = leastUsed(counts, cursor)
       insert.run(t.id, pick)
       counts.set(pick, fewest + 1)
       t.color = pick

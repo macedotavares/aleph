@@ -73,46 +73,69 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
     if (b.id !== null && !at.has(b.id)) at.set(b.id, i)
   })
 
-  const byParent = new Map<number, Item[]>()
-  const place = (parent: number, item: Item) => {
-    const list = byParent.get(parent)
-    if (list) list.push(item)
-    else byParent.set(parent, [item])
-  }
-  const linkLine = (b: OrgBlock, p: { reference: boolean; level: number }): OrgBlock => {
-    const label = b.kind === CODE_KIND ? codeTitle(b.content) : flattenOrgLabel(b.content)
-    return plainOrgBlock(formatOrgLink(present(b.id, 'a block id'), label, p.reference ? 'ref' : 'id'), p.level)
-  }
-  const resolved = (raw: readonly string[]) =>
-    raw.map(parseTrashPlace).filter((p): p is TrashPlace => p !== null && at.has(p.parentId))
+  const g: Graft = { main, at, byParent: new Map<number, Item[]>(), trashed }
+  for (const entry of entries(trash)) placeEntry(g, entry)
+  return { blocks: withInserts(main, insertsOf(main, end, g.byParent)), trashed }
+}
 
-  for (const entry of entries(trash)) {
-    const root = present(entry[0])
-    if (root.id === null || root.trashedAt === null || at.has(root.id)) continue
-    const rows = withoutHeld(entry, at)
-    const places = resolved(root.trashedFrom)
-    const home = places[0] ?? orphanPlace(at)
-    if (home === null) continue
-    const parent = present(at.get(home.parentId))
-    const shift = present(main[parent]).level
-    place(parent, { id: root.id, afterId: home.afterId, blocks: rows.map(b => ({ ...b, level: b.level + shift })) })
-    for (const p of places.slice(1)) {
-      const under = present(at.get(p.parentId))
-      place(under, { id: root.id, afterId: p.afterId, blocks: [linkLine(root, { reference: p.reference, level: present(main[under]).level + 1 })] })
-    }
-    for (const b of rows) {
-      if (b.id === null || b.trashedAt === null) continue
-      trashed.set(b.id, b.trashedAt)
-      // A block trashed inside the entry: its places outside it.
-      if (b === root) continue
-      for (const p of resolved(b.trashedFrom)) {
-        const under = present(at.get(p.parentId))
-        place(under, { id: b.id, afterId: p.afterId, blocks: [linkLine(b, { reference: p.reference, level: present(main[under]).level + 1 })] })
-      }
-    }
-  }
+/** What `graftTrash` collects while it places the trash's entries. */
+interface Graft {
+  readonly main: readonly OrgBlock[]
+  /** Each id's heading in `main`. */
+  readonly at: ReadonlyMap<string, number>
+  /** The items to set under each parent. */
+  readonly byParent: Map<number, Item[]>
+  readonly trashed: Map<string, number>
+}
 
-  // Where each item goes, in the order the places name.
+function place(g: Graft, parent: number, item: Item): void {
+  const list = g.byParent.get(parent)
+  if (list) list.push(item)
+  else g.byParent.set(parent, [item])
+}
+
+function linkLine(b: OrgBlock, p: { reference: boolean; level: number }): OrgBlock {
+  const label = b.kind === CODE_KIND ? codeTitle(b.content) : flattenOrgLabel(b.content)
+  return plainOrgBlock(formatOrgLink(present(b.id, 'a block id'), label, p.reference ? 'ref' : 'id'), p.level)
+}
+
+function resolved(g: Graft, raw: readonly string[]): TrashPlace[] {
+  return raw.map(parseTrashPlace).filter((p): p is TrashPlace => p !== null && g.at.has(p.parentId))
+}
+
+/** A placement line for `b` under the heading `under`, at `p`'s place. */
+function placeLink(g: Graft, b: OrgBlock, id: string, p: TrashPlace): void {
+  const under = present(g.at.get(p.parentId))
+  place(g, under, { id, afterId: p.afterId, blocks: [linkLine(b, { reference: p.reference, level: present(g.main[under]).level + 1 })] })
+}
+
+/** One trash entry: its rows at its first place, a link line at each other, and a link line outside it for a block trashed inside it. */
+function placeEntry(g: Graft, entry: OrgBlock[]): void {
+  const root = present(entry[0])
+  if (root.id === null || root.trashedAt === null || g.at.has(root.id)) return
+  const rows = withoutHeld(entry, g.at)
+  const places = resolved(g, root.trashedFrom)
+  const home = places[0] ?? orphanPlace(g.at)
+  if (home === null) return
+  const parent = present(g.at.get(home.parentId))
+  const shift = present(g.main[parent]).level
+  place(g, parent, { id: root.id, afterId: home.afterId, blocks: rows.map(b => ({ ...b, level: b.level + shift })) })
+  for (const p of places.slice(1)) placeLink(g, root, root.id, p)
+  for (const b of rows) {
+    if (b.id === null || b.trashedAt === null) continue
+    g.trashed.set(b.id, b.trashedAt)
+    // A block trashed inside the entry: its places outside it.
+    if (b === root) continue
+    for (const p of resolved(g, b.trashedFrom)) placeLink(g, b, b.id, p)
+  }
+}
+
+/** Where each item goes, in the order the places name. */
+function insertsOf(
+  main: readonly OrgBlock[],
+  end: readonly number[],
+  byParent: ReadonlyMap<number, Item[]>,
+): Map<number, Array<{ level: number; blocks: OrgBlock[] }>> {
   const inserts = new Map<number, Array<{ level: number; blocks: OrgBlock[] }>>()
   for (const [parent, items] of byParent) {
     const level = present(main[parent]).level
@@ -122,6 +145,11 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
       inserts.set(index, slot)
     }
   }
+  return inserts
+}
+
+/** `main` with each insert put before the heading at its index. */
+function withInserts(main: readonly OrgBlock[], inserts: ReadonlyMap<number, Array<{ level: number; blocks: OrgBlock[] }>>): OrgBlock[] {
   const blocks: OrgBlock[] = []
   const emit = (index: number) => {
     // A deeper parent's last rows come before the shallower parent's next.
@@ -134,7 +162,7 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
     blocks.push(b)
   })
   emit(main.length)
-  return { blocks, trashed }
+  return blocks
 }
 
 /**
@@ -145,14 +173,7 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
  * trash file holds it (EA13d).
  */
 function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[]): readonly OrgBlock[] {
-  const held = new Set(main.map(b => b.id))
-  const named = new Set<string>()
-  for (const b of trash) {
-    for (const raw of b.trashedFrom) {
-      const place = parseTrashPlace(raw)
-      if (place !== null && !held.has(place.parentId) && dateOfId(place.parentId) !== null) named.add(place.parentId)
-    }
-  }
+  const named = missingCalendarIds(main, trash)
   const calendar = main.findIndex(b => b.id === DAYS_BLOCK_ID)
   if (named.size === 0 || calendar === -1) return main
   const out = [...main]
@@ -161,40 +182,61 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
     const chain: Array<[string, string]> = [[yearBlockId(y), String(y)], [monthBlockId(y, m), monthHeading(y, m)]]
     if (d !== null) chain.push([dayBlockId(y, m, d), dayHeading(y, m, d)])
     let parent = calendar
-    for (const [depth, [own, title]] of chain.entries()) {
-      const end = subtreeEnds(out)
-      const order = present(calendarOrder(depth + 1, title), 'a calendar date')
-      // In date order among its siblings, as a session places it
-      // (`calendarPosition`): before the first that names a later date, or
-      // else after the last that names one. A sibling's date is its
-      // heading's, whatever its id: a month made before ids held their
-      // dates (EA13) has a random one, and by id this one went first.
-      let before = -1
-      let lastDated = -1
-      let found = -1
-      for (let j = parent + 1; j < present(end[parent]); j = present(end[j])) {
-        // By its id, or by its heading's date: a month or a day written bare
-        // has no id in the text (docs/plans/leaner-files.md), and a month
-        // made before ids held their dates has a random one.
-        if (present(out[j]).id === own || datedIdOfHeading(present(out[j]).content) === own) found = j
-        const at = calendarOrder(depth + 1, present(out[j]).content)
-        if (at === null) continue
-        if (at > order && before === -1) before = j
-        lastDated = j
-      }
-      if (found === -1) {
-        const at = before !== -1 ? before : lastDated !== -1 ? present(end[lastDated]) : present(end[parent])
-        out.splice(at, 0, { ...plainOrgBlock(title, present(out[parent]).level + 1), id: own })
-        found = at
-      } else if (present(out[found]).id === null) {
-        // Written bare: the id its date gives it, as the load gives it
-        // (`datedId`), so the entry finds its place under it.
-        out[found] = { ...present(out[found]), id: own }
-      }
-      parent = found
-    }
+    for (const [depth, [own, title]] of chain.entries()) parent = settleCalendarHeading(out, parent, depth + 1, own, title)
   }
   return out
+}
+
+/** The calendar ids the trash's places name that `main` holds no heading for. */
+function missingCalendarIds(main: readonly OrgBlock[], trash: readonly OrgBlock[]): Set<string> {
+  const held = new Set(main.map(b => b.id))
+  const named = new Set<string>()
+  for (const b of trash) {
+    for (const raw of b.trashedFrom) {
+      const place = parseTrashPlace(raw)
+      if (place !== null && !held.has(place.parentId) && dateOfId(place.parentId) !== null) named.add(place.parentId)
+    }
+  }
+  return named
+}
+
+/**
+ * The heading `own` (`title`, at calendar `depth`) under `parent` in `out`:
+ * found, given the id its date gives it when written bare, or made, in date
+ * order among its siblings. Its index comes back.
+ */
+function settleCalendarHeading(out: OrgBlock[], parent: number, depth: number, own: string, title: string): number {
+  const end = subtreeEnds(out)
+  const order = present(calendarOrder(depth, title), 'a calendar date')
+  // In date order among its siblings, as a session places it
+  // (`calendarPosition`): before the first that names a later date, or
+  // else after the last that names one. A sibling's date is its
+  // heading's, whatever its id: a month made before ids held their
+  // dates (EA13) has a random one, and by id this one went first.
+  let before = -1
+  let lastDated = -1
+  let found = -1
+  for (let j = parent + 1; j < present(end[parent]); j = present(end[j])) {
+    // By its id, or by its heading's date: a month or a day written bare
+    // has no id in the text (docs/plans/leaner-files.md), and a month
+    // made before ids held their dates has a random one.
+    if (present(out[j]).id === own || datedIdOfHeading(present(out[j]).content) === own) found = j
+    const at = calendarOrder(depth, present(out[j]).content)
+    if (at === null) continue
+    if (at > order && before === -1) before = j
+    lastDated = j
+  }
+  if (found === -1) {
+    const at = before !== -1 ? before : lastDated !== -1 ? present(end[lastDated]) : present(end[parent])
+    out.splice(at, 0, { ...plainOrgBlock(title, present(out[parent]).level + 1), id: own })
+    return at
+  }
+  if (present(out[found]).id === null) {
+    // Written bare: the id its date gives it, as the load gives it
+    // (`datedId`), so the entry finds its place under it.
+    out[found] = { ...present(out[found]), id: own }
+  }
+  return found
 }
 
 /** The trash file's entries: each top-level heading with its rows. */

@@ -25,18 +25,24 @@ export function atomsInRange(range: Range): HTMLElement[] {
   return atoms
 }
 
-/**
- * Mark the atoms the document's selection covers, and unmark the ones it
- * left. `marked` is the set marked last time, updated in place. A link
- * that wraps is marked `wrapped`: its band is drawn per line (outliner.css).
- */
-export function markSelectionAtoms(selection: Selection | null, marked: Set<HTMLElement>): void {
+/** The atoms every range of `selection` covers. */
+function coveredAtoms(selection: Selection | null): Set<HTMLElement> {
   const covered = new Set<HTMLElement>()
   if (selection && selection.rangeCount > 0) {
     for (let i = 0; i < selection.rangeCount; i++) {
       for (const atom of atomsInRange(selection.getRangeAt(i))) covered.add(atom)
     }
   }
+  return covered
+}
+
+/**
+ * Mark the atoms the document's selection covers, and unmark the ones it
+ * left. `marked` is the set marked last time, updated in place. A link
+ * that wraps is marked `wrapped`: its band is drawn per line (outliner.css).
+ */
+export function markSelectionAtoms(selection: Selection | null, marked: Set<HTMLElement>): void {
+  const covered = coveredAtoms(selection)
   for (const atom of marked) {
     if (!covered.has(atom)) {
       atom.removeAttribute('data-in-selection')

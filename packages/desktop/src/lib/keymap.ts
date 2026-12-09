@@ -221,23 +221,42 @@ export function historyStep(e: KeyboardEvent): 1 | -1 | 0 {
   return 0
 }
 
+function sameShiftAlt(k: Parsed, e: KeyboardEvent): boolean {
+  return e.shiftKey === k.shift && e.altKey === k.alt
+}
+
+function modifiersMatch(k: Parsed, e: KeyboardEvent): boolean {
+  return IS_MAC ? isModKey(e) === k.mod && e.ctrlKey === k.ctrl : e.ctrlKey === control(k)
+}
+
 function matchesPress(k: Parsed, e: KeyboardEvent): boolean {
-  if (IS_MAC) {
-    if (isModKey(e) !== k.mod || e.ctrlKey !== k.ctrl) return false
-  } else if (e.ctrlKey !== control(k)) return false
+  if (!modifiersMatch(k, e)) return false
   if (isLetter(k.key)) {
     const L = k.key.toUpperCase()
     if (e.code !== `Key${L}` && e.key.toUpperCase() !== L) return false
-    return e.shiftKey === k.shift && e.altKey === k.alt
+    return sameShiftAlt(k, e)
   }
-  if (isDigit(k.key)) return e.code === `Digit${k.key}` && e.shiftKey === k.shift && e.altKey === k.alt
+  if (isDigit(k.key)) return e.code === `Digit${k.key}` && sameShiftAlt(k, e)
   // Space by its place: Option+Space types a no-break space on the Mac.
-  if (k.key === 'Space') return e.code === 'Space' && e.shiftKey === k.shift && e.altKey === k.alt
-  if (isNamed(k.key)) return e.key === k.key && e.shiftKey === k.shift && e.altKey === k.alt
+  if (k.key === 'Space') return e.code === 'Space' && sameShiftAlt(k, e)
+  if (isNamed(k.key)) return e.key === k.key && sameShiftAlt(k, e)
   // A symbol: the character the layout gave, Option or not when the keys
   // name none, since a layout may need it to type the symbol at all.
   if (e.key !== k.key) return false
   return k.alt ? e.altKey : true
+}
+
+/** The key a press names, and whether it is a symbol the layout (or Option) made. */
+function pressedKey(e: KeyboardEvent): { key: string; symbol: boolean } {
+  if (/^Key[A-Z]$/.test(e.code) && (e.altKey || !isLetter(e.key))) return { key: e.code.slice(3), symbol: false }
+  // Option+Space types a no-break space on the Mac: the key is still Space.
+  if (e.code === 'Space') return { key: 'Space', symbol: false }
+  // A symbol Option made, as a Portuguese layout makes `[` from Option+8.
+  if (e.altKey && e.key.length === 1 && !/^[a-z0-9]$/i.test(e.key)) return { key: e.key, symbol: true }
+  if (/^Digit\d$/.test(e.code)) return { key: e.code.slice(5), symbol: false }
+  if (e.key === ' ') return { key: 'Space', symbol: false }
+  if (e.key.length === 1) return { key: isLetter(e.key) ? e.key.toUpperCase() : e.key, symbol: !isLetter(e.key) }
+  return { key: e.key, symbol: false }
 }
 
 /**
@@ -249,21 +268,7 @@ export function keysOf(e: KeyboardEvent): string | null {
   if (['Meta', 'Control', 'Alt', 'Shift', 'CapsLock', 'Fn'].includes(e.key)) return null
   const mod = isModKey(e)
   const ctrl = IS_MAC && e.ctrlKey
-  let key: string
-  let symbol = false
-  if (/^Key[A-Z]$/.test(e.code) && (e.altKey || !isLetter(e.key))) key = e.code.slice(3)
-  // Option+Space types a no-break space on the Mac: the key is still Space.
-  else if (e.code === 'Space') key = 'Space'
-  else if (e.altKey && e.key.length === 1 && !/^[a-z0-9]$/i.test(e.key)) {
-    // A symbol Option made, as a Portuguese layout makes `[` from Option+8.
-    key = e.key
-    symbol = true
-  } else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5)
-  else if (e.key === ' ') key = 'Space'
-  else if (e.key.length === 1) {
-    key = isLetter(e.key) ? e.key.toUpperCase() : e.key
-    symbol = !isLetter(e.key)
-  } else key = e.key
+  const { key, symbol } = pressedKey(e)
   if (!isNamed(key) && !mod && !ctrl && !e.altKey) return null
   const parts: string[] = []
   if (ctrl) parts.push('Ctrl')

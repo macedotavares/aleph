@@ -117,6 +117,19 @@ function skipOutline(h: Headings, from: number, level: number, keep: ReadonlySet
   return { next: i, named }
 }
 
+function noteOutline(outlines: Map<number, Array<[number, number]>>, holder: number, from: number, to: number): void {
+  const list = outlines.get(holder)
+  if (list === undefined) outlines.set(holder, [[from, to]])
+  else list.push([from, to])
+}
+
+/** The heading a Properties outline of `level` belongs to, one level up and the nearest above it, or -1 with none. */
+function holderOf(out: Headings, level: number): number {
+  let holder = out.levels.length - 1
+  while (holder >= 0 && present(out.levels[holder]) >= level) holder--
+  return holder >= 0 && out.levels[holder] === level - 1 ? holder : -1
+}
+
 /**
  * The headings of `text` with each Properties outline left out, its lines
  * its holder's own wherever they stand (`outlines`, by the holder's index):
@@ -143,20 +156,15 @@ function headingsOf(
   i = 0
   while (i < n) {
     const level = present(h.levels[i])
-    if (isOutline(i)) {
-      let holder = out.levels.length - 1
-      while (holder >= 0 && present(out.levels[holder]) >= level) holder--
-      if (holder >= 0 && out.levels[holder] === level - 1) {
-        const from = present(h.starts[i])
-        const skipped = skipOutline(h, i, level, keep)
-        i = skipped.next
-        if (skipped.named && asked[asked.length - 1] !== holder) asked.push(holder)
-        const to = i < n ? present(h.starts[i]) : text.length
-        const list = outlines.get(holder)
-        if (list === undefined) outlines.set(holder, [[from, to]])
-        else list.push([from, to])
-        continue
-      }
+    const holder = isOutline(i) ? holderOf(out, level) : -1
+    if (holder >= 0) {
+      const from = present(h.starts[i])
+      const skipped = skipOutline(h, i, level, keep)
+      i = skipped.next
+      if (skipped.named && asked[asked.length - 1] !== holder) asked.push(holder)
+      const to = i < n ? present(h.starts[i]) : text.length
+      noteOutline(outlines, holder, from, to)
+      continue
     }
     out.starts.push(present(h.starts[i]))
     ends.push(present(endOf[i]))
@@ -206,6 +214,14 @@ const SKIP = 0
 const OWN = 1
 const WHOLE = 2
 
+/** The own lines of heading `i`, and its Properties outlines written after a child (its own lines too), onto `parts`. */
+function pushOwn(c: Cut, i: number, parts: Array<[at: number, part: string]>): void {
+  const { text, h, ends } = c
+  const own = i + 1 < h.starts.length ? Math.min(present(h.starts[i + 1]), present(ends[i])) : present(ends[i])
+  parts.push([present(h.starts[i]), text.slice(h.starts[i], own)])
+  for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push([from, text.slice(from, to)])
+}
+
 /** `c` with the headings marked `SKIP` left out, each with what is under it; one marked `OWN` keeps its own lines. */
 function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
   const { text, h, ends, next } = c
@@ -223,10 +239,7 @@ function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
       kept += present(next[i]) - i
       i = present(next[i])
     } else if (m === OWN) {
-      const own = i + 1 < n ? Math.min(present(h.starts[i + 1]), present(ends[i])) : present(ends[i])
-      parts.push([present(h.starts[i]), text.slice(h.starts[i], own)])
-      // Its Properties outlines written after a child: its own lines too.
-      for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push([from, text.slice(from, to)])
+      pushOwn(c, i, parts)
       kept++
       i++
     } else i = present(next[i])
@@ -283,6 +296,30 @@ function placedOnce(c: Cut, list: number[]): boolean {
   return true
 }
 
+/** The way up from `i` to a heading kept already, or to the top (-1), the headings passed on `chain`; the one it stops at. */
+function climb(mark: Uint8Array, up: Int32Array, i: number, chain: number[]): number {
+  chain.length = 0
+  let j = i
+  while (j !== -1 && mark[j] === SKIP) {
+    chain.push(j)
+    j = present(up[j])
+  }
+  return j
+}
+
+/** In a list where a key repeats or a child has none: each child not kept yet is kept by its own lines when it is the first of its key, else whole. */
+function keepRepeated(c: Cut, mark: Uint8Array, list: number[], made: number[]): void {
+  const keyed = count(c, list)
+  for (const x of list) {
+    if (mark[x] !== SKIP) continue
+    const y = key(c, x)
+    if (y !== null && c.h.full[x] && keyed.get(y) === x) {
+      mark[x] = OWN
+      made.push(x)
+    } else mark[x] = WHOLE
+  }
+}
+
 /**
  * Keeps every heading of `c` whose id is in `keep`, and each heading above
  * it, where the walk left it out: by its own lines, as the walk keeps a
@@ -299,12 +336,7 @@ function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: S
   const chain: number[] = []
   const reach = (i: number): void => {
     // The way up to a heading kept already, or to the top.
-    chain.length = 0
-    let j = i
-    while (j !== -1 && mark[j] === SKIP) {
-      chain.push(j)
-      j = present(up[j])
-    }
+    const j = climb(mark, up, i, chain)
     // Under a heading kept whole, it is kept.
     if (j !== -1 && mark[j] === WHOLE) return
     for (let k = chain.length - 1; k >= 0; k--) {
@@ -316,17 +348,7 @@ function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: S
           mark[at] = OWN
           made.push(at)
         } else mark[at] = WHOLE
-      } else {
-        const keyed = count(c, list)
-        for (const x of list) {
-          if (mark[x] !== SKIP) continue
-          const y = key(c, x)
-          if (y !== null && c.h.full[x] && keyed.get(y) === x) {
-            mark[x] = OWN
-            made.push(x)
-          } else mark[x] = WHOLE
-        }
-      }
+      } else keepRepeated(c, mark, list, made)
       if (mark[at] === WHOLE) return
     }
   }
@@ -546,6 +568,12 @@ function openList(c: Cut, mark: Uint8Array, list: number[], named: Set<string>, 
   }
 }
 
+/** `ids` without the ones in `drop`, in place. */
+function dropIds(ids: string[], drop: ReadonlySet<string>): void {
+  if (drop.size === 0) return
+  for (let k = ids.length - 1; k >= 0; k--) if (drop.has(present(ids[k]))) ids.splice(k, 1)
+}
+
 /**
  * A heading asked for with its rows: every child of it stays, by its own
  * lines at least, in both texts, so its list is there in full. It is then
@@ -563,10 +591,8 @@ function openRows(w: Walk, open: ReadonlySet<string>, top: string | null): void 
     }
     for (const id of openHeadings(w, c, mark, open, named)) full.add(id)
   }
-  if (full.size > 0) {
-    for (let k = w.ajar.length - 1; k >= 0; k--) if (full.has(present(w.ajar[k]))) w.ajar.splice(k, 1)
-    for (let k = w.windowed.length - 1; k >= 0; k--) if (full.has(present(w.windowed[k]))) w.windowed.splice(k, 1)
-  }
+  dropIds(w.ajar, full)
+  dropIds(w.windowed, full)
   if (topFull) {
     w.topAjar = false
     w.topWindowed = false
