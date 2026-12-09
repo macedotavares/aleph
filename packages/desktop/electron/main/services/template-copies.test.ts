@@ -151,18 +151,29 @@ describe("an edit to a Template row's text reaches its copies", () => {
     expect(row(copy)).toEqual({ content: text, kind })
   })
 
-  it.each(kinds.filter((k) => k.kind !== 'quote'))('$name, its copy made by the load', ({ source, kind, text }) => {
+  it.each(kinds)('$name, its copy made by the load', ({ source, kind, text }) => {
     const copy = copyOf(SHOP, source)
     updateBlock(ctx(), source, text, null)
     expect(row(copy)).toEqual({ content: text, kind })
   })
 
-  // Bug, macedotavares/aleph-backlog#1472: the load's broadcast (readSource
-  // in ./template-broadcast.ts) keeps no quote kind, so its copy is a plain
-  // row and the edit, bound to the source's kind, passes it by.
-  it.fails('a quote block, its copy made by the load', () => {
+  // macedotavares/aleph-backlog#1472: the load's broadcast keeps the quote
+  // kind, its place and its document, as the typed tag's copy does.
+  it('a quote block, its copy made by the load', () => {
     const copy = copyOf(SHOP, QUOTE)
     updateBlock(ctx(), QUOTE, 'Another passage.', null)
     expect(row(copy)).toEqual({ content: 'Another passage.', kind: 'quote' })
+  })
+
+  it('a quote block, its place and document carried as a typed tag carries them', () => {
+    const clip = (block: string) => db.prepare('SELECT clip_place AS p, clip_document AS d FROM blocks WHERE id = ?').get(block)
+    db.prepare("UPDATE blocks SET clip_place = 'page 4', clip_document = 'doc-1' WHERE id = ?").run(QUOTE)
+    const stale = copyOf(SHOP, QUOTE)
+    db.prepare('DELETE FROM placements WHERE block_id = ?').run(stale)
+    db.prepare('DELETE FROM blocks WHERE id = ?').run(stale)
+    loadBroadcast(db, 'proj', 0)
+    addTag(ctx(), FRESH, 'proj')
+    expect(clip(copyOf(SHOP, QUOTE))).toEqual({ p: 'page 4', d: 'doc-1' })
+    expect(clip(copyOf(SHOP, QUOTE))).toEqual(clip(copyOf(FRESH, QUOTE)))
   })
 })

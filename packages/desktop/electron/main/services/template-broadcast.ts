@@ -14,7 +14,7 @@ import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { newBlockId } from '@aleph/shared'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND, indexToKey } from '@aleph/org'
-import { CODE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, TRAIL_KIND, generateNKeysBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { insertBlocksIndexedInBulk } from './full-text.js'
 import { declinedBy } from './template-declines.js'
@@ -28,10 +28,14 @@ interface SourceRow {
   /**
    * The kind its copies keep: a code block's (C3), with its header, and a
    * search node's, with its query (FD2, docs/plans/fields.md, so "this
-   * node" finds each copy's own), and a trail's, with its question. Null on any other row.
+   * node" finds each copy's own), a trail's, with its question, and a quote
+   * block's, with its place and document (MD2), as `deepCopySubtree` makes
+   * them. Null on any other row.
    */
   code: string | null
   header: string | null
+  clipPlace: string | null
+  clipDocument: string | null
   children: SourceRow[]
 }
 
@@ -46,7 +50,8 @@ function readSource(db: Database, parentId: string): SourceRow[] {
   const rows = statement(
     db,
     'SELECT b.id AS id, b.content AS content, p.position AS position, ' +
-      `CASE WHEN b.kind IN ('${CODE_KIND}', 'search', '${TRAIL_KIND}') THEN b.kind END AS code, b.code_header AS header ` +
+      `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search', '${TRAIL_KIND}') THEN b.kind END AS code, b.code_header AS header, ` +
+      `CASE WHEN b.kind = '${QUOTE_KIND}' THEN b.clip_place END AS clipPlace, b.clip_document AS clipDocument ` +
       'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -107,7 +112,7 @@ function keysAfter(children: Child[], after: string | null, n: number): string[]
 /** What a broadcast will write: the new copies, their places, and the rows to fix after. */
 interface CopyPlan {
   readonly now: number
-  readonly blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]>
+  readonly blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null, clipPlace: string | null, clipDocument: string | null]>
   readonly placements: Array<[id: string, blockId: string, parentId: string, position: string]>
   readonly backfill: Array<[id: string, content: string, kind: string | null]>
   readonly renumber: string[]
@@ -126,7 +131,7 @@ interface LevelEntry {
 /** A new copy of `row` and everything under it, under `parentId`. */
 function copyRow(plan: CopyPlan, row: SourceRow, parentId: string, position: string): void {
   const id = newBlockId(plan.now)
-  plan.blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null])
+  plan.blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null, row.clipPlace, row.clipDocument])
   if (row.code === 'search') plan.searches.push([id, row.id])
   if (row.code === TRAIL_KIND) plan.trails.push([id, row.id])
   plan.placements.push([randomUUID(), id, parentId, position])
@@ -194,9 +199,9 @@ function writeCopies(db: Database, plan: CopyPlan, tag: string, now: number): vo
   insertBlocksIndexedInBulk(db, () => {
     statement(
       db,
-      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, created_at, updated_at) ' +
+      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, clip_place, clip_document, created_at, updated_at) ' +
         "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), NULL, ?, " +
-        "json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'), json_extract(j.value, '$[4]'), ?, ? FROM json_each(?) j",
+        "json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'), json_extract(j.value, '$[4]'), json_extract(j.value, '$[5]'), json_extract(j.value, '$[6]'), ?, ? FROM json_each(?) j",
     ).run(tag, now, now, JSON.stringify(blocks))
     statement(
       db,
