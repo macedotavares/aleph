@@ -1465,11 +1465,9 @@ test.describe('notes, search nodes and titles', () => {
       await title.click()
       await page.evaluate(() => {
         const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const el = document.activeElement as HTMLElement
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        range.collapse(false)
-        inPage(getSelection()).removeAllRanges()
-        inPage(getSelection()).addRange(range)
+        const selection = inPage(getSelection())
+        selection.selectAllChildren(el)
+        selection.collapseToEnd()
       })
       await page.keyboard.type(' #pes')
       await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('pessoa')
@@ -1484,6 +1482,8 @@ test.describe('notes, search nodes and titles', () => {
       await expect(title).toHaveText('Plans for May')
       await undo(page)
       await expect(chip).toHaveCount(0)
+      await page.locator('.app-main .breadcrumb-bar .crumb').first().click() // Home: a relaunch brings the tab back as it was
+      await expect(title).toHaveCount(0)
       await expectScreen(await afterReload(ws), HOME)
     })
   })

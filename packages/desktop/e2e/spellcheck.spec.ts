@@ -43,8 +43,10 @@ test('the editors check spelling only once the switch is on, and keep it across 
     await row(page, PLAN).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveAttribute('spellcheck', 'true')
 
+    // The window's tab comes back on the page it showed, the title checked.
     page = await ws.relaunch()
-    await gotoSection(page, 'Notebook')
+    await expect(page.locator('.hoist-title')).toHaveAttribute('spellcheck', 'true')
+    await page.locator('.app-main .breadcrumb-bar .crumb').first().click()
     await expect(editor(page, PLAN)).toHaveAttribute('spellcheck', 'true')
   } finally {
     await ws.close()

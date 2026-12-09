@@ -20,6 +20,38 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-09, the window's tabs kept (#141): the specs that relaunch or navigate
+
+Branch `claude/ecstatic-hamilton-n6gj8c`, at cdc2b01 (macedotavares/aleph-backlog#141,
+the window's tabs and the side pane back at launch). The machine: the
+cloud's container, Linux, Node 24 first on the `PATH`, Electron 44.12.1, a
+Linux package of cdc2b01. What ran: the 61 spec files that relaunch, open a
+tab or walk a section, 357 tests, in 47.0 min: 322 passed, 35 failed. Each
+failure not on the whole suite's list (2026-11-24, below) ran again on a
+package of 6cd13ed, the commit before, and on one of 501cf4f.
+
+Sorted:
+
+- **Any machine, #141's, fixed in the specs here:** `history-view.spec.ts`,
+  "a page as it was"; `leaner-files.spec.ts`, "a day's drawer holds its id
+  alone"; `spellcheck.spec.ts`, "the editors check spelling only once the
+  switch is on"; `undo-gestures.spec.ts`, "a tag typed into a hoisted title
+  comes off". Each relaunched on a hoisted page or another section and then
+  read the section's top: the window's tab now comes back on the page it
+  showed, so each goes to the page it reads first. All four pass with the
+  fix, on a package of 501cf4f with #146's change beside it.
+- **On the whole suite's list already:** 26 of the 35.
+- **Fail at 6cd13ed too, before #141:** `graph-drag.spec.ts`, "a
+  middle-button drag pans the graph", and `tag-colours.spec.ts`, "the graph
+  fills a tagged disc with the tint". Both draw the Graph in software WebGL:
+  to check on the Mac.
+- **The cloud's:** `attachments.spec.ts`, "Settings › Storage counts the
+  attachments" (Linux names the trash otherwise than "Finder's Trash"), and
+  `workspace-settings.spec.ts`, "Settings › Workspace names the zone" (Linux
+  says "your computer" where the spec reads "your Mac").
+- **Passed when run again:** `graph-drag.spec.ts`, "a press moves nothing,
+  a drag moves its node alone".
+
 ## 2026-12-09, the test audit's EB11 and EC12: parts 2 and 3's specs build with the harness
 
 Branch `claude/dazzling-lovelace-ms6ju3` (hand-off
