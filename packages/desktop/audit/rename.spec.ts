@@ -16,8 +16,14 @@
 // The budgets it reads against: the main process held 250 ms or less while
 // typing, and from the edit's end to the catch-up's last landing; every step
 // of the catch-up, and every landing of what its steps rendered (EA15b part
-// 2e), 50 ms or less on the main process. It fails when, by the idle check after the
-// catch-up, a save differed from a full render or the trash file lagged.
+// 2e), 50 ms or less on the main process. It fails when the main process was
+// held past the 250 ms (while typing, or from the edit's end), when a rendered
+// step's log line lacks its characters (the months' allowance would pass any
+// count), when, by the idle check after the catch-up, a save differed from a
+// full render or the trash file lagged, and when a large month was written
+// past its allowance. The 50 ms of a step and a landing are printed, and held
+// by the ceilings of `budgets.json` once #175 lets its next run set them (test
+// audit EC3, answered 2026-12-09).
 
 import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
@@ -40,6 +46,8 @@ interface InspectorSession {
 const profiled = process.env['PROBE_PROFILE'] === '1'
 /** A step's budget, ms. */
 const STEP_MS = 50
+/** What the main process may be held while typing, and from the edit's end to the catch-up's last landing, ms. */
+const HELD_MS = 250
 
 /** `HH:MM:SS.mmm` (UTC, as the harness stamps its lines) to ms of the day. */
 const msOfDay = (hms: string): number => {
@@ -222,6 +230,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
   console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
   const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
   let apart: string[]
+  /** What went past the 250 ms the main process may be held, and the rendered steps whose log line lacks its characters. */
+  const overBudget: string[] = []
   /** Each large month the catch-up wrote, its writes, and the most its end and the writer's bound allow (E107, `landings.ts`). */
   const largeMonths: Array<{ path: string; mb: number; writes: number; most: number }> = []
   try {
@@ -412,6 +422,11 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       heapAfter: after.memory?.heap ?? null,
     }
     Object.assign(out, summary)
+    for (const [what, ms] of [['typing', summary.typing.held ?? 0], ['the edit’s end and the catch-up', held ?? 0]] as const) {
+      if (ms > HELD_MS) overBudget.push(`${what}: main held ${String(ms)} ms, past ${HELD_MS} ms`)
+    }
+    const unlogged = steps.filter(x => x.kind === 'rendered' && x.drawn === undefined).length
+    if (unlogged > 0) overBudget.push(`${unlogged} rendered steps whose log line lacks its characters`)
     console.log(`[probe] the node's page: main held ${String(summary.opened.held)} ms, felt ${summary.opened.felt} ms`)
     console.log(`[probe] End on its page: main held ${String(summary.ended.held)} ms, felt ${summary.ended.felt} ms`)
     console.log(`[probe] typing: main held ${String(summary.typing.held)} ms, first commit ${String(summary.typing.firstCommitAfterKey)} ms after its key`)
@@ -467,6 +482,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     console.log(`[probe] saved ${file}`)
     await s.close()
   }
+  expect(overBudget, 'the main process held past its budget, or a step log without its characters').toEqual([])
   expect(apart, 'a save that differs from a full render, or a trash file that lagged the index').toEqual([])
   for (const m of largeMonths) expect(m.writes, m.path + ' written past the count its end and the bound on the pages ahead allow').toBeLessThanOrEqual(m.most)
 })
