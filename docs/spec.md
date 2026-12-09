@@ -3461,6 +3461,15 @@ over a table takes its values only.
   selected row.
 - **Duplicate**: Cmd+D, or "Duplicate N blocks" in the row menu.
 - **Dragging** a selected row's bullet drags them all.
+- **The rows' toolbar** (backlog #112, part 1 built 2026-12-09,
+  `docs/plans/rows-toolbar.md`): over two or more selected rows, however
+  they were selected, on the floating toolbar's surface above the first one
+  shown: Move to… (the menu's picker, in the toolbar's place), Duplicate,
+  Indent, Outdent, Tick done while a selected row is an open task (every
+  open task ticked, the rest left as they were), and Delete, each the same
+  write as its keys or the menu, one undo step. It stays away while a sweep
+  or a drag runs, and its buttons never take the focus. Tags and the fields
+  the rows share are its parts 2 and 3, not built.
 
 ### 11.9 Drag and Drop
 

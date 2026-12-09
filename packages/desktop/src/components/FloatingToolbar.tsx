@@ -13,9 +13,10 @@ export type ToolbarIcon = { [K in IconName]: 16 extends keyof (typeof FLUENT_ICO
 // The toolbar that floats over what it acts on (design-system D86): one row
 // of icon buttons on the overlay floor (D15, D38's glass), centred above its
 // anchor, flipping below near the top of the view, following it as the page
-// scrolls. Two toolbars stand on it: the formatting one over a mouse
-// selection (`SelectionToolbar`) and a web link's over its pill
-// (`LinkToolbar`, docs/plans/web-link-pill.md). It appears with the
+// scrolls. Three toolbars stand on it: the formatting one over a mouse
+// selection (`SelectionToolbar`), a web link's over its pill
+// (`LinkToolbar`, docs/plans/web-link-pill.md) and the rows' over a
+// selection of rows (`RowsToolbar`, docs/plans/rows-toolbar.md). It appears with the
 // overlays' pop and leaves at once, since a press on its button or a key
 // already moved on. Its buttons never take the focus, so what they act on
 // stays selected through a press.

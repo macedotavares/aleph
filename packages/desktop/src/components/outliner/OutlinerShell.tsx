@@ -18,6 +18,7 @@ import { DnDOverlay } from './DnDOverlay.js'
 import { FileDropOverlay, useFileDrop } from './useFileDrop.js'
 import { usePageEnds } from './usePageEnds.js'
 import { useQuickLook } from './useQuickLook.js'
+import { RowsToolbar } from './RowsToolbar.js'
 import { freezeOutline } from '../../lib/freeze-outline.js'
 
 // Shared shell for top-level outline-style views. Bundles the provider
@@ -218,6 +219,7 @@ function ShellCanvasWithDnD({
       <Marquee active={active} rect={rect} />
       <DnDOverlay state={dndOverlay} />
       <FileDropOverlay target={fileDrop} />
+      <RowsToolbar busy={active || dndOverlay.active} />
       {deleteDialog}
       {quickLook}
     </div>
@@ -268,6 +270,7 @@ function ShellCanvasNoDnD({
       {children}
       <Marquee active={active} rect={rect} />
       <FileDropOverlay target={fileDrop} />
+      <RowsToolbar busy={active} />
       {deleteDialog}
       {quickLook}
     </div>

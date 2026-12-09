@@ -317,6 +317,25 @@ test('the gestures', async () => {
       },
     })
 
+    // Two new rows of the day, each an open task, selected by Shift+↑ and
+    // ticked from the rows' toolbar (backlog #112).
+    const openTask = async (words: string) => {
+      await s.page.keyboard.press('Enter')
+      await s.page.keyboard.type(words)
+      const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
+      for (let i = 0; i < 3 && (await row.locator(':scope > .task-checkbox[aria-checked="false"]').count()) === 0; i++) await s.page.keyboard.press('Meta+Enter')
+    }
+    await step('Tick done, a selection', () => s.page.locator('[data-action="selection.tick-done"]').click(), {
+      prepare: async () => {
+        await onDay()
+        await openTask('audit task one')
+        await openTask('audit task two')
+        await s.page.keyboard.press('Meta+ArrowLeft')
+        await s.page.keyboard.press('Shift+ArrowUp')
+        await s.page.keyboard.press('Shift+ArrowUp')
+      },
+    })
+
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.
     await step('a live reload', async () => {

@@ -198,14 +198,14 @@ Showing 60 of 1459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1662, most imported first.
+Showing 60 of 1665, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
-- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 44 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 39 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 35 files
+- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 45 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 40 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 36 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 26 files
@@ -241,25 +241,25 @@ Showing 60 of 1662, most imported first.
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 9 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 9 files
+- `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 9 files
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
+- `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 9 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 8 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
-- `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 8 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 8 files
 - `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
+- `formatKeys` (function) packages/desktop/src/lib/actions.ts, 8 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 8 files
 - `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 8 files
 - `listingRow` (function) packages/desktop/src/lib/decoration.ts, 8 files
-- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 8 files
-- `useHoldReveal` (function) packages/desktop/src/contexts/RevealGate.tsx, 8 files
 
 ## packages/site
 
