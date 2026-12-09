@@ -269,6 +269,15 @@ test('the gestures', async () => {
       await s.page.locator('.block-context-menu-item', { hasText: 'Bring back on…' }).click()
       await s.page.locator('.calendar-date-picker-cell:not(.is-empty)').last().click()
     }, { prepare: openRowMenu })
+    // The page's row under a new row, then that row, which takes the caret,
+    // unwrapped: the page as it was (backlog #143 and #150).
+    await step('Put under a new row', () => s.page.locator('.block-context-menu-item', { hasText: 'Put under a new row' }).click(), { prepare: openRowMenu })
+    await step('Unwrap', () => s.page.locator('.block-context-menu-item', { hasText: 'Unwrap' }).click(), {
+      prepare: async () => {
+        const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
+        await row.click({ button: 'right' })
+      },
+    })
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.

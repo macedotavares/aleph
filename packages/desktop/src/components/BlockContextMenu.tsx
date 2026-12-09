@@ -69,6 +69,11 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // Bring back on…: the node placed on a day picked from today on, as well
   // as where it is (backlog #128). One block's, with a place of its own.
   onBringBack?: (() => void) | undefined
+  // Put under a new row (backlog #143): the row, or `batchCount` rows of one
+  // list, under a new row made in their place.
+  onWrap?: (() => void) | undefined
+  // Unwrap (backlog #150): the row's own rows lifted into its place.
+  onUnwrap?: (() => void) | undefined
   // Opened on a row of a multi-selection: how many blocks Move to… takes.
   batchCount?: number | undefined
   // Right-clicked on an inline link pill: edit that link's label.
@@ -167,6 +172,8 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
       p.onDuplicate,
       { keys: 'Mod+D' },
     )
+    add('wrap', p.batchCount !== undefined && p.batchCount > 1 ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
+    add('unwrap', 'Unwrap', p.onUnwrap)
   })
   // Where to see it.
   group(() => {

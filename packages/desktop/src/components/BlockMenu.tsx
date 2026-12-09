@@ -61,6 +61,10 @@ interface BlockMenuProps {
   onDelete: () => void
   deleteLabel?: string | undefined
   batch?: MenuBatch | null | undefined
+  /** Put under a new row (backlog #143): this row, or the selection's when `batch` says so. */
+  onWrap?: (() => void) | undefined
+  /** Unwrap (backlog #150): the row's own rows into its place, the row deleted. */
+  onUnwrap?: (() => void) | undefined
   /** A copy of the row right after it, as Cmd+D makes. Absent where a row can't be copied. */
   onDuplicate?: (() => void) | undefined
   /** A link pill in the rendering's own text that the menu was opened on. */
@@ -120,6 +124,8 @@ export function BlockMenu({
   deleteLabel,
   batch,
   onDuplicate,
+  onWrap,
+  onUnwrap,
   pill,
   editorRef,
   extraItems,
@@ -216,6 +222,8 @@ export function BlockMenu({
     onBringBack: batch || !movablePlacement ? undefined : () => { setBringBackAt(anchorRef.current?.getBoundingClientRect() ?? null) },
     batchCount: batch?.blockIds.length,
     onDuplicate: batch ? batch.duplicate : onDuplicate,
+    onWrap,
+    onUnwrap: batch ? undefined : onUnwrap,
     onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
     setFieldEntries,
     offers,

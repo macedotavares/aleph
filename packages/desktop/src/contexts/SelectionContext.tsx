@@ -12,6 +12,15 @@ export interface SelectionActions {
   duplicateSelected: () => Promise<void>
   /** Block ids of the rows a batch acts on (top-most selected). */
   selectedBlockIds: () => string[]
+  /** Those rows' places, in the order shown: what Put under a new row takes (backlog #143). */
+  selectedRows: () => PlacedRow[]
+}
+
+/** A row of the outline by its place: the placement it stands for, its node and the list it is in. */
+export interface PlacedRow {
+  placementId: string
+  blockId: string
+  parentId: string
 }
 
 // IDs in this context are per-row keys (placementId or `value:<valueId>`),

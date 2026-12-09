@@ -3659,7 +3659,8 @@ allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
 Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Bring back on… · View… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
 block · Show in graph · Duplicate /
-Duplicate N blocks · Delete block
+Duplicate N blocks · Put under a new row / Put N blocks under a new row ·
+Unwrap · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
 
@@ -3672,6 +3673,19 @@ node's own link, `[[id:…]]`, which Emacs follows. A day the row is on
 already takes nothing. One undo step takes it off the day and leaves the
 day. Offered on one row with a place of its own, not on a selection, a
 value, a day or an anchor.
+
+**Put under a new row** (backlog #143, 2026-12-09) makes an empty row where
+the row stands, or the first of a selection's rows, and puts the row, or
+every top-most selected row, under it in their order, the new row open and
+holding the caret. A selection's rows must share one list; rows of several
+lists ring. **Unwrap** (backlog #150) lifts a row's own rows into its place,
+in their order, and deletes the row, as its Delete would (an empty one for
+good, any other to the Trash). It is offered on a row with rows of its own
+that stands in one place and carries no tag: a clone's rows are every
+place's, and a tag's Template rows are the tag's. Each is one undo step,
+offered where Duplicate is (a row of the tree, not a tag, a field, a day or
+the Library's top), and neither is in the window's rules at the key: both go
+the main process's way.
 
 On a pill, the menu opens with Edit label and, after it, "Set as <field>"
 for each of the row's fields that accept the pill's node (FD1, 2026-10-09,

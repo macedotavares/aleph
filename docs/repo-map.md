@@ -11,13 +11,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 636, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 261 files
-- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 85 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 79 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 75 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
-- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 36 files
+- `present` (function) packages/shared/src/present.ts, 262 files
+- `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 86 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 80 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 76 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 44 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
+- `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 37 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
@@ -26,8 +26,8 @@ Showing 50 of 636, most imported first.
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
+- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 21 files
-- `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
@@ -198,13 +198,13 @@ Showing 60 of 1459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1652, most imported first.
+Showing 60 of 1654, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 134 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 135 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
-- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 42 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 37 files
+- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 43 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 38 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 33 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
@@ -216,10 +216,10 @@ Showing 60 of 1652, most imported first.
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
+- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
-- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 13 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files

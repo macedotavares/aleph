@@ -894,12 +894,9 @@ export function useSelectionActions(
       setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
     }
 
-    actionsRef.current = {
-      deleteSelected,
-      moveSelectedTo,
-      duplicateSelected,
-      selectedBlockIds: () => structuralRows().map((r) => r.blockId ?? '').filter(Boolean),
-    }
+    const placedRows = () => structuralRows().flatMap((r) => (r.blockId === null ? [] : [{ placementId: present(r.placementId), blockId: r.blockId, parentId: present(r.parentBlockId) }]))
+    actionsRef.current = { deleteSelected, moveSelectedTo, duplicateSelected, selectedRows: placedRows,
+      selectedBlockIds: () => structuralRows().map((r) => r.blockId ?? '').filter(Boolean) }
 
     // Shift+↑/↓ grow or shrink the selection a row at a time. The anchor,
     // the row it started from, stays; the far end moves. Shift+↑/↓ from
