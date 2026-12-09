@@ -21,6 +21,7 @@ import type {
   SearchQuery,
   SemanticHit,
   SemanticStatus,
+  SnapshotFormula,
   ViewGroup,
   WorkspaceDevices,
 } from '@aleph/shared'
@@ -215,6 +216,9 @@ interface FormulasPort {
   fact(id: string): KeptFormula | undefined
   /** Each id's value as a link to it yields it. */
   valuesOf(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula>
+  isFormula(node: string): boolean
+  /** The named formulas' results as shown at rest; those still pending are left out. */
+  snapshotOf(ids: readonly string[]): Map<string, SnapshotFormula>
 }
 
 /** The long sorted lists and the Library's orphans kept (`list-kept.ts`). */

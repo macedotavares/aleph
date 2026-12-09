@@ -170,9 +170,9 @@ export type ShapeFilter = 'children' | 'multi-placed'
  * Which kind a Kind clause matches: what a block is for, from its `:KIND:`,
  * or what its text holds, from `blocks.type` (FD3).
  */
-export type KindFilter = 'search' | 'code' | 'quote' | 'trail' | 'link' | 'number' | 'date'
+export type KindFilter = 'search' | 'code' | 'quote' | 'trail' | 'link' | 'number' | 'date' | 'formula'
 
-export const KIND_FILTERS: readonly KindFilter[] = ['search', 'code', 'quote', 'trail', 'link', 'number', 'date']
+export const KIND_FILTERS: readonly KindFilter[] = ['search', 'code', 'quote', 'trail', 'link', 'number', 'date', 'formula']
 
 /** Where a block came from, as the Origin clause asks it: anywhere but Aleph's own typing, or one place. */
 export type OriginFilter = 'elsewhere' | 'pasted' | 'phone' | 'app'

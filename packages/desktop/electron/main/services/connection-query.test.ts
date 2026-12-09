@@ -52,6 +52,7 @@ describe('a search an app writes', () => {
       { kind: 'time', field: 'edited', op: 'before', date: '2026-09-30T12:00' },
       { kind: 'shape', shape: 'multi-placed' },
       { kind: 'block-kind', is: 'search' },
+      { kind: 'block-kind', is: 'formula' },
       { kind: 'origin', from: 'app', edited: 'no' },
       { kind: 'not', child: { kind: 'task', state: 'any' } },
     ]

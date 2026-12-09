@@ -86,6 +86,8 @@ const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefin
   ['words', { kind: 'text', text: 'Text' }, 2],
   ['a phrase', { kind: 'text', text: 'Row 1', exact: true }],
   ['a kind', { kind: 'block-kind', is: 'link' }],
+  ['a formula kind', { kind: 'block-kind', is: 'formula' }],
+  ['not a formula kind', { kind: 'not', child: { kind: 'block-kind', is: 'formula' } }, 3],
   ['child of Home, two at most', { kind: 'relation', relation: 'child-of', target: HOME }, 2],
   ['child of the project', { kind: 'relation', relation: 'child-of', target: PROJECT }],
   ['parent of the step', { kind: 'relation', relation: 'parent-of', target: STEP }],

@@ -70,6 +70,7 @@ How a workspace is organised:
 - A node can appear in several places. Each place shows the same node, so an edit shows in all of them. references lists a node's places, the nodes whose text mentions it, and the properties holding it as a value. To mention a node in text, write its link: [[id:<id>][<its text>]]. A node whose whole text is one link shows the linked node in that place.
 - A task is a node with a checkbox, open or done. tick marks it done; untick opens it again. add_nodes makes one with "task": "open". A tag can make every node carrying it a task.
 - A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
+- A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone.
 
 How to work:
 - Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.
@@ -113,7 +114,7 @@ const QUERY = {
 - {"kind":"task","state":"open"}: open, done, or any.
 - {"kind":"time","field":"created","op":"within","days":7}: "field": created, edited, or done (when a task was ticked). op: on, before or after a "date" (YYYY-MM-DD; YYYY-MM-DDTHH:MM with before and after; "today" with on), or within the last "days".
 - {"kind":"shape","shape":"multi-placed"}: in two or more places. "children": has child nodes.
-- {"kind":"block-kind","is":"search"}: search, code, quote, trail, link, number or date.
+- {"kind":"block-kind","is":"search"}: search, code, quote, trail, link, number, date or formula.
 - {"kind":"origin","from":"app"}: written outside Aleph's own typing: elsewhere, pasted, phone or app. "edited": "yes" or "no", whether the person edited it since.
 Example, the open tasks of a project held in a Project property: {"kind":"all","children":[{"kind":"task","state":"open"},{"kind":"property","key":"Project","op":"eq","values":[{"node":"0196f3a2"}]}]}`,
 }
@@ -154,7 +155,7 @@ export const TOOLS: ToolDef[] = [
     name: 'read_node',
     title: 'Read a node',
     description:
-      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty. For a search node, its search and how many nodes it lists: read_search_node reads them.",
+      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out.",
     inputSchema: object({ id: ID, depth: { type: 'number', description: 'Levels of child nodes, 1 to 4; 2 by default.' } }, ['id']),
     annotations: READ,
   },
@@ -388,12 +389,23 @@ function mentionsOf(content: string): Array<{ id: string; text: string }> {
 }
 
 /** A node as an app reads it: its id, its text with links as their labels, its tags, its task, the nodes it mentions. */
+/** A formula node's result as an app reads it: its value as Aleph shows it, its error with the token and words Aleph shows, or that it is still being worked out. Nothing for any other node. */
+function formulaOf(ctx: Ctx, id: string): Record<string, unknown> {
+  const keeper = ctx.formulas
+  if (keeper?.isFormula(id) !== true) return {}
+  const shown = keeper.snapshotOf([id]).get(id)
+  if (shown === undefined) return { calculating: true }
+  if (shown.error !== undefined) return { error: shown.error }
+  return { value: shown.value }
+}
+
 function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: string | null } }) {
   const tags = getBlockTags(ctx, row.block.id).map((t) => t.tag)
   const mentions = mentionsOf(row.block.content)
   return {
     id: row.block.id,
     text: shownText(ctx, row.block.id, row.block.content),
+    ...formulaOf(ctx, row.block.id),
     ...(tags.length > 0 ? { tags } : {}),
     ...(row.block.task ? { task: row.block.task === 'todo' ? 'open' : row.block.task } : {}),
     ...(mentions.length > 0 ? { mentions } : {}),
@@ -690,6 +702,7 @@ async function readNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
       id,
       ...(date !== null ? { date } : {}),
       text: date !== null ? dayText(date) : stripOrgLinks(block.content),
+      ...formulaOf(ctx, id),
       ...(block.note ? { note: block.note } : {}),
       ...(tags.length > 0 ? { tags } : {}),
       ...(block.task ? { task: block.task === 'todo' ? 'open' : block.task } : {}),
