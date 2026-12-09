@@ -170,6 +170,7 @@ struct RowView: View {
         if pending { return .pending }
         if row.cycle { return .cycle }
         if node.kind == "search" { return .search }
+        if node.kind == "formula" { return .formula }
         if graph.derived.tagOf[row.node] != nil { return .tag }
         if let field = graph.snapshot?.fields[row.node] { return .field(type: field.type) }
         if row.clone { return .diamond }
@@ -249,6 +250,8 @@ struct RowContent: View {
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Ink.codeGround, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        case "formula" where node.formula != nil:
+            FormulaRest(formula: node.formula!, font: font)
         case "quote":
             text
                 .padding(.leading, 6)

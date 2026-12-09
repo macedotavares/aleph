@@ -70,7 +70,7 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     let title: String
     /// Its text as runs, only when it holds markup.
     let runs: [SnapshotRun]?
-    /// `search`, `code`, `quote`, `trail`, `options`, `fields` or `template`.
+    /// `search`, `code`, `quote`, `trail`, `formula`, `options`, `fields` or `template`.
     let kind: String?
     let note: String?
     /// `todo` or `done`.
@@ -93,6 +93,21 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var madeAt: String? = nil
     /// Its list's filter, run by the Mac: the rows under it show only where it names them.
     var filter: SnapshotFilter? = nil
+    /// A formula row's result as the Mac worked it out (FX2); the phone works out none.
+    var formula: SnapshotFormula? = nil
+}
+
+/// A formula row's result as it shows at rest: its name when it has one, and
+/// its value as the Mac shows it, or an error's token and the words saying why.
+nonisolated struct SnapshotFormula: Decodable, Sendable, Equatable {
+    let name: String?
+    let value: String?
+    let error: FormulaError?
+
+    nonisolated struct FormulaError: Decodable, Sendable, Equatable {
+        let token: String
+        let words: String
+    }
 }
 
 /// A filtered list as the Mac shows it: the rows its filter matches, each under its parents.
