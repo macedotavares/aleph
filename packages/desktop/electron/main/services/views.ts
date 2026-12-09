@@ -161,32 +161,40 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
   if (view !== null && !isNoView(view) && statement(db, `SELECT 1 WHERE ${schemaList('?')}`).get(blockId) !== undefined) {
     throw AppError.invalidInput('a tag, a field and their containers take no view')
   }
-  const field = (id: string | null) =>
-    id === null || statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
-  if (view !== null && !field(view.sort?.propertyId ?? null)) throw AppError.invalidInput('no such field to sort by')
-  if (view !== null && !field(view.groupPropertyId)) throw AppError.invalidInput('no such field to group by')
-  if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
-  if (view?.showFields != null && !view.showFields.every(field)) throw AppError.invalidInput('no such field to show')
+  checkViewFields(db, view)
   const now = nowMs()
   const shown = view?.showFields == null ? view : { ...view, showFields: [...new Set(view.showFields)] }
   writeViewRow(db, blockId, shown, now)
   // The Library's view is the folder's settings', and no file's (EA12c).
   if (blockId === LIBRARY_BLOCK_ID) {
-    if (ctx.folder !== undefined) {
-      const row = shown === null ? null : viewRowValues(shown)
-      const keys = drawerKeys(db)
-      const lines = row === null ? null : viewDrawerValues(
-        { ...row, sortDesc: row.sortDesc === 1, hideDone: row.hideDone === 1, showFields: shown?.showFields ?? null, showPath: row.showPath === 1 },
-        id => keys.get(id) ?? null,
-      )
-      updateWorkspaceSettings(ctx.folder, () => ({ library: { view: lines } }))
-    }
+    if (ctx.folder !== undefined) writeLibraryView(ctx.folder, db, shown)
     return
   }
   // A view is something the user made: the block's time moves, as a search
   // node's does when its query changes.
   statement(db, 'UPDATE blocks SET updated_at = ? WHERE id = ?').run(now, blockId)
   ctx.requestOrgSync()
+}
+
+/** The fields a view names (sort, group, shown) are fields that exist. */
+function checkViewFields(db: Database, view: BlockView | null): void {
+  const field = (id: string | null) =>
+    id === null || statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined
+  if (view !== null && !field(view.sort?.propertyId ?? null)) throw AppError.invalidInput('no such field to sort by')
+  if (view !== null && !field(view.groupPropertyId)) throw AppError.invalidInput('no such field to group by')
+  if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
+  if (view?.showFields != null && !view.showFields.every(field)) throw AppError.invalidInput('no such field to show')
+}
+
+/** The Library's view into the folder's settings. */
+function writeLibraryView(folder: NonNullable<Ctx['folder']>, db: Database, shown: BlockView | null): void {
+  const row = shown === null ? null : viewRowValues(shown)
+  const keys = drawerKeys(db)
+  const lines = row === null ? null : viewDrawerValues(
+    { ...row, sortDesc: row.sortDesc === 1, hideDone: row.hideDone === 1, showFields: shown?.showFields ?? null, showPath: row.showPath === 1 },
+    id => keys.get(id) ?? null,
+  )
+  updateWorkspaceSettings(folder, () => ({ library: { view: lines } }))
 }
 
 /** Each live field's drawer key, by its definition's id: what a drawer names it by. */
@@ -415,6 +423,36 @@ export interface ViewKey<T> {
   key: number | string | FieldValue | null
 }
 
+/** Rows in their group field's value order, those with none last; 0 when the groups tie. */
+function compareGroups<T>(groupField: FieldFacts | null, a: ViewKey<T>, b: ViewKey<T>): number {
+  if (groupField === null) return 0
+  // Groups in their value's order; the rows with none last.
+  const ga = a.groupValue
+  const gb = b.groupValue
+  if (ga === undefined || gb === undefined) return ga !== gb ? (ga === undefined ? 1 : -1) : 0
+  const g = compareValues(groupField, ga, gb)
+  if (g !== 0) return g
+  // Values the comparison calls equal ("Lisboa", "lisboa") but that
+  // head groups of their own still keep each group's rows together.
+  const ka = a.group?.key ?? ''
+  const kb = b.group?.key ?? ''
+  return ka !== kb ? (ka < kb ? -1 : 1) : 0
+}
+
+/** Rows by their sort keys, the rows with none last whichever way the sort runs; 0 when the keys tie. */
+function compareSortKeys<T>(sortField: FieldFacts | null, dir: number, a: ViewKey<T>, b: ViewKey<T>): number {
+  if (a.key === null || b.key === null) return a.key !== b.key ? (a.key === null ? 1 : -1) : 0
+  const c =
+    typeof a.key === 'number' && typeof b.key === 'number'
+      ? a.key - b.key
+      : typeof a.key === 'string' && typeof b.key === 'string'
+        ? collator.compare(a.key, b.key)
+        : sortField !== null && typeof a.key === 'object' && typeof b.key === 'object'
+          ? compareValues(sortField, a.key, b.key)
+          : 0
+  return c * dir
+}
+
 /**
  * A view's order (`placeInView`) as a key for each row and one comparison,
  * so a list kept in its view places a changed row where a sort would (EA10,
@@ -465,36 +503,11 @@ export function viewOrder<T extends Orderable>(
   })
   const dir = view.sort?.desc === true ? -1 : 1
   const compare = (a: ViewKey<T>, b: ViewKey<T>): number => {
-    if (groupField !== null) {
-      // Groups in their value's order; the rows with none last.
-      const ga = a.groupValue
-      const gb = b.groupValue
-      if (ga === undefined || gb === undefined) {
-        if (ga !== gb) return ga === undefined ? 1 : -1
-      } else {
-        const g = compareValues(groupField, ga, gb)
-        if (g !== 0) return g
-        // Values the comparison calls equal ("Lisboa", "lisboa") but that
-        // head groups of their own still keep each group's rows together.
-        const ka = a.group?.key ?? ''
-        const kb = b.group?.key ?? ''
-        if (ka !== kb) return ka < kb ? -1 : 1
-      }
-    }
+    const byGroup = compareGroups(groupField, a, b)
+    if (byGroup !== 0) return byGroup
     if (view.sort !== null) {
-      if (a.key === null || b.key === null) {
-        if (a.key !== b.key) return a.key === null ? 1 : -1
-      } else {
-        const c =
-          typeof a.key === 'number' && typeof b.key === 'number'
-            ? a.key - b.key
-            : typeof a.key === 'string' && typeof b.key === 'string'
-              ? collator.compare(a.key, b.key)
-              : sortField !== null && typeof a.key === 'object' && typeof b.key === 'object'
-                ? compareValues(sortField, a.key, b.key)
-                : 0
-        if (c !== 0) return c * dir
-      }
+      const bySort = compareSortKeys(sortField, dir, a, b)
+      if (bySort !== 0) return bySort
     }
     if (a.tie[0] !== b.tie[0]) return a.tie[0] < b.tie[0] ? -1 : 1
     return a.tie[1] - b.tie[1]
@@ -543,18 +556,7 @@ function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Ma
         'WHERE pd.id = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
     ).get(propertyId) as { name: string; type: string } | undefined
     if (def === undefined) continue
-    const values = new Map<string, string[]>()
-    for (const r of statement(db, 'SELECT bp.block_id AS block_id, v.value AS value, rb.content AS ref_text FROM block_properties bp ' +
-          'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks rb ON rb.id = v.ref_block_id ' +
-          'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
-          'ORDER BY bp.block_id, v.position ASC, v.rowid ASC')
-      .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref_text: string | null }>) {
-      const text = def.type === 'date' ? r.value : (r.ref_text ?? r.value)
-      if (text.trim() === '') continue
-      const list = values.get(r.block_id)
-      if (list) list.push(text)
-      else values.set(r.block_id, [text])
-    }
+    const values = shownValues(db, propertyId, def.type, rowIds)
     const name = rowText(def.name)
     for (const [rowId, list] of values) {
       const detail: ViewDetail = { propertyId, name, type: def.type, values: list }
@@ -564,4 +566,21 @@ function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Ma
     }
   }
   return out
+}
+
+/** One field's non-blank values for each of `rowIds`, a date as its string, a block as its text. */
+function shownValues(db: Database, propertyId: string, type: string, rowIds: string[]): Map<string, string[]> {
+  const values = new Map<string, string[]>()
+  for (const r of statement(db, 'SELECT bp.block_id AS block_id, v.value AS value, rb.content AS ref_text FROM block_properties bp ' +
+        'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks rb ON rb.id = v.ref_block_id ' +
+        'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
+        'ORDER BY bp.block_id, v.position ASC, v.rowid ASC')
+    .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref_text: string | null }>) {
+    const text = type === 'date' ? r.value : (r.ref_text ?? r.value)
+    if (text.trim() === '') continue
+    const list = values.get(r.block_id)
+    if (list) list.push(text)
+    else values.set(r.block_id, [text])
+  }
+  return values
 }
