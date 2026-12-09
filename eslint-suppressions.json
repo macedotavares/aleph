@@ -752,10 +752,7 @@
       "count": 2
     },
     "complexity": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 3
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -1638,20 +1635,6 @@
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/template-broadcast.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {

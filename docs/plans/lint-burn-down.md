@@ -857,3 +857,37 @@ field-defaults, places, semantic-documents, search-kept, trail-search, trail-kee
 value-labels, useAutoRenamePills, enter-hold, editor-dom, history-store, pill-link-click). One timing
 assertion in `statement-scans.test.ts` failed under load and passed alone. Not run: e2e, timings, the
 shared and site tests (no file of theirs changed).
+
+## Pass 9: `max-depth`, `complexity`, `max-lines-per-function` in pure modules (2026-12-09)
+
+| Rule | Before | After |
+| --- | --- | --- |
+| `max-depth` | 55 | 45 |
+| `complexity` | 185 | 178 |
+| `max-lines-per-function` | 214 | 211 |
+
+Cleared: `shared/formula/lex.ts` (one reader per token kind), `shared/snapshot-format.ts` (one check per
+section), `org/parse.ts` (the drawer keys are two lookup tables and `readDrawerLine`; `finishBlock`,
+`readBodyLine`, `readInsideBlock`, `readPlanning`), `org/part.ts` (`readInPart` is a walk, a keep and an open
+phase over one `Walk` state), `org/properties-outline.ts` (`foldValue`), `services/template-broadcast.ts`
+(`planCopies` then `writeCopies`, SQL verbatim), `history/workspace-history.ts` (`scanOut`).
+
+Lessons:
+
+- A function split out of a long one can trip `sonarjs/cognitive-complexity` and `max-params`, whose
+  frozen counts are per file and cannot rise. Run `eslint --pass-on-unpruned-suppressions` on the file
+  before the commit; the hook runs it and refuses a rise. Shared state goes in one object (`Walk`,
+  `CopyPlan`) so helpers keep to five parameters.
+- A file at its size ceiling cannot grow: `workspace-history.ts` gave back its comment lines.
+- A table of prefix readers replaces a prefix chain only when every key ends in `:`, so a first-match
+  order cannot change the result (`parse.ts`, `Object.hasOwn` guards the lookup).
+
+Left, with the reason: `open-workspace.ts` (`openWorkspaceIndex`, 267 lines, complexity 102, 14 depth
+findings: a launch sequence of order-dependent steps, wants a plan of its own), `history-store.ts`
+`applyCommand` (renderer, 442 lines), `graph-settle.ts` (Graph kernel), `serialize.ts` (save path), and the
+held folders from pass 8. `workspace-history.ts` `plan` (complexity 41) remains.
+
+Checks: eslint on each file with an empty suppression file, `lint:prune`, `tsc` for org, shared and the
+desktop node program, `check:ratchet` and the commit hook, the org and shared formula/snapshot suites, and
+the desktop tests of template copies and declines, history, `found-job`, `reload-parts`, `load-version`.
+Not run: e2e, timings, the full suite.
