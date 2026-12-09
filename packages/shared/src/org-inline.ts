@@ -213,6 +213,13 @@ export function readStyled(segments: readonly InlineSegment[]): StyledPiece[] {
   return joinNeighbours(settled)
 }
 
+/** One piece of a gap: it takes the highlight when the gap is joined, and a link in a gap that is not joined loses it. */
+function settleOne(p: { em?: readonly Emphasis[] }, join: boolean, linkOutside: boolean): void {
+  const em = p.em ?? []
+  if (join && !em.includes('highlight')) p.em = sortEmphasis([...em, 'highlight'])
+  else if (!join && linkOutside && em.includes('highlight')) p.em = em.filter(e => e !== 'highlight')
+}
+
 /**
  * Highlight around links (docs/plans/selection-toolbar.md). Org reads
  * `==…==` as verbatim, and a link inside it as text, so the writer leaves
@@ -240,9 +247,7 @@ export function settleHighlight<T extends { kind: string; em?: readonly Emphasis
     const join = lit(out[a - 1]) && lit(out[b + 1])
     for (let x = a; x <= b; x++) {
       const p = present(out[x])
-      const em = p.em ?? []
-      if (join && !em.includes('highlight')) p.em = sortEmphasis([...em, 'highlight'])
-      else if (!join && isLink(p) && em.includes('highlight')) p.em = em.filter(e => e !== 'highlight')
+      settleOne(p, join, !join && isLink(p))
     }
     k = b + 1
   }
@@ -318,6 +323,13 @@ function closingIn(b: string, mark: OrgCodeMark, styles: readonly Emphasis[]): {
  * under it can't carry (`codeStyles`).
  */
 function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
+  const units = unitsFromPieces(pieces)
+  for (const e of EMPHASES) trimEmphasis(units, e)
+  return units
+}
+
+/** The pieces as units, a character each; a code span's edge spaces go outside it. */
+function unitsFromPieces(pieces: readonly InlinePiece[]): Unit[] {
   const units: Unit[] = []
   const chars = (t: string, em: Set<Emphasis>) => {
     for (const ch of t.replace(ZWSP_RE, '')) units.push({ kind: 'char', ch, em: new Set(em) })
@@ -339,24 +351,31 @@ function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
       chars(t.slice(lead.length + body.length), em)
     }
   }
-  for (const e of EMPHASES) {
-    let k = 0
-    while (k < units.length) {
-      if (!present(units[k]).em.has(e)) {
-        k++
-        continue
-      }
-      let end = k
-      while (end < units.length && present(units[end]).em.has(e)) end++
-      let first = k
-      while (first < end && blank(present(units[first]))) first++
-      let last = end - 1
-      while (last >= first && blank(present(units[last]))) last--
-      for (let x = k; x < end; x++) if (x < first || x > last) present(units[x]).em.delete(e)
-      k = end
-    }
-  }
   return units
+}
+
+/** Each run of units under style `e` drops the style from its edge spaces, and wholly when it is all spaces. */
+function trimEmphasis(units: Unit[], e: Emphasis): void {
+  let k = 0
+  while (k < units.length) {
+    if (!present(units[k]).em.has(e)) {
+      k++
+      continue
+    }
+    let end = k
+    while (end < units.length && present(units[end]).em.has(e)) end++
+    trimRun(units, k, end, e)
+    k = end
+  }
+}
+
+/** The units from `k` to `end`, one run under `e`: `e` goes from a space at either edge. */
+function trimRun(units: Unit[], k: number, end: number, e: Emphasis): void {
+  let first = k
+  while (first < end && blank(present(units[first]))) first++
+  let last = end - 1
+  while (last >= first && blank(present(units[last]))) last--
+  for (let x = k; x < end; x++) if (x < first || x > last) present(units[x]).em.delete(e)
 }
 
 /**

@@ -3590,7 +3590,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/shared/src/origin.ts": {
