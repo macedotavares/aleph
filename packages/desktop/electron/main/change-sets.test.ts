@@ -735,7 +735,7 @@ const RELOAD_EDITS: ReadonlyArray<readonly [string, (text: string) => string]> =
   ],
 ]
 
-/** A task ticked outside: the reload deletes and writes the row again, and its change set names no list, so the parents' counts stay as they were in a window. */
+/** A task ticked outside: the reload deletes and writes the row again, and its change set names the lists whose counts changed. */
 const TICKED = (t: string) => editing(t, WRITE, (lines, at) => void (lines[at] = (lines[at] ?? '').replace('TODO', 'DONE')))
 
 describe("a reload by heading's change sets, held to what a window shows", () => {
@@ -776,8 +776,7 @@ describe("a reload by heading's change sets, held to what a window shows", () =>
     })
   }
 
-  // A bug, macedotavares/aleph-backlog#1327: a task ticked in a file changes its parents' counts, and the change set leaves them out.
-  it.fails('after a task ticked, the change set names the lists whose counts changed', () => {
+  it('after a task ticked, the change set names the lists whose counts changed', () => {
     expect(reloaded(TICKED).length).toBeGreaterThan(0)
   })
 
