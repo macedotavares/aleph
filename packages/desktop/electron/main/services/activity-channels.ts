@@ -273,6 +273,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   placements_under: READ,
   count_rows_under: READ,
   create_placement: { target: x => ({ block: str(x['blockId']), parent: str(x['parentId']) }) },
+  place_on_day: { target: x => ({ block: str(x['blockId']), detail: { day: `${String(x['year'])}-${String(x['month'])}-${String(x['day'])}` } }) },
   move_placement: placed('placementId', x => ({ to: x['newParentId'] })),
   remove_placement: placed('placementId'),
   // A row's gesture made at the key (P4): its first op's row, where it stood

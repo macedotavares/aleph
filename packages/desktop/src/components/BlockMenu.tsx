@@ -6,10 +6,11 @@ import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
 import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
+import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { useBlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { refreshGraphMembership } from '../hooks/useGraphMembership.js'
 import { useEditLinkLabel } from '../hooks/useEditLinkLabel.js'
-import { useMoveTo } from '../hooks/useMoveTo.js'
+import { useMoveTo, useBringBackOn, fromToday } from '../hooks/useMoveTo.js'
 import { useFieldMentionEntries } from '../hooks/useFieldMention.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useInSidePane, useSidePane } from '../contexts/SidePaneContext.js'
@@ -142,6 +143,9 @@ export function BlockMenu({
     namesFixed: namesFixed ?? false,
   })
   const moveTo = useMoveTo()
+  const bringBackOn = useBringBackOn()
+  // Bring back on…'s picker, under the rendering (backlog #128).
+  const [bringBackAt, setBringBackAt] = useState<DOMRect | null>(null)
   const editLinkLabel = useEditLinkLabel(editorRef, blockId)
   const [moveToAnchor, setMoveToAnchor] = useState<HTMLElement | null>(null)
   // The selection the batch picker moves, kept past the menu's close.
@@ -209,6 +213,7 @@ export function BlockMenu({
     extraItems,
     linkItems,
     onMoveTo: batch ? () => { setBatchMove({ anchor: anchorRef.current, batch }) } : openMoveTo,
+    onBringBack: batch || !movablePlacement ? undefined : () => { setBringBackAt(anchorRef.current?.getBoundingClientRect() ?? null) },
     batchCount: batch?.blockIds.length,
     onDuplicate: batch ? batch.duplicate : onDuplicate,
     onEditLinkLabel: pill ? () => { setLabelPill(pill) } : undefined,
@@ -252,6 +257,19 @@ export function BlockMenu({
           pill={labelPill}
           onSave={(label, opts) => { void editLinkLabel(labelPill, label, opts) }}
           onClose={() => { setLabelPill(null) }}
+        />
+      )}
+      {bringBackAt && (
+        <CalendarDatePicker
+          anchorRect={bringBackAt}
+          isDayOpen={fromToday}
+          onPick={(year, month, day) => {
+            setBringBackAt(null)
+            bringBackOn(blockId, year, month, day).catch((err: unknown) => {
+              console.error('bring back on… refused', err)
+            })
+          }}
+          onClose={() => { setBringBackAt(null) }}
         />
       )}
       {moveToAnchor && movablePlacement && (

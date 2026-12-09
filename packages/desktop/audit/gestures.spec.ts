@@ -248,21 +248,27 @@ test('the gestures', async () => {
       await s.page.locator('.global-search-input').pressSequentially(t.word, { delay: 80 })
     }, { prepare: onPage })
     await s.page.keyboard.press('Escape')
+    // The menu of the page's row that holds the caret.
+    const openRowMenu = async () => {
+      await onPage()
+      const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
+      await row.click({ button: 'right' })
+    }
     await step('Move to…, typing', async () => {
       await s.page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
       // Typed into the picker's field, focused first: it shows a frame before
       // it takes the focus, and a key sent in between reached the page's row,
       // which saved (2026-11-28, two runs in three).
       await s.page.locator('.picker-search').pressSequentially(t.word, { delay: 80, timeout: 60_000 })
-    }, {
-      prepare: async () => {
-        await onPage()
-        const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
-        await row.click({ button: 'right' })
-      },
-    })
+    }, { prepare: openRowMenu })
     await s.page.keyboard.press('Escape')
     await s.page.keyboard.press('Escape')
+    // The page's row placed on a day, made if it has none (backlog #128): the
+    // month's last day, which is today or after it.
+    await step('Bring back on…, a day picked', async () => {
+      await s.page.locator('.block-context-menu-item', { hasText: 'Bring back on…' }).click()
+      await s.page.locator('.calendar-date-picker-cell:not(.is-empty)').last().click()
+    }, { prepare: openRowMenu })
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.

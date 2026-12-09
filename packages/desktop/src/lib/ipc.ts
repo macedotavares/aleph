@@ -942,13 +942,13 @@ export async function placementsUnder(rootId: string, placementIds: string[]): P
   return invoke<string[]>('placements_under', { rootId, placementIds })
 }
 
-export async function createPlacement(
-  blockId: string,
-  parentId: string | null,
-  position: string,
-  isReference?: boolean, placementId?: string,
-): Promise<Placement> {
+export async function createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean, placementId?: string): Promise<Placement> {
   return invoke<Placement>('create_placement', { blockId, parentId, position, isReference, placementId })
+}
+
+/** Bring back on… (backlog #128): the node placed last on that day; null when it stands there already. */
+export async function placeOnDay(blockId: string, year: number, month: number, day: number): Promise<Placement | null> {
+  return invoke<Placement | null>('place_on_day', { blockId, year, month, day })
 }
 
 export async function movePlacement(
@@ -959,14 +959,7 @@ export async function movePlacement(
   restoringLibrary = false,
   fill: MoveFill = {},
 ): Promise<Placement> {
-  return invoke<Placement>('move_placement', {
-    placementId,
-    newParentId,
-    newPosition,
-    undoingPromotion,
-    restoringLibrary,
-    ...fill,
-  })
+  return invoke<Placement>('move_placement', { placementId, newParentId, newPosition, undoingPromotion, restoringLibrary, ...fill })
 }
 
 /** The lists under `parentIds` as they would read after `edit`, which the main process rolls back (P4, read ahead); null when refused. */

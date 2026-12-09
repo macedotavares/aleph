@@ -66,6 +66,9 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // Open the `move to…` picker. Hidden for rows with no placement of their
   // own (a property value) and for protected blocks.
   onMoveTo?: (() => void) | undefined
+  // Bring back on…: the node placed on a day picked from today on, as well
+  // as where it is (backlog #128). One block's, with a place of its own.
+  onBringBack?: (() => void) | undefined
   // Opened on a row of a multi-selection: how many blocks Move to… takes.
   batchCount?: number | undefined
   // Right-clicked on an inline link pill: edit that link's label.
@@ -157,6 +160,7 @@ export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider
   // Where it sits.
   group(() => {
     add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+    add('bring-back', 'Bring back on…', p.onBringBack)
     add(
       'duplicate',
       p.batchCount !== undefined && p.batchCount > 1 ? `Duplicate ${p.batchCount} blocks` : 'Duplicate',

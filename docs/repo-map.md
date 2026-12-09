@@ -22,14 +22,14 @@ Showing 50 of 636, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `Block` (interface) packages/shared/src/types/block.ts, 25 files
+- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 23 files
-- `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 22 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
+- `Placement` (interface) packages/shared/src/types/block.ts, 21 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 20 files
-- `Placement` (interface) packages/shared/src/types/block.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
@@ -133,17 +133,17 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1458, most imported first.
+Showing 60 of 1459, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 124 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 106 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 49 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 125 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 107 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
-- `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 15 files
-- `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
+- `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
+- `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 14 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 12 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 12 files
@@ -190,15 +190,15 @@ Showing 60 of 1458, most imported first.
 - `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 6 files
 - `ensureTagColors` (function) packages/desktop/electron/main/services/tag-colors.ts, 6 files
+- `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 6 files
 - `getPropertyDefinitions` (function) packages/desktop/electron/main/services/property-definitions.ts, 6 files
 - `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 6 files
 - `loadFiles` (function) packages/desktop/electron/main/org-sync/load-files.ts, 6 files
 - `loro` (const) packages/desktop/electron/main/document/loro.ts, 6 files
-- `pathParentId` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 6 files
 
 ## packages/desktop/src
 
-Showing 60 of 1649, most imported first.
+Showing 60 of 1652, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 134 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

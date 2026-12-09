@@ -3656,12 +3656,22 @@ Next day and the date picker.
 
 Right-click on a row (Ctrl+click on the Mac), with the entries its role
 allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
-Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · View… · Pin to
+Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Bring back on… · View… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
 block · Show in graph · Duplicate /
 Duplicate N blocks · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
+
+**Bring back on…** (backlog #128, 2026-12-09) opens the date picker on
+today, the days before it closed. The day picked gets the row as its last
+row, its page made if it has none, and the row stays where it was: one node
+in two places, so a tick on the day is the row's tick everywhere, and the
+Library files it as any node with two places (§7.2). The day's line is the
+node's own link, `[[id:…]]`, which Emacs follows. A day the row is on
+already takes nothing. One undo step takes it off the day and leaves the
+day. Offered on one row with a place of its own, not on a selection, a
+value, a day or an anchor.
 
 On a pill, the menu opens with Edit label and, after it, "Set as <field>"
 for each of the row's fields that accept the pill's node (FD1, 2026-10-09,

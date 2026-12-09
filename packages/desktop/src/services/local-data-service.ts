@@ -159,6 +159,8 @@ export interface LocalDataService {
     isReference?: boolean,
     placementId?: string,
   ): Promise<Placement>
+  /** Bring back on… (backlog #128): the node placed last on that day, the day made if need be; null when it stands there already. */
+  placeOnDay(blockId: string, year: number, month: number, day: number): Promise<Placement | null>
   movePlacement(
     placementId: string,
     newParentId: string | null,
@@ -539,6 +541,7 @@ class ElectronLocalDataService implements LocalDataService {
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean, placementId?: string) {
     return ipc.createPlacement(blockId, parentId, position, isReference, placementId)
   }
+  placeOnDay(blockId: string, year: number, month: number, day: number) { return ipc.placeOnDay(blockId, year, month, day) }
   movePlacement(
     placementId: string,
     newParentId: string | null,
