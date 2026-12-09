@@ -1475,14 +1475,8 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/search-queries.ts": {
