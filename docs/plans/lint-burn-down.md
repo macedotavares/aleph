@@ -805,3 +805,55 @@ touched modules (`change-sets`, `save-job`, `org-writer`, `graph-kept`, `search-
 `DataVersion`, `useChildren`, `useSearchResults`, `useTheme`, `SearchSetupPanel`, `editor-dom`, the
 org `part` tests, the shared `snapshot-format` test). No e2e or timing run: the row hooks gained
 dependencies that are stable today, and no Graph kernel or typing-path file changed.
+
+## Pass 8: `no-unnecessary-condition` after `getBlock`, and `max-params` (2026-12-09)
+
+| Rule | Before | After | Commit |
+| --- | --- | --- | --- |
+| `@typescript-eslint/no-unnecessary-condition` | 242 | 217 | null paths on `getBlock`, `textContent`, NOT NULL columns |
+| `max-params` | 71 | 59 | 12 local functions take one options object |
+
+`getBlock`: main's `getBlock` throws `AppError.notFound` and never answers null, so the declared
+`Promise<Block>` is right. A rejection reaches each caller as before: the pill relabel keeps its
+`.catch`, the link-label edit lets it propagate, and `sort-off.ts` and `local-data-service.ts` keep their
+`.catch(() => null)` paths, which are real. Dropped: `block?.content` and `block?.aliases` in
+`useAutoRenamePills`, `target?.content` in `useEditLinkLabel`.
+
+Also fixed: `Element.textContent` is a string (6 test reads, `enter-hold`, `useOutsideText`,
+`useAutoLinkClick`); a `useBlock` result is `Block | null`, never undefined; `pathParentId` answers
+`string | null`; a pluck of a NOT NULL column (`property_id`, `pd.id`) never answers null;
+`library-dissolve`'s row cast now says `parent_id: string | null` (the intersection with `Place` had
+made it a `string`); `keep-page`'s screenshot reply is typed `{ data?: string }`, which it is.
+
+Skipped, with the reason:
+
+- **A flag a closure flips** (`this.closed`, `running.again`, `stopped`, `made`, `heldLock`): TypeScript
+  reads it as constant.
+- **Saved JSON and IPC arguments**: saved search filters (`search.ts`, `search-kept.ts`,
+  `search-queries.ts`, `useSearchResults`), `ipc/index.ts` (arguments a renderer supplies), the
+  `matchMedia`/`localStorage` guards (absent in jsdom), `block-edits` and `tag-tasks` mode words.
+- **`history/git.ts` `out.stdout?.length`**: `spawnSync` answers `stdout: null` when the spawn fails, and
+  the length is read before `out.error` is thrown. The check is live.
+- **`workspace-history.ts` `asked.blobs?.get`**: `'blobs' in asked` is true for `{ blobs: undefined }`.
+- **`compact.ts` `settled === null`**: `withShowSettled<T>` infers `T` from the literal; the result can be
+  null. A type annotation at the call would fix it; left for a pass that touches the file.
+- **`history-store.ts`** (`added?.seeded`): the tests' fake services answer undefined.
+- **`pluckGet<T>` reads** (`tag-schema`, `typed-field-rows`): the cast hides a nullable column.
+- Held and typing-path files: `document/`, `session/`, `reload*`, `OutlineItem.tsx`, `outliner/`,
+  `editor-dom.ts`, `useBlockEditor.ts`, `audit/graph/src`.
+
+`max-params`: `runRepairPasses`, `write` and `nodesAsOps` in `connection-tools`, `writeDefault`,
+`placeNamed`, `insertValue`, `documentOf`, `search-kept` `keep`, the map `glide`, `rewriteSavedQueries`
+and `findPaths` (its test too). Left: exported functions with many callers (`createBlock` 383,
+`changedFiles` 14, `writeWorkspaceFiles` 12), `list-window` and `paste-rows` (row paths), `serialize.ts`
+(save path), `relabelRename` (called from `document/applier.ts`, held), the IPC pairs in `ipc.ts` and
+`local-data-service.ts`, the Graph and held files.
+
+Checks: eslint with an empty suppression file to list findings, `lint:prune`, `tsc` for the desktop
+main, node, e2e and audit programs, `check:ratchet`, the commit hook, and the unit tests of the touched
+modules (keep-page, load-version, saved-files-load, tag-authoring, tag-fields, tag-containers,
+tag-replace, tag-tasks, library-filing, library-home, property-* round trips, connection-tools,
+field-defaults, places, semantic-documents, search-kept, trail-search, trail-keep, rename-undo,
+value-labels, useAutoRenamePills, enter-hold, editor-dom, history-store, pill-link-click). One timing
+assertion in `statement-scans.test.ts` failed under load and passed alone. Not run: e2e, timings, the
+shared and site tests (no file of theirs changed).
