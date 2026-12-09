@@ -43,7 +43,7 @@ import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE } from './workspace-trash.js'
 import { holderLabels } from '../../test-support/org-text.js'
-import { sleep, waitUntil, GIT } from '../../test-support/session-waits.js'
+import { sleep, waitUntil, GIT, watchArmed } from '../../test-support/session-waits.js'
 import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -202,7 +202,8 @@ async function started(host: WorkspaceJobs, git: string | null = null, name = 'a
   s.open({ path: org, dir: folder, status: 'ready' })
   open.push(s)
   await until(() => s.getCtx() !== null)
-  await sleep(250)
+  // A case with the watch off has none to wait for.
+  if (!watching.off) await watchArmed(folder)
   return s
 }
 

@@ -29,7 +29,7 @@ import { TRASH_FILE } from './workspace-trash.js'
 import { hostTimeZone } from '@aleph/shared'
 import { lastWrittenDir } from './workspace-folder.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
+import { sleep, waitUntil as until, watchArmed } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -85,7 +85,7 @@ function start(): WorkspaceSession {
 /** Open, and let the watch start: macOS can drop an event that close to it. */
 async function started(): Promise<WorkspaceSession> {
   const s = start()
-  await sleep(250)
+  await watchArmed(folder)
   return s
 }
 

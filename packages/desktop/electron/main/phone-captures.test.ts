@@ -19,7 +19,7 @@ import { updateBlock } from './services/block-edits.js'
 import { getChildren } from './services/child-rows.js'
 import { workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
+import { sleep, waitUntil as until, watchArmed } from '../../test-support/session-waits.js'
 
 const sent = vi.hoisted(() => [] as Array<{ channel: string; payload: unknown }>)
 vi.mock('electron', () => ({
@@ -95,7 +95,7 @@ function start(): WorkspaceSession {
 /** Open, and let the watches start: macOS can drop an event that close to one. */
 async function started(): Promise<WorkspaceSession> {
   const s = start()
-  await sleep(250)
+  await watchArmed(join(root, 'workspace'))
   return s
 }
 

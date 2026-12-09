@@ -20,7 +20,7 @@ import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil } from '../../test-support/session-waits.js'
+import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
 import { readAttempts, readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
@@ -87,7 +87,7 @@ async function started(): Promise<WorkspaceSession> {
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   await waitUntil(() => s.getCtx() !== null)
-  await sleep(250)
+  await watchArmed(folder)
   return s
 }
 
@@ -114,7 +114,7 @@ async function startedHearing(hear: (files: UnreadFile[]) => boolean, dir = root
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   await waitUntil(() => s.getCtx() !== null)
-  await sleep(250)
+  await watchArmed(folder)
   return s
 }
 

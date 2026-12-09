@@ -19,7 +19,7 @@ import { workspaceKey } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundleDir, historyBundles } from './workspace-history.js'
-import { GIT } from '../../../test-support/session-waits.js'
+import { GIT, watchArmed } from '../../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -235,7 +235,7 @@ describe('a session’s history', () => {
     mkdirSync(join(folder(), 'captures'))
     const s = start()
     await settled(s)
-    await sleep(250)
+    await watchArmed(folder())
     const before = subjects().length
     updateBlock(present(s.getCtx()), NOTE, 'Typed just before the capture came', null)
     const file = join(folder(), 'captures', `${CAPTURE}.json`)

@@ -32,7 +32,7 @@ import { WriteLine } from './services/write-line.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil, GIT } from '../../test-support/session-waits.js'
+import { sleep, waitUntil, GIT, watchArmed } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -69,7 +69,7 @@ async function computer(name: string): Promise<WorkspaceSession> {
   s.open({ path: org, dir: folder, status: 'ready' })
   open.push(s)
   // The watch starts: macOS can drop an event that close to it.
-  await sleep(250)
+  await watchArmed(folder)
   return s
 }
 
@@ -394,7 +394,7 @@ describe('two computers cut off from each other', () => {
         const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
         s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
         open.push(s)
-        await sleep(250)
+        await watchArmed(dir)
         return s
       }
       const homeIn = (i: 0 | 1) => readFileSync(join(dirs[i], 'home.org'), 'utf8')
@@ -466,7 +466,7 @@ describe("the note of a rename's catch-up (EA15b part 2d)", () => {
       const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1')
       s.open({ path: join(dir, 'home.org'), dir, status: 'ready' })
       open.push(s)
-      await sleep(250)
+      await watchArmed(dir)
       return s
     }
     const a = await at('a', dirs[0])
@@ -651,7 +651,7 @@ describe('one History (EA13c)', () => {
     const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1', undefined, undefined, undefined, git)
     s.open({ path: org, dir: folder, status: 'ready' })
     open.push(s)
-    await sleep(250)
+    await watchArmed(folder)
     return s
   }
   const committed = async (s: WorkspaceSession) => {

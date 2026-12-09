@@ -46,7 +46,7 @@ import { TRASH_FILE } from './workspace-trash.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { holderLabels } from '../../test-support/org-text.js'
-import { GIT } from '../../test-support/session-waits.js'
+import { GIT, watchArmed } from '../../test-support/session-waits.js'
 
 const env = vi.hoisted(() => {
   const was = process.env['ALEPH_SAVE_JOB_BLOCKS']
@@ -746,11 +746,11 @@ describe('a large save renders in the jobs process', () => {
     const a = createWorkspaceSession(app('app-a'), 'build-1')
     a.open({ path: join(folder(), 'home.org'), dir: folder(), status: 'ready' })
     open.push(a)
-    await sleep(250)
+    await watchArmed(folder())
     const jobs = hostHere()
     const b = startOn(jobs.host, null, 'app-b')
     await until(() => b.getCtx() !== null)
-    await sleep(250)
+    await watchArmed(folder())
     // The first is the one in use: it writes the files.
     asWindow(1, () => updateBlock(ctx(a), NOTE, 'Typed on the first', null))
     await until(() => a.writesFiles() && !b.writesFiles())

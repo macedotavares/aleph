@@ -14,6 +14,7 @@ import { openDatabase } from './db/index.js'
 import { readOrgFileState } from './org-file-state.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
+import { watchArmed } from '../../test-support/session-waits.js'
 import { graphDiff, graphOf, readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { rebuildHere, type RebuildBehind, type RebuildJob } from './rebuild-behind.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
@@ -130,7 +131,7 @@ describe('the rebuild behind the window', () => {
     const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, build.start)
     session = s
     s.open(status())
-    await sleep(250)
+    await watchArmed(folder)
     writeFileSync(home, readFileSync(home, 'utf8').replace('Another note', 'Edited in Emacs while it built'))
     const content = (id: string) => present(s.getCtx()).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
     for (let i = 0; i < 200 && content('aa000000-0000-4000-a000-000000000002') !== 'Edited in Emacs while it built'; i++) await sleep(25)

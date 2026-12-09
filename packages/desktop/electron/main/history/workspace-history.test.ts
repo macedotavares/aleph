@@ -71,8 +71,8 @@ describe('a workspace’s history', () => {
     // The background commit starts and waits on its first git call.
     await new Promise(resolve => setImmediate(resolve))
     h.close()
+    // `settled` ends with the background commit's own end, so no folder can be made after the check (MC12).
     await h.settled()
-    await new Promise(resolve => setTimeout(resolve, 50))
     expect(existsSync(join(root, 'history-background'))).toBe(false)
     // The close committed what was asked, while the process waited.
     expect(commits(root)).toHaveLength(1)

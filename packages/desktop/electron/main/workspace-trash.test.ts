@@ -25,7 +25,7 @@ import { readRecords } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE, TrashFile, joinTrash, readTrashFile, trashFileStands, trashToLoad, writeTrashFile } from './workspace-trash.js'
 import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
-import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
+import { waitUntil as until, watchArmed } from '../../test-support/session-waits.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
@@ -251,7 +251,7 @@ describe('in a session', () => {
 
   it('reloads the trash file the backlog’s script wrote, with the org file it changed', async () => {
     const s = start()
-    await sleep(250)
+    await watchArmed(ws())
     // As `pnpm backlog` trashes B: the trash file first, then the org file without it.
     const before = readFolderText(ws())
     const without = before.replace(/^\*\*\* B\n:PROPERTIES:\n[\s\S]*?:END:\n/m, '')
@@ -268,7 +268,7 @@ describe('in a session', () => {
 
   it('a reload with a trash still unsaved keeps it, beside an edit made outside', async () => {
     const s = start()
-    await sleep(250)
+    await watchArmed(ws())
     const ctx = present(s.getCtx())
     trashBlock(ctx, A)
     // Before the save a second later, an edit outside Aleph to B.

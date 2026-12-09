@@ -16,7 +16,7 @@ import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/block-edits.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil } from '../../test-support/session-waits.js'
+import { sleep, waitUntil, watchArmed } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -88,7 +88,7 @@ async function started(): Promise<WorkspaceSession> {
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   // The watch starts: macOS can drop an event that close to it.
-  await sleep(250)
+  await watchArmed(folder)
   return s
 }
 
