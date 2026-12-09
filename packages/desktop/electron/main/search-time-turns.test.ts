@@ -14,7 +14,24 @@ import { createBlock } from './services/block-edits.js'
 import { executeSearchQuery } from './services/search.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
-vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+/** A window that keeps the `results` of each change set it is sent, while `heard` is on. */
+const window = vi.hoisted(() => ({ heard: false, results: [] as string[][] }))
+vi.mock('electron', () => ({
+  BrowserWindow: {
+    getAllWindows: () =>
+      window.heard
+        ? [
+            {
+              webContents: {
+                send: (_channel: string, changes: { results: string[] }) => {
+                  window.results.push([...changes.results])
+                },
+              },
+            },
+          ]
+        : [],
+  },
+}))
 
 /** The search results the session told the windows to read again, in order. */
 const sent = vi.hoisted(() => ({ results: [] as string[][] }))
@@ -48,6 +65,8 @@ beforeEach(() => {
   mkdirSync(folder, { recursive: true })
   writeFolderText(folder, ORG)
   sent.results = []
+  window.heard = false
+  window.results = []
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: new Date(2026, 9, 20, 22, 0) })
   session = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, () => {})
   session.open({ path: join(folder, 'home.org'), dir: folder, status: 'ready' })
@@ -92,10 +111,14 @@ describe('the turns of the search nodes bound to a time', () => {
     if (ctx === null || ctx === undefined) throw new Error('the session holds no index')
     const query = JSON.parse(String(ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(THIS_WEEK))) as never
     await executeSearchQuery(ctx, THIS_WEEK, query)
+    window.heard = true
     createBlock(ctx, 'Made just now', null, '00000000-0000-0000-0000-000000000008', 'zz')
     await vi.advanceTimersByTimeAsync(500)
     expect(sent.results).toEqual([])
+    // The write's own change set went out, and it names no search node's answer.
+    expect(window.results).toEqual([[]])
     await vi.advanceTimersByTimeAsync(600)
     expect(sent.results).toEqual([[THIS_WEEK]])
+    expect(window.results).toEqual([[], [THIS_WEEK]])
   })
 })
