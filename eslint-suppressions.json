@@ -1226,15 +1226,6 @@
   "packages/desktop/electron/main/services/connection-tools.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/services/context.ts": {

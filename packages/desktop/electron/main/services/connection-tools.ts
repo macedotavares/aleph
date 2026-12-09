@@ -604,6 +604,18 @@ function asPlaceOf(ctx: Ctx, id: string, parent: string): string | null {
 
 const DEEPEST = 4
 
+/** A node's properties as the fields an add writes. */
+function fieldsOf(ctx: Ctx, props: unknown): Record<string, FieldValue | FieldValue[]> {
+  const fields: Record<string, FieldValue | FieldValue[]> = {}
+  if (props !== null && typeof props === 'object' && !Array.isArray(props)) {
+    for (const [name, value] of Object.entries(props as Args)) {
+      const def = definitionOf(ctx, name)
+      fields[def.name] = Array.isArray(value) ? value.map((v) => valueFor(ctx, def, v)) : valueFor(ctx, def, value)
+    }
+  }
+  return fields
+}
+
 /** add_nodes' nodes as ops, each child under its parent, in order; every name checked before anything is written. */
 function nodesAsOps(ctx: Ctx, given: unknown[], where: { parent: string; at: 'first' | 'last'; depth: number }, out: { ops: WorkspaceOp[]; made: Array<{ id: string; text: string }> }): string[] {
   const { parent, at, depth } = where
@@ -615,14 +627,7 @@ function nodesAsOps(ctx: Ctx, given: unknown[], where: { parent: string; at: 'fi
     const n = raw as Args
     const text = str(n, 'text')
     const id = newBlockId()
-    const fields: Record<string, FieldValue | FieldValue[]> = {}
-    const props = n['properties']
-    if (props !== null && typeof props === 'object' && !Array.isArray(props)) {
-      for (const [name, value] of Object.entries(props as Args)) {
-        const def = definitionOf(ctx, name)
-        fields[def.name] = Array.isArray(value) ? value.map((v) => valueFor(ctx, def, v)) : valueFor(ctx, def, value)
-      }
-    }
+    const fields = fieldsOf(ctx, n['properties'])
     const tags = Array.isArray(n['tags']) ? (n['tags'] as unknown[]).flatMap((t) => (typeof t === 'string' && tagFromApp(t) !== '' ? [tagFromApp(t)] : [])) : []
     ops.push({
       op: 'add',
@@ -646,204 +651,250 @@ function nodesAsOps(ctx: Ctx, given: unknown[], where: { parent: string; at: 'fi
   return ids
 }
 
+type Handler = (ctx: Ctx, app: string, x: Args) => ToolAnswer | Promise<ToolAnswer>
+
+const pageOfDay = (date: string): ToolAnswer => ({ text: json({ date, text: dayText(date), rows: [] }) })
+
+function readToday(ctx: Ctx): ToolAnswer {
+  const found = readRef(ctx, 'today')
+  if (found.id === null) return pageOfDay(found.date)
+  const id = found.id
+  getBlock(ctx, id)
+  const date = dayDate(ctx, id)
+  return { text: json({ id, date, text: dayText(present(date)), rows: rowsUnder(ctx, id, 2) }) }
+}
+
+async function readNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
+  const found = readRef(ctx, str(x, 'id'))
+  if (found.id === null) return pageOfDay(found.date)
+  const id = found.id
+  const block = getBlock(ctx, id)
+  const date = dayDate(ctx, id)
+  const tags = getBlockTags(ctx, id).map((t) => t.tag)
+  const search = isSearchNode(ctx, id) ? (getSearchQuery(ctx, id) ?? { filter: null }) : null
+  return {
+    text: json({
+      id,
+      ...(date !== null ? { date } : {}),
+      text: date !== null ? dayText(date) : stripOrgLinks(block.content),
+      ...(block.note ? { note: block.note } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(block.task ? { task: block.task === 'todo' ? 'open' : block.task } : {}),
+      properties: propertiesOf(ctx, id),
+      places: batchPlaceCounts(ctx, [id]).get(id)?.places ?? 0,
+      ...(search !== null ? { search: queryForApp(search.filter), lists: (await executeSearchQuery(ctx, id, search)).length } : {}),
+      rows: rowsUnder(ctx, id, num(x, 'depth', 2, 4)),
+    }),
+  }
+}
+
+async function readReferences(ctx: Ctx, x: Args): Promise<ToolAnswer> {
+  const id = idRefOrDay(ctx, str(x, 'id'))
+  // A node many values name has its holders kept first (EA15b part 9).
+  await holdersReady(ctx, [id])
+  const refs = getBlockReferences(ctx, id, 50, 0, 50, 0, 50, 0, null)
+  return {
+    text: json({
+      places: refs.clonedIn.map((e) => ({ parent: { id: e.parent.block.id, text: shownText(ctx, e.parent.block.id, e.parent.block.content) }, path: pathOf(e.ancestors) })),
+      mentions: refs.mentionedIn.map((e) => ({ ...rowOf(ctx, e), path: pathOf(e.ancestors) })),
+      values: refs.appearsAsProperty.flatMap((g) => g.entries.map((e) => ({ property: g.propertyName, holder: rowOf(ctx, e), path: pathOf(e.ancestors) }))),
+    }),
+  }
+}
+
+async function readSearchNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
+  const id = idRef(ctx, str(x, 'id'))
+  if (!isSearchNode(ctx, id)) throw noSearchNode(id)
+  return { text: json(await searchPage(ctx, id, num(x, 'offset', 0, Number.MAX_SAFE_INTEGER, 0), num(x, 'limit', 50, 200))) }
+}
+
+/** The ops that undo add_nodes' new nodes (each new place taken out of its parent), and that make them again. */
+function addNodesStep(ctx: Ctx, top: string[], ops: WorkspaceOp[], placed: Map<string, string>, where: { parent: string; at: 'first' | 'last' }): { undo: WorkspaceOp[]; redo: WorkspaceOp[] } {
+  const { parent, at } = where
+  // Its undo takes each new node away, and each new place; its redo
+  // makes them again, a place as the link it was made from.
+  const undo: WorkspaceOp[] = [...top].reverse().map((id) => (placed.has(id) ? { op: 'remove', id: present(placed.get(id)), from: parent } : { op: 'take-away', id }))
+  const redo: WorkspaceOp[] = top.map((id, i) => {
+    if (!placed.has(id)) return { op: 'bring-back', id }
+    const add = ops.find((op) => op.op === 'add' && op.id === id) as Extract<WorkspaceOp, { op: 'add' }>
+    return { op: 'add', parent, text: add.text, id, at: i === 0 ? at : { after: present(top[i - 1]) } }
+  })
+  return { undo, redo }
+}
+
+function addNodes(ctx: Ctx, app: string, x: Args): ToolAnswer {
+  const given = Array.isArray(x['nodes']) ? (x['nodes'] as unknown[]) : []
+  if (given.length === 0) throw AppError.invalidInput('nodes is needed.')
+  const at = x['at'] === 'first' ? 'first' : 'last'
+  // Every name is checked before the day is made or anything is written.
+  const ops: WorkspaceOp[] = []
+  const made: Array<{ id: string; text: string }> = []
+  const parentRef = str(x, 'parent')
+  if (dayRef(parentRef) === null) idRef(ctx, parentRef)
+  const placeholder = '$parent'
+  const top = nodesAsOps(ctx, given, { parent: placeholder, at, depth: 1 }, { ops, made })
+  const parent = nodeRef(ctx, parentRef)
+  for (const op of ops) if (op.op === 'add' && op.parent === placeholder) op.parent = parent
+  const label = `${top.length === 1 ? 'a node' : `${top.length} nodes`} under ${labelOf(ctx, parent)}`
+  // In one transaction: the nodes, then each new node at the top whose
+  // whole text is one link to a node in another place made a place of
+  // that node, as the blur and the load make it (the clone rule,
+  // docs/plans/exact-clones.md).
+  const as: Ctx = { ...ctx, actor: app }
+  const placed = ctx.db.transaction(() => {
+    const named = new Map<string, string>()
+    for (const op of ops) applyOp(as, op, named)
+    const out = new Map<string, string>()
+    for (const id of top) {
+      const target = asPlaceOf(as, id, parent)
+      if (target !== null) out.set(id, target)
+    }
+    return out
+  })()
+  const { undo, redo } = addNodesStep(ctx, top, ops, placed, { parent, at })
+  const answer = made.map((m) => (placed.has(m.id) ? { id: present(placed.get(m.id)), text: stripOrgLinks(contentOf(ctx, present(placed.get(m.id)))), newPlace: true } : m))
+  return { text: json({ parent: parentOf(ctx, parent), made: answer }), step: { app, label: `${app}: ${label}`, undo, redo } }
+}
+
+function editNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
+  const id = idRefOrDay(ctx, str(x, 'id'))
+  const block = getBlock(ctx, id)
+  const redo: WorkspaceOp[] = []
+  const undo: WorkspaceOp[] = []
+  const text = opt(x, 'text')
+  const note = opt(x, 'note')
+  if (text !== undefined) {
+    redo.push({ op: 'text', id, text })
+    undo.push({ op: 'text', id, text: block.content })
+  }
+  if (note !== undefined) {
+    redo.push({ op: 'note', id, note })
+    undo.push({ op: 'note', id, note: block.note ?? '' })
+  }
+  if (redo.length === 0) throw AppError.invalidInput('text or note is needed.')
+  return write(ctx, app, `edited ${labelOf(ctx, id)}`, { redo, undo })
+}
+
+function moveNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
+  const db = ctx.db
+  const id = idRef(ctx, str(x, 'id'))
+  const to = nodeRef(ctx, str(x, 'to'))
+  const from = opt(x, 'from')
+  const place = placementOf(db, id, from === undefined ? null : idRefOrDay(ctx, from))
+  const was = db.prepare('SELECT parent_id, position FROM placements WHERE id = ?').get(place) as { parent_id: string; position: string }
+  const before = db
+    .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND position < ? ORDER BY position DESC LIMIT 1')
+    .pluck()
+    .get(was.parent_id, was.position) as string | undefined
+  const at = x['at'] === 'first' ? 'first' : 'last'
+  const redo: WorkspaceOp[] = [{ op: 'move', id, from: was.parent_id, to, at }]
+  const undo: WorkspaceOp[] = [{ op: 'move', id, from: to, to: was.parent_id, at: before === undefined ? 'first' : { after: before } }]
+  return write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, { redo, undo })
+}
+
+function deleteNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
+  const id = idRef(ctx, str(x, 'id'))
+  return write(ctx, app, `${labelOf(ctx, id)} to the Trash`, { redo: [{ op: 'trash', id }], undo: [{ op: 'bring-back', id }] })
+}
+
+/** What set_property writes: the value a person gave, or the node they named. */
+function propertyRedo(ctx: Ctx, x: Args, id: string, field: string): WorkspaceOp[] {
+  const node = opt(x, 'node')
+  const given = typeof x['value'] === 'number' ? x['value'] : opt(x, 'value')
+  if (node === undefined && given === undefined) throw AppError.invalidInput('value or node is needed.')
+  const value = valueFor(ctx, definitionOf(ctx, field), node !== undefined ? { node } : given)
+  return [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
+}
+
+const propertyTool =
+  (clear: boolean): Handler =>
+  (ctx, app, x) => {
+    const id = idRefOrDay(ctx, str(x, 'id'))
+    const field = definitionOf(ctx, str(x, 'property')).name
+    const before = fieldValues(ctx, id, field)
+    const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, field)
+    const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
+    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo })
+  }
+
+const tagTool =
+  (name: 'tag' | 'untag'): Handler =>
+  (ctx, app, x) => {
+    const id = idRefOrDay(ctx, str(x, 'id'))
+    const tag = tagFromApp(str(x, 'tag'))
+    if (tag === '') throw AppError.invalidInput('tag is needed.')
+    const other = name === 'tag' ? 'untag' : 'tag'
+    return write(ctx, app, `${name === 'tag' ? 'tagged' : 'untagged'} ${labelOf(ctx, id)} #${tag}`, { redo: [{ op: name, id, tag }], undo: [{ op: other, id, tag }] })
+  }
+
+const tickTool =
+  (name: 'tick' | 'untick'): Handler =>
+  (ctx, app, x) => {
+    const id = idRef(ctx, str(x, 'id'))
+    const state = (ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as 'todo' | 'done' | null | undefined) ?? null
+    const next = name === 'tick' ? 'done' : 'todo'
+    return write(ctx, app, `${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`, { redo: [{ op: 'task', id, state: next }], undo: [{ op: 'task', id, state }] })
+  }
+
+async function addSearchNode(ctx: Ctx, app: string, x: Args): Promise<ToolAnswer> {
+  // The search is read first: a refused one writes nothing, the day included.
+  const filter = queryFromApp(ctx, x['query'])
+  const parentRef = str(x, 'parent')
+  if (dayRef(parentRef) === null) idRef(ctx, parentRef)
+  const parent = nodeRef(ctx, parentRef)
+  const title = opt(x, 'title')?.trim() ?? ''
+  const id = newBlockId()
+  const at = x['at'] === 'first' ? 'first' : 'last'
+  const query: SearchQuery = { filter }
+  const made: WorkspaceOp[] = [{ op: 'add', parent, text: title, id, at, query }]
+  const label = `search node “${title === '' ? 'Untitled search' : title}” under ${labelOf(ctx, parent)}`
+  const step = write(ctx, app, label, { redo: [{ op: 'bring-back', id }], undo: [{ op: 'take-away', id }], first: made }).step
+  return { text: json({ parent: parentOf(ctx, parent), ...(await searchPage(ctx, id, 0, 20)) }), step }
+}
+
+async function editSearchNode(ctx: Ctx, app: string, x: Args): Promise<ToolAnswer> {
+  const id = idRef(ctx, str(x, 'id'))
+  if (!isSearchNode(ctx, id)) throw noSearchNode(id)
+  const filter = queryFromApp(ctx, x['query'])
+  const before = getSearchQuery(ctx, id) ?? { filter: null }
+  const step = write(ctx, app, `the search of ${labelOf(ctx, id)}`, { redo: [{ op: 'query', id, query: { filter } }], undo: [{ op: 'query', id, query: before }] }).step
+  return { text: json(await searchPage(ctx, id, 0, 20)), step }
+}
+
+/** One handler for each tool a connection can call. */
+const HANDLERS: Record<string, Handler> = {
+  workspace_guide: () => ({ text: GUIDE }),
+  search: async (ctx, _app, x) => ({ text: json((await searchAll(ctx, str(x, 'query'), num(x, 'limit', 20, 100))).map((r) => rowOf(ctx, r))) }),
+  search_by_meaning: async (ctx, _app, x) => {
+    const filter: FilterNode = { kind: 'meaning', text: str(x, 'text'), count: num(x, 'limit', 20, 100) }
+    return { text: json((await executeSearchQuery(ctx, 'connection', { filter })).map((r) => rowOf(ctx, r))) }
+  },
+  read_node: (ctx, _app, x) => readNode(ctx, x),
+  today: (ctx) => readToday(ctx),
+  references: (ctx, _app, x) => readReferences(ctx, x),
+  property_values: (ctx, _app, x) => ({ text: json(getPropertyValueCounts(ctx, definitionOf(ctx, str(x, 'property')).id)) }),
+  tagged: (ctx, _app, x) => ({ text: json(readTaggedWindow(ctx, tagFromApp(str(x, 'tag')), 0, num(x, 'limit', 50, 200)).rows.map((e) => rowOf(ctx, e))) }),
+  tags_and_properties: (ctx) => ({ text: json(tagsAndProperties(ctx)) }),
+  read_search_node: (ctx, _app, x) => readSearchNode(ctx, x),
+  add_nodes: addNodes,
+  edit_node: editNode,
+  move_node: moveNode,
+  delete_node: deleteNode,
+  set_property: propertyTool(false),
+  clear_property: propertyTool(true),
+  tag: tagTool('tag'),
+  untag: tagTool('untag'),
+  tick: tickTool('tick'),
+  untick: tickTool('untick'),
+  add_search_node: addSearchNode,
+  edit_search_node: editSearchNode,
+}
+
 /** Runs a tool for an app. */
 export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Promise<ToolAnswer> {
-  const db = ctx.db
-  switch (name) {
-    case 'workspace_guide':
-      return { text: GUIDE }
-    case 'search':
-      return { text: json((await searchAll(ctx, str(x, 'query'), num(x, 'limit', 20, 100))).map((r) => rowOf(ctx, r))) }
-    case 'search_by_meaning': {
-      const filter: FilterNode = { kind: 'meaning', text: str(x, 'text'), count: num(x, 'limit', 20, 100) }
-      return { text: json((await executeSearchQuery(ctx, 'connection', { filter })).map((r) => rowOf(ctx, r))) }
-    }
-    case 'read_node':
-    case 'today': {
-      const found = readRef(ctx, name === 'today' ? 'today' : str(x, 'id'))
-      if (found.id === null) return { text: json({ date: found.date, text: dayText(found.date), rows: [] }) }
-      const id = found.id
-      const block = getBlock(ctx, id)
-      const date = dayDate(ctx, id)
-      if (name === 'today') return { text: json({ id, date, text: dayText(present(date)), rows: rowsUnder(ctx, id, 2) }) }
-      const tags = getBlockTags(ctx, id).map((t) => t.tag)
-      const search = isSearchNode(ctx, id) ? (getSearchQuery(ctx, id) ?? { filter: null }) : null
-      return {
-        text: json({
-          id,
-          ...(date !== null ? { date } : {}),
-          text: date !== null ? dayText(date) : stripOrgLinks(block.content),
-          ...(block.note ? { note: block.note } : {}),
-          ...(tags.length > 0 ? { tags } : {}),
-          ...(block.task ? { task: block.task === 'todo' ? 'open' : block.task } : {}),
-          properties: propertiesOf(ctx, id),
-          places: batchPlaceCounts(ctx, [id]).get(id)?.places ?? 0,
-          ...(search !== null ? { search: queryForApp(search.filter), lists: (await executeSearchQuery(ctx, id, search)).length } : {}),
-          rows: rowsUnder(ctx, id, num(x, 'depth', 2, 4)),
-        }),
-      }
-    }
-    case 'references': {
-      const id = idRefOrDay(ctx, str(x, 'id'))
-      // A node many values name has its holders kept first (EA15b part 9).
-      await holdersReady(ctx, [id])
-      const refs = getBlockReferences(ctx, id, 50, 0, 50, 0, 50, 0, null)
-      return {
-        text: json({
-          places: refs.clonedIn.map((e) => ({ parent: { id: e.parent.block.id, text: shownText(ctx, e.parent.block.id, e.parent.block.content) }, path: pathOf(e.ancestors) })),
-          mentions: refs.mentionedIn.map((e) => ({ ...rowOf(ctx, e), path: pathOf(e.ancestors) })),
-          values: refs.appearsAsProperty.flatMap((g) => g.entries.map((e) => ({ property: g.propertyName, holder: rowOf(ctx, e), path: pathOf(e.ancestors) }))),
-        }),
-      }
-    }
-    case 'property_values':
-      return { text: json(getPropertyValueCounts(ctx, definitionOf(ctx, str(x, 'property')).id)) }
-    case 'tagged': {
-      const window = readTaggedWindow(ctx, tagFromApp(str(x, 'tag')), 0, num(x, 'limit', 50, 200))
-      return { text: json(window.rows.map((e) => rowOf(ctx, e))) }
-    }
-    case 'tags_and_properties':
-      return { text: json(tagsAndProperties(ctx)) }
-    case 'read_search_node': {
-      const id = idRef(ctx, str(x, 'id'))
-      if (!isSearchNode(ctx, id)) throw noSearchNode(id)
-      return { text: json(await searchPage(ctx, id, num(x, 'offset', 0, Number.MAX_SAFE_INTEGER, 0), num(x, 'limit', 50, 200))) }
-    }
-    case 'add_nodes': {
-      const given = Array.isArray(x['nodes']) ? (x['nodes'] as unknown[]) : []
-      if (given.length === 0) throw AppError.invalidInput('nodes is needed.')
-      const at = x['at'] === 'first' ? 'first' : 'last'
-      // Every name is checked before the day is made or anything is written.
-      const ops: WorkspaceOp[] = []
-      const made: Array<{ id: string; text: string }> = []
-      const parentRef = str(x, 'parent')
-      if (dayRef(parentRef) === null) idRef(ctx, parentRef)
-      const placeholder = '$parent'
-      const top = nodesAsOps(ctx, given, { parent: placeholder, at, depth: 1 }, { ops, made })
-      const parent = nodeRef(ctx, parentRef)
-      for (const op of ops) if (op.op === 'add' && op.parent === placeholder) op.parent = parent
-      const label = `${top.length === 1 ? 'a node' : `${top.length} nodes`} under ${labelOf(ctx, parent)}`
-      // In one transaction: the nodes, then each new node at the top whose
-      // whole text is one link to a node in another place made a place of
-      // that node, as the blur and the load make it (the clone rule,
-      // docs/plans/exact-clones.md).
-      const as: Ctx = { ...ctx, actor: app }
-      const placed = ctx.db.transaction(() => {
-        const named = new Map<string, string>()
-        for (const op of ops) applyOp(as, op, named)
-        const out = new Map<string, string>()
-        for (const id of top) {
-          const target = asPlaceOf(as, id, parent)
-          if (target !== null) out.set(id, target)
-        }
-        return out
-      })()
-      // Its undo takes each new node away, and each new place; its redo
-      // makes them again, a place as the link it was made from.
-      const undo: WorkspaceOp[] = [...top].reverse().map((id) => (placed.has(id) ? { op: 'remove', id: present(placed.get(id)), from: parent } : { op: 'take-away', id }))
-      const redo: WorkspaceOp[] = top.map((id, i) => {
-        if (!placed.has(id)) return { op: 'bring-back', id }
-        const add = ops.find((op) => op.op === 'add' && op.id === id) as Extract<WorkspaceOp, { op: 'add' }>
-        return { op: 'add', parent, text: add.text, id, at: i === 0 ? at : { after: present(top[i - 1]) } }
-      })
-      const answer = made.map((m) => (placed.has(m.id) ? { id: present(placed.get(m.id)), text: stripOrgLinks(contentOf(ctx, present(placed.get(m.id)))), newPlace: true } : m))
-      return { text: json({ parent: parentOf(ctx, parent), made: answer }), step: { app, label: `${app}: ${label}`, undo, redo } }
-    }
-    case 'edit_node': {
-      const id = idRefOrDay(ctx, str(x, 'id'))
-      const block = getBlock(ctx, id)
-      const redo: WorkspaceOp[] = []
-      const undo: WorkspaceOp[] = []
-      const text = opt(x, 'text')
-      const note = opt(x, 'note')
-      if (text !== undefined) {
-        redo.push({ op: 'text', id, text })
-        undo.push({ op: 'text', id, text: block.content })
-      }
-      if (note !== undefined) {
-        redo.push({ op: 'note', id, note })
-        undo.push({ op: 'note', id, note: block.note ?? '' })
-      }
-      if (redo.length === 0) throw AppError.invalidInput('text or note is needed.')
-      return write(ctx, app, `edited ${labelOf(ctx, id)}`, { redo, undo })
-    }
-    case 'move_node': {
-      const id = idRef(ctx, str(x, 'id'))
-      const to = nodeRef(ctx, str(x, 'to'))
-      const from = opt(x, 'from')
-      const place = placementOf(db, id, from === undefined ? null : idRefOrDay(ctx, from))
-      const was = db.prepare('SELECT parent_id, position FROM placements WHERE id = ?').get(place) as { parent_id: string; position: string }
-      const before = db
-        .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND position < ? ORDER BY position DESC LIMIT 1')
-        .pluck()
-        .get(was.parent_id, was.position) as string | undefined
-      const at = x['at'] === 'first' ? 'first' : 'last'
-      const redo: WorkspaceOp[] = [{ op: 'move', id, from: was.parent_id, to, at }]
-      const undo: WorkspaceOp[] = [{ op: 'move', id, from: to, to: was.parent_id, at: before === undefined ? 'first' : { after: before } }]
-      return write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, { redo, undo })
-    }
-    case 'delete_node': {
-      const id = idRef(ctx, str(x, 'id'))
-      return write(ctx, app, `${labelOf(ctx, id)} to the Trash`, { redo: [{ op: 'trash', id }], undo: [{ op: 'bring-back', id }] })
-    }
-    case 'set_property':
-    case 'clear_property': {
-      const id = idRefOrDay(ctx, str(x, 'id'))
-      const field = definitionOf(ctx, str(x, 'property')).name
-      const before = fieldValues(ctx, id, field)
-      const node = opt(x, 'node')
-      const given = typeof x['value'] === 'number' ? x['value'] : opt(x, 'value')
-      let redo: WorkspaceOp[]
-      if (name === 'clear_property') redo = [{ op: 'unfield', id, field }]
-      else {
-        if (node === undefined && given === undefined) throw AppError.invalidInput('value or node is needed.')
-        const value = valueFor(ctx, definitionOf(ctx, field), node !== undefined ? { node } : given)
-        redo = [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
-      }
-      const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
-      return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo })
-    }
-    case 'tag':
-    case 'untag': {
-      const id = idRefOrDay(ctx, str(x, 'id'))
-      const tag = tagFromApp(str(x, 'tag'))
-      if (tag === '') throw AppError.invalidInput('tag is needed.')
-      const other = name === 'tag' ? 'untag' : 'tag'
-      return write(ctx, app, `${name === 'tag' ? 'tagged' : 'untagged'} ${labelOf(ctx, id)} #${tag}`, { redo: [{ op: name, id, tag }], undo: [{ op: other, id, tag }] })
-    }
-    case 'tick':
-    case 'untick': {
-      const id = idRef(ctx, str(x, 'id'))
-      const state = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as 'todo' | 'done' | null | undefined) ?? null
-      const next = name === 'tick' ? 'done' : 'todo'
-      return write(ctx, app, `${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`, { redo: [{ op: 'task', id, state: next }], undo: [{ op: 'task', id, state }] })
-    }
-    case 'add_search_node': {
-      // The search is read first: a refused one writes nothing, the day included.
-      const filter = queryFromApp(ctx, x['query'])
-      const parentRef = str(x, 'parent')
-      if (dayRef(parentRef) === null) idRef(ctx, parentRef)
-      const parent = nodeRef(ctx, parentRef)
-      const title = opt(x, 'title')?.trim() ?? ''
-      const id = newBlockId()
-      const at = x['at'] === 'first' ? 'first' : 'last'
-      const query: SearchQuery = { filter }
-      const made: WorkspaceOp[] = [{ op: 'add', parent, text: title, id, at, query }]
-      const label = `search node “${title === '' ? 'Untitled search' : title}” under ${labelOf(ctx, parent)}`
-      const step = write(ctx, app, label, { redo: [{ op: 'bring-back', id }], undo: [{ op: 'take-away', id }], first: made }).step
-      return { text: json({ parent: parentOf(ctx, parent), ...(await searchPage(ctx, id, 0, 20)) }), step }
-    }
-    case 'edit_search_node': {
-      const id = idRef(ctx, str(x, 'id'))
-      if (!isSearchNode(ctx, id)) throw noSearchNode(id)
-      const filter = queryFromApp(ctx, x['query'])
-      const before = getSearchQuery(ctx, id) ?? { filter: null }
-      const step = write(ctx, app, `the search of ${labelOf(ctx, id)}`, { redo: [{ op: 'query', id, query: { filter } }], undo: [{ op: 'query', id, query: before }] }).step
-      return { text: json(await searchPage(ctx, id, 0, 20)), step }
-    }
-    default:
-      throw AppError.invalidInput(`no tool named ${name}`)
-  }
+  const handler = Object.hasOwn(HANDLERS, name) ? HANDLERS[name] : undefined
+  if (handler === undefined) throw AppError.invalidInput(`no tool named ${name}`)
+  return handler(ctx, app, x)
 }
 
 /** An id, or a day there already: a write to a day not made yet has nothing to change. */
