@@ -198,36 +198,36 @@ Showing 60 of 1459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1658, most imported first.
+Showing 60 of 1660, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 136 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
-- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 43 files
+- `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 44 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 39 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 34 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 26 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 20 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 18 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 17 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
+- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 15 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
-- `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 14 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
+- `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 12 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 11 files
-- `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 11 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files

@@ -3,6 +3,7 @@ import type { KeptPageRef } from '@aleph/shared'
 import { keptPagesOf, openUrl } from '../lib/ipc.js'
 import { AUTO_LINK_HINT } from '../lib/render-links.js'
 import { showToast } from '../lib/toast.js'
+import { removableLink, useRemoveLink } from '../hooks/useRemoveLink.js'
 import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingToolbar.js'
 
 /**
@@ -14,7 +15,8 @@ import { FloatingToolbar, ToolbarButton, type ToolbarAnchor } from './FloatingTo
  * row, in the portal a link to a node has (docs/plans/keep-page.md, The
  * kept page is its link's), on while it shows, and neither on the page it
  * keeps, whose own Address is a plain link there (your answer, 2026-11-18);
- * the card's switch, Show or Remove preview; Edit link.
+ * the card's switch, Show or Remove preview; Edit link; and on a link with
+ * a label, Remove link, which leaves the label as plain text (#113).
  * Icons with their names in the tooltips, as the formatting toolbar's (your
  * answer, 2026-11-17). Each press hands on to what it opens, so the toolbar
  * goes with it (`onDone`), the caret left after the pill.
@@ -57,6 +59,7 @@ export function LinkToolbar({
       live = false
     }
   }, [url])
+  const removeLink = useRemoveLink()
   const anchor = useMemo<ToolbarAnchor>(() => ({ contextElement: pill, getBoundingClientRect: () => pill.getBoundingClientRect() }), [pill])
   if (kept === null || url === '') return null
 
@@ -86,6 +89,7 @@ export function LinkToolbar({
         />
       )}
       <ToolbarButton icon="edit" name="Edit link" keys="↩" action="link.edit" onRun={press(onEdit)} />
+      {removableLink(pill) && <ToolbarButton icon="link_dismiss" name="Remove link" action="link.remove" onRun={press(() => void removeLink(pill))} />}
     </FloatingToolbar>
   )
 }

@@ -804,7 +804,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   group, as its toolbar holds it: Open link; Copy address; Keep page…, or once the
   address has a kept page, Show page, Open page and Keep today's version…,
   which keeps it again beside the first, its title dated; the preview's
-  switch; and Edit link…. Keep page's panel opens under the row. A field's
+  switch; Edit link…; and on a link with a label, Remove link (#113, since
+  2026-12-09), as the toolbar's. Keep page's panel opens under the row. A field's
   value (a kept page's Address) keeps its address: the page's title labels
   rows of the outline alone; a value holding a labelled web link writes it
   whole as its line in its holder's Properties outline. A link just pasted
@@ -1029,7 +1030,10 @@ A block's text is Org heading text: plain text, with links inside it.
   2026-11-18; Copy link, in a row's menu, copies the node's own `aleph://`
   link); Keep page, or Show
   page once the address has a kept page, which opens it in place under the
-  row; Show or Remove preview; Edit link. An arrow against it
+  row; Show or Remove preview; Edit link; and on a link with a label,
+  Remove link (#113, since 2026-12-09), which leaves the label as plain
+  text, its styles kept, as the picker's Remove link does, one undo step;
+  an address written bare is a link again as text, so it has none. An arrow against it
   selects it, the next steps past; Backspace or Delete takes it in two
   steps; Enter or a double press opens Edit link, its label and its
   address in one panel, an empty label going back to the address. A web

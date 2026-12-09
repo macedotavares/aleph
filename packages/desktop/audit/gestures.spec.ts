@@ -287,6 +287,19 @@ test('the gestures', async () => {
         await row.click({ button: 'right' })
       },
     })
+    // A word of the page's row made a link by an address pasted over it,
+    // then the link taken off from the row's menu (backlog #113).
+    await step('Remove link', () => s.page.locator('.block-context-menu-item', { hasText: 'Remove link' }).click(), {
+      prepare: async () => {
+        await onPage()
+        await s.page.keyboard.press('End')
+        await s.page.keyboard.type(' ferry')
+        await s.page.keyboard.press('Shift+Alt+ArrowLeft')
+        await s.app.evaluate(({ clipboard }) => clipboard.writeText('https://example.com/ferry'))
+        await s.page.keyboard.press('Meta+v')
+        await s.page.locator('.outline-item-row .web-link', { hasText: 'ferry' }).first().click({ button: 'right' })
+      },
+    })
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.
