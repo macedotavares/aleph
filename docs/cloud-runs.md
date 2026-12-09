@@ -20,6 +20,49 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-09, the test audit's EB11 and EC12: parts 2 and 3's specs build with the harness
+
+Branch `claude/dazzling-lovelace-ms6ju3` (hand-off
+macedotavares/aleph-backlog#1465), on 8b188ec and 6052a51, then 101e525. The
+machine: the cloud's container, Linux, Node 24 first on the `PATH`, Electron
+44.12.1. The specs ran against a Linux package of a08ca84, whose app code is
+the commits': the change is the specs' and their harness's alone. They ran in
+four chunks, a log each, after a container restart stopped the first attempt.
+Each spec file with a failure not on the list below ran again as it was at
+0d3f135, without the change, against the same package.
+
+What ran:
+
+- **Type check and lint:** `tsc -p e2e`, eslint and knip over the changed
+  specs and the harness's new files: clean.
+- **E2E (79.3 min):** the 158 specs of parts 2 and 3 the change touched, 644
+  of 687. Without the change (2.8 min): seven files, 16 of 28. The two new
+  files alone (1.7 min): 8 of 14. With 101e525: keep-page's and map's first
+  failing cases, twice each, 4 of 4.
+
+Failures, 43:
+
+- **Any machine.** Two, the change's, fixed in 101e525: keep-page.spec.ts's
+  "a page kept from its link…" and map.spec.ts's "every place is a pin…".
+  8b188ec had given both the harness's default date, since their own showed
+  nowhere else in the file; each failed twice with it and passed with the
+  spec as it was, and passes twice with its own date back.
+- **The cloud's.** 31 are on the list below (related-blocks' second by its
+  old title, Home where it now says the Notebook). Three more were sorted by
+  earlier runs and join it: text-fields.spec.ts's "fields of one size cut the
+  same corner…" and workspace-menu.spec.ts's tick (drawing measured in
+  pixels), and where-made.spec.ts's "a row made with Places on…" ("The system
+  asks" where the Mac says macOS). Seven fail the same without the change and
+  join it: sidebar-sections.spec.ts's Notebook icon, tag-name.spec.ts's #
+  menu and tag-chip-hover-motion.spec.ts's two themes (a pixel off, in ink);
+  tag-chip-hover-motion.spec.ts's reduced motion (a frame late); and
+  title-format-keys.spec.ts and title-paste.spec.ts, whose ControlOrMeta+→
+  is Cmd+→, the line's end, on the Mac and Ctrl+→, a word on, here.
+- **Flaky here.** sidebar-sections.spec.ts's "a pinned row opens and closes
+  its rows on a tween…" failed on the spec without the change and passed
+  with it.
+- **To check on the Mac.** None.
+
 ## 2026-12-08, the test audit's EA13: part 1's specs build with the harness
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
@@ -858,6 +901,8 @@ isn't is new, and is the run's to report.
 - progressive-expand.spec.ts › Cmd+←/→ move the caret to the ends of the line and expand nothing
 - readier-input.spec.ts › @ typed with Option on an empty day's + row opens the mention list in a new row
 - selection-toolbar.spec.ts › a mouse selection brings the toolbar, its buttons style it, and highlight splits around a pill
+- title-format-keys.spec.ts › in a hoisted title Cmd+B and Cmd+E style the selection, and Clear formatting takes both off
+- title-paste.spec.ts › a multi-line paste into a title joins its lines with spaces and drops leading spaces
 - typing-survives-switch.spec.ts › a hoisted title typed and left by Cmd+1 keeps its text
 - undo-gestures.spec.ts › a deleted word comes back
 - undo-gestures.spec.ts › a value's text edited is put back
@@ -876,7 +921,7 @@ isn't is new, and is the run's to report.
 - global-search.spec.ts › meaning finds a note that shares no word with the query
 - global-search.spec.ts › a result marks the words it shares with the query, and a result by meaning alone marks none
 - related-blocks.spec.ts › a page lists what is near it in meaning and tied to it by nothing, and Copy Link copies a link
-- related-blocks.spec.ts › a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under Home
+- related-blocks.spec.ts › a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under the Notebook
 - search-meaning.spec.ts › a meaning clause finds the closest block, and the list completes as the index does
 - semantic-index.spec.ts › indexes the workspace, finds by meaning, keeps up with an edit, and outlives a relaunch
 
@@ -885,6 +930,7 @@ isn't is new, and is the run's to report.
 - attachments.spec.ts › Clean up moves every file it can, counts again, and offers Finder for a file the system kept
 - quick-capture.spec.ts › a draft lands at the end of today on Enter, and nothing of it before
 - where-made.spec.ts › Settings says when the system can’t tell where you are, and where to allow it
+- where-made.spec.ts › a row made with Places on links to where it was made, shown on its page
 
 #### The cloud's: what the container can't fetch
 
@@ -899,6 +945,7 @@ isn't is new, and is the run's to report.
 - graph-levels.spec.ts › a large first layout shows its summary first, names its progress, and ends with every node placed and kept
 - graph-levels.spec.ts › a switch flipped during the levels lays out every node it shows, and the layout ends
 - settings-appearance.spec.ts › the first opening after launch paints at once: the accent strip is warmed in idle time
+- tag-chip-hover-motion.spec.ts › under reduced motion the travel and the scale stop and the fades stay at quick
 - theme-switch.spec.ts › a theme switch fades the whole window at once over slow, and the native theme follows under its cover
 - workspace-settings.spec.ts › the emoji panel opens whole at the first click, with Recent, its tabs and the tone you picked
 
@@ -925,6 +972,12 @@ isn't is new, and is the run's to report.
 - row-layout.spec.ts › the caret centres on its chip and its bullet in a tagged row, with text, empty, and a task
 - side-pane-tabs.spec.ts › the × and the names sit on their marks, light
 - side-pane-tabs.spec.ts › the × and the names sit on their marks, dark
+- sidebar-sections.spec.ts › the Notebook row draws a notebook icon centred on its label
+- tag-chip-hover-motion.spec.ts › the fill, the icon and the cross animate between the two states, in and out (light)
+- tag-chip-hover-motion.spec.ts › the fill, the icon and the cross animate between the two states, in and out (dark)
+- tag-name.spec.ts › the # menu lists each tag by its icon and name, the icon on the name’s line
+- text-fields.spec.ts › fields of one size cut the same corner, read from the pixels
 - today-marker.spec.ts › today's marker stands centred on its date's line, on the page and on the Calendar's heading
 - web-embeds.spec.ts › a web link's pill shows its site's icon once a preview has shown from its site, and none is read before
 - workspace-settings.spec.ts › a name and an emoji set in Settings show in the switcher and the title, and outlive a relaunch
+- workspace-menu.spec.ts › the tick lines up with the remove button, and Show in Finder reveals the file
