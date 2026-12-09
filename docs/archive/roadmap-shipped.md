@@ -2387,3 +2387,18 @@ files over 2,000 lines (OutlineItem, `workspace-session.ts`, Outliner, `blocks.t
 GraphView, `placements.ts`) and `reload.ts` with its test; no source file is over 2,000
 lines, and `docs/engine.md` names each area's new files. What stays frozen falls as the
 code is worked, and the ratchet holds each number. The version rises to 0.1.69.
+
+## Phase 1, CH4 — the test audit (✅ shipped 2026-12-09)
+
+The stage's plan is [`plans/test-audit.md`](../plans/test-audit.md), its ledger
+[`test-audit.md`](../test-audit.md) (backlog #77). Twelve steps: the walk check, the
+instruments, org, shared, the main process, the renderer, the end-to-end specs, the join,
+and the user's answers to three questions; then the fixes. Of 211 findings, 4 tests were
+deleted, 103 of 127 to-fix rows were fixed (8 more in part), and the gaps the audit named
+before the cleanup were filled, each fix proved by switching its rule off and seeing it
+fail. Mutation testing ran on the org and shared rules, and the desktop's rules were
+switched off in a copy and seen to fail (36 switch-offs: 31 caught, 3 passed through, 2
+equivalent). What stays open has an issue that owns it: the gates session (the
+`valid-expect` counts), #108 and #55 (the devices walk), #175 (the budgets' next `--set`
+run), #1325 and #1326 (the e2e clock and keep-page), and the items section 14 files. The
+version rises to 0.1.70.

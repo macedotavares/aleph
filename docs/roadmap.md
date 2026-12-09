@@ -634,7 +634,7 @@ macedotavares/aleph-backlog#1248, `testing.md`, On every push).
 | CH1 | The gates: ESLint 10 with typescript-eslint strict-type-checked and Aleph's own rules, knip, dependency-cruiser, jscpd, the ratchet script, lefthook, Claude Code hooks, the packaged-app Electron check | L | ✅ shipped 2026-12-08 |
 | CH2 | Tools for the next session: a repo map, `find-similar`, a README in each folder, the scoreboard at session start | S–M | ✅ shipped 2026-12-08 |
 | CH3 | The burn-down: the codebase's cleanup (backlog 01a2053f-d96d-7c), its findings from CH0's baseline; security findings go as items of their own. Ends with its plan's steps 1 to 4 (below) | L | ✅ shipped 2026-12-09 (steps 1 to 4) |
-| CH4 | Mutation testing, inside the test suite's audit (backlog 01a2053f-d965), as scoped 2026-11-22 | M | queued 2026-11-22 |
+| CH4 | Mutation testing, inside the test suite's audit (backlog 01a2053f-d965), as scoped 2026-11-22 | M | ✅ shipped 2026-12-09 |
 
 CH0 to CH2 are filed in the backlog (Tests & tooling, 2026-11-30) and ship as one stage (the version, the tag and the archive move at
 CH2's commit). **Decided 2026-11-30** (the plan's decisions): the gates block
