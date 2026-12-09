@@ -10,11 +10,15 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
-import { cascadeTrashTemplateCopies, restoreBlock, restoreBlocks } from './trash.js'
+import { cascadeTrashTemplateCopies, restoreBlock, restoreBlocks, trashBlock } from './trash.js'
 import { bringBack } from './take-away.js'
 import { createBlock } from './block-edits.js'
 import { deleteRendering } from './delete-rendering.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { createPropertyDefinition } from './property-definitions.js'
+import { addPropertyValue } from './block-properties.js'
+import { fieldRowId } from './tag-fields.js'
+import { drawer as headingDrawer } from '../../../test-support/org-headings.js'
 
 let db: Database
 let dir: string
@@ -239,6 +243,94 @@ describe('a Template row back from the trash', () => {
       // Its own Restore brings them back.
       restoreBlock(ctx, inner)
       expect(trashedIn(d, websiteInner)).toBe(false)
+    })
+  })
+})
+
+// Restoring a field whose name a live field took meanwhile left two live
+// fields of one name (backlog #1375). The one back takes the first free
+// `<name> 2`, `<name> 3`, as you chose on 2026-12-09; its rows follow, and a
+// saved search keeps naming the live field.
+describe('a field back from the trash under a name a live field took', () => {
+  const HOME = '00000000-0000-0000-0000-000000000008'
+  const GIG = 'f1375000-0000-4000-a000-000000000001'
+  const TALK = 'f1375000-0000-4000-a000-000000000002'
+  const SEARCH = 'f1375000-0000-4000-a000-000000000003'
+  const SOURCE =
+    `* Root\n${headingDrawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${headingDrawer(HOME)}*** Gig\n${headingDrawer(GIG)}*** Talk\n${headingDrawer(TALK)}*** Upcoming\n${headingDrawer(SEARCH)}` +
+    `** Properties\n${headingDrawer('00000000-0000-0000-0000-000000000005')}`
+  const QUERY = JSON.stringify({ kind: 'property', key: 'Venue', op: 'is-set' })
+
+  function withCtx(fn: (ctx: Ctx) => void): void {
+    const tmp = mkdtempSync(join(tmpdir(), 'aleph-trash-field-name-'))
+    try {
+      const tdb = openDatabase(tmp)
+      try {
+        loadWorkspace(tdb, SOURCE)
+        tdb.prepare('INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, 0)').run(SEARCH, QUERY)
+        fn({ db: tdb, requestOrgSync: () => {} })
+      } finally {
+        tdb.close()
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  }
+
+  const liveNames = (d: Database) =>
+    d
+      .prepare('SELECT b.content FROM property_definitions pd JOIN blocks b ON b.id = pd.id WHERE pd.id NOT IN (SELECT block_id FROM trash) ORDER BY b.content')
+      .pluck()
+      .all()
+  const keysOf = (d: Database, id: string) => d.prepare('SELECT key FROM block_properties WHERE property_id = ?').pluck().all(id)
+  const venueOn = (ctx: Ctx, row: string, name = 'Venue'): string => {
+    const id = createPropertyDefinition(ctx, name, 'free', false).id
+    addPropertyValue(ctx, { id: fieldRowId(row, id), blockId: row, propertyId: id }, 'Hall', null)
+    return id
+  }
+
+  it('takes the first free name, its rows follow it, and a saved search keeps naming the live field', () => {
+    withCtx((ctx) => {
+      const d = ctx.db
+      const first = venueOn(ctx, GIG)
+      trashBlock(ctx, first)
+      const second = venueOn(ctx, TALK)
+      trashBlock(ctx, second)
+      const live = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+
+      restoreBlock(ctx, first)
+      expect(liveNames(d)).toEqual(['Venue', 'Venue 2'])
+      expect(keysOf(d, first)).toEqual(['Venue 2'])
+      restoreBlock(ctx, second)
+      expect(liveNames(d)).toEqual(['Venue', 'Venue 2', 'Venue 3'])
+      expect(keysOf(d, second)).toEqual(['Venue 3'])
+      expect(d.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(live)).toBe('Venue')
+      expect(d.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(SEARCH)).toBe(QUERY)
+    })
+  })
+
+  it('passes a name a holder already holds as a field of its own', () => {
+    withCtx((ctx) => {
+      const d = ctx.db
+      const first = venueOn(ctx, GIG)
+      trashBlock(ctx, first)
+      createPropertyDefinition(ctx, 'Venue', 'free', false)
+      d.prepare("INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('loose', ?, 'Venue 2', '', 'adhoc', NULL, 0, 0)").run(GIG)
+
+      restoreBlock(ctx, first)
+      expect(keysOf(d, first)).toEqual(['Venue 3'])
+    })
+  })
+
+  it('keeps its name when no live field has it', () => {
+    withCtx((ctx) => {
+      const d = ctx.db
+      const first = venueOn(ctx, GIG)
+      trashBlock(ctx, first)
+      restoreBlock(ctx, first)
+      expect(liveNames(d)).toEqual(['Venue'])
+      expect(keysOf(d, first)).toEqual(['Venue'])
     })
   })
 })

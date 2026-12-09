@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1453, most imported first.
+Showing 60 of 1454, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 124 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 105 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 106 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 49 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files

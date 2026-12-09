@@ -1,6 +1,7 @@
 // Fields in the Trash (docs/plans/trashed-field-names.md). A list sorted by a field kept its sort while the field sat
 // in the Trash, but the files named the field by nothing: the next open dropped the sort, and Restore brought it back
-// to a list in your order (backlog #1376).
+// to a list in your order (backlog #1376). A field back from the Trash under a name a live field took meanwhile left
+// two fields of one name; it takes the next free name (backlog #1375).
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
@@ -53,6 +54,29 @@ test('a list sorted by a field in the Trash keeps its sort across a relaunch, an
     await entry.getByRole('button', { name: 'Restore' }).click()
     await expect(page.locator('.trash-empty')).toBeVisible()
     await expect(await fruitChip(page)).toHaveText('status ↑')
+  } finally {
+    await ws.close()
+  }
+})
+
+/** A row of the Properties section, by its name. */
+const propertyRow = (page: Page, name: string) =>
+  page.locator('.app-main .outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: new RegExp(`^${name}$`) }) })
+
+test('a field back from the Trash under a name a live field took comes back as the next free name', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    await invoke(ws.page, 'trash_block', { blockId: STATUS })
+    await invoke(ws.page, 'create_property_definition', { name: 'status', propType: 'free', multi: false })
+    await gotoSection(ws.page, 'Trash')
+    const entry = ws.page.locator('.trash-entry')
+    await expect(entry).toHaveCount(1)
+    await entry.getByRole('button', { name: 'Restore' }).click()
+    await expect(ws.page.locator('.trash-empty')).toBeVisible()
+    await gotoSection(ws.page, 'Properties')
+    await expect(propertyRow(ws.page, 'status')).toHaveCount(1)
+    await expect(propertyRow(ws.page, 'status 2')).toHaveCount(1)
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** status 2\n:PROPERTIES:\n:ID: ${STATUS}\n`)
   } finally {
     await ws.close()
   }

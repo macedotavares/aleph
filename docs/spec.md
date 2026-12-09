@@ -2556,7 +2556,10 @@ shows only once the list is known empty.
   a tag's binding, Extends, child tag or task setting names is a reference
   no load keeps: the load leaves it out, and an open whose index still
   holds such a reference rebuilds, once. Restoring a field brings back its
-  declaration and its bindings.
+  declaration and its bindings. A field restored after a live field took
+  its name comes back as the next free one, "Venue 2", then "Venue 3",
+  with its values; saved searches keep naming the live field (since
+  2026-12-09).
 
 What Delete does depends on the row:
 

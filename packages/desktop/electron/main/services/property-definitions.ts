@@ -27,6 +27,7 @@ import { PROPERTIES_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
 import { sourceOf } from './node-sources.js'
+import { statement } from '../db/statements.js'
 
 /**
  * A new definition's block, named, and its place last under Properties:
@@ -77,18 +78,23 @@ export function readDeclaration(row: unknown[], at: number): Pick<PropertyDefini
   }
 }
 
+/** Whether a live field other than `except` has the name. A field in the trash holds no name. */
+export function isFieldNameTaken(db: Database, name: string, except: string | null): boolean {
+  return (
+    statement(
+      db,
+      'SELECT 1 FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE b.content = ? AND d.id IS NOT ? AND d.id NOT IN (SELECT block_id FROM trash)',
+    ).get(name, except) !== undefined
+  )
+}
+
 /**
  * Refuses a name another live field has, as a tag's rename refuses a tag's
  * (your answer of 2026-11-07): a row holds one field of a name, and a picker
  * can't tell two apart.
  */
 function assertFieldNameFree(db: Database, name: string, except: string | null): void {
-  const taken = db
-    .prepare(
-      'SELECT 1 FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE b.content = ? AND d.id IS NOT ? AND d.id NOT IN (SELECT block_id FROM trash)',
-    )
-    .get(name, except)
-  if (taken !== undefined) throw AppError.invalidInput(`A field named “${name}” exists.`)
+  if (isFieldNameTaken(db, name, except)) throw AppError.invalidInput(`A field named “${name}” exists.`)
 }
 
 export function createPropertyDefinition(ctx: Ctx, name: string, propType: string, multi: boolean): PropertyDefinition {
