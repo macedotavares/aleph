@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { workspaceName } from '@aleph/shared'
+import { numbersFor, workspaceName, type NumbersSettings } from '@aleph/shared'
 import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
 import { deviceLine } from '../../lib/device-line.js'
 import { YOUR_COMPUTER } from '../../lib/platform.js'
@@ -10,10 +10,11 @@ import { rememberEmoji, untoned, type EmojiSet } from '../../lib/emoji-panel.js'
 import { EmojiPanel } from './EmojiPanel.js'
 import { Button } from '../buttons/Button.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
-import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SettingsFold, SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SemanticIndexGroup } from './SemanticIndexGroup.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { TextInput } from '../buttons/TextInput.js'
+import { SegmentedControl } from '../buttons/SegmentedControl.js'
 
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
@@ -35,6 +36,55 @@ function DevicesGroup() {
       {read.list.devices.map((d) => (
         <SettingsRow key={d.id} label={d.name} description={deviceLine(d, read.list.thisComputer, read.now)} />
       ))}
+    </SettingsGroup>
+  )
+}
+
+const DECIMAL_MARKS = [
+  { id: '.', label: '1.5' },
+  { id: ',', label: '1,5' },
+] as const
+const SEPARATORS = [
+  { id: ',', label: ',' },
+  { id: ';', label: ';' },
+] as const
+
+/**
+ * The marks numbers and formulas are read and shown with (FX2, docs/plans/fx2-formula-rows.md
+ * 2.8). The separator's choice shows with a point mark only: a comma mark
+ * leaves `;` the one choice. It grows in and out as the mark changes
+ * (`SettingsFold`, motion rule 2: a disclosure). A group of rows the open
+ * records, as the zone is: it waits for the numbers to be recorded.
+ */
+function NumbersGroup({ numbers, update }: { numbers: NumbersSettings | null; update: (patch: { numbers: NumbersSettings }) => Promise<void> }) {
+  if (numbers === null) return null
+  return (
+    <SettingsGroup title="Numbers">
+      <SettingsRow label="Decimal mark" description="How numbers in your lines and formulas are read and shown.">
+        <SegmentedControl
+          segments={DECIMAL_MARKS}
+          value={numbers.decimalMark}
+          onChange={(mark) => {
+            void update({ numbers: numbersFor(mark, numbers.separator) })
+          }}
+          label="Decimal mark"
+        />
+      </SettingsRow>
+      <SettingsFold open={numbers.decimalMark === '.'}>
+        <SettingsRow
+          label="Between a function’s values"
+          description="What you type between a function’s values: SUM(1, 2) or SUM(1; 2). Formulas are kept with ; in the files."
+        >
+          <SegmentedControl
+            segments={SEPARATORS}
+            value={numbers.separator}
+            onChange={(separator) => {
+              void update({ numbers: numbersFor('.', separator) })
+            }}
+            label="Between a function’s values"
+          />
+        </SettingsRow>
+      </SettingsFold>
     </SettingsGroup>
   )
 }
@@ -150,6 +200,7 @@ export function WorkspaceSettingsSection() {
           </SettingsRow>
         </SettingsGroup>
       )}
+      <NumbersGroup numbers={settings.numbers} update={update} />
       <DevicesGroup />
       <SemanticIndexGroup />
     </SettingsPage>

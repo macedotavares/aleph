@@ -20,13 +20,7 @@ import { present } from '../present'
  * index. Aleph leaves it untouched and stops at setup, since writing the
  * index back would replace the notes with whatever the index held.
  */
-export type WorkspaceStatusKind =
-  | 'ready'
-  | 'opening'
-  | 'missing'
-  | 'not_configured'
-  | 'in_use'
-  | 'unreadable'
+export type WorkspaceStatusKind = 'ready' | 'opening' | 'missing' | 'not_configured' | 'in_use' | 'unreadable'
 
 /** What a count counts (EA15d, docs/plans/ea15d-waiting-screens.md, decision 2): the word a status line says after it. */
 export type CountUnit = 'nodes' | 'files' | 'changes'
@@ -147,6 +141,45 @@ export function readCalendarSettings(raw: unknown): CalendarSettings {
 }
 
 /**
+ * Settings › Workspace › Numbers (FX2, docs/plans/fx2-formula-rows.md 2.8):
+ * the mark a number's decimals are read and shown with, and the mark between
+ * a function's values. A comma mark leaves `;` the one choice for the
+ * separator, so the pair never holds a comma twice.
+ */
+export interface NumbersSettings {
+  decimalMark: '.' | ','
+  separator: ';' | ','
+}
+
+/** The settings of a decimal mark: the separator the spreadsheets use with it, unless `separator` asks for the other with a point. */
+export function numbersFor(decimalMark: '.' | ',', separator: ';' | ',' = ','): NumbersSettings {
+  return { decimalMark, separator: decimalMark === ',' ? ';' : separator }
+}
+
+/** The numbers settings as stored, read safely: anything that isn't a mark reads as none (null), a lone mark as itself with its own separator. */
+export function readNumbersSettings(raw: unknown): NumbersSettings | null {
+  const r = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const mark = r['decimalMark']
+  if (mark !== '.' && mark !== ',') return null
+  const separator = r['separator']
+  return numbersFor(mark, separator === ';' || separator === ',' ? separator : ',')
+}
+
+/**
+ * The numbers a region writes: the decimal part of `Intl.NumberFormat` for
+ * `locale`, a comma or else a point, with the separator that goes with it.
+ */
+export function numbersOfLocale(locale?: string): NumbersSettings {
+  let mark = '.'
+  try {
+    mark = new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === 'decimal')?.value ?? '.'
+  } catch {
+    // why: Intl throws a RangeError for a locale tag it can't read; the point stands.
+  }
+  return numbersFor(mark === ',' ? ',' : '.')
+}
+
+/**
  * The workspace's own settings, kept in its folder and carried with it, in
  * `.aleph/settings.json` (docs/plans/workspace-settings.md): every choice in
  * Settings but the theme, the global keys and Record activity, which are
@@ -178,6 +211,11 @@ export interface WorkspaceSettings {
    * (docs/plans/home-time-zone.md); null until an open records the Mac's.
    */
   timeZone: string | null
+  /**
+   * Settings › Workspace › Numbers: the marks formulas and number lines are
+   * read and shown with; null until an open records the Mac's region's.
+   */
+  numbers: NumbersSettings | null
 }
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
@@ -192,6 +230,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   sidebar: DEFAULT_SIDEBAR_SETTINGS,
   library: DEFAULT_LIBRARY_SETTINGS,
   timeZone: null,
+  numbers: null,
 }
 
 /** Whether two settings, or two of their sections, hold the same: by value, an object's keys in any order. */

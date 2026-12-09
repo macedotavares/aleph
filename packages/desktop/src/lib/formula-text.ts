@@ -2,11 +2,12 @@
 // 2.5): shown at the workspace's marks with no escapes, and saved in the one
 // form the index and the file keep, by the function the main process runs.
 
-import { formulaOptionsFor, formulaShownText, formulaStoredText, type FormulaOptions } from '@aleph/shared'
+import { formulaOptionsOfNumbers, formulaShownText, formulaStoredText, type FormulaOptions } from '@aleph/shared'
+import { workspaceSettings } from './workspace-settings.js'
 
-/** The workspace's formula options: a point and `,` until the numbers settings record its marks (FX2 step 8). */
+/** The workspace's formula options: its numbers settings (a point and `,` until an open records them). */
 function workspaceFormulaOptions(): FormulaOptions {
-  return formulaOptionsFor('.')
+  return formulaOptionsOfNumbers(workspaceSettings().numbers)
 }
 
 /** A stored formula as its editor shows it. */

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_WORKSPACE_SETTINGS, settingsEqual, settingsFromLeaves, settingsLeaves, type SettingsLeaf, type WorkspaceSettings } from './workspace.js'
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  numbersFor,
+  numbersOfLocale,
+  readNumbersSettings,
+  settingsEqual,
+  settingsFromLeaves,
+  settingsLeaves,
+  type SettingsLeaf,
+  type WorkspaceSettings,
+} from './workspace.js'
 
 const settings: WorkspaceSettings = {
   ...DEFAULT_WORKSPACE_SETTINGS,
@@ -7,7 +17,13 @@ const settings: WorkspaceSettings = {
   text: { size: 'large', width: 'standard' },
   previews: { on: true, sites: { 'github.com': true, 'example.com': false } },
   shortcuts: { 'row.add-tag': 'Mod+T' },
-  sidebar: { recentCount: 10, sections: [{ id: 'recent', shown: true }, { id: 'pinned', shown: false }] },
+  sidebar: {
+    recentCount: 10,
+    sections: [
+      { id: 'recent', shown: true },
+      { id: 'pinned', shown: false },
+    ],
+  },
   library: { view: null },
   timeZone: 'Europe/Lisbon',
 }
@@ -32,7 +48,7 @@ describe('settings as leaves (EA13c)', () => {
   })
 
   it('keeps two settings changed apart, and a leaf set inside one the other cleared', () => {
-    const one = new Map(settingsLeaves(settings).map(l => [l[0].join('\u0000'), l]))
+    const one = new Map(settingsLeaves(settings).map((l) => [l[0].join('\u0000'), l]))
     // One device answers a site, the other turns read-ahead off.
     one.set('previews\u0000sites\u0000mas.to', [['previews', 'sites', 'mas.to'], true])
     one.set('previews\u0000on', [['previews', 'on'], false])
@@ -52,5 +68,30 @@ describe('settings as leaves (EA13c)', () => {
     }
     const leaves = settingsLeaves(filtered)
     expect(leaves).toEqual([[['library', 'view', 'where'], where]])
+  })
+})
+
+describe('the numbers settings (FX2 step 8)', () => {
+  it('are two leaves, kept with the rest and read back, and none while the open records none', () => {
+    const comma: WorkspaceSettings = { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor(',') }
+    const leaves = settingsLeaves(comma)
+    expect(leaves.map(([path]) => path.join('.'))).toEqual(['numbers.decimalMark', 'numbers.separator'])
+    expect(settingsEqual((settingsFromLeaves(leaves) as { numbers: unknown }).numbers, comma.numbers)).toBe(true)
+    expect(settingsLeaves(DEFAULT_WORKSPACE_SETTINGS)).toEqual([])
+  })
+
+  it('read safely: a mark that isn’t one reads as none, a comma mark takes ; between values, a lone mark takes its usual separator', () => {
+    expect(readNumbersSettings(undefined)).toBeNull()
+    expect(readNumbersSettings({ decimalMark: ':' })).toBeNull()
+    expect(readNumbersSettings({ decimalMark: ',', separator: ',' })).toEqual({ decimalMark: ',', separator: ';' })
+    expect(readNumbersSettings({ decimalMark: '.' })).toEqual({ decimalMark: '.', separator: ',' })
+    expect(readNumbersSettings({ decimalMark: '.', separator: ';' })).toEqual({ decimalMark: '.', separator: ';' })
+  })
+
+  it('follow the region: a comma where it writes one, a point elsewhere', () => {
+    expect(numbersOfLocale('pt-PT')).toEqual({ decimalMark: ',', separator: ';' })
+    expect(numbersOfLocale('de-DE')).toEqual({ decimalMark: ',', separator: ';' })
+    expect(numbersOfLocale('en-GB')).toEqual({ decimalMark: '.', separator: ',' })
+    expect(numbersOfLocale('not a locale tag!')).toEqual({ decimalMark: '.', separator: ',' })
   })
 })

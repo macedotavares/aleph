@@ -9,15 +9,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR_SETTINGS, DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
+import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR_SETTINGS, DEFAULT_WORKSPACE_SETTINGS, numbersFor } from '@aleph/shared'
+import { withIndex } from '../../test-support/with-index.js'
 import {
   fileZone,
   homeTimeZone,
+  numbersFromIndex,
   readWorkspaceSettings,
+  recordNumbers,
   seedWorkspaceSettings,
   settingsPath,
   SETTINGS_DIR,
   workspaceSettings,
+  writeSettingsToIndex,
   writeWorkspaceSettings,
 } from './workspace-settings.js'
 import { askCloudForFile } from './platform.js'
@@ -43,34 +47,43 @@ const fileOf = (dir: string): unknown => JSON.parse(readFileSync(settingsPath(di
 const TINT = { ...DEFAULT_APPEARANCE, accentHue: 16 }
 
 describe('workspace settings', () => {
-  it('reads the defaults from a folder with none', () =>
-    { withFolder((dir) => {
+  it('reads the defaults from a folder with none', () => {
+    withFolder((dir) => {
       expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
-    }) })
+    })
+  })
 
-  it('reads back what was written, and writes only what differs from the default', () =>
-    { withFolder((dir) => {
+  it('reads back what was written, and writes only what differs from the default', () => {
+    withFolder((dir) => {
       expect(writeWorkspaceSettings(dir, { name: 'Notas', emoji: '🦊' })).toMatchObject({ name: 'Notas', emoji: '🦊' })
       expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, name: 'Notas', emoji: '🦊' })
       writeWorkspaceSettings(dir, { emoji: null })
       expect(fileOf(dir)).toEqual({ name: 'Notas' })
       writeWorkspaceSettings(dir, { name: '  ' })
       expect(fileOf(dir)).toEqual({})
-    }) })
+    })
+  })
 
-  it('leaves a section at its default unwritten, compared by value', () =>
-    { withFolder((dir) => {
+  it('leaves a section at its default unwritten, compared by value', () => {
+    withFolder((dir) => {
       writeWorkspaceSettings(dir, {
         appearance: { ...DEFAULT_APPEARANCE },
-        sidebar: { recentCount: 5, sections: [{ id: 'pinned', shown: true }, { id: 'recent', shown: true }] },
+        sidebar: {
+          recentCount: 5,
+          sections: [
+            { id: 'pinned', shown: true },
+            { id: 'recent', shown: true },
+          ],
+        },
         previews: { on: false, sites: {} },
         text: { size: 'default', width: 'wide' },
       })
       expect(fileOf(dir)).toEqual({ text: { size: 'default', width: 'wide' } })
-    }) })
+    })
+  })
 
-  it('writes stable sorted text', () =>
-    { withFolder((dir) => {
+  it('writes stable sorted text', () => {
+    withFolder((dir) => {
       writeWorkspaceSettings(dir, {
         previews: { on: true, sites: { 'youtube.com': true, 'arxiv.org': false } },
         name: 'Notas',
@@ -87,10 +100,11 @@ describe('workspace settings', () => {
       writeWorkspaceSettings(dir, { name: 'Notas', spellcheck: true })
       expect(readFileSync(settingsPath(dir), 'utf8')).toBe(text)
       expect(statSync(settingsPath(dir)).ino).toBe(written)
-    }) })
+    })
+  })
 
-  it('reads a broken or foreign file as the defaults, and says so', () =>
-    { withFolder((dir) => {
+  it('reads a broken or foreign file as the defaults, and says so', () => {
+    withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
@@ -108,10 +122,11 @@ describe('workspace settings', () => {
       }
       writeFileSync(settingsPath(dir), '{"name": 3, "emoji": "📚"}', 'utf8')
       expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, emoji: '📚' })
-    }) })
+    })
+  })
 
-  it('reads each section on its own: one not understood is its default, the others kept', () =>
-    { withFolder((dir) => {
+  it('reads each section on its own: one not understood is its default, the others kept', () => {
+    withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
       writeFileSync(
         settingsPath(dir),
@@ -137,10 +152,11 @@ describe('workspace settings', () => {
         shortcuts: { 'row.add-tag': 'Mod+T' },
         sidebar: DEFAULT_SIDEBAR_SETTINGS,
       })
-    }) })
+    })
+  })
 
-  it('keeps what a folder holds until a write or a read takes the file again', () =>
-    { withFolder((dir) => {
+  it('keeps what a folder holds until a write or a read takes the file again', () => {
+    withFolder((dir) => {
       writeWorkspaceSettings(dir, { spellcheck: true })
       // A sync's change, which the folder's kept settings haven't read.
       writeFileSync(settingsPath(dir), JSON.stringify({ spellcheck: true, calendar: { continuous: true } }), 'utf8')
@@ -152,7 +168,8 @@ describe('workspace settings', () => {
       expect(workspaceSettings(dir).spellcheck).toBe(true)
       expect(readWorkspaceSettings(dir).spellcheck).toBe(false)
       expect(workspaceSettings(dir).spellcheck).toBe(false)
-    }) })
+    })
+  })
 
   it('a write with no session open leaves a file that doesn’t read as it was', () => {
     withFolder((dir) => {
@@ -213,16 +230,17 @@ describe('workspace settings', () => {
     }
   })
 
-  it('leaves no temporary file behind', () =>
-    { withFolder((dir) => {
+  it('leaves no temporary file behind', () => {
+    withFolder((dir) => {
       writeWorkspaceSettings(dir, { name: 'Notas' })
       expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
-    }) })
+    })
+  })
 })
 
 describe('a folder with no settings yet', () => {
-  it('starts from the open workspace’s sections, its name and emoji its own', () =>
-    { withFolder((root) => {
+  it('starts from the open workspace’s sections, its name and emoji its own', () => {
+    withFolder((root) => {
       const open = join(root, 'open')
       const fresh = join(root, 'fresh')
       mkdirSync(open)
@@ -231,10 +249,11 @@ describe('a folder with no settings yet', () => {
       seedWorkspaceSettings(fresh, open)
       expect(fileOf(fresh)).toEqual({ appearance: TINT, shortcuts: { 'row.add-tag': 'Mod+T' } })
       expect(readWorkspaceSettings(fresh)).toMatchObject({ name: null, emoji: null, appearance: TINT })
-    }) })
+    })
+  })
 
-  it('keeps its own once it has them, and is written even when the open workspace’s are the defaults', () =>
-    { withFolder((root) => {
+  it('keeps its own once it has them, and is written even when the open workspace’s are the defaults', () => {
+    withFolder((root) => {
       const open = join(root, 'open')
       const plain = join(root, 'plain')
       const own = join(root, 'own')
@@ -247,5 +266,37 @@ describe('a folder with no settings yet', () => {
       seedWorkspaceSettings(plain, open)
       expect(fileOf(own)).toEqual({ spellcheck: true })
       expect(fileOf(plain)).toEqual({})
-    }) })
+    })
+  })
+})
+
+describe('the numbers (FX2 step 8)', () => {
+  it('are recorded at the first open from the Mac’s region: a point and `,` for one, a comma and `;` for another', () => {
+    withFolder((dir) => {
+      expect(readWorkspaceSettings(dir).numbers).toBeNull()
+      expect(recordNumbers(dir, 'pt-PT')).toEqual({ decimalMark: ',', separator: ';' })
+      expect(fileOf(dir)).toEqual({ numbers: { decimalMark: ',', separator: ';' } })
+      expect(readWorkspaceSettings(dir).numbers).toEqual({ decimalMark: ',', separator: ';' })
+    })
+  })
+
+  it('are recorded once: a second open on a Mac of another region leaves them as they are', () => {
+    withFolder((dir) => {
+      recordNumbers(dir, 'en-GB')
+      expect(recordNumbers(dir, 'pt-PT')).toEqual({ decimalMark: '.', separator: ',' })
+      writeWorkspaceSettings(dir, { numbers: numbersFor('.', ';') })
+      expect(recordNumbers(dir, 'pt-PT')).toEqual({ decimalMark: '.', separator: ';' })
+      expect(fileOf(dir)).toEqual({ numbers: { decimalMark: '.', separator: ';' } })
+    })
+  })
+
+  it('read from the index’s two rows, and none while it holds none', () => {
+    withIndex('', (ctx) => {
+      expect(numbersFromIndex(ctx.db)).toBeNull()
+      writeSettingsToIndex(ctx.db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor('.', ';') }, 1)
+      expect(numbersFromIndex(ctx.db)).toEqual({ decimalMark: '.', separator: ';' })
+      writeSettingsToIndex(ctx.db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor(',') }, 2)
+      expect(numbersFromIndex(ctx.db)).toEqual({ decimalMark: ',', separator: ';' })
+    })
+  })
 })

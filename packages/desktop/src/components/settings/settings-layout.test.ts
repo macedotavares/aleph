@@ -37,6 +37,12 @@ describe('Settings sections', () => {
     expect(readFileSync(join(DIR, 'DefaultTagRow.tsx'), 'utf8')).toMatch(/<SettingsRow\b/)
   })
 
+  it('builds Settings › Workspace’s Numbers group from the layout, the separator in a fold that shows with a point mark (FX2 step 8)', () => {
+    const source = readFileSync(join(DIR, 'WorkspaceSettingsSection.tsx'), 'utf8')
+    expect(source).toMatch(/<SettingsGroup title="Numbers">/)
+    expect(source).toMatch(/<SettingsFold open=\{numbers\.decimalMark === '\.'\}>/)
+  })
+
   for (const file of sections) {
     const source = readFileSync(join(DIR, file), 'utf8')
 

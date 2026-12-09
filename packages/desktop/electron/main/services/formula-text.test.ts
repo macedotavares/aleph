@@ -5,7 +5,8 @@
 // window read it.
 
 import { describe, expect, it } from 'vitest'
-import { FORMULA_KIND, formulaOptionsFor, formulaStoredText } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FORMULA_KIND, formulaOptionsFor, formulaStoredText, numbersFor } from '@aleph/shared'
+import { writeSettingsToIndex } from '../workspace-settings.js'
 import { withIndex } from '../../../test-support/with-index.js'
 import { getBlock } from './block-reads.js'
 import { updateBlock } from './block-edits.js'
@@ -57,6 +58,16 @@ describe('a formula row written by the main process', () => {
       expect(stored).toContain(`=${ZWSP}IF([[id:${RENT}][Rent]]="paid"; 1; 0)`)
       // A plain row keeps its text as typed.
       expect(updateBlock(ctx, RENT, 'Rent =if(1, 2, 3)', null).content).toBe('Rent =if(1, 2, 3)')
+    })
+  })
+
+  it('reads a comma workspace’s typing: its decimals and `;` are kept with a point, and a point workspace’s `;` choice is read too', () => {
+    withCtx((ctx) => {
+      applyOutlineEdit(ctx, { ops: [make] })
+      writeSettingsToIndex(ctx.db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor(',') }, 1)
+      expect(updateBlock(ctx, ROW, 'Tax =sum(0,23; 2)', null).content).toBe('Tax =SUM(0.23; 2)')
+      writeSettingsToIndex(ctx.db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor('.', ';') }, 2)
+      expect(updateBlock(ctx, ROW, 'Tax =sum(0.23; 2)', null).content).toBe('Tax =SUM(0.23; 2)')
     })
   })
 })

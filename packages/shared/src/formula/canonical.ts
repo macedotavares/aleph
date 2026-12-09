@@ -6,6 +6,7 @@
 // links, text, spacing.
 
 import type { FormulaOptions, FormulaWord } from '../types/formula.js'
+import type { NumbersSettings } from '../types/workspace.js'
 import { FORMULA_FUNCTIONS } from './functions.js'
 import { FormulaSyntaxError, lexFormula, type Token } from './lex.js'
 import { FORMULA_WORDS, splitFormula } from './parse.js'
@@ -18,8 +19,7 @@ function rewritten(token: Token, text: string, from: '.' | ',', separator: ';' |
   const written = text.slice(token.from, token.to)
   if (token.t === 'ident') {
     const upper = token.name.toUpperCase()
-    const known =
-      FORMULA_FUNCTIONS.has(upper) || FORMULA_WORDS.has(upper as FormulaWord) || upper === 'TRUE' || upper === 'FALSE'
+    const known = FORMULA_FUNCTIONS.has(upper) || FORMULA_WORDS.has(upper as FormulaWord) || upper === 'TRUE' || upper === 'FALSE'
     return known && upper !== token.name ? upper : null
   }
   if (token.t === 'sep') return written === separator ? null : separator
@@ -62,4 +62,9 @@ export function displayFormula(text: string, options: FormulaOptions): string {
 /** The workspace's options for a decimal mark, the separator the spreadsheets use with it. */
 export function formulaOptionsFor(decimalMark: '.' | ','): FormulaOptions {
   return { decimalMark, separator: decimalMark === ',' ? ';' : ',' }
+}
+
+/** The workspace's formula options from its numbers settings: a point and `,` while it records none. */
+export function formulaOptionsOfNumbers(numbers: NumbersSettings | null): FormulaOptions {
+  return numbers === null ? formulaOptionsFor('.') : { decimalMark: numbers.decimalMark, separator: numbers.separator }
 }

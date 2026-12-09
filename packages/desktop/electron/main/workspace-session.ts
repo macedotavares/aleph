@@ -36,7 +36,7 @@ import { sendEverything, setChangeSource } from './ipc/graph-changed.js'
 import { joinWaiting } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { listDevices } from './document/role.js'
-import { fileZone, homeTimeZone, keepSettingsIn, settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
+import { fileZone, homeTimeZone, keepSettingsIn, recordNumbers, settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { keptIndexZone, openWorkspaceIndex, rebuildNeeded } from './open-workspace.js'
 import { owedWaiting, startOwedSettle } from './open-settle.js'
@@ -591,6 +591,8 @@ export function createWorkspaceSession(
     })
     // A folder whose settings record no zone records the one the open read in, now in the index.
     homeTimeZone(folder, zone)
+    // Likewise the numbers: the Mac's region's marks, recorded once (FX2 step 8).
+    recordNumbers(folder)
 
     current = {
       ctx: {

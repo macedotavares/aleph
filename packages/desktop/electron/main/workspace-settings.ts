@@ -37,6 +37,8 @@ import {
   DEFAULT_WORKSPACE_SETTINGS,
   hostTimeZone,
   isTimeZone,
+  numbersOfLocale,
+  readNumbersSettings,
   readAppearanceSettings,
   readCalendarSettings,
   readKeymap,
@@ -48,6 +50,7 @@ import {
   settingsFromLeaves,
   settingsLeaves,
   splitKeymap,
+  type NumbersSettings,
   type WorkspaceSettings,
 } from '@aleph/shared'
 import { askAway, cloudPlaceholder, onlineOnlyFile } from './workspace-folder.js'
@@ -59,8 +62,7 @@ export function settingsPath(dir: string): string {
   return join(dir, SETTINGS_DIR, FILE_NAME)
 }
 
-const isRecord = (raw: unknown): raw is Record<string, unknown> =>
-  raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+const isRecord = (raw: unknown): raw is Record<string, unknown> => raw !== null && typeof raw === 'object' && !Array.isArray(raw)
 
 /** A string kept, trimmed; anything else, or an empty one, is the default. */
 const text = (raw: unknown): string | null => (typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null)
@@ -81,6 +83,7 @@ export function readSettingsJson(raw: unknown): WorkspaceSettings {
     sidebar: readSidebarSettings(o['sidebar']),
     library: readLibrarySettings(o['library']),
     timeZone: isTimeZone(o['timeZone']) ? o['timeZone'] : null,
+    numbers: readNumbersSettings(o['numbers']),
   }
 }
 
@@ -96,7 +99,7 @@ const SETTING_KEYS: ReadonlySet<string> = new Set(Object.keys(DEFAULT_WORKSPACE_
 export function readSettingsFileJson(raw: unknown): WorkspaceSettings | null {
   if (!isRecord(raw)) return null
   const keys = Object.keys(raw)
-  return keys.length > 0 && !keys.some(key => SETTING_KEYS.has(key)) ? null : readSettingsJson(raw)
+  return keys.length > 0 && !keys.some((key) => SETTING_KEYS.has(key)) ? null : readSettingsJson(raw)
 }
 
 /** What the folder's file holds now: its settings, no file, or a file that doesn't read (half a sync, a disk's fault) or is another file's. */
@@ -187,7 +190,11 @@ export function workspaceSettings(dir: string): WorkspaceSettings {
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted)
   if (!isRecord(value)) return value
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]))
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sorted(value[key])]),
+  )
 }
 
 /** The file's text for `settings`: the sections that differ from their default. */
@@ -206,10 +213,7 @@ export function settingsFileText(settings: WorkspaceSettings): string {
  * no session open, a file that doesn't read is left as it is, and the change
  * is answered over the defaults.
  */
-export function updateWorkspaceSettings(
-  dir: string,
-  change: (now: WorkspaceSettings) => Partial<WorkspaceSettings>,
-): WorkspaceSettings {
+export function updateWorkspaceSettings(dir: string, change: (now: WorkspaceSettings) => Partial<WorkspaceSettings>): WorkspaceSettings {
   const store = stores.get(dir)
   if (store !== undefined) {
     const now = store.read()
@@ -251,6 +255,11 @@ export function homeTimeZone(dir: string, fallback: string = hostTimeZone()): st
   return updateWorkspaceSettings(dir, (now) => (now.timeZone === null ? { timeZone: fallback } : {})).timeZone ?? fallback
 }
 
+/** A folder whose settings record no numbers records the Mac's, as the zone is recorded at an open. */
+export function recordNumbers(dir: string, locale?: string): NumbersSettings {
+  return updateWorkspaceSettings(dir, (now) => (now.numbers === null ? { numbers: numbersOfLocale(locale) } : {})).numbers ?? numbersOfLocale(locale)
+}
+
 /**
  * A folder with no settings yet (a new workspace, or one made elsewhere)
  * starts from the sections of the workspace open as it opens, `from`: its
@@ -283,12 +292,20 @@ export function settingsOfRows(rows: ReadonlyArray<Pick<SettingRow, 'key' | 'val
   for (const r of rows) {
     try {
       const path = JSON.parse(r.key) as unknown
-      if (Array.isArray(path) && path.every(p => typeof p === 'string')) leaves.push([path, JSON.parse(r.value) as unknown])
+      if (Array.isArray(path) && path.every((p) => typeof p === 'string')) leaves.push([path, JSON.parse(r.value) as unknown])
     } catch {
       // why: a row another build wrote in a shape this one can't parse leaves its setting at the default, and the row stays in the index as it was.
     }
   }
   return readSettingsJson(settingsFromLeaves(leaves))
+}
+
+/** The numbers the index records, read from their two rows alone (a typed formula asks at every save); null where it records none. */
+export function numbersFromIndex(db: Database): NumbersSettings | null {
+  const rows = db
+    .prepare('SELECT key, value FROM workspace_settings WHERE key IN (?, ?)')
+    .all(JSON.stringify(['numbers', 'decimalMark']), JSON.stringify(['numbers', 'separator'])) as SettingRow[]
+  return settingsOfRows(rows).numbers
 }
 
 /** The settings the index holds. */
@@ -298,8 +315,8 @@ export function settingsFromIndex(db: Database): WorkspaceSettings {
 
 /** The index's settings made `next`, writing only the rows that differ; whether any did. */
 export function writeSettingsToIndex(db: Database, next: WorkspaceSettings, now: number): boolean {
-  const want = new Map(settingsRows(next, now).map(r => [r.key, r.value]))
-  const have = new Map((db.prepare('SELECT key, value FROM workspace_settings').all() as SettingRow[]).map(r => [r.key, r.value]))
+  const want = new Map(settingsRows(next, now).map((r) => [r.key, r.value]))
+  const have = new Map((db.prepare('SELECT key, value FROM workspace_settings').all() as SettingRow[]).map((r) => [r.key, r.value]))
   let changed = false
   db.transaction(() => {
     const remove = db.prepare('DELETE FROM workspace_settings WHERE key = ?')
