@@ -135,13 +135,13 @@ Showing 5 of 5, most imported first.
 
 Showing 60 of 1453, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 122 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 104 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 48 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 124 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 105 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 49 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 16 files
-- `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 15 files
+- `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 15 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 13 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 12 files

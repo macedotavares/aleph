@@ -18,6 +18,7 @@ import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
 import * as tagBlocks from '../services/tag-blocks.js'
 import * as blockProperties from '../services/block-properties.js'
+import { propertyValueSuggestions } from '../services/property-value-suggestions.js'
 import * as typedFieldRows from '../services/typed-field-rows.js'
 import * as propertyDefinitions from '../services/property-definitions.js'
 import * as blockSearch from '../services/block-search.js'
@@ -28,6 +29,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as clones from '../services/clones.js'
+import { restoreRemovedRow } from '../services/removed-rows.js'
 import * as placementEdits from '../services/placement-edits.js'
 import * as favorites from '../services/favorites.js'
 import * as unlinkedMentions from '../services/unlinked-mentions.js'
@@ -221,7 +223,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_block_row: (c, x) => resultRows.getBlockRow(c, a(x, 'blockId')),
   get_property_value_counts: (c, x) => search.getPropertyValueCounts(c, a(x, 'propertyId')),
   get_property_value_suggestions: (c, x) =>
-    blockProperties.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
+    propertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
   create_property_definition: (c, x) =>
     propertyDefinitions.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
   update_property_definition: (c, x) =>
@@ -340,7 +342,7 @@ const UNCHECKED: Record<string, Handler> = {
   restore_template_declines: (c, x) => { templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')) },
   trash_blocks: (c, x) => { trash.trashBlocks(c, a(x, 'blockIds')) },
   restore_blocks: (c, x) => { trash.restoreBlocks(c, a(x, 'blockIds')) },
-  restore_removed_row: (c, x) => { clones.restoreRemovedRow(c, a(x, 'row')) },
+  restore_removed_row: (c, x) => { restoreRemovedRow(c, a(x, 'row')) },
   // The Trash view (TV1): what the trash holds, from the index (EA4).
   read_trash_windows: (c, x) => trashView.readTrashWindows(c, a(x, 'windows')),
   delete_for_good: (c, x) => { trashView.deleteForGood(c, a(x, 'ids')) },

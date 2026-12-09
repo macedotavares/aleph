@@ -14,7 +14,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
 import { LIBRARY_BLOCK_ID, openDatabase } from '../db/index.js'
 import { rewriteFilterField } from './query-rewrite.js'
-import { propertyValueSuggestions, reorderPropertyValues } from './block-properties.js'
+import { reorderPropertyValues } from './block-properties.js'
+import { propertyValueSuggestions } from './property-value-suggestions.js'
 import { spliceFirstWholeWord } from './mention-links.js'
 
 describe('rewriteFilterField', () => {
