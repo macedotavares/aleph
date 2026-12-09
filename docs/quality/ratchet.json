@@ -2,13 +2,11 @@
   "about": "The ratchet's ceilings for the counters (scripts/quality/ratchet.ts): each number is what the tree held when it was last lowered, by package and kind. A commit may not raise one. `pnpm check:ratchet --tighten` lowers them to what the tree holds; a raise needs a commit that starts with `ratchet:`.",
   "counters": {
     "angleAny": {},
-    "asAny": {
-      "desktop/test": 3
-    },
+    "asAny": {},
     "asUnknownAs": {
       "desktop/source": 38,
       "desktop/test": 186,
-      "desktop/tooling": 46,
+      "desktop/tooling": 45,
       "org/test": 5,
       "shared/source": 1,
       "shared/test": 1,
