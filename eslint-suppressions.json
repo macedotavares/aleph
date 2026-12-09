@@ -3225,11 +3225,6 @@
       "count": 2
     }
   },
-  "packages/org/src/links.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
   "packages/org/src/merge.ts": {
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1

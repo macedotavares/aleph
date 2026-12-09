@@ -53,6 +53,33 @@ function labelStartOf(bytes: Uint8Array, idStart: number): number | null {
 }
 
 /**
+ * Where the label that starts at `labelStart` ends: the first `]]` at depth 1.
+ * Every `[[id:` opens a level and so does `other`'s prefix when one is given
+ * (the `file:` and `ref:` walkers); the `[[id:` test comes first. Null when
+ * the label never closes.
+ */
+function labelEndOf(bytes: Uint8Array, labelStart: number, other: Uint8Array | null): number | null {
+  let depth = 1
+  let j = labelStart
+  while (j < bytes.length) {
+    if (startsWithAt(bytes, j, ID_PREFIX)) {
+      depth += 1
+      j += 5
+    } else if (other !== null && startsWithAt(bytes, j, other)) {
+      depth += 1
+      j += other.length
+    } else if (bytes[j] === BRACKET && bytes[j + 1] === BRACKET) {
+      if (depth === 1) return j
+      depth -= 1
+      j += 2
+    } else {
+      j += 1
+    }
+  }
+  return null
+}
+
+/**
  * Byte offsets of an `[[id:UUID][LABEL]]` starting at `start`.
  * Returns `[idStart, labelStart, labelEnd]` where
  *   uuid  = bytes[idStart .. labelStart - 2]
@@ -68,21 +95,8 @@ export function walkLink(
   const idSearchStart = start + 5
   const labelStart = labelStartOf(bytes, idSearchStart)
   if (labelStart === null) return null
-  let depth = 1
-  let j = labelStart
-  while (j < bytes.length) {
-    if (startsWithAt(bytes, j, ID_PREFIX)) {
-      depth += 1
-      j += 5
-    } else if (bytes[j] === BRACKET && bytes[j + 1] === BRACKET) {
-      if (depth === 1) return [idSearchStart, labelStart, j]
-      depth -= 1
-      j += 2
-    } else {
-      j += 1
-    }
-  }
-  return null
+  const labelEnd = labelEndOf(bytes, labelStart, null)
+  return labelEnd === null ? null : [idSearchStart, labelStart, labelEnd]
 }
 
 // A link label is escaped the way Org writes one; the pair lives in
@@ -98,27 +112,10 @@ export { escapeOrgLabel, unescapeOrgLabel }
 function walkFileLink(bytes: Uint8Array, start: number): [number, number, number] | null {
   if (!startsWithAt(bytes, start, FILE_PREFIX)) return null
   const pathSearchStart = start + 7
-  let pathEndAbs = -1
-  for (let i = pathSearchStart; i < bytes.length; i++) {
-    if (bytes[i] === BRACKET) { pathEndAbs = i; break }
-  }
-  if (pathEndAbs < 0) return null
-  if (bytes[pathEndAbs + 1] !== OPEN_BRACKET) return null
-  const labelStart = pathEndAbs + 2
-  let depth = 1
-  let j = labelStart
-  while (j < bytes.length) {
-    if (startsWithAt(bytes, j, ID_PREFIX)) { depth += 1; j += 5 }
-    else if (startsWithAt(bytes, j, FILE_PREFIX)) { depth += 1; j += 7 }
-    else if (bytes[j] === BRACKET && bytes[j + 1] === BRACKET) {
-      if (depth === 1) return [pathSearchStart, labelStart, j]
-      depth -= 1
-      j += 2
-    } else {
-      j += 1
-    }
-  }
-  return null
+  const labelStart = labelStartOf(bytes, pathSearchStart)
+  if (labelStart === null) return null
+  const labelEnd = labelEndOf(bytes, labelStart, FILE_PREFIX)
+  return labelEnd === null ? null : [pathSearchStart, labelStart, labelEnd]
 }
 
 /**
@@ -146,52 +143,54 @@ function walkWebLink(bytes: Uint8Array, start: number): { end: number; text: str
  */
 export function flattenOrgLabel(s: string): string {
   if (s.includes('\n')) return codeTitle(s)
-  const bytes = toBytes(s)
-
-  // The text between links, and each link as written, kept whole: emphasis
-  // can hold a link (E1), so the stretches are read together.
-  function flatten(b: Uint8Array): string {
-    const segments: InlineSegment[] = []
-    const labels: string[] = []
-    let i = 0
-    let textStart = 0
-    while (i < b.length) {
-      const hit = startsWithAt(b, i, ID_PREFIX)
-        ? walkLink(b, i)
-        : startsWithAt(b, i, FILE_PREFIX)
-          ? walkFileLink(b, i)
-          : null
-      const web = hit === null ? walkWebLink(b, i) : null
-      if (web !== null) {
-        if (i > textStart) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart, i)) })
-        // Escaped again, so the unescape below gives the label back as read.
-        labels[segments.length] = escapeOrgLabel(web.text)
-        segments.push({ kind: 'atom', text: fromBytes(b.subarray(i, web.end)) })
-        i = web.end
-        textStart = i
-        continue
-      }
-      if (hit) {
-        const [, labelStart, labelEnd] = hit
-        if (i > textStart) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart, i)) })
-        labels[segments.length] = flatten(b.subarray(labelStart, labelEnd))
-        segments.push({ kind: 'atom', text: fromBytes(b.subarray(i, labelEnd + 2)) })
-        i = labelEnd + 2
-        textStart = i
-        continue
-      }
-      i += 1
-    }
-    if (textStart < b.length) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart)) })
-    return readStyled(segments)
-      .map(p => (p.kind === 'atom' ? present(labels[p.index]) : p.text))
-      .join('')
-  }
-
   // Inner labels come out whole: a caller that writes the result as a label
   // escapes it again. (The text pieces have dropped every zero-width space,
   // a label's escapes with them.)
-  return unescapeOrgLabel(flatten(bytes))
+  return unescapeOrgLabel(flattenBytes(toBytes(s)))
+}
+
+/**
+ * The link at `i`, as the byte offset past it and the label it reads as: an
+ * id or file link flattens its own label, a web link reads as its label or
+ * address, escaped again so the unescape in `flattenOrgLabel` gives it back.
+ */
+function inlineLinkAt(b: Uint8Array, i: number): { end: number; label: string } | null {
+  const hit = startsWithAt(b, i, ID_PREFIX)
+    ? walkLink(b, i)
+    : startsWithAt(b, i, FILE_PREFIX)
+      ? walkFileLink(b, i)
+      : null
+  if (hit !== null) {
+    const [, labelStart, labelEnd] = hit
+    return { end: labelEnd + 2, label: flattenBytes(b.subarray(labelStart, labelEnd)) }
+  }
+  const web = walkWebLink(b, i)
+  return web === null ? null : { end: web.end, label: escapeOrgLabel(web.text) }
+}
+
+// The text between links, and each link as written, kept whole: emphasis
+// can hold a link (E1), so the stretches are read together.
+function flattenBytes(b: Uint8Array): string {
+  const segments: InlineSegment[] = []
+  const labels: string[] = []
+  let i = 0
+  let textStart = 0
+  while (i < b.length) {
+    const link = inlineLinkAt(b, i)
+    if (link === null) {
+      i += 1
+      continue
+    }
+    if (i > textStart) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart, i)) })
+    labels[segments.length] = link.label
+    segments.push({ kind: 'atom', text: fromBytes(b.subarray(i, link.end)) })
+    i = link.end
+    textStart = i
+  }
+  if (textStart < b.length) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart)) })
+  return readStyled(segments)
+    .map(p => (p.kind === 'atom' ? present(labels[p.index]) : p.text))
+    .join('')
 }
 
 /**
@@ -233,25 +232,14 @@ export function parseSolePlacementHeading(
   const idSearchStart = 6
   const labelStart = labelStartOf(bytes, idSearchStart)
   if (labelStart === null) return null
-  let depth = 1
-  let j = labelStart
-  while (j < bytes.length) {
-    if (startsWithAt(bytes, j, ID_PREFIX)) { depth += 1; j += 5 }
-    else if (startsWithAt(bytes, j, REF_PREFIX)) { depth += 1; j += 6 }
-    else if (bytes[j] === BRACKET && bytes[j + 1] === BRACKET) {
-      if (depth === 1) {
-        if (fromBytes(bytes.subarray(j + 2)).trim() !== '') return null
-        return {
-          uuid: fromBytes(bytes.subarray(idSearchStart, labelStart - 2)),
-          label: flattenOrgLabel(fromBytes(bytes.subarray(labelStart, j))),
-          isReference: true,
-        }
-      }
-      depth -= 1
-      j += 2
-    } else { j += 1 }
+  const labelEnd = labelEndOf(bytes, labelStart, REF_PREFIX)
+  if (labelEnd === null) return null
+  if (fromBytes(bytes.subarray(labelEnd + 2)).trim() !== '') return null
+  return {
+    uuid: fromBytes(bytes.subarray(idSearchStart, labelStart - 2)),
+    label: flattenOrgLabel(fromBytes(bytes.subarray(labelStart, labelEnd))),
+    isReference: true,
   }
-  return null
 }
 
 /** `[[id:UUID]]` or `[[ref:UUID]]` alone: a link with no label, as Emacs lets one be typed. */
