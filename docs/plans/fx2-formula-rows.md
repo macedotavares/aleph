@@ -331,6 +331,22 @@ Each commit message ends with the attribution line. Unit tests run through the g
 - Files: `Snapshot.swift` (the node's `formula`), `RowView.swift`, `Bullet.swift`, and `AlephTests/FormulaTests.swift`, which reads the fixture through `repoFile` and checks what each formula row shows, plus a node with no `formula` showing its title.
 - Check: the simulator run of `docs/testing.md` › The phone reads `✔ Test run with N tests` with the new ones passing.
 - Also check the fixture's budget page, launched with `-AlephFolder $SCRATCH/ws`. Screenshot both themes and measure the bullet's ink centre against the name's capitals within 0.75 pt.
+- **Phone checks, 2026-12-09.** The fixture's Budget page on the iPhone 18 Pro simulator (3x, 1206 x 2622), built and launched as in `docs/testing.md`'s phone routine with `-AlephFolder` on a scratch copy of the fixture, `-AlephRoute` the Budget page and `-AlephOpenAll YES`, once with the simulator's appearance light and once dark. Ink is every pixel in the element's box that differs from the ground (sum of channel differences above 60 of 765). Each `=` bullet's ink is two 1 pt strokes whose pair spans 14 px (4.7 pt); the reference is the first glyph of the first line, a capital (M, R, F, Y, L, D) or the digit 4, whose ink is 41 px (13.7 pt) tall. Both themes gave the same figures, to the pixel:
+
+  | Row | `=` or dot ink centre (pt from the top) | First glyph's ink centre | Bullet minus glyph |
+  |---|---|---|---|
+  | Monthly 965 | 194.33 | 194.50 | -0.17 pt |
+  | Rent 800 | 232.67 | 232.83 | -0.17 pt |
+  | Food 120 | 271.00 | 271.17 | -0.17 pt |
+  | 45 (the row's own dot) | 309.33 | 309.50 | -0.17 pt |
+  | Yearly 11 580 | 347.67 | 347.83 | -0.17 pt |
+  | Loop A, #REF! | 386.00 | 386.17 | -0.17 pt |
+  | Loop B, #REF! | 473.67 | 473.83 | -0.17 pt |
+  | #DIV/0! (the D) | 561.33 | 561.50 | -0.17 pt |
+
+  Every `=` sits 0.17 pt (half a device pixel) above its capitals' centre, and the dot beside it in the same list sits at the same offset, so the `=` and the dot agree to the pixel. All are inside 0.75 pt, so the Swift code is unchanged. The phone's tests have no pixel-reading pattern (no snapshot or ink test in `AlephTests`), so this check holds as the measure above and is not a test.
+
+  Colour against the row ground, in OKLab distance (a colour under about 0.07 does not read): the error mark `#b4283c` on white 0.521 (light) and `#f2788a` on black 0.733 (dark); the shown value `#15161e` on white 0.797 and `#e8e9f2` on black 0.936; for the record the error's words (`Ink.muted`) 0.538 and 0.711 and the `=` bullet (`Ink.faint`) 0.353 and 0.541. The simulator's dark ground is black (#000000) as the app draws it, so the dark figures hold for that ground.
 
 **5. The gesture's rule** (beside EA15; Opus 5.5, medium).
 - Files: `types/outline-edit.ts` (`TextOp.rowKind`) and `outline-edits.ts` (`formulaEdit`, `unformulaEdit`, `applyText` setting `block.kind` in the lists it lands in, `splitEdit` and `mergeEdit` for formula rows per 2.5).
