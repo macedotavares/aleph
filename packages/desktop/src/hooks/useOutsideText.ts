@@ -63,7 +63,7 @@ export function useOutsideText({ blockId, ref, shown, busy, onTaken }: {
         updateFileNodes([{ id, file: parseSoleFileLink(text) }])
         setEditorContent(el, next)
         if (focused) {
-          setCursorAt(el, Math.min(offset, el.textContent?.length ?? 0))
+          setCursorAt(el, Math.min(offset, el.textContent.length))
           breakTextEdit(id)
           restartTextEdit(id, next)
         }

@@ -258,7 +258,7 @@ export function useRowContent(
   // note carries no `note` field. Falling back to the list's copy then kept a
   // note that was loaded with the list and later emptied: the editor stayed,
   // blank, until the parent refetched its children.
-  const blockNote = liveBlock !== undefined && liveBlock !== null ? (liveBlock.note ?? '') : (item.block.note ?? '')
+  const blockNote = liveBlock !== null ? (liveBlock.note ?? '') : (item.block.note ?? '')
   noteRef.current = blockNote
   const note = useNoteSlot(blockNote, decoration.notes)
   const openNote = note.openNote

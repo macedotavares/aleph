@@ -46,7 +46,7 @@ function outsidePlaces(db: Database, blockId: string, live: Liveness): Place[] {
   return (
     db
       .prepare('SELECT id, parent_id, position, is_reference FROM placements WHERE block_id = ? ORDER BY rowid')
-      .all(blockId) as Array<Place & { parent_id: string | null }>
+      .all(blockId) as Array<Omit<Place, 'parent_id'> & { parent_id: string | null }>
   ).filter(
     (p): p is Place =>
       p.parent_id !== null &&

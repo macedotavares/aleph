@@ -53,7 +53,7 @@ export function findOrCreatePropertyDefinition(db: Database, name: string, now: 
     'SELECT pd.id FROM property_definitions pd ' + 'CROSS JOIN blocks b ON b.id = pd.id ' + 'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
     name,
   )
-  if (existing !== undefined && existing !== null) {
+  if (existing !== undefined) {
     return existing
   }
   // Create new
@@ -238,7 +238,7 @@ function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
     defId,
     OPTIONS_KIND,
   )
-  if (existing !== undefined && existing !== null) return existing
+  if (existing !== undefined) return existing
 
   const containerId = newBlockId(now)
   db.prepare('INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(

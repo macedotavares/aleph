@@ -1092,14 +1092,13 @@ export function ensureTagContainers(db: Database, now: number, among?: readonly 
       insertContainer.run(fieldsId, 'Fields', FIELDS_KIND, now, now)
       insertPlacement.run(randomUUID(), fieldsId, tag.id, indexToKey(0), now, 0)
     }
-    if (fieldsId !== undefined) {
-      // `is_reference = 1`: a binding REFERENCES the definition. Writing it
-      // as a categorization would make the definition look like it lives
-      // under the tag, and the distinction is lost on the next load.
-      bindings.forEach((propertyId, i) => {
-        insertPlacement.run(randomUUID(), propertyId, fieldsId, indexToKey(i), now, 1)
-      })
-    }
+    // `is_reference = 1`: a binding REFERENCES the definition. Writing it
+    // as a categorization would make the definition look like it lives
+    // under the tag, and the distinction is lost on the next load.
+    const holder = fieldsId
+    bindings.forEach((propertyId, i) => {
+      insertPlacement.run(randomUUID(), propertyId, holder, indexToKey(i), now, 1)
+    })
 
     const loose = looseChildren.all(tag.id) as Array<{
       placement_id: string

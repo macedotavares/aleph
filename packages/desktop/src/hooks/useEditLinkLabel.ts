@@ -54,7 +54,7 @@ export function useEditLinkLabel(
     const targetId = pill.dataset.linkId
     if (!editor || !targetId || !editor.contains(pill)) return
     const target = await localDataService.getBlock(targetId)
-    const targetText = contentToPlainText(target?.content ?? '')
+    const targetText = contentToPlainText(target.content)
     // Brackets are kept: the label is escaped the way Org writes one
     // (`formatOrgLink`), so a `]` can't end the link early.
     const cleaned = label.trim()

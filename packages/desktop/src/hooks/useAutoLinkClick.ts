@@ -22,7 +22,7 @@ export function useAutoLinkClick() {
     if (!isModKey(e)) return
     const span = (e.target as HTMLElement).closest('.auto-link, .web-link') as HTMLElement | null
     if (!span) return
-    const raw = (span.dataset['href'] ?? span.textContent ?? '').trim()
+    const raw = (span.dataset['href'] ?? span.textContent).trim()
     if (!raw) return
     e.preventDefault()
     e.stopPropagation()

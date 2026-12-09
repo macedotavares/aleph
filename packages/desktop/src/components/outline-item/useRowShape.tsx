@@ -182,7 +182,7 @@ export function useRowShape(props: OutlineItemProps) {
   // placement: a tag block and a container (`Fields`, `Template`, `Options`)
   // are schema, and a value cell's block has no heading for the keyword.
   const taskable = decoration.task && item.placement !== null && (item.block.kind ?? null) === null && !isTagBlock
-  const liveLoaded = liveBlock !== undefined && liveBlock !== null
+  const liveLoaded = liveBlock !== null
   // A gesture this row makes at its key, from the lists the window shows
   // (P4, docs/plans/p4-instant-row-move.md): a row of the outline. A tag's
   // row on the Tags page, the rows of a tag's subtree there, and Properties'
