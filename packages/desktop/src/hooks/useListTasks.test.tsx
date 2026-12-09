@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { mockedMethod } from '../../test-support/mocked-method.js'
 import { useListTasks } from './useListTasks.js'
 
 vi.mock('../services/local-data-service.js', () => ({
@@ -32,8 +33,8 @@ const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider>
 
 describe('useListTasks', () => {
   it('counts a list from the main process, as its rows are held', async () => {
-    vi.mocked(localDataService.getBlock).mockResolvedValue({ id: 'page-1', content: 'Page', type: null, kind: null, createdAt: 0, updatedAt: 0 })
-    vi.mocked(localDataService.getListCounts).mockResolvedValue({ 'page-1': { children: 3, tasks: { done: 1, total: 2 } } })
+    mockedMethod(localDataService, 'getBlock').mockResolvedValue({ id: 'page-1', content: 'Page', type: null, kind: null, createdAt: 0, updatedAt: 0 })
+    mockedMethod(localDataService, 'getListCounts').mockResolvedValue({ 'page-1': { children: 3, tasks: { done: 1, total: 2 } } })
     const { result: count } = renderHook(() => useListTasks('page-1'), { wrapper })
     await waitFor(() => {
       expect(count.current).toEqual({ done: 1, total: 2 })
@@ -41,10 +42,10 @@ describe('useListTasks', () => {
   })
 
   it("counts a search node's results, not the rows stored under it", async () => {
-    vi.mocked(localDataService.getBlock).mockResolvedValue({ id: 'search-9', content: 'Tasks', type: null, kind: 'search', createdAt: 0, updatedAt: 0 })
-    vi.mocked(localDataService.getListCounts).mockResolvedValue({ 'search-9': { children: 2, tasks: { done: 1, total: 2 } } })
-    vi.mocked(localDataService.getSearchQuery).mockResolvedValue(QUERY)
-    vi.mocked(localDataService.executeSearchQuery).mockResolvedValue([result('a', 'todo'), result('b', 'todo'), result('c', 'done'), result('d')])
+    mockedMethod(localDataService, 'getBlock').mockResolvedValue({ id: 'search-9', content: 'Tasks', type: null, kind: 'search', createdAt: 0, updatedAt: 0 })
+    mockedMethod(localDataService, 'getListCounts').mockResolvedValue({ 'search-9': { children: 2, tasks: { done: 1, total: 2 } } })
+    mockedMethod(localDataService, 'getSearchQuery').mockResolvedValue(QUERY)
+    mockedMethod(localDataService, 'executeSearchQuery').mockResolvedValue([result('a', 'todo'), result('b', 'todo'), result('c', 'done'), result('d')])
     const { result: count } = renderHook(() => useListTasks('search-9'), { wrapper })
     await waitFor(() => {
       expect(count.current).toEqual({ done: 1, total: 3 })

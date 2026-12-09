@@ -12,12 +12,13 @@ import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { blockRow } from '../../test-support/block-rows.js'
 import { listIn } from '../../test-support/children-service-mock.js'
 import { localDataService } from '../services/local-data-service.js'
+import { mockedMethod } from '../../test-support/mocked-method.js'
 import { setHistoryScope } from '../lib/history-scope.js'
 import { useChildren } from '../hooks/useChildren.js'
 
 vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
-const getChildren = vi.mocked(localDataService.getChildren)
+const getChildren = mockedMethod(localDataService, 'getChildren')
 
 const row = (id: string): BlockWithPlacement => blockRow(id, { content: content[id] ?? id })
 const shown = (items: BlockWithPlacement[]) => items.map((i) => (i.block as { content: string }).content).join(',')

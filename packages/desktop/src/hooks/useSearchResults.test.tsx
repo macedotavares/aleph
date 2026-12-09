@@ -14,6 +14,7 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { DataVersionProvider, OWN_PAUSE_MS, useDataVersion } from '../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
+import { mockedMethod } from '../../test-support/mocked-method.js'
 import { readSearchAhead, searchRunAt, useSearchResults } from './useSearchResults.js'
 
 vi.mock('../services/local-data-service.js', () => ({
@@ -23,7 +24,7 @@ vi.mock('../services/local-data-service.js', () => ({
   },
 }))
 
-const execute = vi.mocked(localDataService.executeSearchQuery)
+const execute = mockedMethod(localDataService, 'executeSearchQuery')
 const QUERY: SearchQuery = { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } }
 
 const resultRow = (id: string, content = id): BlockWithPlacement => ({
