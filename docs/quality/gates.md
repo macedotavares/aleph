@@ -611,7 +611,31 @@ two seconds. Nothing is cached, so it cannot go stale.
   `$B cli --quiet trace_path '{"project":"<the repo path with each / replaced by - and the leading one dropped>","function_name":"<qualified name>","direction":"inbound","depth":1}'`
   lists callers; an ambiguous name returns suggestions, so give the qualified one.
   `$B cli --quiet get_architecture '{"project":"…","aspects":["cycles"]}'` shows
-  cycles. It reads syntax only, so links through re-exports can be missed, and it
+  cycles. The tools below were each run on 2026-12-09 (`project` is the same
+  hyphenated name, `list_projects` prints it):
+  - `search_code {"project","pattern"}`: grep ranked by the graph. Each hit is the
+    function around it, with its caller and callee counts. Use it before writing a
+    helper, beside `pnpm find-similar`, and to find every use of a name.
+  - `search_graph {"project","label"}`: nodes by label (Function, Method, Route,
+    Channel, Type…) or name. The graph holds 20 labels and 27 edge types:
+    CALLS, USAGE, IMPORTS, WRITES (who writes a table or a field), TESTS_FILE (the
+    tests that cover a file), FILE_CHANGES_WITH (files that change together in git),
+    SIMILAR_TO and SEMANTICALLY_RELATED (near copies), MENTIONS (docs that name code).
+  - `detect_changes {"project"}`: from the uncommitted diff and the commits ahead
+    of `origin/main`, the symbols changed and everything that reaches them. Run it
+    before a commit that edits shared code, to see what the change touches, and name
+    the tests to run from it. The output is large: ask for less with its limits.
+  - `get_code_snippet {"project","qualified_name"}`: one function's source with its
+    edges, without opening the file.
+  - `query_graph {"project","query"}`: Cypher over the graph, for a question the
+    tools above do not answer (its dialect is partial: read an error as a syntax
+    hint and simplify).
+  - `get_graph_schema {"project"}`: the labels and edge types, with counts.
+  - `get_architecture {"project","aspects":[…]}`: cycles and the layout.
+  Reach for it before a change to a shared function (who calls it, who writes the
+  field), before a rename or a move, when planning a step that edits many files,
+  when picking which tests to run, and when an item says "find where". A planner or
+  an executor's brief names it for these. It reads syntax only, so links through re-exports can be missed, and it
   leaves the test files out: grep them (`grep -rn "<name>" packages --include='*.test.ts*'`).
   A cloud session has no binary: it uses the repo map, `pnpm find-similar` and grep.
 - **The scoreboard and the reminder** (Claude Code hooks, since 2026-12-08).
