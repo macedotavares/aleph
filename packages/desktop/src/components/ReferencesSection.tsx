@@ -345,7 +345,7 @@ export function ReferenceSubsection({
     const next = !expanded
     setExpanded(next)
     onToggle?.(next)
-  }, [expanded, onToggle])
+  }, [expanded, onToggle, setExpanded])
 
   const showLoadMore = expanded && total > 0 && entries.length < total && !scrolls
 
@@ -506,7 +506,7 @@ function ClonedInSubsection({
   const [expanded, setExpanded] = useRememberedState(under === null ? null : `${under}:cloned`, true)
   // The parents' rows while open, for the visible-rows model.
   useRowList([rank, index], expanded ? entries.map((e) => e.parent.placement.id) : [])
-  const handleToggle = useCallback(() => { setExpanded((e) => !e) }, [])
+  const handleToggle = useCallback(() => { setExpanded((e) => !e) }, [setExpanded])
   const showLoadMore = expanded && total > 0 && entries.length < total
 
   return (

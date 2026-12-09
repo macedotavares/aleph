@@ -104,6 +104,118 @@ function keysAfter(children: Child[], after: string | null, n: number): string[]
   }
 }
 
+/** What a broadcast will write: the new copies, their places, and the rows to fix after. */
+interface CopyPlan {
+  readonly now: number
+  readonly blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]>
+  readonly placements: Array<[id: string, blockId: string, parentId: string, position: string]>
+  readonly backfill: Array<[id: string, content: string, kind: string | null]>
+  readonly renumber: string[]
+  /** Copies of search nodes, and the rows whose query they take. */
+  readonly searches: Array<[copyId: string, sourceId: string]>
+  readonly trails: Array<[copyId: string, sourceId: string]>
+}
+
+interface LevelEntry {
+  readonly parent: string
+  readonly rows: SourceRow[]
+  readonly top: boolean
+  readonly target: string
+}
+
+/** A new copy of `row` and everything under it, under `parentId`. */
+function copyRow(plan: CopyPlan, row: SourceRow, parentId: string, position: string): void {
+  const id = newBlockId(plan.now)
+  plan.blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null])
+  if (row.code === 'search') plan.searches.push([id, row.id])
+  if (row.code === TRAIL_KIND) plan.trails.push([id, row.id])
+  plan.placements.push([randomUUID(), id, parentId, position])
+  for (const child of row.children) copyRow(plan, child, id, child.position)
+}
+
+/** One block's rows against the copies it has: the missing ones are planned, in runs between the copies it has. */
+function planEntry(
+  plan: CopyPlan,
+  entry: LevelEntry,
+  kids: Child[],
+  keptOut: ReadonlySet<string> | undefined,
+  next: LevelEntry[],
+): void {
+  const { parent, rows, top, target } = entry
+  const copyOf = new Map<string, Child>()
+  for (const k of kids) if (k.sourceId !== null && !copyOf.has(k.sourceId)) copyOf.set(k.sourceId, k)
+  let after: string | null = null
+  let run: SourceRow[] = []
+  let renumbered = false
+  const place = (): void => {
+    if (run.length === 0) return
+    const keys = top && !renumbered ? keysAfter(kids, after, run.length) : null
+    if (top && keys === null && !renumbered) {
+      renumbered = true
+      plan.renumber.push(parent)
+    }
+    run.forEach((row, i) => { copyRow(plan, row, parent, keys?.[i] ?? row.position) })
+    run = []
+  }
+  for (const row of rows) {
+    const existing = copyOf.get(row.id)
+    if (existing === undefined) {
+      if (keptOut?.has(row.id) !== true) run.push(row)
+      continue
+    }
+    place()
+    after = existing.position
+    if (existing.content === '') plan.backfill.push([existing.id, row.content, row.code])
+    if (row.children.length > 0) next.push({ parent: existing.id, rows: row.children, top: false, target })
+  }
+  place()
+}
+
+/** Every copy the targets lack, level by level down the Template rows. */
+function planCopies(db: Database, source: SourceRow[], targets: string[], declined: ReturnType<typeof declinedBy>, now: number): CopyPlan {
+  const plan: CopyPlan = { now, blocks: [], placements: [], backfill: [], renumber: [], searches: [], trails: [] }
+  let level: LevelEntry[] = targets.map(t => ({ parent: t, rows: source, top: true, target: t }))
+  while (level.length > 0) {
+    const children = readChildren(
+      db,
+      level.map(l => l.parent),
+    )
+    const next: LevelEntry[] = []
+    for (const entry of level) planEntry(plan, entry, children.get(entry.parent) ?? [], declined.get(entry.target), next)
+    level = next
+  }
+  return plan
+}
+
+/** Inserts the planned copies, their places and the search and trail queries they take. */
+function writeCopies(db: Database, plan: CopyPlan, tag: string, now: number): void {
+  const { blocks, placements, searches, trails } = plan
+  if (blocks.length === 0) return
+  insertBlocksIndexedInBulk(db, () => {
+    statement(
+      db,
+      'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, created_at, updated_at) ' +
+        "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), NULL, ?, " +
+        "json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'), json_extract(j.value, '$[4]'), ?, ? FROM json_each(?) j",
+    ).run(tag, now, now, JSON.stringify(blocks))
+    statement(
+      db,
+      'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' +
+        "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), " +
+        "json_extract(j.value, '$[3]'), ? FROM json_each(?) j",
+    ).run(now, JSON.stringify(placements))
+  })
+  if (searches.length > 0) {
+    statement(
+      db,
+      'INSERT OR IGNORE INTO block_search_queries (block_id, query_json, updated_at) ' +
+        "SELECT json_extract(j.value, '$[0]'), q.query_json, ? FROM json_each(?) j " +
+        "JOIN block_search_queries q ON q.block_id = json_extract(j.value, '$[1]')",
+    ).run(now, JSON.stringify(searches))
+  }
+  for (const [copyId, sourceId] of trails) copyTrailQuestion(db, sourceId, copyId, now)
+}
+
 /**
  * Make every block in `targets` carry a copy of the Template rows under
  * `sourceParent`, the copies marked with `tag`, the tag they came from.
@@ -142,103 +254,15 @@ export function broadcastTemplate(
   // under them is copied again.
   const declined = declinedBy(db, targets)
 
-  const blocks: Array<[id: string, content: string, sourceId: string, kind: string | null, header: string | null]> = []
-  const placements: Array<[id: string, blockId: string, parentId: string, position: string]> = []
-  const backfill: Array<[id: string, content: string, kind: string | null]> = []
-  const renumber: string[] = []
-  /** Copies of search nodes, and the rows whose query they take. */
-  const searches: Array<[copyId: string, sourceId: string]> = []
-  const trails: Array<[copyId: string, sourceId: string]> = []
-
-  /** A new copy of `row` and everything under it, under `parentId`. */
-  const copy = (row: SourceRow, parentId: string, position: string): void => {
-    const id = newBlockId(now)
-    blocks.push([id, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null])
-    if (row.code === 'search') searches.push([id, row.id])
-    if (row.code === TRAIL_KIND) trails.push([id, row.id])
-    placements.push([randomUUID(), id, parentId, position])
-    for (const child of row.children) copy(child, id, child.position)
-  }
-
-  let level: Array<{ parent: string; rows: SourceRow[]; top: boolean; target: string }> = targets.map(t => ({
-    parent: t,
-    rows: source,
-    top: true,
-    target: t,
-  }))
-  while (level.length > 0) {
-    const children = readChildren(
-      db,
-      level.map(l => l.parent),
-    )
-    const next: typeof level = []
-    for (const { parent, rows, top, target } of level) {
-      const keptOut = declined.get(target)
-      const kids = children.get(parent) ?? []
-      const copyOf = new Map<string, Child>()
-      for (const k of kids) if (k.sourceId !== null && !copyOf.has(k.sourceId)) copyOf.set(k.sourceId, k)
-      // The rows this block lacks, in runs between the copies it has.
-      let after: string | null = null
-      let run: SourceRow[] = []
-      let renumbered = false
-      const place = (): void => {
-        if (run.length === 0) return
-        const keys = top && !renumbered ? keysAfter(kids, after, run.length) : null
-        if (top && keys === null && !renumbered) {
-          renumbered = true
-          renumber.push(parent)
-        }
-        run.forEach((row, i) => { copy(row, parent, keys?.[i] ?? row.position) })
-        run = []
-      }
-      for (const row of rows) {
-        const existing = copyOf.get(row.id)
-        if (existing === undefined) {
-          if (keptOut?.has(row.id) !== true) run.push(row)
-          continue
-        }
-        place()
-        after = existing.position
-        if (existing.content === '') backfill.push([existing.id, row.content, row.code])
-        if (row.children.length > 0) next.push({ parent: existing.id, rows: row.children, top: false, target })
-      }
-      place()
-    }
-    level = next
-  }
-
-  if (blocks.length > 0) {
-    insertBlocksIndexedInBulk(db, () => {
-      statement(
-        db,
-        'INSERT INTO blocks (id, content, type, template_tag, template_source_id, kind, code_header, created_at, updated_at) ' +
-          "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), NULL, ?, " +
-          "json_extract(j.value, '$[2]'), json_extract(j.value, '$[3]'), json_extract(j.value, '$[4]'), ?, ? FROM json_each(?) j",
-      ).run(tag, now, now, JSON.stringify(blocks))
-      statement(
-        db,
-        'INSERT INTO placements (id, block_id, parent_id, position, created_at) ' +
-          "SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'), " +
-          "json_extract(j.value, '$[3]'), ? FROM json_each(?) j",
-      ).run(now, JSON.stringify(placements))
-    })
-    if (searches.length > 0) {
-      statement(
-        db,
-        'INSERT OR IGNORE INTO block_search_queries (block_id, query_json, updated_at) ' +
-          "SELECT json_extract(j.value, '$[0]'), q.query_json, ? FROM json_each(?) j " +
-          "JOIN block_search_queries q ON q.block_id = json_extract(j.value, '$[1]')",
-      ).run(now, JSON.stringify(searches))
-    }
-    for (const [copyId, sourceId] of trails) copyTrailQuestion(db, sourceId, copyId, now)
-  }
+  const plan = planCopies(db, source, targets, declined, now)
+  writeCopies(db, plan, tag, now)
   // Copies left empty by an earlier seeding pass (when the row was created
   // empty and named afterwards) take its text. Bounded to "the copy is
   // empty", so text the user wrote is never overwritten, and to a copy of
   // its row's kind, so code never lands in a plain row (C3).
   const fill = statement(db, "UPDATE blocks SET content = ?, updated_at = ? WHERE id = ? AND content = '' AND kind IS ?")
-  for (const [id, content, kind] of backfill) fill.run(content, now, id, kind)
-  for (const parent of renumber) promoteTemplateChildrenToTop(db, parent)
+  for (const [id, content, kind] of plan.backfill) fill.run(content, now, id, kind)
+  for (const parent of plan.renumber) promoteTemplateChildrenToTop(db, parent)
 }
 
 /**

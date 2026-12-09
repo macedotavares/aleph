@@ -165,7 +165,7 @@ describe('text-edit coalescing', () => {
     /** The text each undo puts back, newest first. */
     async function undoneTo(): Promise<string[]> {
       const seen: string[] = []
-      while (true) {
+      for (;;) {
         const before = recorder.calls.length
         await historyStore.undo()
         const put = recorder.calls.slice(before).filter(c => c.method === 'updateBlock').map(c => String(c.args[1]))

@@ -205,8 +205,9 @@ export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): strin
  * `later`: a list a view orders gives them in its order (`getChildren`),
  * with the Library entries and pins this returns.
  */
-export function finishRows<
-  T extends {
+export function finishRows(
+  ctx: Ctx,
+  rows: Array<{
     block: { id: string }
     placement: { parentId: string | null; isReference?: boolean }
     placementCount: number
@@ -214,8 +215,9 @@ export function finishRows<
     referenceCount: number
     isClone?: boolean
     facts?: RowFacts
-  },
->(ctx: Ctx, rows: T[], facts: 'now' | 'later' = 'now'): ReadonlyMap<string, PlaceCount> {
+  }>,
+  facts: 'now' | 'later' = 'now',
+): ReadonlyMap<string, PlaceCount> {
   const ids = rows.map((r) => r.block.id)
   const mentions = batchCountBlockMentions(ctx, ids)
   const unlisted = batchUnlistedPlacements(ctx, ids)

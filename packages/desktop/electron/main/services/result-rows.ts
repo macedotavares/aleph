@@ -229,7 +229,7 @@ export function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): Bloc
       tagMap.delete(item.block.id)
     }
     const pid = pathParentId(ctx, item.block.id, item.placement.parentId)
-    if (pid !== null && pid !== undefined) {
+    if (pid !== null) {
       const entries = ancestorMap.get(pid)
       if (entries !== undefined) {
         item.ancestors = [...entries]

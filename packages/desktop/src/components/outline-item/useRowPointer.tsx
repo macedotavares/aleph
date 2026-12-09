@@ -37,22 +37,11 @@ export function useRowPointer(
     content: ReturnType<typeof useRowContent>
   },
 ) {
-  const { ancestorIds, grandparentBlockId, item, onHoist, parentBlockId, parentKind, parentPlacementId = null, rowGestures, tagContext } = props
+  const { ancestorIds, item, onHoist, parentKind, rowGestures } = props
   const { decoration, divRef, isCodeKind, isProcessing, isTagBlock, noteRef, readOnly, rereadRowRef, rowKey, tags, tagsLoaded } = from.shape
   const ctx = useOutlinerContext()
-  const {
-    bump,
-    closePortal,
-    ensureExpanded,
-    fieldPicker,
-    fieldPickerEnabled,
-    filterAbove,
-    hasChildren,
-    isSearchKind,
-    liveRenderingCount,
-    placementId,
-    togglePortal,
-  } = from.structure
+  const { bump, closePortal, fieldPicker, fieldPickerEnabled, filterAbove, hasChildren, isSearchKind, liveRenderingCount, placementId, togglePortal } =
+    from.structure
   const { applyPendingCut } = from.enter
   const { deleteEmptyRow, rowContextRef } = from.gestures
   const { editedSinceFocusRef, handleEditorBlur, handleFocus, handleInput, nameAtFocusRef } = from.editor
@@ -329,9 +318,7 @@ export function useRowPointer(
     handleEditorBlur,
     resetPillOnBlur,
     item.block.id,
-    item.block.kind,
     rowKey,
-    item.placement?.position,
     liveRenderingCount,
     divRef,
     bump,
@@ -339,15 +326,10 @@ export function useRowPointer(
     tagsLoaded,
     ctx,
     hasChildren,
-    parentBlockId,
-    parentPlacementId,
-    grandparentBlockId,
     isSearchKind,
     parentKind,
     rowGestures,
     isTagBlock,
-    tagContext,
-    ensureExpanded,
     deleteEmptyRow,
     liveBlockContent,
     isCodeKind,
@@ -357,6 +339,9 @@ export function useRowPointer(
     nameAtFocusRef,
     noteRef,
     rowContextRef,
+    fieldPicker,
+    item.block.view?.hideDone,
+    item.placement,
   ])
 
   // The box or the picker let the row go with the caret elsewhere: the

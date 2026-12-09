@@ -44,7 +44,7 @@ export async function getTrailAnswer(
   const walked = walkedHops(ctx)
   const { indexing } = meaning === null ? { indexing: false } : await addMeaningHops(ctx, graph, from, to, meaning)
   const marks: Pick<TrailAnswer, 'noExplicit' | 'indexing'> = indexing ? { indexing: true } : {}
-  let found = findPaths(graph, from, to, walked, new Set(dismissed.map((stops) => stops.join(' '))), tagsReader(ctx))
+  let found = findPaths(graph, from, to, { walked, dismissed: new Set(dismissed.map((stops) => stops.join(' '))), tagsOf: tagsReader(ctx) })
   if (found.length === 0) {
     // Something joins them still, when every way it found was dismissed.
     const other = dismissed.length > 0 && cheapestPath(graph, from, to, { walked }) !== null

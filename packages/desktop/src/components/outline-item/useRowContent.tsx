@@ -220,7 +220,7 @@ export function useRowContent(
         item.block.id,
       )
     },
-    [rowKey, item.block.id, parentBlockId, bump, ctx],
+    [rowKey, item.block.id, bump, ctx],
   )
   // A value reifies by rebinding the VALUE; the tree version above retargets
   // a placement, which a value row does not have.
@@ -258,7 +258,7 @@ export function useRowContent(
   // note carries no `note` field. Falling back to the list's copy then kept a
   // note that was loaded with the list and later emptied: the editor stayed,
   // blank, until the parent refetched its children.
-  const blockNote = liveBlock !== undefined && liveBlock !== null ? (liveBlock.note ?? '') : (item.block.note ?? '')
+  const blockNote = liveBlock !== null ? (liveBlock.note ?? '') : (item.block.note ?? '')
   noteRef.current = blockNote
   const note = useNoteSlot(blockNote, decoration.notes)
   const openNote = note.openNote
@@ -291,7 +291,7 @@ export function useRowContent(
     })
     bump()
     ctx.requestFocus(created.block.id)
-  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState, ringBell, divRef])
+  }, [liveBlockContent, onEnterRow, item.placement, siblings, selfIndex, parentBlockId, bump, ctx, taskState, ringBell, divRef, atLibraryTop, item.block.kind])
   const noteSlot = note.show ? (
     <BlockNote
       blockId={item.block.id}
@@ -542,7 +542,6 @@ export function useRowContent(
       editorLiveContent,
       liveBlockContent,
       item.block.id,
-      parentBlockId,
       bump,
       soleImage?.path,
       childCount,

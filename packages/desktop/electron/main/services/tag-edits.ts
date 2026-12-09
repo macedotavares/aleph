@@ -243,7 +243,7 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
   db.prepare('UPDATE OR REPLACE tag_field_settings SET tag = ? WHERE tag = ?').run(newName, oldName)
 
   // Search-node queries: rewrite tag-kind filter nodes naming the old tag.
-  rewriteSavedQueries(db, 'tag', 'tags', oldName, newName, now)
+  rewriteSavedQueries(db, { kind: 'tag', field: 'tags', old: oldName, next: newName }, now)
 
   // A tag's name is one tag, as two devices' tags of one name join and a tag
   // back from the trash joins one of its name: a rename that leaves two live

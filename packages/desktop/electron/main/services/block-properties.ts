@@ -294,7 +294,7 @@ export function rebindPropertyValueRef(ctx: Ctx, valueId: string, newRefBlockId:
   db.prepare('UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?').run(refBlockId, label, now, valueId)
   // Picking a mapped field's Done ticks the box; another value unticks it (T9).
   const fieldRow = pluckGet<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', valueId)
-  if (fieldRow !== undefined && fieldRow !== null) syncBoxFromFieldRow(db, fieldRow, now)
+  if (fieldRow !== undefined) syncBoxFromFieldRow(db, fieldRow, now)
 
   let trashed: string | null = null
   if (oldRef !== null && oldRef !== refBlockId) {

@@ -92,6 +92,31 @@ function isPropertiesNode(text: string, at: number): boolean {
   return kind !== -1 && (end === -1 || kind < end)
 }
 
+/** Where each heading's subtree ends among all the headings, a Properties outline included: one after a child ends that child's subtree. */
+function subtreeEnds(h: Headings, textLength: number): number[] {
+  const n = h.starts.length
+  const endOf = new Array<number>(n).fill(textLength)
+  const open: number[] = []
+  for (let k = 0; k < n; k++) {
+    while (open.length > 0 && present(h.levels[present(open[open.length - 1])]) >= present(h.levels[k])) endOf[present(open.pop())] = present(h.starts[k])
+    open.push(k)
+  }
+  return endOf
+}
+
+/** Past the outline heading at `i` and what is under it; `named` when a heading of it holds an id in `keep`. */
+function skipOutline(h: Headings, from: number, level: number, keep: ReadonlySet<string> | null): { next: number; named: boolean } {
+  const n = h.starts.length
+  let i = from + 1
+  let named = false
+  while (i < n && present(h.levels[i]) > level) {
+    const id = h.ids[i]
+    if (keep !== null && !named && typeof id === 'string' && keep.has(id)) named = true
+    i++
+  }
+  return { next: i, named }
+}
+
 /**
  * The headings of `text` with each Properties outline left out, its lines
  * its holder's own wherever they stand (`outlines`, by the holder's index):
@@ -112,14 +137,7 @@ function headingsOf(
   let i = 0
   while (i < n && !isOutline(i)) i++
   if (i === n) return { h, outlines, ends: null, asked }
-  // Where each heading's subtree ends among all the headings, a Properties
-  // outline included: one after a child ends that child's subtree.
-  const endOf = new Array<number>(n).fill(text.length)
-  const open: number[] = []
-  for (let k = 0; k < n; k++) {
-    while (open.length > 0 && present(h.levels[present(open[open.length - 1])]) >= present(h.levels[k])) endOf[present(open.pop())] = present(h.starts[k])
-    open.push(k)
-  }
+  const endOf = subtreeEnds(h, text.length)
   const ends: number[] = []
   const out: Headings = { starts: [], levels: [], ids: [], full: [] }
   i = 0
@@ -130,14 +148,9 @@ function headingsOf(
       while (holder >= 0 && present(out.levels[holder]) >= level) holder--
       if (holder >= 0 && out.levels[holder] === level - 1) {
         const from = present(h.starts[i])
-        i++
-        let named = false
-        while (i < n && present(h.levels[i]) > level) {
-          const id = h.ids[i]
-          if (keep !== null && !named && typeof id === 'string' && keep.has(id)) named = true
-          i++
-        }
-        if (named && asked[asked.length - 1] !== holder) asked.push(holder)
+        const skipped = skipOutline(h, i, level, keep)
+        i = skipped.next
+        if (skipped.named && asked[asked.length - 1] !== holder) asked.push(holder)
         const to = i < n ? present(h.starts[i]) : text.length
         const list = outlines.get(holder)
         if (list === undefined) outlines.set(holder, [[from, to]])
@@ -324,6 +337,254 @@ function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: S
   for (const i of c.asked) reach(i)
 }
 
+/** What `readInPart`'s walk, its keeps and its opens share: both cuts, their marks and what the read reports. */
+interface Walk {
+  readonly one: boolean
+  readonly B: Cut
+  readonly A: Cut
+  readonly markB: Uint8Array
+  readonly markA: Uint8Array
+  readonly ajar: string[]
+  topAjar: boolean
+  readonly windowed: string[]
+  topWindowed: boolean
+  readonly windows: Window[]
+  /** The lists the walk found to key each child once: one read alike, or by its window. */
+  readonly plain: Set<number[]>
+  readonly keep: ReadonlySet<string> | null
+}
+
+type Pending = Array<[kb: number[], ka: number[], parent: string | null]>
+
+function sameSpan(w: Walk, b: number, a: number): boolean {
+  const { B, A } = w
+  if (w.one && b === a) return true
+  const length = present(B.ends[b]) - present(B.h.starts[b])
+  if (length !== present(A.ends[a]) - present(A.h.starts[a])) return false
+  return B.text.slice(B.h.starts[b], B.ends[b]) === A.text.slice(A.h.starts[a], A.ends[a])
+}
+
+/** One child of each text, alike: one key, one level, the same text under it. */
+function alikeAt(w: Walk, b: number, a: number): boolean {
+  const { B, A } = w
+  const id = B.h.ids[b]
+  return id !== null && id !== undefined && id === A.h.ids[a] && B.h.full[b] === A.h.full[a] && B.h.levels[b] === A.h.levels[a] && sameSpan(w, b, a)
+}
+
+/** The same blocks in the same order, each keyed once. */
+function listsAlike(w: Walk, kb: number[], ka: number[]): boolean {
+  if (kb.length !== ka.length) return false
+  const seen = new Set<string>()
+  for (let k = 0; k < kb.length; k++) {
+    const x = key(w.B, present(kb[k]))
+    if (x === null || x !== key(w.A, present(ka[k])) || seen.has(x) || w.B.h.levels[present(kb[k])] !== w.A.h.levels[present(ka[k])]) return false
+    seen.add(x)
+  }
+  return true
+}
+
+/** Two alike lists: only the children that differ stay. */
+function markAlike(w: Walk, kb: number[], ka: number[], parent: string | null, walk: Pending): void {
+  const { B, A, markB, markA } = w
+  if (w.keep !== null) w.plain.add(kb).add(ka)
+  if (parent !== null && kb.length > 0) w.ajar.push(parent)
+  if (parent === null && kb.length > 0) w.topAjar = true
+  for (let k = 0; k < kb.length; k++) {
+    const b = present(kb[k])
+    const a = present(ka[k])
+    if (sameSpan(w, b, a)) continue
+    if (!B.h.full[b]) {
+      markB[b] = WHOLE
+      markA[a] = WHOLE
+      continue
+    }
+    markB[b] = OWN
+    markA[a] = OWN
+    walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b] ?? null])
+  }
+}
+
+/**
+ * The window: the alike children at the start and at the end are left
+ * out, but for the nearest one on each side, the neighbours the list is
+ * written between. None where a block is in the list twice, as a heading
+ * or as a link line, or a child names none, in either text: a load keeps
+ * a block's last place in a list, and a window could hold another.
+ */
+function windowLists(w: Walk, kb: number[], ka: number[], parent: string | null): [number[], number[]] {
+  const most = Math.min(kb.length, ka.length)
+  let p = 0
+  while (p < most && alikeAt(w, present(kb[p]), present(ka[p]))) p++
+  let q = 0
+  while (q < most - p && alikeAt(w, present(kb[kb.length - 1 - q]), present(ka[ka.length - 1 - q]))) q++
+  const lo = Math.max(0, p - 1)
+  const hi = Math.max(0, q - 1)
+  if (lo + hi === 0 || !placedOnce(w.B, kb) || !placedOnce(w.A, ka)) return [kb, ka]
+  w.windows.push({ kb, ka, lo, hi, top: parent === null })
+  if (w.keep !== null) w.plain.add(kb).add(ka)
+  if (parent === null) w.topWindowed = true
+  else w.windowed.push(parent)
+  return [kb.slice(lo, kb.length - hi), ka.slice(lo, ka.length - hi)]
+}
+
+/** The child of the second text that pairs with `b` of the first: one both hold in full, once each, at one level; -1 when none. */
+function pairOf(w: Walk, b: number, inB: Map<string, number>, inA: Map<string, number>): number {
+  const x = key(w.B, b)
+  const a = x !== null && w.B.h.full[b] && inB.get(x) === b ? (inA.get(x) ?? -1) : -1
+  return a < 0 || w.B.h.levels[b] !== w.A.h.levels[a] ? -1 : a
+}
+
+/**
+ * Every child stays: one both hold in full, once each, by its own lines, and
+ * walked when what is under it differs; any other whole.
+ */
+function markPairs(w: Walk, kb: number[], ka: number[], walk: Pending): void {
+  const { B, A, markB, markA } = w
+  const inB = count(B, kb)
+  const inA = count(A, ka)
+  const paired = new Set<number>()
+  for (const b of kb) {
+    const a = pairOf(w, b, inB, inA)
+    if (a < 0) {
+      markB[b] = WHOLE
+      continue
+    }
+    paired.add(a)
+    markB[b] = OWN
+    markA[a] = OWN
+    if (sameSpan(w, b, a)) {
+      const id = B.h.ids[b]
+      if (typeof id === 'string' && present(B.kids[b]).length > 0) w.ajar.push(id)
+    } else walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b] ?? null])
+  }
+  for (const a of ka) if (!paired.has(a)) markA[a] = WHOLE
+}
+
+/** The pairs still to walk: two headings of one block, or the two tops. */
+function walkLists(w: Walk, opts: PartOptions): void {
+  const walk: Pending = [[w.B.top, w.A.top, null]]
+  while (walk.length > 0) {
+    const [allB, allA, parent] = present(walk.pop())
+    if (listsAlike(w, allB, allA)) {
+      markAlike(w, allB, allA, parent, walk)
+      continue
+    }
+    const [kb, ka] = opts.window === true ? windowLists(w, allB, allA, parent) : [allB, allA]
+    markPairs(w, kb, ka, walk)
+  }
+}
+
+function stay(c: Cut, mark: Uint8Array, made: number[], i: number): void {
+  if (mark[i] !== SKIP) return
+  if (c.h.full[i]) {
+    mark[i] = OWN
+    made.push(i)
+  } else mark[i] = WHOLE
+}
+
+/**
+ * A heading kept in a window's left-out run widens the window to it, in
+ * both texts: the children between stay, each by its own lines, so the
+ * window is one run and its neighbours are the list's.
+ */
+function widenWindows(w: Walk, madeB: number[], madeA: number[], opts: PartOptions): void {
+  const { B, A, markB, markA } = w
+  for (const { kb, ka, lo, hi, top } of w.windows) {
+    // A top list that spans files: a heading kept in its left-out run stays alone.
+    if (top && opts.topSpans === true) continue
+    let k = 0
+    while (k < lo && markB[present(kb[k])] === SKIP && markA[present(ka[k])] === SKIP) k++
+    for (; k < lo; k++) {
+      stay(B, markB, madeB, present(kb[k]))
+      stay(A, markA, madeA, present(ka[k]))
+    }
+    let t = 0
+    while (t < hi && markB[present(kb[kb.length - 1 - t])] === SKIP && markA[present(ka[ka.length - 1 - t])] === SKIP) t++
+    for (; t < hi; t++) {
+      stay(B, markB, madeB, present(kb[kb.length - 1 - t]))
+      stay(A, markA, madeA, present(ka[ka.length - 1 - t]))
+    }
+  }
+}
+
+/** The headings of `keep` stay: a window widens to them, and each kept with a child left out is ajar, once. */
+function keepHeadings(w: Walk, keep: ReadonlySet<string>, opts: PartOptions): void {
+  const { B, A, markB, markA } = w
+  const madeB: number[] = []
+  const madeA: number[] = []
+  keepAsked(B, markB, keep, w.plain, madeB)
+  keepAsked(A, markA, keep, w.plain, madeA)
+  widenWindows(w, madeB, madeA, opts)
+  // Each heading kept so with a child left out is ajar, once. The top's
+  // own are left out only where its list read alike, which the walk said,
+  // or by its window.
+  const named = new Set(w.ajar)
+  for (const [c, mark, made] of [[B, markB, madeB], [A, markA, madeA]] as const) {
+    for (const i of made) {
+      const id = c.h.ids[i]
+      if (typeof id !== 'string' || named.has(id) || !present(c.kids[i]).some(k => mark[k] === SKIP)) continue
+      named.add(id)
+      w.ajar.push(id)
+    }
+  }
+}
+
+/** Every child in `list` stays, by its own lines at least; a child kept so with children of its own left out is ajar. */
+function openList(c: Cut, mark: Uint8Array, list: number[], named: Set<string>, ajar: string[]): void {
+  for (const k of list) {
+    if (mark[k] !== SKIP) continue
+    if (!c.h.full[k]) {
+      mark[k] = WHOLE
+      continue
+    }
+    mark[k] = OWN
+    const id = c.h.ids[k]
+    if (id !== null && id !== undefined && present(c.kids[k]).length > 0 && !named.has(id)) {
+      named.add(id)
+      ajar.push(id)
+    }
+  }
+}
+
+/**
+ * A heading asked for with its rows: every child of it stays, by its own
+ * lines at least, in both texts, so its list is there in full. It is then
+ * no heading held ajar, and its list no window.
+ */
+function openRows(w: Walk, open: ReadonlySet<string>, top: string | null): void {
+  const full = new Set<string>()
+  const named = new Set(w.ajar)
+  const sides = w.one ? ([[w.B, w.markB]] as const) : ([[w.B, w.markB], [w.A, w.markA]] as const)
+  let topFull = false
+  for (const [c, mark] of sides) {
+    if (top !== null && open.has(top)) {
+      openList(c, mark, c.top, named, w.ajar)
+      topFull = true
+    }
+    for (const id of openHeadings(w, c, mark, open, named)) full.add(id)
+  }
+  if (full.size > 0) {
+    for (let k = w.ajar.length - 1; k >= 0; k--) if (full.has(present(w.ajar[k]))) w.ajar.splice(k, 1)
+    for (let k = w.windowed.length - 1; k >= 0; k--) if (full.has(present(w.windowed[k]))) w.windowed.splice(k, 1)
+  }
+  if (topFull) {
+    w.topAjar = false
+    w.topWindowed = false
+  }
+}
+
+/** The list under each asked heading `c` holds in full stays; the ids of those headings come back. */
+function openHeadings(w: Walk, c: Cut, mark: Uint8Array, open: ReadonlySet<string>, named: Set<string>): string[] {
+  const done: string[] = []
+  for (let i = 0; i < c.h.starts.length; i++) {
+    const id = c.h.ids[i]
+    if (id === null || id === undefined || !open.has(id) || !c.h.full[i] || mark[i] !== OWN) continue
+    openList(c, mark, present(c.kids[i]), named, w.ajar)
+    done.push(id)
+  }
+  return done
+}
+
 /**
  * `before` and `after`, one file as Aleph last wrote it and as found, each
  * cut down to the headings that differ between them and the ones above
@@ -342,208 +603,26 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
   const B = cut(before, keep)
   const A = one ? B : cut(after, keep)
   const markB = new Uint8Array(B.h.starts.length)
-  const markA = one ? markB : new Uint8Array(A.h.starts.length)
-  const ajar: string[] = []
-  let topAjar = false
-  const windowed: string[] = []
-  let topWindowed = false
-  const windows: Window[] = []
-  /** The lists the walk found to key each child once: one read alike, or by its window. */
-  const plain = new Set<number[]>()
-  const same = (b: number, a: number): boolean => {
-    if (one && b === a) return true
-    const length = present(B.ends[b]) - present(B.h.starts[b])
-    if (length !== present(A.ends[a]) - present(A.h.starts[a])) return false
-    return B.text.slice(B.h.starts[b], B.ends[b]) === A.text.slice(A.h.starts[a], A.ends[a])
+  const w: Walk = {
+    one, B, A, markB,
+    markA: one ? markB : new Uint8Array(A.h.starts.length),
+    ajar: [], topAjar: false, windowed: [], topWindowed: false, windows: [], plain: new Set(), keep,
   }
-  /** One child of each text, alike: one key, one level, the same text under it. */
-  const alikeAt = (b: number, a: number): boolean => {
-    const id = B.h.ids[b]
-    return id !== null && id !== undefined && id === A.h.ids[a] && B.h.full[b] === A.h.full[a] && B.h.levels[b] === A.h.levels[a] && same(b, a)
-  }
-  // The pairs still to walk: two headings of one block, or the two tops.
-  const walk: Array<[kb: number[], ka: number[], parent: string | null]> = [[B.top, A.top, null]]
-  while (walk.length > 0) {
-    const [allB, allA, parent] = present(walk.pop())
-    let kb = allB
-    let ka = allA
-    // The same blocks in the same order, each keyed once: only the ones that differ stay.
-    let alike = kb.length === ka.length
-    if (alike) {
-      const seen = new Set<string>()
-      for (let k = 0; k < kb.length; k++) {
-        const x = key(B, present(kb[k]))
-        if (x === null || x !== key(A, present(ka[k])) || seen.has(x) || B.h.levels[present(kb[k])] !== A.h.levels[present(ka[k])]) {
-          alike = false
-          break
-        }
-        seen.add(x)
-      }
-    }
-    if (alike) {
-      if (keep !== null) plain.add(kb).add(ka)
-      if (parent !== null && kb.length > 0) ajar.push(parent)
-      if (parent === null && kb.length > 0) topAjar = true
-      for (let k = 0; k < kb.length; k++) {
-        const b = present(kb[k])
-        const a = present(ka[k])
-        if (same(b, a)) continue
-        if (!B.h.full[b]) {
-          markB[b] = WHOLE
-          markA[a] = WHOLE
-          continue
-        }
-        markB[b] = OWN
-        markA[a] = OWN
-        walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b] ?? null])
-      }
-      continue
-    }
-    // The window: the alike children at the start and at the end are left
-    // out, but for the nearest one on each side, the neighbours the list is
-    // written between. None where a block is in the list twice, as a heading
-    // or as a link line, or a child names none, in either text: a load keeps
-    // a block's last place in a list, and a window could hold another.
-    if (opts.window === true) {
-      const most = Math.min(kb.length, ka.length)
-      let p = 0
-      while (p < most && alikeAt(present(kb[p]), present(ka[p]))) p++
-      let q = 0
-      while (q < most - p && alikeAt(present(kb[kb.length - 1 - q]), present(ka[ka.length - 1 - q]))) q++
-      const lo = Math.max(0, p - 1)
-      const hi = Math.max(0, q - 1)
-      if (lo + hi > 0 && placedOnce(B, kb) && placedOnce(A, ka)) {
-        windows.push({ kb, ka, lo, hi, top: parent === null })
-        if (keep !== null) plain.add(kb).add(ka)
-        if (parent === null) topWindowed = true
-        else windowed.push(parent)
-        kb = kb.slice(lo, kb.length - hi)
-        ka = ka.slice(lo, ka.length - hi)
-      }
-    }
-    // Otherwise every child stays: one both hold in full, once each, by its
-    // own lines, and walked when what is under it differs; any other whole.
-    const inB = count(B, kb)
-    const inA = count(A, ka)
-    const paired = new Set<number>()
-    for (const b of kb) {
-      const x = key(B, b)
-      const a = x !== null && B.h.full[b] && inB.get(x) === b ? (inA.get(x) ?? -1) : -1
-      if (a < 0 || B.h.levels[b] !== A.h.levels[a]) {
-        markB[b] = WHOLE
-        continue
-      }
-      paired.add(a)
-      markB[b] = OWN
-      markA[a] = OWN
-      if (same(b, a)) {
-        const id = B.h.ids[b]
-        if (typeof id === 'string' && present(B.kids[b]).length > 0) ajar.push(id)
-      } else walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b] ?? null])
-    }
-    for (const a of ka) if (!paired.has(a)) markA[a] = WHOLE
-  }
-  if (keep !== null) {
-    const madeB: number[] = []
-    const madeA: number[] = []
-    keepAsked(B, markB, keep, plain, madeB)
-    keepAsked(A, markA, keep, plain, madeA)
-    // A heading kept in a window's left-out run widens the window to it, in
-    // both texts: the children between stay, each by its own lines, so the
-    // window is one run and its neighbours are the list's.
-    const stay = (c: Cut, mark: Uint8Array, made: number[], i: number): void => {
-      if (mark[i] !== SKIP) return
-      if (c.h.full[i]) {
-        mark[i] = OWN
-        made.push(i)
-      } else mark[i] = WHOLE
-    }
-    for (const { kb, ka, lo, hi, top } of windows) {
-      // A top list that spans files: a heading kept in its left-out run stays alone.
-      if (top && opts.topSpans === true) continue
-      let k = 0
-      while (k < lo && markB[present(kb[k])] === SKIP && markA[present(ka[k])] === SKIP) k++
-      for (; k < lo; k++) {
-        stay(B, markB, madeB, present(kb[k]))
-        stay(A, markA, madeA, present(ka[k]))
-      }
-      let t = 0
-      while (t < hi && markB[present(kb[kb.length - 1 - t])] === SKIP && markA[present(ka[ka.length - 1 - t])] === SKIP) t++
-      for (; t < hi; t++) {
-        stay(B, markB, madeB, present(kb[kb.length - 1 - t]))
-        stay(A, markA, madeA, present(ka[ka.length - 1 - t]))
-      }
-    }
-    // Each heading kept so with a child left out is ajar, once. The top's
-    // own are left out only where its list read alike, which the walk said,
-    // or by its window.
-    const named = new Set(ajar)
-    for (const [c, mark, made] of [[B, markB, madeB], [A, markA, madeA]] as const) {
-      for (const i of made) {
-        const id = c.h.ids[i]
-        if (typeof id !== 'string' || named.has(id) || !present(c.kids[i]).some(k => mark[k] === SKIP)) continue
-        named.add(id)
-        ajar.push(id)
-      }
-    }
-  }
-  // A heading asked for with its rows: every child of it stays, by its own
-  // lines at least, in both texts, so its list is there in full. It is then
-  // no heading held ajar, and its list no window; a child kept so with
-  // children of its own left out is ajar.
+  walkLists(w, opts)
+  if (keep !== null) keepHeadings(w, keep, opts)
   const top = fileTopNode(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0]))
-  if (open !== null) {
-    const full = new Set<string>()
-    let topFull = false
-    const named = new Set(ajar)
-    const sides = one ? ([[B, markB]] as const) : ([[B, markB], [A, markA]] as const)
-    for (const [c, mark] of sides) {
-      const openList = (list: number[]): void => {
-        for (const k of list) {
-          if (mark[k] !== SKIP) continue
-          if (!c.h.full[k]) {
-            mark[k] = WHOLE
-            continue
-          }
-          mark[k] = OWN
-          const id = c.h.ids[k]
-          if (id !== null && id !== undefined && present(c.kids[k]).length > 0 && !named.has(id)) {
-            named.add(id)
-            ajar.push(id)
-          }
-        }
-      }
-      if (top !== null && open.has(top)) {
-        openList(c.top)
-        topFull = true
-      }
-      for (let i = 0; i < c.h.starts.length; i++) {
-        const id = c.h.ids[i]
-        if (id === null || id === undefined || !open.has(id) || !c.h.full[i] || mark[i] !== OWN) continue
-        openList(present(c.kids[i]))
-        full.add(id)
-      }
-    }
-    if (full.size > 0) {
-      for (let k = ajar.length - 1; k >= 0; k--) if (full.has(present(ajar[k]))) ajar.splice(k, 1)
-      for (let k = windowed.length - 1; k >= 0; k--) if (full.has(present(windowed[k]))) windowed.splice(k, 1)
-    }
-    if (topFull) {
-      topAjar = false
-      topWindowed = false
-    }
-  }
-  const b = emit(B, markB)
-  const a = one ? b : emit(A, markA)
+  if (open !== null) openRows(w, open, top)
+  const b = emit(B, w.markB)
+  const a = one ? b : emit(A, w.markA)
   return {
     before: b.text,
     after: a.text,
-    ajar,
+    ajar: w.ajar,
     top,
-    topAjar,
+    topAjar: w.topAjar,
     headings: { before: B.h.starts.length, after: A.h.starts.length },
     kept: { before: b.kept, after: a.kept },
-    windowed,
-    topWindowed,
+    windowed: w.windowed,
+    topWindowed: w.topWindowed,
   }
 }

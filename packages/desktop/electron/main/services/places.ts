@@ -140,7 +140,8 @@ function placeFound(ctx: Ctx, name: string, parent: string | null, field: string
 }
 
 /** A place named `name` under `parent`, as you have it, or made at `at`: in the Library, tagged with the places' tag. */
-function placeNamed(ctx: Ctx, name: string, parent: string | null, at: { lat: number; lon: number }, radius: number, field: string): string {
+function placeNamed(ctx: Ctx, name: string, parent: string | null, where: { at: { lat: number; lon: number }; radius: number }, field: string): string {
+  const { at, radius } = where
   const found = placeFound(ctx, name, parent, field)
   if (found !== null) return found
   return makePlace(ctx, name, { geo: `${at.lat.toFixed(4)},${at.lon.toFixed(4)}`, radius }, parent, () => field)
@@ -189,7 +190,7 @@ export async function placeFor(ctx: Ctx, reading: Reading, precision: Precision,
     ctx.db.transaction(() => {
       const field = partOfField(ctx)
       let parent: string | null = null
-      for (const [grain, name] of grains) parent = placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
+      for (const [grain, name] of grains) parent = placeNamed(ctx, name, parent, { at: at.get(grain) ?? reading, radius: GRAIN_RADIUS[grain] }, field)
       return parent
     })(),
   )
@@ -294,7 +295,7 @@ export async function addWorldPlace(ctx: Ctx, pick: WorldPlace, lookup: Lookup, 
     let parent: string | null = null
     for (const [grain, name] of chain) {
       const found = placeFound(ctx, name, parent, field)
-      parent = found ?? placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
+      parent = found ?? placeNamed(ctx, name, parent, { at: at.get(grain) ?? reading, radius: GRAIN_RADIUS[grain] }, field)
       if (found === null) made.push(parent)
     }
     const id = makePlace(ctx, pick.name, { geo: `${pick.lat.toFixed(5)},${pick.lon.toFixed(5)}`, radius: WORLD_RADIUS[pick.grain] }, parent, () => field)

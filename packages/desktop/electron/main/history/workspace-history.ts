@@ -50,7 +50,6 @@
 // computer giving the role up writes its bundle in a child process, and the
 // one taking it reads the folder's copy in a child process while the role
 // waits (E103, docs/plans/e103-role-handover.md): neither holds the process.
-
 import { copyFileSync, existsSync, mkdirSync, promises as fsp, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
@@ -74,6 +73,9 @@ const BRANCH = 'refs/heads/main'
 const NO_COMMIT = '0'.repeat(40)
 /** A line of versions from the bundle that diverged from the branch: one ref each, named by its last commit. */
 const KEPT = 'refs/kept/'
+/** The git commands every step of a write runs: the branch's commit, and a ref moved. */
+const branchHead = () => ({ args: ['for-each-ref', '--format=%(objectname)', BRANCH] })
+const updateRef = (...names: string[]) => ({ args: ['update-ref', ...names] })
 /**
  * Where a bundle is built in app data. Close builds under a name of its
  * own: a background write it stops may still hold its lock for a moment.
@@ -92,7 +94,6 @@ const BUILD = {
  * close commits reads its own texts.
  */
 const TEXT = { background: 'history-background', close: 'history-close' }
-
 import { hostTimeZone, wallTime, type HistoryWriter, present } from '@aleph/shared'
 export type { HistoryWriter }
 
@@ -100,7 +101,6 @@ export type { HistoryWriter }
 export function historyBundleDir(workspaceDir: string): string {
   return join(workspaceDir, SETTINGS_DIR, 'history')
 }
-
 const BUNDLE_NAME = /^\d{4}-\d{2}\.bundle$/u
 
 /** The month bundles in `dir` (`historyBundleDir`), by name, in the order they are read. */
@@ -484,7 +484,7 @@ export class WorkspaceHistory implements HistoryPort {
     let tree: Tree
     let head: string
     try {
-      head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+      head = (yield branchHead()).trim()
       tree = head === '' ? new Map() : this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
     } catch (err) {
       console.error('[history] HEAD could not be read; the files are not checked against it:', err)
@@ -655,10 +655,10 @@ export class WorkspaceHistory implements HistoryPort {
   private *followPlan(commit: string): Generator<GitCall, void, string> {
     // Not here after the role's wait: the line stays as it is.
     if (!(yield* this.reaches([commit]))) return
-    const main = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+    const main = (yield branchHead()).trim()
     if (main === commit || (main !== '' && (yield* this.holds(main, commit)))) return
-    if (main !== '') yield { args: ['update-ref', `${KEPT}${main}`, main] }
-    yield { args: ['update-ref', BRANCH, commit, main === '' ? NO_COMMIT : main] }
+    if (main !== '') yield updateRef(`${KEPT}${main}`, main)
+    yield updateRef(BRANCH, commit, main === '' ? NO_COMMIT : main)
     this.head = null
     console.log(`[history] the versions follow the last writer’s${main === '' ? '' : `; this computer’s own kept as ${KEPT}${main}`}`)
   }
@@ -798,7 +798,7 @@ export class WorkspaceHistory implements HistoryPort {
    * docs/efficiency-audit.md).
    */
   private *plan(asked: Asked, writer: HistoryWriter, at: number, textDir: string): Generator<PlanStep, Committed | null, string> {
-    const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+    const head = (yield branchHead()).trim()
     let before: Tree = new Map()
     if (head !== '') before = this.head?.commit === head ? this.head.tree : parseTree(yield { args: ['ls-tree', '-r', '-z', head] })
     // The texts this commit writes: each whose blob HEAD lacks.
@@ -888,7 +888,7 @@ export class WorkspaceHistory implements HistoryPort {
     const commit = (
       yield { args: ['commit-tree', tree, ...(head === '' ? [] : ['-p', head]), '-F', '-'], input: msg, date: at }
     ).trim()
-    yield { args: ['update-ref', BRANCH, commit, head === '' ? NO_COMMIT : head] }
+    yield updateRef(BRANCH, commit, head === '' ? NO_COMMIT : head)
     const done = { commit, tree: after }
     this.head = done
     return done
@@ -965,18 +965,18 @@ export class WorkspaceHistory implements HistoryPort {
       // The objects alone: each line's ref is placed below.
       const quietly = ['--quiet', '--no-tags', '--no-write-fetch-head', '--no-auto-maintenance']
       yield { args: ['fetch', ...quietly, path, ...heads.map(([, ref]) => ref)] }
-      let main = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+      let main = (yield branchHead()).trim()
       for (const [commit, ref] of heads) {
         if (main !== '' && (yield* this.holds(main, commit))) continue
         if (ref === BRANCH && (main === '' || (yield* this.holds(commit, main)))) {
-          yield { args: ['update-ref', BRANCH, commit, main === '' ? NO_COMMIT : main] }
+          yield updateRef(BRANCH, commit, main === '' ? NO_COMMIT : main)
           main = commit
           moved = true
           continue
         }
         // A line this repo keeps already, which the copy carries again.
         if (yield* this.reaches([commit])) continue
-        yield { args: ['update-ref', `${KEPT}${commit}`, commit] }
+        yield updateRef(`${KEPT}${commit}`, commit)
         console.log(`[history] a line in the folder’s copy diverged from this history; kept as ${KEPT}${commit}`)
       }
       if (moved) console.log('[history] the versions in the folder’s copy of the history came in')
@@ -1050,8 +1050,23 @@ export class WorkspaceHistory implements HistoryPort {
   /** The version the folder's bundles hold now, named (EA13c): the branch, which a write leaves in them. */
   private *nameBundled(): Generator<GitCall, void, string> {
     if (this.opts.bundled === undefined) return
-    const head = (yield { args: ['for-each-ref', '--format=%(objectname)', BRANCH] }).trim()
+    const head = (yield branchHead()).trim()
     if (head !== '') this.opts.bundled(head)
+  }
+
+  /** A large version's scan, in the jobs process and again there on a failure (EA15b part 12, E87); with no jobs host (tests) the commit scans itself. */
+  private async scanOut(request: Extract<PlanStep, { scan: unknown }>['scan'], stop: () => never): Promise<string> {
+    if (this.opts.scan === undefined) return ''
+    let out = ''
+    for (let tries = 0; tries < 2 && out === ''; tries++) {
+      try {
+        out = JSON.stringify(await this.opts.scan(request))
+      } catch (err) {
+        if (!this.closed) console.error(`[history] the scan of a large version failed in the jobs process; ${tries === 0 ? 'it runs again there' : 'the version names none of its changes'}:`, err)
+      }
+      if (this.closed) stop()
+    }
+    return out === '' ? '[]' : out
   }
 
   /**
@@ -1078,24 +1093,7 @@ export class WorkspaceHistory implements HistoryPort {
         continue
       }
       if ('scan' in step.value) {
-        // A large version's scan runs in the jobs process, and again there
-        // when it fails (EA15b part 12, E87): the main process holds the
-        // session's heap, and at a million blocks a scan there ran it out.
-        // Failed twice, the version names none of its changes. With no jobs
-        // host (tests) the commit scans its files itself.
-        let out = ''
-        if (this.opts.scan !== undefined) {
-          for (let tries = 0; tries < 2 && out === ''; tries++) {
-            try {
-              out = JSON.stringify(await this.opts.scan(step.value.scan))
-            } catch (err) {
-              if (!this.closed) console.error(`[history] the scan of a large version failed in the jobs process; ${tries === 0 ? 'it runs again there' : 'the version names none of its changes'}:`, err)
-            }
-            if (this.closed) stop()
-          }
-          if (out === '') out = '[]'
-        }
-        step = plan.next(out)
+        step = plan.next(await this.scanOut(step.value.scan, stop))
         continue
       }
       if ('move' in step.value) {

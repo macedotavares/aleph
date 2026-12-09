@@ -108,7 +108,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     const editor = restored ? active : editorNow(el)
     if (editor === null) return el
     if (!restored) editor.focus()
-    const length = editor.textContent?.length ?? 0
+    const length = editor.textContent.length
     setCursorAt(editor, Math.min(at ?? length, length))
     return editor
   }

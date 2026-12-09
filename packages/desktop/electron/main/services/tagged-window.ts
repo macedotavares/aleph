@@ -99,7 +99,7 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carrie
 
   const entries: ReferenceEntry[] = rows.map(({ block, placement, placementCount, referenceCount }) => {
     const pid = pathParentId(ctx, block.id, placement.parentId)
-    const ancestors: AncestorEntry[] = pid !== null && pid !== undefined ? [...(ancestorMap.get(pid) ?? [])] : []
+    const ancestors: AncestorEntry[] = pid !== null ? [...(ancestorMap.get(pid) ?? [])] : []
     return {
       block,
       placement,

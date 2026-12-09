@@ -291,7 +291,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // The rows the trash's entries hold are the trash's, for the passes to
     // read as a session does (EA4).
     settleTrashHeld(db)
-    runRepairPasses(db, now, trashedSet, held, opts, pendingExtends, pendingTagTasks, pendingChildren)
+    runRepairPasses(db, now, { trashedSet, held }, opts, { pendingExtends, pendingTagTasks, pendingChildren })
     // The index knows which nodes' holders its files are behind on.
     if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)
     // The Library's view is no file's (EA12c): a load gives it the default,
@@ -1092,14 +1092,13 @@ export function ensureTagContainers(db: Database, now: number, among?: readonly 
       insertContainer.run(fieldsId, 'Fields', FIELDS_KIND, now, now)
       insertPlacement.run(randomUUID(), fieldsId, tag.id, indexToKey(0), now, 0)
     }
-    if (fieldsId !== undefined) {
-      // `is_reference = 1`: a binding REFERENCES the definition. Writing it
-      // as a categorization would make the definition look like it lives
-      // under the tag, and the distinction is lost on the next load.
-      bindings.forEach((propertyId, i) => {
-        insertPlacement.run(randomUUID(), propertyId, fieldsId, indexToKey(i), now, 1)
-      })
-    }
+    // `is_reference = 1`: a binding REFERENCES the definition. Writing it
+    // as a categorization would make the definition look like it lives
+    // under the tag, and the distinction is lost on the next load.
+    const holder = fieldsId
+    bindings.forEach((propertyId, i) => {
+      insertPlacement.run(randomUUID(), propertyId, holder, indexToKey(i), now, 1)
+    })
 
     const loose = looseChildren.all(tag.id) as Array<{
       placement_id: string
@@ -1303,13 +1302,12 @@ export function collapseDuplicatePlacements(db: Database, among?: readonly strin
 function runRepairPasses(
   db: Database,
   now: number,
-  trashedSet: Set<string>,
-  held: ReadonlySet<string>,
+  sets: { trashedSet: Set<string>; held: ReadonlySet<string> },
   opts: LoadOptions,
-  pendingExtends: PendingExtends[],
-  pendingTagTasks: TreeLookups['pendingTagTasks'],
-  pendingChildren: PendingChildren[],
+  pending: { pendingExtends: PendingExtends[]; pendingTagTasks: TreeLookups['pendingTagTasks']; pendingChildren: PendingChildren[] },
 ): void {
+  const { trashedSet, held } = sets
+  const { pendingExtends, pendingTagTasks, pendingChildren } = pending
   // 1. The org file is the source of truth: a heading that came back overrides
   //    its trash record, e.g. the user re-added it by editing the file. The
   //    trash file's own blocks stay trashed (EA4); one the org file holds

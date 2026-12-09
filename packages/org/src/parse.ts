@@ -173,6 +173,216 @@ export function parse(content: string, zone: string): OrgBlock[] {
   return foldPropertiesOutlines(parseLines(content, zone))
 }
 
+type TextKey =
+  | 'propValuesMode' | 'propSetBy' | 'propDefault' | 'propInverse' | 'kind' | 'clipPlace' | 'clipDocument'
+  | 'origin' | 'changedBy' | 'madeAt' | 'geo' | 'radius' | 'role' | 'queryJson' | 'trailFrom' | 'trailTo'
+  | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'templateTag' | 'templateSourceId'
+  | 'propertyOf' | 'color'
+
+/**
+ * The drawer keys whose value is a string, or null when empty, written as it
+ * stands: each names the field it fills. The values' meanings are in
+ * `types.ts` and the plans it cites (T7, FD4, MD2, TQ3, V1 and the rest).
+ */
+const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
+  ':VALUES:': 'propValuesMode',
+  ':SET_BY:': 'propSetBy',
+  ':DEFAULT:': 'propDefault',
+  ':INVERSE:': 'propInverse',
+  ':KIND:': 'kind',
+  ':NOTER_PAGE:': 'clipPlace',
+  ':NOTER_DOCUMENT:': 'clipDocument',
+  ':ORIGIN:': 'origin',
+  ':CHANGED_BY:': 'changedBy',
+  ':MADE_AT:': 'madeAt',
+  ':GEO:': 'geo',
+  ':RADIUS:': 'radius',
+  ':ALEPH_ROLE:': 'role',
+  ':QUERY:': 'queryJson',
+  ':FROM:': 'trailFrom',
+  ':TO:': 'trailTo',
+  ':SORT:': 'viewSort',
+  ':GROUP:': 'viewGroup',
+  ':FILTER:': 'viewFilter',
+  ':FILTER_QUERY:': 'viewWhere',
+  ':SHOW:': 'viewShow',
+  ':TEMPLATE_TAG:': 'templateTag',
+  ':TEMPLATE_SOURCE:': 'templateSourceId',
+  ':PROPERTY:': 'propertyOf',
+  // A tag block's colour (docs/plans/tag-colours.md). Reserved, so it needs
+  // its own arm: the generic branch drops a reserved key it has no arm for.
+  ':COLOR:': 'color',
+}
+
+const words = (v: string): string[] => v.trim().split(/\s+/u).filter(x => x.length > 0)
+
+/** The other drawer keys: each reads its value its own way. */
+const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: string) => void>> = {
+  ':ID:': (cur, v) => { cur.id = v.trim() },
+  ':CREATED:': (cur, v, zone) => { cur.createdAt = parseCreatedValue(v, zone) },
+  ':UPDATED:': (cur, v, zone) => { cur.updatedAt = parseCreatedValue(v, zone) },
+  // When a repeating task was last done (DT3), as Emacs writes it.
+  ':LAST_REPEAT:': (cur, v, zone) => { cur.lastRepeat = parseOrgLocalTimestamp(v, zone) },
+  // When it went to the trash, in the trash file (EA4).
+  ':TRASHED:': (cur, v, zone) => { cur.trashedAt = parseCreatedValue(v, zone) },
+  // A place it held, the trash file's too.
+  ':TRASHED_FROM:': (cur, v) => { cur.trashedFrom.push(v.trim()) },
+  ':TRASHED_FROM+:': (cur, v) => { cur.trashedFrom.push(v.trim()) },
+  // The node's other names (docs/plans/other-names.md).
+  ':ALIASES:': (cur, v) => { cur.aliases = parseAliases(v) },
+  ':TYPE:': (cur, v) => { cur.propType = v.trim() },
+  // Strict equality with the literal "true": absent means true (applied by
+  // the caller), but any other value means false.
+  ':MULTI:': (cur, v) => { cur.propMulti = v.trim() === 'true' },
+  // Mirror of :MULTI:, with the opposite default. Absent means true
+  // (applied by the caller); anything that is not the literal "false" is
+  // true, so a typo leaves the suggestions on.
+  ':SUGGEST:': (cur, v) => { cur.propSuggest = v.trim() !== 'false' },
+  // A holder is part of its value (docs/plans/part-of-and-inverse.md).
+  ':PART_OF:': (cur, v) => { cur.propPartOf = v.trim() === 't' },
+  // An empty value takes the row above's (docs/plans/field-from-parent.md).
+  ':FROM_PARENT:': (cur, v) => { cur.propFromParent = v.trim() === 't' },
+  // A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md).
+  ':INVERSE_FOR:': (cur, v) => { cur.propInverseFor = parseInverseFor(v) },
+  ':PART_OF_FOR:': (cur, v) => { cur.propPartOfFor = parsePartOfFor(v) },
+  // Whitespace-separated drawer keys, on the Fields container. `required` is
+  // per-TAG, so the container is its natural scope.
+  ':REQUIRED:': (cur, v) => { cur.requiredIds = words(v) },
+  // The tag fields taken off this block, by their drawer keys
+  // (docs/plans/p3-tag-changes-without-a-row-per-block.md).
+  ':HIDDEN:': (cur, v) => { cur.hiddenKeys = words(v) },
+  // The Template rows taken out of this block, as links to them
+  // (docs/plans/template-rows-you-delete.md).
+  ':TEMPLATE_DELETED:': (cur, v) => { cur.templateDeleted = [...v.matchAll(/\[\[id:([^\]\s]+)\]/gu)].map(m => present(m[1])) },
+  ':QUIET:': (cur, v) => { cur.quiet = v.trim() === 't' },
+  // A tag block's "New clippings" setting (Settings > PDFs).
+  ':CLIPPINGS:': (cur, v) => { cur.tagClippings = v.trim() === 'on' },
+  // A tag block's task setting (docs/plans/t9-tag-driven-tasks.md).
+  ':TASK:': (cur, v) => { taskOf(cur).mode = emptyToNull(v) },
+  ':TASK_FIELD:': (cur, v) => { taskOf(cur).field = emptyToNull(v) },
+  ':TASK_DONE:': (cur, v) => { taskOf(cur).done = emptyToNull(v) },
+  ':TASK_TODO:': (cur, v) => { taskOf(cur).todo = emptyToNull(v) },
+  // The tag a tag block's new children take (Properties & tags).
+  ':CHILDREN:': (cur, v) => { cur.tagChildren = emptyToNull(v.trim().split(/\s+/u)[0] ?? '') },
+  // The tags a tag block extends (docs/plans/t7-tag-inheritance.md).
+  ':EXTENDS:': (cur, v) => { cur.extends = words(v) },
+}
+
+function taskOf(cur: OrgBlock): NonNullable<OrgBlock['tagTask']> {
+  return (cur.tagTask ??= { mode: null, field: null, done: null, todo: null })
+}
+
+/** A property-drawer line, read without its indent, applied to `cur`. */
+function readDrawerLine(cur: OrgBlock, t: string, zone: string): void {
+  // A line with no second ':' is dropped, as is anything not starting with ':'.
+  if (!t.startsWith(':')) return
+  const colon = t.indexOf(':', 1)
+  if (colon === -1) return
+  const key = t.slice(0, colon + 1)
+  const value = t.slice(colon + 1)
+  const textKey = Object.hasOwn(TEXT_KEYS, key) ? TEXT_KEYS[key] : undefined
+  if (textKey !== undefined) {
+    cur[textKey] = emptyToNull(value)
+    return
+  }
+  const reader = Object.hasOwn(DRAWER_READERS, key) ? DRAWER_READERS[key] : undefined
+  if (reader !== undefined) {
+    reader(cur, value, zone)
+    return
+  }
+  // `:key+:` adds a value to `key`, as in Org: Aleph writes a field's later
+  // values that way. A plain repeat, as typed in Emacs, is another value too.
+  const written = t.slice(1, colon)
+  const name = written.endsWith('+') ? written.slice(0, -1) : written
+  if (name.length > 0 && !RESERVED_KEYS.includes(name)) cur.properties.push([name, value.trim()])
+}
+
+/** Settles a block's content, note and times from what was read under its heading. */
+function finishBlock(cur: OrgBlock, read: Reading): void {
+  // A code block's content is its code (C3). Text on its heading, which
+  // only Emacs writes, opens the note; a code heading with no source block
+  // keeps its heading text as the code.
+  const isCode = cur.kind === CODE_KIND && read.srcRead
+  // A quote block's content is its passage (MD2), the same way.
+  const isQuote = cur.kind === QUOTE_KIND && read.quoteRead
+  const noteLines = (isCode || isQuote) && cur.content !== '' ? [cur.content, ...read.noteLines] : read.noteLines
+  if (isCode) cur.content = read.codeLines.join('\n')
+  else if (isQuote) cur.content = joinQuoteLines(read.quoteLines)
+  if (!isCode) cur.codeHeader = null
+  if (cur.kind !== QUOTE_KIND) cur.clipPlace = null
+  // With no `:CREATED:`, the time its id holds (EA12c).
+  cur.createdAt ??= cur.id === null ? null : createdOfId(cur.id)
+  cur.note = normalizeNote(noteLines.join('\n'))
+}
+
+/** A body line under a heading that is no drawer line: a source or quote block's opening, or the note. */
+function readBodyLine(cur: OrgBlock, read: Reading, t: string): void {
+  // A code heading's first source block is its code (C3).
+  const begin = cur.kind === CODE_KIND && !read.srcRead ? readSrcBegin(t) : null
+  if (begin !== null) {
+    read.srcIndent = begin.indent
+    read.srcRead = true
+    cur.codeHeader = begin.header
+    return
+  }
+  // A quote heading's first quote block is its passage (MD2).
+  if (cur.kind === QUOTE_KIND && !read.quoteRead && isQuoteBegin(t)) {
+    read.quoteOpen = true
+    read.quoteRead = true
+    return
+  }
+  // Anything else under a heading is its note (O6). Lines before the
+  // first heading belong to no block and are dropped.
+  read.noteLines.push(unescapeNoteLine(t))
+}
+
+/** The star count of a heading line, or 0 when `t` is no heading: a line of only stars is a valid heading with empty content. */
+function headingStars(t: string): number {
+  let stars = 0
+  while (stars < t.length && t[stars] === '*') stars++
+  return stars === t.length || t[stars] === ' ' ? stars : 0
+}
+
+/** Org's planning line (O8b), read into `cur`; false when `t` is none. */
+function readPlanning(cur: OrgBlock, read: Reading, t: string, zone: string): boolean {
+  const planning = parsePlanning(trimStart(t), zone)
+  if (planning === null) return false
+  cur.closedAt = planning.closedAt
+  cur.planning = planning.planning
+  read.planningRead = true
+  read.bodyLines += 1
+  return true
+}
+
+/**
+ * A line inside a code block's source block or a quote block, taken into
+ * `read`; false when it is neither inside one nor a line either holds.
+ */
+function readInsideBlock(read: Reading, line: string, t: string): boolean {
+  // Inside a code block's source block, every line is code until
+  // `#+end_src`, written as typed: no drawer, no planning line, no note.
+  // A heading still ends it, as it ends any block in Org: the writer's
+  // comma escape keeps a line of code from reading as one.
+  if (read.srcIndent !== null && !isHeading(t)) {
+    if (isSrcEnd(t)) read.srcIndent = null
+    else read.codeLines.push(readSrcLine(line, read.srcIndent))
+    return true
+  }
+  // Inside a quote block's quote block (MD2), every line is the passage
+  // until `#+end_quote`; a heading still ends it.
+  if (read.quoteOpen && !isHeading(t)) {
+    if (isQuoteEnd(t)) read.quoteOpen = false
+    else read.quoteLines.push(t)
+    return true
+  }
+  return false
+}
+
+/** Whether the next body line sits right under the heading, or under its planning line. */
+function isUnderHeading(read: Reading): boolean {
+  return read.bodyLines === (read.planningRead ? 1 : 0)
+}
+
 /** The blocks of `content` as its lines write them. */
 function parseLines(content: string, zone: string): OrgBlock[] {
   const blocks: OrgBlock[] = []
@@ -182,48 +392,18 @@ function parseLines(content: string, zone: string): OrgBlock[] {
   let hasBlock = false
 
   const push = (): void => {
-    // A code block's content is its code (C3). Text on its heading, which
-    // only Emacs writes, opens the note; a code heading with no source block
-    // keeps its heading text as the code.
-    const isCode = cur.kind === CODE_KIND && read.srcRead
-    // A quote block's content is its passage (MD2), the same way.
-    const isQuote = cur.kind === QUOTE_KIND && read.quoteRead
-    const noteLines = (isCode || isQuote) && cur.content !== '' ? [cur.content, ...read.noteLines] : read.noteLines
-    if (isCode) cur.content = read.codeLines.join('\n')
-    else if (isQuote) cur.content = joinQuoteLines(read.quoteLines)
-    if (!isCode) cur.codeHeader = null
-    if (cur.kind !== QUOTE_KIND) cur.clipPlace = null
-    // With no `:CREATED:`, the time its id holds (EA12c).
-    cur.createdAt ??= cur.id === null ? null : createdOfId(cur.id)
-    cur.note = normalizeNote(noteLines.join('\n'))
+    finishBlock(cur, read)
     blocks.push(cur)
   }
 
   for (const line of rustLines(content)) {
     const t = trimEnd(line)
 
-    // Inside a code block's source block, every line is code until
-    // `#+end_src`, written as typed: no drawer, no planning line, no note.
-    // A heading still ends it, as it ends any block in Org: the writer's
-    // comma escape keeps a line of code from reading as one.
-    if (hasBlock && read.srcIndent !== null && !isHeading(t)) {
-      if (isSrcEnd(t)) read.srcIndent = null
-      else read.codeLines.push(readSrcLine(line, read.srcIndent))
-      continue
-    }
-    // Inside a quote block's quote block (MD2), every line is the passage
-    // until `#+end_quote`; a heading still ends it.
-    if (hasBlock && read.quoteOpen && !isHeading(t)) {
-      if (isQuoteEnd(t)) read.quoteOpen = false
-      else read.quoteLines.push(t)
-      continue
-    }
+    if (hasBlock && readInsideBlock(read, line, t)) continue
 
     if (t.startsWith('*')) {
-      let stars = 0
-      while (stars < t.length && t[stars] === '*') stars++
-      // A line of only stars is a valid heading with empty content.
-      if (stars === t.length || t[stars] === ' ') {
+      const stars = headingStars(t)
+      if (stars > 0) {
         // Blocks are emitted on the NEXT heading, so each owns the drawer
         // lines that followed its own heading. Emitting on the heading itself
         // would shift every block's drawer by one.
@@ -241,18 +421,9 @@ function parseLines(content: string, zone: string): OrgBlock[] {
 
     // Org's planning line (O8b): only directly under the heading, indented
     // or not. Anywhere else it is note text.
-    if (hasBlock && read.bodyLines === 0) {
-      const planning = parsePlanning(trimStart(t), zone)
-      if (planning !== null) {
-        cur.closedAt = planning.closedAt
-        cur.planning = planning.planning
-        read.planningRead = true
-        read.bodyLines += 1
-        continue
-      }
-    }
+    if (hasBlock && read.bodyLines === 0 && readPlanning(cur, read, t, zone)) continue
     // Where the drawer goes: right under the heading, or its planning line.
-    const underHeading = hasBlock && read.bodyLines === (read.planningRead ? 1 : 0)
+    const underHeading = hasBlock && isUnderHeading(read)
     if (hasBlock) read.bodyLines += 1
     // A drawer line, read without the indent Emacs gives it.
     const d = trimStart(t)
@@ -268,193 +439,10 @@ function parseLines(content: string, zone: string): OrgBlock[] {
       inProps = false
     } else if (inProps) {
       // The chain reads the line without its indent.
-      const t = d
-      // Ordered prefix chain — first match wins. The order matters:
-      // ":TEMPLATE_SOURCE:" must not be routed into ":TEMPLATE_TAG:".
-      if (t.startsWith(':ID:')) {
-        cur.id = t.slice(':ID:'.length).trim()
-      } else if (t.startsWith(':CREATED:')) {
-        cur.createdAt = parseCreatedValue(t.slice(':CREATED:'.length), zone)
-      } else if (t.startsWith(':UPDATED:')) {
-        cur.updatedAt = parseCreatedValue(t.slice(':UPDATED:'.length), zone)
-      } else if (t.startsWith(':LAST_REPEAT:')) {
-        // When a repeating task was last done (DT3), as Emacs writes it.
-        cur.lastRepeat = parseOrgLocalTimestamp(t.slice(':LAST_REPEAT:'.length), zone)
-      } else if (t.startsWith(':TRASHED:')) {
-        // When it went to the trash, in the trash file (EA4).
-        cur.trashedAt = parseCreatedValue(t.slice(':TRASHED:'.length), zone)
-      } else if (t.startsWith(':TRASHED_FROM:') || t.startsWith(':TRASHED_FROM+:')) {
-        // A place it held, the trash file's too.
-        cur.trashedFrom.push(t.slice(t.indexOf(':', 1) + 1).trim())
-      } else if (t.startsWith(':ALIASES:')) {
-        // The node's other names (docs/plans/other-names.md).
-        cur.aliases = parseAliases(t.slice(':ALIASES:'.length))
-      } else if (t.startsWith(':TYPE:')) {
-        cur.propType = t.slice(':TYPE:'.length).trim()
-      } else if (t.startsWith(':MULTI:')) {
-        // Strict equality with the literal "true": absent means true (applied
-        // by the caller), but any other value means false.
-        cur.propMulti = t.slice(':MULTI:'.length).trim() === 'true'
-      } else if (t.startsWith(':VALUES:')) {
-        cur.propValuesMode = emptyToNull(t.slice(':VALUES:'.length))
-      } else if (t.startsWith(':SUGGEST:')) {
-        // Mirror of :MULTI:, with the opposite default. Absent means true
-        // (applied by the caller); anything that is not the literal "false"
-        // is true, so a typo leaves the suggestions on.
-        cur.propSuggest = t.slice(':SUGGEST:'.length).trim() !== 'false'
-      } else if (t.startsWith(':SET_BY:')) {
-        // The system variable a definition shows live
-        // (docs/plans/system-variables.md).
-        cur.propSetBy = emptyToNull(t.slice(':SET_BY:'.length))
-      } else if (t.startsWith(':DEFAULT:')) {
-        // A definition's default (FD4), as written.
-        cur.propDefault = emptyToNull(t.slice(':DEFAULT:'.length))
-      } else if (t.startsWith(':INVERSE:')) {
-        // The name its values' nodes list the holders under.
-        cur.propInverse = emptyToNull(t.slice(':INVERSE:'.length))
-      } else if (t.startsWith(':PART_OF:')) {
-        // A holder is part of its value (docs/plans/part-of-and-inverse.md).
-        cur.propPartOf = t.slice(':PART_OF:'.length).trim() === 't'
-      } else if (t.startsWith(':FROM_PARENT:')) {
-        // An empty value takes the row above's (docs/plans/field-from-parent.md).
-        cur.propFromParent = t.slice(':FROM_PARENT:'.length).trim() === 't'
-      } else if (t.startsWith(':INVERSE_FOR:')) {
-        // A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md).
-        cur.propInverseFor = parseInverseFor(t.slice(':INVERSE_FOR:'.length))
-      } else if (t.startsWith(':PART_OF_FOR:')) {
-        cur.propPartOfFor = parsePartOfFor(t.slice(':PART_OF_FOR:'.length))
-      } else if (t.startsWith(':REQUIRED:')) {
-        // Whitespace-separated drawer keys, on the Fields container. `required` is per-TAG, so the
-        // container is its natural scope.
-        cur.requiredIds = t
-          .slice(':REQUIRED:'.length)
-          .trim()
-          .split(/\s+/u)
-          .filter(x => x.length > 0)
-      } else if (t.startsWith(':HIDDEN:')) {
-        // The tag fields taken off this block, by their drawer keys
-        // (docs/plans/p3-tag-changes-without-a-row-per-block.md).
-        cur.hiddenKeys = t
-          .slice(':HIDDEN:'.length)
-          .trim()
-          .split(/\s+/u)
-          .filter(x => x.length > 0)
-      } else if (t.startsWith(':TEMPLATE_DELETED:')) {
-        // The Template rows taken out of this block, as links to them
-        // (docs/plans/template-rows-you-delete.md).
-        cur.templateDeleted = [...t.slice(':TEMPLATE_DELETED:'.length).matchAll(/\[\[id:([^\]\s]+)\]/gu)].map(m => present(m[1]))
-      } else if (t.startsWith(':KIND:')) {
-        cur.kind = emptyToNull(t.slice(':KIND:'.length))
-      } else if (t.startsWith(':NOTER_PAGE:')) {
-        // A clipping's place (MD2), as written; `noterPage` reads it.
-        cur.clipPlace = emptyToNull(t.slice(':NOTER_PAGE:'.length))
-      } else if (t.startsWith(':NOTER_DOCUMENT:')) {
-        // The PDF a clipping came from, or an org-noter root's document (MD2b).
-        cur.clipDocument = emptyToNull(t.slice(':NOTER_DOCUMENT:'.length))
-      } else if (t.startsWith(':ORIGIN:')) {
-        // Where it came from (docs/plans/mcp-and-api.md), as written.
-        cur.origin = emptyToNull(t.slice(':ORIGIN:'.length))
-      } else if (t.startsWith(':CHANGED_BY:')) {
-        cur.changedBy = emptyToNull(t.slice(':CHANGED_BY:'.length))
-      } else if (t.startsWith(':MADE_AT:')) {
-        // Where it was made (docs/plans/where-made.md): a link to its place.
-        cur.madeAt = emptyToNull(t.slice(':MADE_AT:'.length))
-      } else if (t.startsWith(':GEO:')) {
-        cur.geo = emptyToNull(t.slice(':GEO:'.length))
-      } else if (t.startsWith(':RADIUS:')) {
-        cur.radius = emptyToNull(t.slice(':RADIUS:'.length))
-      } else if (t.startsWith(':QUIET:')) {
-        cur.quiet = t.slice(':QUIET:'.length).trim() === 't'
-      } else if (t.startsWith(':ALEPH_ROLE:')) {
-        // What Aleph uses a tag or a field for (rule 12), as written.
-        cur.role = emptyToNull(t.slice(':ALEPH_ROLE:'.length))
-      } else if (t.startsWith(':QUERY:')) {
-        cur.queryJson = emptyToNull(t.slice(':QUERY:'.length))
-      } else if (t.startsWith(':FROM:')) {
-        // A trail's question (TQ3), as written; the load reads its link.
-        cur.trailFrom = emptyToNull(t.slice(':FROM:'.length))
-      } else if (t.startsWith(':TO:')) {
-        cur.trailTo = emptyToNull(t.slice(':TO:'.length))
-      } else if (t.startsWith(':SORT:')) {
-        // A list's view (V1), as written; the load reads it.
-        cur.viewSort = emptyToNull(t.slice(':SORT:'.length))
-      } else if (t.startsWith(':GROUP:')) {
-        cur.viewGroup = emptyToNull(t.slice(':GROUP:'.length))
-      } else if (t.startsWith(':FILTER:')) {
-        cur.viewFilter = emptyToNull(t.slice(':FILTER:'.length))
-      } else if (t.startsWith(':FILTER_QUERY:')) {
-        cur.viewWhere = emptyToNull(t.slice(':FILTER_QUERY:'.length))
-      } else if (t.startsWith(':SHOW:')) {
-        cur.viewShow = emptyToNull(t.slice(':SHOW:'.length))
-      } else if (t.startsWith(':TEMPLATE_TAG:')) {
-        cur.templateTag = emptyToNull(t.slice(':TEMPLATE_TAG:'.length))
-      } else if (t.startsWith(':TEMPLATE_SOURCE:')) {
-        cur.templateSourceId = emptyToNull(t.slice(':TEMPLATE_SOURCE:'.length))
-      } else if (t.startsWith(':PROPERTY:')) {
-        // A property heading's definition (docs/plans/fields-as-rows.md).
-        cur.propertyOf = emptyToNull(t.slice(':PROPERTY:'.length))
-      } else if (t.startsWith(':COLOR:')) {
-        // A tag block's colour (docs/plans/tag-colours.md). Reserved, so it
-        // needs its own arm: the generic branch below drops a reserved key
-        // it has no arm for.
-        cur.color = emptyToNull(t.slice(':COLOR:'.length))
-      } else if (t.startsWith(':CLIPPINGS:')) {
-        // A tag block's "New clippings" setting (Settings › PDFs).
-        cur.tagClippings = t.slice(':CLIPPINGS:'.length).trim() === 'on'
-      } else if (/^:TASK(_FIELD|_DONE|_TODO)?:/u.test(t)) {
-        // A tag block's task setting (docs/plans/t9-tag-driven-tasks.md).
-        const key = t.slice(1, t.indexOf(':', 1))
-        const value = emptyToNull(t.slice(key.length + 2))
-        const task = (cur.tagTask ??= { mode: null, field: null, done: null, todo: null })
-        if (key === 'TASK') task.mode = value
-        else if (key === 'TASK_FIELD') task.field = value
-        else if (key === 'TASK_DONE') task.done = value
-        else task.todo = value
-      } else if (t.startsWith(':CHILDREN:')) {
-        // The tag a tag block's new children take (Properties & tags).
-        cur.tagChildren = emptyToNull(t.slice(':CHILDREN:'.length).trim().split(/\s+/u)[0] ?? '')
-      } else if (t.startsWith(':EXTENDS:')) {
-        // The tags a tag block extends (docs/plans/t7-tag-inheritance.md).
-        cur.extends = t
-          .slice(':EXTENDS:'.length)
-          .trim()
-          .split(/\s+/u)
-          .filter(x => x.length > 0)
-      } else if (t.startsWith(':')) {
-        const rest = t.slice(1)
-        const colon = rest.indexOf(':')
-        if (colon !== -1) {
-          // `:key+:` adds a value to `key`, as in Org: Aleph writes a
-          // field's later values that way. A plain repeat, as typed in
-          // Emacs, is another value too.
-          const written = rest.slice(0, colon)
-          const key = written.endsWith('+') ? written.slice(0, -1) : written
-          const value = rest.slice(colon + 1).trim()
-          if (key.length > 0 && !RESERVED_KEYS.includes(key)) {
-            cur.properties.push([key, value])
-          }
-        }
-      }
-      // A line with no second ':' is dropped, as is anything not starting
-      // with ':'.
+      // The chain reads the line without its indent.
+      readDrawerLine(cur, d, zone)
     } else if (hasBlock) {
-      // A code heading's first source block is its code (C3).
-      const begin = cur.kind === CODE_KIND && !read.srcRead ? readSrcBegin(t) : null
-      if (begin !== null) {
-        read.srcIndent = begin.indent
-        read.srcRead = true
-        cur.codeHeader = begin.header
-        continue
-      }
-      // A quote heading's first quote block is its passage (MD2).
-      if (cur.kind === QUOTE_KIND && !read.quoteRead && isQuoteBegin(t)) {
-        read.quoteOpen = true
-        read.quoteRead = true
-        continue
-      }
-      // Anything else under a heading is its note (O6). Lines before the
-      // first heading belong to no block and are dropped.
-      read.noteLines.push(unescapeNoteLine(t))
+      readBodyLine(cur, read, t)
     }
   }
 

@@ -35,13 +35,13 @@ function dataDir(): string {
   return dirname(createRequire(import.meta.url).resolve('emojibase-data/package.json'))
 }
 
-function read<T>(lang: EmojiLang, file: string): T {
-  return JSON.parse(readFileSync(join(dataDir(), lang, file), 'utf8')) as T
+function read(lang: EmojiLang, file: string): unknown {
+  return JSON.parse(readFileSync(join(dataDir(), lang, file), 'utf8'))
 }
 
 /** The six languages' data, joined. */
 export function buildEmojiData(): EmojiData {
-  const byLang = Object.fromEntries(EMOJI_LANGS.map((l) => [l, new Map(read<Emojibase[]>(l, 'data.json').map((e) => [e.hexcode, e]))])) as Record<EmojiLang, Map<string, Emojibase>>
+  const byLang = Object.fromEntries(EMOJI_LANGS.map((l) => [l, new Map((read(l, 'data.json') as Emojibase[]).map((e) => [e.hexcode, e]))])) as Record<EmojiLang, Map<string, Emojibase>>
   const emojis: EmojiEntry[] = []
   for (const e of byLang.en.values()) {
     if (e.group === undefined || e.group === COMPONENTS) continue
@@ -52,8 +52,8 @@ export function buildEmojiData(): EmojiData {
     emojis.push(skins?.length === 5 ? [e.emoji, e.group, e.version, labels, [...words].join(' '), skins] : [e.emoji, e.group, e.version, labels, [...words].join(' ')])
   }
   const groups: string[] = []
-  for (const g of read<Messages>('en', 'messages.json').groups) groups[g.order] = g.order === COMPONENTS ? '' : capital(g.message)
-  const tones = Object.fromEntries(read<Messages>('en', 'messages.json').skinTones.map((t) => [t.key, capital(t.message)])) as unknown as EmojiData['tones']
+  for (const g of (read('en', 'messages.json') as Messages).groups) groups[g.order] = g.order === COMPONENTS ? '' : capital(g.message)
+  const tones = Object.fromEntries((read('en', 'messages.json') as Messages).skinTones.map((t) => [t.key, capital(t.message)])) as unknown as EmojiData['tones']
   return { groups, tones, emojis }
 }
 

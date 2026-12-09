@@ -43,6 +43,9 @@ import type { useRowEnter } from './useRowEnter'
 import { useRowMove } from './useRowMove'
 import { PROTECTED_IDS, acrossSettings, joinNotes, viewMove } from './row-shared'
 
+/** An outline row's element, from anything inside it. */
+const ROW_SELECTOR = '.outline-item-row'
+
 export function useRowGestures(
   props: OutlineItemProps,
   fromShape: ReturnType<typeof useRowShape>,
@@ -152,7 +155,7 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing])
+  }, [children, readsChildren, childrenLoading, item, ctx, bump, ensureExpanded, rowKey, atKeyRow, heldList, isCollapsedKey, isProcessing, hiddenIn])
 
   // Convert this search node into a plain block, materializing the current
   // search results as reference placements under it. Used by both backspace-
@@ -262,6 +265,7 @@ export function useRowGestures(
     unboxTask,
     isProcessing,
     noteRef,
+    bump,
   ])
 
   // Phase B: merge transfers children to the surviving block.
@@ -281,7 +285,7 @@ export function useRowGestures(
       }
       // The row above is a listing (the search node's last result): joining
       // it would write into a node held somewhere else.
-      if (prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.notTreePosition === 'true') {
+      if (prevInfo.el.closest<HTMLElement>(ROW_SELECTOR)?.dataset.notTreePosition === 'true') {
         ringBell()
         return
       }
@@ -297,7 +301,7 @@ export function useRowGestures(
         // this one's text, note and rows, and this one goes to the trash. A
         // wrapper it leaves empty becomes a clone of its node, read ahead
         // (`unwrapAhead`), in the same step.
-        const prevRowEl = prevInfo.el.closest<HTMLElement>('.outline-item-row')
+        const prevRowEl = prevInfo.el.closest<HTMLElement>(ROW_SELECTOR)
         const prevKey = prevRowEl?.dataset.parentBlockId
         const prevPlacementId = prevRowEl?.dataset.placementId
         const prevRow = prevKey !== undefined && prevPlacementId !== undefined ? shownList(prevKey)?.find((r) => r.placement.id === prevPlacementId) : undefined
@@ -396,7 +400,7 @@ export function useRowGestures(
               if (moving.length > 0) {
                 // The row that takes the children opens, as Tab's does, so they
                 // stay on screen where they were.
-                const prevPlacementId = prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
+                const prevPlacementId = prevInfo.el.closest<HTMLElement>(ROW_SELECTOR)?.dataset.placementId
                 if (prevPlacementId) ensureExpanded(prevPlacementId)
                 let lastPos = prevExistingChildren[prevExistingChildren.length - 1]?.position ?? null
                 for (const child of moving) {
@@ -442,6 +446,8 @@ export function useRowGestures(
       divRef,
       isProcessing,
       noteRef,
+      atLibraryTop,
+      hiddenIn,
     ],
   )
 
@@ -455,7 +461,7 @@ export function useRowGestures(
     }
     // Merging would delete the next row: a Library node goes only by Delete,
     // and a listing (a search node's first result) is a node held elsewhere.
-    const nextRow = nextInfo.el.closest<HTMLElement>('.outline-item-row')
+    const nextRow = nextInfo.el.closest<HTMLElement>(ROW_SELECTOR)
     if (nextRow?.dataset.parentBlockId === LIBRARY_BLOCK_ID || nextRow?.dataset.notTreePosition === 'true') {
       ringBell()
       return
@@ -528,7 +534,7 @@ export function useRowGestures(
       // task a view hides among them; one that stands under this row already
       // rings the merge before anything is written, as above.
       const nextChildren = await localDataService.childPlaces(nextInfo.blockId)
-      const nextPlacement = nextInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.placementId
+      const nextPlacement = nextInfo.el.closest<HTMLElement>(ROW_SELECTOR)?.dataset.placementId
       const currentExistingChildren =
         nextChildren.length === 0 ? [] : (await localDataService.childPlaces(item.block.id)).filter((c) => c.placementId !== nextPlacement)
       if (nextChildren.some((c) => currentExistingChildren.some((p) => p.blockId === c.blockId))) {
@@ -581,7 +587,7 @@ export function useRowGestures(
     } finally {
       isProcessing.current = false
     }
-  }, [item, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList, ringBell, isProcessing, noteRef])
+  }, [item, ctx, bump, divRef, ensureExpanded, atKeyRow, shownList, heldList, ringBell, isProcessing, noteRef, hiddenIn])
 
   const handleTab = useCallback(async () => {
     // A property value has no placement, and every structural operation
@@ -708,6 +714,8 @@ export function useRowGestures(
     ringBell,
     divRef,
     isProcessing,
+    atLibraryTop,
+    hiddenIn,
   ])
 
   const handleShiftTab = useCallback(async () => {
@@ -822,6 +830,8 @@ export function useRowGestures(
     ringBell,
     divRef,
     isProcessing,
+    atLibraryTop,
+    hiddenIn,
   ])
 
   // Keep the ref in sync so handleEnterEmpty always calls the latest handleShiftTab.

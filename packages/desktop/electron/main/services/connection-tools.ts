@@ -556,11 +556,13 @@ function valueFor(ctx: Ctx, def: PropertyDefinition, given: unknown): FieldValue
 function fieldValues(ctx: Ctx, id: string, field: string): WorkspaceOp[] {
   const prop = getBlockProperties(ctx, id).find((p) => p.key === field)
   if (prop === undefined) return []
-  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: String(v.value ?? '') }))
+  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: v.value }))
 }
 
 /** Runs a write's ops as the app, in one transaction; its step back and forth. */
-function write(ctx: Ctx, app: string, label: string, redo: WorkspaceOp[], undo: WorkspaceOp[], first: WorkspaceOp[] = redo): { text: string; step: ConnectionStep } {
+function write(ctx: Ctx, app: string, label: string, ops: { redo: WorkspaceOp[]; undo: WorkspaceOp[]; first?: WorkspaceOp[] }): { text: string; step: ConnectionStep } {
+  const { redo, undo } = ops
+  const first = ops.first ?? redo
   const as: Ctx = { ...ctx, actor: app }
   const done = ctx.db.transaction(() => {
     const named = new Map<string, string>()
@@ -603,7 +605,9 @@ function asPlaceOf(ctx: Ctx, id: string, parent: string): string | null {
 const DEEPEST = 4
 
 /** add_nodes' nodes as ops, each child under its parent, in order; every name checked before anything is written. */
-function nodesAsOps(ctx: Ctx, given: unknown[], parent: string, at: 'first' | 'last', depth: number, ops: WorkspaceOp[], made: Array<{ id: string; text: string }>): string[] {
+function nodesAsOps(ctx: Ctx, given: unknown[], where: { parent: string; at: 'first' | 'last'; depth: number }, out: { ops: WorkspaceOp[]; made: Array<{ id: string; text: string }> }): string[] {
+  const { parent, at, depth } = where
+  const { ops, made } = out
   if (depth > DEEPEST) throw AppError.invalidInput(`children go ${DEEPEST} levels deep at most.`)
   const ids: string[] = []
   given.forEach((raw, i) => {
@@ -637,7 +641,7 @@ function nodesAsOps(ctx: Ctx, given: unknown[], parent: string, at: 'first' | 'l
     }
     made.push({ id, text: stripOrgLinks(text) })
     ids.push(id)
-    if (Array.isArray(n['children']) && n['children'].length > 0) nodesAsOps(ctx, n['children'], id, 'last', depth + 1, ops, made)
+    if (Array.isArray(n['children']) && n['children'].length > 0) nodesAsOps(ctx, n['children'], { parent: id, at: 'last', depth: depth + 1 }, out)
   })
   return ids
 }
@@ -715,7 +719,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const parentRef = str(x, 'parent')
       if (dayRef(parentRef) === null) idRef(ctx, parentRef)
       const placeholder = '$parent'
-      const top = nodesAsOps(ctx, given, placeholder, at, 1, ops, made)
+      const top = nodesAsOps(ctx, given, { parent: placeholder, at, depth: 1 }, { ops, made })
       const parent = nodeRef(ctx, parentRef)
       for (const op of ops) if (op.op === 'add' && op.parent === placeholder) op.parent = parent
       const label = `${top.length === 1 ? 'a node' : `${top.length} nodes`} under ${labelOf(ctx, parent)}`
@@ -761,7 +765,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
         undo.push({ op: 'note', id, note: block.note ?? '' })
       }
       if (redo.length === 0) throw AppError.invalidInput('text or note is needed.')
-      return write(ctx, app, `edited ${labelOf(ctx, id)}`, redo, undo)
+      return write(ctx, app, `edited ${labelOf(ctx, id)}`, { redo, undo })
     }
     case 'move_node': {
       const id = idRef(ctx, str(x, 'id'))
@@ -776,11 +780,11 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const at = x['at'] === 'first' ? 'first' : 'last'
       const redo: WorkspaceOp[] = [{ op: 'move', id, from: was.parent_id, to, at }]
       const undo: WorkspaceOp[] = [{ op: 'move', id, from: to, to: was.parent_id, at: before === undefined ? 'first' : { after: before } }]
-      return write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, redo, undo)
+      return write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, { redo, undo })
     }
     case 'delete_node': {
       const id = idRef(ctx, str(x, 'id'))
-      return write(ctx, app, `${labelOf(ctx, id)} to the Trash`, [{ op: 'trash', id }], [{ op: 'bring-back', id }])
+      return write(ctx, app, `${labelOf(ctx, id)} to the Trash`, { redo: [{ op: 'trash', id }], undo: [{ op: 'bring-back', id }] })
     }
     case 'set_property':
     case 'clear_property': {
@@ -797,7 +801,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
         redo = [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
       }
       const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
-      return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, redo, undo)
+      return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo })
     }
     case 'tag':
     case 'untag': {
@@ -805,14 +809,14 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const tag = tagFromApp(str(x, 'tag'))
       if (tag === '') throw AppError.invalidInput('tag is needed.')
       const other = name === 'tag' ? 'untag' : 'tag'
-      return write(ctx, app, `${name === 'tag' ? 'tagged' : 'untagged'} ${labelOf(ctx, id)} #${tag}`, [{ op: name, id, tag }], [{ op: other, id, tag }])
+      return write(ctx, app, `${name === 'tag' ? 'tagged' : 'untagged'} ${labelOf(ctx, id)} #${tag}`, { redo: [{ op: name, id, tag }], undo: [{ op: other, id, tag }] })
     }
     case 'tick':
     case 'untick': {
       const id = idRef(ctx, str(x, 'id'))
       const state = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as 'todo' | 'done' | null | undefined) ?? null
       const next = name === 'tick' ? 'done' : 'todo'
-      return write(ctx, app, `${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`, [{ op: 'task', id, state: next }], [{ op: 'task', id, state }])
+      return write(ctx, app, `${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`, { redo: [{ op: 'task', id, state: next }], undo: [{ op: 'task', id, state }] })
     }
     case 'add_search_node': {
       // The search is read first: a refused one writes nothing, the day included.
@@ -826,7 +830,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const query: SearchQuery = { filter }
       const made: WorkspaceOp[] = [{ op: 'add', parent, text: title, id, at, query }]
       const label = `search node “${title === '' ? 'Untitled search' : title}” under ${labelOf(ctx, parent)}`
-      const step = write(ctx, app, label, [{ op: 'bring-back', id }], [{ op: 'take-away', id }], made).step
+      const step = write(ctx, app, label, { redo: [{ op: 'bring-back', id }], undo: [{ op: 'take-away', id }], first: made }).step
       return { text: json({ parent: parentOf(ctx, parent), ...(await searchPage(ctx, id, 0, 20)) }), step }
     }
     case 'edit_search_node': {
@@ -834,7 +838,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       if (!isSearchNode(ctx, id)) throw noSearchNode(id)
       const filter = queryFromApp(ctx, x['query'])
       const before = getSearchQuery(ctx, id) ?? { filter: null }
-      const step = write(ctx, app, `the search of ${labelOf(ctx, id)}`, [{ op: 'query', id, query: { filter } }], [{ op: 'query', id, query: before }]).step
+      const step = write(ctx, app, `the search of ${labelOf(ctx, id)}`, { redo: [{ op: 'query', id, query: { filter } }], undo: [{ op: 'query', id, query: before }] }).step
       return { text: json(await searchPage(ctx, id, 0, 20)), step }
     }
     default:

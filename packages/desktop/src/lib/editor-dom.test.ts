@@ -89,8 +89,8 @@ describe('renderEditorHtml', () => {
       // ordering, ZWSP placement), but the canonical form is stable.
       expect(serializeEditorDOM(a)).toBe(serializeEditorDOM(b))
       // And the visible text the user reads should match too.
-      expect(a.textContent?.replace(/\u200b/g, '')).toBe(
-        b.textContent?.replace(/\u200b/g, ''),
+      expect(a.textContent.replace(/\u200b/g, '')).toBe(
+        b.textContent.replace(/\u200b/g, ''),
       )
     }
   })
@@ -216,7 +216,7 @@ describe('a link label that holds a link', () => {
       expect(pills).toHaveLength(1)
       expect(present(pills[0]).dataset.linkId).toBe('X')
       expect(present(pills[0]).textContent).toBe('about Yolanda here')
-      expect(el.textContent?.replaceAll(ZWSP, '')).toBe('see about Yolanda here now')
+      expect(el.textContent.replaceAll(ZWSP, '')).toBe('see about Yolanda here now')
     }
   })
 })

@@ -318,7 +318,7 @@ function PropertyValueRow({
         isProcessing.current = false
       }
     },
-    [blockId, propertyId, propertyMulti, siblingValues, selfIndex, onAddValue, onReorderValues, ctx, bump],
+    [blockId, propertyId, propertyMulti, siblingValues, selfIndex, onAddValue, onReorderValues, ctx, bump, value.id],
   )
 
   const { ensureExpanded } = useCollapseContext()
@@ -416,7 +416,7 @@ function PropertyValueRow({
         // why: target may be missing or trashed — leave the value as-is.
       }
     }
-  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, renaming, onRemoveValue, bump])
+  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, renaming, onRemoveValue, bump, propertyType, propertyValuesMode])
 
   // An undo of a first pick lands the value on an empty block, which leaving
   // the cell removes (the blur above). A click that comes before the caret is
@@ -988,7 +988,7 @@ function PropertyValueRow({
   }), [
     handleEnter, removeValue, handleShiftEnter, handleMoveUp, handleMoveDown,
     handleBlur, handleReifyOnType, handleBulletHoist, handleEditorKeyDown, isDate, openDateDay,
-    optionsConstrained, blockId, onToName, opensOnPress, pressPill, handlePillKeyDown,
+    optionsConstrained, blockId, onToName, opensOnPress, pressPill, handlePillKeyDown, renaming,
   ])
 
   const mismatchLabel = typeMismatchLabel(propertyType, block.content)

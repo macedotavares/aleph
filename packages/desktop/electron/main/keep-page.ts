@@ -298,7 +298,7 @@ export function capturePicture(url: string): Promise<Buffer> {
         quality: 82,
         captureBeyondViewport: true,
         clip: { x: 0, y: 0, width, height, scale: 1 },
-      })) as { data: string }
+      })) as { data?: string }
       const webp = Buffer.from(shot.data ?? '', 'base64')
       if (webp.length === 0) throw new Error('the page came back with no picture')
       return webp

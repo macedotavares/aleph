@@ -293,6 +293,7 @@ describe('the kept graph', () => {
         steps.push(label)
         check(`after ${steps.join(', ')}`)
       })
+      expect(steps.length, 'the case checked the kept graph at least once').toBeGreaterThan(0)
     })
   }
 

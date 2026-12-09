@@ -19,6 +19,106 @@ const TASKS = new Set(['todo', 'done'])
 const RUNS = new Set(['text', 'code', 'link', 'web', 'file'])
 const TYPES = new Set(['free', 'number', 'date', 'boolean'])
 
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+type Snapshot = Partial<GraphSnapshot> & Record<string, unknown>
+type Known = (id: unknown, where: string) => void
+type SnapshotNode = GraphSnapshot['nodes'][string]
+
+/** Pushes `<at> is not a list` unless `v` is one; otherwise visits each item. */
+function eachItem(v: unknown, at: string, out: string[], visit: (item: unknown, i: number) => void): void {
+  if (!Array.isArray(v)) out.push(`${at} is not a list`)
+  else (v as unknown[]).forEach(visit)
+}
+
+function rootProblems(s: Snapshot, known: Known, out: string[]): void {
+  if (!isObj(s.roots)) {
+    out.push('roots is not an object')
+    return
+  }
+  for (const k of ['home', 'library', 'calendar', 'tags'] as const) known(s.roots[k], `roots.${k}`)
+  eachItem(s.roots.pinned, 'roots.pinned', out, (id, i) => { known(id, `roots.pinned[${i}]`) })
+}
+
+function daysProblems(s: Snapshot, known: Known, out: string[]): void {
+  if (!isObj(s.days)) {
+    out.push('days is not an object')
+    return
+  }
+  for (const [day, id] of Object.entries(s.days)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) out.push(`days has a key that is no date: ${day}`)
+    known(id, `days.${day}`)
+  }
+}
+
+function tagsProblems(s: Snapshot, out: string[]): void {
+  if (!isObj(s.tags)) {
+    out.push('tags is not an object')
+    return
+  }
+  for (const [name, t] of Object.entries(s.tags)) {
+    if (!isObj(t) || typeof t.id !== 'string') out.push(`tags.${name} has no id`)
+  }
+}
+
+function siteIconsProblems(s: Snapshot, out: string[]): void {
+  if (s.siteIcons === undefined) return
+  if (!isObj(s.siteIcons)) {
+    out.push('siteIcons is not an object')
+    return
+  }
+  for (const [site, icon] of Object.entries(s.siteIcons)) {
+    if (typeof icon !== 'string' || !icon.startsWith('data:image/')) out.push(`siteIcons.${site} is not an image`)
+  }
+}
+
+function fieldsProblems(s: Snapshot, out: string[]): void {
+  if (!isObj(s.fields)) {
+    out.push('fields is not an object')
+    return
+  }
+  for (const [id, f] of Object.entries(s.fields)) {
+    if (!isObj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(f.type)) out.push(`fields.${id} is not a field`)
+  }
+}
+
+function filterProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  const f = n.filter
+  if (!isObj(f) || typeof f.matched !== 'number' || typeof f.total !== 'number' || !isObj(f.shown)) {
+    out.push(`${at}.filter is not a filter`)
+    return
+  }
+  for (const [parent, ids] of Object.entries(f.shown)) {
+    known(parent, `${at}.filter.shown`)
+    eachItem(ids, `${at}.filter.shown[${parent}]`, out, (r, i) => { known(r, `${at}.filter.shown[${parent}][${i}]`) })
+  }
+}
+
+function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
+  if (n.runs !== undefined) {
+    eachItem(n.runs, `${at}.runs`, out, (r, i) => {
+      if (!isObj(r) || typeof r['s'] !== 'string' || !RUNS.has(String(r['t']))) out.push(`${at}.runs[${i}] is not a run`)
+      else if (r['t'] === 'link') known(r['id'], `${at}.runs[${i}]`)
+    })
+  }
+  if (n.rows !== undefined) eachItem(n.rows, `${at}.rows`, out, (r, i) => { known(isObj(r) ? r['id'] : undefined, `${at}.rows[${i}]`) })
+  if (n.results !== undefined) eachItem(n.results, `${at}.results`, out, (r, i) => { known(r, `${at}.results[${i}]`) })
+  if (n.filter !== undefined) filterProblems(n, at, known, out)
+}
+
+function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
+  if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
+  if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
+  if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
+  if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
+  nodeListsProblems(n, at, known, out)
+  if (n.fields === undefined) return
+  eachItem(n.fields, `${at}.fields`, out, (f, i) => {
+    if (!isObj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)
+    else if (!f['field'].startsWith('key:') && isObj(s.fields) && !(f['field'] in s.fields)) out.push(`${at}.fields[${i}] names no field: ${f['field']}`)
+  })
+}
+
 /**
  * What is wrong with `v` as a snapshot, each a sentence naming its place
  * (`nodes.<id>.rows[2]`); empty when it is one. Every id it names is a node
@@ -26,80 +126,25 @@ const TYPES = new Set(['free', 'number', 'date', 'boolean'])
  */
 export function snapshotProblems(v: unknown): string[] {
   const out: string[] = []
-  const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
-  if (!obj(v)) return ['the snapshot is not an object']
-  const s = v as Partial<GraphSnapshot> & Record<string, unknown>
+  if (!isObj(v)) return ['the snapshot is not an object']
+  const s = v as Snapshot
   if (s.version !== SNAPSHOT_VERSION) out.push(`version is ${String(s.version)}, not ${SNAPSHOT_VERSION}`)
   for (const k of ['writtenAt'] as const) if (typeof s[k] !== 'number') out.push(`${k} is not a number`)
   for (const k of ['orgSha256', 'resultsSha256'] as const) if (typeof s[k] !== 'string') out.push(`${k} is not a string`)
-  if (!obj(s.nodes)) return [...out, 'nodes is not an object']
+  if (!isObj(s.nodes)) return [...out, 'nodes is not an object']
   const nodes = s.nodes
-  const known = (id: unknown, where: string) => {
+  const known: Known = (id, where) => {
     if (typeof id !== 'string' || !(id in nodes)) out.push(`${where} names no node: ${String(id)}`)
   }
-  if (!obj(s.roots)) out.push('roots is not an object')
-  else {
-    for (const k of ['home', 'library', 'calendar', 'tags'] as const) known(s.roots[k], `roots.${k}`)
-    if (!Array.isArray(s.roots.pinned)) out.push('roots.pinned is not a list')
-    else s.roots.pinned.forEach((id, i) => { known(id, `roots.pinned[${i}]`) })
-  }
-  if (!obj(s.days)) out.push('days is not an object')
-  else for (const [day, id] of Object.entries(s.days)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) out.push(`days has a key that is no date: ${day}`)
-    known(id, `days.${day}`)
-  }
-  if (!obj(s.tags)) out.push('tags is not an object')
-  else for (const [name, t] of Object.entries(s.tags)) {
-    if (!obj(t) || typeof t.id !== 'string') out.push(`tags.${name} has no id`)
-  }
-  if (s.siteIcons !== undefined) {
-    if (!obj(s.siteIcons)) out.push('siteIcons is not an object')
-    else for (const [site, icon] of Object.entries(s.siteIcons)) {
-      if (typeof icon !== 'string' || !icon.startsWith('data:image/')) out.push(`siteIcons.${site} is not an image`)
-    }
-  }
-  if (!obj(s.fields)) out.push('fields is not an object')
-  else for (const [id, f] of Object.entries(s.fields)) {
-    if (!obj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(String(f.type))) out.push(`fields.${id} is not a field`)
-  }
+  rootProblems(s, known, out)
+  daysProblems(s, known, out)
+  tagsProblems(s, out)
+  siteIconsProblems(s, out)
+  fieldsProblems(s, out)
   for (const [id, n] of Object.entries(nodes)) {
     const at = `nodes.${id}`
-    if (!obj(n)) { out.push(`${at} is not an object`); continue }
-    if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
-    if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
-    if (n.kind !== undefined && !KINDS.has(String(n.kind))) out.push(`${at}.kind is ${String(n.kind)}`)
-    if (n.task !== undefined && !TASKS.has(String(n.task))) out.push(`${at}.task is ${String(n.task)}`)
-    if (n.runs !== undefined) {
-      if (!Array.isArray(n.runs)) out.push(`${at}.runs is not a list`)
-      else (n.runs as unknown[]).forEach((r, i) => {
-        if (!obj(r) || typeof r['s'] !== 'string' || !RUNS.has(String(r['t']))) out.push(`${at}.runs[${i}] is not a run`)
-        else if (r['t'] === 'link') known(r['id'], `${at}.runs[${i}]`)
-      })
-    }
-    if (n.rows !== undefined) {
-      if (!Array.isArray(n.rows)) out.push(`${at}.rows is not a list`)
-      else (n.rows as unknown[]).forEach((r, i) => { known(obj(r) ? r['id'] : undefined, `${at}.rows[${i}]`) })
-    }
-    if (n.results !== undefined) {
-      if (!Array.isArray(n.results)) out.push(`${at}.results is not a list`)
-      else (n.results as unknown[]).forEach((r, i) => { known(r, `${at}.results[${i}]`) })
-    }
-    if (n.filter !== undefined) {
-      const f = n.filter
-      if (!obj(f) || typeof f.matched !== 'number' || typeof f.total !== 'number' || !obj(f.shown)) out.push(`${at}.filter is not a filter`)
-      else for (const [parent, ids] of Object.entries(f.shown)) {
-        known(parent, `${at}.filter.shown`)
-        if (!Array.isArray(ids)) out.push(`${at}.filter.shown[${parent}] is not a list`)
-        else (ids as unknown[]).forEach((r, i) => { known(r, `${at}.filter.shown[${parent}][${i}]`) })
-      }
-    }
-    if (n.fields !== undefined) {
-      if (!Array.isArray(n.fields)) out.push(`${at}.fields is not a list`)
-      else (n.fields as unknown[]).forEach((f, i) => {
-        if (!obj(f) || typeof f['field'] !== 'string' || !Array.isArray(f['values'])) out.push(`${at}.fields[${i}] is not a field's values`)
-        else if (!f['field'].startsWith('key:') && obj(s.fields) && !(f['field'] in s.fields)) out.push(`${at}.fields[${i}] names no field: ${f['field']}`)
-      })
-    }
+    if (!isObj(n)) out.push(`${at} is not an object`)
+    else nodeProblems(n, at, s, known, out)
   }
   return out
 }

@@ -204,7 +204,7 @@ describe('typing the closing backtick', () => {
     for (const opts of [typed('`', 'insertFromPaste'), typed('x'), typed(null, 'deleteContentBackward')]) {
       const el = afterKey('run `npm`', 9)
       repairInlineCode(el, opts)
-      expect(el.textContent, String(opts.event.inputType)).toBe('run `npm`')
+      expect(el.textContent, opts.event.inputType).toBe('run `npm`')
       expect(getCursorOffset(el)).toBe(9)
     }
   })

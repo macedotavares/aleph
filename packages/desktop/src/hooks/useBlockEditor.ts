@@ -1179,7 +1179,7 @@ export function useBlockEditor({
         return
       }
     },
-    [ctx, divRef, blockId, closeMention, closeTag, ignoreMention, ignoreTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey, mentions],
+    [ctx, divRef, blockId, ignoreMention, ignoreTag, closeTypingRun, saveContent, selectRowFrom, handleCodeKey, mentions, closeSlash, flushPendingSave],
   )
 
   const handleInput = useCallback((e: React.FormEvent<HTMLDivElement>) => {
@@ -1299,7 +1299,7 @@ export function useBlockEditor({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     scheduleSave(serialized)
-  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onTaskPrefix, scheduleSave, codeChanged, mentions])
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onTaskPrefix, scheduleSave, codeChanged, mentions, closeSlash])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands
@@ -1532,7 +1532,7 @@ export function useBlockEditor({
       setEditorContent(el, joinContent(head, textToContent(firstLine)))
       void handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
-    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress],
+    [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, flushPendingSave],
   )
 
   // A block holds one line, so contentEditable's own paragraph and line

@@ -1509,7 +1509,7 @@ export function DataVersionProvider({
       null,
     )
     return seq
-  }, [landLists, heldList, getVersion])
+  }, [landLists, getVersion])
 
   const settleEdit = useCallback((seq: number, ok: boolean) => {
     const made = edits.current.find((e) => e.seq === seq)

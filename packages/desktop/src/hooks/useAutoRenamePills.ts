@@ -68,12 +68,12 @@ export function useAutoRenamePills(
         // A pill's label is its target's text as plain text, the way the
         // main process writes it (`flattenOrgLabel`): links as their labels,
         // inline code as its text (C2).
-        const newContent = contentToPlainText(block?.content ?? '')
+        const newContent = contentToPlainText(block.content)
         if (!newContent) return
         const pills = el.querySelectorAll<HTMLSpanElement>(`.inline-link[data-link-id="${CSS.escape(id)}"]`)
         const prev = lastSeen.get(id)
         lastSeen.set(id, newContent)
-        const names = block?.aliases ?? []
+        const names = block.aliases ?? []
         const prevNames = lastNames.get(id) ?? []
         lastNames.set(id, names)
         // Classify any not-yet-classified pills against the live content.
