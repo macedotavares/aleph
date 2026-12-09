@@ -11,7 +11,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 Showing 50 of 636, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 262 files
+- `present` (function) packages/shared/src/present.ts, 263 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 86 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 80 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 76 files
@@ -198,13 +198,13 @@ Showing 60 of 1459, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1654, most imported first.
+Showing 60 of 1655, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 135 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 136 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 43 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 38 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 39 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 33 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files

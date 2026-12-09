@@ -2992,7 +2992,7 @@ One row, in order:
 | Row an edit adds | fades in while the rows below make room |
 | Row an edit removes | its space closes and pushes the rows below up, while it fades; at once under reduced motion |
 | Undone or redone | the rows the step touched take the accent wash and lose it over 600 ms |
-| Being dragged | the source rows dim to 40% |
+| Being dragged | the source rows dim to 40%; with Option held, they keep their ink and the cursor is a copy |
 
 ### 11.3 Focus and Cursor Management
 
@@ -3469,6 +3469,14 @@ A row drags by its bullet, after 4 px; a press without a move is a click.
 - **Across panes** (W3): a row dragged from the side pane into the page, or
   back, drops as within one; it appears in place, with no flight from the
   other pane.
+- **Option held at the drop** (backlog #142, 2026-12-09) places the node
+  again where it drops, as the Finder copies, and the row stays where it
+  was: one node in two places, each the node's own, `[[id:…]]` (the Library
+  files it, §7.2). While Option is held the cursor is a copy and the source
+  rows keep their ink, at once, with no motion. A node the list holds
+  already, or a list that refuses it there, takes no clone; dropped under a
+  clone, the rows go under the wrapper it becomes, as a move's do. One undo
+  step; it never goes at the key, as Paste as Clones doesn't.
 
 Not draggable: value rows, rows on listing surfaces (References entries,
 Properties keys, search-clause targets), and anything in the sidebar. Search

@@ -191,6 +191,18 @@ body.outliner-dnd-active * {
   opacity: 0.4;
 }
 
+/* Option held through a drag (backlog #142): the drop places clones and the
+   rows stay, so the cursor shows a copy and the rows keep their ink. Both
+   change at once, with no motion, as the Finder's do. */
+body.outliner-dnd-active.outliner-dnd-copy,
+body.outliner-dnd-active.outliner-dnd-copy * {
+  cursor: copy !important;
+}
+
+body.outliner-dnd-copy .outline-item-row.is-drag-source {
+  opacity: 1;
+}
+
 /* Floating ghost — fixed-position clone of the dragged row that follows
    the cursor. Portal'd to <body>. */
 .outliner-dnd-ghost {

@@ -4,6 +4,7 @@ import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { localDataService } from '../../services/local-data-service.js'
 import { moveIntoSortedList } from '../../lib/sort-off.js'
+import { useDropClones } from '../../hooks/useDropClones.js'
 import {
   flushTextEdit,
   historyStore,
@@ -128,6 +129,7 @@ export function useOutlinerDnD({
 }): DnDOverlayState {
   const outlinerCtx = useOutlinerContext()
   const { bump, heldList, hiddenIn } = useDataVersion()
+  const dropClones = useDropClones()
   const heldListRef = useRef(heldList)
   heldListRef.current = heldList
   const { selectedIds, clear: clearSelection } = useSelectionContext()
@@ -560,14 +562,7 @@ export function useOutlinerDnD({
       pins.set('drag', [...tops])
       document.body.classList.add('outliner-dnd-active')
       document.getSelection()?.removeAllRanges()
-      setOverlay({
-        active: true,
-        pointerX: state.pointerX,
-        pointerY: state.pointerY,
-        ghostLabel: state.ghostLabel,
-        ghostCount: state.multi,
-        target: null,
-      })
+      setOverlay({ active: true, pointerX: state.pointerX, pointerY: state.pointerY, ghostLabel: state.ghostLabel, ghostCount: state.multi, target: null })
     }
 
     function autoScrollTick() {
@@ -626,7 +621,7 @@ export function useOutlinerDnD({
       state.hoverExpandedFor = id
     }
 
-    function endDrag(performMove: boolean) {
+    function endDrag(performMove: boolean, clone = false) {
       const state = stateRef.current
       if (!state) return
       if (state.scrollRaf !== null) {
@@ -641,19 +636,12 @@ export function useOutlinerDnD({
         row.classList.remove('is-drag-source')
       })
       pins.clear('drag')
-      document.body.classList.remove('outliner-dnd-active')
+      document.body.classList.remove('outliner-dnd-active', 'outliner-dnd-copy')
       const target = state.target
       stateRef.current = null
-      setOverlay({
-        active: false,
-        pointerX: 0,
-        pointerY: 0,
-        ghostLabel: '',
-        ghostCount: 1,
-        target: null,
-      })
+      setOverlay({ active: false, pointerX: 0, pointerY: 0, ghostLabel: '', ghostCount: 1, target: null })
       if (performMove && target && !target.invalid) {
-        void performDrop(state, target)
+        void (clone ? dropClonesAt(state, target) : performDrop(state, target))
       }
     }
 
@@ -798,6 +786,16 @@ export function useOutlinerDnD({
       if (!editAtKey({ label: 'drop', ...made, primaryBlockId: state.draggedBlockIds[0] ?? present(state.placementIds[0]) })) return false
       if (state.draggedBlockIds[0]) outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
       return true
+    }
+
+    // Option held at the drop (backlog #142): the nodes placed again there, their rows left where they were.
+    async function dropClonesAt(state: DragState, target: DropTarget) {
+      if (state.draggedBlockIds.length === 0 || (await wouldCreateCycle(state.draggedBlockIds, target.newParentId))) return
+      flushTextEdit()
+      const host = await dropClones(state.draggedBlockIds, target).catch((err: unknown) => { console.error('Option-drag refused', err); return null })
+      if (host === null) return
+      if (host.placementId !== null) collapseRef.current.ensureExpanded(host.placementId)
+      bump([`children:${host.parentId}`])
     }
 
     async function performDrop(state: DragState, target: DropTarget) {
@@ -948,6 +946,8 @@ export function useOutlinerDnD({
       if (!state) return
       state.pointerX = e.clientX
       state.pointerY = e.clientY
+      // Option held: the drop places clones, and the cursor says so (backlog #142).
+      document.body.classList.toggle('outliner-dnd-copy', state.active && e.altKey)
       if (!state.active) {
         if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) < THRESHOLD) return
         startDrag(state)
@@ -960,36 +960,22 @@ export function useOutlinerDnD({
           cancelAnimationFrame(state.scrollRaf)
           state.scrollRaf = null
         }
-        setOverlay({
-          active: false,
-          pointerX: e.clientX,
-          pointerY: e.clientY,
-          ghostLabel: state.ghostLabel,
-          ghostCount: state.multi,
-          target: null,
-        })
+        setOverlay({ active: false, pointerX: e.clientX, pointerY: e.clientY, ghostLabel: state.ghostLabel, ghostCount: state.multi, target: null })
         return
       }
       const target = computeDropTarget(e.clientX, e.clientY)
       state.target = target
       updateAutoExpand(e.clientX, e.clientY)
       updateAutoScroll(e.clientY)
-      setOverlay({
-        active: true,
-        pointerX: e.clientX,
-        pointerY: e.clientY,
-        ghostLabel: state.ghostLabel,
-        ghostCount: state.multi,
-        target,
-      })
+      setOverlay({ active: true, pointerX: e.clientX, pointerY: e.clientY, ghostLabel: state.ghostLabel, ghostCount: state.multi, target })
     }
 
-    function handleMouseUp() {
+    function handleMouseUp(e: MouseEvent) {
       const state = stateRef.current
       window.removeEventListener('mousemove', handleMouseMove, true)
       window.removeEventListener('mouseup', handleMouseUp, true)
       if (!state) return
-      endDrag(state.active)
+      endDrag(state.active, e.altKey)
     }
 
     function handleKeyDown(e: KeyboardEvent) {

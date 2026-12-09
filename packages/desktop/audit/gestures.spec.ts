@@ -191,7 +191,9 @@ test('the gestures', async () => {
     })
     // The last row pasted joins the one above it (P4).
     await step('a merge', () => s.page.keyboard.press('Backspace'), { prepare: () => s.page.keyboard.press('Meta+ArrowLeft') })
-    await step('drag a row', async () => {
+    // The last row on screen by its bullet, dragged to the fourth from last: above it, or,
+    // `nest` px to the right, under the row above that one.
+    const dragLastRow = async (nest: number) => {
       const box = await s.page.evaluate(() => {
         const bullets = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .outline-item-bullet')].filter(e => {
           const r = e.getBoundingClientRect()
@@ -204,9 +206,16 @@ test('the gestures', async () => {
       if (box === null) throw new Error('not enough rows to drag')
       await s.page.mouse.move(box.x, box.y)
       await s.page.mouse.down()
-      await s.page.mouse.move(box.x, box.toY, { steps: 10 })
+      await s.page.mouse.move(box.x + nest, box.toY, { steps: 10 })
       await pause(s.page, 150)
       await s.page.mouse.up()
+    }
+    await step('drag a row', () => dragLastRow(0))
+    // Option held at the drop (backlog #142): the node placed again under the row above, its row left.
+    await step('Option-drag a row', async () => {
+      await s.page.keyboard.down('Alt')
+      await dragLastRow(40)
+      await s.page.keyboard.up('Alt')
     })
     await step('delete a row', () => s.page.keyboard.press('Meta+Shift+Backspace'), { prepare: () => clickRow(s.page, -1) })
     await step('restore it', async () => {
