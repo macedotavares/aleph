@@ -6,7 +6,7 @@
 // docs/quality/baseline.json. This test holds the three facts the gate rests
 // on: the severities agree with the counts, a run of knip on the repo passes
 // and finds nothing the baseline lacks, and knip with these severities fails
-// on a seeded error kind and passes on a seeded warn kind.
+// on a seeded error kind (every kind is one since CH3 step 2).
 
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -78,10 +78,10 @@ describe('the dead-code gate', () => {
     expect(r.status).toBe(1)
   }, 60_000)
 
-  it('passes on an export nothing uses, a warn kind, and still reports it', () => {
+  it('fails on an export nothing uses, an error kind since the six kinds reached zero', () => {
     const dir = seeded("import { used } from './util'\nconsole.error(used)\n")
     const r = knip([], dir)
     expect(r.stdout).toContain('unusedExport')
-    expect(r.status).toBe(0)
+    expect(r.status).toBe(1)
   }, 60_000)
 })
