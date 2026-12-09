@@ -2942,7 +2942,11 @@ no keys of its own (Settings › Shortcuts can give it some), folds every row
 of the page in front, a hoisted row's, a day's or the continuous
 calendar's, mounted or not, so a row opened after shows its rows closed;
 the continuous calendar's days stay open, and another page's rows keep
-their state (2026-10-18). Moving a collapsed row moves its
+their state (2026-10-18). Collapse all but this branch, beside it on the
+palette with no keys of its own either, does the same but for the caret's
+branch: the rows over the caret's row stay open, its own rows stay as they
+were, and the caret stays (#149, since 2026-12-09); with no caret in a row
+it folds every row. Moving a collapsed row moves its
 hidden children. Deleting one removes them too, with no prompt; undo brings
 them back whole.
 

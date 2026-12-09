@@ -155,6 +155,19 @@ test('the gestures', async () => {
       await pause(s.page, 300)
       await s.page.keyboard.press('Enter')
     })
+    // The page's levels opened, then every row but the caret's branch folded (backlog #149).
+    await step('Collapse all but this branch', async () => {
+      await s.page.keyboard.press('Meta+k')
+      await s.page.keyboard.type('Collapse all but this branch')
+      await pause(s.page, 300)
+      await s.page.keyboard.press('Enter')
+    }, {
+      prepare: async () => {
+        await onPage()
+        await s.page.keyboard.press('Meta+Alt+ArrowRight')
+        await s.page.keyboard.press('Meta+Alt+ArrowRight')
+      },
+    })
 
     // Writing, on the day.
     const onDay = async () => {

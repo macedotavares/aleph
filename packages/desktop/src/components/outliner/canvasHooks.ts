@@ -1515,13 +1515,15 @@ export function useOutlinerShortcuts(
     // rows closed. A row a fold can't reach (a day of the continuous
     // calendar, a tag's list with nothing in it) stays open; one write, as
     // the levels' keys are.
-    async function collapseAll() {
+    async function collapseAll(branch = false) {
       const keep = new Set<string>()
       const keys = new Set<string>()
+      // Collapse all but this branch (#149): the caret's row, the rows over it and the rows under it stay as they are.
+      const at = branch ? focusedRow() : null
       for (const row of rowsInContainer()) {
         const key = collapseKeyOf(row)
         if (row.placementId === null || key === undefined) continue
-        if (!row.foldable) keep.add(key)
+        if (!row.foldable || (at !== null && (row === at || RowsModel.ancestors(at).includes(row) || RowsModel.ancestors(row).includes(at)))) keep.add(key)
         else if (row.open) keys.add(key)
       }
       const { pageId, openKeys } = ctxRef.current
@@ -1537,7 +1539,7 @@ export function useOutlinerShortcuts(
       const updates = [...keys].filter((key) => !keep.has(key)).map((key) => ({ key, collapsed: true }))
       if (updates.length > 0) collapseKeepingFocus(updates)
     }
-    const onCollapseAll = () => { void collapseAll() }
+    const onCollapseAll = (e: Event) => { void collapseAll((e as CustomEvent<{ branch?: boolean } | null>).detail?.branch === true) }
     container.addEventListener(COLLAPSE_ALL_EVENT, onCollapseAll)
 
     function hoistFocused() {
