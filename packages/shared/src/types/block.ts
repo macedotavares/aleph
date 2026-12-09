@@ -78,6 +78,7 @@ export const CONTAINER_KINDS: readonly BlockKind[] = [
 //   2. search — block.kind === 'search'
 //   3. code — block.kind === 'code' (C3)
 //   3a. quote — block.kind === 'quote' (MD2)
+//   3a'. formula — block.kind === 'formula' (FX2)
 //   3b. date-value — the block's whole text is an active Org stamp: a Date
 //       value's own block (DT1), read as the cell shows it
 //   4. calendar — DAYS_BLOCK_ID appears in the ancestor chain
@@ -88,6 +89,7 @@ export type BlockRole =
   | { role: 'search' }
   | { role: 'code' }
   | { role: 'quote' }
+  | { role: 'formula' }
   | { role: 'date-value' }
   | { role: 'property-definition' }
   | { role: 'calendar'; depth: 'year' | 'month' | 'day' }

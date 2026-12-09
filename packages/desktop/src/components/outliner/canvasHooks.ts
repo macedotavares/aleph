@@ -117,9 +117,9 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // and takes focus, wherever it sits. A Date value's pill is one in a
       // row that isn't in pill mode (the fifth look, docs/plans/datetime.md).
       // A web link's pill selects on a press and shows its toolbar, as a
-      // chip does (docs/plans/web-link-pill.md).
+      // chip does (docs/plans/web-link-pill.md); a formula at rest, its caret (FX2).
       return !!target.closest(
-        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip, .web-link, .auto-link'
+        'button, a, input, textarea, select, label, [role="button"], [draggable="true"], .inline-link, .block-tag, .outline-item-bullet, .block-editor-input[contenteditable="false"], .outline-item-row.is-pill-mode, [data-pill-widget], .attachment-image, .file-chip, .web-link, .auto-link, .formula-rest'
       )
     }
 

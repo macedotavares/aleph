@@ -53,6 +53,11 @@ describe('getBlockRole', () => {
     })
   })
 
+  it('detects a formula row by block.kind, wherever it sits (FX2)', () => {
+    expect(getBlockRole(block('regular-uuid', 'formula'), placement(LIBRARY_BLOCK_ID), [])).toEqual({ role: 'formula' })
+    expect(getBlockRole(block('regular-uuid', 'formula'), placement('parent'), ['parent'])).toEqual({ role: 'formula' })
+  })
+
   it('detects calendar year/month/day by depth below Days', () => {
     // Year: parent is Days. Ancestor chain ends at Days.
     expect(getBlockRole(block('year-uuid'), placement(DAYS_BLOCK_ID), [DAYS_BLOCK_ID])).toEqual({

@@ -7,6 +7,10 @@ import { FORMULA_KIND, type BlockKind } from '@aleph/shared'
 import { historyStore } from './history/index.js'
 import { rawLocalDataService } from './local-data-service.js'
 
+/** The undo steps' names, in words (docs/plans/fx2-formula-rows.md 2.7), at the key and the main process's way alike. */
+export const MAKE_FORMULA = 'Make formula'
+export const MAKE_PLAIN_LINE = 'Make plain line'
+
 /** The row's kind and its text written together, and the step that writes them back. */
 async function kindWithText(
   label: string,
@@ -26,10 +30,10 @@ async function kindWithText(
 
 /** `=` typed alone on an empty plain row: a formula, its text `=`. Its undo leaves the row plain and empty, as the typing before it left it. */
 export async function formulaFromPrefix(blockId: string): Promise<void> {
-  await kindWithText('make-formula', blockId, { before: '', after: '=' }, { before: null, after: FORMULA_KIND })
+  await kindWithText(MAKE_FORMULA, blockId, { before: '', after: '=' }, { before: null, after: FORMULA_KIND })
 }
 
 /** Backspace on a formula's `=` alone: a plain empty row again. */
 export async function unmakeFormula(blockId: string): Promise<void> {
-  await kindWithText('make-plain-line', blockId, { before: '=', after: '' }, { before: FORMULA_KIND, after: null })
+  await kindWithText(MAKE_PLAIN_LINE, blockId, { before: '=', after: '' }, { before: FORMULA_KIND, after: null })
 }

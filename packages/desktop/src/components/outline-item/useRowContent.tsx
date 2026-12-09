@@ -69,6 +69,8 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import type { useRowGestures } from './useRowGestures'
 import type { useRowEditor } from './useRowEditor'
+import { useRowFormula } from './useRowFormula'
+import { shownFormula } from '../../lib/formula-text.js'
 
 export function useRowContent(
   props: OutlineItemProps,
@@ -122,7 +124,7 @@ export function useRowContent(
     toggleCollapsedKey,
   } = fromStructure
   const { onDeleteRow, onEnterRow, rowContextRef } = fromGestures
-  const { handleKeyDownWithMention, mentionQuery, tagQuery } = fromEditor
+  const { handleKeyDownWithMention, isFormula, mentionQuery, tagQuery } = fromEditor
 
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM
   // (useBlockEditor mounted them and they survive focus/blur), so there's no
@@ -771,6 +773,7 @@ export function useRowContent(
     // The fact wins over the placement: a tag block drawn anywhere takes
     // the tag glyph.
     isTag: isTagBlock || isLiveTag,
+    isFormula,
     fieldType: isPropertyDefinition ? (definitionTypes?.get(item.block.id) ?? null) : null,
     isClone: isCloneRendering || isVirtualPill || !!asClonePill || decoration.cloneGlyph === true,
   })
@@ -809,7 +812,8 @@ export function useRowContent(
     isVirtualPill,
     // A tag row shows its name with spaces (`displayTagName`); the block
     // keeps the Org form, and leaving the row stores it (`commitTagName`).
-    blockContent: isTagBlock ? displayTagName(liveBlockContent) : liveBlockContent,
+    // And a formula its text at the workspace's marks (FX2).
+    blockContent: isTagBlock ? displayTagName(liveBlockContent) : isFormula ? shownFormula(liveBlockContent) : liveBlockContent,
     code: isCodeKind,
     warningCount: livePlaceCount,
     onDetach: onDeleteRow,
@@ -829,6 +833,11 @@ export function useRowContent(
   // A pill row's widget stands in the text cell where the editor would, its
   // tags after it.
   const pillInCell = isPill && !isEditingPill
+  // A formula's rest or its faint result, after the editor (FX2), and the cell's classes with it.
+  const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef })
+  const cellClass = ['block-title-cell', inlineTags && 'has-inline-tags', isFormula && 'is-formula', formula.rest && 'is-formula-rest']
+    .filter(Boolean)
+    .join(' ')
   // A space before each chip: where a line may break, and gone at a line's
   // start, so a tag that wraps starts at the text's edge.
   const inlineTagChips = inlineTags ? (
@@ -859,7 +868,7 @@ export function useRowContent(
   // a press there as one on the text (`canvasHooks.ts`).
   const onTextCellMouseDown = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
-      if (!inlineTags || readOnly || e.button !== 0 || !(e.target instanceof Element)) return
+      if (!inlineTags || readOnly || e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return
       if (e.target.closest('.block-tag') !== null) return
       if (pillInCell) {
         const widget = e.currentTarget.querySelector<HTMLElement>('[data-pill-widget]')
@@ -897,6 +906,7 @@ export function useRowContent(
     badgeCount,
     blockNote,
     bulletGlyph,
+    cellClass,
     bulletTimesTitle,
     chipClickPending,
     clearChipSelection,
@@ -905,6 +915,7 @@ export function useRowContent(
     committedContent,
     detailsSlot,
     figureOpen,
+    formulaCell: formula.cell,
     handleChipClipboard,
     handleChipKeyDown,
     handlePillDoubleClick,

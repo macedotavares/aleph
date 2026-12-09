@@ -506,7 +506,7 @@ function OutlineItemRow(props: OutlineItemProps) {
             {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
-              className={inlineTags ? 'block-title-cell has-inline-tags' : 'block-title-cell'}
+              className={content.cellClass}
               taskCount={taskCountLabel}
               onMouseDown={inlineTags ? onTextCellMouseDown : undefined}
               tint={isPill ? ownTint : isVirtualPill ? soleLinkTint : undefined}
@@ -647,6 +647,7 @@ function OutlineItemRow(props: OutlineItemProps) {
                   dangerouslySetInnerHTML={initialEditorHtml}
                 />
               )}
+              {content.formulaCell}
               {inlineTags && inlineTagChips}
               {isCodeKind && decoration.contentCell === null && (
                 <CodeBlockTools

@@ -14,6 +14,8 @@ export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connectio
 interface SettingStep<T extends string = string> {
   id: T
   label: string
+  /** The step in the palette's words, where its label alone (a mark) says too little there. */
+  palette?: string
 }
 
 interface Row {
@@ -57,6 +59,17 @@ const THEME_STEPS = [
   { id: 'dark', label: 'Dark' },
 ] as const
 
+// The marks numbers and formulas are read and shown with (FX2, Settings ›
+// Workspace › Numbers): the row shows each mark, the palette names it too.
+const DECIMAL_MARK_STEPS = [
+  { id: '.', label: '1.5', palette: 'Point (1.5)' },
+  { id: ',', label: '1,5', palette: 'Comma (1,5)' },
+] as const
+const SEPARATOR_STEPS = [
+  { id: ',', label: ',', palette: 'Comma, as in SUM(1, 2)' },
+  { id: ';', label: ';', palette: 'Semicolon, as in SUM(1; 2)' },
+] as const
+
 const value = (id: string, section: SettingsSectionId, label: string, palette = label): ValueSetting => ({ id, section, label, palette })
 
 export const SETTINGS = {
@@ -75,6 +88,8 @@ export const SETTINGS = {
   recentCount: value('recent-count', 'sidebar', 'Nodes', 'Nodes in Recent'),
   recordActivity: { id: 'record-activity', section: 'storage', label: 'Record activity', on: 'Record activity', off: 'Stop recording activity' } satisfies SwitchSetting,
   workspaceName: value('workspace-name', 'workspace', 'Name', 'Workspace name and emoji'),
+  decimalMark: { id: 'decimal-mark', section: 'workspace', label: 'Decimal mark', steps: DECIMAL_MARK_STEPS } satisfies ChoiceSetting,
+  separator: { id: 'function-separator', section: 'workspace', label: 'Between a function’s values', steps: SEPARATOR_STEPS } satisfies ChoiceSetting,
   graph: { id: 'feature-graph', section: 'features', label: 'Graph', on: 'Turn the Graph on', off: 'Turn the Graph off' } satisfies SwitchSetting,
   map: { id: 'feature-map', section: 'features', label: 'Map', on: 'Turn the Map on', off: 'Turn the Map off' } satisfies SwitchSetting,
 } as const
@@ -104,7 +119,7 @@ const GROUP = 'Settings'
 export function choiceActions<T extends string>(setting: ChoiceSetting<T>, held: T, set: (step: T) => void): PaletteAction[] {
   return setting.steps
     .filter((step) => step.id !== held)
-    .map((step) => ({ id: `settings.${setting.id}.${step.id}`, name: `${setting.label}: ${step.label}`, group: GROUP, run: () => { set(step.id) } }))
+    .map((step) => ({ id: `settings.${setting.id}.${step.id}`, name: `${setting.label}: ${step.palette ?? step.label}`, group: GROUP, run: () => { set(step.id) } }))
 }
 
 /** A switch's action: the state it doesn't hold; both while it isn't known. */

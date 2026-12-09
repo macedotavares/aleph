@@ -40,15 +40,6 @@ function DevicesGroup() {
   )
 }
 
-const DECIMAL_MARKS = [
-  { id: '.', label: '1.5' },
-  { id: ',', label: '1,5' },
-] as const
-const SEPARATORS = [
-  { id: ',', label: ',' },
-  { id: ';', label: ';' },
-] as const
-
 /**
  * The marks numbers and formulas are read and shown with (FX2, docs/plans/fx2-formula-rows.md
  * 2.8). The separator's choice shows with a point mark only: a comma mark
@@ -60,28 +51,33 @@ function NumbersGroup({ numbers, update }: { numbers: NumbersSettings | null; up
   if (numbers === null) return null
   return (
     <SettingsGroup title="Numbers">
-      <SettingsRow label="Decimal mark" description="How numbers in your lines and formulas are read and shown.">
+      <SettingsRow
+        label={SETTINGS.decimalMark.label}
+        setting={SETTINGS.decimalMark.id}
+        description="How numbers in your lines and formulas are read and shown."
+      >
         <SegmentedControl
-          segments={DECIMAL_MARKS}
+          segments={SETTINGS.decimalMark.steps}
           value={numbers.decimalMark}
           onChange={(mark) => {
             void update({ numbers: numbersFor(mark, numbers.separator) })
           }}
-          label="Decimal mark"
+          label={SETTINGS.decimalMark.label}
         />
       </SettingsRow>
       <SettingsFold open={numbers.decimalMark === '.'}>
         <SettingsRow
-          label="Between a function’s values"
+          label={SETTINGS.separator.label}
+          setting={SETTINGS.separator.id}
           description="What you type between a function’s values: SUM(1, 2) or SUM(1; 2). Formulas are kept with ; in the files."
         >
           <SegmentedControl
-            segments={SEPARATORS}
+            segments={SETTINGS.separator.steps}
             value={numbers.separator}
             onChange={(separator) => {
               void update({ numbers: numbersFor('.', separator) })
             }}
-            label="Between a function’s values"
+            label={SETTINGS.separator.label}
           />
         </SettingsRow>
       </SettingsFold>

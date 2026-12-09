@@ -430,6 +430,35 @@ Each commit message ends with the attribution line. Unit tests run through the g
   - the bullet's and the value's ink within 0.75 px of the name's capitals (`e2e/ink.ts`), in both themes.
 - Check: the spec and `e2e/open-editors.spec.ts` pass against a scratch build, `--workers=1`.
 
+- **As built, 2026-12-09** (an Opus 5.5 executor). The unit tests named above pass through the guard, with the tests of every module the step touched, and shared's `row-shown.test.ts`; the typecheck of shared and desktop is clean. `e2e/formula-rows.spec.ts` (7 tests) and `e2e/open-editors.spec.ts` pass against a scratch build, `--workers=1`, with the specs nearest the changed code (bullets, row layout, pills, selection, settings). The row's states and their motion, as built:
+
+  | State | What shows | Motion |
+  |---|---|---|
+  | `=` typed on an empty line | the bullet's glyph, dot to `=` (`data-glyph="formula"`) | at once |
+  | `=` alone erased | the dot again | at once |
+  | At rest, named | the name, `--space-3`, the value with tabular figures | at once |
+  | At rest, unnamed | the value alone | at once |
+  | At rest, pending | `…` in `--ink-faint`, its accessible name "Calculating…" | at once |
+  | At rest, an error | its token in `--danger`, `--space-2`, its words in `--ink-muted` | at once |
+  | Rest to editing (a click on the rest view, the caret arriving by an arrow) | the formula's text, the caret at its end, `→ value` faint after it | at once: the first frame after the press, measured 7.5 to 16 ms |
+  | Editing to rest (focus leaves) | the rest view | at once: the first frame, 7.5 to 11.7 ms |
+  | A value worked out again; pending to value; value to error and back | the value's text | at once, no tween |
+  | The faint result and each link's value while editing | `→ value`, the value after each pill | at once; a link's value at the caret's arrival and 300 ms after the typing pauses; `→ …` while the text doesn't parse |
+  | A change of decimal mark | the values, the results, and an open formula's text, in the new marks with the caret kept | at once |
+  | Undo or redo of `=` or of its erasing | the row, under the step "Make formula" or "Make plain line" | D44's wash |
+
+  What differs from the list above:
+  - **The rest view and the editor are one row.** The editable stays mounted at rest, hidden (1 px, no opacity, no pointer events) and focusable, so the caret, Tab and the arrows reach it as any row's; `FormulaRest` shows in its place while the row's editor is out of focus. No second editor was needed.
+  - **A value reaches its cells through `RowFacts` first, then the store.** `useFormulaValue` holds the row's `facts.formula` and hears `formula:<id>` and the global `formulas` from then on; a pending fact asks `read_formula_values` at once, every cell of a turn in one call. A change set naming formulas also reads those rows again in the lists on screen that hold them, and the global reads every list on screen, so a row mounted later starts from a fresh fact. That is one row read a list for each landing of a value, beside 2.4's one call.
+  - **The snapshot and the window show a formula through one function**, `formulaRowShown` in `@aleph/shared` (`formula/row-shown.ts`): its name as plain text, its value or its error's token and words in the shown marks.
+  - **The press on a rest view is the canvas's own.** The canvas's marquee hit-test takes `.formula-rest` as a row's content, so a press on it starts no selection.
+  - **The editor's first paint shows the formula in the workspace's marks**, as the editor's later text does; it showed the stored form until the first edit.
+  - **Cmd+K offers the Numbers choices** from `lib/settings-catalog.ts`: "Decimal mark: Point (1.5)", "Decimal mark: Comma (1,5)", "Between a function’s values: Comma, as in SUM(1, 2)", "Between a function’s values: Semicolon, as in SUM(1; 2)". Their handler is in `hooks/useSettingsActions.ts`, where every setting's action is built; the separator's show with a point mark only, as its row does. Settings › Workspace reads its labels and choices from the same catalogue.
+  - **`e2e/workspace-settings.spec.ts` expects the `numbers` an open records** (step 8), beside the time zone.
+  - **Template copies don't follow a kind change to formula.** 2.5 and 2.9 don't make them, and `followKindChange` follows code and search only. A copy that followed would work out its own value over its own neighbours (`ABOVE`, its children), a behaviour for the user to choose, so it is left for a follow-up the main session files.
+  - **Left for later**, inside step 10's list: the link tooltip "Value: {value}" (no link pill has a hover tooltip today, and `read_formula_values` answers every node, so the pill can't yet tell a formula's target from a number row's); the page title's rest and editing states (`HoistTitle`'s editor writes its text with no stored and shown conversion, so a hoisted formula's title shows and saves the stored form); and search's Kind choice, which goes with step 11 as step 1's note says.
+  - **Measured from the pixels, both themes**: the bullet 0.50 px off the name's capitals, the value 0.25 px, an unnamed formula's bullet 0.50 px off its error's token, the error's words 0.00 px off it. Against the ground: the token 0.512 to 0.520 OKLab, its words 0.480 to 0.540, the value 0.708 to 0.800, the faint result 0.310 to 0.353. Settings › Numbers at 520 px: each choice's digits 0.63 px off their segment's centre in both themes; the separator's `,` and `;` sit on the text's baseline, as punctuation does.
+
 **11. The MCP and search** (Sonnet, medium).
 - Files: `services/connection-tools.ts` (the guide's line, `read_node`'s value, `block-kind` formula), `services/search.ts`, and `@aleph/shared`'s `keptByRetest` if the clause needs it.
 - Tests: `connection-tools.test.ts`, `search-kept.test.ts`'s queries gain `block-kind formula`.

@@ -5,10 +5,22 @@
 // when the rule can't make it. A formula's text is shown at the workspace's
 // marks and kept in its stored form.
 
-import { formulaEdit, FORMULA_KIND, unformulaEdit, type BlockWithPlacement, type KeyEdit, type Placement } from '@aleph/shared'
-import { setEditorContent } from '../lib/editor-dom.js'
+import { useEffect, useRef } from 'react'
+import {
+  formulaEdit,
+  formulaOptionsOfNumbers,
+  formulaShownText,
+  formulaStoredText,
+  FORMULA_KIND,
+  unformulaEdit,
+  type BlockWithPlacement,
+  type KeyEdit,
+  type Placement,
+} from '@aleph/shared'
+import { getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
+import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 import { keptFormula } from '../lib/formula-text.js'
-import { formulaFromPrefix, unmakeFormula } from '../services/formula-row.js'
+import { formulaFromPrefix, MAKE_FORMULA, MAKE_PLAIN_LINE, unmakeFormula } from '../services/formula-row.js'
 import { editAtKey } from '../services/outline-edit.js'
 
 interface FormulaRowInput {
@@ -24,6 +36,7 @@ interface FormulaRowInput {
 
 export function useFormulaRow({ item, atKey, canBecome, divRef, bump }: FormulaRowInput) {
   const isFormula = (item.block.kind ?? null) === FORMULA_KIND
+  useShownAtTheMarks(isFormula, divRef)
   const placement = item.placement
   const gesture = (label: string, rule: (row: BlockWithPlacement) => KeyEdit | null, mainWay: () => Promise<void>) => {
     const made = atKey && placement !== null ? rule({ ...item, placement }) : null
@@ -35,7 +48,7 @@ export function useFormulaRow({ item, atKey, canBecome, divRef, bump }: FormulaR
     onFormulaPrefix: canBecome
       ? () => {
           gesture(
-            'make-formula',
+            MAKE_FORMULA,
             (row) => formulaEdit(row, Date.now()),
             () => formulaFromPrefix(item.block.id),
           )
@@ -47,7 +60,7 @@ export function useFormulaRow({ item, atKey, canBecome, divRef, bump }: FormulaR
           onUnmake: () => {
             if (divRef.current) setEditorContent(divRef.current, '')
             gesture(
-              'make-plain-line',
+              MAKE_PLAIN_LINE,
               (row) => unformulaEdit(row, Date.now()),
               () => unmakeFormula(item.block.id),
             )
@@ -55,4 +68,28 @@ export function useFormulaRow({ item, atKey, canBecome, divRef, bump }: FormulaR
         }
       : undefined,
   }
+}
+
+/**
+ * A formula's editor follows a change of the workspace's marks (Settings ›
+ * Numbers): its text, read in the marks it was shown in, is shown again in the
+ * new ones, its caret kept at its offset. The index keeps one form, so
+ * nothing is written.
+ */
+function useShownAtTheMarks(isFormula: boolean, divRef: React.RefObject<HTMLDivElement | null>): void {
+  const numbers = useWorkspaceSetting('numbers')
+  const shownIn = useRef(numbers)
+  useEffect(() => {
+    const before = shownIn.current
+    shownIn.current = numbers
+    const el = divRef.current
+    if (!isFormula || el === null || before === numbers) return
+    const dom = serializeEditorDOM(el)
+    const next = formulaShownText(formulaStoredText(dom, formulaOptionsOfNumbers(before)), formulaOptionsOfNumbers(numbers))
+    if (next === dom) return
+    const focused = document.activeElement === el
+    const offset = focused ? getCursorOffset(el) : 0
+    setEditorContent(el, next)
+    if (focused) setCursorAt(el, Math.min(offset, el.textContent.length))
+  }, [isFormula, numbers, divRef])
 }

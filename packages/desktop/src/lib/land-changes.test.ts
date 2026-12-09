@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ChangeSet } from '@aleph/shared'
-import { CLIPPINGS_TOPIC, DAYS_TOPIC, SEMANTIC_STATUS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
+import { CLIPPINGS_TOPIC, DAYS_TOPIC, FORMULAS_TOPIC, SEMANTIC_STATUS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
@@ -51,6 +51,24 @@ describe('the landing of a change set', () => {
     expect(landed.topics).toContain(SEMANTIC_STATUS_TOPIC)
     expect(landed.lists).toEqual([])
     expect(land({ blocks: [B(1)] }).topics).not.toContain(SEMANTIC_STATUS_TOPIC)
+  })
+
+  it("reads a formula's value where a change set names it, and its row in a list on screen for its facts (FX2)", () => {
+    const named = land({ formulas: [B(3)] })
+    expect(named.topics).toContain(`formula:${B(3)}`)
+    expect(named.topics).not.toContain(FORMULAS_TOPIC)
+    // The list holding the formula's row reads it again, and nothing else does.
+    expect(named.lists).toEqual([B(1)])
+    expect(named.topics).not.toContain(`block:${B(3)}`)
+    const byRow = land({ formulas: [B(3)] }, screen({ byRow: new Set([B(1)]) }))
+    expect(byRow.rows).toEqual([[B(1), [B(3)]]])
+    expect(land({ blocks: [B(1)] }).topics.some((t) => t.startsWith('formula:'))).toBe(false)
+  })
+
+  it('reads every value and every list on screen when the keeper is rebuilt (FX2)', () => {
+    const rebuilt = land({ globals: ['formulas'] })
+    expect(rebuilt.topics).toContain(FORMULAS_TOPIC)
+    expect(rebuilt.lists.sort()).toEqual(['home', B(1), B(3)].sort())
   })
 
   it('reads a list it names where it is on screen, and notifies it anywhere', () => {
@@ -174,5 +192,9 @@ describe('the landing of a change set', () => {
     expect([...c.lists]).toEqual(['null'])
     expect(c.all).toBe(false)
     expect(mergeChanges([{ ...changeSet({}), all: true }]).all).toBe(true)
+  })
+
+  it('merges the formulas named', () => {
+    expect([...mergeChanges([changeSet({ formulas: ['a'] }), changeSet({ formulas: ['b', 'a'] }), changeSet({})]).formulas]).toEqual(['a', 'b'])
   })
 })

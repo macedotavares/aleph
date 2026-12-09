@@ -429,6 +429,7 @@ export function useRowEditor(
     handleKeyDownWithMention,
     handlePaste,
     ignoreMention,
+    isFormula,
     linkSelectionToAddress,
     mentionAnchor,
     mentionQuery,

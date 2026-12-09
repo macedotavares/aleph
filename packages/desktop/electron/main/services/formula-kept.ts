@@ -37,14 +37,9 @@
 import {
   FILE_FORMULA_OPTIONS,
   FORMULA_ERRORS,
-  FORMULA_KIND,
-  errorDetail,
   evaluateFormula,
   formulaOptionsOfNumbers,
-  formulaShown,
-  formulaShownText,
-  labelOf,
-  contentToPlainText,
+  formulaRowShown,
   parseFormula,
   dayString,
   hostTimeZone,
@@ -840,11 +835,8 @@ export function readFormulaValues(ctx: Ctx, ids: readonly string[]): Record<stri
 
 /** A formula's result as the snapshot carries it (2.10): its name, and its value as it shows at rest, or its error's token and words. */
 function snapshotFormula(content: string, value: FormulaValue, options: FormulaOptions): SnapshotFormula {
-  const parsed = parseFormula(content, FILE_FORMULA_OPTIONS)
-  const name = parsed?.name ?? null
-  const out: SnapshotFormula = name === null ? {} : { name: labelOf(content, FORMULA_KIND, contentToPlainText) }
-  const shownText = formulaShownText(content, options)
-  const shown = formulaShown(value, options, errorDetail(shownText, parseFormula(shownText, options)))
+  const { name, shown } = formulaRowShown(content, value, options)
+  const out: SnapshotFormula = name === null ? {} : { name }
   if (shown.error !== undefined) out.error = { token: shown.error.code, words: shown.error.words }
   else out.value = shown.text
   return out

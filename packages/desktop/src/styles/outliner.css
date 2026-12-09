@@ -490,6 +490,88 @@ body.outliner-dnd-active * {
   margin-inline-start: var(--space-2);
 }
 
+/* A formula row (FX2, design-system D144): its cell one run of lines, as a
+   row with its tags inline, so the faint result follows the formula's last
+   character and the rest view stands where the text would, on the editor's
+   own metrics. */
+.block-title-cell.is-formula {
+  display: block;
+  min-width: 0;
+  padding: var(--row-text-pad) 0;
+  line-height: var(--type-body-leading);
+  white-space: normal;
+}
+.block-title-cell.is-formula > .block-editor-input {
+  display: inline;
+  padding: 0;
+  min-height: 0;
+}
+/* At rest the editor stays in the cell, out of sight and focusable, where a
+   focus asked for or an arrow lands (rule §10: one editor); the rest view
+   shows in its place. */
+.block-title-cell.is-formula-rest {
+  position: relative;
+}
+.block-title-cell.is-formula-rest > .block-editor-input {
+  position: absolute;
+  inset-block-start: var(--row-text-pad);
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+/* At rest: the name in the row's ink, then the value in figures of one
+   width; an error's token in --danger, then its words; … while pending. */
+.formula-rest {
+  cursor: text;
+}
+.formula-name {
+  margin-inline-end: var(--space-3);
+}
+.formula-value {
+  font-variant-numeric: tabular-nums;
+}
+.formula-rest[data-formula-state='pending'] > .formula-value {
+  color: var(--ink-faint);
+}
+.formula-error {
+  margin-inline-end: var(--space-2);
+  color: var(--danger);
+}
+.formula-error-words {
+  color: var(--ink-muted);
+}
+/* While editing: the result faint after the formula, and each link's value
+   faint after the link, drawn here so nothing enters the text. The link
+   keeps its line as an underline, which an inline-block's text doesn't take,
+   so the value stands outside it. */
+.formula-result {
+  margin-inline-start: var(--space-2);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.block-title-cell.is-formula .inline-link[data-formula-value] {
+  border-bottom-color: transparent;
+  text-decoration-line: underline;
+  text-decoration-color: var(--link-edge, var(--accent-edge));
+  text-underline-position: under;
+  text-underline-offset: var(--link-pad);
+}
+.block-title-cell.is-formula .inline-link[data-formula-value]:hover {
+  text-decoration-color: var(--link-tint, var(--accent));
+}
+.block-title-cell.is-formula .inline-link[data-formula-value]::after {
+  content: attr(data-formula-value);
+  display: inline-block;
+  margin-inline-start: var(--space-1);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Each chip centred on its line: its margin box as tall as the line, from
    the line's top, so a chip never makes a line taller. 19px is the chip's
    height (D1, primitives.css). The line's centre stands within half a pixel

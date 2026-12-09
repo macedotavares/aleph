@@ -1,4 +1,4 @@
-import { RECENT_COUNTS } from '@aleph/shared'
+import { numbersFor, RECENT_COUNTS } from '@aleph/shared'
 import { setFeature, useFeatures } from '../lib/features.js'
 import { useProvideActions } from '../lib/action-registry.js'
 import type { PaletteAction } from '../lib/actions.js'
@@ -18,6 +18,7 @@ import { useCalendarContinuous } from './useCalendarView.js'
 import { useSidebarSettings } from './useSidebarSettings.js'
 import { useTextSettings } from './useTextSettings.js'
 import { useTheme } from './useTheme.js'
+import { useWorkspaceSettings } from './useWorkspaceSettings.js'
 
 /** The sidebar's lists by name, as Settings › Sidebar names them. */
 const LIST_NAMES: Record<string, string> = { pinned: 'Pinned', recent: 'Recent' }
@@ -38,6 +39,8 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
   const recording = useRecordActivity()
   const sidebar = useSidebarSettings()
   const features = useFeatures()
+  const workspace = useWorkspaceSettings()
+  const numbers = workspace.settings.numbers
   useProvideActions('settings', (): PaletteAction[] => [
     ...switchActions(SETTINGS.graph, features.graph, (on) => void setFeature('graph', on)),
     ...switchActions(SETTINGS.map, features.map, (on) => void setFeature('map', on)),
@@ -62,5 +65,12 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
         { sidebar.update({ ...sidebar.settings, sections: sidebar.settings.sections.map((x) => (x.id === s.id ? { ...x, shown } : x)) }) })),
     ...switchActions(SETTINGS.recordActivity, recording, setRecordActivity),
     valueAction(SETTINGS.workspaceName, openAt),
+    // The Numbers group once an open has recorded it; the separator's with a point mark only, as its row (FX2).
+    ...(numbers === null
+      ? []
+      : choiceActions(SETTINGS.decimalMark, numbers.decimalMark, (mark) => void workspace.update({ numbers: numbersFor(mark, numbers.separator) }))),
+    ...(numbers?.decimalMark !== '.'
+      ? []
+      : choiceActions(SETTINGS.separator, numbers.separator, (sep) => void workspace.update({ numbers: numbersFor('.', sep) }))),
   ])
 }

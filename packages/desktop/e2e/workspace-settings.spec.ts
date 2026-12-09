@@ -40,10 +40,11 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
   const title = () => ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()))
   try {
     // The folder's own name until one is given, and nothing written but
-    // the home time zone the open records (docs/plans/home-time-zone.md).
+    // the home time zone and the numbers' marks the open records
+    // (docs/plans/home-time-zone.md; docs/plans/fx2-formula-rows.md, step 8).
     const folder = (await trigger(page).locator('.sidebar-workspace-trigger-name').innerText()).trim()
     await expect.poll(title).toContain(folder)
-    expect(existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object) : []).toEqual(['timeZone'])
+    expect(existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object).sort() : []).toEqual(['numbers', 'timeZone'])
 
     await openWorkspacePage(page)
     const name = page.getByLabel('Workspace name')
@@ -70,7 +71,9 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     expect(Math.abs(centreBelow(emojiInk, removeInk))).toBeLessThan(0.75)
     expect(Math.abs(emojiInk.left - emojiBox.x - (emojiBox.x + emojiBox.width - removeInk.right))).toBeLessThan(1)
     // A window shows a change at once; the main process keeps it just after.
-    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as unknown).toEqual({ name: 'Notas de casa', emoji: '🦊', timeZone: expect.any(String) })
+    await expect
+      .poll(() => JSON.parse(readFileSync(file, 'utf8')) as unknown)
+      .toEqual({ name: 'Notas de casa', emoji: '🦊', timeZone: expect.any(String), numbers: expect.any(Object) })
 
     page = await ws.relaunch()
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText('Notas de casa')
@@ -83,7 +86,7 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await page.getByLabel('Workspace name').press('Enter')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText(folder)
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveCount(0)
-    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as unknown).toEqual({ timeZone: expect.any(String) })
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as unknown).toEqual({ timeZone: expect.any(String), numbers: expect.any(Object) })
   } finally {
     await ws.close()
   }
@@ -117,7 +120,7 @@ test('a name typed into the settings file by hand shows once the window takes fo
   const file = join(ws.dir, '.aleph', 'settings.json')
   try {
     // The open records the home time zone, and nothing else (docs/plans/home-time-zone.md).
-    await expect.poll(() => (existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object) : [])).toEqual(['timeZone'])
+    await expect.poll(() => (existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object).sort() : [])).toEqual(['numbers', 'timeZone'])
     // An edit made in the file by hand, as a text editor saves it.
     const held = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
     writeFileSync(file, `${JSON.stringify({ name: 'A garden renamed by hand', ...held }, null, 2)}\n`, 'utf8')
@@ -158,7 +161,11 @@ test('a folder opened with no settings starts from the open workspace’s, and e
     // It opens in the open workspace's colours, its name its folder's.
     await switchTo('other')
     await expect.poll(hue).toBe('120')
-    expect(JSON.parse(readFileSync(join(other, '.aleph', 'settings.json'), 'utf8'))).toEqual({ appearance: tint(120), timeZone: expect.any(String) })
+    expect(JSON.parse(readFileSync(join(other, '.aleph', 'settings.json'), 'utf8'))).toEqual({
+      appearance: tint(120),
+      timeZone: expect.any(String),
+      numbers: expect.any(Object),
+    })
 
     // Its own colours from then on, and the first keeps its.
     await page.evaluate((appearance) => window.aleph.setWorkspaceSettings({ appearance }), tint(200))

@@ -340,6 +340,11 @@ export function defaultsFor(role: BlockRole): Decoration {
     // no checkbox, since Cmd+Enter leaves it.
     case 'code':
       return rowOf({ pillable: false })
+    // A formula row (FX2): a row whose text works out a value. It never
+    // dresses as a pill (a clone shows its value, as the row does), and it
+    // takes no checkbox (docs/plans/fx2-formula-rows.md 2.5).
+    case 'formula':
+      return rowOf({ pillable: false })
     // Its trailing chips are populated by useBlockDecoration with TypeChip + MultiFlag.
     case 'property-definition':
       return rowOf({})

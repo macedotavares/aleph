@@ -1,0 +1,29 @@
+// What a formula row shows at rest (FX2, docs/plans/fx2-formula-rows.md 2.6,
+// 2.10): its name, when it has one, and its result as `formulaShown` draws it,
+// with an error's words naming what they name. The Mac's row and the phone's
+// snapshot read it, so the two say the same.
+
+import { FORMULA_KIND } from '../types/block.js'
+import type { FormulaOptions, FormulaValue } from '../types/formula.js'
+import { contentToPlainText, labelOf } from '../row-text.js'
+import { FILE_FORMULA_OPTIONS } from './canonical.js'
+import { parseFormula } from './parse.js'
+import { formulaShown, type FormulaShown } from './shown.js'
+import { formulaShownText } from './stored.js'
+import { errorDetail } from './words.js'
+
+/** A formula row at rest: its name as plain text (null when it has none), and its result. */
+export interface FormulaRowShown {
+  readonly name: string | null
+  readonly shown: FormulaShown
+}
+
+/** What the formula row whose stored text is `stored` shows at rest, its result `value`, in the workspace's marks. */
+export function formulaRowShown(stored: string, value: FormulaValue, options: FormulaOptions): FormulaRowShown {
+  const named = (parseFormula(stored, FILE_FORMULA_OPTIONS)?.name ?? null) !== null
+  const shownText = formulaShownText(stored, options)
+  return {
+    name: named ? labelOf(stored, FORMULA_KIND, contentToPlainText) : null,
+    shown: formulaShown(value, options, errorDetail(shownText, parseFormula(shownText, options))),
+  }
+}

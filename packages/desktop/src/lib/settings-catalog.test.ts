@@ -44,4 +44,15 @@ describe('a setting’s actions in Cmd+K', () => {
     expect(switchActions(setting, true, () => {}).map((a) => a.name)).toEqual(['Hide Recent from the sidebar'])
     expect(switchActions(setting, false, () => {}).map((a) => a.name)).toEqual(['Show Recent in the sidebar'])
   })
+
+  it('offers the Numbers marks, each by its name and its mark, in Workspace (FX2)', () => {
+    expect(SETTINGS.decimalMark.section).toBe('workspace')
+    const set: string[] = []
+    const marks = choiceActions(SETTINGS.decimalMark, '.', (m) => set.push(m))
+    expect(marks.map((a) => a.name)).toEqual(['Decimal mark: Comma (1,5)'])
+    marks[0]?.run()
+    expect(set).toEqual([','])
+    expect(choiceActions(SETTINGS.separator, ',', () => {}).map((a) => a.name)).toEqual(['Between a function’s values: Semicolon, as in SUM(1; 2)'])
+    expect(SETTINGS.separator.steps.map((s) => s.label)).toEqual([',', ';'])
+  })
 })

@@ -7,12 +7,22 @@
 // typed. Backspace on its `=` alone makes the row plain again, one undo step,
 // and Cmd+Z makes the formula again. Enter anywhere in a formula makes a plain
 // row below it and leaves it whole; a merge that would join a text to it rings.
-// `/` and `#` are characters in a formula. Step 10 adds how the row looks.
+// `/` and `#` are characters in a formula.
+//
+// How the row looks (FX2 step 10, 2.6): at rest a formula shows its name and
+// its value, or an error's token and its words, its bullet an `=`; a click
+// shows the formula with its faint result, and each link's value faint after
+// it; a number it reads, typed, changes the value; a relaunch keeps it; a comma
+// mark reads `12,40` and shows its results and an open editor's text in it.
+// The marks beside the text stand on its capitals within 0.75 px, from the
+// pixels, and its colours stand off the ground, in both themes.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, invokedCalls, launchWith, tapInvokes, workspaceText, type Workspace } from './workspace.js'
+import { colourDistance, elementInk, mainColour, pixelsIn, textInk, type Ink, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
+import { present } from '@aleph/shared'
 
 const TOTAL = 'f2000000-0000-4000-a000-000000000004'
 
@@ -36,6 +46,10 @@ const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\
 const editor = (page: Page, text: string) => page.locator('.app-main .block-editor-input', { hasText: exactly(text) }).first()
 /** The focused editor's text. */
 const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).textContent)
+/** A row on the page, by its block. */
+const row = (page: Page, id: string) => page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first()
+/** A formula's rest view. */
+const rest = (page: Page, id: string) => row(page, id).locator('.formula-rest')
 /** Every row's text on Home, in order. */
 const rows = (page: Page) => page.locator('.app-main .outline-item-row[data-placement-id] .block-editor-input').allTextContents()
 
@@ -86,6 +100,7 @@ test('= on an empty line makes a formula at the key, kept in capitals; Backspace
     // One call: the row's kind and its text, written together.
     await expect.poll(async () => (await invokedCalls(ws.app, 'made')).map((c) => c.channel)).toEqual(['apply_outline_edit'])
     expect(await focusedText(page)).toBe('=')
+    await expect(page.locator('.app-main .outline-item-row:has(.block-editor-input:focus) [data-glyph]')).toHaveAttribute('data-glyph', 'formula')
     await expect.poll(() => file(ws.dir)).toContain('*** after the total\n*** =\n:KIND: formula\n')
 
     // Edited as typed; the file keeps it in capitals.
@@ -97,6 +112,7 @@ test('= on an empty line makes a formula at the key, kept in capitals; Backspace
     await expect.poll(() => focusedText(page)).toBe('=')
     await page.keyboard.press('Backspace')
     await expect.poll(() => focusedText(page)).toBe('')
+    await expect(page.locator('.app-main .outline-item-row:has(.block-editor-input:focus) [data-glyph]')).toHaveAttribute('data-glyph', 'dot')
     await expect.poll(() => file(ws.dir).match(/:KIND: formula/g)?.length ?? 0).toBe(1)
 
     await page.keyboard.press('ControlOrMeta+z')
@@ -107,7 +123,7 @@ test('= on an empty line makes a formula at the key, kept in capitals; Backspace
 
 test('Enter in a formula makes a plain row below and leaves it whole; Backspace at the start of that row rings and joins nothing', async () => {
   await withTree(async (page, ws) => {
-    await editor(page, 'Total =SUM(ABOVE)').click()
+    await rest(page, TOTAL).click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
@@ -130,8 +146,7 @@ test('Enter in a formula makes a plain row below and leaves it whole; Backspace 
 
 test('in a formula / and # are characters, and @ after an operator opens the mention list', async () => {
   await withTree(async (page) => {
-    await editor(page, 'Total =SUM(ABOVE)').click()
-    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await rest(page, TOTAL).click()
     await page.keyboard.type(' /2 #')
     await page.waitForTimeout(300)
     await expect(page.locator('.mention-autocomplete')).toHaveCount(0)
@@ -140,4 +155,192 @@ test('in a formula / and # are characters, and @ after an operator opens the men
     await page.keyboard.type('*@8.1')
     await expect(page.locator('.mention-autocomplete').first()).toBeVisible()
   })
+})
+
+const RENT = 'f2000000-0000-4000-a000-000000000011'
+const DIV = 'f2000000-0000-4000-a000-000000000012'
+const PING = 'f2000000-0000-4000-a000-000000000013'
+const PONG = 'f2000000-0000-4000-a000-000000000014'
+const SHARE = 'f2000000-0000-4000-a000-000000000015'
+const PLAIN = 'f2000000-0000-4000-a000-000000000016'
+const FORMULA = ':KIND: formula\n'
+
+/** Formula rows of each look under the numbers they read: invented, as every fixture is. */
+const LOOK = (n: [string, string, string]) => `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** ${n[0]}
+${drawer('f2000000-0000-4000-a000-000000000001')}*** ${n[1]}
+${drawer('f2000000-0000-4000-a000-000000000002')}*** ${n[2]}
+${drawer('f2000000-0000-4000-a000-000000000003')}*** Total =SUM(ABOVE)
+${drawer(TOTAL, FORMULA)}*** Rent =800
+${drawer(RENT, FORMULA)}*** =1/0
+${drawer(DIV, FORMULA)}*** Ping =[[id:${PONG}][Pong]]+1
+${drawer(PING, FORMULA)}*** Pong =[[id:${PING}][Ping]]+1
+${drawer(PONG, FORMULA)}*** Share =12.4*0.5
+${drawer(SHARE, FORMULA)}*** a plain line
+${drawer(PLAIN)}`
+
+const THEMES = ['light', 'dark'] as const
+
+async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t)
+  }, theme)
+  await page.waitForTimeout(500)
+}
+
+const centre = (ink: Ink) => (ink.top + ink.bottom) / 2
+
+/** How far the ink of `el` stands from the ground it is drawn on, in OKLab: the pixel farthest from the cell's main colour. */
+async function standsOff(page: Page, el: ReturnType<Page['locator']>): Promise<number> {
+  const box = present(await el.boundingBox())
+  const ground: Rgb = await mainColour(page, { x: box.x - 4, y: box.y, width: box.width + 8, height: box.height })
+  const px = await pixelsIn(page, box)
+  let far = 0
+  for (let y = box.y; y < box.y + box.height; y += 1 / px.scale) {
+    for (let x = box.x; x < box.x + box.width; x += 1 / px.scale) far = Math.max(far, colourDistance(px.at(x, y), ground))
+  }
+  return far
+}
+
+test('at rest a formula shows its name and value, an error its token and words; a click shows the formula and its result; a number it reads changes it; a relaunch keeps it', async () => {
+  const ws = await launchWith(LOOK(['12.40', '8.15', '23.00']))
+  let { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await expect(row(page, TOTAL).locator('[data-glyph]')).toHaveAttribute('data-glyph', 'formula')
+    await expect(rest(page, TOTAL).locator('.formula-name')).toHaveText('Total')
+    await expect(rest(page, TOTAL).locator('.formula-value')).toHaveText('43.55')
+    await expect(rest(page, RENT).locator('.formula-name')).toHaveText('Rent')
+    await expect(rest(page, RENT).locator('.formula-value')).toHaveText('800')
+    await expect(rest(page, DIV).locator('.formula-name')).toHaveCount(0)
+    await expect(rest(page, DIV).locator('.formula-error')).toHaveText('#DIV/0!')
+    await expect(rest(page, DIV).locator('.formula-error-words')).toHaveText('This formula divides by zero.')
+    // Two formulas reading each other: each is the error.
+    await expect(rest(page, PING).locator('.formula-error')).toHaveText('#REF!')
+    await expect(rest(page, PONG).locator('.formula-error')).toHaveText('#REF!')
+    await expect(rest(page, PONG).locator('.formula-error-words')).toHaveText('This formula reads its own value, through the formulas it links.')
+
+    // A click: the formula, its result faint after it (the caret at its end: the test of / and # types there).
+    await rest(page, TOTAL).click()
+    await expect.poll(() => focusedText(page)).toBe('Total =SUM(ABOVE)')
+    await expect(row(page, TOTAL).locator('.formula-result')).toHaveText('→ 43.55')
+    await expect(rest(page, TOTAL)).toHaveCount(0)
+    // Leaving: at rest again.
+    await page.keyboard.press('Escape')
+    await expect(rest(page, TOTAL).locator('.formula-value')).toHaveText('43.55')
+
+    // A number it reads, typed: the value follows.
+    await page
+      .locator('.app-main .block-editor-input', { hasText: exactly('23.00') })
+      .first()
+      .click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('24.00')
+    await expect(rest(page, TOTAL).locator('.formula-value')).toHaveText('44.55')
+    await page.keyboard.press('Escape')
+
+    page = await ws.relaunch()
+    await gotoSection(page, 'Notebook')
+    await expect(rest(page, TOTAL).locator('.formula-value')).toHaveText('44.55')
+    await expect(rest(page, RENT).locator('.formula-value')).toHaveText('800')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an @ link to a number row: its value faint after the link while editing, and the result follows it', async () => {
+  const ws = await launchWith(LOOK(['12.40', '8.15', '23.00']))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await page
+      .locator('.app-main .block-editor-input', { hasText: exactly('a plain line') })
+      .first()
+      .click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('=')
+    await page.keyboard.type('@8.15')
+    await expect(page.locator('.mention-autocomplete-item').first()).toContainText('8.15')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('*2')
+    const made = page.locator('.app-main .outline-item-row:has(.block-editor-input:focus)')
+    await expect(made.locator('.formula-result')).toHaveText('→ 16.3')
+    await expect(made.locator('.inline-link')).toHaveAttribute('data-formula-value', '8.15')
+    // At rest the value alone.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('16.3') })).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a comma decimal mark reads 12,40, and shows results and an open formula in its marks', async () => {
+  const ws = await launchWith(LOOK(['12,40', '8,15', '23,00']))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await expect(rest(page, SHARE).locator('.formula-value')).toHaveText('6.2')
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ numbers: { decimalMark: ',', separator: ';' } }))
+    await expect(rest(page, TOTAL).locator('.formula-value')).toHaveText('43,55')
+    await expect(rest(page, SHARE).locator('.formula-value')).toHaveText('6,2')
+    // The editor mounted before the change shows the formula in the new marks.
+    await rest(page, SHARE).click()
+    await expect.poll(() => focusedText(page)).toBe('Share =12,4*0,5')
+    await expect(row(page, SHARE).locator('.formula-result')).toHaveText('→ 6,2')
+    // The file keeps the formula in its one form.
+    await page.keyboard.press('Escape')
+    expect(file(ws.dir)).toContain('*** Share =12.4*0.5\n:KIND: formula\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the bullet, the value and the error stand on the name’s capitals within 0.75 px, and their colours off the ground, in both themes', async () => {
+  const ws = await launchWith(LOOK(['12.40', '8.15', '23.00']))
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await expect(rest(page, TOTAL).locator('.formula-value')).toHaveText('43.55')
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const name = await textInk(page, rest(page, TOTAL).locator('.formula-name'), 'T')
+      const bullet = await elementInk(page, row(page, TOTAL).locator('[data-glyph] svg'), 0)
+      const value = await textInk(page, rest(page, TOTAL).locator('.formula-value'), '43')
+      const unnamedBullet = await elementInk(page, row(page, DIV).locator('[data-glyph] svg'), 0)
+      // The token's I: its # and its / reach past its capitals' box.
+      const token = await textInk(page, rest(page, DIV).locator('.formula-error'), 'I')
+      const words = await textInk(page, rest(page, DIV).locator('.formula-error-words'), 'T')
+      const offsets = {
+        'the bullet against the name': centre(bullet) - centre(name),
+        'the value against the name': centre(value) - centre(name),
+        'an unnamed bullet against its token': centre(unnamedBullet) - centre(token),
+        'the error’s words against its token': centre(words) - centre(token),
+      }
+      for (const [what, dy] of Object.entries(offsets)) {
+        console.log(`${what}, ${theme}: ${dy.toFixed(2)} px`)
+        expect(Math.abs(dy), `${what}, ${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      }
+      const colours: Record<string, number> = {
+        'the error’s token': await standsOff(page, rest(page, DIV).locator('.formula-error')),
+        'the error’s words': await standsOff(page, rest(page, DIV).locator('.formula-error-words')),
+        'the value': await standsOff(page, rest(page, TOTAL).locator('.formula-value')),
+      }
+      await rest(page, TOTAL).click()
+      colours['the faint result'] = await standsOff(page, row(page, TOTAL).locator('.formula-result'))
+      await page.keyboard.press('Escape')
+      for (const [what, d] of Object.entries(colours)) {
+        console.log(`${what} off its ground, ${theme}: ${d.toFixed(3)} OKLab`)
+        expect(d, `${what} off its ground, ${theme}`).toBeGreaterThanOrEqual(0.07)
+      }
+    }
+  } finally {
+    await ws.close()
+  }
 })

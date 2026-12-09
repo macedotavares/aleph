@@ -1,0 +1,77 @@
+import type { MouseEvent as ReactMouseEvent } from 'react'
+import { formulaOptionsOfNumbers, formulaRowShown, type FormulaValue, type KeptFormula } from '@aleph/shared'
+import { useWorkspaceSetting } from '../lib/workspace-settings.js'
+
+// A formula row's two looks inside its content cell (FX2,
+// docs/plans/fx2-formula-rows.md 2.6, design-system D144), decorations of the
+// one row primitive (rule §10): at rest, its name and its value in place of
+// the formula; while the caret is in it, the faint result after the row's own
+// editable. Every state changes at once (motion rules 1, 2 and 6).
+
+/** What a pending value says to a screen reader. */
+const PENDING_NAME = 'Calculating…'
+/** No value yet: what a pending formula's name is read beside. */
+const NOTHING: FormulaValue = { kind: 'empty' }
+
+function useFormulaOptions() {
+  return formulaOptionsOfNumbers(useWorkspaceSetting('numbers'))
+}
+
+/**
+ * The row at rest: its name, then its value, or the value alone; an error's
+ * token and its words; `…` while pending. A press puts the caret at the end
+ * of the formula (`onPress`), where a pill's rest wants a double click.
+ */
+export function FormulaRest({ content, kept, onPress }: { content: string; kept: KeptFormula | undefined; onPress?: (() => void) | undefined }) {
+  const options = useFormulaOptions()
+  const onMouseDown = (e: ReactMouseEvent<HTMLSpanElement>) => {
+    // A press the marquee took (a modified click selects the row) stays its own.
+    if (onPress === undefined || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    onPress()
+  }
+  if (kept === undefined || 'pending' in kept) {
+    const { name } = formulaRowShown(content, NOTHING, options)
+    return (
+      <span className="formula-rest" data-formula-state="pending" onMouseDown={onMouseDown}>
+        {name !== null && <span className="formula-name">{name}</span>}
+        <span className="formula-value" role="img" aria-label={PENDING_NAME}>
+          …
+        </span>
+      </span>
+    )
+  }
+  const { name, shown } = formulaRowShown(content, kept.value, options)
+  return (
+    <span className="formula-rest" data-formula-state={shown.error === undefined ? 'value' : 'error'} onMouseDown={onMouseDown}>
+      {name !== null && <span className="formula-name">{name}</span>}
+      {shown.error === undefined ? (
+        <span className="formula-value">{shown.text}</span>
+      ) : (
+        <>
+          <span className="formula-error">{shown.error.code}</span>
+          <span className="formula-error-words">{shown.error.words}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The faint result after the formula while the caret is in it: `→ 11 580`.
+ * A text that doesn't parse yet shows `→ …` until the caret leaves, as does a
+ * value still pending: an error flashing at each key of a half-typed formula
+ * tells nothing.
+ */
+export function FormulaResult({ content, kept }: { content: string; kept: KeptFormula | undefined }) {
+  const options = useFormulaOptions()
+  let text = '…'
+  if (kept !== undefined && !('pending' in kept) && !(kept.value.kind === 'error' && kept.value.why === 'parse')) {
+    text = formulaRowShown(content, kept.value, options).shown.text
+  }
+  return (
+    <span className="formula-result" contentEditable={false}>
+      {`→ ${text}`}
+    </span>
+  )
+}

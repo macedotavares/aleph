@@ -9,6 +9,7 @@
 import type { Block, BlockKind, BlockRole, Placement } from '@aleph/shared'
 import {
   FIELDS_KIND,
+  FORMULA_KIND,
   dateBlockLabel,
   ROOT_BLOCK_ID,
   HOME_BLOCK_ID,
@@ -75,6 +76,10 @@ export function getBlockRole(
   // 3a. Quote (MD2) — by data-layer kind, wherever it sits: a clipping
   //     from a PDF, or a quote made by hand.
   if (block.kind === 'quote') return { role: 'quote' }
+
+  // 3a'. Formula (FX2) — by data-layer kind, wherever it sits: its text
+  //      works out a value, shown at rest in place of the formula.
+  if (block.kind === FORMULA_KIND) return { role: 'formula' }
 
   // 3b. A Date value's own block (DT1): its whole text is the active Org
   //     stamp the file keeps. It reads as the cell shows it, read-only: the

@@ -29,6 +29,10 @@
 //   pins from the data service's own listener.
 // - Whether a row can be ticked depends on where it sits (a day can't be):
 //   the rows on screen under a block whose places changed ask again.
+// - A formula's value worked out again (`formulas`, FX2): its cell reads it
+//   again (`formula:<id>`), and a list on screen holding its row reads that
+//   row, so a row it mounts later shows the value its facts carry. The global
+//   `formulas` (the keeper rebuilt) reads every list on screen and every value.
 // - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
 //   a list on screen, or a list of entries, whose rows link to a node whose
 //   tags changed, or one that went to the trash or came back, is read again.
@@ -53,6 +57,8 @@ export interface Changes {
   related: Set<string>
   /** Places whose pin on the Map changed. */
   pins: Set<string>
+  /** Formulas whose value changed (FX2). */
+  formulas: Set<string>
   globals: Set<ChangeSetGlobal>
   all: boolean
 }
@@ -76,6 +82,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     results: new Set(),
     related: new Set(),
     pins: new Set(),
+    formulas: new Set(),
     globals: new Set(),
     all: false,
   }
@@ -92,6 +99,7 @@ export function mergeChanges(sets: readonly ChangeSet[]): Changes {
     for (const id of s.results) c.results.add(id)
     for (const id of s.related) c.related.add(id)
     for (const id of s.pins ?? []) c.pins.add(id)
+    for (const id of s.formulas ?? []) c.formulas.add(id)
     for (const g of s.globals) c.globals.add(g)
     if (s.all === true) c.all = true
   }
@@ -149,6 +157,12 @@ export const DAYS_TOPIC = 'days'
 /** The semantic index's status: how far a pass has got, at every pass's end (EA9). */
 export const SEMANTIC_STATUS_TOPIC = 'semantic-status'
 
+/** A formula's value, read again where a cell shows it (`lib/formula-values.ts`): the topic's prefix, then its id. */
+export const FORMULA_PREFIX = 'formula:'
+
+/** Every formula's value, worked out again: the keeper rebuilt (a reload, the numbers settings). */
+export const FORMULAS_TOPIC = 'formulas'
+
 /** How far below a block whose places changed its rows ask again whether they can be ticked: a day sits three below the Calendar. */
 const TICK_DEPTH = 4
 
@@ -180,10 +194,11 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
     topics.add(`children:${key}`)
     if (screen.lists.has(key)) lists.add(key)
   }
+  const listed = landFormulas(c, screen, rows, lists, topics)
   const byRow = new Map<string, string[]>()
   for (const [key, blocks] of screen.lists) {
     if (lists.has(key)) continue
-    const named = rows.size < blocks.size ? [...rows].filter((id) => blocks.has(id)) : [...blocks].filter((id) => rows.has(id))
+    const named = listed.size < blocks.size ? [...listed].filter((id) => blocks.has(id)) : [...blocks].filter((id) => listed.has(id))
     if (named.length === 0) continue
     if (screen.byRow.has(key)) byRow.set(key, named)
     else lists.add(key)
@@ -258,6 +273,21 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
     }
   }
   return { lists: [...lists], rows: [...byRow], topics: [...topics] }
+}
+
+/**
+ * A formula whose value changed (FX2): its cell reads it again, and its rows
+ * on screen are read again with the blocks named, for their facts. The keeper
+ * rebuilt: every value, and every list on screen. Returns the blocks whose
+ * rows a list on screen reads again.
+ */
+function landFormulas(c: Changes, screen: OnScreen, rows: ReadonlySet<string>, lists: Set<string>, topics: Set<string>): ReadonlySet<string> {
+  for (const id of c.formulas) topics.add(`${FORMULA_PREFIX}${id}`)
+  if (c.globals.has('formulas')) {
+    topics.add(FORMULAS_TOPIC)
+    for (const key of screen.lists.keys()) lists.add(key)
+  }
+  return c.formulas.size === 0 ? rows : new Set([...rows, ...c.formulas])
 }
 
 function anyIn(shown: ReadonlySet<string>, named: ReadonlySet<string>): boolean {
