@@ -493,6 +493,20 @@ const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Ch
       check('the new one in the Trash, the first one back')
     },
   ],
+  [
+    'after a field holding a value goes to the Trash, a live field takes its name, and the first one comes back under the next free name (backlog #1375)',
+    (ctx, check) => {
+      const room = createPropertyDefinition(ctx, 'Room', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, room), blockId: WRITE, propertyId: room }, 'Todo', TODO)
+      trashBlock(ctx, room)
+      check('a field holding a value in the Trash')
+      const again = createPropertyDefinition(ctx, 'Room', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(PERSON, again), blockId: PERSON, propertyId: again }, 'Done', DONE)
+      check('a live field made under its name')
+      restoreBlocks(ctx, [room])
+      check('the first one back as Room 2')
+    },
+  ],
 ]
 
 // The last write paths no walk ran (audit W26): a Date value set, a key left by a field gone for good made a field

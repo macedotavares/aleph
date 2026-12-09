@@ -27,6 +27,7 @@ import type { Statement } from 'better-sqlite3'
 import { fieldCount } from './node-places.js'
 import { runSteps } from './write-line.js'
 import { rebindKeysTo } from './adhoc-properties.js'
+import { isFieldNameTaken } from './property-definitions.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
 
 export function trashBlock(ctx: Ctx, blockId: string): void {
@@ -146,6 +147,8 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
     ctx.requestOrgSync()
     return { joinedInto }
   }
+  // A field whose name a live field took while it was away takes a free one.
+  freeRestoredFieldName(ctx, blockId)
   // The inverse of `trashBlock`'s unbinding: a restored definition is bound
   // again by every `Fields` container that still holds it, and takes back
   // the keys an open read as ad hoc while it was gone.
@@ -181,6 +184,34 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
 
   ctx.requestOrgSync()
   return { joinedInto: null }
+}
+
+/**
+ * A field back from the trash whose name a live field took meanwhile takes
+ * the first free `<name> 2`, `<name> 3` (backlog #1375, your answer of
+ * 2026-12-09): a row holds one field of a name, and a picker can't tell two
+ * apart. A name one of its holders holds as another field is passed too.
+ * Its holders' keys follow, as a rename moves them; saved searches keep
+ * naming the live field, so none is rewritten (`updatePropertyDefinition`
+ * would hand them to this one). A free name comes back unchanged.
+ */
+function freeRestoredFieldName(ctx: Ctx, id: string): void {
+  const { db } = ctx
+  const name = statement(db, 'SELECT b.content FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE d.id = ?', { pluck: true })
+    .get(id) as string | undefined
+  if (name === undefined || !isFieldNameTaken(db, name, id)) return
+  const heldByHolder = statement(
+    db,
+    'SELECT 1 FROM block_properties mine JOIN block_properties other ON other.block_id = mine.block_id ' +
+      'WHERE mine.property_id = ? AND other.key = ? AND other.property_id IS NOT ?',
+  )
+  const taken = (candidate: string) => isFieldNameTaken(db, candidate, id) || heldByHolder.get(id, candidate, id) !== undefined
+  let n = 2
+  while (taken(`${name} ${String(n)}`)) n++
+  const next = `${name} ${String(n)}`
+  const now = nowMs()
+  statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(next, now, id)
+  statement(db, 'UPDATE block_properties SET key = ?, updated_at = ? WHERE property_id = ?').run(next, now, id)
 }
 
 /**
