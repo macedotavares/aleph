@@ -1083,6 +1083,14 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   border-radius: var(--radius-sm);
 }
 
+/* New since you last looked (backlog #132, docs/plans/new-since-you-looked.md):
+   a search's result that joined it since its last look, marked as History's
+   added rows are (D62). A selected row shows the selection. */
+.outline-item-row.is-new-result:not(.is-selected) {
+  background: var(--accent-wash);
+  border-radius: var(--radius-sm);
+}
+
 .outline-item-row.is-history-removed {
   opacity: 0.5;
   text-decoration: line-through;

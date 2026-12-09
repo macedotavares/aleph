@@ -1995,6 +1995,15 @@ it, a result that stops matching stays where it was, and leaves at the next
 click or focus outside, so a row doesn't vanish under the hand working on
 it. A task ticked in a result list stays there, struck through, until then.
 
+**New since you last looked** (backlog #132, the desktop built 2026-12-09,
+`docs/plans/new-since-you-looked.md`): a result that wasn't among the
+node's results when its last look ended has History's "added" wash, in its
+place. A look is the time the results are on screen, on the node's page or
+under its open row; the first look marks nothing, and the next look clears
+the mark. Each computer keeps the ids at the end of each look in its local
+storage, out of the files; past 5,000 results nothing is kept or marked.
+The phone's half is not built.
+
 A search node can be an option source for a field, a property value, and a
 pinned item in the sidebar.
 
