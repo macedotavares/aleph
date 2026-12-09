@@ -207,7 +207,7 @@ Showing 60 of 1603, most imported first.
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 26 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 19 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files

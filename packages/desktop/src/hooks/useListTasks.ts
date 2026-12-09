@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTopicVersion, childrenTopic } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { countTasks } from '../lib/task.js'
+import { useBlock } from './useBlock.js'
+import { useSearchQuery } from './useSearchQuery.js'
+import { useSearchResults } from './useSearchResults.js'
 
 const NO_TASKS = { done: 0, total: 0 }
 
@@ -21,5 +25,12 @@ export function useListTasks(blockId: string): { done: number; total: number } {
     })
     return () => { current = false }
   }, [blockId, version])
+  // A search node's list is its results, which its row counts, so its hoisted title counts them too (#1404).
+  // The results share the read the page's own list makes.
+  const { block } = useBlock(blockId)
+  const isSearch = block?.kind === 'search'
+  const { query } = useSearchQuery(isSearch ? blockId : '')
+  const { items } = useSearchResults(blockId, isSearch ? query : null)
+  if (isSearch) return countTasks(items)
   return read?.blockId === blockId ? read.tasks : NO_TASKS
 }
