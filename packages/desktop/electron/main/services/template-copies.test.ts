@@ -2,7 +2,9 @@
 // copy follows its source's text and its kind, into a search node with its
 // query and out of one, a code block too. A Template trail's copy carries its
 // kind and its question by either path, the typed tag and the load's
-// broadcast (macedotavares/aleph-backlog#1305).
+// broadcast (macedotavares/aleph-backlog#1305). An edit to a Template row's
+// text reaches its copies of each kind, made by either path (test audit,
+// section 2's row 7, macedotavares/aleph-backlog#1279).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -24,6 +26,9 @@ const TASKS = id(12)
 const KINDLESS = id(14)
 const TRAIL = id(15)
 const FRESH = id(16)
+const CODE = id(17)
+const QUOTE = id(18)
+const SEARCH = id(19)
 const QUESTION = ':FROM: the kickoff\n:TO: the launch\n'
 
 const drawer = (block: string, extra = '') => `:PROPERTIES:\n:ID: ${block}\n:CREATED: [2026-11-18 Wed 23:00]\n${extra}:END:\n`
@@ -37,6 +42,9 @@ const SOURCE =
   `***** Tasks\n${drawer(TASKS)}` +
   `***** Notes\n${drawer(KINDLESS)}` +
   `***** Route\n${drawer(TRAIL, `:KIND: trail\n${QUESTION}`)}` +
+  `***** \n${drawer(CODE, ':KIND: code\n')}#+begin_src sh\necho one\n#+end_src\n` +
+  `***** \n${drawer(QUOTE, ':KIND: quote\n')}#+begin_quote\nA passage.\n#+end_quote\n` +
+  `***** Open work\n${drawer(SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["proj"]}}\n')}` +
   `** Plans\n${drawer(FRESH)}`
 
 let dir: string
@@ -124,5 +132,37 @@ describe('a copy of a Template trail', () => {
     const typed = copyOf(FRESH, TRAIL)
     expect(row(typed).kind).toBe(row(copyOf(SHOP, TRAIL)).kind)
     expect(trailOf(typed)).toEqual(trailOf(copyOf(SHOP, TRAIL)))
+  })
+})
+
+describe("an edit to a Template row's text reaches its copies", () => {
+  const kinds = [
+    { name: 'a plain row', source: TASKS, kind: null, text: 'Chores' },
+    { name: 'a code block', source: CODE, kind: 'code', text: 'echo two' },
+    { name: 'a trail', source: TRAIL, kind: 'trail', text: 'The road' },
+    { name: 'a quote block', source: QUOTE, kind: 'quote', text: 'Another passage.' },
+    { name: 'a search node', source: SEARCH, kind: 'search', text: 'Work left' },
+  ] as const
+
+  it.each(kinds)('$name, its copy made by a typed tag', ({ source, kind, text }) => {
+    addTag(ctx(), FRESH, 'proj')
+    const copy = copyOf(FRESH, source)
+    updateBlock(ctx(), source, text, null)
+    expect(row(copy)).toEqual({ content: text, kind })
+  })
+
+  it.each(kinds.filter((k) => k.kind !== 'quote'))('$name, its copy made by the load', ({ source, kind, text }) => {
+    const copy = copyOf(SHOP, source)
+    updateBlock(ctx(), source, text, null)
+    expect(row(copy)).toEqual({ content: text, kind })
+  })
+
+  // Bug, macedotavares/aleph-backlog#1472: the load's broadcast (readSource
+  // in ./template-broadcast.ts) keeps no quote kind, so its copy is a plain
+  // row and the edit, bound to the source's kind, passes it by.
+  it.fails('a quote block, its copy made by the load', () => {
+    const copy = copyOf(SHOP, QUOTE)
+    updateBlock(ctx(), QUOTE, 'Another passage.', null)
+    expect(row(copy)).toEqual({ content: 'Another passage.', kind: 'quote' })
   })
 })
