@@ -6,8 +6,9 @@
 // can't strip it mid-shake. While a shake runs, another press lets it finish
 // (a held key shakes once per cycle, never jitters). The look and its
 // reduced-motion form are in primitives.css (`[data-bell]`).
+// A page's hoisted title is no row, and rings as one (#1356).
 export function ringRowBell(from: Element | null | undefined): void {
-  const row = from?.closest('.outline-item-row')
+  const row = from?.closest('.outline-item-row, .hoist-title-wrapper')
   if (!(row instanceof HTMLElement) || row.hasAttribute('data-bell')) return
   row.setAttribute('data-bell', '')
   const done = () => {

@@ -1025,7 +1025,8 @@
    `translate` composes with the `transform` motion writes during a layout
    animation, so the two never fight. The duration is literal and gated by
    hand below. */
-.outline-item-row[data-bell] {
+.outline-item-row[data-bell],
+.hoist-title-wrapper[data-bell] {
   animation: aleph-bell 320ms var(--ease-in-out);
 }
 @keyframes aleph-bell {
@@ -1052,7 +1053,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .outline-item-row[data-bell] {
+  .outline-item-row[data-bell],
+  .hoist-title-wrapper[data-bell] {
     animation: aleph-bell-wash 320ms var(--ease-out);
   }
 }
