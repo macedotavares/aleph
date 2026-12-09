@@ -55,6 +55,7 @@ async function readImage(named: string | null, page: string): Promise<string | n
     if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) return `data:${String(got.type.split(';')[0])};base64,${got.bytes.toString('base64')}`
   } catch {
     // why: an image that can't be fetched leaves the preview without one.
+    return null
   }
   return null
 }

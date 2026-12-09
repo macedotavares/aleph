@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { present, type BlockReferences, type UnlinkedMentions } from '@aleph/shared'
 import { DataVersionProvider, useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { mockedMethod } from '../../test-support/mocked-method.js'
 import { useBlockReferences } from './useBlockReferences.js'
 
 /** What the change sets named since the last read, as a test sets it. */
@@ -26,9 +27,9 @@ vi.mock('../services/local-data-service.js', () => ({
   trackNamed: () => ({ take: () => named.since, stop: () => {} }),
 }))
 
-const getRefs = vi.mocked(localDataService.getBlockReferences)
-const getUnlinked = vi.mocked(localDataService.getUnlinkedMentions)
-const mentions = vi.mocked(localDataService.mentionsUnlinked)
+const getRefs = mockedMethod(localDataService, 'getBlockReferences')
+const getUnlinked = mockedMethod(localDataService, 'getUnlinkedMentions')
+const mentions = mockedMethod(localDataService, 'mentionsUnlinked')
 
 function refs(mentionedInTotal: number): BlockReferences {
   return {

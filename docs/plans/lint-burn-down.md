@@ -957,3 +957,22 @@ How: `runTool` is a `HANDLERS` table of one function per tool (a tool name outsi
 Skipped, with the reason: `canvasHooks.ts`, `serialize.ts`, `reload-plan.ts`, `document/*`, `session/*`, `org-writer.ts`, `load.ts`, `useBlockEditor.ts`, `useRowGestures.tsx`, `DataVersion.tsx`, `graph-*`, `editor-dom.ts`, `history-store.ts` and the other `org-sync/*` files are held. `PillWidget.tsx` (6) holds the pill and caret rules and wants its own plan; `org/src/merge.ts` sits in a jscpd clone, whose fingerprint is the gates session's.
 
 Checks: eslint with an empty suppression file on each file, `lint:prune`, `tsc` for the desktop main, renderer and e2e programs and for shared, `check:ratchet`, `check:dependencies`, `check:readmes`, `depcruise` (no new violation; 2 stale known ones, not touched), the commit hook; vitest for `connection-tools`, `connection-query`, `connections`, `SearchSetupPanel.save`, `search-query-roundtrip`, shared `org-inline`, the whole org package and desktop `editor-dom`. Not run: e2e (`search-panel`, `connections` and the search specs need a scratch build), timings, the full suite.
+
+## Pass 14: four numbers the remeasure of 2026-12-09 found worse than the baseline (2026-12-09)
+
+| Measure | Baseline | Remeasure | After | Command |
+| --- | --- | --- | --- | --- |
+| `03-type-safety.counters.emptyCatch.total` | 125 | 128 | 124 | the syntax scan (`scanFile` over `listFiles`) |
+| `04-lint.byRule.@typescript-eslint/unbound-method.count` | 30 | 36 | 23 | `eslintTyped` over each program, the measure's strict-type-checked config with inline disables ignored |
+| `03-type-safety.typeCoverageStrict.api.percent` | 91.16 | 88.89 | 100 (109 / 109) | `type-coverage -p tsconfig.json --strict --detail` in `packages/api` |
+| `01-size.total.over500` | 124 | 130 | 128 | `scanFile(...).lines > 500` |
+
+How: the empty catches that a comment alone kept empty gained the statement the code already meant (`return null`, `return resolved`, `continue`, a `.catch(() => /* why */ undefined)`); the measure counts a catch with no statement even when a comment stands in it. The unbound-method sites the repo's config turns off for tests but the measure counts were six hook tests that wrote `vi.mocked(localDataService.name)`: they call `mockedMethod(localDataService, 'name')` (`test-support/mocked-method.ts`). The API's type-coverage loss was Express's `Request` and `Response`, whose default body and locals are `any`: `ApiRequest` and `ApiResponse` in `trpc.ts` name them `unknown`. The size: `block-properties.ts` gave its value suggestions to `property-value-suggestions.ts` (the one-line `getPropertyValueSuggestions` alias is gone), and `clones.ts` gave `bareRow`, `bareRowButTrashed` and `restoreRemovedRow` to `removed-rows.ts`.
+
+Skipped, with the reason:
+
+- Over 500 stays at 128, 4 above the baseline. The files that crossed 500 since the baseline are, besides the two done: results of the held splits (`useRowContent`, `useRowGestures`, `useRowPointer`, `HoistTitle`, `session/*`, `org-sync/reload-*`, `document/*`, `graph-view/run.ts`), tests of held areas, and `references.ts` (598, one 320-line `getBlockReferences` with no seam short of rewriting it), `org-inline.ts` (510: the writer half needs `scan`, `Atom`, `Span` and `MARK` exported), `write-line.ts` (save path), and test files (`holders-kept`, `list-filter`, `list-kept`, `indexer`, `open-offload`) whose fixtures a split would have to share.
+- Unbound-method: 23 remain, all in held graph, row and audit files, and test files of the save path (`WorkspaceDocument.prototype.saved` patches).
+- The empty catch in `useHoistNavigation.ts` (`refreshHoistPath`) and `local-state.ts` (the close inside a failing build) stay: a `return` there is a useless one or a new variable.
+
+Checks: eslint on every touched file, `lint:prune` (no suppression changed), `tsc` for the four desktop programs, shared and api, `check:ratchet`, `check:dependencies`, `check:readmes`, vitest for the six hook tests, `link-preview`, `assets`, `asset-program`, `reload-files`, `reload-parts`, `reload-plan`, `blocks`, `blocks-reads`, `removed-rows`, `trash-render`, `canonical`, `placements`, `library-home`, `take-away` and four `ipc` tests, and the api test. Not run: e2e, `useHoistNavigation` (no unit test), timings, the full suite, a new `pnpm quality:baseline`.

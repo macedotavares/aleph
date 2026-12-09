@@ -15,7 +15,8 @@ import { existingBlocks, findPropertyOwner, getPlacementCount } from './block-re
 import { addTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
 import { getTagsWithProperties, searchTags } from './tag-schema.js'
-import { addPropertyValue, getPropertyValueSuggestions } from './block-properties.js'
+import { addPropertyValue } from './block-properties.js'
+import { propertyValueSuggestions } from './property-value-suggestions.js'
 import { getBlockRow } from './result-rows.js'
 import { trashBlock } from './trash.js'
 
@@ -110,9 +111,9 @@ describe('the reads the channels pass through', () => {
   it("get_property_value_suggestions: the nodes the field holds, leaving out the cell asked from and another cell's own text", () => {
     const made = createBlock(ctx, 'Wong', null, null, 'a0').block.id
     addPropertyValue(ctx, { id: 'n1', blockId: STEP, propertyId: DIRECTOR }, 'Wong', made)
-    expect(getPropertyValueSuggestions(ctx, DIRECTOR, '', null).map((b) => b.id)).toEqual([made])
-    expect(getPropertyValueSuggestions(ctx, DIRECTOR, 'won', null).map((b) => b.id)).toEqual([made])
-    expect(getPropertyValueSuggestions(ctx, DIRECTOR, '', made)).toEqual([])
-    expect(getPropertyValueSuggestions(ctx, DIRECTOR, 'zzz', null)).toEqual([])
+    expect(propertyValueSuggestions(ctx, DIRECTOR, '', null).map((b) => b.id)).toEqual([made])
+    expect(propertyValueSuggestions(ctx, DIRECTOR, 'won', null).map((b) => b.id)).toEqual([made])
+    expect(propertyValueSuggestions(ctx, DIRECTOR, '', made)).toEqual([])
+    expect(propertyValueSuggestions(ctx, DIRECTOR, 'zzz', null)).toEqual([])
   })
 })

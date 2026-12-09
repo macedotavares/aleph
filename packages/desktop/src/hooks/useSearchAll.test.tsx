@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { mockedMethod } from '../../test-support/mocked-method.js'
 import { blockRow } from '../../test-support/block-rows.js'
 import { PAUSE_MS, useSearchAll } from './useSearchAll.js'
 
@@ -12,7 +13,7 @@ vi.mock('../services/local-data-service.js', () => ({
   localDataService: { searchAll: vi.fn() },
 }))
 
-const search = vi.mocked(localDataService.searchAll)
+const search = mockedMethod(localDataService, 'searchAll')
 const row = (id: string) => blockRow(id)
 
 beforeEach(() => {

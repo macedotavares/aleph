@@ -98,6 +98,7 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
     if (!realpathSync(resolved).startsWith(realpathSync(assetsDir) + sep)) return null
   } catch {
     // why: no file there yet, so there is no link to follow
+    return resolved
   }
   return resolved
 }

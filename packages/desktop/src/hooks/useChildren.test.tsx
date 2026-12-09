@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { present, type BlockWithPlacement } from '@aleph/shared'
 import { DataVersionProvider, OWN_PAUSE_MS, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { mockedMethod } from '../../test-support/mocked-method.js'
 import { blockRow } from '../../test-support/block-rows.js'
 import { listIn } from '../../test-support/children-service-mock.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
@@ -15,7 +16,7 @@ import { useChildren } from './useChildren.js'
 
 vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
-const getChildren = vi.mocked(localDataService.getChildren)
+const getChildren = mockedMethod(localDataService, 'getChildren')
 
 const row = (id: string): BlockWithPlacement => blockRow(id)
 const ids = (items: BlockWithPlacement[]) => items.map((i) => i.block.id).join(',')

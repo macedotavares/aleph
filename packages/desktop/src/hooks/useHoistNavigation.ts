@@ -126,12 +126,11 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
         const row = document.querySelector<HTMLElement>(`.outline-item-row[data-row-block-id="${CSS.escape(requestedId)}"][data-placement-id]`)
         const placementId = row?.dataset.placementId
         if (placementId) {
-          try {
-            const newPlacementId = await recordConvertToClone(placementId, requestedId, blockId)
-            bump(undefined, undefined, { swapped: [[placementId, newPlacementId]] })
-          } catch {
-            // why: refused (the parent holds the node already…): the row stays a link.
-          }
+          await recordConvertToClone(placementId, requestedId, blockId)
+            .then((newPlacementId) => {
+              bump(undefined, undefined, { swapped: [[placementId, newPlacementId]] })
+            })
+            .catch(() => /* why: refused (the parent holds the node already…): the row stays a link. */ undefined)
         }
       }
       if (blockId === hoistedRef.current) return
