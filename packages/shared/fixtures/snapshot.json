@@ -91,6 +91,9 @@
         {
           "id": "fd000000-0000-4000-a000-000000000003",
           "clone": true
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000001"
         }
       ]
     },
@@ -487,6 +490,122 @@
           "id": "fd000000-0000-4000-a000-000000000001"
         }
       ]
+    },
+    "f2000000-0000-4000-a000-000000000001": {
+      "title": "Budget",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "rows": [
+        {
+          "id": "f2000000-0000-4000-a000-000000000002"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000003"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000008"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000009"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000010"
+        }
+      ]
+    },
+    "f2000000-0000-4000-a000-000000000002": {
+      "title": "Monthly =SUM(CHILDREN)",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "name": "Monthly",
+        "value": "965"
+      },
+      "rows": [
+        {
+          "id": "f2000000-0000-4000-a000-000000000004"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000005"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000006"
+        }
+      ]
+    },
+    "f2000000-0000-4000-a000-000000000003": {
+      "title": "Yearly =[[Monthly]]*12",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "name": "Yearly",
+        "value": "11 580"
+      }
+    },
+    "f2000000-0000-4000-a000-000000000004": {
+      "title": "Rent =800",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "name": "Rent",
+        "value": "800"
+      }
+    },
+    "f2000000-0000-4000-a000-000000000005": {
+      "title": "Food =120",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "name": "Food",
+        "value": "120"
+      }
+    },
+    "f2000000-0000-4000-a000-000000000006": {
+      "title": "45",
+      "created": 1790766000000,
+      "updated": 1790766000000
+    },
+    "f2000000-0000-4000-a000-000000000008": {
+      "title": "Loop A =[[Loop B]]",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "name": "Loop A",
+        "error": {
+          "token": "#REF!",
+          "words": "This formula reads its own value, through the formulas it links."
+        }
+      }
+    },
+    "f2000000-0000-4000-a000-000000000009": {
+      "title": "Loop B =[[Loop A]]",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "name": "Loop B",
+        "error": {
+          "token": "#REF!",
+          "words": "This formula reads its own value, through the formulas it links."
+        }
+      }
+    },
+    "f2000000-0000-4000-a000-000000000010": {
+      "title": "=1/0",
+      "kind": "formula",
+      "created": 1790766000000,
+      "updated": 1790766000000,
+      "formula": {
+        "error": {
+          "token": "#DIV/0!",
+          "words": "This formula divides by zero."
+        }
+      }
     }
   }
 }

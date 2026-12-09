@@ -73,6 +73,8 @@ export interface SnapshotNode {
   /** Its text as runs, only when it holds markup; a code block's code is one run. */
   runs?: SnapshotRun[]
   kind?: BlockKind
+  /** A formula row's result as the Mac worked it out (FX2, docs/plans/fx2-formula-rows.md, 2.10). */
+  formula?: SnapshotFormula
   note?: string
   task?: TaskState
   /** When a done task was ticked, in ms, to the minute as the file keeps it. */
@@ -109,6 +111,17 @@ export interface SnapshotNode {
    * no further than the list's own rows when `ownRows`.
    */
   filter?: SnapshotFilter
+}
+
+/**
+ * A formula row's result as it shows at rest: its `name` when it has one, and
+ * its `value` as the Mac shows it (grouped, in the workspace's marks), or its
+ * `error` as a token and the words saying why. Never both a value and an error.
+ */
+export interface SnapshotFormula {
+  name?: string
+  value?: string
+  error?: { token: string; words: string }
 }
 
 /** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */

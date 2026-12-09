@@ -37,7 +37,9 @@ function rootProblems(s: Snapshot, known: Known, out: string[]): void {
     return
   }
   for (const k of ['home', 'library', 'calendar', 'tags'] as const) known(s.roots[k], `roots.${k}`)
-  eachItem(s.roots.pinned, 'roots.pinned', out, (id, i) => { known(id, `roots.pinned[${i}]`) })
+  eachItem(s.roots.pinned, 'roots.pinned', out, (id, i) => {
+    known(id, `roots.pinned[${i}]`)
+  })
 }
 
 function daysProblems(s: Snapshot, known: Known, out: string[]): void {
@@ -90,7 +92,9 @@ function filterProblems(n: SnapshotNode, at: string, known: Known, out: string[]
   }
   for (const [parent, ids] of Object.entries(f.shown)) {
     known(parent, `${at}.filter.shown`)
-    eachItem(ids, `${at}.filter.shown[${parent}]`, out, (r, i) => { known(r, `${at}.filter.shown[${parent}][${i}]`) })
+    eachItem(ids, `${at}.filter.shown[${parent}]`, out, (r, i) => {
+      known(r, `${at}.filter.shown[${parent}][${i}]`)
+    })
   }
 }
 
@@ -101,15 +105,37 @@ function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: strin
       else if (r['t'] === 'link') known(r['id'], `${at}.runs[${i}]`)
     })
   }
-  if (n.rows !== undefined) eachItem(n.rows, `${at}.rows`, out, (r, i) => { known(isObj(r) ? r['id'] : undefined, `${at}.rows[${i}]`) })
-  if (n.results !== undefined) eachItem(n.results, `${at}.results`, out, (r, i) => { known(r, `${at}.results[${i}]`) })
+  if (n.rows !== undefined)
+    eachItem(n.rows, `${at}.rows`, out, (r, i) => {
+      known(isObj(r) ? r['id'] : undefined, `${at}.rows[${i}]`)
+    })
+  if (n.results !== undefined)
+    eachItem(n.results, `${at}.results`, out, (r, i) => {
+      known(r, `${at}.results[${i}]`)
+    })
   if (n.filter !== undefined) filterProblems(n, at, known, out)
+}
+
+function formulaProblems(f: unknown, at: string, out: string[]): void {
+  if (!isObj(f)) {
+    out.push(`${at} is not an object`)
+    return
+  }
+  if (f['name'] !== undefined && typeof f['name'] !== 'string') out.push(`${at}.name is not a string`)
+  if (f['value'] !== undefined && typeof f['value'] !== 'string') out.push(`${at}.value is not a string`)
+  const e = f['error']
+  if (e !== undefined && (!isObj(e) || typeof e['token'] !== 'string' || typeof e['words'] !== 'string')) {
+    out.push(`${at}.error has no token and words`)
+  }
+  if (f['value'] !== undefined && e !== undefined) out.push(`${at} has both a value and an error`)
+  if (f['value'] === undefined && e === undefined) out.push(`${at} has neither a value nor an error`)
 }
 
 function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
   if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
+  if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
   if (n.fields === undefined) return

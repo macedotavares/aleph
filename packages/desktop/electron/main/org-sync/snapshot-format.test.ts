@@ -47,6 +47,32 @@ describe('the formats a port reads and writes', () => {
     }
   })
 
+  it('the fixture the phones read holds no problem, formula rows included', () => {
+    const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../shared/fixtures/snapshot.json'), 'utf8')) as {
+      nodes: Record<string, { kind?: string; formula?: unknown }>
+    }
+    expect(snapshotProblems(fixture)).toEqual([])
+    const formulas = Object.values(fixture.nodes).filter((n) => n.kind === 'formula')
+    expect(formulas.length).toBeGreaterThanOrEqual(7)
+    expect(formulas.every((n) => n.formula !== undefined)).toBe(true)
+  })
+
+  it('a formula field of the wrong shape is named', () => {
+    const base = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../shared/fixtures/snapshot.json'), 'utf8')) as {
+      nodes: Record<string, unknown>
+    }
+    const id = Object.keys(base.nodes).find((k) => (base.nodes[k] as { kind?: string }).kind === 'formula') ?? ''
+    const problems = (formula: unknown): string[] => snapshotProblems({ ...base, nodes: { ...base.nodes, [id]: { ...(base.nodes[id] as object), formula } } })
+    const at = `nodes.${id}.formula`
+    expect(problems('965')).toEqual([`${at} is not an object`])
+    expect(problems({ value: 965 })).toEqual([`${at}.value is not a string`])
+    expect(problems({ name: 3, value: '1' })).toEqual([`${at}.name is not a string`])
+    expect(problems({ error: { token: '#REF!' } })).toEqual([`${at}.error has no token and words`])
+    expect(problems({ value: '1', error: { token: '#REF!', words: 'x' } })).toEqual([`${at} has both a value and an error`])
+    expect(problems({ name: 'Rent' })).toEqual([`${at} has neither a value nor an error`])
+    expect(problems({ name: 'Rent', value: '800' })).toEqual([])
+  })
+
   it('a capture the phone writes is the format the document names, its example among them', () => {
     const doc = readFileSync(resolve(import.meta.dirname, '../../../../../docs/formats/snapshot-and-captures.md'), 'utf8')
     const example = /```json capture\n([\s\S]*?)```/.exec(doc)?.[1]
