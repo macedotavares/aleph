@@ -64,10 +64,75 @@ export function readFormulaLink(
   return { end, link: { id, label: label === null ? id : unescapeOrgLabel(label) } }
 }
 
+function readNumber(text: string, from: number, mark: string): Token {
+  let i = from
+  while (isDigit(text[i])) i++
+  let digits = text.slice(from, i)
+  if (text[i] === mark && isDigit(text[i + 1])) {
+    const fracFrom = i + 1
+    i++
+    while (isDigit(text[i])) i++
+    digits += '.' + text.slice(fracFrom, i)
+  }
+  if (text[i] === 'E' || text[i] === 'e') {
+    const sign = text[i + 1] === '+' || text[i + 1] === '-' ? 1 : 0
+    if (isDigit(text[i + 1 + sign])) {
+      const expFrom = i
+      i += 1 + sign
+      while (isDigit(text[i])) i++
+      digits += text.slice(expFrom, i)
+    }
+  }
+  return { t: 'num', value: Number(digits.startsWith('.') ? '0' + digits : digits), from, to: i }
+}
+
+function readString(text: string, from: number): Token {
+  let value = ''
+  let i = from + 1
+  for (;;) {
+    if (i >= text.length) throw new FormulaSyntaxError(from)
+    if (text[i] === '"') {
+      if (text[i + 1] !== '"') return { t: 'str', value, from, to: i + 1 }
+      value += '"'
+      i += 2
+      continue
+    }
+    if (text[i] !== ZWSP) value += text.charAt(i)
+    i++
+  }
+}
+
+function readOpenBracket(text: string, from: number): Token {
+  if (text[from + 1] === '@') return { t: '[@', from, to: from + 2 }
+  const read = readFormulaLink(text, from)
+  if (read === null) return { t: '[', from, to: from + 1 }
+  return read.link === null ? { t: 'other-link', from, to: read.end } : { t: 'link', link: read.link, from, to: read.end }
+}
+
+function readSymbol(text: string, from: number, c: string, mark: string): Token {
+  if (c === ']' || c === '(' || c === ')') return { t: c, from, to: from + 1 }
+  if (c === ';' || (c === ',' && mark === '.')) return { t: 'sep', from, to: from + 1 }
+  const two = text.slice(from, from + 2)
+  if (two === '<=' || two === '>=' || two === '<>') return { t: 'op', op: two, from, to: from + 2 }
+  if ('=<>+-*/^&%'.includes(c)) return { t: 'op', op: c, from, to: from + 1 }
+  if (IDENT_START.test(c)) {
+    let i = from
+    while (i < text.length && IDENT_PART.test(present(text[i]))) i++
+    return { t: 'ident', name: text.slice(from, i), from, to: i }
+  }
+  throw new FormulaSyntaxError(from)
+}
+
+function readToken(text: string, i: number, c: string, mark: string): Token {
+  if (isDigit(c) || (c === mark && isDigit(text[i + 1]))) return readNumber(text, i, mark)
+  if (c === '"') return readString(text, i)
+  if (c === '[') return readOpenBracket(text, i)
+  return readSymbol(text, i, c, mark)
+}
+
 /** The tokens of `text` from `start`, ending with an `end` token. */
 export function lexFormula(text: string, start: number, options: FormulaOptions): Token[] {
   const tokens: Token[] = []
-  const mark = options.decimalMark
   let i = start
   while (i < text.length) {
     const c = present(text[i])
@@ -75,91 +140,9 @@ export function lexFormula(text: string, start: number, options: FormulaOptions)
       i++
       continue
     }
-    const from = i
-    if (isDigit(c) || (c === mark && isDigit(text[i + 1]))) {
-      while (isDigit(text[i])) i++
-      let digits = text.slice(from, i)
-      if (text[i] === mark && isDigit(text[i + 1])) {
-        const fracFrom = i + 1
-        i++
-        while (isDigit(text[i])) i++
-        digits += '.' + text.slice(fracFrom, i)
-      }
-      if (text[i] === 'E' || text[i] === 'e') {
-        const sign = text[i + 1] === '+' || text[i + 1] === '-' ? 1 : 0
-        if (isDigit(text[i + 1 + sign])) {
-          const expFrom = i
-          i += 1 + sign
-          while (isDigit(text[i])) i++
-          digits += text.slice(expFrom, i)
-        }
-      }
-      tokens.push({ t: 'num', value: Number(digits.startsWith('.') ? '0' + digits : digits), from, to: i })
-      continue
-    }
-    if (c === '"') {
-      let value = ''
-      i++
-      for (;;) {
-        if (i >= text.length) throw new FormulaSyntaxError(from)
-        if (text[i] === '"') {
-          if (text[i + 1] === '"') {
-            value += '"'
-            i += 2
-            continue
-          }
-          i++
-          break
-        }
-        if (text[i] !== ZWSP) value += text.charAt(i)
-        i++
-      }
-      tokens.push({ t: 'str', value, from, to: i })
-      continue
-    }
-    if (c === '[') {
-      if (text[i + 1] === '@') {
-        tokens.push({ t: '[@', from, to: i + 2 })
-        i += 2
-        continue
-      }
-      const read = readFormulaLink(text, i)
-      if (read !== null) {
-        tokens.push(read.link === null ? { t: 'other-link', from, to: read.end } : { t: 'link', link: read.link, from, to: read.end })
-        i = read.end
-        continue
-      }
-      tokens.push({ t: '[', from, to: i + 1 })
-      i++
-      continue
-    }
-    if (c === ']' || c === '(' || c === ')') {
-      tokens.push({ t: c, from, to: i + 1 })
-      i++
-      continue
-    }
-    if (c === ';' || (c === ',' && mark === '.')) {
-      tokens.push({ t: 'sep', from, to: i + 1 })
-      i++
-      continue
-    }
-    const two = text.slice(i, i + 2)
-    if (two === '<=' || two === '>=' || two === '<>') {
-      tokens.push({ t: 'op', op: two, from, to: i + 2 })
-      i += 2
-      continue
-    }
-    if ('=<>+-*/^&%'.includes(c)) {
-      tokens.push({ t: 'op', op: c, from, to: i + 1 })
-      i++
-      continue
-    }
-    if (IDENT_START.test(c)) {
-      while (i < text.length && IDENT_PART.test(present(text[i]))) i++
-      tokens.push({ t: 'ident', name: text.slice(from, i), from, to: i })
-      continue
-    }
-    throw new FormulaSyntaxError(from)
+    const token = readToken(text, i, c, options.decimalMark)
+    tokens.push(token)
+    i = token.to
   }
   tokens.push({ t: 'end', from: text.length, to: text.length })
   return tokens
