@@ -138,6 +138,9 @@ const WATCHED: readonly Watch[] = [
   {
     table: 'blocks',
     names: r => [{ kind: 'block', id: `${r}.id` }],
+    // A reload writes a row again by deleting and inserting it, so a task row
+    // inserted names its parents' counts as a change of its state does.
+    insert: [{ kind: 'task', id: 'new.id', when: 'new.task_state IS NOT NULL' }],
     update: [
       { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
       { kind: 'label', id: 'new.id', when: 'old.content IS NOT new.content OR old.kind IS NOT new.kind' },

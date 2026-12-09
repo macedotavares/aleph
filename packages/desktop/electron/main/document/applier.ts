@@ -37,6 +37,7 @@ import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
 import { libraryPosition, valueTargets } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/org-links.js'
+import { settleDateValues } from '../org-sync/date-stamps.js'
 import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
@@ -295,6 +296,14 @@ export class Applier {
     // A row's field and hidden mark name their definition by a foreign key:
     // the definition goes first (2026-11-30).
     let settings = this.writeSettingsOf(DEFINITIONS, names, contentOf, now)
+    // A definition renamed: the rows holding its field read the new name, as a
+    // load of the files names them and as a rename's own write does. The
+    // holders' records are unchanged, so their fields are not written again.
+    const rename = statement(
+      db,
+      `UPDATE block_properties SET key = (SELECT content FROM blocks WHERE id = block_properties.property_id) WHERE property_id = ? AND key != (SELECT content FROM blocks WHERE id = block_properties.property_id)`,
+    )
+    for (const id of written.keys()) rename.run(id)
     const fieldsWritten: string[] = []
     const tagged: string[] = []
     // The nodes the values written named, before and after: a field holding
@@ -307,6 +316,8 @@ export class Applier {
       this.writeDeclined(id, (rec.own['templateDeleted'] as string[] | undefined) ?? [], now)
       if (this.writeFields(id, rec, tagName, contentOf, now, named)) fieldsWritten.push(id)
     }
+    // A date value's string is its stamp's date, as a load settles it (`settleDateValues`).
+    settleDateValues(db, fieldsWritten)
 
     // The trash, which says whether a day holds a row and which of two tags
     // of one name is live; then the lists, the Library's marks and each
@@ -424,7 +435,7 @@ export class Applier {
       }
       for (const owner of owners) {
         const want = side.settings(table, owner)
-        if (same(reader.settings(table, owner).sort(byKey), want)) continue
+        if (same(reader.settings(table, owner, true).sort(byKey), want)) continue
         this.writeSettings(table, owner, want, contentOf, now)
         settings++
       }
@@ -660,7 +671,7 @@ export class Applier {
       this.writeDefinition(owner, rows[0], now)
       return
     }
-    const where = table.where === undefined ? '' : ` AND ${table.where}`
+    const where = table.where === undefined || table.undoKept === true ? '' : ` AND ${table.where}`
     // A binding names its tag by name.
     const by = table.table === 'tag_properties' ? (owner.startsWith('name:') ? owner.slice(5) : (contentOf(owner)?.content ?? null)) : owner
     if (table.owner === null) statement(db, `DELETE FROM ${table.table} WHERE 1${where}`).run()

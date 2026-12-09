@@ -57,6 +57,11 @@ export interface SettingsTable {
   where?: string
   /** A column numbering a row among its owner's, kept as its rank. */
   rank?: string
+  /**
+   * The index keeps the rows `where` leaves out, for an undo, and a take that names their owner drops them: the
+   * record can't tell a row the writer deleted from one it kept hidden, and a load of the files builds none.
+   */
+  undoKept?: boolean
 }
 
 /** Every settings table, in the order the seed writes them. */
@@ -68,10 +73,10 @@ export const SETTINGS: readonly SettingsTable[] = [
   // A tag in the trash is left out of what a tag extends and of the tag its
   // children take, as the files leave it out: the index keeps the row for an
   // undo, and the next open rebuilds without it (EA4, `namesTrashedSchema`).
-  { table: 'tag_extends', key: ['tag_id', 'parent_id'], owner: 'tag_id', rank: 'position', where: 'parent_id NOT IN (SELECT block_id FROM trash)' },
+  { table: 'tag_extends', key: ['tag_id', 'parent_id'], owner: 'tag_id', rank: 'position', where: 'parent_id NOT IN (SELECT block_id FROM trash)', undoKept: true },
   { table: 'tag_tasks', key: ['tag_id'], owner: 'tag_id' },
   { table: 'tag_clippings', key: ['tag_id'], owner: 'tag_id' },
-  { table: 'tag_children', key: ['tag_id'], owner: 'tag_id', where: 'child_id NOT IN (SELECT block_id FROM trash)' },
+  { table: 'tag_children', key: ['tag_id'], owner: 'tag_id', where: 'child_id NOT IN (SELECT block_id FROM trash)', undoKept: true },
   // A field's heading and switch per tag, by the field, the tag by its name
   // as the drawer names it (docs/plans/inverse-by-tag.md).
   { table: 'tag_field_settings', key: ['property_id', 'tag'], owner: 'property_id', rank: 'position' },
@@ -528,8 +533,8 @@ export class DocumentReader {
   // --- settings ---------------------------------------------------------------------
 
   /** The rows of `table` that belong to `owner` (a block's id, or '' for the workspace's), by their key. */
-  settings(table: SettingsTable, owner: string): SettingsRow[] {
-    const where = table.where === undefined ? '' : ` AND ${table.where}`
+  settings(table: SettingsTable, owner: string, whole = false): SettingsRow[] {
+    const where = table.where === undefined || (whole && table.undoKept === true) ? '' : ` AND ${table.where}`
     let rows: Array<Record<string, unknown>>
     if (table.owner === null) {
       rows = statement(this.db, `SELECT * FROM ${table.table} WHERE 1${where}`).all() as Array<Record<string, unknown>>

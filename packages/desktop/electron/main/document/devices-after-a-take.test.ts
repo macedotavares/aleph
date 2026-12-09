@@ -54,13 +54,7 @@ const LEFT_OUT = ['after a value takes children, loses them, and is shared']
 
 // The cases whose take leaves the taker apart from its files, each with the bug that says why. They fail until it is
 // fixed, and the day it is, vitest reports the case as passing, which is the cue to take it off this list.
-const TAKE_DRIFTS: ReadonlyArray<readonly [start: string, bug: string]> = [
-  ['after definitions renamed, retyped', 'a field renamed leaves the old name on the taker, #1328'],
-  ['after a field hidden, renamed while hidden', 'a field renamed leaves the old name on the taker, #1328'],
-  ['after a view set, its field renamed', 'a field renamed leaves the old name on the taker, #1328'],
-  ['after a page kept from a link', 'a kept page’s date reads in another form on the taker, #1329'],
-  ['after tags added, removed, renamed', 'a deleted tag leaves its extends row on the taker, #1330'],
-]
+const TAKE_DRIFTS: ReadonlyArray<readonly [start: string, bug: string]> = []
 
 describe('a device after it takes another’s log holds what a load of its files builds', () => {
   for (const [name, run] of SCENARIOS) {
