@@ -3554,6 +3554,8 @@ Three questions stay yours, by your word of 2026-12-03: two change a gate, and o
 
 ### Question 2. What bound holds a Template row's spread? (MC11)
 
+**Answered 2026-12-09: A**, the bound at the check's own aim (260 ms at 10,000 rows). Step 12 sets it, with its reason in the test.
+
 **What is decided, and why now.** What the speed check of one gesture holds: a row added to a tag's Template, which Aleph copies under every row that carries the tag. It comes now because the check fails on the Mac, so `pnpm test:perf`, the speed suite run on demand, can't tell a new slowdown from this one (MC11).
 
 **What you see today.** With 10,000 rows carrying the tag, adding a row to its Template holds Aleph for about 230 ms. A delay starts to feel slow from about 100 ms, and Aleph's target for every gesture is a quarter second (250 ms). The check's bound is 182 ms. Neither option changes what you see.
@@ -3575,6 +3577,8 @@ Three questions stay yours, by your word of 2026-12-03: two change a gate, and o
 **The from-scratch view.** Built today, the copy would run as steps of the write line, each within 50 ms, so the window never waits on it at any size. The efficiency ledger names that work, E48, open since EA15b part 3 did the same for twelve other large writes. Neither option is that design: both hold the cost of the whole call. A leads toward it, since the cost a row stays checked beside the step bound E48 would add. At a million blocks, with perhaps 100,000 tagged rows, the one call would take about 2.3 s, which only E48 fixes. Nothing runs `pnpm test:perf` on a schedule; a rule for that would be new process, which your goal 4 holds back until 2026-12-17.
 
 ### Question 3. How does a stylesheet change run the style tests? (RB3)
+
+**Answered 2026-12-09: A**, the commit hook runs the eight style tests on a commit that stages a stylesheet or a component. The job in `lefthook.yml` lands in the gates session (#1383).
 
 **What is decided, and why now.** How a change to a stylesheet runs the eight style tests before it lands. It comes now because three times such a change left main red until a full run or another session found it, once for 45 hours and 166 commits (RB3).
 
