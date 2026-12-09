@@ -2370,3 +2370,20 @@ ratchet's scoreboard at session start, and a reminder when a session creates a
 file in `lib/`, `utils/` or `services/`. Codebase-Memory's command line is named
 in CLAUDE.md for the questions the map can't answer (who calls this). The version
 rises to 0.1.68.
+
+## Phase 1, CH3 — the burn-down (✅ shipped 2026-12-09)
+
+The stage's plan is [`plans/code-health.md`](../plans/code-health.md), CH3, with the
+duplicate merges in [`plans/merge-duplicates.md`](../plans/merge-duplicates.md). It
+ended at the user's answer of 2026-12-08: steps 1 to 4.
+
+**Step 1** took the type-aware rules' correctness findings to zero
+(`no-floating-promises`, `no-misused-promises`). **Step 2** took dead code to zero in
+every kind knip reports. **Step 3** merged the duplicated helpers: jscpd fell from 36
+clones to 6, and the six left are construction lists and prop lists that a helper would
+only hide (`document.ts`, `session/copies.ts`, OutlineItem's two row-shell prop lists,
+the clause row and the lightbox), held by the jscpd baseline. **Step 4** split the six
+files over 2,000 lines (OutlineItem, `workspace-session.ts`, Outliner, `blocks.ts`,
+GraphView, `placements.ts`) and `reload.ts` with its test; no source file is over 2,000
+lines, and `docs/engine.md` names each area's new files. What stays frozen falls as the
+code is worked, and the ratchet holds each number. The version rises to 0.1.69.
