@@ -556,7 +556,7 @@ function valueFor(ctx: Ctx, def: PropertyDefinition, given: unknown): FieldValue
 function fieldValues(ctx: Ctx, id: string, field: string): WorkspaceOp[] {
   const prop = getBlockProperties(ctx, id).find((p) => p.key === field)
   if (prop === undefined) return []
-  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: String(v.value ?? '') }))
+  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: v.value }))
 }
 
 /** Runs a write's ops as the app, in one transaction; its step back and forth. */

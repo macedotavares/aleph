@@ -8,9 +8,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
     },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
-      "count": 2
-    },
     "max-lines": {
       "count": 1
     }
@@ -1286,9 +1283,6 @@
   },
   "packages/desktop/electron/main/services/connection-tools.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1
     },
     "complexity": {
@@ -1368,12 +1362,6 @@
     }
   },
   "packages/desktop/electron/main/services/kept-counts.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
-      "count": 4
-    },
     "@vitest/no-conditional-expect": {
       "count": 1
     }
@@ -3547,11 +3535,6 @@
       "count": 2
     }
   },
-  "packages/desktop/src/lib/inline-code.test.ts": {
-    "@typescript-eslint/no-unnecessary-type-conversion": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/ipc.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -3749,9 +3732,6 @@
   },
   "packages/desktop/src/test-setup.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1
     }
   },
@@ -4027,9 +4007,6 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
-      "count": 5
     },
     "complexity": {
       "count": 1

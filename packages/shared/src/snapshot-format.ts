@@ -60,15 +60,15 @@ export function snapshotProblems(v: unknown): string[] {
   }
   if (!obj(s.fields)) out.push('fields is not an object')
   else for (const [id, f] of Object.entries(s.fields)) {
-    if (!obj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(String(f.type))) out.push(`fields.${id} is not a field`)
+    if (!obj(f) || typeof f.name !== 'string' || typeof f.multi !== 'boolean' || !TYPES.has(f.type)) out.push(`fields.${id} is not a field`)
   }
   for (const [id, n] of Object.entries(nodes)) {
     const at = `nodes.${id}`
     if (!obj(n)) { out.push(`${at} is not an object`); continue }
     if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
     if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
-    if (n.kind !== undefined && !KINDS.has(String(n.kind))) out.push(`${at}.kind is ${String(n.kind)}`)
-    if (n.task !== undefined && !TASKS.has(String(n.task))) out.push(`${at}.task is ${String(n.task)}`)
+    if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
+    if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
     if (n.runs !== undefined) {
       if (!Array.isArray(n.runs)) out.push(`${at}.runs is not a list`)
       else (n.runs as unknown[]).forEach((r, i) => {

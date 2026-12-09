@@ -102,8 +102,8 @@ function recountPlaces(on: Database, ids: readonly string[]): Map<string, { plac
          FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     )
     .raw()
-    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, list) as Array<[string, number, number]>) {
-    out.set(id, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
+    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, list) as Array<[string, number | null, number | null]>) {
+    out.set(id, { places: places ?? 0, filed: filed === 1 })
   }
   for (const [target, places] of on
     .prepare(
@@ -115,8 +115,8 @@ function recountPlaces(on: Database, ids: readonly string[]): Map<string, { plac
         GROUP BY l.target, b.id`,
     )
     .raw()
-    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, list) as Array<[string, number]>) {
-    present(out.get(target)).places += Number(places ?? 0)
+    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, list) as Array<[string, number | null]>) {
+    present(out.get(target)).places += places ?? 0
   }
   for (const [id, n] of on
     .prepare(
@@ -126,7 +126,7 @@ function recountPlaces(on: Database, ids: readonly string[]): Map<string, { plac
     )
     .raw()
     .all(list) as Array<[string, number]>) {
-    present(out.get(id)).places += Number(n)
+    present(out.get(id)).places += n
   }
   return out
 }

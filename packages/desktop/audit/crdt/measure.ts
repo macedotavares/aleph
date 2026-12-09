@@ -317,7 +317,7 @@ function run(): void {
         : step('node', ['build', '--index', keep, '--document', name, '--out', keep, '--copies', String(copies)])
     } catch (e) {
       // A build that can't finish is a result: at a million, WASM's 4 GB.
-      const failed = String((e as Error).message).split('\n').slice(0, 12).join('\n')
+      const failed = String(e instanceof Error ? e.message : e).split('\n').slice(0, 12).join('\n')
       writeFileSync(join(results, `crdt-${label}-${name}.json`), `${JSON.stringify({ label, document: name, shape: SHAPES[name], measuredAt: new Date().toISOString(), loro: '1.17.1', failed }, null, 2)}\n`)
       console.log(`${label} ${name}: the build failed\n${failed}`)
       continue
@@ -416,7 +416,7 @@ function attempt(f: () => Record<string, unknown>): Record<string, unknown> {
   try {
     return f()
   } catch (e) {
-    return { failed: String((e as Error).message).split('\n').slice(0, 8).join('\n') }
+    return { failed: String(e instanceof Error ? e.message : e).split('\n').slice(0, 8).join('\n') }
   }
 }
 
