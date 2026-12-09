@@ -16,10 +16,10 @@ export function splitQuoted(text: string): string[] {
       let j = i + 1
       while (j < text.length && text[j] !== '"') {
         if (text[j] === '\\' && j + 1 < text.length) {
-          word += text[j + 1]
+          word += text[j + 1] ?? ''
           j += 2
         } else {
-          word += text[j]
+          word += text[j] ?? ''
           j += 1
         }
       }
