@@ -6480,6 +6480,8 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
 .hoist-title[data-task-count]::after {
   display: inline-block;
   margin-left: var(--space-3);
+  /* A hoisted title is set in the serif; its count is the row's, in the interface face. */
+  font-family: var(--font-ui);
   font-size: var(--type-caption-size);
   font-weight: var(--weight-regular, 400);
   color: var(--ink-faint);

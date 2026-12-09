@@ -105,6 +105,26 @@ test('an open task carries no strike line, so a selection and the tag wave show 
   }
 })
 
+test('the done count in front of a hoisted title is set in the interface face, like a row count', async () => {
+  const ws = await launchWith(TRIP)
+  const { page } = ws
+  try {
+    await openTrip(page)
+    await text(page, 'Book flights').click()
+    await page.keyboard.press('ControlOrMeta+Enter')
+    const face = (selector: string) =>
+      page.locator(selector).first().evaluate((el) => getComputedStyle(el, '::after').fontFamily)
+    await expect(rowWithText(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
+    const row = await face('.block-title-cell[data-task-count]')
+    await rowWithText(page, 'Plan the trip').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText('Plan the trip')
+    await expect(page.locator('.hoist-title')).toHaveAttribute('data-task-count', '0/1')
+    expect(await face('.hoist-title')).toBe(row)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('the same task shows its box in a references panel', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws
