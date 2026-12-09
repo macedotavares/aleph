@@ -2555,7 +2555,7 @@
       "config": ".jscpd.json",
       "settings": ".jscpd.json, the duplication gate's own configuration (50 tokens, 5 lines, typescript and tsx); \"source\" leaves out tests, e2e, audit, test helpers, fixtures and generated files; \"allFiles\" leaves out build output alone; \"renamed\" also treats names and literals as equal",
       "source": {
-        "clones": 93,
+        "clones": 5,
         "crossPackage": [
           {
             "a": "packages/desktop/src/lib/render-links.ts:207-212",
@@ -2945,47 +2945,23 @@
       }
     },
     "06-dead-code": {
-      "byFolder": {
-        "api/(root)": 4,
-        "api/src": 3,
-        "desktop/(root)": 4,
-        "desktop/electron": 4,
-        "site/src": 4
-      },
+      "byFolder": {},
       "byPackage": {
         "binaries": {},
         "catalog": {},
         "catalogReferences": {},
-        "dependencies": {
-          "api": 2,
-          "desktop": 3
-        },
-        "devDependencies": {
-          "api": 2,
-          "desktop": 1
-        },
-        "duplicates": {
-          "desktop": 1
-        },
+        "dependencies": {},
+        "devDependencies": {},
+        "duplicates": {},
         "enumMembers": {},
-        "exports": {
-          "api": 1,
-          "desktop": 1,
-          "site": 2
-        },
-        "files": {
-          "api": 1
-        },
+        "exports": {},
+        "files": {},
         "namespaceMembers": {},
         "nsExports": {},
         "nsTypes": {},
         "optionalPeerDependencies": {},
         "subpaths": {},
-        "types": {
-          "api": 1,
-          "desktop": 2,
-          "site": 2
-        },
+        "types": {},
         "unlisted": {},
         "unresolved": {}
       },
@@ -2994,95 +2970,23 @@
         "binaries": 0,
         "catalog": 0,
         "catalogReferences": 0,
-        "dependencies": 5,
-        "devDependencies": 3,
-        "duplicates": 1,
+        "dependencies": 0,
+        "devDependencies": 0,
+        "duplicates": 0,
         "enumMembers": 0,
-        "exports": 4,
-        "files": 1,
+        "exports": 0,
+        "files": 0,
         "namespaceMembers": 0,
         "nsExports": 0,
         "nsTypes": 0,
         "optionalPeerDependencies": 0,
         "subpaths": 0,
-        "types": 5,
+        "types": 0,
         "unlisted": 0,
         "unresolved": 0
       },
-      "findings": {
-        "binaries": [],
-        "catalog": [],
-        "catalogReferences": [],
-        "dependencies": [
-          "packages/api/package.json:16 @aleph/shared",
-          "packages/api/package.json:17 @supabase/supabase-js",
-          "packages/desktop/package.json:50 @huggingface/tokenizers",
-          "packages/desktop/package.json:58 @mozilla/readability",
-          "packages/desktop/package.json:71 onnxruntime-node"
-        ],
-        "devDependencies": [
-          "packages/api/package.json:24 @types/express-serve-static-core",
-          "packages/api/package.json:26 @types/qs",
-          "packages/desktop/package.json:97 emojibase-data"
-        ],
-        "duplicates": [
-          "packages/desktop/electron/main/platform.ts:13 IS_MAC|HAS_WINDOW_MATERIAL"
-        ],
-        "enumMembers": [],
-        "exports": [
-          "packages/api/src/trpc.ts:27 protectedProcedure",
-          "packages/desktop/electron/main/services/drawer-fields.ts:24 fieldLookups",
-          "packages/site/src/lib/graph-layout.ts:65 radiusOf",
-          "packages/site/src/lib/graph-layout.ts:174 crossings"
-        ],
-        "files": [
-          "packages/api/src/db/supabase.ts"
-        ],
-        "namespaceMembers": [],
-        "nsExports": [],
-        "nsTypes": [],
-        "optionalPeerDependencies": [],
-        "subpaths": [],
-        "types": [
-          "packages/api/src/routers/_app.ts:8 AppRouter",
-          "packages/desktop/electron/main/session/context.ts:102 UnreadEntry",
-          "packages/desktop/electron/main/workspace-session.ts:73 OpenRequest",
-          "packages/site/src/lib/graph-layout.ts:21 PlacedNode",
-          "packages/site/src/lib/outline.ts:4 FieldData"
-        ],
-        "unlisted": [],
-        "unresolved": []
-      },
-      "worst15FilesByUnusedExports": [
-        {
-          "count": 3,
-          "file": "packages/site/src/lib/graph-layout.ts"
-        },
-        {
-          "count": 1,
-          "file": "packages/api/src/routers/_app.ts"
-        },
-        {
-          "count": 1,
-          "file": "packages/api/src/trpc.ts"
-        },
-        {
-          "count": 1,
-          "file": "packages/desktop/electron/main/services/drawer-fields.ts"
-        },
-        {
-          "count": 1,
-          "file": "packages/desktop/electron/main/session/context.ts"
-        },
-        {
-          "count": 1,
-          "file": "packages/desktop/electron/main/workspace-session.ts"
-        },
-        {
-          "count": 1,
-          "file": "packages/site/src/lib/outline.ts"
-        }
-      ]
+      "findings": {},
+      "worst15FilesByUnusedExports": []
     },
     "07-architecture": {
       "config": ".dependency-cruiser.cjs",
@@ -4110,7 +4014,7 @@
               "packages/site"
             ],
             "severity": "moderate",
-            "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset"
+            "title": "PostCSS: incomplete fix of GHSA-6g55-p6wh-862q \u2014 attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset"
           },
           {
             "id": 1130737,
@@ -4130,7 +4034,7 @@
               "packages/desktop"
             ],
             "severity": "high",
-            "title": "JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) — CVE-2026-59870 fix not backported"
+            "title": "JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) \u2014 CVE-2026-59870 fix not backported"
           },
           {
             "id": 1138811,
@@ -4955,7 +4859,7 @@
               "packages/desktop"
             ],
             "severity": "high",
-            "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite → npm postinstall RCE on Windows)"
+            "title": "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite \u2192 npm postinstall RCE on Windows)"
           },
           {
             "id": 1251115,
@@ -5005,7 +4909,7 @@
               "packages/desktop"
             ],
             "severity": "high",
-            "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth — uncatchable OOM process kill"
+            "title": "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth \u2014 uncatchable OOM process kill"
           },
           {
             "id": 1251320,

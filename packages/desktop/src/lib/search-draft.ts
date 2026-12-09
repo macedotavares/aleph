@@ -68,7 +68,7 @@ export interface PanelDraft {
   clauses: ClauseDraft[]
 }
 
-export const BLOCK_KIND = 'block-kind'
+const BLOCK_KIND = 'block-kind'
 let draftIdSeq = 0
 export const nextDraftId = () => `c-${Date.now()}-${draftIdSeq++}`
 
