@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { present, type AuditFile, type AuditMain, type AuditRenderer, type AuditSql } from '@aleph/shared'
 import {
   budgetsFrom,
+  budgetsOnly,
   check,
   countsOf,
   highestLive,
@@ -343,5 +344,44 @@ describe('budgetsFrom, the file `--set` writes (decision 12)', () => {
     expect(rulesOf(check(b, small, grown))).toEqual(['grows', 'grows', 'grows'])
     present(b.gestures['the Graph']).grows = { statements: 'Every node.', files: 'The places files.', bytes: 'The places files.' }
     expect(check(b, small, grown).failures).toEqual([])
+  })
+})
+
+describe('budgetsOnly, the file `--set --only` writes', () => {
+  const small = run('budget-small', 9_817, [made('Home', { statements: 506 }), made('a new step', { statements: 40 }), made('a new step, after', { statements: 3 }), made('Tags', { statements: 900 })])
+  const grown = run('budget-grown', 28_307, [made('Home', { statements: 508 }), made('a new step', { statements: 41 }), made('a new step, after', { statements: 3 }), made('Tags', { statements: 910 })])
+  const before = budgets({
+    Home: budget({ ceiling: { statements: 300 }, waits: 'made up' }),
+    Tags: budget({ ceiling: { statements: 700 }, reads: { 'SELECT y': 'made up' } }),
+  })
+  before.measured = { small: { blocks: 9_000, started: 'then' }, grown: { blocks: 27_000, started: 'then' } }
+  const text = (b: Budgets) => JSON.stringify(b, null, 2)
+
+  it('writes the gestures named from the runs and leaves every other entry, the runs and the memory line as they were', () => {
+    const b = budgetsOnly(small, grown, before, ['a new step, after', 'a new step', 'Tags'])
+    // New entries go after the gesture before them in the runs' order, whatever the order named.
+    expect(Object.keys(b.gestures)).toEqual(['Home', 'a new step', 'a new step, after', 'Tags'])
+    expect(b.gestures['a new step']).toEqual({ ceiling: { ...COUNTS0, statements: 40 } })
+    expect(b.gestures.Tags).toEqual({ ceiling: { ...COUNTS0, statements: 900 }, reads: { 'SELECT y': 'made up' } })
+    expect(JSON.stringify(b.gestures.Home)).toBe(JSON.stringify(before.gestures.Home))
+    expect(b.measured).toEqual(before.measured)
+    expect(b.memory).toEqual(before.memory)
+    // Taking the named entries out leaves the file as it was, byte for byte.
+    const back = { ...b, gestures: { ...b.gestures } }
+    delete back.gestures['a new step']
+    delete back.gestures['a new step, after']
+    back.gestures.Tags = present(before.gestures.Tags)
+    expect(text(back)).toBe(text(before))
+  })
+
+  it('refuses a name neither run measured, and changes nothing', () => {
+    const was = text(before)
+    expect(() => budgetsOnly(small, grown, before, ['a new step', 'no such step'])).toThrow(/"no such step"/)
+    expect(text(before)).toBe(was)
+  })
+
+  it('leaves `--set` without --only as it was: every entry from the runs', () => {
+    expect(Object.keys(budgetsFrom(small, grown, before).gestures)).toEqual(['Home', 'a new step', 'a new step, after', 'Tags'])
+    expect(budgetsFrom(small, grown, before).gestures.Home).toEqual({ ceiling: { ...COUNTS0, statements: 506 }, waits: 'made up' })
   })
 })

@@ -3902,6 +3902,93 @@ the filing's did not have. Deleting a tag on 4,848 rows at 100k runs it
 **To check** at 500k and above: whether the filing's read wants its own
 text again.
 
+## Formulas (FX2), measured (2026-12-09)
+
+[FX2](plans/fx2-formula-rows.md) keeps every formula's value in the main process
+(`services/formula-kept.ts`) and works it out again from the change sets. Its
+targets (the plan's 2.4) hold at 100,000 blocks and at a million alike, because
+the keeper reads by id and by list, never the whole workspace.
+
+**The keeper alone** (step 9, `services/formula-perf.test.ts`, on the Mac):
+
+| | 100,000 blocks | 1,000,000 blocks | Target |
+|---|---|---|---|
+| A write naming nothing a formula reads | 0 statements, 0.011 ms | 0 statements, 0.008 ms | 0, 0.1 ms |
+| A digit in a SUM over 1,000 rows | 1 statement, 0.17 ms | 1 statement, 0.11 ms | 3, 2 ms |
+| A digit in a SUM over the long list | 9.6 ms (99,000 rows) | 119.6 ms (999,000 rows) | 16 ms; 150 ms |
+| The first build's longest hold of the main process | 4.6 ms | 2.2 ms | 16 ms but the long SUM's evaluation |
+| The keeper's heap | 28 bytes a row, 2.7 MB | 24 bytes a row, 23.1 MB | 64 bytes; 100 MB |
+
+**The gestures in the catalogue** (step 12, `audit/gestures.spec.ts`, after "paste a
+thousand rows", on the busiest day of the two budget workspaces; a scratch build
+with the search model set aside, under the measuring lock, 2026-12-09 22:22 to 23:30).
+Counts are calls / trips / statements / files / bytes / renders. Answer is the first
+change on screen after the key, hold the main process's longest, both against the
+250 ms line.
+
+| Gesture | 9,847 blocks | 28,397 blocks | Answer, hold, felt (ms) |
+|---|---|---|---|
+| type = on an empty line | 21 / 16 / 941 / 3 / 160,816 / 945 | 21 / 16 / 964 / 3 / 160,816 / 969 | 7.6, 42, 382 |
+| type a formula (`SUM(ABOVE)`, 60 ms a key) | 9 / 9 / 828 / 3 / 160,831 / 469 | 9 / 9 / 850 / 3 / 160,831 / 481 | 2.6, 36, 947 |
+| leave a formula (Esc) | 4 / 4 / 16 / 0 / 0 / 12 | 4 / 4 / 16 / 0 / 0 / 12 | 4.2, 12, 7 |
+| a number a formula reads, typed | 10 / 9 / 436 / 2 / 148,981 / 480 | 10 / 9 / 449 / 2 / 148,981 / 492 | 8.6, 29, 382 |
+| a formula over a thousand rows (`=SUM(ABOVE)` and Esc) | 31 / 26 / 1,098 / 3 / 278,082 / 1,305 | 31 / 26 / 1,121 / 3 / 278,082 / 1,324 | 8.3, 39, 1,040 |
+| a number a formula over a thousand rows reads, typed | 10 / 9 / 435 / 2 / 266,075 / 464 | 10 / 9 / 448 / 2 / 266,075 / 476 | 7.8, 26, 373 |
+
+Times are the smaller workspace's; the larger one's are within a few ms. Each
+gesture that saved is followed by its later work (`, after`): 0 to 3 statements.
+No count differs between the two sizes by more than its slack (13 to 23 statements,
+12 to 24 renders, the day's other rows), so no count grows with the workspace and
+none needs a reason. Their ceilings are new entries in `audit/budgets.json`, written
+by `pnpm test:budgets --read --set --only <gesture>…`, which writes the gestures it
+names and leaves every other entry as it was.
+
+**`--read` stays red, for rises past ceilings set on 2026-11-28.** The run of
+2026-12-04, before FX2 reached the engine, was already red with 35; today's has 57
+failures over 19 gestures. They are filed apart for investigation, and no ceiling was
+raised for any of them. How each was checked against FX2:
+
+- **FX2's own, 2 failures.** The first open writes a 68th file, `.aleph/settings.json`,
+  once: the budget workspaces hold no `numbers` setting, and step 8 records the Mac's
+  at an open that finds none.
+- **The new steps' rows, 6 failures.** The six formula steps put about 1,005 rows on the
+  busiest day, 117 KB of its file (`calendar/2026-09.org`, 148,243 bytes after "paste a
+  thousand rows", 266,020 after them). The phone capture, the tag's delete and its undo
+  each write that file again, so their bytes rise by about 117 KB. That is the
+  catalogue's workspace growing; the gestures' code is unchanged.
+- **Not FX2's, 37 failures.** The row gestures (type a word to delete a row) run before
+  the catalogue's first formula, while the keeper returns before any statement (`take`
+  with no formula and no formula row, the plan's 2.4); none of their statements names a
+  formula. The Map, the note beside it, leaving the Graph, the Graph's growing
+  statements, the kept open's statements, the undo's files and the tag's whole read of
+  `blocks` failed on 2026-12-04 already.
+- **Not explained yet, 12 failures**, in gestures after the formula steps: Cancel's
+  six (statements 2,761 to 4,838; one of them reads a formula), the Graph's renders at
+  the larger size, and the tag delete's later work, which now holds a History bundle
+  written inside its window.
+
+| Gesture | Past its ceiling (small / grown size) | Today (small / grown) |
+|---|---|---|
+| open, index built | files 67 / 67 | 68 / 68 (FX2: the numbers setting recorded) |
+| type a word | statements – / 393 | – / 429 |
+| a picker, typing | renders 599 / 599 | 670 / 694 |
+| tag a row | statements 1,825 / 1,869 | 1,891 / 1,902 |
+| undo | statements 1,761 / – | 1,794 / – |
+| redo | statements 1,770 / –; renders – / 965 | 1,808 / –; – / 1,059 |
+| a merge | statements 1,506 / 1,576 | 1,550 / 1,610 |
+| drag a row | statements 1,228 / 1,273 | 1,270 / 1,305 |
+| delete a row | statements 1,318 / 1,388 | 1,361 / 1,421 |
+| a phone capture filed | bytes 149,000 / 149,000 | 266,631 / 266,632 (the new steps' rows) |
+| delete the tag on the most rows | bytes 3,374,556 / 9,760,443; a read of `blocks` whole at both | 3,491,678 / 9,876,461 (the new steps' rows); 1 / 1 |
+| delete the tag on the most rows, after | files 0 / 0; bytes 0 / 0; bytes grow with no reason | 1 / 1; 2,267,919 / 5,121,948 |
+| undo the tag deleted | files 9 / 9; bytes 3,465,565 / 10,034,459; a read of `blocks` whole at both | 10 / 10; 3,583,207 / 10,152,102 (the new steps' rows); 1 / 1 |
+| cancel the tag deleted | trips 41 / 41; statements 2,761 / 2,785; renders 3,146 / 3,146 | 46 / 46; 4,838 / 4,863; 3,532 / 3,532 |
+| the Map | calls 6 / 6; trips 8 / 8; statements 107 / 107; renders 473 / 473 | 12 / 13; 14 / 15; 228 / 272; 532 / 532 |
+| a note beside the Map | statements 454 / 454 | 873 / 886 |
+| the Graph | renders – / 3,080; statements grow (77 then 212) with no reason | – / 3,822 |
+| leaving the Graph | calls 48 / 48; trips 40 / 40; statements – / 582 | 63 / 63; 56 / 56; – / 634 |
+| open, index kept | statements – / 1,197 | – / 1,228 |
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

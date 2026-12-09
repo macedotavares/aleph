@@ -709,6 +709,116 @@
         "renders": 0
       }
     },
+    "type = on an empty line": {
+      "ceiling": {
+        "calls": 21,
+        "trips": 16,
+        "statements": 941,
+        "files": 3,
+        "bytes": 160816,
+        "renders": 945
+      }
+    },
+    "type = on an empty line, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "type a formula": {
+      "ceiling": {
+        "calls": 9,
+        "trips": 9,
+        "statements": 828,
+        "files": 3,
+        "bytes": 160831,
+        "renders": 469
+      }
+    },
+    "type a formula, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "leave a formula": {
+      "ceiling": {
+        "calls": 4,
+        "trips": 4,
+        "statements": 16,
+        "files": 0,
+        "bytes": 0,
+        "renders": 12
+      }
+    },
+    "a number a formula reads, typed": {
+      "ceiling": {
+        "calls": 10,
+        "trips": 9,
+        "statements": 436,
+        "files": 2,
+        "bytes": 148981,
+        "renders": 480
+      }
+    },
+    "a number a formula reads, typed, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a formula over a thousand rows": {
+      "ceiling": {
+        "calls": 31,
+        "trips": 26,
+        "statements": 1098,
+        "files": 3,
+        "bytes": 278082,
+        "renders": 1305
+      }
+    },
+    "a formula over a thousand rows, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a number a formula over a thousand rows reads, typed": {
+      "ceiling": {
+        "calls": 10,
+        "trips": 9,
+        "statements": 435,
+        "files": 2,
+        "bytes": 266075,
+        "renders": 464
+      }
+    },
+    "a number a formula over a thousand rows reads, typed, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Cmd+F, typing": {
       "ceiling": {
         "calls": 4,

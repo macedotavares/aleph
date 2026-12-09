@@ -241,6 +241,72 @@ test('the gestures', async () => {
       await s.page.keyboard.press('Meta+v')
     }, { prepare: onDay, max: 300_000 })
 
+    // Formula rows (FX2, docs/plans/fx2-formula-rows.md, 2.12), on the day:
+    // three numbers and a SUM over the rows above them, then one over a
+    // thousand. Esc leaves a row with no caret anywhere, so the number a
+    // formula reads is reached by a click in the set-up. AUDIT_ONLY can't name
+    // the two steps with a comma in their names.
+    const paste = async (text: string) => {
+      await s.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
+      await s.page.keyboard.press('Meta+v')
+    }
+    /** The caret at the end of the last row on the day reading exactly `text`. */
+    const endOfRow = async (text: string) => {
+      await s.page
+        .locator('.app-main .outline-item-row[data-placement-id] .block-editor-input', { hasText: new RegExp(`^${text}$`) })
+        .last()
+        .click()
+      await s.page.keyboard.press('Meta+ArrowRight')
+    }
+    /** Until the caret's row reads exactly `text`: a paste lands after its key, and a key pressed before then lands first. */
+    const caretIn = (text: string) =>
+      s.page.waitForFunction(t => document.activeElement?.classList.contains('block-editor-input') === true && document.activeElement.textContent === t, text, { timeout: 60_000 })
+    await step('type = on an empty line', () => s.page.keyboard.type('='), {
+      prepare: async () => {
+        await onDay()
+        await s.page.keyboard.press('Enter')
+        await paste('12\n8\n23')
+        await caretIn('23')
+        await s.page.keyboard.press('Enter')
+        await caretIn('')
+        await s.quiet()
+      },
+    })
+    await step('type a formula', () => s.page.keyboard.type('SUM(ABOVE)', { delay: 60 }))
+    await step('leave a formula', () => s.page.keyboard.press('Escape'))
+    await step('a number a formula reads, typed', () => s.page.keyboard.type('5'), { prepare: () => endOfRow('23') })
+    await step('a formula over a thousand rows', async () => {
+      await s.page.keyboard.type('=SUM(ABOVE)', { delay: 60 })
+      await s.page.keyboard.press('Escape')
+    }, {
+      prepare: async () => {
+        // Enter in a formula makes a plain row below it (2.5).
+        await s.page.locator('.app-main .formula-rest').last().click()
+        await s.page.keyboard.press('Meta+ArrowRight')
+        await s.page.keyboard.press('Enter')
+        await paste(Array.from({ length: 1000 }, (_, i) => String(i + 1)).join('\n'))
+        await s.quiet()
+        // A paste this long leaves no caret, and its last row off screen: the day scrolled to its end shows it.
+        const last = s.page.locator('.app-main .outline-item-row[data-placement-id] .block-editor-input', { hasText: /^1000$/ })
+        const deadline = Date.now() + 60_000
+        while ((await last.count()) === 0) {
+          if (Date.now() > deadline) throw new Error('the row 1000 never showed')
+          await s.page.evaluate(() => {
+            let el = document.querySelector<HTMLElement>('.app-main .outline-item-row')
+            while (el !== null && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
+            if (el !== null) el.scrollTop = el.scrollHeight
+          })
+          await pause(s.page, 250)
+        }
+        await endOfRow('1000')
+        await s.page.keyboard.press('Enter')
+        await caretIn('')
+        await s.quiet()
+      },
+      max: 300_000,
+    })
+    await step('a number a formula over a thousand rows reads, typed', () => s.page.keyboard.type('5'), { prepare: () => endOfRow('1000') })
+
     // Finding.
     // From the page: the Trash, left on screen, lists again at every refresh of everything.
     await step('Cmd+F, typing', async () => {

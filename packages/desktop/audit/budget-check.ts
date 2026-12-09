@@ -387,3 +387,27 @@ export function budgetsFrom(small: RunOf, grown: RunOf, before?: Budgets): Budge
     gestures,
   }
 }
+
+/**
+ * The file `--set --only` writes: the gestures named, each as `budgetsFrom`
+ * writes it from the two runs, and every other entry, the runs it came from
+ * and the memory ceiling as `before` holds them. A gesture new to the file
+ * goes after the one before it in the runs' order. A name neither run
+ * measured is refused.
+ */
+export function budgetsOnly(small: RunOf, grown: RunOf, before: Budgets, names: readonly string[]): Budgets {
+  const all = budgetsFrom(small, grown, before)
+  const unknown = names.filter(n => all.gestures[n] === undefined)
+  if (unknown.length > 0) throw new Error(`neither run measured ${unknown.map(n => `"${n}"`).join(', ')}`)
+  const chosen = new Set(names)
+  const order = Object.keys(before.gestures)
+  const runOrder = Object.keys(all.gestures)
+  for (const name of names) {
+    if (order.includes(name)) continue
+    const earlier = runOrder.slice(0, runOrder.indexOf(name)).reverse().find(g => order.includes(g))
+    order.splice(earlier === undefined ? 0 : order.indexOf(earlier) + 1, 0, name)
+  }
+  const gestures: Record<string, Budget> = {}
+  for (const g of order) gestures[g] = present(chosen.has(g) ? all.gestures[g] : before.gestures[g])
+  return { measured: before.measured, memory: before.memory, gestures }
+}

@@ -9,6 +9,7 @@
 //   AUDIT_APP=<build> pnpm test:budgets           runs both, checks them
 //   AUDIT_APP=<build> pnpm test:budgets --set     runs both, writes the ceilings
 //   pnpm test:budgets --read [--set]              checks the last two runs again
+//   … --set --only <gesture> [--only <gesture>]   writes those gestures' ceilings alone
 //
 // The workspaces live in `~/.aleph-budgets` (`BUDGET_WORKSPACES` names
 // another folder): showoff copied without what one computer keeps for
@@ -27,6 +28,7 @@ import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder
 import { modelIn } from './model.js'
 import {
   budgetsFrom,
+  budgetsOnly,
   check,
   COUNTS,
   countsOf,
@@ -71,11 +73,23 @@ function valueOf(name: string): string | undefined {
   const i = args.indexOf(`--${name}`)
   return i === -1 ? undefined : args[i + 1]
 }
-const KNOWN = new Set(['--workspaces', '--from', '--again', '--read', '--set'])
+const KNOWN = new Set(['--workspaces', '--from', '--again', '--read', '--set', '--only'])
+/**
+ * `--only <gesture>`, once a gesture: `--set` writes those alone and leaves
+ * every other entry as it is. A gesture's name can hold a comma, so each
+ * takes a flag of its own.
+ */
+const only: string[] = []
 for (let i = 0; i < args.length; i++) {
-  if (!KNOWN.has(present(args[i]))) stop(`usage: pnpm test:budgets [--workspaces [--from <folder>] [--again]] [--read] [--set]; "${String(args[i])}" is none of them`)
-  if (args[i] === '--from') i++
+  if (!KNOWN.has(present(args[i]))) stop(`usage: pnpm test:budgets [--workspaces [--from <folder>] [--again]] [--read] [--set [--only <gesture>]…]; "${String(args[i])}" is none of them`)
+  if (args[i] === '--only') {
+    const name = args[i + 1]
+    if (name === undefined || name.startsWith('--')) stop('--only names a gesture: --only "type a formula"')
+    only.push(name)
+  }
+  if (args[i] === '--from' || args[i] === '--only') i++
 }
+if (only.length > 0 && !args.includes('--set')) stop('--only goes with --set: it names the gestures --set writes')
 
 /** A folder's blocks, as the probe counts them: an `:ID:` line a block. */
 function blocksIn(dir: string): number {
@@ -235,7 +249,15 @@ function main(): void {
   }
   const runs: Record<Size, RunOf> = { small: readRun('small'), grown: readRun('grown') }
   let budgets = readBudgets()
-  if (flag('set')) {
+  if (flag('set') && only.length > 0) {
+    if (budgets === null) stop(`no budgets at ${FILE}: --only writes into the file --set made`)
+    try {
+      budgets = budgetsOnly(runs.small, runs.grown, budgets, only)
+    } catch (error) {
+      stop(`--only: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    writeFileSync(FILE, `${JSON.stringify(budgets, null, 2)}\n`)
+  } else if (flag('set')) {
     budgets = budgetsFrom(runs.small, runs.grown, budgets ?? undefined)
     writeFileSync(FILE, `${JSON.stringify(budgets, null, 2)}\n`)
   } else if (budgets === null) {

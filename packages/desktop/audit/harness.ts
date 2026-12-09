@@ -122,6 +122,12 @@ export interface Session {
    */
   restart(env?: Record<string, string>): Promise<void>
   /**
+   * Wait, measuring nothing, until both processes have been quiet for
+   * `SETTLE_MS`: a set-up that writes (a paste in a step's `prepare`) ends
+   * with its save's later work, so none of it lands in the gesture after it.
+   */
+  quiet(): Promise<void>
+  /**
    * A second computer opening the same folder for the first time, with its
    * own app data: its open, the join of the document included, measured as
    * `a second computer joins` (EA15). `env` adds to its environment;
@@ -543,6 +549,9 @@ export async function openSession(label: string, source = sourceFolder(), opts: 
       running.app = next.app
       running.page = next.page
       running.cdp = await next.page.context().newCDPSession(next.page)
+    },
+    async quiet() {
+      await meter.waitQuiet(SETTLE_MS, 300_000, Date.now())
     },
     async relaunch() {
       await quitApp(running.app)
