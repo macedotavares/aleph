@@ -14,7 +14,8 @@ import { localDataService } from '../services/local-data-service.js'
 import { outlineArea } from '../lib/chrome.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
-import { SearchSetupPanel, type QuerySource } from './SearchSetupPanel.js'
+import { SearchSetupPanel } from './SearchSetupPanel.js'
+import type { QuerySource } from '../lib/search-draft.js'
 import { Button } from './buttons/Button.js'
 
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.

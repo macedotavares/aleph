@@ -2107,13 +2107,7 @@
     }
   },
   "packages/desktop/src/components/SearchSetupPanel.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

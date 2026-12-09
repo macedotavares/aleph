@@ -36,12 +36,12 @@ Showing 50 of 626, most imported first.
 - `BlockView` (interface) packages/shared/src/types/view.ts, 18 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
+- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `AncestorEntry` (interface) packages/shared/src/types/block.ts, 14 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
-- `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `codeTitle` (function) packages/shared/src/code-block.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
@@ -196,9 +196,9 @@ Showing 60 of 1453, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1612, most imported first.
+Showing 60 of 1623, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 133 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 134 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 50 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 42 files
