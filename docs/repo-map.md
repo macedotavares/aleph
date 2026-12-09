@@ -34,9 +34,9 @@ Showing 50 of 655, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 15 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
@@ -198,7 +198,7 @@ Showing 60 of 1490, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1654, most imported first.
+Showing 60 of 1655, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 134 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

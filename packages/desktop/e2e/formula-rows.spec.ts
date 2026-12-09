@@ -16,6 +16,9 @@
 // mark reads `12,40` and shows its results and an open editor's text in it.
 // The marks beside the text stand on its capitals within 0.75 px, from the
 // pixels, and its colours stand off the ground, in both themes.
+//
+// A formula's page title is its row's text: in the workspace's marks, kept with
+// a point, `#` a character, and shown again at a new mark while it is open.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -297,6 +300,39 @@ test('a comma decimal mark reads 12,40, and shows results and an open formula in
     // The file keeps the formula in its one form.
     await page.keyboard.press('Escape')
     expect(file(ws.dir)).toContain('*** Share =12.4*0.5\n:KIND: formula\n')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a formula’s page title, with a comma mark, shows the formula in its marks, keeps what is typed with a point, types # as a character and follows a change of mark', async () => {
+  const ws = await launchWith(LOOK(['12,40', '8,15', '23,00']))
+  const { page } = ws
+  const title = page.locator('.app-main:not(.app-main--side) .hoist-title')
+  try {
+    await gotoSection(page, 'Notebook')
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ numbers: { decimalMark: ',', separator: ';' } }))
+    await expect(rest(page, SHARE).locator('.formula-value')).toHaveText('6,2')
+    await row(page, SHARE).locator('.outline-item-bullet').first().dblclick()
+    // The title is the formula's text, at rest as while editing (step 10's note), in the workspace's marks.
+    await expect(title).toHaveText(exactly('Share =12,4*0,5'))
+    await title.click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type('+0,25')
+    await expect.poll(() => file(ws.dir)).toContain('*** Share =12.4*0.5+0.25\n:KIND: formula\n')
+    // `#` starts an error's token in a formula: no tag menu.
+    await page.keyboard.type(' #')
+    await page.waitForTimeout(300)
+    await expect(page.locator('.mention-autocomplete')).toHaveCount(0)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => focusedText(page)).toBe('Share =12,4*0,5+0,25')
+    // A point mark while the title is open: its text in the new marks, the file as it was.
+    await page.evaluate(() => window.aleph.setWorkspaceSettings({ numbers: { decimalMark: '.', separator: ',' } }))
+    await expect.poll(() => focusedText(page)).toBe('Share =12.4*0.5+0.25')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(500)
+    expect(file(ws.dir)).toContain('*** Share =12.4*0.5+0.25\n:KIND: formula\n')
   } finally {
     await ws.close()
   }

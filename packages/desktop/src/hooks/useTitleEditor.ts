@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
-import { canonicalTagName, displayTagName } from '@aleph/shared'
+import { canonicalTagName, displayTagName, FORMULA_KIND } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import {
   caretInInlineCode,
@@ -15,6 +15,7 @@ import {
   setEditorContent,
   syncAutoLinks,
 } from '../lib/editor-dom.js'
+import { keptFormula, shownFormula } from '../lib/formula-text.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
@@ -24,6 +25,7 @@ import { rawLocalDataService } from '../services/local-data-service.js'
 import { commitTagName } from '../services/tag-names.js'
 import { useAutoRenamePills } from './useAutoRenamePills.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
+import { useShownAtTheMarks } from './useFormulaRow.js'
 import { useCompositionRepair } from './useCompositionRepair.js'
 import type { useBlock } from './useBlock.js'
 import { useOutsideText } from './useOutsideText.js'
@@ -50,7 +52,10 @@ interface TitleEditorArgs {
  * The hoisted title's text (docs/plans/split-outliner.md, seam 3): painted
  * once at load, saved on a timer and on unmount, the typing's history steps,
  * a write elsewhere taken in, the `#` menu opened by typing and its pick, the
- * composition listeners, Clear formatting, focus and blur.
+ * composition listeners, Clear formatting, focus and blur. A formula's title
+ * (FX2, docs/plans/fx2-formula-rows.md 2.5) is its row's editor's text: shown
+ * at the workspace's marks, kept in its stored form, with no `#` menu, code or
+ * emphasis.
  */
 export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskPrefixRef, addTag, promptRequired }: TitleEditorArgs) {
   const { tagQuery, setTagQuery, setTagWordStart, tagAnchorRef, closeTag } = tagMenu
@@ -60,15 +65,19 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   const pendingSave = useRef<string | null>(null)
   const initialized = useRef(false)
   const textAtFocus = useRef('')
+  const isFormula = (block?.kind ?? null) === FORMULA_KIND
+  const formulaRef = useRef(isFormula)
+  formulaRef.current = isFormula
 
   // Paint initial content exactly once, when the block first loads.
   // After that the DOM owns the content — same pattern as useBlockEditor.
   useEffect(() => {
     if (initialized.current) return
     if (!block || !ref.current) return
-    setEditorContent(ref.current, isTagTitle ? displayTagName(block.content) : block.content)
+    setEditorContent(ref.current, isTagTitle ? displayTagName(block.content) : isFormula ? shownFormula(block.content) : block.content)
     initialized.current = true
-  }, [block, isTagTitle, ref])
+  }, [block, isTagTitle, isFormula, ref])
+  useShownAtTheMarks(isFormula, ref)
 
   // A typing save deferred a rename's labels, and the edit hasn't ended
   // (docs/plans/other-names.md); the row editor's rule, `useBlockEditor`.
@@ -87,7 +96,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       labelsDeferred.current = true
       savesInFlight.current++
       try {
-        const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+        const stored = await rawLocalDataService.updateBlock(blockId, formulaRef.current ? keptFormula(content) : content, null, { labelsLater: true })
         outsideStored.current(stored.content)
       } finally {
         savesInFlight.current--
@@ -110,7 +119,8 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   const outside = useOutsideText({
     blockId,
     ref,
-    shown: isTagTitle ? displayTagName : undefined,
+    shown: isTagTitle ? displayTagName : isFormula ? shownFormula : undefined,
+    kept: isFormula ? keptFormula : undefined,
     busy: () => saveTimer.current !== null || savesInFlight.current > 0 || tagAnchorRef.current !== -1,
     onTaken: (text) => {
       textAtFocus.current = text
@@ -123,8 +133,8 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       const el = ref.current
       if (!el) return
       // Code spans back in shape, and backticks just closed made code, as in
-      // a row (C2).
-      repairInlineCode(el, { event: e.nativeEvent })
+      // a row (C2). A formula holds no code (FX2).
+      if (!formulaRef.current) repairInlineCode(el, { event: e.nativeEvent })
       // Detect # query at the caret. Visible text is what the user sees and
       // typed (pills resolve to their labels); offsets line up with the
       // editor-dom helpers used to strip the trigger text on apply.
@@ -141,9 +151,10 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
         cursor = 0
       }
       // A paste is text, whatever it holds; the menu opens on typing alone,
-      // and only where a word starts (`findTriggerQuery`).
+      // and only where a word starts (`findTriggerQuery`). In a formula `#`
+      // starts an error's token and types as a character (FX2).
       const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
-      let trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el))
+      let trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el), formulaRef.current)
       // Inside code, typing stays text: no menu (C2).
       if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursor))) trigger = null
       if (trigger?.kind === 'tag') {
@@ -173,11 +184,11 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   useCompositionRepair(ref)
 
   // A change of format (emphasis, inline code, Clear formatting), a step of
-  // its own, as on the row. A tag's name is a word, never styled: it rings,
-  // as a change the selection refuses does.
+  // its own, as on the row. A tag's name is a word and a formula a formula,
+  // never styled: each rings, as a change the selection refuses does.
   const formatStep = useCallback(
     (el: HTMLDivElement, change: (el: HTMLDivElement) => 'changed' | 'refused') => {
-      if (isTagTitle) {
+      if (isTagTitle || formulaRef.current) {
         ringRowBell(el)
         return
       }

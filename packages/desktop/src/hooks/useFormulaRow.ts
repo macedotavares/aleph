@@ -71,12 +71,12 @@ export function useFormulaRow({ item, atKey, canBecome, divRef, bump }: FormulaR
 }
 
 /**
- * A formula's editor follows a change of the workspace's marks (Settings ›
- * Numbers): its text, read in the marks it was shown in, is shown again in the
- * new ones, its caret kept at its offset. The index keeps one form, so
- * nothing is written.
+ * A formula's editor (its row's, its hoisted title's) follows a change of the
+ * workspace's marks (Settings › Numbers): its text, read in the marks it was
+ * shown in, is shown again in the new ones, its caret kept at its offset. The
+ * index keeps one form, so nothing is written.
  */
-function useShownAtTheMarks(isFormula: boolean, divRef: React.RefObject<HTMLDivElement | null>): void {
+export function useShownAtTheMarks(isFormula: boolean, divRef: React.RefObject<HTMLDivElement | null>): void {
   const numbers = useWorkspaceSetting('numbers')
   const shownIn = useRef(numbers)
   useEffect(() => {
