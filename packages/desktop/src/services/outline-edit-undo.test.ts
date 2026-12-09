@@ -1,0 +1,126 @@
+// A row gesture at the key with the real undo history behind it (test audit
+// RB10, what step 12's cases left to a spy): a refused edit leaves no undo
+// step, so the next undo takes the step before it; an edit's undo and redo
+// replay at the key, landed and sent; and an undo or a redo the main process
+// refuses goes back on its stack, to be tried again. The main process is a
+// stand-in that answers or refuses, and the landing a spy bridge.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { OutlineEdit, OutlineOp } from '@aleph/shared'
+import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
+import { historyStore } from './history/history-store.js'
+import { editAtKey } from './outline-edit.js'
+
+const mocks = vi.hoisted(() => ({ apply: vi.fn(), bell: vi.fn() }))
+vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply } }))
+vi.mock('../lib/row-bell.js', () => ({ ringRowBell: mocks.bell }))
+
+const tab: OutlineOp = { kind: 'move', placementId: 'p-a', blockId: 'a', from: { parentId: 'home', position: 'a1' }, to: { parentId: 'b', position: 'a0' } }
+const swap: OutlineOp = {
+  kind: 'move',
+  placementId: 'p-c',
+  blockId: 'c',
+  from: { parentId: 'home', position: 'a2' },
+  to: { parentId: 'home', position: 'a05' },
+}
+
+let bridge: LandingBridge & { landEdit: ReturnType<typeof vi.fn>; settleEdit: ReturnType<typeof vi.fn> }
+
+/** Each edit the stand-in main process was sent, as its ops. */
+const sent = (): OutlineOp[][] => mocks.apply.mock.calls.map((call) => (call[0] as OutlineEdit).ops)
+/** Each edit the window landed, as its ops. */
+const landed = (): OutlineOp[][] => bridge.landEdit.mock.calls.map((call) => call[0] as OutlineOp[])
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+beforeEach(() => {
+  bridge = { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => 7), settleEdit: vi.fn(), editRows: vi.fn(() => undefined) }
+  setBumpBridge(bridge)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+    run()
+    return 1
+  })
+  mocks.apply.mockReset()
+  mocks.bell.mockReset()
+  mocks.apply.mockResolvedValue({ receipts: [] })
+  historyStore.clear()
+})
+
+afterEach(() => {
+  setBumpBridge(null)
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('a gesture at the key the main process refuses', () => {
+  it('leaves no undo step: the next undo takes the step before it', async () => {
+    editAtKey({ label: 'move-up', edit: { ops: [swap] }, primaryBlockId: 'c' })
+    await flush()
+    mocks.apply.mockRejectedValueOnce(new Error('a row is not where the window found it'))
+    editAtKey({ label: 'tab-indent', edit: { ops: [tab] }, primaryBlockId: 'a' })
+    await flush()
+    expect(bridge.settleEdit).toHaveBeenLastCalledWith(7, false)
+    expect(mocks.bell).toHaveBeenCalledOnce()
+    await historyStore.undo()
+    expect(landed()).toHaveLength(3)
+    expect(sent().at(-1)).toMatchObject([
+      { kind: 'move', placementId: 'p-c', from: { parentId: 'home', position: 'a05' }, to: { parentId: 'home', position: 'a2' } },
+    ])
+  })
+
+  it('alone, leaves nothing to undo: the undo lands and sends nothing, and rings', async () => {
+    mocks.apply.mockRejectedValueOnce(new Error('refused'))
+    editAtKey({ label: 'tab-indent', edit: { ops: [tab] }, primaryBlockId: 'a' })
+    await flush()
+    await historyStore.undo()
+    expect(landed()).toHaveLength(1)
+    expect(sent()).toHaveLength(1)
+    expect(mocks.bell).toHaveBeenCalledTimes(2)
+    expect(historyStore.hasRedo()).toBe(false)
+  })
+})
+
+describe('an edit made at the key, undone and redone', () => {
+  it('replays its undo and its redo at the key, landed and sent, with the fill its move named', async () => {
+    editAtKey({ label: 'tab-indent', edit: { ops: [tab] }, primaryBlockId: 'a' })
+    await flush()
+    const first = sent()[0]?.[0]
+    const fill = first?.kind === 'move' ? first.fill : undefined
+    expect(fill).toBeTypeOf('string')
+    await historyStore.undo()
+    const back = { kind: 'move', placementId: 'p-a', from: { parentId: 'b', position: 'a0' }, to: { parentId: 'home', position: 'a1' }, unfill: fill }
+    expect(landed().at(-1)).toMatchObject([back])
+    expect(sent().at(-1)).toMatchObject([back])
+    expect(historyStore.hasRedo()).toBe(true)
+    await flush()
+    await historyStore.redo()
+    expect(sent().at(-1)).toMatchObject([{ ...tab, fill }])
+    expect(historyStore.hasRedo()).toBe(false)
+  })
+
+  it('puts an undo the main process refuses back on the undo stack, to be tried again', async () => {
+    editAtKey({ label: 'tab-indent', edit: { ops: [tab] }, primaryBlockId: 'a' })
+    await flush()
+    mocks.apply.mockRejectedValueOnce(new Error('refused'))
+    await historyStore.undo()
+    await flush()
+    expect(historyStore.hasRedo()).toBe(false)
+    await historyStore.undo()
+    expect(sent()).toHaveLength(3)
+    expect(sent()[2]).toEqual(sent()[1])
+  })
+
+  it('puts a redo the main process refuses back on the redo stack, to be tried again', async () => {
+    editAtKey({ label: 'tab-indent', edit: { ops: [tab] }, primaryBlockId: 'a' })
+    await flush()
+    await historyStore.undo()
+    await flush()
+    mocks.apply.mockRejectedValueOnce(new Error('refused'))
+    await historyStore.redo()
+    await flush()
+    expect(historyStore.hasRedo()).toBe(true)
+    await historyStore.redo()
+    expect(sent()).toHaveLength(4)
+    expect(sent()[3]).toEqual(sent()[2])
+  })
+})
