@@ -297,23 +297,23 @@ Each step that writes a string runs it through the `ux-writing` skill with [`doc
 
 - **Function descriptions**, in `@aleph/shared`'s `formula/words.ts`, `FORMULA_FUNCTION_WORDS`, one phrase each, no full stop (a phrase, by the guide's mechanics):
   - SUM: "Adds up numbers and lists"
-  - AVERAGE: "The average of numbers and lists"
-  - MIN: "The smallest number, or the earliest date"
-  - MAX: "The largest number, or the latest date"
+  - AVERAGE: "Averages numbers and lists"
+  - MIN: "Finds the smallest number, or the earliest date"
+  - MAX: "Finds the largest number, or the latest date"
   - COUNT: "Counts the numbers and dates"
-  - COUNTA: "Counts what isn’t empty"
-  - ROUND: "Rounds a number to a number of digits"
-  - ABS: "A number without its sign"
-  - IF: "One value when a test holds, another when it fails"
-  - AND: "TRUE when every test holds"
-  - OR: "TRUE when any test holds"
-  - NOT: "The opposite of a test"
-  - IFERROR: "A fallback for a value that is an error"
-  - SUMIF: "Adds up the items that meet a criterion"
-  - COUNTIF: "Counts the items that meet a criterion"
-  - TODAY: "Today’s date"
+  - COUNTA: "Counts the values that aren’t empty"
+  - ROUND: "Rounds a number to the number of digits you choose"
+  - ABS: "Gives a number without its sign"
+  - IF: "Gives one value when a test holds, another when it fails"
+  - AND: "Gives TRUE when every test holds"
+  - OR: "Gives TRUE when any test holds"
+  - NOT: "Gives the opposite of a test"
+  - IFERROR: "Gives a fallback when a value is an error"
+  - SUMIF: "Adds up the nodes in a list that meet a criterion"
+  - COUNTIF: "Counts the nodes in a list that meet a criterion"
+  - TODAY: "Gives today’s date"
 - **Word descriptions**, `FORMULA_WORD_WORDS`:
-  - CHILDREN: "The nodes under this formula"
+  - CHILDREN: "This formula’s children"
   - ABOVE: "The siblings above this formula"
   - TRUE: "The value true"
   - FALSE: "The value false"
@@ -359,6 +359,10 @@ Each commit message ends with the attribution line. Unit tests run through the g
   - `formula/functions.test.ts` (new): every argument of every signature has `takes`, and 2.2's table holds row by row.
   - `words.test.ts`: every function in `FORMULA_FUNCTIONS` and every word but `THIS` has a description; no description holds a banned word or an antithesis (the existing check's lists).
 - Check: in `packages/shared`, `pnpm exec vitest run src/formula` passes (309 today, plus the new ones) and `pnpm typecheck` is clean; in `packages/desktop`, `pnpm typecheck` is clean. `functions.test.ts` fails before the step.
+- **As built, 2026-12-10** (an Opus 5.5 executor). `functions.test.ts` failed before the step (16 of 18) and passes after it; `pnpm exec vitest run src/formula` in `packages/shared` gives 330 passed, 11 files; the typecheck of shared and desktop is clean. What differs from the list above:
+  - **`AncestorEntry` moved to its own file**, `packages/shared/src/types/ancestor.ts`, exported from the package's index as before. Imported from `types/block.ts`, it closed a cycle of imports (`block.ts` → `row-facts.ts` → `formula.ts` → `block.ts`), which dependency-cruiser's `no-circular` refuses. `block.ts`, `view.ts`, `workspace.ts` and `formula.ts` import it from there; every other caller reads it from `@aleph/shared`, unchanged.
+  - **The copy pass** (the `ux-writing` skill and the guide) put every function's description in one form, a verb first, and moved a few words to the guide's: 2.13's list above holds the result. AVERAGE, MIN, MAX, ABS, IF, AND, OR, NOT, IFERROR and TODAY gained their verb; COUNTA says "the values that aren’t empty"; ROUND says "the number of digits you choose"; SUMIF and COUNTIF say "the nodes in a list" ("item" is no word of the guide's); CHILDREN says "This formula’s children" (the guide's word, one level down). The words are nouns, so their descriptions stay noun phrases. No new word for the guide.
+  - `words.test.ts` also checks that no description ends in a full stop or holds a straight apostrophe.
 
 **2. The place under the caret, and the signature's parts** (Opus 5.5, high).
 - Files: `formula/slot.ts` (`formulaSlotAt`, 2.1), `formula/signature-parts.ts` (`signatureParts`, 2.6), `formula/index.ts`, and the shared folder's `README.md` Exports line.

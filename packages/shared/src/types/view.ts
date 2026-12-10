@@ -4,7 +4,7 @@
 // the file, on the block, as `:SORT:`, `:GROUP:`, `:FILTER:` and `:SHOW:`;
 // the file keeps the rows in your order.
 
-import type { AncestorEntry } from './block.js'
+import type { AncestorEntry } from './ancestor.js'
 import type { SearchQuery } from './search.js'
 import { LIBRARY_BLOCK_ID } from '../constants/index.js'
 import { present } from '../present'

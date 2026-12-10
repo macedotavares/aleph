@@ -3,7 +3,7 @@
 // process, the window and the snapshot (which carries them to the phone) say
 // the same. The token shows first (`#NAME?`), then the words.
 
-import type { FormulaNode, FormulaWhy, ParsedFormula } from '../types/formula.js'
+import type { FormulaNode, FormulaWhy, FormulaWord, ParsedFormula } from '../types/formula.js'
 import { ZWSP } from '../org-code.js'
 import type { ErrorValue } from './values.js'
 
@@ -35,6 +35,40 @@ const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name'>, stri
   'division-by-zero': 'This formula divides by zero.',
   'out-of-range': 'The result is too large to hold, or isn’t a number.',
   'lists-differ': 'SUMIF’s two lists differ in length.',
+}
+
+/**
+ * What each function does, one phrase each, shown under its name in the
+ * formula picker (FX3, docs/plans/fx3-picking-and-pointing.md 2.13).
+ */
+export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
+  SUM: 'Adds up numbers and lists',
+  AVERAGE: 'Averages numbers and lists',
+  MIN: 'Finds the smallest number, or the earliest date',
+  MAX: 'Finds the largest number, or the latest date',
+  COUNT: 'Counts the numbers and dates',
+  COUNTA: 'Counts the values that aren’t empty',
+  ROUND: 'Rounds a number to the number of digits you choose',
+  ABS: 'Gives a number without its sign',
+  IF: 'Gives one value when a test holds, another when it fails',
+  AND: 'Gives TRUE when every test holds',
+  OR: 'Gives TRUE when any test holds',
+  NOT: 'Gives the opposite of a test',
+  IFERROR: 'Gives a fallback when a value is an error',
+  SUMIF: 'Adds up the nodes in a list that meet a criterion',
+  COUNTIF: 'Counts the nodes in a list that meet a criterion',
+  TODAY: 'Gives today’s date',
+}
+
+/**
+ * What each word the picker offers stands for (FX3 2.13). `THIS` is left
+ * out: its one use is a field of the row, which FX4 builds.
+ */
+export const FORMULA_WORD_WORDS: Readonly<Record<Exclude<FormulaWord, 'THIS'> | 'TRUE' | 'FALSE', string>> = {
+  CHILDREN: 'This formula’s children',
+  ABOVE: 'The siblings above this formula',
+  TRUE: 'The value true',
+  FALSE: 'The value false',
 }
 
 /** The few words an error says, for why it is and what it names. */

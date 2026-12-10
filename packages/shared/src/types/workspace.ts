@@ -1,4 +1,4 @@
-import type { AncestorEntry } from './block.js'
+import type { AncestorEntry } from './ancestor.js'
 import { DEFAULT_APPEARANCE, DEFAULT_TEXT_SETTINGS, type AppearanceSettings, type TextSettings } from './appearance.js'
 import type { Keymap } from './keymap.js'
 import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from './link-preview.js'

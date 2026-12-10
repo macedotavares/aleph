@@ -3,6 +3,7 @@ import type { SystemVariableId } from '../system-variables.js'
 import type { BlockView, ViewPlace } from './view.js'
 import type { SearchQuery } from './search.js'
 import type { RowFacts } from './row-facts.js'
+import type { AncestorEntry } from './ancestor.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
@@ -1047,11 +1048,6 @@ export interface CalendarPath {
 // ---------------------------------------------------------------------------
 // References / Backlinks
 // ---------------------------------------------------------------------------
-
-export interface AncestorEntry {
-  blockId: string
-  content: string
-}
 
 // A block listed by one of its places, with the path to it: a row as its
 // list's read brings it (EA6), whole, with its tags, counts and facts.

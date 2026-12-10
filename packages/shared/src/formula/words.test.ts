@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { FormulaWhy } from '../types/formula.js'
 import { formulaOptionsFor } from './canonical.js'
-import { parseFormula } from './parse.js'
+import { FORMULA_FUNCTIONS } from './functions.js'
+import { FORMULA_WORDS, parseFormula } from './parse.js'
 import { fail } from './values.js'
-import { errorDetail, formulaErrorWords } from './words.js'
+import { errorDetail, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, formulaErrorWords } from './words.js'
 
 const DOT = formulaOptionsFor('.')
 
@@ -22,9 +23,32 @@ const WHYS: Array<[FormulaWhy, Parameters<typeof fail>[0]]> = [
   ['lists-differ', '#VALUE!'],
 ]
 
+/** The words no copy holds: the tone rules' intensifiers and antitheses. */
+const BANNED = /\b(genuinely|honestly|truly|frankly|really|actually)\b|rather than|instead of|, not |not .* but /iu
+
 function detailOf(text: string) {
   return errorDetail(text, parseFormula(text, DOT))
 }
+
+describe('the picker’s descriptions (FX3)', () => {
+  it('describe every function', () => {
+    for (const name of FORMULA_FUNCTIONS.keys()) expect(FORMULA_FUNCTION_WORDS[name], name).toMatch(/\S/u)
+    expect(Object.keys(FORMULA_FUNCTION_WORDS).sort()).toEqual([...FORMULA_FUNCTIONS.keys()].sort())
+  })
+
+  it('describe every word but THIS, and TRUE and FALSE', () => {
+    const words = [...FORMULA_WORDS].filter((w) => w !== 'THIS')
+    expect(Object.keys(FORMULA_WORD_WORDS).sort()).toEqual([...words, 'TRUE', 'FALSE'].sort())
+  })
+
+  it('are phrases with no full stop, no banned word and no antithesis', () => {
+    for (const text of [...Object.values(FORMULA_FUNCTION_WORDS), ...Object.values(FORMULA_WORD_WORDS)]) {
+      expect(text).not.toMatch(BANNED)
+      expect(text).not.toMatch(/\.$/u)
+      expect(text).not.toMatch(/'/u)
+    }
+  })
+})
 
 describe('formulaErrorWords', () => {
   it.each(WHYS)('has words for %s', (why, code) => {
@@ -33,8 +57,7 @@ describe('formulaErrorWords', () => {
   })
 
   it('has no banned word and no antithesis', () => {
-    const banned = /\b(genuinely|honestly|truly|frankly|really|actually)\b|rather than|instead of|, not |not .* but /iu
-    for (const [why, code] of WHYS) expect(formulaErrorWords(fail(code, why), { word: 'FOO', rest: 'x' })).not.toMatch(banned)
+    for (const [why, code] of WHYS) expect(formulaErrorWords(fail(code, why), { word: 'FOO', rest: 'x' })).not.toMatch(BANNED)
   })
 
   it('says nothing after the = sign', () => {

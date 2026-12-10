@@ -4,6 +4,8 @@
 // main process that keeps formulas current (FX2). The phone shows the values
 // the Mac works out, from the snapshot, until it edits (M7).
 
+import type { AncestorEntry } from './ancestor.js'
+
 /** The spreadsheets' error tokens. `#ERROR!` is a formula that doesn't parse, as Google Sheets has it. */
 export type FormulaErrorCode = '#DIV/0!' | '#VALUE!' | '#NAME?' | '#REF!' | '#NUM!' | '#ERROR!'
 
@@ -159,15 +161,58 @@ export type KeptFormula = { readonly value: FormulaValue } | { readonly pending:
 /** What a function's argument takes: one value, a list, or either (a link standing for a value or its rows). */
 export type FormulaSlot = 'value' | 'list' | 'either'
 
+/** What a place must yield (FX3, docs/plans/fx3-picking-and-pointing.md 2.2): a number, a test, or any value. */
+export type FormulaTakes = 'number' | 'test' | 'any'
+
 /** A function's signature, which the picker and the signature hint read (FX3). */
 export interface FormulaSignature {
   readonly name: string
   readonly args: ReadonlyArray<{
     readonly name: string
     readonly slot: FormulaSlot
+    /** What the argument must yield, for what fits it in the picker and in pointing. */
+    readonly takes: FormulaTakes
     readonly optional?: true
     readonly repeat?: true
   }>
   /** What it gives, for the picker's filter. */
   readonly gives: 'number' | 'date' | 'boolean' | 'value'
 }
+
+/** The place under a caret: its shape and what it must yield (FX3 2.1). */
+export interface FormulaSlotShape {
+  readonly shape: FormulaSlot
+  readonly takes: FormulaTakes
+}
+
+/** What a formula holds at a caret, as the picker, the signature and pointing read it (FX3 2.1). */
+export interface FormulaCaret {
+  /** What the place under the caret takes; null where an operator or the end is due, inside a string, a link or a field's brackets, or in the name before `=`. */
+  readonly slot: FormulaSlotShape | null
+  /** The bare word the caret ends, as typed so far: its span in the text. */
+  readonly word: { readonly from: number; readonly to: number; readonly text: string } | null
+  /** The innermost call around the caret whose name is a function's: where its name starts, where its `(` is, and the argument the caret is in (0-based). */
+  readonly call: { readonly name: string; readonly from: number; readonly open: number; readonly arg: number } | null
+}
+
+/** How a node fits a place: as a link to it, or summed, `SUM(link)` (FX3 2.2). */
+export type FormulaFitAs = 'link' | 'sum'
+
+/** A node the formula picker offers, with what it would bring (FX3 2.3). */
+export interface FormulaCandidate {
+  readonly id: string
+  /** As a link to it is labelled (`labelOf`): a formula's name, a row's text. */
+  readonly label: string
+  readonly as: FormulaFitAs
+  readonly ancestors: AncestorEntry[]
+  readonly tags: string[]
+  /** What a link to it yields, when it is taken as a value. */
+  readonly value?: KeptFormula
+  /** How many rows it has (`list_rows`), when taken as a list or summed; a search node's results when the kept searches hold them. */
+  readonly rows?: number
+  /** Found as what the word may have meant (S5's near rows). */
+  readonly near?: true
+}
+
+/** A formula body worked out for the picker and kept nowhere: its result, or a list too long to read for a preview (FX3 2.3). */
+export type FormulaPreview = KeptFormula | { readonly tooLong: true }

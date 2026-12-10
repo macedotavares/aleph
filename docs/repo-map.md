@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 655, most imported first.
+Showing 50 of 656, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -34,13 +34,13 @@ Showing 50 of 655, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
+- `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 16 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
-- `AncestorEntry` (interface) packages/shared/src/types/block.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files

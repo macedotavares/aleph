@@ -4,7 +4,7 @@
 // where Aleph differs on purpose, dates, which never show as serial numbers,
 // and SUMIF's two lists, which must be of one length.
 
-import type { FormulaSignature, FormulaValue } from '../types/formula.js'
+import type { FormulaSignature, FormulaTakes, FormulaValue } from '../types/formula.js'
 import type { Arg, FormulaCall } from './call.js'
 import { criterion } from './criteria.js'
 import { approxAdd, readNumber, roundHalfAway } from './numbers.js'
@@ -148,12 +148,13 @@ interface FormulaFunction extends FormulaSignature {
   run(call: FormulaCall): FormulaValue
 }
 
-const repeat = (name: string): FormulaSignature['args'][number] => ({ name, slot: 'either', repeat: true })
+/** A repeated argument, where a value or a list is taken, each item yielding `takes`. */
+const repeat = (name: string, takes: FormulaTakes): FormulaSignature['args'][number] => ({ name, slot: 'either', takes, repeat: true })
 
 const DEFINITIONS: readonly FormulaFunction[] = [
   {
     name: 'SUM',
-    args: [repeat('number')],
+    args: [repeat('number', 'number')],
     gives: 'number',
     run(call) {
       const values = numbers(call)
@@ -162,7 +163,7 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   },
   {
     name: 'AVERAGE',
-    args: [repeat('number')],
+    args: [repeat('number', 'number')],
     gives: 'number',
     run(call) {
       const values = numbers(call)
@@ -173,19 +174,19 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   },
   {
     name: 'MIN',
-    args: [repeat('number')],
+    args: [repeat('number', 'number')],
     gives: 'value',
     run: (call) => extreme(call, (a, b) => a < b),
   },
   {
     name: 'MAX',
-    args: [repeat('number')],
+    args: [repeat('number', 'number')],
     gives: 'value',
     run: (call) => extreme(call, (a, b) => a > b),
   },
   {
     name: 'COUNT',
-    args: [repeat('value')],
+    args: [repeat('value', 'any')],
     gives: 'number',
     run(call) {
       let n = 0
@@ -198,7 +199,7 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   },
   {
     name: 'COUNTA',
-    args: [repeat('value')],
+    args: [repeat('value', 'any')],
     gives: 'number',
     run(call) {
       let n = 0
@@ -209,8 +210,8 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   {
     name: 'ROUND',
     args: [
-      { name: 'number', slot: 'value' },
-      { name: 'digits', slot: 'value', optional: true },
+      { name: 'number', slot: 'value', takes: 'number' },
+      { name: 'digits', slot: 'value', takes: 'number', optional: true },
     ],
     gives: 'number',
     run(call) {
@@ -223,7 +224,7 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   },
   {
     name: 'ABS',
-    args: [{ name: 'number', slot: 'value' }],
+    args: [{ name: 'number', slot: 'value', takes: 'number' }],
     gives: 'number',
     run(call) {
       const n = toNumber(call.value(0).v, call.options.decimalMark)
@@ -233,9 +234,9 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   {
     name: 'IF',
     args: [
-      { name: 'test', slot: 'value' },
-      { name: 'then', slot: 'value' },
-      { name: 'else', slot: 'value', optional: true },
+      { name: 'test', slot: 'value', takes: 'test' },
+      { name: 'then', slot: 'value', takes: 'any' },
+      { name: 'else', slot: 'value', takes: 'any', optional: true },
     ],
     gives: 'value',
     run(call) {
@@ -247,19 +248,19 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   },
   {
     name: 'AND',
-    args: [repeat('test')],
+    args: [repeat('test', 'test')],
     gives: 'boolean',
     run: (call) => logical(call, true),
   },
   {
     name: 'OR',
-    args: [repeat('test')],
+    args: [repeat('test', 'test')],
     gives: 'boolean',
     run: (call) => logical(call, false),
   },
   {
     name: 'NOT',
-    args: [{ name: 'test', slot: 'value' }],
+    args: [{ name: 'test', slot: 'value', takes: 'test' }],
     gives: 'boolean',
     run(call) {
       const test = toBoolean(call.value(0).v)
@@ -269,8 +270,8 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   {
     name: 'IFERROR',
     args: [
-      { name: 'value', slot: 'value' },
-      { name: 'fallback', slot: 'value' },
+      { name: 'value', slot: 'value', takes: 'any' },
+      { name: 'fallback', slot: 'value', takes: 'any' },
     ],
     gives: 'value',
     run(call) {
@@ -281,9 +282,9 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   {
     name: 'SUMIF',
     args: [
-      { name: 'list', slot: 'list' },
-      { name: 'criterion', slot: 'value' },
-      { name: 'sum list', slot: 'list', optional: true },
+      { name: 'list', slot: 'list', takes: 'any' },
+      { name: 'criterion', slot: 'value', takes: 'any' },
+      { name: 'sum list', slot: 'list', takes: 'any', optional: true },
     ],
     gives: 'number',
     run(call) {
@@ -306,8 +307,8 @@ const DEFINITIONS: readonly FormulaFunction[] = [
   {
     name: 'COUNTIF',
     args: [
-      { name: 'list', slot: 'list' },
-      { name: 'criterion', slot: 'value' },
+      { name: 'list', slot: 'list', takes: 'any' },
+      { name: 'criterion', slot: 'value', takes: 'any' },
     ],
     gives: 'number',
     run(call) {
