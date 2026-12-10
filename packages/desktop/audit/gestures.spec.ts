@@ -332,6 +332,66 @@ test('the gestures', async () => {
     })
     await step('a number a formula over a thousand rows reads, typed', () => s.page.keyboard.type('5'), { prepare: () => endOfRow('1000') })
 
+    // Picking and pointing (FX3, docs/plans/fx3-picking-and-pointing.md,
+    // step 9), on the day, below FX2's last formula so its ABOVE reads none
+    // of these rows: a list of three numbers, then a formula that picks it
+    // and points at one of them. The pointer rests on the row until its frame
+    // shows, as a hand passes over a row before pressing it; the one
+    // `formula_fits` its arrival asks is pointing's own work, so it is
+    // measured with the press. Undo takes the rows out again after, so the
+    // steps below write the day's file as they did before these.
+    const fx3 = ['type a word in a formula', 'pick in the formula picker', 'point at a row in a formula']
+    const groceries = 'Audit groceries'
+    const listed = s.page.locator('.app-main .outline-item-row[data-placement-id] .block-editor-input', { hasText: new RegExp(`^${groceries}$`) })
+    await step('type a word in a formula', async () => {
+      await s.page.keyboard.type('=SUM(Audit', { delay: 60 })
+      await s.page.locator('.formula-picker', { hasText: groceries }).waitFor({ timeout: 60_000 })
+    }, {
+      prepare: async () => {
+        const formulas = s.page.locator('.app-main .formula-rest')
+        if ((await formulas.count()) > 0) {
+          await formulas.last().click()
+          await s.page.keyboard.press('Meta+ArrowRight')
+        } else {
+          await onDay()
+        }
+        await s.page.keyboard.press('Enter')
+        await caretIn('')
+        await s.page.keyboard.type(groceries)
+        await s.page.keyboard.press('Enter')
+        await s.page.keyboard.press('Tab')
+        await paste('12.40\n8.15\n23.00')
+        await caretIn('23.00')
+        await s.page.keyboard.press('Enter')
+        await caretIn('')
+        await s.page.keyboard.press('Shift+Tab')
+        await caretIn('')
+        await s.quiet()
+      },
+    })
+    await step('pick in the formula picker', () => s.page.keyboard.press('Enter'))
+    await step('point at a row in a formula', async () => {
+      const number = s.page.locator('.app-main .outline-item-row[data-placement-id] .block-editor-input', { hasText: /^23\.00$/ }).last()
+      await number.hover()
+      await s.page.locator('.app-main .is-pointing-target').first().waitFor({ timeout: 60_000 })
+      await number.click()
+      await s.page.locator('.app-main .block-editor-input:focus .inline-link', { hasText: /^23\.00$/ }).waitFor({ timeout: 60_000 })
+    }, {
+      prepare: async () => {
+        await s.page.keyboard.type(')+')
+        await s.quiet()
+      },
+    })
+    if (ONLY === null || fx3.some(name => ONLY.has(name))) {
+      await s.page.keyboard.press('Escape')
+      for (let i = 0; i < 30 && (await listed.count()) > 0; i++) {
+        await s.page.keyboard.press('Meta+z')
+        await pause(s.page, 200)
+      }
+      await s.quiet()
+      console.log(`FX3's rows ${(await listed.count()) === 0 ? 'taken out by undo' : 'still on the day'}`)
+    }
+
     // Finding.
     // From the page: the Trash, left on screen, lists again at every refresh of everything.
     await step('Cmd+F, typing', async () => {

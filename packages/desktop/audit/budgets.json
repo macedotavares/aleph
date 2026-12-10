@@ -819,6 +819,76 @@
         "renders": 0
       }
     },
+    "type a word in a formula": {
+      "ceiling": {
+        "calls": 28,
+        "trips": 23,
+        "statements": 751,
+        "files": 2,
+        "bytes": 266740,
+        "renders": 790
+      },
+      "grown": {
+        "statements": 800,
+        "renders": 854
+      }
+    },
+    "type a word in a formula, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "pick in the formula picker": {
+      "ceiling": {
+        "calls": 15,
+        "trips": 12,
+        "statements": 531,
+        "files": 2,
+        "bytes": 266674,
+        "renders": 179
+      }
+    },
+    "pick in the formula picker, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 3,
+        "files": 1,
+        "bytes": 1247519,
+        "renders": 0
+      },
+      "grown": {
+        "bytes": 2758561
+      },
+      "grows": {
+        "bytes": "History's month bundle (`.aleph/history/<month>.bundle`), written every 30 minutes from the open (HISTORY_BUNDLE_MS, `session/services.ts`), lands in this wait in both runs: the catalogue reaches its 30th minute here, after FX3's steps (on 2026-12-09 it landed in the tag delete's wait). It is no work of the pick's. The bundle holds the month's versions, about twice as many bytes in the grown copy (1.25 and 2.76 MB)."
+      }
+    },
+    "point at a row in a formula": {
+      "ceiling": {
+        "calls": 23,
+        "trips": 15,
+        "statements": 590,
+        "files": 2,
+        "bytes": 266771,
+        "renders": 224
+      }
+    },
+    "point at a row in a formula, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Cmd+F, typing": {
       "ceiling": {
         "calls": 4,

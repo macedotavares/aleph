@@ -3989,6 +3989,90 @@ raised for any of them. How each was checked against FX2:
 | leaving the Graph | calls 48 / 48; trips 40 / 40; statements – / 582 | 63 / 63; 56 / 56; – / 634 |
 | open, index kept | statements – / 1,197 | – / 1,228 |
 
+## Formulas: picking and pointing (FX3), measured (2026-12-10)
+
+[FX3](plans/fx3-picking-and-pointing.md) offers what fits the place under the caret
+(the picker), shows the function's arguments (the signature), and links a row
+clicked while a formula waits for a value (pointing). Its targets (the plan's 2.14)
+hold at 100,000 blocks and at a million alike: every read is by id, by a list's
+count, or by the picker search's bounded walk.
+
+**The main process alone** (step 5, `services/formula-perf.test.ts`'s second
+`describe`, `ALEPH_PERF=1`, on the Mac under the measuring lock; each line the
+fastest of five, warm):
+
+| Line | 100,000 blocks | 1,000,000 blocks | Target |
+|---|---|---|---|
+| "order", a place that takes any value | 77 statements, 4.76 ms (the search alone 61, 4.17 ms) | 77 statements, 9.28 ms (61, 8.94 ms) | 25 ms; the search's statements plus 16 |
+| "order", half the blocks hold it, a number place | 16 statements, 6.36 ms (11, 6.05 ms) | 16 statements, 33.57 ms (11, 33.83 ms) | 25 ms at 100,000; 40 ms at a million until macedotavares/aleph-backlog#1504 |
+| "order", a SUM's argument | 16 statements, 6.19 ms (11, 5.95 ms) | 16 statements, 33.76 ms (11, 32.95 ms) | the same |
+| "groceries", a list's name, a number place | 28 statements, 2.48 ms (20, 2.16 ms) | 28 statements, 19.46 ms (20, 18.92 ms) | 25 ms; the search's statements plus 16 |
+| `formula_fits` for one node (pointing) | 1 statement, 0.01 ms | 1 statement, 0.01 ms | 3; 1 ms |
+| `formula_preview` over 5,000 rows not kept | 4 statements, 7.03 ms | 4 statements, 7.45 ms | 10 ms; nothing kept |
+| `formula_preview` over a longer list | 1 statement, 0.02 ms | 1 statement, 0.01 ms | 1; under 1 ms; `tooLong` |
+| `dependentsOf`, a chain of 1,000 formulas | 0 statements, 0.08 ms | 0 statements, 0.05 ms | 0; 2 ms |
+| The keeper's heap after 1,000 previews | unchanged | unchanged | unchanged |
+
+The statements outside the search's own walk are the same at both sizes on every
+line. A word half the blocks hold, where a number is taken, read the walk's two
+pages of 25,000 rows and then the word's whole list before step 5 (515 statements,
+759.84 ms at a million); the search now reads from the rarer side, the rows that may
+fit (`fittingRows` in `block-search.ts`). Of the 33.57 ms left at a million, 18.6 ms
+is S5's near rows reading the whole dictionary (`wordsHolding`), a cost every search
+shares, filed as #1504; the target is restated in 2.14 until it lands.
+
+**The gestures in the catalogue** (step 9, `audit/gestures.spec.ts`, after FX2's
+formula steps on the busiest day of the two budget workspaces; a scratch build with
+the search model set aside, under the measuring lock, about 45 minutes a size,
+2026-12-10 09:32 to 11:02). Counts are calls / trips / statements / files / bytes /
+renders. Answer is the first change on screen after the key, hold the main process's
+longest, felt the last change; all three for the smaller workspace, in ms.
+
+| Gesture | 9,847 blocks | 28,397 blocks | Answer, hold, felt |
+|---|---|---|---|
+| type a word in a formula (`=SUM(Audit`, 60 ms a key, until the picker lists the list) | 28 / 23 / 751 / 2 / 266,740 / 790 | 28 / 23 / 800 / 2 / 266,773 / 854 | 24.9, 41, 1,039 |
+| pick in the formula picker (Enter) | 15 / 12 / 531 / 2 / 266,674 / 179 | 15 / 12 / 547 / 2 / 266,707 / 165 | 10.2, 25, 370 |
+| point at a row in a formula (the pointer rests on `23.00` until its frame shows, then clicks) | 23 / 15 / 590 / 2 / 266,771 / 224 | 23 / 15 / 606 / 2 / 266,804 / 224 | 134.5, 38, 494 |
+| type = on an empty line (FX2) | 21 / 16 / 545 / 2 / 148,815 / 631 | 21 / 16 / 565 / 2 / 148,799 / 659 | 11.3, 23, 391 |
+| type a formula (FX2) | 9 / 9 / 428 / 2 / 148,820 / 192 | 9 / 9 / 444 / 2 / 148,853 / 192 | 28.1, 46, 1,002 |
+| leave a formula (FX2) | 4 / 4 / 16 / 0 / 0 / 12 | 4 / 4 / 16 / 0 / 0 / 12 | 7.2, 12, 11 |
+| a number a formula reads, typed (FX2) | 10 / 9 / 433 / 2 / 148,878 / 480 | 10 / 9 / 449 / 2 / 148,911 / 492 | 8.0, 33, 373 |
+| a formula over a thousand rows (FX2) | 31 / 26 / 699 / 2 / 266,071 / 731 | 31 / 26 / 720 / 2 / 266,104 / 757 | 39.1, 24, 1,112 |
+| a number a formula over a thousand rows reads, typed (FX2) | 10 / 9 / 435 / 2 / 265,972 / 464 | 10 / 9 / 451 / 2 / 266,005 / 476 | 10.1, 56, 384 |
+
+Every count of the nine is inside its ceiling at both sizes (`budget-check.ts`'s
+`check`), and every answer and hold under the 250 ms line. The answer of "point at
+a row" is the hover's wait for the frame, with the one `formula_fits` its arrival
+asks: pointing's own work, measured with the press. The three new gestures' entries
+and their `, after` entries were written by `pnpm test:budgets --read --set --only
+<gesture>`; no existing ceiling moved.
+
+- **"type a formula" went over, and came back under by cuts.** With step 7 and 8 the
+  picker and the signature drew 44 renders in `=SUM(ABOVE)`, and the whole catalogue
+  measured 513 and 525 renders against 469 plus 8% (506.52). Step 9's first part drew
+  each popup from its own part of the store (26 renders: 495 and 507). Its second part
+  found the rest of the cost outside the picker: a search node listing the typed row
+  read its results again after each save, and its landing moved the travel topic, on
+  which every row on screen draws again (`BlockRowShell`, about 60 rows and their
+  motion wrappers, some 300 renders). A result changed in place now lands with no
+  travel (`useSearchResults`, as References' entries). "type a formula" draws 192.
+- **The same cut lowered every gesture that saves a row on the day**, at both sizes:
+  "type a word" 324 to 151 and 336 to 151, Tab 1,454 to 1,277, the tick 862 to 673,
+  "a picker, typing" 626 to 437, "a merge" 1,347 to 1,177, "the end of a node many
+  values name" 6,809 to 6,246 and 4,846 to 3,652, "a formula over a thousand rows"
+  1,319 to 731.
+- **Some counts rose between this run and the one before it** (the views, "paste a
+  thousand rows" at the grown size, the Graph's drag and its leaving, the Map), each
+  by rows mounted in the gesture's window. The build of the first part and the build
+  of the second, run twice each on Notebook, Tags and the paste alone at the grown
+  size, spread the same way both ways (Tags 2,621 and 2,635, then 2,648 and 2,635;
+  the paste 2,394 twice, then 2,070 and 2,411; Notebook 1,406 throughout but one
+  1,393). The whole `--read` stays red with 105 failures over older counts, #1491.
+- **History's month bundle lands in "pick in the formula picker, after"** in both runs
+  (1,247,519 and 2,758,561 bytes): written every 30 minutes from the open, it falls
+  in that wait now that FX3's steps bring the catalogue's 30th minute there. Its entry
+  names the reason under `grows`.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)
