@@ -176,6 +176,8 @@ async function memory(): Promise<number> {
 interface Took {
   runs: number
   ms: number
+  /** The slowest of the runs a best was taken from. */
+  slowest?: number
   sources: string[]
   changed: string[]
 }
@@ -242,7 +244,7 @@ async function measure(n: number): Promise<Measured> {
       }),
     )
     const fastest = runs.reduce((a, b) => (b.ms < a.ms ? b : a))
-    return { ...fastest, runs: Math.max(...runs.map((r) => r.runs)) }
+    return { ...fastest, runs: Math.max(...runs.map((r) => r.runs)), slowest: Math.max(...runs.map((r) => r.ms)) }
   }
   const middle = invoice(Math.floor(n / 2))
   const middlePrice = priceOf(middle)
@@ -348,8 +350,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet
       line('the SUM made, landed', `${m.first.landing.toFixed(0)} ms`, big ? '8,000 ms' : '1,000 ms')
       line(
         'a node tagged while the list is kept',
-        `${ran(m.tagged)}, ${String(m.tagged.sources.filter((s) => s.includes(CARRIERS)).length)} whole reads`,
-        '3, none',
+        `${ran(m.tagged)} (the slowest of five ${(m.tagged.slowest ?? 0).toFixed(2)} ms), ${String(m.tagged.sources.filter((s) => s.includes(CARRIERS)).length)} whole reads`,
+        '3, 16 ms, none',
       )
       line('the heap', `${m.bytesPerRow.toFixed(1)} bytes a row, ${m.heapMb.toFixed(1)} MB`, '68 bytes (25 + 2 × 17 + 9), 100 MB')
       line('the SUM', JSON.stringify(m.first.value), String(m.first.expected))
@@ -369,6 +371,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet
       expect(m.first.longest).toBeLessThanOrEqual(16)
       expect(m.first.landing).toBeLessThanOrEqual(big ? 8000 : 1000)
       expect(m.tagged.runs).toBeLessThanOrEqual(3)
+      // The slowest of the five, the first, which nothing has warmed: a node tagged never holds the main process a frame.
+      expect(m.tagged.slowest).toBeLessThanOrEqual(16)
       expect(m.tagged.sources.some((s) => s.includes(CARRIERS))).toBe(false)
       expect(m.bytesPerRow).toBeLessThanOrEqual(68)
       expect(m.heapMb).toBeLessThanOrEqual(100)

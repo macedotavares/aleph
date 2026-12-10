@@ -22,6 +22,7 @@ import { FORMULA_ERRORS, evaluateFormula, rowValue, type FieldSetBy, type Formul
 import { statement } from '../db/statements.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_NUMBER, CELL_VALUE, cellOf, packCell, type Cell } from './formula-cells.js'
 import { FieldColumn, hashOrder, keptNumbersOf, rowHash, type ColumnCell, type KeptList, type KeptNumbers, type RowHash } from './formula-columns.js'
+import { withRoom } from './formula-row-arrays.js'
 import { RowEvaluating, type Evaluating, type KeeperReads } from './formula-evaluating.js'
 import { BINDING_TAGS, variableValue, type DefState, type KeptF, type Reads } from './formula-fields.js'
 import type { Ctx } from './context.js'
@@ -112,7 +113,12 @@ export function readFieldRows(db: Database, req: FieldRequest, hash: RowHash = r
 }
 
 function emptyRead(n: number): FieldRead {
-  return { kinds: new Uint8Array(n).fill(CELL_EMPTY), nums: new Float64Array(n), hashes: new Int32Array(n), formulas: [] }
+  return {
+    kinds: withRoom(new Uint8Array(0), n).fill(CELL_EMPTY),
+    nums: withRoom(new Float64Array(0), n),
+    hashes: withRoom(new Int32Array(0), n),
+    formulas: [],
+  }
 }
 
 /** The rows the requests name read in one statement, the rows kept by the same rowids: each given to `each` with its request's index and its place among that request's rows. */

@@ -966,7 +966,10 @@ aggregates read a list at once from the kinds and the numbers (`RowsView`, `form
 read no text. A formula that needs a row's text, a link's target or an error (a criterion, a comparison,
 `&`) reads it from the row's block by its rowid, the rows after it with it in one statement: 16 rows, then
 four times as many at each miss, up to 512, one window held for the evaluation (`RowsAsked`,
-`formula-rows-asked.ts`, `readCellsAt`).
+`formula-rows-asked.ts`, `readCellsAt`). A splice of four rows or fewer (a row made, deleted or moved, a
+node tagged) moves the rows after it in place: each array has room for a 64th more rows, and a hash order
+is renumbered in one pass (`formula-row-arrays.ts`), 2 ms at a million rows; a larger one makes the arrays
+again in one walk.
 
 - **`take(ctx, changes)`** runs in the session's `keeping.drain` (`session/kept.ts`) right after
   `searches.take`. With no formula it returns at once. A formula written, made or unmade is parsed again; a

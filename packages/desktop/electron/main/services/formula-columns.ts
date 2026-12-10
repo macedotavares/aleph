@@ -24,6 +24,7 @@
 
 import { approxAdd, type FormulaNumbers, type FormulaRow, type FormulaValue } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_TEXT, CELL_VALUE, packCell, unpackCell, type Cell } from './formula-cells.js'
+import { adopt, orderWith, orderWithout, roomFrom, rowIn, rowOut, shiftRows, withRoom } from './formula-row-arrays.js'
 
 /** A block id's 32-bit hash (FNV-1a over its UTF-16 code units). */
 export function rowHash(id: string): number {
@@ -82,11 +83,11 @@ export class ColumnsBuilder {
   }
 
   done(): ListColumns {
-    const hashes = Int32Array.from(this.hashes)
+    const hashes = roomFrom(NO_HASHES, this.hashes)
     return {
-      rowids: Float64Array.from(this.rowids),
-      kinds: Uint8Array.from(this.kinds),
-      nums: this.numbered ? Float64Array.from(this.nums) : new Float64Array(0),
+      rowids: roomFrom(NO_NUMS, this.rowids),
+      kinds: roomFrom(NO_KINDS, this.kinds),
+      nums: this.numbered ? roomFrom(NO_NUMS, this.nums) : NO_NUMS,
       hashes,
       order: hashOrder(hashes),
       formulas: this.formulas,
@@ -96,17 +97,26 @@ export class ColumnsBuilder {
 
 const SLOT_BITS = 2 ** 21
 
+/** Empty arrays, one of each kind a column holds: what a column with no rows starts from, and the kind `withRoom` makes. */
+const NO_NUMS = new Float64Array(0)
+const NO_KINDS = new Uint8Array(0)
+const NO_HASHES = new Int32Array(0)
+
+/** A splice of this many rows or fewer moves the rows in place; a larger one makes the arrays again in one walk. */
+const IN_PLACE = 4
+
 /** The rows' indexes sorted by hash, then by index: one numeric sort of packed keys while the list is under two million rows. */
 export function hashOrder(hashes: Int32Array): Int32Array {
   const n = hashes.length
+  const order = withRoom(NO_HASHES, n)
   if (n >= SLOT_BITS) {
-    return Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => (hashes[a] ?? 0) - (hashes[b] ?? 0) || a - b)
+    for (let i = 0; i < n; i++) order[i] = i
+    return order.sort((a, b) => (hashes[a] ?? 0) - (hashes[b] ?? 0) || a - b)
   }
   // (hash + 2^31) · 2^21 + index stays under 2^53: exact in a double.
   const keys = new Float64Array(n)
   for (let i = 0; i < n; i++) keys[i] = ((hashes[i] ?? 0) + 2 ** 31) * SLOT_BITS + i
   keys.sort()
-  const order = new Int32Array(n)
   for (let k = 0; k < n; k++) order[k] = (keys[k] ?? 0) % SLOT_BITS
   return order
 }
@@ -115,7 +125,7 @@ export function hashOrder(hashes: Int32Array): Int32Array {
 function mergeByHash(hashes: Int32Array, sorted: readonly number[], fresh: number[]): Int32Array {
   const key = (i: number) => hashes[i] ?? 0
   fresh.sort((a, b) => key(a) - key(b) || a - b)
-  const out = new Int32Array(sorted.length + fresh.length)
+  const out = withRoom(NO_HASHES, sorted.length + fresh.length)
   let a = 0
   let b = 0
   for (let k = 0; k < out.length; k++) {
@@ -259,10 +269,10 @@ export class FieldColumn {
     readonly computed: boolean,
     n: number,
   ) {
-    this.kinds = new Uint8Array(n).fill(CELL_STALE)
-    this.nums = new Float64Array(0)
-    this.hashes = new Int32Array(0)
-    this.order = new Int32Array(0)
+    this.kinds = withRoom(NO_KINDS, n).fill(CELL_STALE)
+    this.nums = NO_NUMS
+    this.hashes = NO_HASHES
+    this.order = NO_HASHES
     this.stale = n
     this.firstStale = 0
     // No row set yet: the numbers of none, each row added as it is set, so a column worked out whole has its numbers when it ends.
@@ -273,10 +283,10 @@ export class FieldColumn {
   private ready(): void {
     const n = this.kinds.length
     if (this.nums.length === n) return
-    this.nums = new Float64Array(n)
+    this.nums = withRoom(NO_NUMS, n)
     if (this.computed) return
-    this.hashes = new Int32Array(n)
-    this.order = new Int32Array(n)
+    this.hashes = withRoom(NO_HASHES, n)
+    this.order = withRoom(NO_HASHES, n)
     for (let i = 0; i < n; i++) this.order[i] = i
   }
 
@@ -414,6 +424,8 @@ export class FieldColumn {
     numbers?: KeptNumbers | null
     formulas: Iterable<[number, string]>
   }): void {
+    adopt(read.kinds, read.nums, read.hashes)
+    if (read.order !== undefined) adopt(read.order)
     this.kinds = read.kinds
     this.nums = read.nums
     if (!this.computed) {
@@ -478,9 +490,9 @@ export class FieldColumn {
   splice(moved: Int32Array, n: number): void {
     this.ready()
     this.summed = undefined
-    const kinds = new Uint8Array(n).fill(CELL_STALE)
-    const nums = new Float64Array(n)
-    const hashes = new Int32Array(this.computed ? 0 : n)
+    const kinds = withRoom(NO_KINDS, n).fill(CELL_STALE)
+    const nums = withRoom(NO_NUMS, n)
+    const hashes = this.computed ? NO_HASHES : withRoom(NO_HASHES, n)
     const own = new Map(this.own)
     const formulaAt = new Map(this.formulaAt)
     this.own.clear()
@@ -529,6 +541,48 @@ export class FieldColumn {
     this.moved.clear()
     for (const i of renumbered) this.moved.add(i)
   }
+
+  /** Whether its numbers, hashes and order are made (`ready`): a column no row was set in holds its kinds alone. */
+  private get made(): boolean {
+    return this.nums.length === this.kinds.length
+  }
+
+  /** A row new to the list put in at `at`, stale, the rows at and after it moved down one in place. */
+  rowIn(at: number): void {
+    const made = this.made
+    this.summed = undefined
+    this.kinds = rowIn(this.kinds, at, CELL_STALE)
+    this.stale++
+    if (at < this.firstStale) this.firstStale = at
+    shiftRows(this.own, at, 1)
+    shiftRows(this.formulaAt, at, 1)
+    if (!made) return
+    this.nums = rowIn(this.nums, at, 0)
+    if (this.computed) return
+    this.reorder()
+    this.hashes = rowIn(this.hashes, at, 0)
+    this.order = orderWith(this.order, this.hashes, at)
+  }
+
+  /** Row `i` taken out (a node untagged), its number out of the kept numbers, the rows after it moved up one in place. */
+  rowOut(i: number): void {
+    const made = this.made
+    this.summed = undefined
+    if (this.kinds[i] === CELL_STALE) this.stale--
+    else this.keptLess(i)
+    if (made && !this.computed) {
+      this.reorder()
+      this.order = orderWithout(this.order, this.hashes, i)
+      this.hashes = rowOut(this.hashes, i)
+    }
+    if (made) this.nums = rowOut(this.nums, i)
+    this.kinds = rowOut(this.kinds, i)
+    this.own.delete(i)
+    shiftRows(this.own, i + 1, -1)
+    this.formulaAt.delete(i)
+    shiftRows(this.formulaAt, i + 1, -1)
+    if (i < this.firstStale) this.firstStale--
+  }
 }
 
 /** A tag's list (FX4 2.13): the names its carriers may carry, and its lineage's tag blocks, those in the Trash among them. */
@@ -558,11 +612,11 @@ export class KeptList {
   /** A read out; `touched` when a change set named the list meanwhile, so the read lands and is made again. */
   out = false
   touched = false
-  rowids: Float64Array = new Float64Array(0)
-  kinds: Uint8Array = new Uint8Array(0)
-  nums: Float64Array = new Float64Array(0)
-  hashes: Int32Array = new Int32Array(0)
-  order: Int32Array = new Int32Array(0)
+  rowids: Float64Array = NO_NUMS
+  kinds: Uint8Array = NO_KINDS
+  nums: Float64Array = NO_NUMS
+  hashes: Int32Array = NO_HASHES
+  order: Int32Array = NO_HASHES
   /** The formula rows' ids, by row. */
   formulaAt = new Map<number, string>()
   /** The ids of its formula rows: a change of their value reaches this list's readers. */
@@ -594,14 +648,15 @@ export class KeptList {
     this.version++
     if (columns === null) {
       this.state = 'gone'
-      this.rowids = new Float64Array(0)
-      this.kinds = new Uint8Array(0)
-      this.nums = new Float64Array(0)
-      this.hashes = new Int32Array(0)
-      this.order = new Int32Array(0)
+      this.rowids = NO_NUMS
+      this.kinds = NO_KINDS
+      this.nums = NO_NUMS
+      this.hashes = NO_HASHES
+      this.order = NO_HASHES
       return
     }
     this.state = 'ready'
+    adopt(columns.rowids, columns.kinds, columns.nums, columns.hashes, columns.order)
     this.rowids = columns.rowids
     this.kinds = columns.kinds
     this.nums = columns.nums
@@ -653,7 +708,7 @@ export class KeptList {
     const { kind, num } = cell === null ? { kind: CELL_EMPTY, num: 0 } : packCell(cell)
     this.kinds[i] = kind
     // The numbers are made with the first row that holds one.
-    if (num !== 0 && this.nums.length === 0) this.nums = new Float64Array(this.length)
+    if (num !== 0 && this.nums.length === 0) this.nums = withRoom(NO_NUMS, this.length)
     this.nums[i] = num
     if (kind === CELL_FORMULA) {
       this.formulaAt.set(i, id)
@@ -664,18 +719,27 @@ export class KeptList {
   /**
    * The rows `gone` taken out and the rows `placed` put in, each before the
    * kept row at its `at` (an index among the rows kept, in their order): the
-   * columns and the hash order made again in one walk each, with no sort of
-   * the rows kept.
+   * rows after a change moved in place for a few rows (a node tagged, a row
+   * moved), the columns and the hash order made again in one walk each for
+   * more, with no sort of the rows kept.
    */
   splice(gone: ReadonlySet<number>, placed: readonly PlacedRow[]): void {
+    if (gone.size + placed.length <= IN_PLACE) {
+      this.version++
+      for (const i of [...gone].sort((a, b) => b - a)) this.rowOut(i)
+      // The last place first, so each `at` still counts the rows kept; the rows put in at one place stay in their order.
+      const last = placed.map((p, k) => ({ p, k })).sort((a, b) => b.p.at - a.p.at || b.k - a.k)
+      for (const { p } of last) this.rowIn(p.at, p.from, p.j)
+      return
+    }
     const n = this.length - gone.size + placed.length
     const numbered = this.nums.length > 0 || placed.some((p) => p.from.nums.length > 0)
     const next: ListColumns = {
-      rowids: new Float64Array(n),
-      kinds: new Uint8Array(n),
-      nums: new Float64Array(numbered ? n : 0),
-      hashes: new Int32Array(n),
-      order: new Int32Array(n),
+      rowids: withRoom(NO_NUMS, n),
+      kinds: withRoom(NO_KINDS, n),
+      nums: numbered ? withRoom(NO_NUMS, n) : NO_NUMS,
+      hashes: withRoom(NO_HASHES, n),
+      order: NO_HASHES,
       formulas: [],
     }
     const moved = new Int32Array(this.length).fill(-1)
@@ -723,5 +787,37 @@ export class KeptList {
       if (to >= 0) old.push(to)
     }
     return mergeByHash(hashes, old, fresh)
+  }
+
+  /** Row `i` taken out of the list and of each property column, in place. */
+  private rowOut(i: number): void {
+    for (const column of this.columns.values()) column.rowOut(i)
+    this.order = orderWithout(this.order, this.hashes, i)
+    this.rowids = rowOut(this.rowids, i)
+    this.kinds = rowOut(this.kinds, i)
+    this.hashes = rowOut(this.hashes, i)
+    if (this.nums.length > 0) this.nums = rowOut(this.nums, i)
+    const was = this.formulaAt.get(i)
+    this.formulaAt.delete(i)
+    shiftRows(this.formulaAt, i + 1, -1)
+    if (was !== undefined && ![...this.formulaAt.values()].includes(was)) this.formulaRows.delete(was)
+  }
+
+  /** Row `j` of `from` put in at `at`, stale in each property column, in place. */
+  private rowIn(at: number, from: ListColumns, j: number): void {
+    const num = from.nums[j] ?? 0
+    if (num !== 0 && this.nums.length === 0) this.nums = withRoom(NO_NUMS, this.length)
+    if (this.nums.length > 0) this.nums = rowIn(this.nums, at, num)
+    this.rowids = rowIn(this.rowids, at, from.rowids[j] ?? 0)
+    this.kinds = rowIn(this.kinds, at, from.kinds[j] ?? CELL_EMPTY)
+    this.hashes = rowIn(this.hashes, at, from.hashes[j] ?? 0)
+    this.order = orderWith(this.order, this.hashes, at)
+    shiftRows(this.formulaAt, at, 1)
+    const formula = from.formulas.find(([row]) => row === j)?.[1]
+    if (formula !== undefined) {
+      this.formulaAt.set(at, formula)
+      this.formulaRows.add(formula)
+    }
+    for (const column of this.columns.values()) column.rowIn(at)
   }
 }
