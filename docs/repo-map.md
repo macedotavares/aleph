@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 668, most imported first.
+Showing 50 of 673, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -28,11 +28,11 @@ Showing 50 of 668, most imported first.
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
+- `formatOrgLink` (function) packages/shared/src/org-label.ts, 22 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
-- `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -43,10 +43,10 @@ Showing 50 of 668, most imported first.
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 13 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 12 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
@@ -198,7 +198,7 @@ Showing 60 of 1511, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1692, most imported first.
+Showing 60 of 1698, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
@@ -225,11 +225,11 @@ Showing 60 of 1692, most imported first.
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
+- `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
+- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 11 files
-- `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 11 files
-- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 11 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 11 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files

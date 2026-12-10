@@ -1,21 +1,31 @@
-// Cmd+F's "insert a link" (docs/plans/s3-search-box.md): the box, opened while
-// a row was being edited, remembers the row and its caret, and hands a result
-// back to be linked there. The row's editor listens for the event; a row that
-// can take a link says so with `data-accepts-links`.
+// Putting text into the row being edited from outside its editor: Cmd+F's
+// "insert a link" (docs/plans/s3-search-box.md), the formula picker's pick
+// and pointing (FX3, docs/plans/fx3-picking-and-pointing.md 2.8). Each sends
+// `INSERT_EVENT` to the row's editor with canonical text and the range of
+// visible text it replaces; the editor's one listener puts it in and saves
+// it as typing. A row that can take a link says so with `data-accepts-links`.
 //
-// While the box is open it holds the row (`lib/row-hold.ts`): what the
-// row's blur does waits for the box.
+// Cmd+F's box, opened while a row was being edited, remembers the row and its
+// caret, and hands a result back to be linked there. While the box is open it
+// holds the row (`lib/row-hold.ts`): what the row's blur does waits for the box.
 
+import { formatOrgLink } from '@aleph/shared'
 import { getCursorOffset, setCursorAt } from './editor-dom.js'
 import { holdRow, releaseRow } from './row-hold.js'
 
-export const INSERT_LINK_EVENT = 'aleph:insert-link'
+export const INSERT_EVENT = 'aleph:insert'
 
-export interface InsertLinkDetail {
-  blockId: string
-  label: string
-  /** The caret's offset in the row when the box opened. */
-  offset: number
+export interface InsertDetail {
+  /** Canonical text, its links as `[[id:…][label]]`: they land as pills. */
+  content: string
+  /** The range of the editor's visible text it replaces; equal for an insert at a caret. */
+  from: number
+  to: number
+}
+
+/** Put `detail.content` into `el`, the editor of the row being edited, over `detail.from` to `detail.to`. */
+export function insertInto(el: HTMLElement, detail: InsertDetail): void {
+  el.dispatchEvent(new CustomEvent(INSERT_EVENT, { detail }))
 }
 
 export interface InsertTarget {
@@ -33,8 +43,7 @@ export function captureInsertTarget(): InsertTarget | null {
 
 export function insertLinkAt(target: InsertTarget, blockId: string, label: string): void {
   releaseRow(target.el, false)
-  const detail: InsertLinkDetail = { blockId, label, offset: target.offset }
-  target.el.dispatchEvent(new CustomEvent(INSERT_LINK_EVENT, { detail }))
+  insertInto(target.el, { content: formatOrgLink(blockId, label), from: target.offset, to: target.offset })
 }
 
 /**

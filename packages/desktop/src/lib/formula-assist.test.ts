@@ -1,0 +1,353 @@
+// The formula picker's store (FX3, docs/plans/fx3-picking-and-pointing.md
+// 2.5 to 2.7): what it lists and in what order, the highlight, the calls with
+// their pause, the shut-until-input rule, and what a pick puts in. Every
+// example is invented.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { formatOrgLink, type FormulaCandidate, type FormulaPreview, type FormulaSlotShape } from '@aleph/shared'
+import { getCursorOffset, insertContentAtCursor, selectOffsets, serializeEditorDOM, setCursorAt, setEditorContent } from './editor-dom.js'
+import { FORMULA_ASSIST_PAUSE_MS, FormulaAssist, type FormulaAssistCalls } from './formula-assist.js'
+import { INSERT_EVENT, type InsertDetail } from './insert-link.js'
+
+const SELF = 'self-0000'
+const OPTIONS = () => ({ decimalMark: '.' as const, separator: ';' as const })
+const GROCERIES = 'groc-0001'
+
+function node(id: string, label: string, extra: Partial<FormulaCandidate> = {}): FormulaCandidate {
+  return { id, label, as: 'link', ancestors: [], tags: [], ...extra }
+}
+
+/** A promise and the hand that settles it. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
+let el: HTMLDivElement
+let inserts: InsertDetail[]
+let asked: Array<{ query: string; slot: FormulaSlotShape; answer: ReturnType<typeof deferred<FormulaCandidate[]>> }>
+let previewed: Array<{ body: string; answer: ReturnType<typeof deferred<FormulaPreview>> }>
+let assist: FormulaAssist
+
+const calls: FormulaAssistCalls = {
+  candidates: (args) => {
+    const answer = deferred<FormulaCandidate[]>()
+    asked.push({ query: args.query, slot: args.slot, answer })
+    return answer.promise
+  },
+  preview: (args) => {
+    const answer = deferred<FormulaPreview>()
+    previewed.push({ body: args.body, answer })
+    return answer.promise
+  },
+}
+
+/** The editor showing `content` (canonical), the caret at visible offset `caret` (its end by default), read as typed. */
+function type(content: string, caret?: number): void {
+  setEditorContent(el, content)
+  setCursorAt(el, caret ?? el.textContent.length)
+  assist.read(true)
+}
+
+/** Let the answers settle. */
+async function settle(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0)
+}
+
+const picker = () => assist.getSnapshot().picker
+const keys = () => picker()?.rows.map((r) => r.key) ?? null
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  el = document.createElement('div')
+  el.contentEditable = 'true'
+  document.body.appendChild(el)
+  inserts = []
+  asked = []
+  previewed = []
+  // The row editor's listener, as `useBlockEditor` holds it.
+  el.addEventListener(INSERT_EVENT, (e) => {
+    const detail = (e as CustomEvent<InsertDetail>).detail
+    inserts.push(detail)
+    selectOffsets(el, detail.from, detail.to)
+    insertContentAtCursor(el, detail.content)
+  })
+  assist = new FormulaAssist(el, SELF, calls, OPTIONS)
+})
+
+afterEach(() => {
+  assist.dispose()
+  el.remove()
+  vi.useRealTimers()
+})
+
+describe('what the picker lists', () => {
+  it('lists the functions and words at once, then the nodes after the pause, the near rows last', async () => {
+    type('=S')
+    expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
+    expect(picker()).toMatchObject({ at: false, anchor: 1, words: 2, highlight: 0, answered: false })
+    expect(asked).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.map((a) => [a.query, a.slot])).toEqual([['S', { shape: 'value', takes: 'any' }]])
+    asked[0]?.answer.resolve([node('a', 'Sailing', { near: true }), node('b', 'Savings')])
+    await settle()
+    expect(keys()).toEqual(['f:SUM', 'f:SUMIF', 'n:link:b', 'n:link:a'])
+    expect(picker()).toMatchObject({ words: 2, answered: true })
+  })
+
+  it('gives a function its signature and description, a word its description', () => {
+    type('=SUM(CHI')
+    const rows = picker()?.rows ?? []
+    expect(rows[0]).toMatchObject({ kind: 'word', name: 'CHILDREN', description: 'This formula’s children' })
+    type('=ROU')
+    expect(picker()?.rows[0]).toMatchObject({
+      kind: 'function',
+      name: 'ROUND',
+      signature: 'ROUND(number; [digits])',
+      description: 'Rounds a number to the number of digits you choose',
+    })
+  })
+
+  it('stays shut while nothing fits a word, so Enter is the row’s', async () => {
+    type('=1+Gro')
+    expect(picker()).toBeNull()
+    expect(assist.key('Enter', false)).toBe(false)
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([])
+    await settle()
+    expect(picker()).toBeNull()
+  })
+
+  it('asks for the nodes once a word typed at 60 ms a key rests', async () => {
+    for (const text of ['=G', '=Gr', '=Gro', '=Groc']) {
+      type(text)
+      await vi.advanceTimersByTimeAsync(60)
+    }
+    expect(asked).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.map((a) => a.query)).toEqual(['Groc'])
+  })
+
+  it('drops an answer to an older query', async () => {
+    type('=1+Gr')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    type('=1+Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.map((a) => a.query)).toEqual(['Gr', 'Gro'])
+    asked[1]?.answer.resolve([node(GROCERIES, 'Groceries', { as: 'sum', rows: 3 })])
+    await settle()
+    asked[0]?.answer.resolve([node('g2', 'Green tea')])
+    await settle()
+    expect(keys()).toEqual([`n:sum:${GROCERIES}`])
+  })
+
+  it('opens on @ for nodes alone, asks at once with nothing typed, and shows the empty state once answered', async () => {
+    type('=@')
+    expect(asked.map((a) => [a.query, a.slot])).toEqual([['', { shape: 'value', takes: 'any' }]])
+    expect(picker()).toMatchObject({ at: true, anchor: 1, rows: [], answered: false })
+    asked[0]?.answer.resolve([])
+    await settle()
+    expect(picker()).toMatchObject({ at: true, rows: [], answered: true })
+    type('=SUM(@Su')
+    expect(keys()).toEqual([])
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked[1]).toMatchObject({ query: 'Su', slot: { shape: 'either', takes: 'number' } })
+  })
+
+  it('opens on typing alone, and a caret move out of the word closes it', () => {
+    setEditorContent(el, '=SU')
+    setCursorAt(el, 3)
+    assist.read(false)
+    expect(picker()).toBeNull()
+    assist.read(true)
+    expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
+    setCursorAt(el, 1)
+    assist.read(false)
+    expect(picker()).toBeNull()
+  })
+
+  it('works out the highlighted list’s sum once the highlight rests', async () => {
+    type('=1+Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([
+      node(GROCERIES, 'Groceries', { as: 'sum', rows: 3 }),
+      node('n1', '12.40', { value: { value: { kind: 'number', value: 12.4 } } as never }),
+    ])
+    await settle()
+    expect(previewed).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed.map((p) => p.body)).toEqual([`SUM(${formatOrgLink(GROCERIES, 'Groceries')})`])
+    const sum: FormulaPreview = { value: { kind: 'number', value: 43.55 } } as never
+    previewed[0]?.answer.resolve(sum)
+    await settle()
+    expect(picker()?.previews.get(`n:sum:${GROCERIES}`)).toEqual(sum)
+    // A row taken as a value asks for no sum.
+    assist.key('ArrowDown', false)
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed).toHaveLength(1)
+  })
+})
+
+describe('the keys', () => {
+  it('moves the highlight with ↓ and ↑, held at the first and the last row', () => {
+    type('=S')
+    expect(picker()?.highlight).toBe(0)
+    expect(assist.key('ArrowUp', false)).toBe(true)
+    expect(picker()?.highlight).toBe(0)
+    assist.key('ArrowDown', false)
+    expect(picker()?.highlight).toBe(1)
+    assist.key('ArrowDown', false)
+    expect(picker()?.highlight).toBe(1)
+    assist.key('ArrowUp', false)
+    expect(picker()?.highlight).toBe(0)
+  })
+
+  it('leaves ⇧Tab and the other keys to the row', () => {
+    type('=S')
+    expect(assist.key('Tab', true)).toBe(false)
+    expect(assist.key('ArrowLeft', false)).toBe(false)
+  })
+
+  it('keeps the picker shut after Esc until the next input, the word kept', () => {
+    type('=SU')
+    expect(assist.key('Escape', false)).toBe(true)
+    expect(picker()).toBeNull()
+    expect(el.textContent).toBe('=SU')
+    assist.read(false)
+    expect(picker()).toBeNull()
+    expect(assist.key('Escape', false)).toBe(false)
+    type('=SUM')
+    expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
+  })
+
+  it('keeps the picker shut after a pick until the next input', () => {
+    type('=TRUE')
+    expect(keys()).toEqual(['w:TRUE'])
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe('=TRUE')
+    assist.read(false)
+    expect(picker()).toBeNull()
+    expect(assist.key('Enter', false)).toBe(false)
+  })
+})
+
+describe('what a pick puts in', () => {
+  it('puts a function in with its (, the caret after it', () => {
+    type('=1+AB')
+    expect(assist.key('Tab', false)).toBe(true)
+    expect(inserts).toEqual([{ content: 'ABS(', from: 3, to: 5 }])
+    expect(serializeEditorDOM(el)).toBe('=1+ABS(')
+    expect(getCursorOffset(el)).toBe(7)
+  })
+
+  it('puts a function’s name alone before a ( already there, the caret after that (', () => {
+    type('=AB(1)', 3)
+    assist.key('Enter', false)
+    expect(inserts).toEqual([{ content: 'ABS', from: 1, to: 3 }])
+    expect(serializeEditorDOM(el)).toBe('=ABS(1)')
+    expect(getCursorOffset(el)).toBe(5)
+  })
+
+  it('puts a word in, in capitals', () => {
+    type('=SUM(abo')
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('=SUM(ABOVE')
+  })
+
+  it('puts a node in as a link, and a list as its sum', async () => {
+    type('=1+Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([node(GROCERIES, 'Groceries', { as: 'sum', rows: 3 }), node('n1', '12.40')])
+    await settle()
+    assist.key('ArrowDown', false)
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=1+${formatOrgLink('n1', '12.40')}`)
+    type('=2*Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[1]?.answer.resolve([node(GROCERIES, 'Groceries', { as: 'sum', rows: 3 })])
+    await settle()
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=2*SUM(${formatOrgLink(GROCERIES, 'Groceries')})`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+  })
+
+  it('replaces the @ and its query', async () => {
+    type('=SUM(@Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([node(GROCERIES, 'Groceries', { rows: 3 })])
+    await settle()
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink(GROCERIES, 'Groceries')}`)
+  })
+})
+
+describe('the offsets in the visible text', () => {
+  // `Q1 [draft]` is written `Q1 [draft]` and a zero-width space in the file: its `]` closes the label otherwise.
+  const draft = formatOrgLink('d', 'Q1 [draft]')
+
+  it('maps the word across a link whose label holds an escaped ]', () => {
+    type(`=${draft}+Gro`)
+    expect(el.textContent).toBe('=Q1 [draft]+Gro')
+    // No function starts GRO: the picker waits for the nodes.
+    expect(picker()).toBeNull()
+    type(`=${draft}+AB`)
+    expect(picker()?.anchor).toBe(12)
+    assist.key('Enter', false)
+    expect(inserts).toEqual([{ content: 'ABS(', from: 12, to: 14 }])
+    expect(serializeEditorDOM(el)).toBe(`=${draft}+ABS(`)
+  })
+
+  it('anchors the signature at the function’s name past a link, and the zero-width space after a pill as the editor holds it', () => {
+    type(`=${draft}*ABS(`)
+    expect(assist.getSnapshot().signature?.anchor).toBe(12)
+    // The editor keeps a zero-width space after a pill it ended on; typing goes after it.
+    setEditorContent(el, `=${formatOrgLink('a', 'A')}`)
+    const tail = el.lastChild
+    if (tail !== null) tail.textContent = '​+AB'
+    setCursorAt(el, el.textContent.length)
+    assist.read(true)
+    expect(picker()?.anchor).toBe(4)
+  })
+})
+
+describe('the signature', () => {
+  it('shows the function the caret is in, with the argument under the caret', () => {
+    type('=IF(1;')
+    const signature = assist.getSnapshot().signature
+    expect(signature?.anchor).toBe(1)
+    expect(signature?.parts.map((p) => p.text).join('')).toBe('IF(test; then; [else])')
+    expect(signature?.parts.find((p) => p.current === true)?.text).toBe('then')
+    type('=IF(1;', 4)
+    expect(assist.getSnapshot().signature?.parts.find((p) => p.current === true)?.text).toBe('test')
+    type('=IF(1;2)')
+    expect(assist.getSnapshot().signature).toBeNull()
+  })
+
+  it('goes with the focus', () => {
+    type('=SUM(')
+    expect(assist.getSnapshot().signature).not.toBeNull()
+    assist.blur()
+    expect(assist.getSnapshot()).toMatchObject({ picker: null, signature: null, slot: null })
+  })
+
+  it('tells pointing the place under the caret, at the @ while one is typed', () => {
+    type('=SUM(')
+    expect(assist.getSnapshot().slot).toEqual({ shape: 'either', takes: 'number' })
+    type('=1+@Gro')
+    expect(assist.getSnapshot().slot).toEqual({ shape: 'value', takes: 'number' })
+    type('=1+2')
+    expect(assist.getSnapshot().slot).toBeNull()
+  })
+
+  it('tells its readers only when something they show changed', () => {
+    const heard = vi.fn()
+    assist.subscribe(heard)
+    type('=SUM(1')
+    const calls = heard.mock.calls.length
+    assist.read(false)
+    expect(heard.mock.calls.length).toBe(calls)
+  })
+})

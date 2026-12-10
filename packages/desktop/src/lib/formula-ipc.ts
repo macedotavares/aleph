@@ -1,10 +1,21 @@
 // The formulas' calls to the main process (FX2, docs/plans/fx2-formula-rows.md
-// 2.4), beside the bridge's others in `ipc.ts`, through its one `invoke`.
+// 2.4; FX3, docs/plans/fx3-picking-and-pointing.md 2.3), beside the bridge's
+// others in `ipc.ts`, through its one `invoke`.
 
-import type { KeptFormula } from '@aleph/shared'
+import type { FormulaCandidate, FormulaPreview, FormulaSlotShape, KeptFormula } from '@aleph/shared'
 import { invoke } from './ipc.js'
 
 /** Each id's value as a link to it yields it: a formula's kept result or pending, any other node's own. */
 export async function readFormulaValues(ids: string[]): Promise<Record<string, KeptFormula>> {
   return invoke<Record<string, KeptFormula>>('read_formula_values', { ids })
+}
+
+/** The nodes that fit `slot` for what is typed (`query`, empty for `@` alone), up to 20, with their values; never `self` or a formula reading it. */
+export async function formulaCandidates(args: { self: string; query: string; slot: FormulaSlotShape }): Promise<FormulaCandidate[]> {
+  return invoke<FormulaCandidate[]>('formula_candidates', args)
+}
+
+/** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. */
+export async function formulaPreview(args: { self: string; body: string }): Promise<FormulaPreview> {
+  return invoke<FormulaPreview>('formula_preview', args)
 }

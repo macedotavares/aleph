@@ -6,7 +6,7 @@ import { formulaOptionsOfNumbers, formulaShownText, formulaStoredText, type Form
 import { workspaceSettings } from './workspace-settings.js'
 
 /** The workspace's formula options: its numbers settings (a point and `,` until an open records them). */
-function workspaceFormulaOptions(): FormulaOptions {
+export function workspaceFormulaOptions(): FormulaOptions {
   return formulaOptionsOfNumbers(workspaceSettings().numbers)
 }
 

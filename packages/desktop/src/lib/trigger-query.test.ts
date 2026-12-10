@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getCursorOffset, setCursorAt } from './editor-dom.js'
-import { enterTakesTag, findTriggerQuery, firstTagIndex, takeOutQuery } from './trigger-query.js'
+import { enterTakesTag, findTriggerQuery, firstTagIndex, formulaAtQuery, takeOutQuery } from './trigger-query.js'
 
 describe('findTriggerQuery', () => {
   it('opens the tag menu on a # that starts a word', () => {
@@ -58,19 +58,46 @@ describe('findTriggerQuery', () => {
     expect(findTriggerQuery('#2026', 5)).toEqual({ kind: 'tag', index: 0, query: '2026', wordStart: true })
   })
 
-  // FX2, docs/plans/fx2-formula-rows.md 2.5: `/` divides and `#` starts an error's token.
-  it('in a formula, keeps / and # as characters, and opens the mention menu on an @ after anything but a letter or a digit', () => {
+  // FX3, docs/plans/fx3-picking-and-pointing.md 2.1: in a formula `/` divides, `#` starts an error's token, and `@` is the picker's.
+  it('in a formula, opens no menu', () => {
     expect(findTriggerQuery('=10 /2', 6, undefined, true)).toBeNull()
     expect(findTriggerQuery('= #REF', 6, undefined, true)).toBeNull()
-    expect(findTriggerQuery('=SUM(@Ren', 9, undefined, true)).toEqual({ kind: 'mention', index: 5, query: 'Ren', wordStart: true })
-    expect(findTriggerQuery('=2*@Rent', 8, undefined, true)).toEqual({ kind: 'mention', index: 3, query: 'Rent', wordStart: true })
-    expect(findTriggerQuery('=@Rent', 6, undefined, true)).toEqual({ kind: 'mention', index: 1, query: 'Rent', wordStart: true })
-    // After a letter or a digit it stays text, as an address's does.
-    expect(findTriggerQuery('=A@b', 4, undefined, true)).toBeNull()
-    expect(findTriggerQuery('=2@b', 4, undefined, true)).toBeNull()
+    expect(findTriggerQuery('=SUM(@Ren', 9, undefined, true)).toBeNull()
+    expect(findTriggerQuery('=@Rent', 6, undefined, true)).toBeNull()
+    expect(findTriggerQuery('= /bold', 7, undefined, true)).toBeNull()
     // Outside a formula, the same texts open the menus they always did, or none.
     expect(findTriggerQuery('=SUM(@Ren', 9)).toBeNull()
+    expect(findTriggerQuery('=@Rent', 6)).toBeNull()
     expect(findTriggerQuery('= #REF', 6)).toEqual({ kind: 'tag', index: 2, query: 'REF', wordStart: true })
+  })
+})
+
+describe('formulaAtQuery (FX3 2.1)', () => {
+  it('finds the @ after anything but a letter or a digit, with what follows it', () => {
+    expect(formulaAtQuery('=@', 2, ';')).toEqual({ index: 1, query: '' })
+    expect(formulaAtQuery('=SUM(@Gro', 9, ';')).toEqual({ index: 5, query: 'Gro' })
+    expect(formulaAtQuery('=1*@8.15', 8, ';')).toEqual({ index: 3, query: '8.15' })
+    expect(formulaAtQuery('=1 + @Groceries for', 19, ';')).toEqual({ index: 5, query: 'Groceries for' })
+    expect(formulaAtQuery('=[[id:a][A]]+@Re', 16, ';')).toEqual({ index: 13, query: 'Re' })
+  })
+
+  it('reads up to the caret', () => {
+    expect(formulaAtQuery('=SUM(@Gro)', 9, ';')).toEqual({ index: 5, query: 'Gro' })
+    expect(formulaAtQuery('=SUM(@Gro)', 5, ';')).toBeNull()
+  })
+
+  it('finds none after a letter or a digit, or past a separator, a parenthesis, a quote or a bracket', () => {
+    expect(formulaAtQuery('a@b', 3, ';')).toBeNull()
+    expect(formulaAtQuery('=A@b', 4, ';')).toBeNull()
+    expect(formulaAtQuery('=2@b', 4, ';')).toBeNull()
+    expect(formulaAtQuery('=@Rent; x', 9, ';')).toBeNull()
+    expect(formulaAtQuery('=@Rent, x', 9, ',')).toBeNull()
+    expect(formulaAtQuery('=@Rent, x', 9, ';')).toEqual({ index: 1, query: 'Rent, x' })
+    expect(formulaAtQuery('=@Rent)', 7, ';')).toBeNull()
+    expect(formulaAtQuery('=@Re(', 5, ';')).toBeNull()
+    expect(formulaAtQuery('=@"a', 4, ';')).toBeNull()
+    expect(formulaAtQuery('=@a[', 4, ';')).toBeNull()
+    expect(formulaAtQuery('=1+2', 4, ';')).toBeNull()
   })
 })
 

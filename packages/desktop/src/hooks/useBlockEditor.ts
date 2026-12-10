@@ -46,7 +46,7 @@ import { ROWS_CLIPBOARD_MIME, emptyRowText, formatOrgLink, formatOrgWebLink, par
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
-import { INSERT_LINK_EVENT, type InsertLinkDetail } from '../lib/insert-link.js'
+import { INSERT_EVENT, type InsertDetail } from '../lib/insert-link.js'
 import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -617,26 +617,26 @@ export function useBlockEditor({
     [blockId, divRef, closeMention, saveContent],
   )
 
-  // Cmd+F's "insert a link" (S3): the search box, opened while this row was
-  // being edited, hands back a result to link at the caret it left. The pill
-  // is typing, as an @-mention's is: undo takes it out.
+  // Text put in from outside the editor (2.8 of FX3): Cmd+F's "insert a link"
+  // at the caret the box left, a formula's pick or pointed link over the word
+  // typed. It is typing, as an @-mention's pill is: undo takes it out.
   useEffect(() => {
     const el = divRef.current
     if (!el) return
     el.setAttribute('data-accepts-links', '')
     const onInsert = (e: Event) => {
-      const { blockId: target, label, offset } = (e as CustomEvent<InsertLinkDetail>).detail
+      const { content: inserted, from, to } = (e as CustomEvent<InsertDetail>).detail
       el.focus()
-      setCursorAt(el, offset)
-      insertPillAtCursor(el, target, label)
+      selectOffsets(el, from, to)
+      insertContentAtCursor(el, inserted)
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
       const content = serializeEditorDOM(el)
       updateTextEdit(blockId, content, null)
       void saveContent(content)
     }
-    el.addEventListener(INSERT_LINK_EVENT, onInsert)
+    el.addEventListener(INSERT_EVENT, onInsert)
     return () => {
-      el.removeEventListener(INSERT_LINK_EVENT, onInsert)
+      el.removeEventListener(INSERT_EVENT, onInsert)
       el.removeAttribute('data-accepts-links')
     }
   }, [divRef, blockId, saveContent])

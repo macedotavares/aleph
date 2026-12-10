@@ -11,9 +11,9 @@
 // word starts too, so `a/b`, `9/10` and a URL stay text; its query may span
 // words ("turn into"), but not a second `/`: `/etc/hosts` is a path.
 //
-// In a formula (FX2, docs/plans/fx2-formula-rows.md 2.5) `/` divides and `#`
-// starts an error's token, so both are characters, and `@` opens the mention
-// menu after any character that isn't a letter or a digit: `=SUM(@`, `*@`.
+// In a formula no menu opens (FX3, docs/plans/fx3-picking-and-pointing.md
+// 2.1): `/` divides, `#` starts an error's token, and `@` belongs to the
+// formula picker, which finds it with `formulaAtQuery`.
 
 import { deleteTagQuery, getCursorOffset, holdCaretBesideIsland, setCursorAt } from './editor-dom.js'
 import { present } from '@aleph/shared'
@@ -50,11 +50,6 @@ function opensTag(text: string, index: number, boundaries: ReadonlySet<number>):
 
 const NO_BOUNDARIES: ReadonlySet<number> = new Set()
 
-/** Whether the `@` at `index` of a formula opens the mention menu: after anything but a letter or a digit. */
-function opensInFormula(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
-  return startsWord(text, index, boundaries) || !/[\p{L}\p{N}]/u.test(present(text[index - 1]))
-}
-
 /** Where the last `mark` in `text` that `opens` stands, or -1. */
 function lastOpening(text: string, mark: string, boundaries: ReadonlySet<number>, opens: (text: string, index: number, boundaries: ReadonlySet<number>) => boolean): number {
   let at = text.lastIndexOf(mark)
@@ -69,7 +64,7 @@ function lastOpening(text: string, mark: string, boundaries: ReadonlySet<number>
  * are further word starts in the text: where a pill or a link ends
  * (`elementEndOffsets`), since a `#` typed right after a pill is a new word
  * though the pill's label precedes it. `formula`: the text is a formula's,
- * where only `@` opens a menu.
+ * where no menu opens.
  */
 export function findTriggerQuery(
   text: string,
@@ -77,10 +72,11 @@ export function findTriggerQuery(
   boundaries: ReadonlySet<number> = NO_BOUNDARIES,
   formula = false,
 ): TriggerQuery | null {
+  if (formula) return null
   const before = text.slice(0, cursor)
-  const hashIdx = formula ? -1 : lastOpening(before, '#', boundaries, opensTag)
-  const atIdx = lastOpening(before, '@', boundaries, formula ? opensInFormula : startsWord)
-  const slashIdx = formula ? -1 : lastOpening(before, '/', boundaries, startsWord)
+  const hashIdx = lastOpening(before, '#', boundaries, opensTag)
+  const atIdx = lastOpening(before, '@', boundaries, startsWord)
+  const slashIdx = lastOpening(before, '/', boundaries, startsWord)
   if (slashIdx !== -1 && slashIdx > atIdx && slashIdx > hashIdx) {
     const query = before.slice(slashIdx + 1)
     if (query.includes('/') || /^\s/u.test(query)) return null
@@ -93,6 +89,30 @@ export function findTriggerQuery(
   }
   if (atIdx !== -1) return { kind: 'mention', index: atIdx, query: before.slice(atIdx + 1), wordStart: true }
   return null
+}
+
+/** What an `@` typed in a formula asks the picker for: where the `@` stands and what follows it, up to the caret. */
+export interface FormulaAtQuery {
+  index: number
+  query: string
+}
+
+/** Characters an `@`'s query in a formula never holds: past one, the `@` is done. */
+const FORMULA_AT_ENDS = /[();"[\]]/u
+
+/**
+ * The `@` the caret is typing after in a formula's canonical text (FX3 2.1):
+ * the last `@` before the caret that follows anything but a letter or a digit
+ * (`=SUM(@`, `*@`; `a@b` is text), with no `( ) ; " [ ]` and no `separator`
+ * between it and the caret. Its query may span words, as the mention menu's.
+ * A link in the text is its `[[…]]`, so an `@` right after one follows `]`.
+ */
+export function formulaAtQuery(text: string, caret: number, separator: ';' | ','): FormulaAtQuery | null {
+  const before = text.slice(0, caret)
+  const index = lastOpening(before, '@', NO_BOUNDARIES, (t, i) => i === 0 || !/[\p{L}\p{N}]/u.test(present(t[i - 1])))
+  if (index === -1) return null
+  const query = before.slice(index + 1)
+  return FORMULA_AT_ENDS.test(query) || query.includes(separator) ? null : { index, query }
 }
 
 /**
