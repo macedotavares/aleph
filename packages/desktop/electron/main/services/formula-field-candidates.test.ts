@@ -4,7 +4,10 @@
 // formula `[@Price]*[@Qty]`, Note (Free) and Made (Date, set by Created),
 // #invoice binding them; Invoices holding two invoices, the first with a
 // Note `=[@Price]*2`; a loose node with a Price of its own; a search node
-// for what is under Invoices.
+// for what is under Invoices. One node's properties are held to the order
+// its Properties list them (`getBlockProperties`) on a parcel carrying two
+// tags, one extending two that share a tag above, and to three statements
+// however many properties it has.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -13,16 +16,23 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { formatOrgLink, type FormulaFieldCandidate } from '@aleph/shared'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
-import { counted } from '../../../test-support/counted.js'
+import { counted, countedAsync } from '../../../test-support/counted.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock } from './block-edits.js'
+import { addPropertyValue, getBlockProperties, hideBlockField } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { formulaFieldCandidates, type FormulaFieldOf } from './formula-field-candidates.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { searchResultIds } from './search.js'
 import { getSearchQuery } from './search-queries.js'
+import { createPropertyDefinition } from './property-definitions.js'
 import { addTag } from './tag-edits.js'
+import { setTagExtends } from './tag-extends.js'
+import { fieldRowId } from './tag-fields.js'
+import { liveTagIdOf } from './tag-lineage.js'
+import { addTagProperty } from './tag-schema.js'
+import { trashBlock } from './trash.js'
 
 const id = (n: number) => `01b2f700-0000-7a00-a000-${n.toString(16).padStart(12, '0')}`
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -173,6 +183,65 @@ describe('the properties a field’s brackets offer', () => {
     expect(names(await formulaFieldCandidates(ctx, TOTAL_FORMULA, 'children', ''))).toEqual(['Made', 'Note', 'Price', 'Qty', 'Total'])
     // Above the formula row under Home: Loose, with a Price of its own, and Invoices, with none.
     expect(names(await formulaFieldCandidates(ctx, ROW, 'above', ''))).toEqual(['Price'])
+  })
+
+  it('one node’s, in its Properties’ order: its tags’ in the order it got them, a tag’s from the farthest tag it extends, a hidden one and one in the trash left out, then its own', async () => {
+    const plain: Ctx = { db, requestOrgSync: () => {} }
+    const made = new Map<string, string>()
+    const def = (name: string): string => {
+      const at = made.get(name) ?? createPropertyDefinition(plain, name, 'free', false).id
+      made.set(name, at)
+      return at
+    }
+    const parcel = createBlock(plain, 'Parcel', null, HOME, 'zz1').block.id
+    const scratch = createBlock(plain, 'Scratch', null, HOME, 'zz2').block.id
+    // #both extends #left then #right; #left extends #far then #base; #right extends #base: #base is met twice, two steps up.
+    const binds: Array<[string, string[]]> = [
+      ['base', ['Weight', 'Shared', 'Depot']],
+      ['far', ['Origin']],
+      ['left', ['Lane', 'Shared']],
+      ['right', ['Route', 'Weight']],
+      ['both', ['Label']],
+      ['other', ['Stamp', 'Lane', 'Seal']],
+    ]
+    for (const [tag, fields] of binds) {
+      addTag(plain, scratch, tag)
+      for (const field of fields) addTagProperty(plain, tag, def(field))
+    }
+    const tag = (name: string) => liveTagIdOf(db, name) ?? ''
+    setTagExtends(plain, tag('left'), ['far', 'base'])
+    setTagExtends(plain, tag('right'), ['base'])
+    setTagExtends(plain, tag('both'), ['left', 'right'])
+    addTag(plain, parcel, 'both')
+    addTag(plain, parcel, 'other')
+    // A row no tag binds, a row of a bound one, one hidden, one whose definition is in the trash.
+    addPropertyValue(plain, { id: fieldRowId(parcel, def('Loose')), blockId: parcel, propertyId: def('Loose') }, 'by hand', null)
+    addPropertyValue(plain, { id: fieldRowId(parcel, def('Shared')), blockId: parcel, propertyId: def('Shared') }, 'held', null)
+    hideBlockField(plain, parcel, def('Route'))
+    trashBlock(plain, def('Seal'))
+
+    const ctx = await opened()
+    const got = await formulaFieldCandidates(ctx, ROW, linkTo(parcel), '')
+    // Farthest first: #far's, #base's that no nearer tag binds, #left's, #right's, #both's own; then #other's that #both did not bring; then its own row.
+    expect(names(got)).toEqual(['Origin', 'Depot', 'Lane', 'Shared', 'Weight', 'Label', 'Stamp', 'Loose'])
+    const listed = getBlockProperties(plain, parcel).flatMap((p) => (p.hidden !== true && p.propertyId !== null ? [p.key] : []))
+    expect(names(got)).toEqual(listed)
+    expect(shown(got)).toMatchObject({ Shared: { value: { kind: 'text', value: 'held' } }, Origin: { value: { kind: 'empty' } } })
+  })
+
+  it('one node’s in three statements, with 4 properties and with 16', async () => {
+    const plain: Ctx = { db, requestOrgSync: () => {} }
+    const runs = async (): Promise<{ runs: number; names: string[] }> => {
+      const ctx = await opened()
+      const c = await countedAsync(db, () => formulaFieldCandidates(ctx, NOTE1, 'this', ''))
+      return { runs: c.runs, names: names(c.result) }
+    }
+    const few = await runs()
+    expect(few).toEqual({ runs: 3, names: ['Price', 'Qty', 'Total', 'Made'] })
+    for (let i = 0; i < 12; i++) addTagProperty(plain, 'invoice', createPropertyDefinition(plain, `Extra ${String(i)}`, 'number', false).id)
+    const many = await runs()
+    expect(many.names).toHaveLength(16)
+    expect(many.runs).toBe(3)
   })
 
   it('reads as many statements with 2 invoices as with 600, for each of the five', async () => {

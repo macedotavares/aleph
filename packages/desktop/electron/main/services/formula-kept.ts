@@ -40,11 +40,7 @@ import {
   cellKeyParts,
   evaluateFormula,
   formulaOptionsOfNumbers,
-  formulaRowShown,
   parseFormula,
-  dayString,
-  hostTimeZone,
-  wallTime,
   type ChangeSet,
   type FormulaFitNode,
   type FormulaColumn,
@@ -60,13 +56,14 @@ import { CELL_FORMULA, CELL_LINK, cellKind, type Cell } from './formula-cells.js
 import { CELL_STALE, rowHash, type ColumnCell, type FieldColumn, type KeptList, type RowHash } from './formula-columns.js'
 import { readCells, readFormulas, readFormulasAmong, readNodes, readRowBlock, type FormulaRead } from './formula-world.js'
 import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
-import { KeptFields, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
+import { KeptFields, sameValue, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
+import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
 import { WriteHold } from './write-hold.js'
-import type { Ctx } from './context.js'
+import type { Ctx, FieldsAcross } from './context.js'
 
 /** A list read whole up to this length at a change: past it, the rows a change set names are placed alone. */
 const WHOLE_LIST = 500
@@ -100,17 +97,6 @@ class Pass {
     this.before.set(id, f.value)
     return true
   }
-}
-
-/** Today in `zone`, `2026-12-09`. */
-function todayIn(now: Date, zone: string | null): string {
-  return dayString(wallTime(now.getTime(), zone ?? hostTimeZone()))
-}
-
-/** Whether two results are the same, pending included. */
-function sameValue(a: FormulaValue | null, b: FormulaValue | null): boolean {
-  if (a === null || b === null) return a === b
-  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** A node as the formula picker reads it (FX3 2.3): what the fit rule reads, and its value as a link yields it. */
@@ -265,15 +251,14 @@ export class FormulaKeeper implements KeeperReads {
 
   /** What the keeper holds, counted: for tests and the perf run, which hold a preview to keeping nothing. */
   sizes(): { formulas: number; lists: number; cells: number; byValue: number; byList: number; fieldCells: number; columns: number } {
-    const [fieldCells, columns] = [this.fields.count(), this.columns.count()]
     return {
       formulas: this.formulas.size,
       lists: this.kept.all.size,
       cells: this.direct.size,
       byValue: this.byValue.size,
       byList: this.byList.size,
-      fieldCells,
-      columns,
+      fieldCells: this.fields.count(),
+      columns: this.columns.count(),
     }
   }
 
@@ -614,23 +599,48 @@ export class FormulaKeeper implements KeeperReads {
     return parts === null ? null : (this.fields.columnFor(ctx.db, parts.holder, parts.def)?.parsed ?? null)
   }
 
-  /** A node's property worked out now, a cell kept used where there is one, nothing kept (FX4 2.16). */
-  fieldNow(ctx: Ctx, holder: string, def: string): KeptFormula {
+  /** A node's property worked out now, a cell kept used where there is one, nothing kept (FX4 2.16); `t` what the call's other reads read. */
+  fieldNow(ctx: Ctx, holder: string, def: string, t = this.transient(new Set())): KeptFormula {
     if (!this.opened) return { pending: true }
-    const world = new Previewing(this, ctx, holder, this.todayIs, this.transient(new Set()))
+    const world = new Previewing(this, ctx, holder, this.todayIs, t)
     world.slots = this.fields.batchOf(holder)
     const value = world.field(holder, def)
     return world.pending || world.tooLong || world.wanted.size > 0 ? { pending: true } : { value }
   }
 
-  /** Nodes' property `def` worked out now as `fieldNow` does, their slots read in one statement and kept nowhere (the snapshot, FX4 2.16). */
-  fieldsNow(ctx: Ctx, def: string, holders: readonly string[]): KeptFormula[] {
-    if (this.opened) this.fields.prefetchHolders(ctx.db, def, holders, this.options.decimalMark)
+  /** Nodes' properties `defs` worked out now as `fieldNow` does, a row a node, their slots read in one statement and kept nowhere (FX4 step 11: the picker's values, a snapshot's nodes no column holds). */
+  fieldsNow(ctx: Ctx, holders: readonly string[], defs: readonly string[]): KeptFormula[][] {
+    if (this.opened) this.fields.prefetchSlots(ctx.db, holders, defs, this.options.decimalMark)
+    const t = this.transient(new Set())
     try {
-      return holders.map((h) => this.fieldNow(ctx, h, def))
+      return holders.map((h) => defs.map((def) => this.fieldNow(ctx, h, def, t)))
     } finally {
       this.fields.endBatch()
     }
+  }
+
+  /** Properties set by a formula across the nodes that have them, from their tags' columns, which stay kept until the next call names others (the snapshot, `formula-snapshot-reads.ts`). */
+  fieldsAcross(ctx: Ctx, defs: readonly string[], stop: () => boolean): Promise<FieldsAcross | null> {
+    return readAcross(this, ctx, this.opened ? defs : [], stop)
+  }
+
+  /** `def`'s column across the carriers of `tag` worked out as far as it goes now; `out` while a read of the list or of a column of it, or the column's slices, are out. */
+  columnAcross(ctx: Ctx, tag: string, def: string): { list: KeptList; out: boolean } {
+    const list = this.kept.listFor(ctx, tag)
+    const d = this.fields.def(ctx.db, def)
+    const out = () => list.state === 'reading' || list.out || [...list.columns.values()].some((c) => c.out)
+    if (!out() && list.state === 'ready' && d.live && d.column !== null) this.workOut(ctx, list, this.columns.of(list, def, true), d)
+    return { list, out: out() }
+  }
+
+  /** The lists kept whoever reads them: the snapshot's, from one to the next. */
+  holdLists(nodes: ReadonlySet<string>): void {
+    this.kept.held = nodes
+  }
+
+  /** Settles when a read or a task that is out lands; null with none out. */
+  next(): Promise<void> | null {
+    return this.out.size === 0 ? null : Promise.race([...this.out])
   }
 
   /** The block of a kept list's row, by its index, in one statement: a preview's, which keeps no column. */
@@ -809,7 +819,7 @@ export class FormulaKeeper implements KeeperReads {
     this.generation++
     this.opened = false
     this.formulas.clear()
-    this.kept.all.clear()
+    this.kept.clear()
     this.byValue.clear()
     this.byList.clear()
     this.byClock.clear()
@@ -938,7 +948,7 @@ export class FormulaKeeper implements KeeperReads {
   /** The lists no formula reads any more, let go, and the columns' entries no list holds. */
   private dropUnread(): void {
     for (const [node, list] of this.kept.all) {
-      if (this.byList.has(node)) continue
+      if (this.byList.has(node) || this.kept.held.has(node)) continue
       list.set(null)
       this.kept.all.delete(node)
     }
@@ -987,13 +997,4 @@ export class FormulaKeeper implements KeeperReads {
  */
 export function readFormulaValues(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula> {
   return ctx.formulas?.valuesOf(ctx, ids) ?? {}
-}
-
-/** A formula's result as the snapshot carries it (2.10): its name, and its value as it shows at rest, or its error's token and words. */
-function snapshotFormula(content: string, value: FormulaValue, options: FormulaOptions): SnapshotFormula {
-  const { name, shown } = formulaRowShown(content, value, options)
-  const out: SnapshotFormula = name === null ? {} : { name }
-  if (shown.error !== undefined) out.error = { token: shown.error.code, words: shown.error.words }
-  else out.value = shown.text
-  return out
 }

@@ -15,7 +15,9 @@
 // a write naming nothing read running no statement, a read that keeps
 // nothing, a tag's list placed by one statement, the bytes a column keeps a
 // row, and a row's text, which no list and no stored column keeps: counted
-// by its kind, and read from its block for a formula that compares it.
+// by its kind, and read from its block for a formula that compares it. Last,
+// the snapshot's read of a property across the nodes that have it: from its
+// tags' columns, held from one read to the next.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -46,6 +48,7 @@ import {
   WHEN,
   TAGSUM,
   RESSUM,
+  COUNTED,
   link,
   formula,
   P,
@@ -61,7 +64,7 @@ import { searchResultIds } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { getSearchQuery } from './search-queries.js'
 import { setTagExtends } from './tag-extends.js'
-import { counted } from '../../../test-support/counted.js'
+import { counted, countedAsync } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
@@ -408,17 +411,19 @@ describe('the keeper’s reads of properties', () => {
     expect(JSON.stringify(keeper.sizes())).toBe(before)
   })
 
-  it('work a property out for many nodes at once, as one by one, keeping nothing (the snapshot)', async () => {
+  it('work properties out for many nodes at once, as one by one, keeping nothing, in one statement however many', async () => {
     const { ctx, keeper } = session()
     keeper.open(ctx)
     await keeper.settled()
     const before = JSON.stringify(keeper.sizes())
     const holders = [INV1, INV2, LOOSE]
-    const batch = counted(db, () => keeper.fieldsNow(ctx, TOTAL, holders))
-    const single = counted(db, () => holders.map((h) => keeper.fieldNow(ctx, h, TOTAL)))
+    const defs = [TOTAL, PRICE, NOTE]
+    const batch = counted(db, () => keeper.fieldsNow(ctx, holders, defs))
+    const single = counted(db, () => holders.map((h) => defs.map((d) => keeper.fieldNow(ctx, h, d))))
     expect(batch.result).toEqual(single.result)
-    expect(batch.result.slice(0, 2)).toEqual([num(36), num(0)])
-    // The holders' slots in one statement; one by one, a statement or more each.
+    expect(batch.result.map((row) => row[0])).toEqual([num(36), num(0), { value: { kind: 'empty' } }])
+    expect(batch.result[0]).toEqual([num(36), num(12), num(24)])
+    // The nodes' slots of the properties, and of those their formulas link, in one statement; one by one, a statement or more each.
     expect(batch.runs).toBe(1)
     expect(single.runs).toBeGreaterThan(holders.length)
     expect(JSON.stringify(keeper.sizes())).toBe(before)
@@ -701,5 +706,93 @@ describe('a window’s keys (FX4 step 7)', () => {
     updateBlock(ctx, valueBlocks(PRICE).at(-1) ?? '', '50', null)
     step()
     expect(keeper.fact(formulaCellKey(made[39] ?? '', TOTAL))).toEqual(num(100))
+  })
+})
+
+describe('a property across the nodes that have it, as the snapshot reads it', () => {
+  const rowidOf = (node: string) => db.prepare('SELECT rowid FROM blocks WHERE id = ?').pluck().get(node) as number
+  const never = () => false
+  /** A node's value as the columns hold it now, as a read worked out alone gives it; undefined for a node in no column. */
+  const at = (across: Awaited<ReturnType<FormulaKeeper['fieldsAcross']>>, node: string): KeptFormula | undefined => {
+    const value = across?.at(TOTAL, [rowidOf(node)])[0]
+    return value === undefined ? undefined : { value }
+  }
+
+  it('gives each node’s value from its tag’s column as one worked out alone, holds the lists no formula reads, and works out again the rows a change set names', async () => {
+    const { ctx, keeper, step, changes } = session()
+    // No formula reads #invoice or #bill.
+    trashBlock(ctx, TAGSUM)
+    trashBlock(ctx, COUNTED)
+    const billed = createBlock(ctx, 'Bill 1', null, LIST, 'zz').block.id
+    addTag(ctx, billed, 'bill')
+    addPropertyValue(ctx, address(billed, PRICE), '5', null)
+    addPropertyValue(ctx, address(billed, QTY), '4', null)
+    changes.drain()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.keptList(INVOICE)).toBeUndefined()
+
+    const across = await keeper.fieldsAcross(ctx, [TOTAL], never)
+    const nodes = [INV1, INV2, billed]
+    expect(nodes.map((n) => at(across, n))).toEqual(nodes.map((n) => keeper.fieldNow(ctx, n, TOTAL)))
+    expect(nodes.map((n) => at(across, n))).toEqual([num(36), num(0), num(20)])
+    // A node no tag gives the property is in no column: the snapshot works it out alone.
+    expect(at(across, LOOSE)).toBeUndefined()
+    // One list: #invoice's carriers, those of #bill below it among them.
+    expect(keeper.keptList(INVOICE)?.length).toBe(3)
+    expect(keeper.keptList(BILL)).toBeUndefined()
+
+    // A Qty typed: the list stays through the pass, its row stale, read as none until worked out.
+    addPropertyValue(ctx, address(INV2, QTY), '2', null)
+    step()
+    expect(keeper.keptList(INVOICE)?.length).toBe(3)
+    expect(at(across, INV2)).toBeUndefined()
+    expect(at(across, INV1)).toEqual(num(36))
+    const again = await countedAsync(db, () => keeper.fieldsAcross(ctx, [TOTAL], never))
+    expect(at(again.result, INV2)).toEqual(num(20))
+    // The tags binding it, the stale row's block and its slots: no read of the carriers.
+    expect(again.runs).toBe(3)
+
+    // A digit typed in a Price's value block: the same, by the value block's row.
+    updateBlock(ctx, id(30), '20', null)
+    step()
+    expect(at(across, INV1)).toBeUndefined()
+    expect(at(await keeper.fieldsAcross(ctx, [TOTAL], never), INV1)).toEqual(num(60))
+
+    // A node tagged joins the list in place, its row worked out at the next read.
+    const added = createBlock(ctx, 'Invoice 3', null, LIST, 'zzz').block.id
+    addTag(ctx, added, 'invoice')
+    addPropertyValue(ctx, address(added, PRICE), '3', null)
+    addPropertyValue(ctx, address(added, QTY), '3', null)
+    step()
+    const third = await keeper.fieldsAcross(ctx, [TOTAL], never)
+    expect(at(third, added)).toEqual(num(9))
+
+    // A read naming no property lets the lists go at the next pass.
+    await keeper.fieldsAcross(ctx, [], never)
+    addPropertyValue(ctx, address(INV1, QTY), '1', null)
+    step()
+    expect(keeper.keptList(INVOICE)).toBeUndefined()
+  })
+
+  it('waits for a long list read on the thread and its column worked out in slices, and stops when told', async () => {
+    const { ctx, keeper, changes } = session({ late: true })
+    trashBlock(ctx, TAGSUM)
+    trashBlock(ctx, COUNTED)
+    const made = Array.from({ length: 12 }, (_, k) => {
+      const node = createBlock(ctx, `Invoice ${String(k + 3)}`, null, LIST, `z${String(k).padStart(3, '0')}`).block.id
+      addTag(ctx, node, 'invoice')
+      addPropertyValue(ctx, address(node, PRICE), String(k + 1), null)
+      addPropertyValue(ctx, address(node, QTY), '2', null)
+      return node
+    })
+    changes.drain()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(await keeper.fieldsAcross(ctx, [TOTAL], () => true)).toBeNull()
+    await keeper.settled()
+    const across = await keeper.fieldsAcross(ctx, [TOTAL], never)
+    expect(made.map((n) => at(across, n))).toEqual(made.map((_, k) => num((k + 1) * 2)))
+    expect(at(across, INV1)).toEqual(num(36))
   })
 })

@@ -33,7 +33,7 @@ port.on('message', (message: SnapshotRequest) => {
       try {
         builder.write(new Map(message.results), message.sha, message.siteIcons, new Map(message.filters), {
           formulas: new Map(message.formulas),
-          computed: new Map(message.computed),
+          computed: message.computed,
         })
         reply({ id: message.id, written: true })
       } catch (err) {

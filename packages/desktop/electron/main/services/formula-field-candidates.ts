@@ -11,13 +11,16 @@
 // - a link to a search node or a node with rows, and CHILDREN and ABOVE:
 //   the properties of the first 200 rows, the most common first.
 // THIS and a single node give each property's value there, as the formula
-// would read it (`fieldNow`), kept nowhere. Each read is a few statements
+// would read it (`fieldsNow`), kept nowhere. Each read is a few statements
 // whatever the workspace's size; a tag's bindings come from the lineage's
-// cache.
+// cache. One node's properties are three statements however many it has
+// (step 11): what the formula is, the node's properties in order with their
+// names (`OWN_DEFS`), and the slots of the 20 offered with those their
+// formulas link.
 
-import { rankByWords, type FormulaCaret, type FormulaFieldCandidate, type KeptFormula, type PrimitiveType } from '@aleph/shared'
+import { TAGS_BLOCK_ID } from '@aleph/org'
+import { rankByWords, type FormulaCaret, type FormulaFieldCandidate, type PrimitiveType } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { getBlockProperties } from './block-properties.js'
 import { BINDING_TAGS } from './formula-fields.js'
 import { listKindOf } from './formula-tag-lists.js'
 import { firstPlace } from './formula-world.js'
@@ -41,19 +44,61 @@ interface Def {
 
 /** Whose properties the list shows, in order, and the node whose values show beside them. */
 interface Source {
-  readonly defs: readonly string[]
+  readonly defs: readonly Def[]
   readonly holder: string | null
 }
 
 const LIVE = 'NOT IN (SELECT block_id FROM trash)'
 
-/** The definition a formula row sits under, when it is a property's own formula. */
-const COLUMN_OF = `SELECT p.parent_id FROM placements p JOIN property_definitions pd ON pd.id = p.parent_id WHERE p.block_id = ? AND p.parent_id ${LIVE} LIMIT 1`
-
-/** A formula value's first live holder and the property holding it. */
-const VALUE_OF =
+/**
+ * What the formula `@self` is, in one statement: the definition it sits
+ * under, when it is a property's own formula; a formula value's first live
+ * holder and the property holding it.
+ */
+const SOURCE =
+  `SELECT (SELECT p.parent_id FROM placements p JOIN property_definitions pd ON pd.id = p.parent_id WHERE p.block_id = @self AND p.parent_id ${LIVE} LIMIT 1), ` +
+  'h.block_id, h.property_id FROM (SELECT 1) LEFT JOIN (' +
   'SELECT bp.block_id, bp.property_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-  `WHERE v.ref_block_id = ? AND bp.block_id ${LIVE} ORDER BY bp.created_at, bp.rowid LIMIT 1`
+  `WHERE v.ref_block_id = @self AND bp.block_id ${LIVE} ORDER BY bp.created_at, bp.rowid LIMIT 1) h ON 1`
+
+/**
+ * The properties of `@node` with a live definition, as the picker names
+ * them, in the order its Properties list them (`getBlockProperties`, which
+ * `formula-field-candidates.test.ts` holds this to), those it hides left
+ * out, in one statement however many it has:
+ * - its tags' first, a tag at a time in the order the node got them (`t`);
+ * - a tag's from the tags it extends and its own (`walk`: every way up its
+ *   Extends, among live tags; `anc`: each tag above once, at its least
+ *   depth, by the way met first, `key` holding the place of each step in its
+ *   tag's Extends), the farthest tag's first, tags at one depth in the order
+ *   met, each tag's in its Fields' order (`b`);
+ * - a property bound more than once up a tag listed where its nearest
+ *   binding lists it, and one two tags of the node bring, with the first
+ *   (`bound`);
+ * - then those it holds a row of that no tag binds, in the rows' order.
+ */
+const OWN_DEFS =
+  'WITH RECURSIVE live(id, name) AS MATERIALIZED (SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+  `WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content != '' AND b.id ${LIVE}), ` +
+  't(n, name) AS (SELECT row_number() OVER (ORDER BY created_at, rowid), tag FROM block_tags WHERE block_id = @node), ' +
+  "walk(n, id, depth, key, path) AS (SELECT t.n, l.id, 0, '', '/' || l.id || '/' FROM t JOIN live l ON l.name = t.name " +
+  "UNION ALL SELECT w.n, e.parent_id, w.depth + 1, w.key || printf('%08d', e.position), w.path || e.parent_id || '/' " +
+  "FROM walk w JOIN tag_extends e ON e.tag_id = w.id JOIN live l ON l.id = e.parent_id WHERE instr(w.path, '/' || e.parent_id || '/') = 0), " +
+  'anc(n, id, depth, key) AS (SELECT n, id, depth, key FROM (' +
+  'SELECT n, id, depth, key, row_number() OVER (PARTITION BY n, id ORDER BY depth, key) AS r FROM walk) WHERE r = 1), ' +
+  'b(n, def, depth, key, pos) AS (' +
+  'SELECT a.n, tp.property_id, a.depth, a.key, tp.position FROM anc a JOIN live l ON l.id = a.id JOIN tag_properties tp ON tp.tag = l.name ' +
+  // A tag with no live block has its own bindings alone.
+  "UNION ALL SELECT t.n, tp.property_id, 0, '', tp.position FROM t JOIN tag_properties tp ON tp.tag = t.name WHERE t.name NOT IN (SELECT name FROM live)), " +
+  'bound(def, n, depth, key, pos) AS (SELECT def, n, depth, key, pos FROM (' +
+  'SELECT def, n, depth, key, pos, row_number() OVER (PARTITION BY def ORDER BY n, depth, key, pos) AS r FROM b) WHERE r = 1), ' +
+  'own(def, part, n, far, key, pos, created, row) AS (' +
+  "SELECT def, 0, n, -depth, key, pos, 0, 0 FROM bound UNION ALL SELECT bp.property_id, 1, 0, 0, '', 0, MIN(bp.created_at), MIN(bp.rowid) " +
+  'FROM block_properties bp WHERE bp.block_id = @node AND bp.property_id IS NOT NULL AND bp.property_id NOT IN (SELECT def FROM bound) GROUP BY bp.property_id) ' +
+  'SELECT pd.id, d.content, pd.type FROM own o JOIN property_definitions pd ON pd.id = o.def JOIN blocks d ON d.id = pd.id ' +
+  `WHERE pd.id ${LIVE} AND NOT (o.part = 0 AND EXISTS (SELECT 1 FROM block_hidden_fields hf WHERE hf.block_id = @node AND hf.property_id = pd.id) ` +
+  'AND NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = @node AND bp.property_id = pd.id)) ' +
+  'ORDER BY o.part, o.n, o.far, o.key, o.pos, o.created, o.row'
 
 const ROWS_FIRST = `SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND p.block_id ${LIVE} ORDER BY p.position, p.rowid LIMIT ${String(ROWS)}`
 const ROWS_ABOVE =
@@ -77,53 +122,59 @@ const DEFS_ALL = `SELECT pd.id, b.content, pd.type FROM property_definitions pd 
  */
 export async function formulaFieldCandidates(ctx: Ctx, self: string, of: FormulaFieldOf, query: string): Promise<FormulaFieldCandidate[]> {
   const source = await sourceOf(ctx, self, of)
-  const defs = source === null ? allDefs(ctx) : namedDefs(ctx, source.defs)
+  const defs = source === null ? allDefs(ctx) : source.defs
   const ranked = rankByWords(defs, query.trim(), (d) => d.name, 0)
     .slice(0, CANDIDATES)
     .map((r) => r.item)
   const holder = source?.holder ?? null
-  return ranked.map((d): FormulaFieldCandidate => {
-    const value: KeptFormula | undefined = holder === null ? undefined : ctx.formulas?.fieldNow(ctx, holder, d.id)
+  // The node's slots of the properties offered, and of those their formulas link, in one statement.
+  const values =
+    holder === null || ranked.length === 0
+      ? undefined
+      : ctx.formulas?.fieldsNow(
+          ctx,
+          [holder],
+          ranked.map((d) => d.id),
+        )[0]
+  return ranked.map((d, i): FormulaFieldCandidate => {
+    const value = values?.[i]
     return value === undefined ? d : { ...d, value }
   })
 }
 
 /** Whose properties the brackets read, in order; null where no node's are known, so every property is offered. */
 async function sourceOf(ctx: Ctx, self: string, of: FormulaFieldOf): Promise<Source | null> {
-  const db = ctx.db
-  const column = statement(db, COLUMN_OF, { pluck: true }).get(self) as string | undefined
-  if (column !== undefined) {
+  const [column, holder, held] = statement(ctx.db, SOURCE, { raw: true }).get({ self }) as [string | null, string | null, string | null]
+  const named = (defs: readonly string[]): Source => ({ defs: namedDefs(ctx, defs), holder: null })
+  if (column !== null) {
     // A property's own formula reads each node that has the property: THIS
     // is any of them, CHILDREN and ABOVE any node's rows (taken default).
-    return of === 'this' ? { defs: tagsBinding(ctx, column).filter((d) => d !== column), holder: null } : null
+    return of === 'this' ? named(tagsBinding(ctx, column).filter((d) => d !== column)) : null
   }
-  const value = statement(db, VALUE_OF, { raw: true }).get(self) as [string, string] | undefined
-  const node = value?.[0] ?? self
-  if (of === 'this') {
-    const own = ownDefs(ctx, node).filter((d) => d !== value?.[1])
-    return { defs: own, holder: node }
-  }
-  if (of === 'children') return { defs: commonDefs(ctx, rowIds(ctx, node)), holder: null }
-  if (of === 'above') return { defs: commonDefs(ctx, rowsAbove(ctx, node)), holder: null }
+  const node = holder ?? self
+  if (of === 'this') return { defs: ownDefs(ctx, node).filter((d) => d.id !== held), holder: node }
+  if (of === 'children') return named(commonDefs(ctx, rowIds(ctx, node)))
+  if (of === 'above') return named(commonDefs(ctx, rowsAbove(ctx, node)))
   return linked(ctx, of.link)
 }
 
 /** A link's node: a tag's bindings, a list's rows' properties, or one node's own with its values. */
 async function linked(ctx: Ctx, id: string): Promise<Source> {
   const kind = listKindOf(ctx.db, id)
-  if (kind.kind === 'gone') return { defs: [], holder: null }
+  const named = (defs: readonly string[]): Source => ({ defs: namedDefs(ctx, defs), holder: null })
+  if (kind.kind === 'gone') return named([])
   if (kind.kind === 'tag') {
     const name = statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
-    return { defs: effectiveFieldIds(ctx.db, name), holder: null }
+    return named(effectiveFieldIds(ctx.db, name))
   }
-  if (kind.kind === 'search') return { defs: commonDefs(ctx, (await searchResultIds(ctx, id)).slice(0, ROWS)), holder: null }
+  if (kind.kind === 'search') return named(commonDefs(ctx, (await searchResultIds(ctx, id)).slice(0, ROWS)))
   const rows = rowIds(ctx, id)
-  return rows.length > 0 ? { defs: commonDefs(ctx, rows), holder: null } : { defs: ownDefs(ctx, id), holder: id }
+  return rows.length > 0 ? named(commonDefs(ctx, rows)) : { defs: ownDefs(ctx, id), holder: id }
 }
 
-/** A node's properties with a definition, in the order its Properties list them, those it hides left out. */
-function ownDefs(ctx: Ctx, node: string): string[] {
-  return getBlockProperties(ctx, node).flatMap((p) => (p.hidden !== true && p.propertyId !== null ? [p.propertyId] : []))
+/** A node's properties with a live definition, in the order its Properties list them, those it hides left out. */
+function ownDefs(ctx: Ctx, node: string): Def[] {
+  return (statement(ctx.db, OWN_DEFS, { raw: true }).all({ node }) as Array<[string, string, PrimitiveType]>).map(([id, name, type]) => ({ id, name, type }))
 }
 
 /** The properties of the tags binding `def`, each tag's in binding order. */

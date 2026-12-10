@@ -78,7 +78,7 @@ import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
 import { getBlockView, placeInView } from '../services/views.js'
-import { computedValues, withComputed, type ComputedValues } from './snapshot-computed.js'
+import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
 
 /** How long after the last save the snapshot waits for quiet. */
 const SNAPSHOT_QUIET_MS = 10_000
@@ -656,8 +656,8 @@ export class SnapshotWriter {
   private results: Map<string, string[]> | null = null
   /** The last run's filters, by list, run with its results. */
   private filters: Map<string, SnapshotFilter> | null = null
-  /** The last run's properties set by a formula, worked out by the keeper (FX4 2.16), which a flush writes again. */
-  private computed: ComputedValues = new Map()
+  /** The reads of the properties set by a formula, from the keeper's columns (FX4 2.16, step 11): a flush reads them as they stand. */
+  private readonly computed = new ComputedReads()
   private resultsSha = ''
   /**
    * The snapshot the open found current, by its hashes alone: its results
@@ -710,9 +710,9 @@ export class SnapshotWriter {
     this.saved()
   }
 
-  /** The named formulas' results, from the session's keeper, and the last run's values worked out. */
-  private workedOf(ids: readonly string[]): SnapshotWorked {
-    return { formulas: this.session.formulas?.(ids) ?? new Map(), computed: this.computed }
+  /** The named formulas' results, from the session's keeper, with the properties' values worked out. */
+  private workedOf(ids: readonly string[], computed: ComputedValues): SnapshotWorked {
+    return { formulas: this.session.formulas?.(ids) ?? new Map(), computed }
   }
 
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
@@ -770,11 +770,13 @@ export class SnapshotWriter {
       if (snapshot === null) return
       this.keptResults()
       const filters = this.filters ?? new Map<string, SnapshotFilter>()
-      const worked = this.workedOf(formulaNodesOf(snapshot))
+      const fields = computedFieldsOf(ctx.db, snapshot)
+      const worked = this.workedOf(formulaNodesOf(snapshot), this.computed.valuesNow(ctx, fields))
       writeSnapshot(
         this.session.folder,
         withComputed(
           withFormulas(withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot))), worked.formulas),
+          fields,
           worked.computed,
         ),
       )
@@ -813,7 +815,7 @@ export class SnapshotWriter {
       const ran = async () => {
         const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
         const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
-        const computed = filters === null ? null : await computedValues(ctx, snapshot.computedFields, stop)
+        const computed = filters === null ? null : await this.computed.values(ctx, snapshot.computedFields, stop)
         return results === null || filters === null || computed === null ? null : { results, filters, computed }
       }
       const run = await Promise.race([ran(), waited])
@@ -824,11 +826,12 @@ export class SnapshotWriter {
       if (run !== null) {
         this.results = run.results
         this.filters = run.filters
-        this.computed = run.computed
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes))
+      // Late: the properties' values as the keeper's columns hold them now.
+      const computed = run?.computed ?? this.computed.valuesNow(ctx, snapshot.computedFields)
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, computed))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -876,6 +879,8 @@ export class SnapshotWriter {
         await builds.write(new Map(), snapshot.orgSha256, this.session.siteIcons(), new Map())
         if (!this.toldStopped) console.log(`[snapshot] not written: the workspace holds ${snapshot.stopped.blocks} blocks, past ${snapshot.stopped.limit}; the phone keeps its last one`)
         this.toldStopped = true
+        // No snapshot reads the keeper's columns past the limit: those held for the last one are let go (FX4 step 11).
+        await this.computed.letGo(ctx)
         return
       }
       this.toldStopped = false
@@ -884,17 +889,16 @@ export class SnapshotWriter {
       const stop = () => this.closed || this.session.ctx()?.db !== ctx.db
       const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
       const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
-      const computed = filters === null ? null : await computedValues(ctx, snapshot.computedFields, stop)
+      const computed = filters === null ? null : await this.computed.values(ctx, snapshot.computedFields, stop)
       if (results === null || filters === null || computed === null) {
         putBack()
         return
       }
       this.results = results
       this.filters = filters
-      this.computed = computed
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.workedOf(snapshot.formulaNodes))
+      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.workedOf(snapshot.formulaNodes, computed))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

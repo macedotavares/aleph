@@ -13,6 +13,7 @@ import type {
   ContentKind,
   FormulaFitNode,
   FormulaPreview,
+  FormulaValue,
   HistoryWriter,
   KeptFormula,
   LongWriteKind,
@@ -234,8 +235,16 @@ interface FormulasPort {
   decimalMark(): '.' | ','
   /** A node's property as a formula reads it, worked out without keeping where no cell is kept (FX4). */
   fieldNow(ctx: Ctx, holder: string, def: string): KeptFormula
-  /** Nodes' property worked out now, their slots read together, nothing kept (FX4, the snapshot). */
-  fieldsNow(ctx: Ctx, def: string, holders: readonly string[]): KeptFormula[]
+  /** Nodes' properties worked out now, a row a node, their slots read together, nothing kept (FX4: the picker's values, a snapshot's nodes no column holds). */
+  fieldsNow(ctx: Ctx, holders: readonly string[], defs: readonly string[]): KeptFormula[][]
+  /** Properties set by a formula as the columns across their tags' carriers hold them, read and worked out first where they are not yet, and kept until the next call names others (FX4, the snapshot). Null when `stop` ends the run. */
+  fieldsAcross(ctx: Ctx, defs: readonly string[], stop: () => boolean): Promise<FieldsAcross | null>
+}
+
+/** Properties set by a formula as the keeper's columns across their tags' carriers hold them (`formula-snapshot-reads.ts`). */
+export interface FieldsAcross {
+  /** The values of `def` for nodes named by their blocks' rowids, read from the columns as they stand now; undefined for a node no column holds a value of. */
+  at(def: string, rowids: ArrayLike<number>): Array<FormulaValue | undefined>
 }
 
 /** The long sorted lists and the Library's orphans kept (`list-kept.ts`). */

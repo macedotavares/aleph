@@ -104,7 +104,7 @@ const CHECK =
   'WHERE block_id = b.id AND tag IN (SELECT value FROM json_each(@names))) FROM blocks b WHERE b.id IN (SELECT value FROM json_each(@ids))'
 
 /** The first index among `rowids` (ascending) whose rowid is not below `rowid`. */
-function lowerBound(rowids: ArrayLike<number>, rowid: number): number {
+export function lowerBound(rowids: ArrayLike<number>, rowid: number): number {
   let lo = 0
   let hi = rowids.length
   while (lo < hi) {

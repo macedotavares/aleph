@@ -33,7 +33,7 @@ export const WHEN = id(23)
 export const TAGSUM = id(24)
 const RESULTS = id(25)
 export const RESSUM = id(26)
-const COUNTED = id(27)
+export const COUNTED = id(27)
 
 const STAMP = '[2026-11-24 Tue 10:00]'
 const head = (lvl: number, title: string, at: string, extra = '') =>

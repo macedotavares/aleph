@@ -16,7 +16,7 @@ import { readOrgFileState } from '../org-file-state.js'
 import { restartingThread } from '../threads.js'
 import { loadSerializeData } from './serialize-data.js'
 import { buildSnapshot, filteredListsOf, formulaNodesOf, snapshotLimit, snapshotStopped, withFormulas, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
-import { computedFieldsOf, withComputed, type ComputedField, type ComputedValues } from './snapshot-computed.js'
+import { computedAsks, computedFieldsOf, withComputed, type ComputedAsk, type ComputedColumn, type ComputedField, type ComputedValues } from './snapshot-computed.js'
 
 /** A snapshot built: its search nodes, which the main process runs, and the file its index names. */
 export interface SnapshotBuilt {
@@ -25,8 +25,8 @@ export interface SnapshotBuilt {
   filteredLists: string[]
   /** Its formula nodes, whose results the main process's keeper answers (FX2, docs/plans/fx2-formula-rows.md 2.10). */
   formulaNodes: string[]
-  /** Its nodes' properties set by a formula, whose values the main process's keeper works out (FX4 2.16). */
-  computedFields: ComputedField[]
+  /** Its nodes' properties set by a formula, whose values the main process's keeper works out (FX4 2.16): the nodes by their blocks' rowids, their ids kept with the build. */
+  computedFields: ComputedAsk[]
   orgSha256: string
   /** Past the limit (EA15b part 13): nothing was built, and the write writes the marker. */
   stopped?: { blocks: number; limit: number }
@@ -38,7 +38,7 @@ export interface SnapshotWorked {
   computed: ComputedValues
 }
 
-const NOTHING_WORKED: SnapshotWorked = { formulas: new Map(), computed: new Map() }
+const NOTHING_WORKED: SnapshotWorked = { formulas: new Map(), computed: [] }
 
 /** What the main process asks of the thread. */
 export type SnapshotRequest =
@@ -51,7 +51,8 @@ export type SnapshotRequest =
       siteIcons: Record<string, string>
       filters: Array<[string, SnapshotFilter]>
       formulas: Array<[string, SnapshotFormula]>
-      computed: Array<[string, Array<{ field: string; values: string[] }>]>
+      /** A column a property, a text a node: no object a node (FX4 step 11). */
+      computed: ComputedColumn[]
     }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
@@ -86,6 +87,8 @@ export class SnapshotBuilder {
   private filtered = new Set<string>()
   /** The last build passed the limit: its write writes the marker. */
   private stopped: { blocks: number; limit: number } | null = null
+  /** The properties set by a formula of the snapshot built last, with its nodes that have them. */
+  private computed: ComputedField[] = []
 
   constructor(
     private readonly folder: string,
@@ -119,6 +122,7 @@ export class SnapshotBuilder {
       return built
     })()
     this.filtered = new Set(filteredLists)
+    this.computed = computedFields
     this.stopped = stopped
     if (stopped !== null) return { searchNodes: [], filteredLists: [], formulaNodes: [], computedFields: [], orgSha256: sha, stopped }
     if (this.built === null) return null
@@ -126,7 +130,7 @@ export class SnapshotBuilder {
       searchNodes: Object.entries(this.built.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : [])),
       filteredLists,
       formulaNodes: formulaNodesOf(this.built),
-      computedFields,
+      computedFields: computedAsks(computedFields),
       orgSha256: this.built.orgSha256,
     }
   }
@@ -147,7 +151,7 @@ export class SnapshotBuilder {
     const snapshot = this.built
     this.built = null
     if (snapshot === null) return
-    const written = withComputed(withFormulas(withResults(snapshot, results, sha, filters, this.filtered), worked.formulas), worked.computed)
+    const written = withComputed(withFormulas(withResults(snapshot, results, sha, filters, this.filtered), worked.formulas), this.computed, worked.computed)
     if (Object.keys(siteIcons).length > 0) written.siteIcons = { ...siteIcons }
     writeSnapshot(this.folder, written)
   }
@@ -197,7 +201,7 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
         siteIcons: { ...siteIcons },
         filters: [...filters],
         formulas: [...worked.formulas],
-        computed: [...worked.computed].map(([id, fields]) => [id, fields.map((f) => ({ field: f.field, values: [...f.values] }))]),
+        computed: [...worked.computed],
       }))
       if (reply?.error !== undefined) throw new Error(reply.error)
     },

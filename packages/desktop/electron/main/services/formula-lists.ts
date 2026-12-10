@@ -95,11 +95,19 @@ function staleRows(list: KeptList, ids: Iterable<string>, hash: RowHash): boolea
 /** The keeper's lists, by their nodes. */
 export class KeptLists {
   readonly all = new Map<string, KeptList>()
+  /** The lists kept whoever reads them: those the phone's snapshot read last (FX4 step 11, `formula-snapshot-reads.ts`). */
+  held: ReadonlySet<string> = new Set()
 
   constructor(
     private readonly host: ListsHost,
     private readonly from: ListSources,
   ) {}
+
+  /** Nothing kept, nothing held: the keeper's reset. */
+  clear(): void {
+    this.all.clear()
+    this.held = new Set()
+  }
 
   /** The list of `node`'s rows, kept, read now when no formula read it yet. */
   listFor(ctx: Ctx, node: string): KeptList {

@@ -28,10 +28,15 @@
 // invoices (step 11): `formula_fields`, 3 statements or fewer for THIS and
 // 10 ms or less for a list's first 200 rows; the phone's snapshot with Total
 // on every invoice, 3 µs or less a node added (the build's statement, the
-// main process's slices and the write together) and no task over 16 ms on the
-// main process; and the MCP's `read_node` of an invoice, its statements the
-// same at every size. A snapshot is built only under `SNAPSHOT_MAX_BLOCKS`,
-// so its lines run at 100,000 invoices (300,000 blocks) alone.
+// main process's slices, the values' message to the snapshot's thread and the
+// write together) and no task over 16 ms on the main process; and the MCP's
+// `read_node` of an invoice, its statements the same at every size. The snapshot is measured twice: the first since the
+// launch, which works Total's column out across #invoice's carriers (the
+// carriers and the stored columns read on the thread, done here before, as
+// the first describe does), and the one after a digit typed, which reads the
+// column kept and works out the one row the change named. A snapshot is
+// built only under `SNAPSHOT_MAX_BLOCKS`, so its lines run at 100,000
+// invoices (300,000 blocks) alone.
 //
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
 // on the Mac, under EA15's measuring lock. `ALEPH_PERF_FORMULA_SIZES` sets the
@@ -43,6 +48,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { MessageChannel } from 'node:worker_threads'
 import type { Database } from 'better-sqlite3'
 import { FORMULA_KIND, SNAPSHOT_MAX_BLOCKS, formatOrgLink, formulaCellKey, type GraphSnapshot } from '@aleph/shared'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
@@ -51,7 +57,7 @@ import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { computedFieldsOf, computedValues, withComputed } from '../org-sync/snapshot-computed.js'
+import { ComputedReads, computedAsks, computedFieldsOf, withComputed } from '../org-sync/snapshot-computed.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import { runTool } from './connection-tools.js'
 import type { Ctx } from './context.js'
@@ -206,13 +212,12 @@ interface Measured {
   grownS: number
 }
 
-/** The keeper over `n` invoices, each target of 2.20 measured. */
-async function measure(n: number): Promise<Measured> {
-  const grownAt = performance.now()
-  grow(n - 1)
-  const grownS = (performance.now() - grownAt) / 1000
-  const ctx: Ctx = { db, requestOrgSync: () => {} }
-  // The thread's reads, done before they are asked for (below): the main side's work is the keeper's alone.
+/**
+ * A keeper whose thread's reads are done before they are asked for
+ * (`readAhead`, which gives their time): the main side's work is the
+ * keeper's alone.
+ */
+function keeperAhead(): { keeper: FormulaKeeper; readAhead: () => number } {
   let tagRead: TagRead | null = null
   const fieldReads = new Map<string, FieldRead>()
   let preRows = 0
@@ -234,6 +239,28 @@ async function measure(n: number): Promise<Measured> {
         return pre ?? readFieldRows(db, req)
       }),
   })
+  // In a function of its own: the carriers' rowids, an array of the test's, are let go before the heap is counted (8 bytes a row otherwise).
+  const readAhead = (): number => {
+    const t0 = performance.now()
+    const rowids = db
+      .prepare("SELECT rowid FROM blocks WHERE id IN (SELECT block_id FROM block_tags WHERE tag = 'invoice') ORDER BY rowid")
+      .pluck()
+      .all() as number[]
+    tagRead = readTagColumns(db, INVOICE, '.')
+    preRows = rowids.length
+    for (const def of [PRICE, QTY]) fieldReads.set(def, readFieldRows(db, { byBlock: true, rowids, def, setBy: null, mark: '.', zone: null }))
+    return performance.now() - t0
+  }
+  return { keeper, readAhead }
+}
+
+/** The keeper over `n` invoices, each target of 2.20 measured. */
+async function measure(n: number): Promise<Measured> {
+  const grownAt = performance.now()
+  grow(n - 1)
+  const grownS = (performance.now() - grownAt) / 1000
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  const { keeper, readAhead } = keeperAhead()
   const kept: Ctx = { ...ctx, formulas: keeper }
   const changes = new ChangeSets(db)
   changes.install()
@@ -266,16 +293,6 @@ async function measure(n: number): Promise<Measured> {
   // The SUM over every invoice's Total made: read on the thread, worked out in slices. The thread's reads are
   // done here, after the writes above, and the heap counted before them: they are the thread's until the keeper takes them.
   const before = await memory()
-  // In a function of its own: the carriers' rowids, an array of the test's, are let go before the heap is counted (8 bytes a row otherwise).
-  const readAhead = () => {
-    const rowids = db
-      .prepare("SELECT rowid FROM blocks WHERE id IN (SELECT block_id FROM block_tags WHERE tag = 'invoice') ORDER BY rowid")
-      .pluck()
-      .all() as number[]
-    tagRead = readTagColumns(db, INVOICE, '.')
-    preRows = rowids.length
-    for (const def of [PRICE, QTY]) fieldReads.set(def, readFieldRows(db, { byBlock: true, rowids, def, setBy: null, mark: '.', zone: null }))
-  }
   readAhead()
   // The thread's garbage is the thread's too: at 1,000,000 its reads leave 300 MB of dead rows on this heap, which put
   // off every major collection while the column is worked out (holds of 16 and 32 ms that no collection made, and none with them collected first).
@@ -399,12 +416,26 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet
 
 const READ_SIZES = (process.env['ALEPH_PERF_FORMULA_READ_SIZES'] ?? '100000').split(',').map(Number)
 
+/** One snapshot's computed values: the main process's slices, the longest turn of its loop, their statements, the values' message to the thread, the write, and a node's Total as written. */
+interface SnapshotRun {
+  valuesMs: number
+  longest: number
+  runs: number
+  messageMs: number
+  writeMs: number
+  sample: unknown
+}
+
 interface Reads {
   /** `formula_fields` for THIS in Invoice 0's Price value, and for a link to Invoices, its first 200 rows read. */
   fieldsThis: Took
   fieldsList: Took
-  /** The snapshot's build (its statement), the main process's slices and the write, null past the snapshot's limit. */
-  snapshot: { holders: number; buildMs: number; buildRuns: number; valuesMs: number; longest: number; writeMs: number; sample: unknown } | null
+  /**
+   * The snapshot, null past its limit: the build's statement, the thread's
+   * reads for the first one, then the first since the launch and the one
+   * after a digit typed in the middle invoice's Price.
+   */
+  snapshot: { holders: number; buildMs: number; buildRuns: number; threadMs: number; first: SnapshotRun; next: SnapshotRun; typed: unknown } | null
   /** `read_node` of an invoice through the MCP. */
   readNode: Took
 }
@@ -425,8 +456,10 @@ async function bestAsync(act: () => Promise<unknown>): Promise<Took> {
 async function measureReads(n: number): Promise<Reads> {
   grow(n - 1)
   const ctx: Ctx = { db, requestOrgSync: () => {} }
-  const keeper = new FormulaKeeper()
+  const { keeper, readAhead } = keeperAhead()
   const kept: Ctx = { ...ctx, formulas: keeper }
+  const changes = new ChangeSets(db)
+  changes.install()
   keeper.open(kept)
   await keeper.settled()
   // THIS in a formula value: Invoice 0's Price value block, read as the value's own node; a list: Invoices' rows.
@@ -438,45 +471,77 @@ async function measureReads(n: number): Promise<Reads> {
   const readNode = await bestAsync(() => runTool(kept, 'Claude', 'read_node', { id: invoice(Math.floor(n / 2)) }))
   const blocks = db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number
   if (blocks > SNAPSHOT_MAX_BLOCKS) return { fieldsThis, fieldsList, snapshot: null, readNode }
-  // Every block a node of the snapshot, as a workspace under the limit writes them all.
-  const nodes: GraphSnapshot['nodes'] = {}
-  for (const blockId of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) nodes[blockId] = { title: '', created: 0, updated: 0 }
-  const snapshot: GraphSnapshot = {
-    version: 1,
-    writtenAt: 0,
-    orgSha256: '',
-    resultsSha256: '',
-    roots: { home: HOME, library: '', calendar: '', tags: '', pinned: [] },
-    days: {},
-    tags: {},
-    fields: {},
-    nodes,
+  keeper.take(kept, { ...(changes.drain() ?? { blocks: [], places: [], lists: [] }), results: [] })
+  // Every block a node of the snapshot, as a workspace under the limit writes them all; each snapshot its own nodes, which the write fills.
+  // Made when it is read and let go after: the snapshot is the thread's, and its 300,000 nodes on this heap lengthen the main process's collections.
+  const snapshotOf = (): GraphSnapshot => {
+    const nodes: GraphSnapshot['nodes'] = {}
+    for (const blockId of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) nodes[blockId] = { title: '', created: 0, updated: 0 }
+    return {
+      version: 1,
+      writtenAt: 0,
+      orgSha256: '',
+      resultsSha256: '',
+      roots: { home: HOME, library: '', calendar: '', tags: '', pinned: [] },
+      days: {},
+      tags: {},
+      fields: {},
+      nodes,
+    }
   }
   await letGo()
   // The build's statement, on the snapshot's thread: the fastest of three.
   let buildMs = Infinity
-  let built = counted(db, () => computedFieldsOf(db, snapshot))
+  let built = counted(db, () => computedFieldsOf(db, snapshotOf()))
   for (let k = 0; k < 3; k++) {
+    const snapshot = snapshotOf()
     const t0 = performance.now()
     built = counted(db, () => computedFieldsOf(db, snapshot))
     buildMs = Math.min(buildMs, performance.now() - t0)
   }
   const fields = built.result
-  await letGo()
-  // The main process's slices, the longest turn of its loop watched.
-  const delay = monitorEventLoopDelay({ resolution: 1 })
-  delay.enable()
-  const t0 = performance.now()
-  const values = await computedValues(kept, fields)
-  const valuesMs = performance.now() - t0
-  delay.disable()
-  if (values === null) throw new Error('the slices stopped')
-  const t1 = performance.now()
-  withComputed(snapshot, values)
-  const writeMs = performance.now() - t1
   const holders = fields.reduce((sum, f) => sum + f.holders.length, 0)
-  const sample = snapshot.nodes[invoice(7)]?.fields?.find((f) => f.field === TOTAL)?.values
-  return { fieldsThis, fieldsList, snapshot: { holders, buildMs, buildRuns: built.runs, valuesMs, longest: delay.max / 1e6, writeMs, sample }, readNode }
+  // The main process is asked by the nodes' rowids: their ids stay with the build.
+  const asks = computedAsks(fields)
+  const reads = new ComputedReads()
+  // The values' message as the main process posts it to the snapshot's thread: the copy the post makes is the main process's work.
+  const channel = new MessageChannel()
+  channel.port2.on('message', () => {})
+  /** One snapshot's values and its write, the longest turn of the main process's loop watched; `of` the node whose Total is read back. */
+  const run = async (of: string): Promise<SnapshotRun> => {
+    await letGo()
+    await letGo()
+    const delay = monitorEventLoopDelay({ resolution: 1 })
+    delay.enable()
+    const t0 = performance.now()
+    const c = await countedAsync(db, () => reads.values(kept, asks))
+    const valuesMs = performance.now() - t0
+    if (c.result === null) throw new Error('the slices stopped')
+    const t1 = performance.now()
+    channel.port1.postMessage({ type: 'write', computed: [...c.result] })
+    const messageMs = performance.now() - t1
+    delay.disable()
+    // The thread's snapshot, built long before its write: what making it here leaves is collected first.
+    const snapshot = snapshotOf()
+    await letGo()
+    const t2 = performance.now()
+    const written = withComputed(snapshot, fields, c.result)
+    const writeMs = performance.now() - t2
+    const sample = written.nodes[of]?.fields?.find((f) => f.field === TOTAL)?.values
+    return { valuesMs, longest: Math.max(delay.max / 1e6, messageMs), runs: c.runs, messageMs, writeMs, sample }
+  }
+  // The first snapshot since the launch: the thread's reads done before, as the first describe's, their garbage the thread's.
+  const threadMs = readAhead()
+  const first = await run(invoice(7))
+  // A digit typed in the middle invoice's Price, its change set taken, and the snapshot the save asks for.
+  const middle = invoice(Math.floor(n / 2))
+  updateBlock(ctx, priceOf(middle), '50', null)
+  keeper.take(kept, { ...(changes.drain() ?? { blocks: [], places: [], lists: [] }), results: [] })
+  const next = await run(middle)
+  const typed = [String(50 * (1 + (Math.floor(n / 2) % 5)))]
+  channel.port1.close()
+  changes.uninstall()
+  return { fieldsThis, fieldsList, snapshot: { holders, buildMs, buildRuns: built.runs, threadMs, first, next, typed }, readNode }
 }
 
 describe.skipIf(!process.env['ALEPH_PERF'])('the reads of a property set by a formula meet their targets (pnpm test:perf formula-perf)', () => {
@@ -495,24 +560,39 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the reads of a property set by a fo
       // Grown invoice 7's Total: its Price 7 % 97, its Qty 1 + 7 % 5.
       const seven = [String((7 % 97) * (1 + (7 % 5)))]
       const snap = m.snapshot
-      const perNode = snap === null ? 0 : ((snap.buildMs + snap.valuesMs + snap.writeMs) * 1000) / snap.holders
+      /** A node added: the build's statement, the main process's slices, the values' message and the write together. */
+      const perNode = (r: SnapshotRun | undefined) =>
+        snap === null || r === undefined ? 0 : ((snap.buildMs + r.valuesMs + r.messageMs + r.writeMs) * 1000) / snap.holders
       if (snap !== null) {
         line(
           'the snapshot, the build’s statement',
           `${String(snap.buildRuns)} statement, ${snap.buildMs.toFixed(1)} ms for ${snap.holders.toLocaleString('en')} holders`,
           'on the thread',
         )
-        line('the snapshot, the main process’s slices', `${snap.valuesMs.toFixed(1)} ms, the longest turn ${snap.longest.toFixed(1)} ms`, '16 ms a turn')
-        line('the snapshot, the write', `${snap.writeMs.toFixed(1)} ms`, 'none')
-        line('the snapshot, a node added', `${perNode.toFixed(2)} µs`, '3 µs')
+        line('the first snapshot, the thread’s reads of the carriers and the two stored columns', `${snap.threadMs.toFixed(1)} ms`, 'on the thread')
+        for (const [what, r] of [
+          ['the first snapshot', snap.first],
+          ['the snapshot after a digit typed', snap.next],
+        ] as const) {
+          line(
+            `${what}, the main process’s slices`,
+            `${String(r.runs)} statements, ${r.valuesMs.toFixed(1)} ms, the longest turn ${r.longest.toFixed(1)} ms`,
+            '16 ms a turn',
+          )
+          line(`${what}, the values’ message to the thread`, `${r.messageMs.toFixed(1)} ms`, '16 ms a turn')
+          line(`${what}, the write`, `${r.writeMs.toFixed(1)} ms`, 'on the thread')
+          line(`${what}, a node added`, `${perNode(r).toFixed(2)} µs`, '3 µs')
+        }
       }
       // Past the snapshot's limit no snapshot is built, and its lines hold at the sizes that build one.
-      const held = snap ?? { sample: seven, holders: n, buildRuns: 1, longest: 0 }
-      expect(held.sample).toEqual(seven)
-      expect(held.holders).toBe(n)
-      expect(held.buildRuns).toBe(1)
-      expect(held.longest).toBeLessThanOrEqual(16)
-      expect(perNode).toBeLessThanOrEqual(3)
+      expect(snap?.first.sample ?? seven).toEqual(seven)
+      expect(snap?.next.sample ?? []).toEqual(snap?.typed ?? [])
+      expect(snap?.holders ?? n).toBe(n)
+      expect(snap?.buildRuns ?? 1).toBe(1)
+      expect(snap?.first.longest ?? 0).toBeLessThanOrEqual(16)
+      expect(snap?.next.longest ?? 0).toBeLessThanOrEqual(16)
+      expect(perNode(snap?.first)).toBeLessThanOrEqual(3)
+      expect(perNode(snap?.next)).toBeLessThanOrEqual(3)
       expect(m.fieldsThis.runs).toBeLessThanOrEqual(3)
       expect(m.fieldsList.ms).toBeLessThanOrEqual(10)
     }, 1_800_000)

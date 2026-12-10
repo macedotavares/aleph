@@ -179,29 +179,33 @@ export interface FieldWorld {
 export type FieldChanges = Pick<ChangeSet, 'blocks' | 'places' | 'lists'> &
   Partial<Pick<ChangeSet, 'fields' | 'tags' | 'tagNames'>> & { formulaDefs?: readonly string[]; formulaTags?: readonly string[] }
 
-const DEF_SELECT =
-  'SELECT d.id, pd.type, pd.set_by, pd.id IS NOT NULL AND pd.id NOT IN (SELECT block_id FROM trash), f.id, f.content FROM d ' +
+/** A definition as the keeper reads it, for each id of `d(id)`: its type, its Set by, whether it is live, and its first live formula row with that row's text. */
+const DEF_COLUMNS = 'pd.type, pd.set_by, pd.id IS NOT NULL AND pd.id NOT IN (SELECT block_id FROM trash), f.id, f.content'
+const DEF_JOINS =
   'LEFT JOIN property_definitions pd ON pd.id = d.id ' +
   'LEFT JOIN blocks f ON f.id = (SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
   `WHERE p.parent_id = d.id AND b.kind = '${FORMULA_KIND}' AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position LIMIT 1)`
+const DEF_SELECT = `SELECT d.id, ${DEF_COLUMNS} FROM d ${DEF_JOINS}`
 const DEFS_NAMED = `WITH d(id) AS (SELECT value FROM json_each(?)) ${DEF_SELECT}`
 const DEFS_BY_FORMULA = `WITH d(id) AS (SELECT id FROM property_definitions WHERE set_by = 'formula') ${DEF_SELECT}`
+
+/** What `DEF_COLUMNS` give of one definition. */
+type DefRow = readonly [type: PrimitiveType | null, setBy: string | null, live: number, row: string | null, content: string | null]
+
+/** A definition's state from its row: its formula parsed while it is live, set by one and has a formula row. */
+function defStateOf([type, raw, live, row, content]: DefRow): DefState {
+  const setBy = type === null ? null : fieldSetBy(raw, type)
+  const formula = live === 1 && setBy === 'formula' && row !== null && content !== null
+  return { live: live === 1, setBy, column: formula ? { row, content, parsed: parseFormula(content, FILE_FORMULA_OPTIONS) } : null }
+}
 
 /** The named definitions, or with null every one set by a formula, in one statement. */
 function readDefs(db: Database, ids: readonly string[] | null): Map<string, DefState> {
   const rows = (
     ids === null ? statement(db, DEFS_BY_FORMULA, { raw: true }).all() : statement(db, DEFS_NAMED, { raw: true }).all(JSON.stringify(ids))
-  ) as Array<[string, PrimitiveType | null, string | null, number, string | null, string | null]>
+  ) as Array<[string, ...DefRow]>
   const out = new Map<string, DefState>()
-  for (const [id, type, raw, live, row, content] of rows) {
-    const setBy = type === null ? null : fieldSetBy(raw, type)
-    const formula = live === 1 && setBy === 'formula' && row !== null && content !== null
-    out.set(id, {
-      live: live === 1,
-      setBy,
-      column: formula ? { row, content, parsed: parseFormula(content, FILE_FORMULA_OPTIONS) } : null,
-    })
-  }
+  for (const [id, ...row] of rows) out.set(id, defStateOf(row))
   return out
 }
 
@@ -232,30 +236,46 @@ function readSlot(db: Database, holder: string, def: string): Slot {
   return { gone: trashed === 1, has: has === 1, value, text, created, updated, closed }
 }
 
-const SLOTS =
-  'WITH h(holder) AS (SELECT value FROM json_each(@holders)), d(def) AS (SELECT value FROM json_each(@defs)), ' +
+/** Each holder's slots of each definition; `withDefs`: each definition's state with them (`DEF_COLUMNS`), for a read that may name definitions not kept yet. */
+const slotsOf = (withDefs: boolean) =>
+  'WITH h(holder) AS (SELECT value FROM json_each(@holders)), d(id) AS (SELECT value FROM json_each(@defs)), ' +
   // The tags binding each definition, read once for every holder.
-  'dt(def, tag) AS MATERIALIZED (SELECT property_id, tag FROM effective_tag_properties WHERE property_id IN (SELECT def FROM d) ' +
-  'UNION SELECT property_id, tag FROM tag_properties WHERE property_id IN (SELECT def FROM d)) ' +
-  'SELECT h.holder, d.def, b.id IN (SELECT block_id FROM trash), b.created_at, b.updated_at, b.closed_at, ' +
-  'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = d.def) ' +
-  'OR EXISTS (SELECT 1 FROM block_tags bt JOIN dt ON dt.tag = bt.tag WHERE bt.block_id = b.id AND dt.def = d.def), ' +
-  'v.ref_block_id, v.value, vb.content, vb.kind, vb.id IN (SELECT block_id FROM trash) ' +
+  'dt(def, tag) AS MATERIALIZED (SELECT property_id, tag FROM effective_tag_properties WHERE property_id IN (SELECT id FROM d) ' +
+  'UNION SELECT property_id, tag FROM tag_properties WHERE property_id IN (SELECT id FROM d)) ' +
+  'SELECT h.holder, d.id, b.id IN (SELECT block_id FROM trash), b.created_at, b.updated_at, b.closed_at, ' +
+  'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = d.id) ' +
+  'OR EXISTS (SELECT 1 FROM block_tags bt JOIN dt ON dt.tag = bt.tag WHERE bt.block_id = b.id AND dt.def = d.id), ' +
+  `v.ref_block_id, v.value, vb.content, vb.kind, vb.id IN (SELECT block_id FROM trash)${withDefs ? `, ${DEF_COLUMNS}` : ''} ` +
   'FROM h CROSS JOIN d JOIN blocks b ON b.id = h.holder LEFT JOIN block_property_values v ON v.id = (' +
   'SELECT fv.id FROM block_properties bp JOIN block_property_values fv ON fv.property_id = bp.id ' +
-  'WHERE bp.block_id = b.id AND bp.property_id = d.def ORDER BY fv.position, fv.rowid LIMIT 1) LEFT JOIN blocks vb ON vb.id = v.ref_block_id'
+  `WHERE bp.block_id = b.id AND bp.property_id = d.id ORDER BY fv.position, fv.rowid LIMIT 1) LEFT JOIN blocks vb ON vb.id = v.ref_block_id${withDefs ? ` ${DEF_JOINS}` : ''}`
+const SLOTS = slotsOf(false)
+const SLOTS_WITH_DEFS = slotsOf(true)
 
 type SlotRow = [string, string, number, number, number, number | null, number, string | null, string | null, string | null, string | null, number | null]
 
-/** Each holder's slots of each definition, the value blocks' cells with them, in one statement; a holder gone has none. */
-function readSlots(db: Database, holders: readonly string[], defs: readonly string[], mark: '.' | ','): Map<string, Map<string, Slot>> {
+/**
+ * Each holder's slots of each definition, the value blocks' cells with them,
+ * in one statement; a holder gone has none. `states`: each definition's
+ * state is read with them and given to it, once a definition.
+ */
+function readSlots(
+  db: Database,
+  holders: readonly string[],
+  defs: readonly string[],
+  mark: '.' | ',',
+  states?: (def: string, state: DefRow) => void,
+): Map<string, Map<string, Slot>> {
   const out = new Map<string, Map<string, Slot>>()
-  const rows = statement(db, SLOTS, { raw: true }).all({ holders: JSON.stringify(holders), defs: JSON.stringify(defs) }) as SlotRow[]
-  for (const [holder, def, trashed, created, updated, closed, has, value, text, content, kind, gone] of rows) {
+  const sql = states === undefined ? SLOTS : SLOTS_WITH_DEFS
+  const rows = statement(db, sql, { raw: true }).all({ holders: JSON.stringify(holders), defs: JSON.stringify(defs) }) as Array<[...SlotRow, ...DefRow]>
+  const first = rows[0]?.[0]
+  for (const [holder, def, trashed, created, updated, closed, has, value, text, content, kind, gone, ...state] of rows) {
     let byDef = out.get(holder)
     if (byDef === undefined) out.set(holder, (byDef = new Map<string, Slot>()))
     const cell = value === null ? null : content === null || gone === 1 ? null : liveCell(db, value, content, kind, mark)
     byDef.set(def, { gone: trashed === 1, has: has === 1, value, text, created, updated, closed, cell })
+    if (holder === first) states?.(def, state)
   }
   return out
 }
@@ -266,6 +286,17 @@ export function variableValue(setBy: FieldSetBy, slot: Pick<Slot, 'created' | 'u
   if (ms === null) return EMPTY
   const at = wallTime(ms, zone ?? hostTimeZone())
   return { kind: 'date', day: dayString(at), minutes: at.h * 60 + at.min }
+}
+
+/** Today in `zone`, `2026-12-09`. */
+export function todayIn(now: Date, zone: string | null): string {
+  return dayString(wallTime(now.getTime(), zone ?? hostTimeZone()))
+}
+
+/** Whether two results are the same, pending included. */
+export function sameValue(a: FormulaValue | null, b: FormulaValue | null): boolean {
+  if (a === null || b === null) return a === b
+  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 const HOLDERS_OF_VALUE =
@@ -437,14 +468,23 @@ export class KeptFields {
     return readSlots(db, [parts.holder], [parts.def, ...(f.parsed?.links ?? [])], mark).get(parts.holder) ?? new Map<string, Slot>()
   }
 
-  /** `prefetch` for nodes' property `def`, as asked: the snapshot's batch (FX4 2.16). */
-  prefetchHolders(db: Database, def: string, holders: readonly string[], mark: '.' | ','): void {
-    this.prefetch(
-      db,
-      holders.map((h) => formulaCellKey(h, def)),
-      mark,
-      true,
-    )
+  /**
+   * The slots of `holders` for `defs` and for the properties their formulas
+   * link, through the formulas those link too, in one statement, kept until
+   * `endBatch` and nowhere after (FX4 step 11): the picker's values for one
+   * node's properties, and the snapshot's nodes no tag's column holds. Every
+   * definition set by a formula is kept from the open, so the links are known
+   * with no read.
+   */
+  prefetchSlots(db: Database, holders: readonly string[], defs: readonly string[], mark: '.' | ','): void {
+    // A set's iterator walks what is added to it as it goes.
+    const all = new Set(defs)
+    for (const def of all) for (const link of this.defs.get(def)?.column?.parsed?.links ?? []) all.add(link)
+    // A definition not kept yet is kept from this read, as one read alone is: no statement a definition.
+    const keep = (def: string, state: DefRow) => {
+      if (!this.defs.has(def)) this.setDef(def, defStateOf(state))
+    }
+    for (const [holder, slots] of readSlots(db, holders, [...all], mark, keep)) this.batchMore(holder, slots)
   }
 
   /**

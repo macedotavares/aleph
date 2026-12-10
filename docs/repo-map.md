@@ -14,7 +14,7 @@ Showing 50 of 682, most imported first.
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 80 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
@@ -35,11 +35,11 @@ Showing 50 of 682, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 17 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 16 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 16 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
@@ -49,9 +49,9 @@ Showing 50 of 682, most imported first.
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
-- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
+- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1596, most imported first.
+Showing 60 of 1605, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 137 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 114 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 138 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 116 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -165,6 +165,7 @@ Showing 60 of 1596, most imported first.
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
+- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 8 files
 - `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 8 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
@@ -176,7 +177,6 @@ Showing 60 of 1596, most imported first.
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
-- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 7 files
