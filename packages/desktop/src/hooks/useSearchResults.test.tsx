@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
-import { DataVersionProvider, OWN_PAUSE_MS, useDataVersion } from '../contexts/DataVersion.js'
+import { DataVersionProvider, OWN_PAUSE_MS, useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { mockedMethod } from '../../test-support/mocked-method.js'
@@ -105,6 +105,34 @@ describe('useSearchResults', () => {
     })
     await new Promise((r) => setTimeout(r, 20))
     expect(execute).toHaveBeenCalledTimes(2)
+  })
+
+  // Every row on screen draws again on the travel topic (`BlockRowShell`):
+  // typing in a row a search node lists drew them all at its save, about 65
+  // rows in the catalogue's "type a formula" (FX3 step 9).
+  it('lets the rows travel when a row came, went or moved, and not for a row changed in place', async () => {
+    execute.mockResolvedValueOnce([resultRow('a'), resultRow('b')])
+    const { result } = renderHook(() => ({ results: useSearchResults('travels', QUERY), bump: useDataVersion().bump, travel: useRowTravel() }), { wrapper })
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['a', 'b'])
+    })
+    const before = result.current.travel
+    execute.mockResolvedValueOnce([resultRow('a', 'a, typed'), resultRow('b')])
+    act(() => {
+      result.current.bump(['search:travels'])
+    })
+    await waitFor(() => {
+      expect(result.current.results.items.map((r) => r.block.content)).toEqual(['a, typed', 'b'])
+    })
+    expect(result.current.travel).toBe(before)
+    execute.mockResolvedValueOnce([resultRow('b'), resultRow('a', 'a, typed')])
+    act(() => {
+      result.current.bump(['search:travels'])
+    })
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['b', 'a'])
+    })
+    expect(result.current.travel).toBe(before + 1)
   })
 
   it('never reads for a row that is not a search node', async () => {

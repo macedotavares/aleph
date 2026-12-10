@@ -4,6 +4,7 @@ import { keptByRetest } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
 import { historyScope } from '../lib/history-scope.js'
+import { samePlaces } from '../lib/keep-rows.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
 /**
@@ -128,10 +129,13 @@ export function useSearchResults(
     const show = (next: BlockWithPlacement[], nextHeld: Set<string>, refreshed = false) => {
       held.current = nextHeld
       // A refresh that finds the same rows leaves the list as it is; one
-      // that moves them, on the list already shown, lets them travel.
+      // that moves them, on the list already shown, lets them travel. A row
+      // changed in place (its text, its facts) lands still, as References'
+      // entries do: the travel topic draws every row on screen again, which
+      // a word typed in a row the node lists did at each save.
       const json = JSON.stringify(next)
       if (shown.current.json !== json || shown.current.key !== listKey) {
-        if (refreshed && shown.current.key === listKey) land(() => { setList({ key: listKey, items: next }) })
+        if (refreshed && shown.current.key === listKey && !samePlaces(shown.current.items, next)) land(() => { setList({ key: listKey, items: next }) })
         else setList({ key: listKey, items: next })
       }
       shown.current = { key: listKey, items: next, json }
