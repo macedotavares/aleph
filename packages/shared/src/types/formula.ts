@@ -207,6 +207,22 @@ export interface FormulaSignaturePart {
 /** How a node fits a place: as a link to it, or summed, `SUM(link)` (FX3 2.2). */
 export type FormulaFitAs = 'link' | 'sum'
 
+/** What a node's own cell holds, as the keeper reads it: a link to it yields this (FX3 2.2). `link` is a row that is one link. */
+export type FormulaCellKind = 'number' | 'date' | 'boolean' | 'text' | 'empty' | 'formula' | 'link'
+
+/** What the fit rule reads of a node: its cell, how many rows it has (`list_rows`), and whether it is a search node. */
+export interface FormulaFitNode {
+  readonly cell: FormulaCellKind
+  readonly rows: number
+  readonly search: boolean
+}
+
+/** A function or a word the picker offers for a place, by name in capitals (FX3 2.2). */
+export interface FormulaWordCandidate {
+  readonly kind: 'function' | 'word'
+  readonly name: string
+}
+
 /** A node the formula picker offers, with what it would bring (FX3 2.3). */
 export interface FormulaCandidate {
   readonly id: string

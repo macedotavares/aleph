@@ -409,6 +409,11 @@ Each commit message ends with the attribution line. Unit tests run through the g
 - Files: `formula/fit.ts` (`fitAs`, `wordCandidates`, 2.2), `formula/index.ts`.
 - Tests: `fit.test.ts`: every row of 2.2's node table for each cell kind, with and without rows, search or not; `wordCandidates('S', {either, number})` gives `SUM`, State the cases from the table: `'A'` in `{either, number}` gives `ABOVE`, `ABS`, `AVERAGE` and leaves out `AND`; `'T'` in `{value, test}` gives `TRUE` and `TODAY` is left out; `'T'` in `{value, number}` gives `TODAY`; `''` in `{list, any}` gives `ABOVE` and `CHILDREN` and no function; `THIS` is never given; an exact name sorts first (`'SUM'` gives `SUM` then `SUMIF`).
 - Check: shared's vitest and typecheck pass; `fit.test.ts` fails before the step.
+- **As built, 2026-12-10** (an Opus 5.5 executor). `fit.test.ts` failed before the step (its module missing) and passes after it, 160 tests: 2.2's node table for each of the seven cell kinds in each of the seven places, for a node with no rows, one with rows and a search node (147 cases), and the word cases above. `pnpm exec vitest run src/formula` in `packages/shared` gives 547 passed, 14 files; the typecheck of shared and desktop is clean. What differs from the list above, or settles what it leaves open:
+  - **Three types join `types/formula.ts`**: `FormulaCellKind` (the seven cells of 2.2), `FormulaFitNode` (`{ cell, rows, search }`, `fitAs`'s node) and `FormulaWordCandidate` (`{ kind: 'function' | 'word', name }`, what `wordCandidates` answers). Step 4 builds `FormulaFitNode` from the keeper's cell; the window reads a candidate's signature and description by its name.
+  - **A row that is one link fits where any value is taken, in a value place or an either one** (`COUNT`, `COUNTA`), as the either row's "what the value rule for its takes gives" reads; a list place leaves it out, as 2.2's rule for it says.
+  - **The order of `'A'` in a number place is `ABS`, `AVERAGE`, `ABOVE`**: functions before words, by 2.2. The test list above names the three in another order; the test holds 2.2's.
+  - **An exact name moves first by a stable sort**; the rest keep their order (functions, then words, each alphabetical).
 
 **4. The main process: candidates, fits, preview** (Opus 5.5, high).
 - Files:

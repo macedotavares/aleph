@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import type { FormulaCellKind, FormulaFitNode, FormulaSlotShape } from '../types/formula.js'
+import { fitAs, wordCandidates } from './fit.js'
+
+// The plan's node table (docs/plans/fx3-picking-and-pointing.md 2.2), one
+// row a cell kind. Each place holds three marks: a node with no rows, a node
+// with 3 rows, a search node with none. L fits as a link, S as SUM(node),
+// - not at all.
+const PLACES: Array<[string, FormulaSlotShape]> = [
+  ['value number', { shape: 'value', takes: 'number' }],
+  ['value test', { shape: 'value', takes: 'test' }],
+  ['value any', { shape: 'value', takes: 'any' }],
+  ['list any', { shape: 'list', takes: 'any' }],
+  ['either number', { shape: 'either', takes: 'number' }],
+  ['either test', { shape: 'either', takes: 'test' }],
+  ['either any', { shape: 'either', takes: 'any' }],
+]
+
+// Places, in order: value number, value test, value any, list any, either
+// number, either test, either any.
+const TABLE: Record<FormulaCellKind, string> = {
+  number: 'LLL LLL LLL -LL LLL LLL LLL',
+  date: 'LLL --- LLL -LL LLL -LL LLL',
+  boolean: '-SS LLL LLL -LL -LL LLL LLL',
+  text: '-SS --- LLL -LL -LL -LL LLL',
+  empty: '-SS --- LLL -LL -LL -LL LLL',
+  formula: 'LLL LLL LLL -LL LLL LLL LLL',
+  link: '--- --- LLL --- --- --- LLL',
+}
+
+const MARK = { L: 'link', S: 'sum', '-': null } as const
+
+const cases = Object.entries(TABLE).flatMap(([cell, marks]) => {
+  const groups = marks.split(/\s+/u)
+  return PLACES.flatMap(([place, slot], p) => {
+    const group = groups[p] ?? ''
+    const nodes: Array<[string, FormulaFitNode]> = [
+      ['no rows', { cell: cell as FormulaCellKind, rows: 0, search: false }],
+      ['3 rows', { cell: cell as FormulaCellKind, rows: 3, search: false }],
+      ['a search node', { cell: cell as FormulaCellKind, rows: 0, search: true }],
+    ]
+    return nodes.map(([what, node], i) => ({ name: `${cell}, ${what}, in ${place}`, node, slot, want: MARK[group[i] as keyof typeof MARK] }))
+  })
+})
+
+describe('fitAs', () => {
+  it('holds a mark for every cell kind and place', () => {
+    expect(cases).toHaveLength(7 * 7 * 3)
+    for (const c of cases) expect(c.want, c.name).not.toBeUndefined()
+  })
+
+  it.each(cases)('$name', ({ node, slot, want }) => {
+    expect(fitAs(node, slot)).toBe(want)
+  })
+})
+
+const names = (word: string, slot: FormulaSlotShape | null): string[] => wordCandidates(word, slot).map((c) => c.name)
+
+describe('wordCandidates', () => {
+  it('gives the functions that yield a number in a number place', () => {
+    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SUM', 'SUMIF'])
+  })
+
+  it('gives words after functions, each group in alphabetical order', () => {
+    expect(names('A', { shape: 'either', takes: 'number' })).toEqual(['ABS', 'AVERAGE', 'ABOVE'])
+  })
+
+  it('leaves out a function giving a test in a number place', () => {
+    expect(names('A', { shape: 'either', takes: 'number' })).not.toContain('AND')
+  })
+
+  it('gives TRUE and no TODAY in a test place', () => {
+    expect(names('T', { shape: 'value', takes: 'test' })).toEqual(['TRUE'])
+  })
+
+  it('gives TODAY and no TRUE in a number place', () => {
+    expect(names('T', { shape: 'value', takes: 'number' })).toEqual(['TODAY'])
+  })
+
+  it('gives the lists alone in a list place', () => {
+    expect(wordCandidates('', { shape: 'list', takes: 'any' })).toEqual([
+      { kind: 'word', name: 'ABOVE' },
+      { kind: 'word', name: 'CHILDREN' },
+    ])
+  })
+
+  it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
+    const all = names('', { shape: 'either', takes: 'test' })
+    expect(all).toHaveLength(15 + 4)
+    expect(all.slice(15)).toEqual(['ABOVE', 'CHILDREN', 'FALSE', 'TRUE'])
+    expect(all).not.toContain('TODAY')
+  })
+
+  it('gives everything but THIS in an any place', () => {
+    const all = names('', { shape: 'value', takes: 'any' })
+    expect(all).toHaveLength(16 + 2)
+    expect(all).toContain('TRUE')
+    expect(all).not.toContain('CHILDREN')
+    expect(names('TH', { shape: 'value', takes: 'any' })).toEqual([])
+  })
+
+  it('never gives THIS', () => {
+    for (const [, slot] of PLACES) expect(names('', slot)).not.toContain('THIS')
+  })
+
+  it('sorts an exact name first', () => {
+    expect(names('SUM', { shape: 'either', takes: 'number' })).toEqual(['SUM', 'SUMIF'])
+    expect(names('if', { shape: 'value', takes: 'any' })).toEqual(['IF', 'IFERROR'])
+    expect(names('ABOVE', { shape: 'either', takes: 'any' })).toEqual(['ABOVE'])
+  })
+
+  it('matches a name’s start, case aside', () => {
+    expect(names('cou', { shape: 'value', takes: 'any' })).toEqual(['COUNT', 'COUNTA', 'COUNTIF'])
+    expect(names('UM', { shape: 'value', takes: 'any' })).toEqual([])
+  })
+
+  it('gives nothing where no place is open', () => {
+    expect(wordCandidates('S', null)).toEqual([])
+  })
+})

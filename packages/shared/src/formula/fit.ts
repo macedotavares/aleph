@@ -1,0 +1,75 @@
+// What fits a place in a formula (FX3, docs/plans/fx3-picking-and-pointing.md
+// 2.2): one rule for the picker's list and for pointing's click, so the two
+// agree. The main process asks it of nodes, the window of functions and words.
+
+import type { FormulaCellKind, FormulaFitAs, FormulaFitNode, FormulaSignature, FormulaSlotShape, FormulaTakes, FormulaWordCandidate } from '../types/formula.js'
+import { FORMULA_SIGNATURES } from './functions.js'
+
+/** The cells a link may bring to a place, by what it takes. */
+const LINKS: Readonly<Record<Exclude<FormulaTakes, 'any'>, ReadonlySet<FormulaCellKind>>> = {
+  number: new Set(['number', 'date', 'formula']),
+  test: new Set(['boolean', 'number', 'formula']),
+}
+
+/** What the functions give that a place takes, by what it takes. */
+const GIVES: Readonly<Record<FormulaTakes, ReadonlySet<FormulaSignature['gives']>>> = {
+  number: new Set(['number', 'date', 'value']),
+  test: new Set(['boolean', 'number', 'value']),
+  any: new Set(['number', 'date', 'boolean', 'value']),
+}
+
+/** The words, each with the places it fits. */
+const WORDS: ReadonlyArray<{ readonly name: string; readonly fits: (slot: FormulaSlotShape) => boolean }> = [
+  { name: 'ABOVE', fits: (slot) => slot.shape !== 'value' },
+  { name: 'CHILDREN', fits: (slot) => slot.shape !== 'value' },
+  { name: 'FALSE', fits: (slot) => slot.shape !== 'list' && slot.takes !== 'number' },
+  { name: 'TRUE', fits: (slot) => slot.shape !== 'list' && slot.takes !== 'number' },
+]
+
+/** Whether a link to the node yields what a value place taking `takes` takes. */
+function linkFits(node: FormulaFitNode, takes: FormulaTakes): boolean {
+  return takes === 'any' || LINKS[takes].has(node.cell)
+}
+
+/**
+ * How a node fits `slot`: as a link to it, as `SUM(link)`, or not at all.
+ * A formula fits every number and test place whatever its value now; a row
+ * that is one link fits only where any value is taken, since its node is
+ * offered by its own name.
+ */
+export function fitAs(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | null {
+  const listed = node.rows > 0 || node.search
+  if (node.cell === 'link') return slot.takes === 'any' && slot.shape !== 'list' ? 'link' : null
+  switch (slot.shape) {
+    case 'list':
+      return listed ? 'link' : null
+    case 'either':
+      return linkFits(node, slot.takes) || listed ? 'link' : null
+    case 'value':
+      if (linkFits(node, slot.takes)) return 'link'
+      return slot.takes === 'number' && listed && node.cell !== 'number' ? 'sum' : null
+  }
+}
+
+/** Whether a function's result fits `slot`. */
+function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
+  return slot.shape !== 'list' && GIVES[slot.takes].has(f.gives)
+}
+
+/**
+ * The functions and words that fit `slot` and start with `word`, case aside:
+ * an exact name first, then the functions in alphabetical order, then the
+ * words. `THIS` is never given; FX4 builds its one use.
+ */
+export function wordCandidates(word: string, slot: FormulaSlotShape | null): FormulaWordCandidate[] {
+  if (slot === null) return []
+  const typed = word.toUpperCase()
+  const functions = FORMULA_SIGNATURES.filter((f) => f.name.startsWith(typed) && functionFits(f, slot)).map((f) => f.name)
+  const words = WORDS.filter((w) => w.name.startsWith(typed) && w.fits(slot)).map((w) => w.name)
+  const all: FormulaWordCandidate[] = [
+    ...functions.sort().map((name) => ({ kind: 'function' as const, name })),
+    ...words.map((name) => ({ kind: 'word' as const, name })),
+  ]
+  // A stable sort: the exact name moves first, the rest keep their order.
+  return all.sort((a, b) => Number(b.name === typed) - Number(a.name === typed))
+}
