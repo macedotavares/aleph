@@ -910,6 +910,24 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
 - `pnpm test:budgets --read --only "<each name>"` passes.
 - The other entries stay as they are (#1491's reds aren't FX4's).
 
+**As built (2026-12-10): stopped, two lines of 2.20 missed by more than half (section 5).** Built in parts, each a commit named FX4 step 11, part n. The catalogue and the budgets are not started: no gesture joined `audit/gestures.spec.ts`, `audit/budgets.json` is unchanged, and no catalogue step was run.
+
+- **Part 1, a `]` typed before the property list answers** (step 9's gap). The store holds the `]` (`FormulaAssist.held`, the caret where it was typed) until the list answers for the name, then picks the property the name matches exactly, or puts the `]` in as typed. The next key, an input or the list closing puts it in as typed first, so typed order holds. An editor that lost the focus drops it: putting it in would take the focus back. `formula-assist.test.ts` gains 2 tests (35 in the file), both failing before.
+- **Pointing at a tag, recorded for later** (step 9's other gap). A tag shows on a row as its chip (`.block-tag`), which pointing leaves ordinary (`ORDINARY` in `formula-pointing.ts`), and `formulaFits` reads a tag's node as a plain node, with no `tag` fit. Pointing at a tag means making its chip a target (its frame drawn from the pixels in both themes, an e2e spec) and giving `formulaFits` the tag fit the picker's tags use: more than a few lines. Left for later, for the main session to file.
+- **Part 2, the reads steps 9 and 10 added, measured** (`formula-perf-fields.test.ts`'s second `describe`, over the same invoices; `countedAsync` in `test-support/counted.ts` counts the statements of an act that awaits). `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf-fields -t "reads of a property"`, under the measuring lock, at 100,000 invoices (300,000 blocks, under the snapshot's limit of 400,000), three runs:
+
+| Line | Measured | Target | Held |
+|---|---|---|---|
+| `formula_fields`, THIS in a formula value | 28 statements in the first of five runs, 18 in the fastest; 0.19 ms (the slowest 2.6 ms) | 3 statements | 6 to 9.3, missed |
+| `formula_fields`, a list's first 200 rows | 13 statements, 0.46 ms | 10 ms | met |
+| `read_node` of an invoice (MCP) | 45 statements, 10.0 to 10.4 ms (the slowest of five 15.6 ms) | no target; the same statements at every size | 100,000 alone |
+| The snapshot, the build's statement (`computedFieldsOf`, on the thread) | 1 statement, 47 to 50 ms for 100,000 holders | on the thread | |
+| The snapshot, the main process's slices (`computedValues`) | 979 to 1,048 ms; the longest turn 16.8, 17.3 and 15.6 ms | 16 ms a turn | missed in two runs of three, by under a tenth |
+| The snapshot, the write (`withComputed`) | 26 to 27 ms | | |
+| The snapshot, a node added (the three together) | 10.5 to 11.2 µs | 3 µs | 3.5 to 3.7, missed |
+
+  Where it goes, from a run counting the slices' statements: the slices run 391 statements, one a batch of 256 holders (`KeptFields.prefetchHolders`, the slots' read), 554 ms of the 979, about 1.4 ms a batch and 5.5 µs a node; evaluating `[@Price]*[@Qty]` for each holder takes the other 4.3 µs a node. A batch of 256 takes about 2.5 ms on average, so the turn over 16 ms is one batch far slower than the rest; which part of it was not measured. THIS's 18 statements in the fastest run are the node's own properties read whole (`getBlockProperties`, about 10 statements: its bindings, its hidden fields, its tags, its values), the definitions read by name, `set_by` read once for each property, and each property's value worked out by `fieldNow`, with its own reads; its time is 0.19 ms, well under a frame. Neither line was tried at 1,000,000: no snapshot is built past 400,000 blocks, and the stop came first.
+
 ### Step 12. Ship
 **Sonnet, medium.** It follows FX3's step 10.
 

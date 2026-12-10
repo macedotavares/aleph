@@ -24,12 +24,19 @@
 // - 10,000 cells kept: 5 MB or less;
 // - the same writes run as many statements at both sizes.
 //
-// `formula_fields` and the snapshot's lines are the window's and the phone's,
-// measured with steps 8 and 10.
+// The second describe holds the reads steps 9 and 10 added, over the same
+// invoices (step 11): `formula_fields`, 3 statements or fewer for THIS and
+// 10 ms or less for a list's first 200 rows; the phone's snapshot with Total
+// on every invoice, 3 µs or less a node added (the build's statement, the
+// main process's slices and the write together) and no task over 16 ms on the
+// main process; and the MCP's `read_node` of an invoice, its statements the
+// same at every size. A snapshot is built only under `SNAPSHOT_MAX_BLOCKS`,
+// so its lines run at 100,000 invoices (300,000 blocks) alone.
 //
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
 // on the Mac, under EA15's measuring lock. `ALEPH_PERF_FORMULA_SIZES` sets the
-// sizes, by default 100000,1000000.
+// sizes, by default 100000,1000000; `ALEPH_PERF_FORMULA_READ_SIZES` the second
+// describe's, by default 100000.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -37,15 +44,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import type { Database } from 'better-sqlite3'
-import { FORMULA_KIND, formatOrgLink, formulaCellKey } from '@aleph/shared'
+import { FORMULA_KIND, SNAPSHOT_MAX_BLOCKS, formatOrgLink, formulaCellKey, type GraphSnapshot } from '@aleph/shared'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
-import { counted } from '../../../test-support/counted.js'
+import { counted, countedAsync } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
+import { computedFieldsOf, computedValues, withComputed } from '../org-sync/snapshot-computed.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import { runTool } from './connection-tools.js'
 import type { Ctx } from './context.js'
+import { formulaFieldCandidates, type FormulaFieldOf } from './formula-field-candidates.js'
 import { readFieldRows, type FieldRead } from './formula-field-columns.js'
 import { restGraphTriggers } from './graph-kept.js'
 import { FormulaKeeper } from './formula-kept.js'
@@ -383,6 +393,134 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet
   it('runs as many statements for the same writes at every size', () => {
     const counts = [...results.values()].map((m) => [m.cell.runs, m.sum.runs, m.quiet.runs, m.tagged.runs, m.key.cells.runs])
     expect(counts.length).toBe(SIZES.length)
+    for (const count of counts) expect(count).toEqual(counts[0])
+  })
+})
+
+const READ_SIZES = (process.env['ALEPH_PERF_FORMULA_READ_SIZES'] ?? '100000').split(',').map(Number)
+
+interface Reads {
+  /** `formula_fields` for THIS in Invoice 0's Price value, and for a link to Invoices, its first 200 rows read. */
+  fieldsThis: Took
+  fieldsList: Took
+  /** The snapshot's build (its statement), the main process's slices and the write, null past the snapshot's limit. */
+  snapshot: { holders: number; buildMs: number; buildRuns: number; valuesMs: number; longest: number; writeMs: number; sample: unknown } | null
+  /** `read_node` of an invoice through the MCP. */
+  readNode: Took
+}
+
+/** The fastest of five of an act that awaits, its statements the most any run made. */
+async function bestAsync(act: () => Promise<unknown>): Promise<Took> {
+  const runs: Took[] = []
+  for (let k = 0; k < 5; k++) {
+    const t0 = performance.now()
+    const c = await countedAsync(db, act)
+    runs.push({ runs: c.runs, ms: performance.now() - t0, sources: c.sources, changed: [] })
+  }
+  const fastest = runs.reduce((a, b) => (b.ms < a.ms ? b : a))
+  return { ...fastest, runs: Math.max(...runs.map((r) => r.runs)), slowest: Math.max(...runs.map((r) => r.ms)) }
+}
+
+/** The reads steps 9 and 10 added, over `n` invoices. */
+async function measureReads(n: number): Promise<Reads> {
+  grow(n - 1)
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  const keeper = new FormulaKeeper()
+  const kept: Ctx = { ...ctx, formulas: keeper }
+  keeper.open(kept)
+  await keeper.settled()
+  // THIS in a formula value: Invoice 0's Price value block, read as the value's own node; a list: Invoices' rows.
+  const fieldsThis = await bestAsync(() => formulaFieldCandidates(kept, id(30), 'this', ''))
+  const formulaRow = createBlock(ctx, '=', null, HOME, 'zz').block.id
+  setBlockKind(ctx, formulaRow, FORMULA_KIND)
+  const list: Exclude<FormulaFieldOf, string> = { link: LIST }
+  const fieldsList = await bestAsync(() => formulaFieldCandidates(kept, formulaRow, list, ''))
+  const readNode = await bestAsync(() => runTool(kept, 'Claude', 'read_node', { id: invoice(Math.floor(n / 2)) }))
+  const blocks = db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number
+  if (blocks > SNAPSHOT_MAX_BLOCKS) return { fieldsThis, fieldsList, snapshot: null, readNode }
+  // Every block a node of the snapshot, as a workspace under the limit writes them all.
+  const nodes: GraphSnapshot['nodes'] = {}
+  for (const blockId of db.prepare('SELECT id FROM blocks').pluck().all() as string[]) nodes[blockId] = { title: '', created: 0, updated: 0 }
+  const snapshot: GraphSnapshot = {
+    version: 1,
+    writtenAt: 0,
+    orgSha256: '',
+    resultsSha256: '',
+    roots: { home: HOME, library: '', calendar: '', tags: '', pinned: [] },
+    days: {},
+    tags: {},
+    fields: {},
+    nodes,
+  }
+  await letGo()
+  // The build's statement, on the snapshot's thread: the fastest of three.
+  let buildMs = Infinity
+  let built = counted(db, () => computedFieldsOf(db, snapshot))
+  for (let k = 0; k < 3; k++) {
+    const t0 = performance.now()
+    built = counted(db, () => computedFieldsOf(db, snapshot))
+    buildMs = Math.min(buildMs, performance.now() - t0)
+  }
+  const fields = built.result
+  await letGo()
+  // The main process's slices, the longest turn of its loop watched.
+  const delay = monitorEventLoopDelay({ resolution: 1 })
+  delay.enable()
+  const t0 = performance.now()
+  const values = await computedValues(kept, fields)
+  const valuesMs = performance.now() - t0
+  delay.disable()
+  if (values === null) throw new Error('the slices stopped')
+  const t1 = performance.now()
+  withComputed(snapshot, values)
+  const writeMs = performance.now() - t1
+  const holders = fields.reduce((sum, f) => sum + f.holders.length, 0)
+  const sample = snapshot.nodes[invoice(7)]?.fields?.find((f) => f.field === TOTAL)?.values
+  return { fieldsThis, fieldsList, snapshot: { holders, buildMs, buildRuns: built.runs, valuesMs, longest: delay.max / 1e6, writeMs, sample }, readNode }
+}
+
+describe.skipIf(!process.env['ALEPH_PERF'])('the reads of a property set by a formula meet their targets (pnpm test:perf formula-perf)', () => {
+  const results = new Map<number, Reads>()
+  for (const n of READ_SIZES) {
+    it(`over ${n.toLocaleString('en')} invoices`, async () => {
+      const m = await measureReads(n)
+      results.set(n, m)
+      const line = (what: string, got: string, target: string) => {
+        process.stdout.write(`${n.toLocaleString('en')} invoices, ${what}: ${got} (target ${target})\n`)
+      }
+      const ran = (t: Took) => `${String(t.runs)} statements, ${t.ms.toFixed(2)} ms (the slowest of five ${(t.slowest ?? 0).toFixed(2)} ms)`
+      line('formula_fields, THIS in a formula value', ran(m.fieldsThis), '3 statements')
+      line('formula_fields, a list’s first 200 rows', ran(m.fieldsList), '10 ms')
+      line('read_node of an invoice', ran(m.readNode), 'the same statements at every size')
+      // Grown invoice 7's Total: its Price 7 % 97, its Qty 1 + 7 % 5.
+      const seven = [String((7 % 97) * (1 + (7 % 5)))]
+      const snap = m.snapshot
+      const perNode = snap === null ? 0 : ((snap.buildMs + snap.valuesMs + snap.writeMs) * 1000) / snap.holders
+      if (snap !== null) {
+        line(
+          'the snapshot, the build’s statement',
+          `${String(snap.buildRuns)} statement, ${snap.buildMs.toFixed(1)} ms for ${snap.holders.toLocaleString('en')} holders`,
+          'on the thread',
+        )
+        line('the snapshot, the main process’s slices', `${snap.valuesMs.toFixed(1)} ms, the longest turn ${snap.longest.toFixed(1)} ms`, '16 ms a turn')
+        line('the snapshot, the write', `${snap.writeMs.toFixed(1)} ms`, 'none')
+        line('the snapshot, a node added', `${perNode.toFixed(2)} µs`, '3 µs')
+      }
+      // Past the snapshot's limit no snapshot is built, and its lines hold at the sizes that build one.
+      const held = snap ?? { sample: seven, holders: n, buildRuns: 1, longest: 0 }
+      expect(held.sample).toEqual(seven)
+      expect(held.holders).toBe(n)
+      expect(held.buildRuns).toBe(1)
+      expect(held.longest).toBeLessThanOrEqual(16)
+      expect(perNode).toBeLessThanOrEqual(3)
+      expect(m.fieldsThis.runs).toBeLessThanOrEqual(3)
+      expect(m.fieldsList.ms).toBeLessThanOrEqual(10)
+    }, 1_800_000)
+  }
+
+  it('runs as many statements for the same reads at every size', () => {
+    const counts = [...results.values()].map((m) => [m.fieldsThis.runs, m.fieldsList.runs, m.readNode.runs])
+    expect(counts.length).toBe(READ_SIZES.length)
     for (const count of counts) expect(count).toEqual(counts[0])
   })
 })

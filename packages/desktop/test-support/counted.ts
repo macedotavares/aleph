@@ -8,11 +8,8 @@ import { present } from '@aleph/shared'
 
 const METHODS = ['run', 'get', 'all', 'iterate'] as const
 
-/**
- * Every statement run while `fn` runs: how many, each run's SQL in order, and
- * each run's time (an `iterate`'s is its start alone).
- */
-export function counted<T>(db: Database.Database, fn: () => T): { result: T; runs: number; sources: string[]; times: number[] } {
+/** Every statement run from now until `stop`: how many, each run's SQL in order, and each run's time. */
+function startCounting(db: Database.Database): { sources: string[]; times: number[]; stop: () => void } {
   const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
   const originals = new Map<string, (...args: unknown[]) => unknown>()
   const sources: string[] = []
@@ -32,11 +29,34 @@ export function counted<T>(db: Database.Database, fn: () => T): { result: T; run
       }
     }
   }
+  const stop = () => {
+    for (const [method, original] of originals) proto[method] = original
+  }
+  return { sources, times, stop }
+}
+
+/**
+ * Every statement run while `fn` runs: how many, each run's SQL in order, and
+ * each run's time (an `iterate`'s is its start alone).
+ */
+export function counted<T>(db: Database.Database, fn: () => T): { result: T; runs: number; sources: string[]; times: number[] } {
+  const { sources, times, stop } = startCounting(db)
   try {
     const result = fn()
     return { result, runs: sources.length, sources, times }
   } finally {
-    for (const [method, original] of originals) proto[method] = original
+    stop()
+  }
+}
+
+/** `counted` for an act that awaits: every statement run until its promise settles, other work in that time included. */
+export async function countedAsync<T>(db: Database.Database, fn: () => Promise<T>): Promise<{ result: T; runs: number; sources: string[]; times: number[] }> {
+  const { sources, times, stop } = startCounting(db)
+  try {
+    const result = await fn()
+    return { result, runs: sources.length, sources, times }
+  } finally {
+    stop()
   }
 }
 
