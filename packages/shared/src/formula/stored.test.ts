@@ -103,6 +103,26 @@ describe('formulaStoredText and formulaShownText', () => {
     }
   })
 
+  it('keeps a name typed in a property’s brackets as typed, through the escape and back (FX4)', () => {
+    // Typed, then shown: function names and words in capitals, the name in brackets as typed.
+    const pairs: Array<[string, string]> = [
+      ['=[@unit price]*[@sum]', '=[@unit price]*[@sum]'],
+      ['=sum(above[net *total*])', '=SUM(ABOVE[net *total*])'],
+      ['=[@a_b_c]+[@/x/]', '=[@a_b_c]+[@/x/]'],
+      ['=[@=odd=]', '=[@=odd=]'],
+      [`=sum(${status}[price, net])`, `=SUM(${status}[price, net])`],
+    ]
+    for (const options of [DOT, COMMA]) {
+      for (const [typed, shown] of pairs) {
+        const stored = formulaStoredText(typed, options)
+        expect(formulaShownText(stored, options)).toBe(shown)
+        expect(shape(parseFormula(stored, FILE_FORMULA_OPTIONS)?.body)).toEqual(shape(parseFormula(shown, options)?.body))
+      }
+    }
+    expect(readsMarkup(formulaStoredText('=sum(above[net *total*])', DOT))).toBe(false)
+    expect(formulaStoredText('=[@unit price]*[@sum]', DOT)).toBe('=[@unit price]*[@sum]')
+  })
+
   it('stores the same text whichever mark it was typed at', () => {
     expect(formulaStoredText('=ROUND(1,25;1)', COMMA)).toBe(formulaStoredText('=ROUND(1.25,1)', DOT))
   })

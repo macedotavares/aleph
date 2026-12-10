@@ -1,6 +1,8 @@
 // A world held in memory, for the formula tests and the oracle's: nodes by
 // id, each a value, a formula evaluated on demand (a cycle answering
-// `#REF!`), rows, the rows above it, fields, or gone.
+// `#REF!`), rows, the rows above it, fields, or gone. A tag node lists its
+// carriers, which stand as its rows (FX4); a node without a field reads it
+// as empty, as a node without the property does.
 
 import type { FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
 import { evaluateText } from './evaluate.js'
@@ -12,6 +14,8 @@ export interface TestNode {
   readonly rows?: readonly string[]
   readonly above?: readonly string[]
   readonly fields?: Readonly<Record<string, FormulaValue | number | string>>
+  /** A tag's nodes, which a link to it yields where a list is taken (FX4 2.13). */
+  readonly carriers?: readonly string[]
   readonly gone?: true
 }
 
@@ -63,7 +67,7 @@ export function testWorld(
       counts.rows++
       const node = nodes[id]
       if (node === undefined || node.gone === true) return null
-      return node.rows ?? []
+      return node.carriers ?? node.rows ?? []
     },
     above: (id) => nodes[id]?.above ?? [],
     field: (id, field) => asValue(nodes[id]?.fields?.[field]),

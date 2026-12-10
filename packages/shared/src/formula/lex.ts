@@ -2,7 +2,8 @@
 // Links are Org's `[[id:…][label]]`, their labels escaped as `org-label.ts`
 // writes them, so a label's end is its first `]]`. A `[` right before a
 // link opens a field read (`[[id:x][X]][[[id:f][F]]]`), as Org's own syntax
-// reads it. Zero-width spaces, which Org's escapes put in text, are space,
+// reads it. Inside a field's brackets with no link, everything up to the `]`
+// is one name, as typed (FX4, `[@Unit price]`). Zero-width spaces, which Org's escapes put in text, are space,
 // and inside a string they are nothing (FX2, the stored form's escape,
 // `stored.ts`), so an escape never changes a value.
 
@@ -17,6 +18,8 @@ export type Token =
   | { readonly t: 'link'; readonly link: FormulaLink; readonly from: number; readonly to: number }
   | { readonly t: 'other-link'; readonly from: number; readonly to: number }
   | { readonly t: 'ident'; readonly name: string; readonly from: number; readonly to: number }
+  /** What a field's brackets hold when no link opens them: up to the `]` or the end, trimmed, without zero-width spaces (FX4). */
+  | { readonly t: 'field-name'; readonly name: string; readonly from: number; readonly to: number }
   | { readonly t: 'op'; readonly op: string; readonly from: number; readonly to: number }
   | { readonly t: '(' | ')' | '[' | ']' | '[@' | 'sep' | 'end'; readonly from: number; readonly to: number }
 
@@ -143,6 +146,20 @@ export function tokenAt(text: string, start: number, options: FormulaOptions): T
   }
 }
 
+/**
+ * The name a field's brackets hold from `from`, just after `[` or `[@`, when
+ * no block link opens them (FX4): up to the next `]` or the end, so it may
+ * hold spaces and any mark. Null when a link comes first, spaces aside.
+ */
+function fieldNameAt(text: string, from: number): Token | null {
+  let j = from
+  while (j < text.length && SPACE.has(present(text[j]))) j++
+  if (readFormulaLink(text, j) !== null) return null
+  const close = text.indexOf(']', from)
+  const to = close < 0 ? text.length : close
+  return { t: 'field-name', name: text.slice(from, to).split(ZWSP).join('').trim(), from, to }
+}
+
 /** The tokens of `text` from `start`, ending with an `end` token. */
 export function lexFormula(text: string, start: number, options: FormulaOptions): Token[] {
   const tokens: Token[] = []
@@ -156,6 +173,13 @@ export function lexFormula(text: string, start: number, options: FormulaOptions)
     const token = readToken(text, i, c, options.decimalMark)
     tokens.push(token)
     i = token.to
+    if (token.t === '[' || token.t === '[@') {
+      const name = fieldNameAt(text, i)
+      if (name !== null) {
+        tokens.push(name)
+        i = name.to
+      }
+    }
   }
   tokens.push({ t: 'end', from: text.length, to: text.length })
   return tokens

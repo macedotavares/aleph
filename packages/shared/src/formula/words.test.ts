@@ -92,6 +92,14 @@ describe('formulaErrorWords', () => {
     expect(formulaErrorWords(ERRORS.unknownField)).toBe('A name in brackets isn’t linked to a property. Type it again and pick it from the list.')
   })
 
+  it('names the first name typed in a property’s brackets', () => {
+    expect(detailOf('=1+[@Unit price]*[@Qty]').fieldName).toBe('Unit price')
+    expect(detailOf('=SUM(CHILDREN[Total])').fieldName).toBe('Total')
+    expect(formulaErrorWords(ERRORS.unknownField, detailOf('=[@Unit price]*2'))).toBe(
+      '“Unit price” isn’t linked to a property. Type it again and pick it from the list.',
+    )
+  })
+
   it('no longer says properties can’t be read', () => {
     for (const [why, code] of WHYS) {
       expect(formulaErrorWords(fail(code, why), { word: 'FOO', rest: 'x', fieldName: 'Price' })).not.toMatch(/can’t be read in a formula yet/u)

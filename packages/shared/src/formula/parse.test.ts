@@ -135,6 +135,27 @@ describe('parseFormula: references', () => {
     expect(tree(`=[@${amount}]*2`)).toBe('(* (field THIS Amount) 2)')
   })
 
+  it('reads a name typed in a field’s brackets with no link as a field-name (FX4)', () => {
+    expect(tree('=[@Price]')).toBe('(field THIS ?Price)')
+    expect(tree('=[@Unit price]*2')).toBe('(* (field THIS ?Unit price) 2)')
+    expect(tree('=[@  Unit price ]')).toBe('(field THIS ?Unit price)')
+    expect(tree(`=SUM(${rent}[Price])`)).toBe('(SUM (field [Rent] ?Price))')
+    expect(tree('=SUM(CHILDREN[Total])')).toBe('(SUM (field CHILDREN ?Total))')
+    expect(tree('=SUM(ABOVE[Price, net (EUR)])')).toBe('(SUM (field ABOVE ?Price, net (EUR)))')
+    expect(tree(`=${rent}[2]`)).toBe('(field [Rent] ?2)')
+    expect(tree('=[@sum]', COMMA)).toBe('(field THIS ?sum)')
+  })
+
+  it('keeps a field-name where it sits, the brackets included', () => {
+    const text = '=1+[@Unit price]'
+    const body = parseFormula(text, DOT)?.body
+    if (body?.kind !== 'binary') throw new Error('no binary')
+    expect(text.slice(body.right.from, body.right.to)).toBe('[@Unit price]')
+    const after = `=${rent}[Qty]`
+    const field = parseFormula(after, DOT)?.body
+    expect(field === null || field === undefined ? '' : after.slice(field.from, field.to)).toBe(`${rent}[Qty]`)
+  })
+
   it('reads a label holding brackets, as org-label escapes it', () => {
     const odd = formatOrgLink('q1', 'Q1 [draft]')
     const parsed = parseFormula(`=${odd}+1`, DOT)
@@ -171,6 +192,10 @@ describe('parseFormula: what does not parse', () => {
     expect(tree('="open')).toBe('error at 1')
     expect(tree('=SUM(1;2')).toBe('error at 8')
     expect(tree('=1#')).toBe('error at 2')
-    expect(tree(`=${rent}[2]`)).toBe(`error at ${rent.length + 2}`)
+    // Brackets after a link hold a link or a name (FX4): left empty or open, they stop.
+    expect(tree(`=${rent}[]`)).toBe(`error at ${rent.length + 2}`)
+    expect(tree(`=${rent}[ ]`)).toBe(`error at ${rent.length + 2}`)
+    expect(tree(`=[@Price`)).toBe('error at 8')
+    expect(tree(`=[@]`)).toBe('error at 3')
   })
 })

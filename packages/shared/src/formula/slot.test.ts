@@ -87,6 +87,48 @@ describe('formulaSlotAt', () => {
     expect(formulaSlotAt(text, text.length, FILE_FORMULA_OPTIONS).slot).toEqual({ shape: 'value', takes: 'number' })
   })
 
+  describe('inside a property’s brackets (FX4)', () => {
+    const INVOICES: { readonly link: string } = { link: 'inv' }
+    const at = (marked: string, options = FILE_FORMULA_OPTIONS): FormulaCaret => {
+      const caret = marked.indexOf('|')
+      return formulaSlotAt(marked.slice(0, caret) + marked.slice(caret + 1), caret, options)
+    }
+
+    it.each([
+      ['=[@Pr|', 'this', 'Pr'],
+      ['=[@|', 'this', ''],
+      ['=[@Unit pr|', 'this', 'Unit pr'],
+      ['=[@Pr|ice]*2', 'this', 'Pr'],
+      ['=1+THIS[Q|', 'this', 'Q'],
+      ['=SUM(CHILDREN[To|', 'children', 'To'],
+      ['=SUM(ABOVE[|', 'above', ''],
+      ['=SUM([[id:inv][Invoices]][To|', INVOICES, 'To'],
+      ['=SUM([[id:inv][Invoices]][ To|', INVOICES, 'To'],
+    ] as const)('%s', (marked, of, word) => {
+      const caret = at(marked)
+      expect(caret.field).toEqual({ of, word })
+      expect(caret.slot).toBeNull()
+      expect(caret.word).toBeNull()
+    })
+
+    it('keeps the call around the brackets', () => {
+      expect(at('=SUM([[id:inv][Invoices]][To|').call).toEqual({ name: 'SUM', from: 1, open: 4, arg: 0 })
+    })
+
+    it('is null once a link is in the brackets, after they close, and outside them', () => {
+      expect(at('=[@[[id:p][Price]]|').field).toBeNull()
+      expect(at('=[@Price]|').field).toBeNull()
+      expect(at('=[@Price]*|').field).toBeNull()
+      expect(at('=SUM(|').field).toBeNull()
+      expect(at('=SU|').field).toBeNull()
+    })
+
+    it('is null for brackets after anything but a link or a positional word', () => {
+      expect(at('=SUM(1)[To|').field).toBeNull()
+      expect(at('=FOO[To|').field).toBeNull()
+    })
+  })
+
   it('reads nothing with no = or with the caret before it', () => {
     const none = { slot: null, word: null, call: null, field: null }
     expect(formulaSlotAt('Rent 800', 4, FILE_FORMULA_OPTIONS)).toEqual(none)

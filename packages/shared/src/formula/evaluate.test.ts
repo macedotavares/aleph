@@ -106,6 +106,64 @@ describe('links and lists', () => {
     expect(value(`=SUM(${L('flat')}[${L('price')}])`, spec)).toBe('700')
   })
 
+  describe('property references (FX4)', () => {
+    // An invented #invoice tag: Price and Qty stored, Total held per node.
+    // The lists are read from a day, since a list leaves the formula's own node out.
+    const invoices: TestWorldSpec = {
+      self: 'day',
+      nodes: {
+        inv1: { value: 'Invoice 1', fields: { price: 12, qty: 3, total: 36 }, rows: ['line1', 'line2'] },
+        inv2: { value: 'Invoice 2', fields: { price: 10, qty: { kind: 'empty' }, total: 10 } },
+        inv3: { value: 'Invoice 3', fields: { price: 4 } },
+        memo: { value: 'Memo' },
+        line1: { value: 5 },
+        line2: { value: 7 },
+        invoice: { value: 'invoice', carriers: ['inv1', 'inv2', 'inv3'] },
+        list: { value: 'Invoices', rows: ['inv1', 'inv2', 'inv3', 'memo'] },
+      },
+    }
+    const onInvoice: TestWorldSpec = { ...invoices, self: 'inv1' }
+
+    it('multiplies two of the node’s own properties', () => {
+      expect(value(`=[@${L('price')}]*[@${L('qty')}]`, onInvoice)).toBe('36')
+    })
+
+    it('counts an empty value as 0 in arithmetic', () => {
+      expect(value(`=[@${L('price')}]*[@${L('qty')}]`, { ...invoices, self: 'inv2' })).toBe('0')
+      expect(value(`=[@${L('price')}]+[@${L('qty')}]`, { ...invoices, self: 'inv2' })).toBe('10')
+    })
+
+    it('reads a property the node doesn’t have as empty', () => {
+      expect(value(`=[@${L('qty')}]`, { ...invoices, self: 'memo' })).toBe('0')
+      expect(value(`=[@${L('qty')}]+1`, { ...invoices, self: 'memo' })).toBe('1')
+      expect(value(`=COUNTA(${L('memo')}[${L('qty')}])`, invoices)).toBe('0')
+    })
+
+    it('sums a property across a list’s rows, a row lacking it adding nothing', () => {
+      expect(value(`=SUM(${L('list')}[${L('total')}])`, invoices)).toBe('46')
+      expect(value(`=COUNT(${L('list')}[${L('total')}])`, invoices)).toBe('2')
+      expect(value(`=SUM(${L('list')}[${L('price')}])`, invoices)).toBe('26')
+    })
+
+    it('reads a tag node’s carriers as its rows', () => {
+      expect(value(`=SUM(${L('invoice')}[${L('price')}])`, invoices)).toBe('26')
+      expect(value(`=COUNTA(${L('invoice')}[${L('price')}])`, invoices)).toBe('3')
+      expect(value('=SUM(CHILDREN)', onInvoice)).toBe('12')
+      const { reads } = run(`=SUM(${L('invoice')}[${L('total')}])`, invoices)
+      expect([...reads.rows]).toEqual(['invoice'])
+      expect([...reads.fieldsAcross]).toEqual(['total'])
+    })
+
+    it('gives #NAME? for a name in brackets that links no property', () => {
+      expect(value('=[@Price]*2', onInvoice)).toBe('#NAME? unknown-field')
+      expect(value(`=SUM(${L('list')}[Total])`, invoices)).toBe('#NAME? unknown-field')
+      expect(value('=SUM(CHILDREN[Total])', onInvoice)).toBe('#NAME? unknown-field')
+      expect(value('=IFERROR([@Unit price];1)', onInvoice)).toBe('1')
+      const { reads } = run('=[@Price]', onInvoice)
+      expect(reads.fields.size).toBe(0)
+    })
+  })
+
   it('carries a node gone and a cycle as #REF!', () => {
     const spec: TestWorldSpec = {
       self: 'a',

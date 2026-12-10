@@ -520,6 +520,15 @@ The main session announces the item (`in-progress` and a `working` note) before 
 - The shared formula tests pass, 547 plus the new ones.
 - `pnpm oracle` is not needed, since the corpus is unchanged.
 
+**As built (2026-12-10).**
+- The bare name is read by the lexer: right after a `[` or `[@` token, when no block link follows (spaces aside), everything up to the next `]`, or the end, is one `field-name` token, trimmed and without zero-width spaces. Reading it in the parser from tokens would have broken on a name holding a mark the lexer refuses (`#`, a lone `"`). The parser's `thisField` and `fieldAfter` share one `fieldIn`; an empty name (`[@]`, `X[ ]`) or a missing `]` stops the parse there.
+- So `stored.ts`, `canonical.ts`, `shown.ts` and `signature-parts.ts` needed no change: the canonical rewrite capitalises `ident` tokens only, so the name stays as typed (`[@sum]` stays lower case, where FX3 would have written `[@SUM]`), and the escape round trip holds with marks in the name (`stored.test.ts`). `signature-parts.ts` writes signatures and never reads a tree.
+- The evaluator's `field-name` case landed in step 1 (`#NAME?`, `unknown-field`, nothing recorded in `fields`). `list()` and `either()` reach it through `value()`.
+- `slot.ts`: the field frame records whose properties the brackets read (`[@` and `THIS[` give `'this'`, `CHILDREN[` and `ABOVE[` theirs, a link's `[` gives `{ link }`), whether a link is in them, and the name typed; `caret.field` is set only while the caret is in brackets with no link and with one of those owners. `word` is a plain string, as 2.15 gives it: step 9 finds the text to replace from the bracket before the caret. An object literal `{ link }` typed against that union with strings trips ESLint's `no-deprecated` (it reads the key as `String.prototype.link`), so `slot.ts` builds it through a typed `linkOwner(id)`, and step 9 meets the same rule wherever it writes one.
+- `parse.test.ts`'s "says where it stops" case `=Rent[2]` now parses, as a `field-name` "2" (2.10's grammar); the case became `=Rent[]`, `=Rent[ ]`, `=[@Price` and `=[@]`, and `[2]` moved to the field-name test.
+- `test-world.ts`: a node's `carriers`, which `rows()` answers for a tag node. A node with no entry for a field already read it as empty.
+- Tests: the shared formula tests 576 passed in 15 files (554 after step 1: parse 2 new tests, evaluate 6, slot 12, stored 1, words 1). Desktop `src/lib/formula-assist.test.ts`, which reads the caret, 27 passed.
+
 ### Step 3. Definitions set by a formula
 **Opus 5.5, medium.**
 

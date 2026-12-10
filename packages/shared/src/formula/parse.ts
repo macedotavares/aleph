@@ -102,14 +102,20 @@ class Parser {
     return left
   }
 
-  /** `[@[link]]` after its opening: the field of this row that the link names. */
+  /** `[@[link]]` or `[@Name]` after its opening: the field of this row that the link or the name names. */
   private thisField(from: number): FormulaNode {
-    const link = this.next()
-    if (link.t !== 'link') throw new FormulaSyntaxError(link.from)
+    const of: FormulaWordNode = { kind: 'word', word: 'THIS', from, to: from }
+    return this.fieldIn(of, from)
+  }
+
+  /** A field's brackets after their opening: a link, or a name typed with no link (FX4), then `]`. */
+  private fieldIn(of: FormulaLinkNode | FormulaWordNode, from: number): FormulaNode {
+    const inner = this.next()
+    if (inner.t !== 'link' && (inner.t !== 'field-name' || inner.name === '')) throw new FormulaSyntaxError(inner.from)
     const close = this.next()
     if (close.t !== ']') throw new FormulaSyntaxError(close.from)
-    const of: FormulaWordNode = { kind: 'word', word: 'THIS', from, to: from }
-    return { kind: 'field', of, field: link.link, from, to: close.to }
+    if (inner.t === 'field-name') return { kind: 'field-name', of, name: inner.name, from, to: close.to }
+    return { kind: 'field', of, field: inner.link, from, to: close.to }
   }
 
   private prefix(): FormulaNode {
@@ -151,15 +157,11 @@ class Parser {
     }
   }
 
-  /** `of[field link]`, when a `[` follows. */
+  /** `of[field link]` or `of[Name]`, when a `[` follows. */
   private fieldAfter(of: FormulaLinkNode | FormulaWordNode): FormulaNode {
     if (this.peek().t !== '[') return of
     this.next()
-    const link = this.next()
-    if (link.t !== 'link') throw new FormulaSyntaxError(link.from)
-    const close = this.next()
-    if (close.t !== ']') throw new FormulaSyntaxError(close.from)
-    return { kind: 'field', of, field: link.link, from: of.from, to: close.to }
+    return this.fieldIn(of, of.from)
   }
 
   private call(name: string, from: number): FormulaNode {

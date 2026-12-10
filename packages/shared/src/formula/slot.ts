@@ -12,8 +12,29 @@ import { splitFormula } from './parse.js'
 type Frame =
   | { readonly kind: 'call'; readonly name: string; readonly from: number; readonly open: number; arg: number }
   | { readonly kind: 'group' }
-  /** A field's brackets, `ABOVE[…]` or `[@…]`: no place inside them until the `]` (FX4). */
-  | { readonly kind: 'field' }
+  /**
+   * A field's brackets, `ABOVE[…]` or `[@…]`: no place inside them until the
+   * `]`. Whose properties they read, null after anything but a link or a
+   * positional word; whether a link is in them; the name typed (FX4 2.15).
+   */
+  | { readonly kind: 'field'; readonly of: FieldOf | null; linked: boolean; word: string }
+
+type FieldOf = NonNullable<FormulaCaret['field']>['of']
+
+const WORD_OF: Readonly<Record<string, FieldOf>> = { THIS: 'this', CHILDREN: 'children', ABOVE: 'above' }
+
+/** A link as the owner of a field's brackets; its own type, so the key isn't read as a string's. */
+function linkOwner(id: string): { readonly link: string } {
+  return { link: id }
+}
+
+/** Whose properties a field's brackets opened by `open` read, from the token before them. */
+function fieldOf(open: Token, before: Token | undefined): FieldOf | null {
+  if (open.t === '[@') return 'this'
+  if (before?.t === 'link') return linkOwner(before.link.id)
+  if (before?.t === 'ident') return WORD_OF[before.name.toUpperCase()] ?? null
+  return null
+}
 
 /** What comes right before a place where an operand is due. */
 type After = 'start' | 'arithmetic' | 'join' | 'argument' | 'group'
@@ -49,8 +70,11 @@ class Walk {
   }
 
   private step(token: Token, before: Token | undefined, next: Token | undefined): void {
-    if (this.top()?.kind === 'field') {
+    const top = this.top()
+    if (top?.kind === 'field') {
       if (token.t === ']') this.close()
+      else if (token.t === 'field-name') top.word = token.name
+      else top.linked = true
       return
     }
     switch (token.t) {
@@ -71,7 +95,7 @@ class Walk {
         return
       case '[':
       case '[@':
-        this.frames.push({ kind: 'field' })
+        this.frames.push({ kind: 'field', of: fieldOf(token, before), linked: false, word: '' })
         return
       case ']':
         this.broken = true
@@ -141,6 +165,13 @@ class Walk {
     return arg === undefined ? null : { shape: arg.slot, takes: arg.takes }
   }
 
+  /** The field's brackets the walk ends in, when they hold no link yet and read a node's properties. */
+  field(): FormulaCaret['field'] {
+    const top = this.top()
+    if (this.broken || top?.kind !== 'field' || top.linked || top.of === null) return null
+    return { of: top.of, word: top.word }
+  }
+
   /** The innermost open call whose name is a function's. */
   call(): FormulaCaret['call'] {
     for (let i = this.frames.length - 1; i >= 0; i--) {
@@ -195,6 +226,6 @@ export function formulaSlotAt(text: string, caret: number, options: FormulaOptio
     slot,
     word: slot !== null && word !== null ? { from: word.from, to: word.to, text: word.name } : null,
     call: walk.call(),
-    field: null,
+    field: walk.field(),
   }
 }
