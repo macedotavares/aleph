@@ -8,7 +8,7 @@ import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { RowParentContext, RowScopeContext, useRowInstance } from '../contexts/RowsModelContext.js'
 import { DataVersionContext, useRowTravel } from '../contexts/DataVersion.js'
-import { SPRING, tween } from '../lib/motion.js'
+import { MOTION, SPRING, tween } from '../lib/motion.js'
 import { leaveAsSpace } from '../lib/row-leave.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { useNewResultMark } from '../hooks/useNewResultsLook.js'
@@ -373,7 +373,10 @@ export function BlockRowShell({
           `initial={false}` (no entrance) and one that leaves goes with
           its host, instantly and without an exit. `collapsed` drives the
           body inside it, which is the only transition that animates, and
-          which pushes the rows below: a collapse needs no row travel.
+          which pushes the rows below: a collapse needs no row travel. It
+          grows and shrinks over `slow`, both ways: at `base` a short list
+          stopped moving at 120 ms and read as a jump, the collapse most
+          (#1237).
 
           When `asyncBelow` is set (portal expansion), skip the height
           animation entirely: motion measures the natural height once at
@@ -388,7 +391,7 @@ export function BlockRowShell({
           )
         ) : (
           hasBelow && (
-            <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways>
+            <CollapsibleBody open={!collapsed} className="outline-item-children" clipAlways duration={MOTION.flow}>
               {below}
             </CollapsibleBody>
           )

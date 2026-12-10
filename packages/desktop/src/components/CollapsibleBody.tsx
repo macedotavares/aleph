@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ContextType, ReactNode } from 'react'
 import { AnimatePresence, motion, PresenceContext } from 'motion/react'
-import { tween } from '../lib/motion.js'
+import { MOTION, tween } from '../lib/motion.js'
 import { RevealGateProvider, useRevealGate } from '../contexts/RevealGate.js'
 
 interface CollapsibleBodyProps {
@@ -25,6 +25,12 @@ interface CollapsibleBodyProps {
    * has loaded: for a panel that mounts as it opens, a link's portal.
    */
   enters?: boolean
+  /**
+   * How long it grows and shrinks, in seconds, the same both ways: `base`
+   * unless its host names another of the set. A row's children take `slow`
+   * (#1237).
+   */
+  duration?: number
 }
 
 // What a disclosure opens: a row's children, the Properties and Search
@@ -37,16 +43,16 @@ interface CollapsibleBodyProps {
 // Mounted with its host, it appears at full size (`initial={false}`): only
 // `open` animates. Opening, it grows once what it reveals has loaded
 // (`RevealGate`), so the grow measures the whole of it.
-export function CollapsibleBody({ open, className, children, clipAlways = false, keepMounted = false, enters = false }: CollapsibleBodyProps) {
+export function CollapsibleBody({ open, className, children, clipAlways = false, keepMounted = false, enters = false, duration = MOTION.base }: CollapsibleBodyProps) {
   // A body that mounts after this has rendered once is opening, and starts
   // clipped at zero height; one mounted with its host starts at rest.
   const rendered = useRef(false)
   useEffect(() => { rendered.current = true }, [])
-  if (keepMounted) return <KeptBody open={open} className={className} clipAlways={clipAlways}>{children}</KeptBody>
+  if (keepMounted) return <KeptBody open={open} className={className} clipAlways={clipAlways} duration={duration}>{children}</KeptBody>
   return (
     <AnimatePresence initial={false}>
       {open && (
-        <Body key="body" className={className} clipAlways={clipAlways} opening={enters || rendered.current}>
+        <Body key="body" className={className} clipAlways={clipAlways} opening={enters || rendered.current} duration={duration}>
           {children}
         </Body>
       )}
@@ -66,10 +72,11 @@ const CLIP = { overflow: 'clip', display: 'flow-root' } as const
 // a leaving body mounted and still renders its state, where a prop from the
 // parent no longer reaches it. motion's `transitionEnd` never lifted the clip
 // after a grow (measured: still `hidden` with the height back at `auto`).
-function Body({ className, clipAlways, opening, children }: {
+function Body({ className, clipAlways, opening, duration, children }: {
   className: string
   clipAlways: boolean
   opening: boolean
+  duration: number
   children: ReactNode
 }) {
   const [moving, setMoving] = useState(opening)
@@ -81,7 +88,7 @@ function Body({ className, clipAlways, opening, children }: {
       initial={{ height: 0, opacity: 0 }}
       animate={ready ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
       exit={{ height: 0, opacity: 0 }}
-      transition={tween()}
+      transition={tween(duration)}
       style={clipAlways || moving ? CLIP : {}}
       onAnimationStart={() => { setMoving(true) }}
       onAnimationComplete={() => { setMoving(false) }}
@@ -95,10 +102,11 @@ function Body({ className, clipAlways, opening, children }: {
 
 // A body that stays mounted shut (`keepMounted`): the same tween, from the
 // height it has. What it holds is mounted already, so nothing gates the grow.
-function KeptBody({ open, className, clipAlways, children }: {
+function KeptBody({ open, className, clipAlways, duration, children }: {
   open: boolean
   className: string
   clipAlways: boolean
+  duration: number
   children: ReactNode
 }) {
   const [moving, setMoving] = useState(false)
@@ -120,7 +128,7 @@ function KeptBody({ open, className, clipAlways, children }: {
       className={className}
       initial={false}
       animate={open ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
-      transition={tween()}
+      transition={tween(duration)}
       style={!open && shutAtRest ? { ...style, visibility: 'hidden' } : style}
       aria-hidden={open ? undefined : true}
       onAnimationStart={() => { setMoving(true) }}

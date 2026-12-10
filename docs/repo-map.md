@@ -251,6 +251,7 @@ Showing 60 of 1709, most imported first.
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 9 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 8 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
+- `MOTION` (const) packages/desktop/src/lib/motion.ts, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
@@ -259,7 +260,6 @@ Showing 60 of 1709, most imported first.
 - `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 8 files
 - `formatKeys` (function) packages/desktop/src/lib/actions.ts, 8 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 8 files
-- `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 8 files
 
 ## packages/site
 

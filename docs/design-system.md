@@ -305,7 +305,10 @@ rule N".
    a page's change for up to a third of a second). A collapse moves no row
    either: what collapses (a row's
    children, a disclosure's panel) shrinks and grows on a tween and pushes
-   what is below (`CollapsibleBody`, 2026-09-29); opening, it grows once
+   what is below (`CollapsibleBody`, 2026-09-29), a disclosure's panel over
+   `base` and a row's children over `slow`, the same both ways: at `base` a
+   row's few children stopped moving 120 ms in, and the collapse read as a
+   jump (#1237, 2026-12-10); opening, it grows once
    what it reveals has loaded (`RevealGate`, 2026-10-05). A switch of view
    cross-fades the main column into a view that has loaded (D45).
 3. **The moved thing carries the move.** A structural change animates the
@@ -344,7 +347,7 @@ while it moves, a screenshot of each state. A disclosure is a
 |---|---|---|---|
 | quick | `--motion-quick` 120ms | `MOTION.quick` | Ambient state, exits, fades |
 | base | `--motion-base` 180ms | `MOTION.base` | Entrances, fades |
-| slow | `--motion-slow` 280ms | `MOTION.flow` | Slow fades: the graph's backdrop, the clone warning leaving |
+| slow | `--motion-slow` 280ms | `MOTION.flow` | Slow fades: the graph's backdrop, the clone warning leaving; a row's children growing and shrinking (#1237) |
 | row spring | `--motion-travel` 400ms with `--ease-spring` | `SPRING.row`: `visualDuration` 0.18, no bounce | A row that moves; in CSS the sidebar, the drop line, the graph's toggle knob |
 | view spring | none | `SPRING.view`: 0.22, no bounce | The hoist title's morph |
 | mark | `--motion-mark` 600ms | none | The wash undo and redo leave on what they changed (D44); kept whole under reduced motion |
