@@ -22,8 +22,36 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { FORMULA_KIND, formulaCellKey, formatOrgLink, type KeptFormula } from '@aleph/shared'
-import { seeded, storedFormula } from '../../../test-support/writer-workspace.js'
+import { FORMULA_KIND, formulaCellKey, type KeptFormula } from '@aleph/shared'
+import { seeded } from '../../../test-support/writer-workspace.js'
+import {
+  id,
+  ROOT,
+  HOME,
+  PRICE,
+  QTY,
+  TOTAL,
+  TOTAL_FORMULA,
+  NOTE,
+  INVOICE,
+  BILL,
+  LIST,
+  INV1,
+  INV2,
+  LOOSE,
+  NOTE1,
+  ONE,
+  SUM,
+  PRICES,
+  WHEN,
+  TAGSUM,
+  RESSUM,
+  link,
+  formula,
+  P,
+  Q,
+  INVOICES,
+} from '../../../test-support/invoice-workspace.js'
 import type { RowHash } from './formula-columns.js'
 import { readFieldRows } from './formula-field-columns.js'
 import { readTagColumns } from './formula-tag-lists.js'
@@ -51,95 +79,13 @@ import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { removeValue } from './value-removal.js'
 
-const id = (n: number) => `01b2f600-0000-7a00-a000-${n.toString(16).padStart(12, '0')}`
-const ROOT = '00000000-0000-0000-0000-000000000001'
-const HOME = '00000000-0000-0000-0000-000000000008'
-const PRICE = id(1)
-const QTY = id(2)
-const TOTAL = id(3)
-const TOTAL_FORMULA = id(4)
-const NOTE = id(5)
-const MADE = id(6)
-const INVOICE = id(7)
-const BILL = id(8)
-const LIST = id(10)
-const INV1 = id(11)
-const INV2 = id(12)
-const LOOSE = id(13)
-const NOTE1 = id(14)
-const ONE = id(20)
-const SUM = id(21)
-const PRICES = id(22)
-const WHEN = id(23)
-const TAGSUM = id(24)
-const RESULTS = id(25)
-const RESSUM = id(26)
-const COUNTED = id(27)
-
-const STAMP = '[2026-11-24 Tue 10:00]'
-const head = (lvl: number, title: string, at: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${at}\n:CREATED: ${STAMP}\n${extra}:END:\n`
-const props = (lvl: number) => `${'*'.repeat(lvl)} Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n`
-const link = (at: string, label: string) => formatOrgLink(at, label)
-/** A value line under a property heading: the property's link, then its value's heading. */
-const value = (lvl: number, def: string, name: string, text: string, at: string, extra = '') =>
-  `${'*'.repeat(lvl)} ${link(def, name)}\n${head(lvl + 1, text, at, extra)}`
-const formula = (typed: string) => storedFormula(typed)
-const P = `[@${link(PRICE, 'Price')}]`
-const Q = `[@${link(QTY, 'Qty')}]`
-
-/**
- * Price and Qty (Number), Total set by a formula `[@Price]*[@Qty]`, Note
- * (Free), Made (Date, set by Created); #invoice binding them, #bill extending
- * it; Invoices holding two invoices, the first with a Note `=[@Price]*2`, a
- * loose node holding a Price of its own, a search node for what is under
- * Invoices, and formulas reading them: across Invoices, #invoice, #bill and
- * the search node's results, and on single nodes.
- */
-const SOURCE =
-  head(1, 'Root', ROOT) +
-  head(2, 'Library', '00000000-0000-0000-0000-000000000002') +
-  head(2, 'Home', HOME) +
-  head(3, 'Invoices', LIST) +
-  head(4, 'Invoice 1  :invoice:', INV1) +
-  props(5) +
-  value(6, PRICE, 'Price', '12', id(30)) +
-  value(6, QTY, 'Qty', '3', id(31)) +
-  value(6, NOTE, 'Note', formula(`=${P}*2`), NOTE1, ':KIND: formula\n') +
-  head(4, 'Invoice 2  :invoice:', INV2) +
-  props(5) +
-  value(6, PRICE, 'Price', '10', id(32)) +
-  head(3, 'Loose', LOOSE) +
-  props(4) +
-  value(5, PRICE, 'Price', '7', id(33)) +
-  head(3, formula(`=${link(INV1, 'Invoice 1')}[${link(TOTAL, 'Total')}]`), ONE, ':KIND: formula\n') +
-  head(3, formula(`=SUM(${link(LIST, 'Invoices')}[${link(TOTAL, 'Total')}])`), SUM, ':KIND: formula\n') +
-  head(3, formula(`=SUM(${link(LIST, 'Invoices')}[${link(PRICE, 'Price')}])+${link(LOOSE, 'Loose')}[${link(PRICE, 'Price')}]`), PRICES, ':KIND: formula\n') +
-  head(3, formula(`=${link(INV1, 'Invoice 1')}[${link(MADE, 'Made')}]`), WHEN, ':KIND: formula\n') +
-  head(3, formula(`=SUM(${link(INVOICE, 'invoice')}[${link(TOTAL, 'Total')}])`), TAGSUM, ':KIND: formula\n') +
-  head(3, formula(`=COUNT(${link(INVOICE, 'invoice')})+SUM(${link(BILL, 'bill')}[${link(PRICE, 'Price')}])`), COUNTED, ':KIND: formula\n') +
-  head(3, 'Results', RESULTS, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","relation":"descendant-of","target":"${LIST}"}}\n`) +
-  head(3, formula(`=SUM(${link(RESULTS, 'Results')}[${link(PRICE, 'Price')}])`), RESSUM, ':KIND: formula\n') +
-  head(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  head(3, 'invoice', INVOICE) +
-  head(4, 'Fields', id(9), ':KIND: fields\n') +
-  `***** [[ref:${PRICE}][Price]]\n***** [[ref:${QTY}][Qty]]\n***** [[ref:${TOTAL}][Total]]\n***** [[ref:${NOTE}][Note]]\n***** [[ref:${MADE}][Made]]\n` +
-  head(3, 'bill', BILL, ':EXTENDS: invoice\n') +
-  head(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  head(3, 'Price', PRICE, ':TYPE: number\n:MULTI: false\n') +
-  head(3, 'Qty', QTY, ':TYPE: number\n:MULTI: false\n') +
-  head(3, 'Total', TOTAL, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
-  head(4, formula(`=${P}*${Q}`), TOTAL_FORMULA, ':KIND: formula\n') +
-  head(3, 'Note', NOTE, ':MULTI: false\n') +
-  head(3, 'Made', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n')
-
 let dir: string
 let db: Database
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'aleph-formula-fields-'))
   db = openDatabase(dir)
-  loadWorkspace(db, SOURCE)
+  loadWorkspace(db, INVOICES)
 })
 
 afterEach(() => {

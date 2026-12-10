@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { date, fail, num } from './values.js'
-import { formulaShown, groupedNumber } from './shown.js'
+import { formulaShown, groupedNumber, keptShownText } from './shown.js'
 
 const NNBSP = ' '
 const DOT = { decimalMark: '.' as const }
@@ -44,5 +44,13 @@ describe('formulaShown', () => {
     const shown = formulaShown(fail('#DIV/0!', 'division-by-zero'), COMMA)
     expect(shown.text).toBe('#DIV/0!')
     expect(shown.error).toEqual({ code: '#DIV/0!', words: 'This formula divides by zero.' })
+  })
+})
+
+describe('keptShownText', () => {
+  it('shows a kept result in a line of text: its value at the workspace’s marks, an error’s token, … while pending', () => {
+    expect(keptShownText({ value: num(1234.5) }, COMMA)).toBe(`1${NNBSP}234,5`)
+    expect(keptShownText({ value: fail('#REF!', 'cycle') }, DOT)).toBe('#REF!')
+    expect(keptShownText({ pending: true }, DOT)).toBe('…')
   })
 })

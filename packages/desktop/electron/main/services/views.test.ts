@@ -18,7 +18,10 @@ import { getChildren } from './child-rows.js'
 import { executeSearchQuery } from './search.js'
 import { getSearchQuery } from './search-queries.js'
 import { getBlockView, setBlockView } from './views.js'
-import { present } from '@aleph/shared'
+import { FormulaKeeper } from './formula-kept.js'
+import { formulaCellKey, present } from '@aleph/shared'
+import { formula, INV1, INV2, INVOICES, LIST as INVOICE_LIST, NOTE, NOTE1, P, TOTAL, TOTAL_FORMULA } from '../../../test-support/invoice-workspace.js'
+import { updateBlock } from './block-edits.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -329,5 +332,47 @@ describe('a tag, a field and their containers', () => {
       db.close()
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+// Show on a list of invoices (FX4 2.16): Total, set by `[@Price]*[@Qty]`,
+// shows its value worked out for each row, kept; a Note that is a formula its
+// result; an error its token; `…` while the keeper works one out.
+describe('what a list shows of formulas', () => {
+  const shown = (ctx: Ctx) =>
+    Object.fromEntries(getChildren(ctx, INVOICE_LIST).map(r => [r.block.id, (r.view?.details ?? []).map(d => `${d.name}: ${d.values.join(', ')}`)]))
+
+  it('shows a computed value, kept, and a formula value’s result; `…` while one is worked out', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-views-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, INVOICES)
+      const keeper = new FormulaKeeper()
+      const ctx: Ctx = { db, requestOrgSync: () => {}, formulas: keeper }
+      keeper.open(ctx)
+      setBlockView(ctx, INVOICE_LIST, { sort: null, groupPropertyId: null, hideDone: false, showFields: [TOTAL, NOTE], showPath: false })
+      // Total is worked out as Show reads it; the Note, a formula row of the keeper's open, lands with the open.
+      expect(shown(ctx)[INV1]).toEqual(['Total: 36', 'Note: …'])
+      await keeper.settled()
+      // Invoice 2 has no Qty: 10 times empty is 0. Its Note is empty, and left out.
+      expect(shown(ctx)).toEqual({ [INV1]: ['Total: 36', 'Note: 24'], [INV2]: ['Total: 0'] })
+      expect(keeper.fact(formulaCellKey(INV1, TOTAL))).toEqual({ value: { kind: 'number', value: 36 } })
+      // A formula reading its own property shows the cycle's token.
+      updateBlock(ctx, NOTE1, formula(`=[@[[id:${NOTE}][Note]]]+1`), null)
+      updateBlock(ctx, TOTAL_FORMULA, formula(`=${P}*1000`), null)
+      keeper.open(ctx)
+      await keeper.settled()
+      expect(shown(ctx)[INV1]).toEqual([`Total: 12\u202f000`, 'Note: #REF!'])
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('shows nothing of a computed property with no keeper, and `…` for a formula value', () => {
+    withWorkspace((ctx) => {
+      setBlockView(ctx, INVOICE_LIST, { sort: null, groupPropertyId: null, hideDone: false, showFields: [TOTAL, NOTE], showPath: false })
+      expect(shown(ctx)).toEqual({ [INV1]: ['Note: …'], [INV2]: [] })
+    }, INVOICES)
   })
 })

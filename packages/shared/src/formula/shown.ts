@@ -3,7 +3,7 @@
 // workspace's decimal mark; an error as its token and its words.
 
 import { formatDayLabel, MONTH_NAMES } from '../day-label.js'
-import type { FormulaValue } from '../types/formula.js'
+import type { FormulaValue, KeptFormula } from '../types/formula.js'
 import { formatNumber } from './numbers.js'
 import type { DateValue } from './values.js'
 import { type ErrorDetail, formulaErrorWords } from './words.js'
@@ -53,4 +53,9 @@ export function formulaShown(value: FormulaValue, options: { readonly decimalMar
     case 'error':
       return { text: value.code, error: { code: value.code, words: formulaErrorWords(value, detail) } }
   }
+}
+
+/** A kept result as a surface shows it in a line of text (FX4 2.16): as a row shows it at rest, an error by its token, `…` while it is worked out. */
+export function keptShownText(kept: KeptFormula, options: { readonly decimalMark: '.' | ',' }): string {
+  return 'pending' in kept ? '…' : formulaShown(kept.value, options).text
 }

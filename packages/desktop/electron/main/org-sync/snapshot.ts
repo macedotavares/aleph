@@ -287,7 +287,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     let ids = (data.children.get(parent) ?? []).filter(id => reached.has(id))
     const view = views.has(parent) ? getBlockView(db, parent) : null
     if (view !== null && ids.length > 0) {
-      ids = placeInView(db, view, ids.map(id => viewRow(data, id, parent)))
+      ids = placeInView(ctx, view, ids.map(id => viewRow(data, id, parent)))
         .map((row, index) => ({ row, index }))
         .sort((a, b) => (a.row.view?.rank ?? a.index) - (b.row.view?.rank ?? b.index))
         .map(e => e.row.block.id)

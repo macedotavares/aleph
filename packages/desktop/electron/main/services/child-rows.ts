@@ -67,7 +67,7 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
     ctx.db,
     items.map((i) => i.block),
   )
-  const shown = parentId === null ? items : placeInView(ctx.db, getBlockView(ctx.db, parentId), items)
+  const shown = parentId === null ? items : placeInView(ctx, getBlockView(ctx.db, parentId), items)
   // The facts in the order the list shows its rows, so a long list's first
   // rows carry them (`ROW_FACTS_CAP`).
   attachRowFacts(ctx, inShownOrder(shown), places)

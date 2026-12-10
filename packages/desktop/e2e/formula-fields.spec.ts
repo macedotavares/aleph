@@ -366,3 +366,72 @@ test('a property’s value in the picker stands on its title’s capitals within
     }
   })
 })
+
+// Show on a list (step 10, 2.16): a property set by a formula shows the value
+// worked out for each row, and a value that is a formula its result; Sort and
+// Group leave a property set by a formula out. A value it reads, typed on a
+// row's page, shows in the list on the way back.
+const INVOICES_LIST = id(40)
+const INVOICE_2 = id(41)
+/** Invoice 2's properties as its Properties outline writes them: a price, a qty, and a Note that is a formula. */
+const OUTLINED =
+  '***** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
+  `****** [[id:${PRICE}][price]]\n` +
+  heading(7, '10', id(42)) +
+  `****** [[id:${QTY}][qty]]\n` +
+  heading(7, '4', id(43)) +
+  `****** [[id:${NOTE}][note]]\n` +
+  heading(7, `=[@[[id:${PRICE}][price]]]*2`, id(44), ':KIND: formula\n')
+const SHOW_SOURCE = SOURCE.replace(
+  heading(3, 'Invoice 1  :invoice:', INVOICE, ':price: 12\n:qty: 3\n'),
+  heading(3, 'Invoices', INVOICES_LIST, ':SHOW: field total, field note\n') +
+    heading(4, 'Invoice 1  :invoice:', INVOICE, ':price: 12\n:qty: 3\n') +
+    heading(4, 'Invoice 2  :invoice:', INVOICE_2) +
+    OUTLINED,
+)
+const detailsOf = (page: Page, blockId: string) => page.locator(`.app-main .outline-item-row[data-row-block-id="${blockId}"] .row-details`).first()
+
+test('Show on a list draws a computed value and a formula value’s result; Sort and Group leave a computed property out', async () => {
+  const ws = await launchWith(SHOW_SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICES_LIST}"] .outline-item-bullet`).first().click()
+    // Invoice 1: Total 12 × 3, no Note. Invoice 2: Total 10 × 4, its Note 10 × 2.
+    await expect(detailsOf(page, INVOICE)).toHaveText('36')
+    await expect(detailsOf(page, INVOICE_2)).toHaveText('40 · 20')
+    await expect(detailsOf(page, INVOICE_2)).toHaveAttribute('title', 'total: 40 · note: 20')
+
+    // View…: Show keeps Total; Sort and Group offer every property the rows have but the two set by a formula.
+    await page.locator('.app-main .hoist-title .block-editor-input').first().click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
+    const panel = page.locator('.view-panel')
+    await expect(panel.getByLabel('Sort by').locator('option')).toHaveText([
+      'Your order',
+      'Text',
+      'Date created',
+      'Date edited',
+      'amount',
+      'note',
+      'price',
+      'qty',
+      'when',
+    ])
+    await expect(panel.getByLabel('Group by').locator('option')).toHaveText(['None', 'amount', 'note', 'price', 'qty', 'when'])
+    await expect(panel.getByRole('button', { name: 'Stop showing total' })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    // A qty typed on Invoice 2's page: the list shows its new Total on the way back.
+    await page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICE_2}"] .outline-item-bullet`).first().click()
+    const qty = values(page, QTY).locator('.block-editor-input').first()
+    await qty.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('5')
+    await expect(computed(page, TOTAL)).toHaveText('50')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+[')
+    await expect(detailsOf(page, INVOICE_2)).toHaveText('50 · 20')
+  } finally {
+    await ws.close()
+  }
+})

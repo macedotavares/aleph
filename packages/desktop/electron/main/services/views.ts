@@ -8,6 +8,7 @@ import type { Database } from 'better-sqlite3'
 import { buildPropertySlugIndex, propertyDrawerKey } from '@aleph/org'
 import { FIELDS_KIND,
   FILTER_HIDE_DONE,
+  FORMULA_KIND,
   LIBRARY_BLOCK_ID,
   OPTIONS_KIND,
   TAGS_BLOCK_ID,
@@ -40,6 +41,7 @@ import { statement } from '../db/statements.js'
 import { stripOrgLinks } from './org-links.js'
 import { shownLabel } from './value-labels.js'
 import { deferredLabelsFrom } from './labels.js'
+import { computedShown, formulaValueShown } from './view-formulas.js'
 
 interface ViewRow {
   block_id: string
@@ -387,15 +389,15 @@ function compareValues(f: FieldFacts, a: FieldValue, b: FieldValue): number {
  * the file. Rows with no value of the sort's or the group's field come last,
  * whichever way the sort runs; a row with several values goes by its first.
  */
-export function placeInView<T extends BlockWithPlacement>(db: Database, view: BlockView | null, rows: T[]): T[] {
+export function placeInView<T extends BlockWithPlacement>(ctx: Ctx, view: BlockView | null, rows: T[]): T[] {
   if (view === null || isNoView(view)) return rows
   const listed = view.hideDone ? rows.filter(r => r.block.task !== 'done') : rows
   const shown = shownFieldIds(view)
   if (view.sort === null && view.groupPropertyId === null && shown.length === 0) return listed
 
   const ids = listed.map(r => r.block.id)
-  const details = shown.length === 0 ? null : shownDetails(db, shown, ids)
-  const order = viewOrder(db, view, listed)
+  const details = shown.length === 0 ? null : shownDetails(ctx, shown, ids)
+  const order = viewOrder(ctx.db, view, listed)
   // Your order breaks a tie: the rows come in it, so their index is it.
   const entries = listed.map((row, index) => order.keyOf(row, [row.placement.position, index]))
   entries.sort(order.compare)
@@ -522,12 +524,12 @@ export function viewOrder<T extends Orderable>(
  * with the fields the view shows. Done tasks a view hides are left out by
  * the window's read.
  */
-export function placeWindowInView<T extends BlockWithPlacement>(db: Database, view: BlockView | null, rows: T[], start: number): T[] {
+export function placeWindowInView<T extends BlockWithPlacement>(ctx: Ctx, view: BlockView | null, rows: T[], start: number): T[] {
   if (view === null || isNoView(view)) return rows
   const shown = shownFieldIds(view)
   if (view.sort !== null || view.groupPropertyId !== null) throw new Error('placeWindowInView: a view that sorts or groups orders the whole list')
   if (shown.length === 0) return rows
-  const details = shownDetails(db, shown, rows.map(r => r.block.id))
+  const details = shownDetails(ctx, shown, rows.map(r => r.block.id))
   rows.forEach((row, i) => {
     const own = details.get(row.block.id)
     row.view = { rank: start + i, group: null, sorted: false, ...(own !== undefined ? { details: own } : {}) }
@@ -536,9 +538,9 @@ export function placeWindowInView<T extends BlockWithPlacement>(db: Database, vi
 }
 
 /** The values each of `rowIds` shows in the fields `view` shows; null when it shows none. */
-export function viewDetails(db: Database, view: BlockView, rowIds: string[]): Map<string, ViewDetail[]> | null {
+export function viewDetails(ctx: Ctx, view: BlockView, rowIds: string[]): Map<string, ViewDetail[]> | null {
   const shown = shownFieldIds(view)
-  return shown.length === 0 ? null : shownDetails(db, shown, rowIds)
+  return shown.length === 0 ? null : shownDetails(ctx, shown, rowIds)
 }
 
 /**
@@ -547,16 +549,17 @@ export function viewDetails(db: Database, view: BlockView, rowIds: string[]): Ma
  * value that is a block as that block's text, so a renamed option reads as
  * it is now. A field in the trash shows nothing, as the file names nothing.
  */
-function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Map<string, ViewDetail[]> {
+function shownDetails(ctx: Ctx, propertyIds: string[], rowIds: string[]): Map<string, ViewDetail[]> {
   const out = new Map<string, ViewDetail[]>()
   for (const propertyId of propertyIds) {
     const def = statement(
-      db,
-      'SELECT b.content AS name, pd.type AS type FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
+      ctx.db,
+      'SELECT b.content AS name, pd.type AS type, pd.set_by AS setBy FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
         'WHERE pd.id = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
-    ).get(propertyId) as { name: string; type: string } | undefined
+    ).get(propertyId) as { name: string; type: string; setBy: string | null } | undefined
     if (def === undefined) continue
-    const values = shownValues(db, propertyId, def.type, rowIds)
+    // A property set by a formula shows its value worked out for each row (FX4 2.16).
+    const values = def.setBy === 'formula' ? computedShown(ctx, propertyId, rowIds) : shownValues(ctx, propertyId, def.type, rowIds)
     const name = rowText(def.name)
     for (const [rowId, list] of values) {
       const detail: ViewDetail = { propertyId, name, type: def.type, values: list }
@@ -568,15 +571,15 @@ function shownDetails(db: Database, propertyIds: string[], rowIds: string[]): Ma
   return out
 }
 
-/** One field's non-blank values for each of `rowIds`, a date as its string, a block as its text. */
-function shownValues(db: Database, propertyId: string, type: string, rowIds: string[]): Map<string, string[]> {
+/** One field's non-blank values for each of `rowIds`, a date as its string, a block as its text, a formula value as its result. */
+function shownValues(ctx: Ctx, propertyId: string, type: string, rowIds: string[]): Map<string, string[]> {
   const values = new Map<string, string[]>()
-  for (const r of statement(db, 'SELECT bp.block_id AS block_id, v.value AS value, rb.content AS ref_text FROM block_properties bp ' +
-        'JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks rb ON rb.id = v.ref_block_id ' +
+  for (const r of statement(ctx.db, 'SELECT bp.block_id AS block_id, v.value AS value, v.ref_block_id AS ref, rb.content AS ref_text, rb.kind AS ref_kind ' +
+        'FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id LEFT JOIN blocks rb ON rb.id = v.ref_block_id ' +
         'WHERE bp.property_id = ? AND bp.block_id IN (SELECT value FROM json_each(?)) ' +
         'ORDER BY bp.block_id, v.position ASC, v.rowid ASC')
-    .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref_text: string | null }>) {
-    const text = type === 'date' ? r.value : (r.ref_text ?? r.value)
+    .all(propertyId, JSON.stringify(rowIds)) as Array<{ block_id: string; value: string; ref: string | null; ref_text: string | null; ref_kind: string | null }>) {
+    const text = type === 'date' ? r.value : r.ref_kind === FORMULA_KIND && r.ref !== null ? formulaValueShown(ctx, r.ref) : (r.ref_text ?? r.value)
     if (text.trim() === '') continue
     const list = values.get(r.block_id)
     if (list) list.push(text)

@@ -46,6 +46,8 @@ const PropertyDefinitionTypesContext = createContext<ReadonlyMap<string, Primiti
 interface IdStore<V> {
   /** Undefined for a block that is no definition, and before the first fetch. */
   get: (id: string) => V | undefined
+  /** Every definition's, the same map until one changes. */
+  all: () => ReadonlyMap<string, V>
   subscribe: (listener: () => void) => () => void
   set: (next: ReadonlyMap<string, V>) => void
 }
@@ -55,6 +57,7 @@ function idStore<V>(): IdStore<V> {
   const listeners = new Set<() => void>()
   return {
     get: (id) => held.get(id),
+    all: () => held,
     subscribe: (listener) => {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
@@ -163,5 +166,14 @@ export function usePropertyDefinitionMode(id: string | null): ValuesMode | null 
 export function usePropertyDefinitionSetBy(id: string | null): FieldSetBy | null | undefined {
   const store = useContext(PropertyDefinitionModesContext)?.setBy
   const read = useCallback(() => (store === undefined || id === null ? undefined : store.get(id)), [store, id])
+  return useSyncExternalStore(store?.subscribe ?? NO_SUBSCRIPTION, read)
+}
+
+const NO_SET_BY: ReadonlyMap<string, FieldSetBy | null> = new Map()
+
+/** Every definition's Set by, by id (FX4): empty outside the provider and before the first fetch. */
+export function usePropertyDefinitionsSetBy(): ReadonlyMap<string, FieldSetBy | null> {
+  const store = useContext(PropertyDefinitionModesContext)?.setBy
+  const read = useCallback(() => store?.all() ?? NO_SET_BY, [store])
   return useSyncExternalStore(store?.subscribe ?? NO_SUBSCRIPTION, read)
 }

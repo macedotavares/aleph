@@ -1542,7 +1542,7 @@ export async function executeSearchQuery(
   completeRows(ctx, results)
   for (const r of results) r.placement = { ...r.placement, isReference: false }
   const view = getBlockView(ctx.db, blockId)
-  const viewed = placeInView(ctx.db, view, results)
+  const viewed = placeInView(ctx, view, results)
   const ordered = viewed.some(r => r.view !== undefined)
     ? [...viewed].sort((a, b) => (a.view?.rank ?? 0) - (b.view?.rank ?? 0))
     : viewed

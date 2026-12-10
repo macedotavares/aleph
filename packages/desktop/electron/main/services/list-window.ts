@@ -151,7 +151,7 @@ function inYourOrder(ctx: Ctx, parentId: string | null, view: BlockView | null, 
   const place = placeOf(ctx, parentId, at)
   const span = { at, count, length }
   const { start, rows } = (place === null ? null : anchoredRows(ctx, parentId, base, span, place)) ?? jumpRows(ctx, parentId, base, span)
-  placeWindowInView(ctx.db, view, rows, start)
+  placeWindowInView(ctx, view, rows, start)
   if (view?.hideDone !== true && w.shown === undefined) return { length, start, rows }
   return { length, start, rows, ...hiddenIn(ctx, parentId, rows, { start, length }, { hideDone: view?.hideDone === true, shown: w.shown }) }
 }
@@ -257,7 +257,7 @@ function hiddenIn(
  */
 function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, { at, count }: Cut): ListWindow {
   const all = childRowsIn(ctx, parentId, w).rows
-  const shown = placeInView(ctx.db, view, all).sort((a, b) => present(a.view).rank - present(b.view).rank)
+  const shown = placeInView(ctx, view, all).sort((a, b) => present(a.view).rank - present(b.view).rank)
   const id = anchorOf(at)
   const byBlock = 'around' in at && at.block === true
   const found = id === null ? -1 : shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)
@@ -285,7 +285,7 @@ function fromKept(ctx: Ctx, parentId: string, view: BlockView, kept: KeptOrder, 
     const row = read.get(s.placement)
     return row === undefined ? [] : [{ row, s }]
   })
-  const details = viewDetails(ctx.db, view, rows.map(({ row }) => row.block.id))
+  const details = viewDetails(ctx, view, rows.map(({ row }) => row.block.id))
   rows.forEach(({ row, s }, i) => {
     const own = details?.get(row.block.id)
     row.view = {

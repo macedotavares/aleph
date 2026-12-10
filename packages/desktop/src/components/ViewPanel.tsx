@@ -10,6 +10,7 @@ import { useBlockViewSettings } from '../hooks/useBlockViewSettings.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
+import { usePropertyDefinitionsSetBy } from '../contexts/PropertyDefinitionsContext.js'
 import { outlineArea } from '../lib/chrome.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
@@ -118,6 +119,7 @@ export function ViewOptions({
   const sortFieldName = useFieldName(sortFieldId)
   const groupFieldName = useFieldName(view.groupPropertyId)
   const libraryFilter = useLibraryFilter(blockId)
+  const setBy = usePropertyDefinitionsSetBy()
   const { block } = useBlock(blockId)
   const isSearch = block?.kind === 'search'
   const shown = shownFieldIds(view)
@@ -129,6 +131,8 @@ export function ViewOptions({
   for (const [id, name] of [[sortFieldId, sortFieldName], [view.groupPropertyId, groupFieldName]] as const) {
     if (id !== null && !fields.some((f) => f.id === id)) fields.push({ id, name })
   }
+  // A property set by a formula shows; it neither sorts nor groups yet (FX4 2.16), unless chosen before.
+  const orders = (chosen: string | null) => fields.filter((f) => setBy.get(f.id) !== 'formula' || f.id === chosen)
   const sortBy = (value: string) => {
     if (value === NONE) return void save({ ...view, sort: null })
     const [by, id] = value.startsWith('field:') ? ['field', value.slice('field:'.length)] : [value, null]
@@ -150,7 +154,7 @@ export function ViewOptions({
               <option value="text">Text</option>
               <option value="created">Date created</option>
               <option value="edited">Date edited</option>
-              {fields.map((f) => (
+              {orders(sortFieldId).map((f) => (
                 <option key={f.id} value={`field:${f.id}`}>
                   {f.name}
                 </option>
@@ -177,7 +181,7 @@ export function ViewOptions({
             onChange={(e) => void save({ ...view, groupPropertyId: e.target.value === NONE ? null : e.target.value })}
           >
             <option value={NONE}>None</option>
-            {fields.map((f) => (
+            {orders(view.groupPropertyId).map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
