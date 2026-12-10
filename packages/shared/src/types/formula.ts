@@ -23,6 +23,9 @@ export type FormulaWhy =
   | 'division-by-zero'
   | 'out-of-range' // a result no number holds (an overflow, a root of a negative)
   | 'lists-differ' // two lists that go together are of different lengths
+  | 'field-gone' // a property read whose definition is in the Trash (FX4)
+  | 'unknown-field' // a name in a field's brackets that links no property (FX4)
+  | 'per-node' // a property's own formula, linked or read for a value: it has a value per node, none of its own (FX4)
 
 /** A value a formula yields or reads. A list is never a value: it exists only as an argument. */
 export type FormulaValue =
@@ -65,6 +68,12 @@ export type FormulaNode =
       readonly kind: 'field'
       readonly of: FormulaLinkNode | FormulaWordNode
       readonly field: FormulaLink
+    })
+  /** `of[Name]` or `[@Name]` typed with no link: the name as typed, trimmed (FX4). It links no property. */
+  | (Span & {
+      readonly kind: 'field-name'
+      readonly of: FormulaLinkNode | FormulaWordNode
+      readonly name: string
     })
   | (Span & { readonly kind: 'call'; readonly name: string; readonly args: readonly FormulaNode[] })
   /** An argument left empty: `ROUND(2.5;)`. */
@@ -193,6 +202,13 @@ export interface FormulaCaret {
   readonly word: { readonly from: number; readonly to: number; readonly text: string } | null
   /** The innermost call around the caret whose name is a function's: where its name starts, where its `(` is, and the argument the caret is in (0-based). */
   readonly call: { readonly name: string; readonly from: number; readonly open: number; readonly arg: number } | null
+  /**
+   * Set while the caret is inside a property's brackets with no link in them
+   * yet (FX4, docs/plans/fx4-formulas-in-fields.md 2.15): whose properties
+   * they read (`[@` and `THIS[` are this node's), and the name typed so far,
+   * trimmed.
+   */
+  readonly field: { readonly of: 'this' | { readonly link: string } | 'children' | 'above'; readonly word: string } | null
 }
 
 /** One piece of a function's signature as the hint writes it, `IF(test; then; [else])` (FX3 2.6). */
@@ -215,6 +231,8 @@ export interface FormulaFitNode {
   readonly cell: FormulaCellKind
   readonly rows: number
   readonly search: boolean
+  /** A tag, which stands for the nodes that carry it where a list is taken (FX4 2.13). */
+  readonly tag?: true
 }
 
 /** A function or a word the picker offers for a place, by name in capitals (FX3 2.2). */

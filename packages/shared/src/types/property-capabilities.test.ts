@@ -11,6 +11,7 @@ import {
   readValuesMode,
   relationsApply,
   suggestionsApply,
+  takesFormula,
 } from './property-capabilities.js'
 
 const TYPES: PrimitiveType[] = ['free', 'number', 'boolean', 'date']
@@ -75,5 +76,17 @@ describe('what each field type allows', () => {
     expect(keepsOnlyAPick('free', 'nodes')).toBe(true)
     expect(keepsOnlyAPick('free', 'freeform')).toBe(false)
     expect(keepsOnlyAPick('date', 'fixed')).toBe(false)
+  })
+
+  it('takes a formula value on Free and Number with freeform values only (FX4)', () => {
+    expect(takesFormula('free', 'freeform')).toBe(true)
+    expect(takesFormula('number', 'freeform')).toBe(true)
+    expect(takesFormula('number', undefined)).toBe(true)
+    expect(takesFormula('free', 'fixed')).toBe(false)
+    expect(takesFormula('free', 'nodes')).toBe(false)
+    expect(takesFormula('number', 'fixed')).toBe(false)
+    expect(takesFormula('date', 'freeform')).toBe(false)
+    expect(takesFormula('boolean', 'freeform')).toBe(false)
+    expect(takesFormula(undefined, 'freeform')).toBe(false)
   })
 })

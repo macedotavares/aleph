@@ -77,6 +77,8 @@ class Evaluation {
         return scalar(node.word === 'THIS' ? ERRORS.cycle : ERRORS.listAsValue)
       case 'field':
         return this.fieldValue(node)
+      case 'field-name':
+        return scalar(ERRORS.unknownField)
       case 'call':
         return scalar(this.call(node.name, node.args))
       case 'unary': {

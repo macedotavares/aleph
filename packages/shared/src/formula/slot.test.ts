@@ -88,7 +88,7 @@ describe('formulaSlotAt', () => {
   })
 
   it('reads nothing with no = or with the caret before it', () => {
-    const none = { slot: null, word: null, call: null }
+    const none = { slot: null, word: null, call: null, field: null }
     expect(formulaSlotAt('Rent 800', 4, FILE_FORMULA_OPTIONS)).toEqual(none)
     expect(formulaSlotAt('=1+', 0, FILE_FORMULA_OPTIONS)).toEqual(none)
   })

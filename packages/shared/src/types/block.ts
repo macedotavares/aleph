@@ -345,11 +345,11 @@ export interface PropertyDefinition {
    */
   defaultValue: string | null
   /**
-   * From `:SET_BY:`: the system variable the field shows live, read only,
-   * writing no value (docs/plans/system-variables.md). Null when the user
-   * sets it.
+   * From `:SET_BY:`: what sets the field's value, shown read only and never
+   * written to its holders: a system variable (docs/plans/system-variables.md)
+   * or the definition's formula (FX4). Null when the user sets it.
    */
-  setBy: SystemVariableId | null
+  setBy: FieldSetBy | null
   /**
    * From `:INVERSE:`: the name the nodes its values point at list its
    * holders under, in a section under their Properties (inverse relations,
@@ -388,6 +388,14 @@ export interface PropertyDefinition {
   updatedAt: number
 }
 
+/**
+ * What sets a field's value when the user doesn't (`:SET_BY:`): a system
+ * variable, live on its type, or the definition's formula, on every type,
+ * worked out for each node that has the field (FX4,
+ * docs/plans/fx4-formulas-in-fields.md 2.4).
+ */
+export type FieldSetBy = SystemVariableId | 'formula'
+
 /** The fields of a definition a caller may change. Absent means "leave as is". */
 /**
  * A field's heading and part-of switch for one tag that carries it
@@ -416,8 +424,8 @@ export interface PropertyDefinitionPatch {
   suggestSaved?: boolean
   /** The field's default (FD4); null clears it. */
   defaultValue?: string | null
-  /** The system variable the field shows live; null for the user. */
-  setBy?: SystemVariableId | null
+  /** What sets the field's value: a system variable or a formula; null for the user. */
+  setBy?: FieldSetBy | null
   /** The name its values' nodes list the holders under; null clears it. */
   inverseName?: string | null
   /** A holder is part of its value. */
@@ -1013,8 +1021,8 @@ export interface BlockProperty {
   propertySourceTag: string | null
   /** The definition's `hasSource`: with none, any node is a value. */
   propertyHasSource: boolean
-  /** The definition's `setBy`: the variable the cell shows, read only. */
-  propertySetBy: SystemVariableId | null
+  /** The definition's `setBy`: the variable or formula whose value the cell shows, read only. */
+  propertySetBy: FieldSetBy | null
   // True when this property is marked required on at least one of the
   // block's tags (Stage 6). Empty value cells render with a "required"
   // affordance to surface the constraint in-place.

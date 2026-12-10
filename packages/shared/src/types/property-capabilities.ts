@@ -107,3 +107,13 @@ export function relationsApply(type: PrimitiveType | undefined, mode: ValuesMode
 export function keepsOnlyAPick(type: PrimitiveType | undefined, mode: ValuesMode | undefined): boolean {
   return effectiveValuesMode(type, mode) !== 'freeform'
 }
+
+/**
+ * A property whose values can be formulas (FX4,
+ * docs/plans/fx4-formulas-in-fields.md 2.7): Free and Number with freeform
+ * values, whose cells are text rows `=` can be typed into. The caller also
+ * checks that the user sets the property (no Set by).
+ */
+export function takesFormula(type: PrimitiveType | undefined, mode: ValuesMode | undefined): boolean {
+  return (type === 'free' || type === 'number') && effectiveValuesMode(type, mode) === 'freeform'
+}

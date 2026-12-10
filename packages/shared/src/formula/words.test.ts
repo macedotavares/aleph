@@ -3,7 +3,7 @@ import type { FormulaWhy } from '../types/formula.js'
 import { formulaOptionsFor } from './canonical.js'
 import { FORMULA_FUNCTIONS } from './functions.js'
 import { FORMULA_WORDS, parseFormula } from './parse.js'
-import { fail } from './values.js'
+import { ERRORS, fail } from './values.js'
 import { errorDetail, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, formulaErrorWords } from './words.js'
 
 const DOT = formulaOptionsFor('.')
@@ -21,6 +21,9 @@ const WHYS: Array<[FormulaWhy, Parameters<typeof fail>[0]]> = [
   ['division-by-zero', '#DIV/0!'],
   ['out-of-range', '#NUM!'],
   ['lists-differ', '#VALUE!'],
+  ['field-gone', '#REF!'],
+  ['unknown-field', '#NAME?'],
+  ['per-node', '#VALUE!'],
 ]
 
 /** The words no copy holds: the tone rules' intensifiers and antitheses. */
@@ -80,9 +83,20 @@ describe('formulaErrorWords', () => {
     expect(formulaErrorWords(fail('#NAME?', 'unknown-name'), detailOf('=1+bar'))).toBe('BAR isn’t a function or a word formulas know.')
   })
 
-  it('says a field can’t be read yet when the tree holds a field read and no name', () => {
+  it('names the property’s words for each FX4 why', () => {
+    expect(formulaErrorWords(ERRORS.fieldGone)).toBe('A property this formula reads is in the Trash. Bring it back, or link another.')
+    expect(formulaErrorWords(ERRORS.perNode)).toBe('A property’s formula here works out a value for each node, so it has none of its own.')
+    expect(formulaErrorWords(ERRORS.unknownField, { fieldName: 'Unit price' })).toBe(
+      '“Unit price” isn’t linked to a property. Type it again and pick it from the list.',
+    )
+    expect(formulaErrorWords(ERRORS.unknownField)).toBe('A name in brackets isn’t linked to a property. Type it again and pick it from the list.')
+  })
+
+  it('no longer says properties can’t be read', () => {
+    for (const [why, code] of WHYS) {
+      expect(formulaErrorWords(fail(code, why), { word: 'FOO', rest: 'x', fieldName: 'Price' })).not.toMatch(/can’t be read in a formula yet/u)
+    }
     const text = '=THIS[[[id:a][Price]]]'
-    expect(errorDetail(text, parseFormula(text, DOT)).field).toBe(true)
-    expect(formulaErrorWords(fail('#NAME?', 'unknown-name'), { field: true })).toBe('Properties can’t be read in a formula yet.')
+    expect(errorDetail(text, parseFormula(text, DOT))).toEqual({})
   })
 })

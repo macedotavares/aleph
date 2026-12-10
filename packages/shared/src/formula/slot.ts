@@ -20,7 +20,7 @@ type After = 'start' | 'arithmetic' | 'join' | 'argument' | 'group'
 
 const ARITHMETIC = new Set(['+', '-', '*', '/', '^'])
 const BINARY = new Set([...ARITHMETIC, '&', '=', '<>', '<', '>', '<=', '>='])
-const NONE: FormulaCaret = { slot: null, word: null, call: null }
+const NONE: FormulaCaret = { slot: null, word: null, call: null, field: null }
 const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
 
 /** The argument a call's index falls on: a repeated one covers every index from its own. */
@@ -183,7 +183,7 @@ export function formulaSlotAt(text: string, caret: number, options: FormulaOptio
   const walk = new Walk()
   if (stopped) {
     walk.run(tokens)
-    return { slot: null, word: null, call: walk.call() }
+    return { slot: null, word: null, call: walk.call(), field: null }
   }
   const last = tokens[tokens.length - 1]
   const word = last?.t === 'ident' && last.to === caret ? last : null
@@ -195,5 +195,6 @@ export function formulaSlotAt(text: string, caret: number, options: FormulaOptio
     slot,
     word: slot !== null && word !== null ? { from: word.from, to: word.to, text: word.name } : null,
     call: walk.call(),
+    field: null,
   }
 }

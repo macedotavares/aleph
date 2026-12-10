@@ -486,6 +486,14 @@ The main session announces the item (`in-progress` and a `working` note) before 
 - `pnpm exec vitest run src/formula` in `packages/shared` passes.
 - `pnpm -w typecheck` (the root's typecheck script) shows only the errors the new union causes in desktop, each listed for step 3.
 
+**As built (2026-12-10).**
+- The types, keys and words are as planned. `FieldSetBy` sits in `types/block.ts` beside `PropertyDefinitionPatch`; `FormulaFitNode.tag` is optional (`tag?: true`), so no desktop caller changes until step 9 sets it. `FormulaFieldCandidate` (its `type` a `PrimitiveType`) sits in a new `types/formula-field.ts`: in `types/formula.ts` it made a cycle through `block.ts` and `row-facts.ts`, which dependency-cruiser refuses. `FormulaCaret.field` is required and null everywhere until step 2 fills it.
+- `ErrorDetail.field` (FX2's flag) became `fieldName`, the first `field-name` node's name, read by `errorDetail` through one tree walk shared with the unknown word.
+- The words, passed through the ux-writing skill and the copy guide's formula error rule (one sentence on what fails, then what to do), differ from the 2.19 drafts: `field-gone` "A property this formula reads is in the Trash. Bring it back, or link another." (the shape of FX2's `trashed`); `unknown-field` "“{name}” isn’t linked to a property. Type it again and pick it from the list." (the draft's "Type [@" is wrong inside `X[Name]`), with "A name in brackets" when the name is unknown; `per-node` "A property’s formula here works out a value for each node, so it has none of its own."
+- Two pieces moved forward because the commit hook typechecks desktop on any shared change, and a step must commit green: the evaluator's `field-name` case (`#NAME?`, `unknown-field`), planned for step 2, and the one desktop error the union causes, `PropertyField.tsx` handing `propertySetBy` to `resolveSystemVariable`, now skipped for `'formula'` (planned for step 3). The typecheck showed no other desktop error: the main process's `liveVariable` returns `SystemVariableId`, which the wider type takes.
+- `slot.test.ts`'s empty caret gained `field: null`, which the type now requires.
+- Tests: the shared formula tests 554 passed in 15 files (547 before: 3 in the new `cell-key.test.ts`, 3 more `has words for` cases, the FX2 sentence's test replaced by two); `property-capabilities.test.ts` 8 passed.
+
 ### Step 2. Parser, evaluator and slot
 **Opus 5.5, high.**
 

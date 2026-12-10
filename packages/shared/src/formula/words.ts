@@ -17,14 +17,14 @@ export interface ErrorDetail {
   readonly noEquals?: true
   /** `parse`: the text from where parsing stopped. */
   readonly rest?: string
-  /** `unknown-name`: the formula reads a field, which FX4 builds. */
-  readonly field?: true
+  /** `unknown-field`: the first name typed in a field's brackets with no link (FX4). */
+  readonly fieldName?: string
 }
 
 /** The longest stretch of the formula's text a parse error quotes. */
 const REST_LENGTH = 12
 
-const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name'>, string>> = {
+const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field'>, string>> = {
   arguments: 'A function here is given too many or too few values.',
   'not-a-number': 'A value here isn’t a number. Link a node that holds one.',
   'list-as-value': 'A link here stands for its children. SUM(…) adds them up.',
@@ -35,6 +35,8 @@ const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name'>, stri
   'division-by-zero': 'This formula divides by zero.',
   'out-of-range': 'The result is too large to hold, or isn’t a number.',
   'lists-differ': 'SUMIF’s two lists differ in length.',
+  'field-gone': 'A property this formula reads is in the Trash. Bring it back, or link another.',
+  'per-node': 'A property’s formula here works out a value for each node, so it has none of its own.',
 }
 
 /**
@@ -76,8 +78,11 @@ export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): 
   const why = error.why
   if (why === 'parse') return parseWords(detail)
   if (why === 'unknown-name') {
-    if (detail.field === true) return 'Properties can’t be read in a formula yet.'
     return `${detail.word === undefined ? 'A word here' : detail.word.toUpperCase()} isn’t a function or a word formulas know.`
+  }
+  if (why === 'unknown-field') {
+    const name = detail.fieldName === undefined || detail.fieldName === '' ? 'A name in brackets' : `“${detail.fieldName}”`
+    return `${name} isn’t linked to a property. Type it again and pick it from the list.`
   }
   return FIXED[why]
 }
@@ -96,48 +101,36 @@ function restOf(text: string, at: number): string {
   return chars.length > REST_LENGTH ? `${chars.slice(0, REST_LENGTH).join('')}…` : rest
 }
 
-/** The first `name` node of a tree, in reading order; undefined when it has none. */
-function firstName(node: FormulaNode): string | undefined {
+/** The first node of a tree that `pick` names, in reading order; undefined when none does. */
+function firstOf(node: FormulaNode, pick: (node: FormulaNode) => string | undefined): string | undefined {
+  const own = pick(node)
+  if (own !== undefined) return own
   switch (node.kind) {
-    case 'name':
-      return node.name
     case 'call':
       for (const arg of node.args) {
-        const found = firstName(arg)
+        const found = firstOf(arg, pick)
         if (found !== undefined) return found
       }
       return undefined
     case 'unary':
     case 'percent':
-      return firstName(node.arg)
+      return firstOf(node.arg, pick)
     case 'binary':
-      return firstName(node.left) ?? firstName(node.right)
+      return firstOf(node.left, pick) ?? firstOf(node.right, pick)
     case 'field':
-      return firstName(node.of)
+    case 'field-name':
+      return firstOf(node.of, pick)
     default:
       return undefined
   }
 }
 
-function readsField(node: FormulaNode): boolean {
-  switch (node.kind) {
-    case 'field':
-      return true
-    case 'call':
-      return node.args.some(readsField)
-    case 'unary':
-    case 'percent':
-      return readsField(node.arg)
-    case 'binary':
-      return readsField(node.left) || readsField(node.right)
-    default:
-      return false
-  }
-}
+const nameOf = (node: FormulaNode): string | undefined => (node.kind === 'name' ? node.name : undefined)
+const fieldNameOf = (node: FormulaNode): string | undefined => (node.kind === 'field-name' ? node.name : undefined)
 
 /**
  * What an error's words name, read from the row's text and its parse: the
- * first unknown word, a field read standing in for a name, where parsing
+ * first unknown word, the first name in a field's brackets, where parsing
  * stopped. `parsed` is null when the text holds no `=`.
  */
 export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDetail {
@@ -146,7 +139,7 @@ export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDe
     if (text.slice(parsed.bodyFrom).split(ZWSP).join('').trim() === '') return { nothing: true }
     return parsed.error === null ? {} : { rest: restOf(text, parsed.error.at) }
   }
-  const word = firstName(parsed.body)
-  if (word !== undefined) return { word }
-  return readsField(parsed.body) ? { field: true } : {}
+  const word = firstOf(parsed.body, nameOf)
+  const fieldName = firstOf(parsed.body, fieldNameOf)
+  return { ...(word === undefined ? {} : { word }), ...(fieldName === undefined ? {} : { fieldName }) }
 }

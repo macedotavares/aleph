@@ -49,7 +49,8 @@ const noop = () => {}
 function SystemFieldValue({ property }: { property: BlockProperty }) {
   const { block } = useBlock(property.blockId)
   const value =
-    block === null || property.propertySetBy === null
+    // A formula's value is a cell of its own (FX4): no system variable here.
+    block === null || property.propertySetBy === null || property.propertySetBy === 'formula'
       ? null
       : resolveSystemVariable(property.propertySetBy, {
           createdAt: block.createdAt,

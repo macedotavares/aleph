@@ -23,6 +23,8 @@ function lisp(n: FormulaNode): string {
       return n.word
     case 'field':
       return `(field ${lisp(n.of)} ${n.field.label})`
+    case 'field-name':
+      return `(field ${lisp(n.of)} ?${n.name})`
     case 'call':
       return `(${n.name} ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
     case 'missing':
