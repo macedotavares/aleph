@@ -9,11 +9,12 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
+import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type FormulaSlotShape, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
 import * as formulaKept from '../services/formula-kept.js'
+import * as formulaCandidates from '../services/formula-candidates.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
@@ -162,6 +163,10 @@ const UNCHECKED: Record<string, Handler> = {
   list_calendar_days: c => calendarBlocks.calendarDays(c),
   // Each id's value as a link to it yields it, a formula's kept (FX2).
   read_formula_values: (c, x) => formulaKept.readFormulaValues(c, a<string[]>(x, 'ids')),
+  // The formula picker's nodes, pointing's fits, a highlighted candidate's sum (FX3).
+  formula_candidates: (c, x) => formulaCandidates.formulaCandidates(c, a(x, 'self'), a(x, 'query'), a<FormulaSlotShape>(x, 'slot')),
+  formula_fits: (c, x) => formulaCandidates.formulaFits(c, a(x, 'self'), a<FormulaSlotShape>(x, 'slot'), a<string[]>(x, 'ids')),
+  formula_preview: (c, x) => formulaCandidates.formulaPreview(c, a(x, 'self'), a(x, 'body')),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => { tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')) },
   get_clippings_tag: c => tagClippings.getClippingsTag(c),

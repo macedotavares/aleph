@@ -90,6 +90,54 @@ export function readNamedRows(
   }
 }
 
+/** A row of a list read as a node is: its block, its text, and its read. */
+export interface ListNode {
+  readonly id: string
+  readonly content: string
+  readonly node: NodeRead
+}
+
+/** Where a read of a list's rows starts: past a placement's place, forwards or back. */
+export interface ListFrom {
+  readonly position: string
+  readonly rowid: number
+  readonly back: boolean
+}
+
+const NODE_ROWS = (where: string, order: string) =>
+  'SELECT p.block_id, b.content, b.kind, (SELECT rows FROM list_rows WHERE parent_id = p.block_id) FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+  `WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash)${where} ORDER BY ${order} LIMIT ?`
+const NODE_ROWS_FIRST = NODE_ROWS('', 'p.position, p.rowid')
+const NODE_ROWS_AFTER = NODE_ROWS(' AND (p.position > ? OR (p.position = ? AND p.rowid > ?))', 'p.position, p.rowid')
+const NODE_ROWS_BEFORE = NODE_ROWS(' AND (p.position < ? OR (p.position = ? AND p.rowid < ?))', 'p.position DESC, p.rowid DESC')
+
+/**
+ * Up to `limit` live rows of `parentId`, each read as a node is (`NodeRead`),
+ * in one statement: its first rows in order, or those nearest a place
+ * (`from`), nearest first. The formula picker's number rows under a node its
+ * words name, and the rows beside a formula (FX3 2.3).
+ */
+export function readListNodes(db: Database, parentId: string, mark: '.' | ',', limit: number, from?: ListFrom): ListNode[] {
+  const rows = (
+    from === undefined
+      ? statement(db, NODE_ROWS_FIRST, { raw: true }).all(parentId, limit)
+      : statement(db, from.back ? NODE_ROWS_BEFORE : NODE_ROWS_AFTER, { raw: true }).all(parentId, from.position, from.position, from.rowid, limit)
+  ) as Array<[string, string, string | null, number | null]>
+  return rows.map(([id, content, kind, count]) => ({ id, content, node: { cell: liveCell(db, id, content, kind, mark), kind, rows: count ?? 0 } }))
+}
+
+/** A search node's results, each row with its cell, as columns kept by their blocks' rowids; those gone left out. */
+export function readSearchColumns(db: Database, ids: readonly string[], mark: '.' | ',', hash: RowHash): ListColumns {
+  const cells = readCells(db, ids, mark)
+  const out = new ColumnsBuilder(hash)
+  for (const id of ids) {
+    const got = cells.get(id)
+    const cell = got?.cell ?? null
+    if (got && cell) out.push(id, got.rowid, cell)
+  }
+  return out.done()
+}
+
 /** A placement's place in its list, by its rowid: its position, or null when it is gone. */
 export function placeOfRowid(db: Database, rowid: number): string | null {
   return (statement(db, 'SELECT position FROM placements WHERE rowid = ?', { pluck: true }).get(rowid) as string | undefined) ?? null
@@ -111,6 +159,12 @@ const CELLS_PLACED =
   'SELECT b.id, b.rowid, b.content, b.kind, b.id IN (SELECT block_id FROM trash), ' +
   '(SELECT json_group_array(p.rowid) FROM placements p WHERE p.block_id = b.id) FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))'
 
+/** A live block's cell as a read finds it: a calendar day's, its date. */
+function liveCell(db: Database, id: string, content: string, kind: string | null, mark: '.' | ','): Cell {
+  const day = kind === null && dayIso(content) !== null ? (calendarDayDate(db, id) ?? undefined) : undefined
+  return cellOf(content, kind, mark, day)
+}
+
 /** Each named block's cell and rowid, with its placements' rowids when `placed`; null for one no block is. */
 export function readCells(db: Database, ids: readonly string[], mark: '.' | ',', placed = false): Map<string, CellRead | null> {
   const out = new Map<string, CellRead | null>()
@@ -119,13 +173,34 @@ export function readCells(db: Database, ids: readonly string[], mark: '.' | ',',
     [string, number, string, string | null, number, string?]
   >
   for (const [id, rowid, content, kind, trashed, places] of rows) {
-    const iso = kind === null ? dayIso(content) : null
-    const day = iso === null || trashed === 1 ? undefined : (calendarDayDate(db, id) ?? undefined)
     out.set(id, {
-      cell: trashed === 1 ? null : cellOf(content, kind, mark, day),
+      cell: trashed === 1 ? null : liveCell(db, id, content, kind, mark),
       rowid,
       places: places === undefined ? [] : (JSON.parse(places) as number[]),
     })
+  }
+  for (const id of ids) if (!out.has(id)) out.set(id, null)
+  return out
+}
+
+/** A node as the fit rule and a preview read it (FX3, docs/plans/fx3-picking-and-pointing.md 2.3): its cell, its kind, how many rows it has (`list_rows`). */
+export interface NodeRead {
+  readonly cell: Cell
+  readonly kind: string | null
+  readonly rows: number
+}
+
+const NODES =
+  'SELECT b.id, b.content, b.kind, b.id IN (SELECT block_id FROM trash), (SELECT rows FROM list_rows WHERE parent_id = b.id) ' +
+  'FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))'
+
+/** Each named node's cell, kind and count of rows, in one statement; null for one gone or in the Trash. */
+export function readNodes(db: Database, ids: readonly string[], mark: '.' | ','): Map<string, NodeRead | null> {
+  const out = new Map<string, NodeRead | null>()
+  if (ids.length === 0) return out
+  const rows = statement(db, NODES, { raw: true }).all(JSON.stringify(ids)) as Array<[string, string, string | null, number, number | null]>
+  for (const [id, content, kind, trashed, count] of rows) {
+    out.set(id, trashed === 1 ? null : { cell: liveCell(db, id, content, kind, mark), kind, rows: count ?? 0 })
   }
   for (const id of ids) if (!out.has(id)) out.set(id, null)
   return out
@@ -168,14 +243,14 @@ export function readFormulasAmong(db: Database, ids: readonly string[]): Map<str
 /**
  * Where ABOVE reads beside a node (2.3): its first place, the oldest live
  * placement whose parent is neither the Library nor Favorites, as its
- * parent and its placement's rowid; null with none.
+ * parent, its placement's rowid and its position; null with none.
  */
-export function firstPlace(db: Database, id: string): { parent: string; rowid: number } | null {
+export function firstPlace(db: Database, id: string): { parent: string; rowid: number; position: string } | null {
   const row = statement(
     db,
-    'SELECT parent_id, rowid FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id NOT IN (?, ?) ' +
+    'SELECT parent_id, rowid, position FROM placements WHERE block_id = ? AND parent_id IS NOT NULL AND parent_id NOT IN (?, ?) ' +
       'AND parent_id NOT IN (SELECT block_id FROM trash) ORDER BY created_at, rowid LIMIT 1',
     { raw: true },
-  ).get(id, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as [string, number] | undefined
-  return row === undefined ? null : { parent: row[0], rowid: row[1] }
+  ).get(id, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as [string, number, string] | undefined
+  return row === undefined ? null : { parent: row[0], rowid: row[1], position: row[2] }
 }

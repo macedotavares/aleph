@@ -1,0 +1,227 @@
+// One formula's evaluation over the keeper's lists and cells (FX2,
+// docs/plans/fx2-formula-rows.md 2.4), and a preview's, which keeps nothing
+// (FX3, docs/plans/fx3-picking-and-pointing.md 2.4). `formula-kept.ts` holds
+// the keeper these read through `KeeperReads`.
+
+import { FORMULA_ERRORS, type FormulaRow, type FormulaValue, type FormulaWorld, type KeptFormula } from '@aleph/shared'
+import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
+import { KeptList, type RowHash } from './formula-columns.js'
+import { firstPlace, readListColumns, readNodes, readSearchColumns, type NodeRead } from './formula-world.js'
+import type { Ctx } from './context.js'
+
+/** A preview reads a list it doesn't keep up to this length, and sums a kept one up to the next (FX3 2.3). */
+const PREVIEW_READ = 5_000
+const PREVIEW_KEPT = 100_000
+
+export const CYCLE = FORMULA_ERRORS.cycle
+const TRASHED = FORMULA_ERRORS.trashed
+export const EMPTY: FormulaValue = { kind: 'empty' }
+
+/** What an evaluation reads of the keeper (`FormulaKeeper`). */
+export interface KeeperReads {
+  /** A node's cell, read once and kept until a change set names it. */
+  cell(ctx: Ctx, node: string): Cell | null
+  /** A formula's result for a world reading it: pending travels by `world.pending`. */
+  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaValue
+  /** The list of a node's rows, kept, read now when no formula read it yet. */
+  listFor(ctx: Ctx, node: string): KeptList
+  isFormula(node: string): boolean
+  fact(id: string): KeptFormula | undefined
+  /** A node's cell as the keeper holds it, read nowhere; undefined for one it doesn't hold. */
+  keptCell(node: string): Cell | null | undefined
+  /** The list of a node's rows the keeper keeps, read nowhere. */
+  keptList(node: string): KeptList | undefined
+}
+
+/** One evaluation's world: FX1's door to the keeper's lists and cells, recording what it read beyond the evaluator's own. */
+export class Evaluating implements FormulaWorld {
+  readonly values = new Set<string>()
+  readonly lists = new Set<string>()
+  /** The lists read whole: the others were read up to the formula's place (ABOVE). */
+  readonly whole = new Set<string>()
+  pending = false
+  /** The list whose rows were handed out last: a row named by a number is its row. */
+  private listed: KeptList | null = null
+  private readonly hops = new Set<FormulaRow>()
+
+  constructor(
+    protected readonly keeper: KeeperReads,
+    protected readonly ctx: Ctx,
+    readonly self: string,
+    readonly today: string,
+  ) {}
+
+  value(node: FormulaRow): FormulaValue {
+    if (typeof node === 'number') {
+      const list = this.listed
+      return list === null
+        ? TRASHED
+        : this.resolve(
+            node,
+            list.cellAt(node, (id) => this.keeper.isFormula(id)),
+          )
+    }
+    // A formula row of the list just read: its result, read as a row of the list.
+    if (this.listed?.formulaRows.has(node) === true && this.keeper.isFormula(node)) return this.resolve(node, { kind: CELL_FORMULA })
+    return this.direct(node)
+  }
+
+  private direct(node: string): FormulaValue {
+    this.values.add(node)
+    return this.resolve(node, this.cellOf(node))
+  }
+
+  /** A node's own cell. */
+  protected cellOf(node: string): Cell | null {
+    return this.keeper.cell(this.ctx, node)
+  }
+
+  /** A formula's result. */
+  protected formula(id: string): FormulaValue {
+    return this.keeper.resultFor(this.ctx, id, this)
+  }
+
+  /** The list of a node's rows the evaluation reads, kept; null for one it refuses. */
+  protected listOf(node: string): KeptList | null {
+    const list = this.keeper.listFor(this.ctx, node)
+    this.lists.add(node)
+    return list
+  }
+
+  private resolve(node: FormulaRow, cell: Cell | null): FormulaValue {
+    if (cell === null) return TRASHED
+    switch (cell.kind) {
+      case CELL_NUMBER:
+        return { kind: 'number', value: cell.num }
+      case CELL_EMPTY:
+        return EMPTY
+      case CELL_VALUE:
+        return cell.value
+      case CELL_FORMULA:
+        return typeof node === 'string' ? this.formula(node) : EMPTY
+      case CELL_LINK: {
+        // A lone mention is the node: one hop at a time, guarded against a ring of them.
+        if (cell.target === node || this.hops.has(cell.target)) return CYCLE
+        this.hops.add(node)
+        try {
+          return this.direct(cell.target)
+        } finally {
+          this.hops.delete(node)
+        }
+      }
+    }
+  }
+
+  isFormula(node: FormulaRow): boolean {
+    return typeof node === 'string' && this.keeper.isFormula(node)
+  }
+
+  rows(node: string): readonly FormulaRow[] | null {
+    this.whole.add(node)
+    const list = this.listOf(node)
+    return list === null ? [] : this.shown(list, list.length)
+  }
+
+  above(node: string): readonly FormulaRow[] {
+    const place = firstPlace(this.ctx.db, node)
+    if (place === null) return []
+    const list = this.listOf(place.parent)
+    if (list === null) return []
+    const at = list.rowids.indexOf(place.rowid)
+    return this.shown(list, Math.max(at, 0)) ?? []
+  }
+
+  private shown(list: KeptList, upTo: number): readonly FormulaRow[] | null {
+    this.listed = null
+    if (list.state === 'reading') {
+      this.pending = true
+      return []
+    }
+    if (list.state === 'gone') return null
+    this.listed = list
+    return list.refs(upTo)
+  }
+
+  field(): FormulaValue {
+    return FORMULA_ERRORS.name
+  }
+}
+
+/** What one preview read, for it alone (FX3, docs/plans/fx3-picking-and-pointing.md 2.4). */
+export interface Transient {
+  readonly mark: '.' | ','
+  readonly hash: RowHash
+  /** The nodes read, null for one gone. */
+  readonly nodes: Map<string, NodeRead | null>
+  readonly lists: Map<string, KeptList>
+  /** A search node's results, read for the preview. */
+  readonly searched: Map<string, readonly string[]>
+  /** The formula previewed and every formula reading it: read by the body, a cycle. */
+  readonly loops: ReadonlySet<string>
+}
+
+/**
+ * A body worked out as if it were a formula's, keeping nothing: a node's cell
+ * the keeper holds, or read here; a formula's result as the keeper holds it;
+ * a kept list up to 100,000 rows, or a list read for the preview alone up to
+ * 5,000; past either, too long.
+ */
+export class Previewing extends Evaluating {
+  tooLong = false
+  /** Search nodes whose results the body reads and the preview holds none of. */
+  readonly wanted = new Set<string>()
+
+  constructor(
+    keeper: KeeperReads,
+    ctx: Ctx,
+    self: string,
+    today: string,
+    private readonly t: Transient,
+  ) {
+    super(keeper, ctx, self, today)
+  }
+
+  private node(id: string): NodeRead | null {
+    if (!this.t.nodes.has(id)) for (const [read, node] of readNodes(this.ctx.db, [id], this.t.mark)) this.t.nodes.set(read, node)
+    return this.t.nodes.get(id) ?? null
+  }
+
+  protected override cellOf(id: string): Cell | null {
+    const kept = this.keeper.keptCell(id)
+    return kept === undefined ? (this.node(id)?.cell ?? null) : kept
+  }
+
+  protected override formula(id: string): FormulaValue {
+    if (this.t.loops.has(id)) return CYCLE
+    const fact = this.keeper.fact(id)
+    if (fact === undefined) return EMPTY
+    if ('pending' in fact) {
+      this.pending = true
+      return EMPTY
+    }
+    return fact.value
+  }
+
+  protected override listOf(id: string): KeptList | null {
+    const kept = this.keeper.keptList(id)
+    if (kept !== undefined) return kept.state === 'ready' && kept.length > PREVIEW_KEPT ? this.refuse() : kept
+    const held = this.t.lists.get(id)
+    if (held !== undefined) return held
+    const node = this.node(id)
+    const list = new KeptList(id)
+    if (node?.kind === 'search') {
+      const ids = this.t.searched.get(id)
+      if (ids === undefined) this.wanted.add(id)
+      else if (ids.length > PREVIEW_READ) return this.refuse()
+      else list.set(readSearchColumns(this.ctx.db, ids, this.t.mark, this.t.hash))
+    } else if (node !== null && node.rows > PREVIEW_READ) return this.refuse()
+    else list.set(node === null ? null : readListColumns(this.ctx.db, id, this.t.mark, this.t.hash))
+    this.t.lists.set(id, list)
+    return list
+  }
+
+  private refuse(): null {
+    this.tooLong = true
+    return null
+  }
+}

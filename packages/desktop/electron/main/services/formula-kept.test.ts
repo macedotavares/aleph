@@ -102,6 +102,17 @@ function session(options: { late?: boolean; short?: boolean; hash?: RowHash } = 
 
 /** Every live formula's value as a keeper opened now works it out. */
 async function fromScratch(): Promise<Record<string, KeptFormula | undefined>> {
+  const fresh = await freshKeeper()
+  return Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)]))
+}
+
+/** Each live formula's readers, sorted, as a keeper reads them. */
+function dependents(keeper: FormulaKeeper): Record<string, string[]> {
+  return Object.fromEntries(readFormulas(db).map(([id]) => [id, [...keeper.dependentsOf(id)].sort()]))
+}
+
+/** A keeper opened on the index as it stands, its values worked out. */
+async function freshKeeper(): Promise<FormulaKeeper> {
   const plain: Ctx = { db, requestOrgSync: () => {} }
   const fresh = new FormulaKeeper({
     searchRows: async (c, id) => {
@@ -111,7 +122,7 @@ async function fromScratch(): Promise<Record<string, KeptFormula | undefined>> {
   })
   fresh.open(plain)
   await fresh.settled()
-  return Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)]))
+  return fresh
 }
 
 function kept(keeper: FormulaKeeper): Record<string, KeptFormula | undefined> {
@@ -193,7 +204,10 @@ describe('the kept formulas', () => {
         if (step().length > 0) changed++
         await keeper.settled()
         const now = kept(keeper)
-        expect(now, `step ${String(at.n)}`).toEqual(await fromScratch())
+        const fresh = await freshKeeper()
+        expect(now, `step ${String(at.n)}`).toEqual(Object.fromEntries(readFormulas(db).map(([id]) => [id, fresh.fact(id)])))
+        // Who reads each formula, as the picker leaves them out (FX3 2.4): the same as a keeper built now says.
+        expect(dependents(keeper), `step ${String(at.n)}`).toEqual(dependents(fresh))
         if (Object.values(now).some((v) => v !== undefined && 'value' in v && v.value.kind === 'number')) numbers++
         if (at.n % 10 === 9) await letGo()
       }
@@ -358,5 +372,101 @@ describe('two rows whose ids share a hash', () => {
     step()
     expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 21 } })
     expect(kept(keeper)).toEqual(await fromScratch())
+  })
+})
+
+// The picker's readings of the keeper (FX3, docs/plans/fx3-picking-and-pointing.md
+// 2.4): who reads a formula, and a body worked out as a formula's, keeping
+// nothing.
+describe('the formula picker’s readings', () => {
+  it('name who reads a formula: by a link, through a list, and through ABOVE only from below', async () => {
+    const { ctx, keeper, step } = session()
+    const { twelve, total } = budget(ctx)
+    const double = createBlock(ctx, '', null, HOME, 'z005').block.id
+    asFormula(ctx, double, `Double =[[id:${total}][Total]]*2`)
+    const above = createBlock(ctx, '', null, HOME, 'z000').block.id
+    asFormula(ctx, above, '=7')
+    const below = createBlock(ctx, '', null, HOME, 'z006').block.id
+    asFormula(ctx, below, '=1')
+    const grand = createBlock(ctx, '', null, PROJECT, 'zg').block.id
+    asFormula(ctx, grand, `=SUM([[id:${HOME}][Home]])`)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    // Total sums what is above it; Grand sums all of Home's rows, Total and Double among them.
+    expect([...keeper.dependentsOf(above)].sort()).toEqual([double, grand, total].sort())
+    expect([...keeper.dependentsOf(total)].sort()).toEqual([double, grand].sort())
+    expect([...keeper.dependentsOf(below)]).toEqual([grand])
+    expect([...keeper.dependentsOf(grand)]).toEqual([])
+    // A number row is read by value, not as a formula row: its readers are those of its value.
+    expect(keeper.dependentsOf(twelve).size).toBe(0)
+  })
+
+  it('work out a body as a formula’s and keep nothing: no list, no cell, no reader, no value', async () => {
+    const { ctx, keeper, step } = session()
+    const { twelve, total, words } = budget(ctx)
+    const parent = createBlock(ctx, 'Groceries', null, PROJECT, 'zp').block.id
+    for (const [i, n] of ['12.40', '8.15', '23.00'].entries()) createBlock(ctx, n, null, parent, `a${String(i)}`)
+    const own = createBlock(ctx, '', null, parent, 'b')
+    asFormula(ctx, own.block.id, '=1')
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const before = { sizes: keeper.sizes(), values: kept(keeper) }
+    expect(await keeper.preview(ctx, total, `SUM([[id:${parent}][Groceries]])`)).toEqual({ value: { kind: 'number', value: 44.55 } })
+    expect(await keeper.preview(ctx, total, `[[id:${twelve}][12]]*2`)).toEqual({ value: { kind: 'number', value: 24 } })
+    expect(await keeper.preview(ctx, total, `SUM([[id:${words}][w]])`)).toEqual({ value: { kind: 'number', value: 0 } })
+    expect(await keeper.preview(ctx, total, `COUNT([[id:${SEARCH}][Open tasks]])`)).toMatchObject({ value: { kind: 'number' } })
+    expect(keeper.sizes()).toEqual(before.sizes)
+    expect(kept(keeper)).toEqual(before.values)
+    // A formula read by the body as the keeper holds it; the formula itself read, a cycle.
+    expect(await keeper.preview(ctx, own.block.id, `[[id:${total}][Total]]+1`)).toEqual({ value: { kind: 'number', value: 21 } })
+    expect(await keeper.preview(ctx, total, `[[id:${total}][Total]]+1`)).toMatchObject({ value: { kind: 'error', code: '#REF!' } })
+    expect(keeper.sizes()).toEqual(before.sizes)
+  })
+
+  it('equal the formula’s own value once made, for SUM(CHILDREN) and SUM(ABOVE)', async () => {
+    const { ctx, keeper, step } = session()
+    budget(ctx)
+    const parent = createBlock(ctx, '', null, PROJECT, 'zp').block.id
+    for (const [i, n] of ['4', '5.5', 'x', '6'].entries()) createBlock(ctx, n, null, parent, `a${String(i)}`)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const children = await keeper.preview(ctx, parent, 'SUM(CHILDREN)')
+    const last = createBlock(ctx, '', null, HOME, 'z009').block.id
+    step()
+    const above = await keeper.preview(ctx, last, 'SUM(ABOVE)')
+    asFormula(ctx, parent, '=SUM(CHILDREN)')
+    asFormula(ctx, last, '=SUM(ABOVE)')
+    step()
+    await keeper.settled()
+    expect(children).toEqual({ value: { kind: 'number', value: 15.5 } })
+    expect(children).toEqual(keeper.fact(parent))
+    expect(above).toEqual(keeper.fact(last))
+  })
+
+  it('refuse a list of more than 5,000 rows not kept, after one statement', async () => {
+    const { ctx, keeper, step } = session()
+    budget(ctx)
+    const big = createBlock(ctx, 'Big', null, PROJECT, 'zb').block.id
+    const rows = 'WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 5999)'
+    db.exec(`${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT printf('bb000000-0000-4000-a000-%012d', i), '1', 0, 0 FROM n`)
+    db.exec(
+      `${rows} INSERT INTO placements (id, block_id, parent_id, position, created_at) ` +
+        `SELECT printf('bb100000-0000-4000-a000-%012d', i), printf('bb000000-0000-4000-a000-%012d', i), '${big}', printf('a%08d', i), 0 FROM n`,
+    )
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const before = keeper.sizes()
+    const self = readFormulas(db)[0]?.[0] ?? ''
+    let answer: Promise<unknown> = Promise.resolve()
+    const ran = counted(db, () => {
+      answer = keeper.preview(ctx, self, `SUM([[id:${big}][Big]])`)
+    })
+    expect(await answer).toEqual({ tooLong: true })
+    expect(ran.runs).toBe(1)
+    expect(keeper.sizes()).toEqual(before)
   })
 })

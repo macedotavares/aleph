@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 665, most imported first.
+Showing 50 of 668, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -34,8 +34,8 @@ Showing 50 of 665, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
-- `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 16 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 16 files
+- `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
@@ -43,10 +43,11 @@ Showing 50 of 665, most imported first.
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 12 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 12 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 12 files
@@ -55,7 +56,6 @@ Showing 50 of 665, most imported first.
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
@@ -133,9 +133,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1491, most imported first.
+Showing 60 of 1508, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 126 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 128 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 108 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
@@ -147,10 +147,10 @@ Showing 60 of 1491, most imported first.
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 12 files
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 12 files
+- `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
-- `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
@@ -158,6 +158,7 @@ Showing 60 of 1491, most imported first.
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
+- `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 9 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 9 files
 - `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 9 files
@@ -168,7 +169,6 @@ Showing 60 of 1491, most imported first.
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
-- `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 8 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files

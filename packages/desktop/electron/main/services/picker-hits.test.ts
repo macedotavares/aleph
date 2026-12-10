@@ -14,7 +14,7 @@ import type { Ctx } from './context.js'
 import { searchBlocks } from './block-search.js'
 import { planning } from './candidates.js'
 import { trashBlock } from './trash.js'
-import { present } from '@aleph/shared'
+import { present, type FormulaSlotShape } from '@aleph/shared'
 
 const pad = (n: number) => String(n).padStart(4, '0')
 const id = (n: number) => `ph000000-0000-4000-a000-00000000${pad(n)}`
@@ -54,10 +54,10 @@ describe("a picker's 40, from the list or by the walk", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  const read = (query: string, cap: number) => {
+  const read = (query: string, cap: number, fit?: FormulaSlotShape) => {
     const spy = vi.spyOn(planning, 'lookupCap').mockReturnValue(cap)
     try {
-      return searchBlocks(ctx, query).map((r) => r.block.id)
+      return searchBlocks(ctx, query, fit).map((r) => r.block.id)
     } finally {
       spy.mockRestore()
     }
@@ -81,5 +81,30 @@ describe("a picker's 40, from the list or by the walk", () => {
     expect(carriers).toEqual(read('arquivo mor', 1_000_000))
     expect(carriers).toHaveLength(20)
     expect(carriers.every((c) => Number(c.slice(-4)) >= 1000)).toBe(true)
+  })
+
+  // The formula picker's prefilter (FX3, `formula-fit-sql.ts`): in a place that
+  // takes a number, the rows with rows under them fit (as their sum), and the
+  // rows of words alone don't. Every 17th row has a row under it.
+  const NUMBER: FormulaSlotShape = { shape: 'value', takes: 'number' }
+  const parents = (ids: readonly string[]) => ids.filter((r) => Number(r.slice(-4)) < 1000 && Number(r.slice(-4)) % 17 === 0)
+
+  for (const query of ['p', 'pedido', 'a', 'casa de', 'item 1', 'zz']) {
+    it(`"${query}" with a fit lists the same rows both ways, every one of them a fit`, () => {
+      const walked = read(query, 0, NUMBER)
+      const listed = read(query, 1_000_000, NUMBER)
+      expect(walked).toEqual(listed)
+      expect(parents(listed)).toEqual(listed)
+    })
+  }
+
+  it('with a fit, 40 newer rows that don’t fit hide none that does', () => {
+    const plain = read('pedido', 0)
+    const fitted = read('pedido', 0, NUMBER)
+    // The plain 20 are the newest rows holding the word, few of them with rows under them.
+    expect(plain).toHaveLength(20)
+    expect(parents(plain).length).toBeLessThan(5)
+    expect(fitted.length).toBeGreaterThan(parents(plain).length)
+    expect(fitted.filter((r) => !plain.includes(r)).length).toBeGreaterThan(0)
   })
 })

@@ -12,6 +12,8 @@ import type {
   BlockView,
   CalendarDay,
   ContentKind,
+  FormulaFitNode,
+  FormulaPreview,
   HistoryWriter,
   KeptFormula,
   LongWriteKind,
@@ -208,6 +210,8 @@ export interface SearchesPort {
   ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null>
   /** Local midnight: a query that reads the clock runs whole at its next ask; the nodes it names. */
   midnight(): string[]
+  /** How many results the node's query holds now, read in memory; null when they aren't held (FX3, the formula picker's count). */
+  heldCount(nodeId: string): number | null
 }
 
 /** The formulas' values kept (`formula-kept.ts`, FX2). */
@@ -219,6 +223,16 @@ interface FormulasPort {
   isFormula(node: string): boolean
   /** The named formulas' results as shown at rest; those still pending are left out. */
   snapshotOf(ids: readonly string[]): Map<string, SnapshotFormula>
+  /** Each node as the formula picker's fit rule reads it, with its value as a link yields it; null for one gone (FX3). */
+  cellsOf(ctx: Ctx, ids: readonly string[], options?: { values?: boolean }): Map<string, { readonly fit: FormulaFitNode; readonly value: KeptFormula } | null>
+  /** Every formula that reads the node, directly or through others (FX3). */
+  dependentsOf(id: string): ReadonlySet<string>
+  /** A formula body worked out as the node's, keeping nothing (FX3). */
+  preview(ctx: Ctx, self: string, body: string): Promise<FormulaPreview>
+  /** How many rows a kept list holds, when it is read; null otherwise. */
+  keptLength(node: string): number | null
+  /** The workspace's decimal mark, as the keeper reads numbers. */
+  decimalMark(): '.' | ','
 }
 
 /** The long sorted lists and the Library's orphans kept (`list-kept.ts`). */

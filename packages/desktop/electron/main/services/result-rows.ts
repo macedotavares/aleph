@@ -173,7 +173,7 @@ export function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlace
 }
 
 /** The #tags of each block among `ids`, in tag order, one IN-list query. */
-function tagsOf(db: Ctx['db'], ids: readonly string[]): Map<string, string[]> {
+export function tagsOf(db: Ctx['db'], ids: readonly string[]): Map<string, string[]> {
   const tagMap = new Map<string, string[]>()
   if (ids.length === 0) return tagMap
   const placeholders = ids.map(() => '?').join(',')

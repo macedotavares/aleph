@@ -51,6 +51,7 @@ import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
 import { FILE_FORMULA_OPTIONS, FORMULA_KIND, LIBRARY_RESTING_VIEW, formulaStoredText, hostTimeZone, present, type BlockView, type FilterNode } from '@aleph/shared'
 import { FormulaKeeper } from './services/formula-kept.js'
+import { formulaCandidates, formulaFits, formulaPreview } from './services/formula-candidates.js'
 import { PlacesCopy, placesHere } from './graph-places.js'
 import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
 import { markIndexDirty, readOrgFileRecords } from './org-file-state.js'
@@ -532,6 +533,35 @@ describe("the statements a gesture's services run", () => {
     } finally {
       changes.uninstall()
     }
+  })
+
+  // The formula picker's channels (FX3, `services/formula-candidates.ts`): its nodes in each place, with a word and
+  // with none, pointing's fits, a sum's preview. Its search may walk blocks in the order they changed, as the @ menu's.
+  it("the formula picker's nodes, fits and previews read no table whole but blocks in the order they changed", async () => {
+    setBlockKind(ctx, id(11), FORMULA_KIND)
+    updateBlock(ctx, id(11), formulaStoredText('=1+', FILE_FORMULA_OPTIONS), null)
+    const keeper = new FormulaKeeper()
+    const kept: Ctx = { ...ctx, formulas: keeper }
+    keeper.open(kept)
+    await keeper.settled()
+    ran.clear()
+    recording = true
+    try {
+      for (const takes of ['number', 'test', 'any'] as const) {
+        for (const shape of ['value', 'either', 'list'] as const) for (const word of ['Row', 'Row 9', '']) formulaCandidates(kept, id(11), word, { shape, takes })
+      }
+      formulaFits(kept, id(11), { shape: 'value', takes: 'number' }, [id(1), id(7), id(9), id(10), SEARCH])
+      for (const body of [`SUM([[id:${id(9)}][Row 9]])`, 'SUM(ABOVE)', 'SUM(CHILDREN)']) await formulaPreview(kept, id(11), body)
+    } finally {
+      recording = false
+    }
+    expect(ran.size).toBeGreaterThan(0)
+    const scans = [...ran].flatMap(([sql, { db, args }]) =>
+      wholeScans(sql, db, args, partial)
+        .filter((scan) => !WALK_BY_CHANGE.test(scan))
+        .map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
+    )
+    expect(scans).toEqual([])
   })
 
   // A kept order runs at every write a long sorted list could see (EA10):

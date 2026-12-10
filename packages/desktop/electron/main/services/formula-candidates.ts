@@ -1,0 +1,244 @@
+// The formula picker's nodes, pointing's fits and the picker's sums (FX3,
+// docs/plans/fx3-picking-and-pointing.md 2.3 and 2.9). What fits the place
+// under the caret is one rule, `fitAs` in `@aleph/shared`'s `fit.ts`, which
+// the list and the click both read. The list draws on the pickers' search
+// with a prefilter in its reads (`formula-fit-sql.ts`), the number rows
+// under its first hits, and, for an `@` with nothing typed, the rows beside
+// the formula. Every candidate comes with its value or its count of rows,
+// read for all of them at once: no read runs per row.
+//
+// Never offered: the formula itself, and every formula that reads it
+// (the keeper's `dependentsOf`).
+
+import {
+  WordMatch,
+  fitAs,
+  searchWords,
+  typedWords,
+  wordMatchOf,
+  type AncestorEntry,
+  type FormulaCandidate,
+  type FormulaFitAs,
+  type FormulaFitNode,
+  type FormulaPreview,
+  type FormulaSlotShape,
+  type KeptFormula,
+} from '@aleph/shared'
+import { buildAncestorPaths } from './ancestor-paths.js'
+import { searchBlocks } from './block-search.js'
+import { blockLabel } from './code-blocks.js'
+import { cellKind } from './formula-cells.js'
+import { firstPlace, readListNodes, type ListNode, type NodeRead } from './formula-world.js'
+import { tagsOf } from './result-rows.js'
+import type { Ctx } from './context.js'
+
+/** How many nodes the picker lists at most. */
+const CANDIDATES = 20
+/** The first hits taken as parents, the rows read under each, and the rows kept of each. */
+const PARENTS = 10
+const PARENT_ROWS = 200
+const PARENT_KEEP = 5
+/** The rows read beside the formula on each side, and those kept before, after, and beside its parent. */
+const BESIDE_ROWS = 200
+const BEFORE = 10
+const AFTER = 5
+const SIBLINGS = 5
+
+const SEARCH_KIND = 'search'
+
+/** A node the picker may list, before its fit and value are read. */
+interface Found {
+  readonly id: string
+  readonly content: string
+  readonly kind: string | null
+  readonly ancestors: AncestorEntry[]
+  readonly tags?: string[]
+  readonly near?: true
+}
+
+/** What the fit rule reads of a node read with its row. */
+function fitOf(node: NodeRead): FormulaFitNode {
+  return { cell: cellKind(node.cell), rows: node.rows, search: node.kind === SEARCH_KIND }
+}
+
+/** The formula's first place and the path down to it (root first, the place's parent last); null with none. */
+function home(ctx: Ctx, self: string) {
+  const place = firstPlace(ctx.db, self)
+  if (place === null) return null
+  return { place, path: buildAncestorPaths(ctx, [place.parent]).get(place.parent) ?? [] }
+}
+
+/**
+ * The nodes that fit `slot` for the formula `self`, up to 20, each with its
+ * value or its count: for a typed word or an `@` query, the picker's search
+ * with the prefilter and the number rows under its first hits; for `@` with
+ * nothing typed, the rows beside the formula.
+ */
+export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: FormulaSlotShape): FormulaCandidate[] {
+  const keeper = ctx.formulas
+  if (keeper === undefined) return []
+  const skip = new Set([self, ...keeper.dependentsOf(self)])
+  const at = home(ctx, self)
+  const typed = query.trim()
+  const found = typed === '' ? beside(ctx, at, slot, skip) : byWords(ctx, typed, slot, skip)
+  const nodes = keeper.cellsOf(
+    ctx,
+    found.map((f) => f.id),
+  )
+  const untagged = found.filter((f) => f.tags === undefined).map((f) => f.id)
+  const tags = untagged.length === 0 ? new Map<string, string[]>() : tagsOf(ctx.db, untagged)
+  const fitting: Array<{ found: Found; candidate: FormulaCandidate }> = []
+  for (const f of found) {
+    const node = nodes.get(f.id) ?? null
+    const as = node === null ? null : fitAs(node.fit, slot)
+    if (node === null || as === null) continue
+    fitting.push({ found: f, candidate: candidateOf(ctx, { ...f, tags: f.tags ?? tags.get(f.id) ?? [] }, node, as, slot) })
+  }
+  if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
+  return fitting.slice(0, CANDIDATES).map((f) => f.candidate)
+}
+
+/** A candidate as the picker lists it: its value where it is taken as a value, its count where as a list. */
+function candidateOf(
+  ctx: Ctx,
+  f: Found & { tags: string[] },
+  node: { fit: FormulaFitNode; value: KeptFormula },
+  as: FormulaFitAs,
+  slot: FormulaSlotShape,
+): FormulaCandidate {
+  const asList = as === 'sum' || slot.shape === 'list' || (slot.shape === 'either' && (node.fit.cell === 'text' || node.fit.cell === 'empty'))
+  const rows = node.fit.search ? (ctx.formulas?.keptLength(f.id) ?? ctx.searches?.heldCount(f.id) ?? null) : node.fit.rows
+  const base = { id: f.id, label: blockLabel(f.content, f.kind), as, ancestors: f.ancestors, tags: f.tags }
+  const shown = asList ? (rows === null ? base : { ...base, rows }) : { ...base, value: node.value }
+  return f.near === true ? { ...shown, near: true } : shown
+}
+
+/**
+ * The picker's search for what is typed, with the prefilter, and the number
+ * rows under its first ten hits: up to 200 rows read of each, the first five
+ * that fit kept (a number row's own text is digits, so a word finds it by
+ * its parent's).
+ */
+function byWords(ctx: Ctx, query: string, slot: FormulaSlotShape, skip: ReadonlySet<string>): Found[] {
+  const hits = searchBlocks(ctx, query, slot).filter((h) => !skip.has(h.block.id))
+  const out: Found[] = hits.map((h) => ({
+    id: h.block.id,
+    content: h.block.content,
+    kind: h.block.kind ?? null,
+    ancestors: h.ancestors ?? [],
+    tags: h.tags ?? [],
+    ...(h.near === undefined ? {} : { near: true as const }),
+  }))
+  if (slot.shape === 'list') return out
+  const listed = new Set(out.map((f) => f.id))
+  for (const parent of out.filter((f) => f.near !== true).slice(0, PARENTS)) {
+    let kept = 0
+    for (const row of readListNodes(ctx.db, parent.id, decimalMark(ctx), PARENT_ROWS)) {
+      if (kept === PARENT_KEEP) break
+      if (skip.has(row.id) || listed.has(row.id) || fitAs(fitOf(row.node), slot) === null) continue
+      listed.add(row.id)
+      kept++
+      out.push(foundOf(row, [...parent.ancestors, { blockId: parent.id, content: parent.content }]))
+    }
+  }
+  return out
+}
+
+function foundOf(row: ListNode, ancestors: AncestorEntry[]): Found {
+  return { id: row.id, content: row.content, kind: row.node.kind, ancestors }
+}
+
+/** The workspace's decimal mark, as the keeper reads numbers. */
+function decimalMark(ctx: Ctx): '.' | ',' {
+  return ctx.formulas?.decimalMark() ?? '.'
+}
+
+/**
+ * The rows nearest the formula that fit, for `@` with nothing typed: of its
+ * first place's parent, up to 200 rows read on each side and the nearest 10
+ * before it and 5 after that fit; then the parent's own rows beside it, the
+ * nearest 5. Nearest first, a row before ahead of one after at the same
+ * distance.
+ */
+function beside(ctx: Ctx, at: ReturnType<typeof home>, slot: FormulaSlotShape, skip: ReadonlySet<string>): Found[] {
+  if (at === null) return []
+  const mark = decimalMark(ctx)
+  const near = (parent: string, from: { position: string; rowid: number }, before: number, after: number, ancestors: AncestorEntry[]): Found[] => {
+    const side = (back: boolean, keep: number) => {
+      const rows: ListNode[] = []
+      for (const row of readListNodes(ctx.db, parent, mark, BESIDE_ROWS, { ...from, back })) {
+        if (rows.length === keep) break
+        if (!skip.has(row.id) && fitAs(fitOf(row.node), slot) !== null) rows.push(row)
+      }
+      return rows
+    }
+    const ahead = side(true, before)
+    const behind = side(false, after)
+    const out: Found[] = []
+    for (let i = 0; i < Math.max(ahead.length, behind.length); i++) {
+      for (const row of [ahead[i], behind[i]]) if (row !== undefined) out.push(foundOf(row, ancestors))
+    }
+    return out
+  }
+  const rows = near(at.place.parent, at.place, BEFORE, AFTER, at.path)
+  const up = firstPlace(ctx.db, at.place.parent)
+  const siblings = up === null ? [] : near(up.parent, up, SIBLINGS, SIBLINGS, at.path.slice(0, -1)).filter((f) => f.id !== at.place.parent)
+  return [...rows, ...siblings.slice(0, SIBLINGS)]
+}
+
+/**
+ * The picker's order (FX3 2.3): a node named what was typed first, then the
+ * nearest to the formula in the tree, then the search's own order; the
+ * rows found as what the word may have meant after the rest. Tree distance
+ * is the steps from each up to the nearest ancestor it shares with the
+ * formula, plus the formula's steps up to it; with none shared, last.
+ */
+function rank(fitting: Array<{ found: Found; candidate: FormulaCandidate }>, query: string, chain: readonly string[] | null): void {
+  const typed = typedWords(query)
+  const key = new Map(
+    fitting.map((f, order) => {
+      const exact = wordMatchOf(searchWords(f.candidate.label), typed) === WordMatch.Exactly
+      return [f, { near: f.found.near === true, exact, distance: distanceOf([...f.found.ancestors.map((a) => a.blockId), f.found.id], chain), order }] as const
+    }),
+  )
+  fitting.sort((a, b) => {
+    const x = key.get(a)
+    const y = key.get(b)
+    if (x === undefined || y === undefined) return 0
+    return Number(x.near) - Number(y.near) || Number(y.exact) - Number(x.exact) || x.distance - y.distance || x.order - y.order
+  })
+}
+
+/** The steps between two chains of ids (root first) through the deepest id they share; Infinity with none. */
+function distanceOf(node: readonly string[], chain: readonly string[] | null): number {
+  if (chain === null) return Infinity
+  let shared = 0
+  while (shared < node.length && shared < chain.length && node[shared] === chain[shared]) shared++
+  return shared === 0 ? Infinity : node.length - shared + (chain.length - shared)
+}
+
+/**
+ * How each of `ids` fits `slot` for the formula `self` (pointing, FX3 2.9),
+ * by the rule the picker's list reads: one statement for them all. A node
+ * that doesn't fit, the formula, and a formula reading it are left out.
+ */
+export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaFitAs> {
+  const keeper = ctx.formulas
+  if (keeper === undefined) return {}
+  const skip = new Set([self, ...keeper.dependentsOf(self)])
+  const out: Record<string, FormulaFitAs> = {}
+  for (const [id, node] of keeper.cellsOf(
+    ctx,
+    ids.filter((id) => !skip.has(id)),
+    { values: false },
+  )) {
+    const as = node === null ? null : fitAs(node.fit, slot)
+    if (as !== null) out[id] = as
+  }
+  return out
+}
+
+/** A formula body worked out as `self`'s, kept nowhere: the sum the highlighted candidate shows (FX3 2.3). */
+export async function formulaPreview(ctx: Ctx, self: string, body: string): Promise<FormulaPreview> {
+  return (await ctx.formulas?.preview(ctx, self, body)) ?? { pending: true }
+}

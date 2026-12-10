@@ -22,6 +22,7 @@ import {
   matchesWords,
   ANCHOR_BLOCK_IDS,
   type BlockWithPlacement,
+  type FormulaSlotShape,
   type Typed,
   present,
 } from '@aleph/shared'
@@ -35,6 +36,7 @@ import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './calendar-blocks.js'
 import { planning } from './candidates.js'
 import { inFieldSql } from './node-places.js'
+import { formulaSearchSql } from './formula-fit-sql.js'
 
 /**
  * `alias` is no Date or Number field's value with no place in the outline:
@@ -53,7 +55,14 @@ export function notDateOrNumberValue(alias: string): string {
   )
 }
 
-export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
+/**
+ * The picker's rows for what is typed. `fit`, the place under a formula's
+ * caret, keeps every read to the rows that may fit it, before the 40 are
+ * counted: the formula picker's prefilter (FX3,
+ * docs/plans/fx3-picking-and-pointing.md 2.3, `formula-fit-sql.ts`), so 40
+ * hits that don't fit never crowd out one that does.
+ */
+export function searchBlocks(ctx: Ctx, query: string, fit?: FormulaSlotShape): BlockWithPlacement[] {
   const { db } = ctx
 
   // The calendar's years, months and days are left out: their headings
@@ -77,7 +86,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   // what was typed goes first (below). Those whose text starts with what was
   // typed come first, so the block named it stays however many newer rows
   // hold its words apart; then the ones changed last.
-  const hitIds = pickerHits(ctx, typed, match, starts, tagsNamed(db, query))
+  const hitIds = pickerHits(ctx, typed, { match, starts, tags: tagsNamed(db, query) }, fit)
   const rank = new Map(hitIds.map((hit, i) => [hit, i]))
   const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(hitIds)).sort(
     (a, b) => present(rank.get(a[0] as string)) - present(rank.get(b[0] as string)),
@@ -108,7 +117,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
     const names = (aliases.get(item.block.id) ?? []).filter((name) => wordMatchOf(searchWords(name), typed) !== null)
     if (names.length > 0 && wordMatchOf(ownWords(item), typed) === null) item.matchedNames = names
   }
-  return items.length < PICKER_ROWS ? [...items, ...nearPickerRows(ctx, typed, items, PICKER_ROWS - items.length)] : items
+  return items.length < PICKER_ROWS ? [...items, ...nearPickerRows(ctx, typed, items, PICKER_ROWS - items.length, fit)] : items
 }
 
 /** How many rows a picker lists. */
@@ -124,7 +133,7 @@ const PICKER_ROWS = 20
  * picks one. None when the index lists more such rows than a walk would
  * read: a word that common inside others names nothing.
  */
-function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacement[], room: number): BlockWithPlacement[] {
+function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacement[], room: number, fit?: FormulaSlotShape): BlockWithPlacement[] {
   const { db } = ctx
   const typo = nearQuery(db, typed, PICKER_SCOPE)
   const query = typo?.query ?? insideQuery(db, typed, PICKER_SCOPE)
@@ -132,7 +141,7 @@ function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacem
   const ids = db
     .prepare(
       `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
-        WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
+        WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b', fit)} AND b.id NOT IN (SELECT value FROM json_each(?))
         ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${room * 2}`,
     )
     .pluck()
@@ -169,9 +178,9 @@ function tagsNamed(db: Database, query: string): string[] {
 /** How many rows a picker draws its list from. */
 const PICKER_HITS = 40
 
-/** What a picker leaves out: the trash, the calendar's years, months and days, the Date and Number values. */
-const PICKER_LISTS_SQL = (b: string) =>
-  `${b}.id NOT IN (SELECT block_id FROM trash) AND ${b}.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND ${notDateOrNumberValue(b)}`
+/** What a picker leaves out: the trash, the calendar's years, months and days, the Date and Number values; and what `fit` doesn't take. */
+const PICKER_LISTS_SQL = (b: string, fit?: FormulaSlotShape) =>
+  `${b}.id NOT IN (SELECT block_id FROM trash) AND ${b}.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND ${notDateOrNumberValue(b)}${fit === undefined ? '' : ` AND ${formulaSearchSql(fit, b)}`}`
 
 /**
  * A picker's 40: the rows whose text starts with what was typed, newest
@@ -182,25 +191,31 @@ const PICKER_LISTS_SQL = (b: string) =>
  * found: one letter matched half the workspace, which the list read and
  * sorted at each keystroke (E19, docs/plans/s5-one-search.md).
  */
-function pickerHits(ctx: Ctx, typed: Typed, match: string, starts: string, tags: readonly string[]): string[] {
+function pickerHits(
+  ctx: Ctx,
+  typed: Typed,
+  { match, starts, tags }: { match: string; starts: string; tags: readonly string[] },
+  fit?: FormulaSlotShape,
+): string[] {
   const { db } = ctx
   const cap = planning.lookupCap(db, PICKER_HITS)
   const listed = (query: string, skip: readonly string[]) =>
     db
       .prepare(
         `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
-          WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
+          WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b', fit)} AND b.id NOT IN (SELECT value FROM json_each(?))
           ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
       )
       .pluck()
       .all(query, JSON.stringify(skip)) as string[]
   // Of the rows a walk's page takes, those a picker lists: no calendar year,
-  // month or day, no Date or Number value, asked of those rows alone.
+  // month or day, no Date or Number value, nothing `fit` leaves out, asked of
+  // those rows alone.
   const listable = (ids: string[]) =>
     new Set(
       statement(
         db,
-        `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND NOT ${calendarBlockSql('b.id')} AND ${notDateOrNumberValue('b')}`,
+        `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND NOT ${calendarBlockSql('b.id')} AND ${notDateOrNumberValue('b')}${fit === undefined ? '' : ` AND ${formulaSearchSql(fit, 'b')}`}`,
         { pluck: true },
       ).all(JSON.stringify(ids)) as string[],
     )
@@ -228,7 +243,7 @@ function pickerHits(ctx: Ctx, typed: Typed, match: string, starts: string, tags:
           .prepare(
             `SELECT b.id FROM (SELECT DISTINCT block_id AS id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))) c
             CROSS JOIN blocks b ON b.id = c.id
-            WHERE ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
+            WHERE ${PICKER_LISTS_SQL('b', fit)} AND b.id NOT IN (SELECT value FROM json_each(?))
             ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
           )
           .pluck()

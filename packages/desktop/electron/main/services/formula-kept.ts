@@ -45,19 +45,18 @@ import {
   hostTimeZone,
   wallTime,
   type ChangeSet,
+  type FormulaFitNode,
   type FormulaOptions,
-  type FormulaRow,
+  type FormulaPreview,
   type FormulaValue,
-  type FormulaWorld,
   type KeptFormula,
   type ParsedFormula,
   type SnapshotFormula,
 } from '@aleph/shared'
 import { numbersFromIndex, settingsFromIndex } from '../workspace-settings.js'
-import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
-import { ColumnsBuilder, KeptList, rowHash, type ListColumns, type PlacedRow, type RowHash } from './formula-columns.js'
+import { CELL_FORMULA, CELL_LINK, cellKind, type Cell } from './formula-cells.js'
+import { KeptList, rowHash, type ListColumns, type PlacedRow, type RowHash } from './formula-columns.js'
 import {
-  firstPlace,
   listLength,
   nodeKind,
   placeOfRowid,
@@ -66,9 +65,12 @@ import {
   readFormulasAmong,
   readListColumns,
   readNamedRows,
+  readNodes,
   readPlacementsByRowid,
+  readSearchColumns,
   type CellRead,
 } from './formula-world.js'
+import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx } from './context.js'
 
@@ -104,6 +106,8 @@ interface Limits {
 interface Reads {
   values: ReadonlySet<string>
   lists: ReadonlySet<string>
+  /** The lists among them read whole; the others up to the formula's place (ABOVE). */
+  whole: ReadonlySet<string>
   clock: boolean
 }
 
@@ -139,113 +143,20 @@ function todayIn(now: Date, zone: string | null): string {
   return dayString(wallTime(now.getTime(), zone ?? hostTimeZone()))
 }
 
-const CYCLE = FORMULA_ERRORS.cycle
-const TRASHED = FORMULA_ERRORS.trashed
-const EMPTY: FormulaValue = { kind: 'empty' }
-
 /** Whether two results are the same, pending included. */
 function sameValue(a: FormulaValue | null, b: FormulaValue | null): boolean {
   if (a === null || b === null) return a === b
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-/** One evaluation's world: FX1's door to the keeper's lists and cells, recording what it read beyond the evaluator's own. */
-class Evaluating implements FormulaWorld {
-  readonly values = new Set<string>()
-  readonly lists = new Set<string>()
-  pending = false
-  /** The list whose rows were handed out last: a row named by a number is its row. */
-  private listed: KeptList | null = null
-  private readonly hops = new Set<FormulaRow>()
-
-  constructor(
-    private readonly keeper: FormulaKeeper,
-    private readonly ctx: Ctx,
-    readonly self: string,
-    readonly today: string,
-  ) {}
-
-  value(node: FormulaRow): FormulaValue {
-    if (typeof node === 'number') {
-      const list = this.listed
-      return list === null
-        ? TRASHED
-        : this.resolve(
-            node,
-            list.cellAt(node, (id) => this.keeper.isFormula(id)),
-          )
-    }
-    // A formula row of the list just read: its result, read as a row of the list.
-    if (this.listed?.formulaRows.has(node) === true && this.keeper.isFormula(node)) return this.resolve(node, { kind: CELL_FORMULA })
-    return this.direct(node)
-  }
-
-  private direct(node: string): FormulaValue {
-    this.values.add(node)
-    return this.resolve(node, this.keeper.cell(this.ctx, node))
-  }
-
-  private resolve(node: FormulaRow, cell: Cell | null): FormulaValue {
-    if (cell === null) return TRASHED
-    switch (cell.kind) {
-      case CELL_NUMBER:
-        return { kind: 'number', value: cell.num }
-      case CELL_EMPTY:
-        return EMPTY
-      case CELL_VALUE:
-        return cell.value
-      case CELL_FORMULA:
-        return typeof node === 'string' ? this.keeper.resultFor(this.ctx, node, this) : EMPTY
-      case CELL_LINK: {
-        // A lone mention is the node: one hop at a time, guarded against a ring of them.
-        if (cell.target === node || this.hops.has(cell.target)) return CYCLE
-        this.hops.add(node)
-        try {
-          return this.direct(cell.target)
-        } finally {
-          this.hops.delete(node)
-        }
-      }
-    }
-  }
-
-  isFormula(node: FormulaRow): boolean {
-    return typeof node === 'string' && this.keeper.isFormula(node)
-  }
-
-  rows(node: string): readonly FormulaRow[] | null {
-    const list = this.keeper.listFor(this.ctx, node)
-    this.lists.add(node)
-    return this.shown(list, list.length)
-  }
-
-  above(node: string): readonly FormulaRow[] {
-    const place = firstPlace(this.ctx.db, node)
-    if (place === null) return []
-    const list = this.keeper.listFor(this.ctx, place.parent)
-    this.lists.add(place.parent)
-    const at = list.rowids.indexOf(place.rowid)
-    return this.shown(list, Math.max(at, 0)) ?? []
-  }
-
-  private shown(list: KeptList, upTo: number): readonly FormulaRow[] | null {
-    this.listed = null
-    if (list.state === 'reading') {
-      this.pending = true
-      return []
-    }
-    if (list.state === 'gone') return null
-    this.listed = list
-    return list.refs(upTo)
-  }
-
-  field(): FormulaValue {
-    return FORMULA_ERRORS.name
-  }
+/** A node as the formula picker reads it (FX3 2.3): what the fit rule reads, and its value as a link yields it. */
+export interface NodeFit {
+  readonly fit: FormulaFitNode
+  readonly value: KeptFormula
 }
 
 /** The open workspace's formulas, their values kept current. */
-export class FormulaKeeper {
+export class FormulaKeeper implements KeeperReads {
   private readonly formulas = new Map<string, KeptF>()
   private readonly lists = new Map<string, KeptList>()
   private readonly byValue = new Map<string, Set<string>>()
@@ -355,6 +266,11 @@ export class FormulaKeeper {
   /** Every read and task out, settled: for tests and the perf run. */
   async settled(): Promise<void> {
     while (this.out.size > 0) await Promise.all([...this.out])
+  }
+
+  /** What the keeper holds, counted: for tests and the perf run, which hold a preview to keeping nothing. */
+  sizes(): { formulas: number; lists: number; cells: number; byValue: number; byList: number } {
+    return { formulas: this.formulas.size, lists: this.lists.size, cells: this.direct.size, byValue: this.byValue.size, byList: this.byList.size }
   }
 
   /** What a change set changed: the formulas whose values it changed. */
@@ -515,6 +431,142 @@ export class FormulaKeeper {
     return out
   }
 
+  /**
+   * Each node as the formula picker reads it (FX3 2.3): its cell, its kind
+   * and its count of rows in one statement, and the targets of the rows that
+   * are one link in one more; each one's value, the cells held for the call
+   * alone. Null for a node gone. `values: false` reads no target and works
+   * out no value.
+   */
+  cellsOf(ctx: Ctx, ids: readonly string[], { values = true }: { values?: boolean } = {}): Map<string, NodeFit | null> {
+    const mark = this.options.decimalMark
+    const read = readNodes(ctx.db, ids, mark)
+    let worked: Record<string, KeptFormula> = {}
+    if (values) {
+      const added: string[] = []
+      const hold = (id: string, cell: Cell | null) => {
+        if (this.formulas.has(id) || this.direct.has(id)) return
+        this.direct.set(id, cell)
+        added.push(id)
+      }
+      for (const [id, node] of read) hold(id, node?.cell ?? null)
+      const targets = new Set([...read.values()].flatMap((node) => (node?.cell.kind === CELL_LINK ? [node.cell.target] : [])))
+      for (const [id, got] of readCells(
+        ctx.db,
+        [...targets].filter((t) => !this.formulas.has(t) && !this.direct.has(t)),
+        mark,
+      ))
+        hold(id, got?.cell ?? null)
+      worked = this.valuesOf(ctx, ids)
+      for (const id of added) if (!this.byValue.has(id)) this.direct.delete(id)
+    }
+    const out = new Map<string, NodeFit | null>()
+    for (const id of ids) {
+      const node = read.get(id) ?? null
+      out.set(
+        id,
+        node === null ? null : { fit: { cell: cellKind(node.cell), rows: node.rows, search: node.kind === 'search' }, value: worked[id] ?? { pending: true } },
+      )
+    }
+    return out
+  }
+
+  /**
+   * Every formula that reads `id`'s value, directly or through others (FX3
+   * 2.4): by a link, or through a list it reads holding a formula that
+   * reads it. A list read up to the reader's place (ABOVE) holds only the
+   * formulas above the reader. The reverse maps walked, in memory: nothing
+   * is evaluated or changed.
+   */
+  dependentsOf(id: string): Set<string> {
+    const out = new Set<string>()
+    // An array's iterator walks what is pushed onto it as it goes.
+    const queue = [id]
+    for (const read of queue) {
+      for (const r of this.readersOf(read)) {
+        if (out.has(r)) continue
+        out.add(r)
+        queue.push(r)
+      }
+    }
+    return out
+  }
+
+  /** The formulas that read `id`'s value: by a link, or through a list holding it as a row they read. */
+  private readersOf(id: string): string[] {
+    const readers = [...(this.byValue.get(id) ?? [])]
+    for (const list of this.lists.values()) {
+      if (list.formulaRows.has(id)) for (const r of this.byList.get(list.node) ?? []) if (this.readsRow(r, list, id)) readers.push(r)
+    }
+    return readers
+  }
+
+  /** Whether `reader`, reading `list`, reads its formula row `row`: whole, or `row` above the reader's first row in it. */
+  private readsRow(reader: string, list: KeptList, row: string): boolean {
+    const reads = this.formulas.get(reader)?.reads
+    if (reads === null || reads === undefined || reads.whole.has(list.node)) return true
+    let rowAt = Infinity
+    let readerAt = Infinity
+    for (const [i, id] of list.formulaAt) {
+      if (id === row) rowAt = Math.min(rowAt, i)
+      if (id === reader) readerAt = Math.min(readerAt, i)
+    }
+    return rowAt < readerAt
+  }
+
+  /**
+   * `body` worked out as if it were `self`'s formula, keeping nothing (FX3
+   * 2.4): no list, no cell, no reader. A list it doesn't keep is read when
+   * it has 5,000 rows or fewer, a kept one summed up to 100,000; past them,
+   * too long. A search node's results it doesn't keep are asked of the kept
+   * searches, then the body worked out again.
+   */
+  async preview(ctx: Ctx, self: string, body: string): Promise<FormulaPreview> {
+    const parsed = parseFormula(`=${body}`, FILE_FORMULA_OPTIONS)
+    if (parsed === null || !this.opened) return { pending: true }
+    const t: Transient = {
+      mark: this.options.decimalMark,
+      hash: this.hash,
+      nodes: new Map(),
+      lists: new Map(),
+      searched: new Map(),
+      loops: new Set([self, ...this.dependentsOf(self)]),
+    }
+    for (let round = 0; ; round++) {
+      const world = new Previewing(this, ctx, self, this.todayIs, t)
+      const { value } = evaluateFormula(parsed, world, this.options)
+      if (world.tooLong) return { tooLong: true }
+      if (world.wanted.size === 0 || round > 0 || this.searchRows === null) return world.pending || world.wanted.size > 0 ? { pending: true } : { value }
+      for (const node of world.wanted) {
+        t.lists.delete(node)
+        t.searched.set(node, (await this.searchRows(ctx, node)) ?? [])
+      }
+      if (!ctx.db.open) return { pending: true }
+    }
+  }
+
+  /** The workspace's decimal mark, as the keeper reads numbers. */
+  decimalMark(): '.' | ',' {
+    return this.options.decimalMark
+  }
+
+  /** A node's cell as the keeper holds it, read nowhere: a formula's, or one it keeps; undefined for one it doesn't hold. */
+  keptCell(node: string): Cell | null | undefined {
+    if (this.formulas.has(node)) return { kind: CELL_FORMULA }
+    return this.direct.get(node)
+  }
+
+  /** The list of a node's rows the keeper keeps, read nowhere. */
+  keptList(node: string): KeptList | undefined {
+    return this.lists.get(node)
+  }
+
+  /** How many rows a kept list holds, when it is read: a search node's results among them. */
+  keptLength(node: string): number | null {
+    const list = this.lists.get(node)
+    return list?.state === 'ready' ? list.length : null
+  }
+
   /** The named formulas' results as the snapshot carries them (2.10): those still pending are left out. */
   snapshotOf(ids: readonly string[]): Map<string, SnapshotFormula> {
     const out = new Map<string, SnapshotFormula>()
@@ -540,7 +592,7 @@ export class FormulaKeeper {
   }
 
   /** A formula's result for a world reading it: evaluated first when stale; a cycle when it is on the way; pending travels. */
-  resultFor(ctx: Ctx, id: string, world: Evaluating): FormulaValue {
+  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaValue {
     const f = this.formulas.get(id)
     if (f === undefined) return EMPTY
     const at = this.stack.indexOf(id)
@@ -643,7 +695,7 @@ export class FormulaKeeper {
     if (this.inCycle.delete(f.id)) value = CYCLE
     f.value = world.pending ? null : value
     f.stale = false
-    this.setReads(f, { values: new Set([...values, ...world.values]), lists: world.lists, clock })
+    this.setReads(f, { values: new Set([...values, ...world.values]), lists: world.lists, whole: world.whole, clock })
   }
 
   private setReads(f: KeptF, reads: Reads | null): void {
@@ -736,15 +788,7 @@ export class FormulaKeeper {
     this.readLate(ctx, list, async () => {
       const ids = rows === null ? null : await rows(ctx, list.node)
       if (ids === null || !ctx.db.open) return null
-      const cells = readCells(ctx.db, ids, this.options.decimalMark)
-      // A search node's results are kept by their blocks' rowids.
-      const out = new ColumnsBuilder(this.hash)
-      for (const id of ids) {
-        const got = cells.get(id)
-        const cell = got?.cell ?? null
-        if (got && cell) out.push(id, got.rowid, cell)
-      }
-      return out.done()
+      return readSearchColumns(ctx.db, ids, this.options.decimalMark, this.hash)
     })
     return true
   }

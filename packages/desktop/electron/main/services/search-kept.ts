@@ -257,6 +257,24 @@ export class SearchKeeper implements SearchesPort {
   }
 
   /**
+   * How many results the node's query holds now, read in memory (FX3,
+   * docs/plans/fx3-picking-and-pointing.md 2.3, a search node's count in the
+   * formula picker): its matches kept current, less the node and the blocks
+   * above it, up to its limit. Null when they aren't kept, are stale, or
+   * the window held may be short of the limit. A block the outline doesn't
+   * reach, which `ids` leaves out, is counted.
+   */
+  heldCount(nodeId: string): number | null {
+    const key = this.keyOf.get(nodeId)
+    const kept = key === undefined ? undefined : this.kept.get(key)
+    if (kept === undefined || kept.stale) return null
+    const above = this.aboveOf.get(nodeId)
+    let n = 0
+    for (const m of kept.matches) if (above?.has(m.id) !== true && ++n === kept.limit) return n
+    return kept.full ? null : n
+  }
+
+  /**
    * A semantic pass changed the pools of `texts` (EA9,
    * docs/plans/ea9-semantic-index-by-change.md, §4): each kept query whose
    * clauses by meaning ask for one runs whole at its next ask, a run out

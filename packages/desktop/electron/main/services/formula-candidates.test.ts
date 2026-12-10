@@ -1,0 +1,287 @@
+// The formula picker's nodes, pointing's fits and the picker's prefilter
+// (FX3, docs/plans/fx3-picking-and-pointing.md 2.3, `formula-candidates.ts`),
+// on an invented budget under Home: Groceries with the rows 12.40, 8.15 and
+// 23.00, a prose row "Groceries for the weekend", Rent `=800`, Total
+// `=SUM(ABOVE)` and Double `=[[Total]]*2`.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { FORMULA_KIND, fitAs, type FormulaCandidate, type FormulaSlotShape } from '@aleph/shared'
+import { HOME, PERSON, PROJECT, SEARCH, SOURCE, STEP, storedFormula } from '../../../test-support/writer-workspace.js'
+import { counted } from '../../../test-support/counted.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { createBlock, updateBlock } from './block-edits.js'
+import type { Ctx } from './context.js'
+import { formulaCandidates, formulaFits } from './formula-candidates.js'
+import { formulaFitSql } from './formula-fit-sql.js'
+import { FormulaKeeper } from './formula-kept.js'
+import { executeSearchQuery, setBlockKind } from './search.js'
+import { getSearchQuery } from './search-queries.js'
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-formula-candidates-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const NUMBER: FormulaSlotShape = { shape: 'value', takes: 'number' }
+const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
+const PLACES: readonly FormulaSlotShape[] = [
+  NUMBER,
+  { shape: 'value', takes: 'test' },
+  ANY,
+  { shape: 'list', takes: 'any' },
+  { shape: 'either', takes: 'number' },
+  { shape: 'either', takes: 'test' },
+  { shape: 'either', takes: 'any' },
+]
+
+const ctx0 = (): Ctx => ({ db, requestOrgSync: () => {} })
+
+/** `id` made a formula of `typed`, as the gesture and the typing do. */
+function asFormula(ctx: Ctx, id: string, typed: string): void {
+  setBlockKind(ctx, id, FORMULA_KIND)
+  updateBlock(ctx, id, storedFormula(typed), null)
+}
+
+/** A row under `parent` at `position`; a formula when its text starts with `=` or holds ` =`. */
+function row(ctx: Ctx, parent: string, text: string, position: string): string {
+  const formula = text.startsWith('=') || text.includes(' =')
+  const id = createBlock(ctx, formula ? '' : text, null, parent, position).block.id
+  if (formula) asFormula(ctx, id, text)
+  return id
+}
+
+/** The budget under Home, after its rows. */
+function budget(ctx: Ctx) {
+  const groceries = row(ctx, HOME, 'Groceries', 'z1')
+  const numbers = ['12.40', '8.15', '23.00'].map((n, i) => row(ctx, groceries, n, `a${String(i)}`))
+  const prose = row(ctx, HOME, 'Groceries for the weekend', 'z2')
+  const rent = row(ctx, HOME, 'Rent =800', 'z3')
+  const total = row(ctx, HOME, 'Total =SUM(ABOVE)', 'z4')
+  const double = row(ctx, HOME, '', 'z5')
+  asFormula(ctx, double, `Double =[[id:${total}][Total]]*2`)
+  return { groceries, numbers, prose, rent, total, double }
+}
+
+/** A keeper opened on the index as it stands, its values worked out. */
+async function opened(): Promise<Ctx> {
+  const keeper = new FormulaKeeper({
+    searchRows: async (c, id) => {
+      const query = getSearchQuery(c, id)
+      return query === null ? null : (await executeSearchQuery(ctx0(), id, query)).map((r) => r.block.id)
+    },
+  })
+  const ctx: Ctx = { db, requestOrgSync: () => {}, formulas: keeper }
+  keeper.open(ctx)
+  await keeper.settled()
+  return ctx
+}
+
+const ids = (list: readonly FormulaCandidate[]) => list.map((c) => c.id)
+
+describe('the formula picker’s nodes', () => {
+  it('in a number place offer the list as its sum and its numbers by its word, and leave the prose row out', async () => {
+    const b = budget(ctx0())
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, 'Gro', NUMBER)
+    expect(ids(got)).toEqual(expect.arrayContaining([b.groceries, ...b.numbers]))
+    expect(ids(got)).not.toContain(b.prose)
+    const sum = got.find((c) => c.id === b.groceries)
+    expect(sum).toMatchObject({ label: 'Groceries', as: 'sum', rows: 3 })
+    expect(sum?.value).toBeUndefined()
+    // The numbers come with their values and their path, in the same answer.
+    expect(got.find((c) => c.id === b.numbers[0])).toMatchObject({
+      label: '12.40',
+      as: 'link',
+      value: { value: { kind: 'number', value: 12.4 } },
+      ancestors: [{ blockId: HOME }, { blockId: b.groceries }],
+    })
+  })
+
+  it('in a place that takes any value offer the prose row too, and each node as a link', async () => {
+    const b = budget(ctx0())
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=')
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, 'Gro', ANY)
+    expect(ids(got)).toEqual(expect.arrayContaining([b.groceries, b.prose, ...b.numbers]))
+    expect(got.every((c) => c.as === 'link')).toBe(true)
+    expect(got.find((c) => c.id === b.prose)?.value).toEqual({ value: { kind: 'text', value: 'Groceries for the weekend' } })
+  })
+
+  it('never offer the formula being edited, nor a formula that reads it', async () => {
+    const b = budget(ctx0())
+    const below = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), below, '=1+')
+    const ctx = await opened()
+    expect(ids(formulaCandidates(ctx, b.total, 'Dou', NUMBER))).toEqual([])
+    expect(ids(formulaCandidates(ctx, b.total, 'Total', ANY))).toEqual([])
+    expect(ids(formulaCandidates(ctx, b.total, 'Rent', NUMBER))).toEqual([b.rent])
+    // Total sums the rows above it, Rent among them, and Double reads Total.
+    expect(ids(formulaCandidates(ctx, b.rent, 'Dou', NUMBER))).toEqual([])
+    expect(ids(formulaCandidates(ctx, b.rent, 'Total', NUMBER))).toEqual([])
+    // A formula below Total is read by none of them: Total and Double are offered there.
+    expect(formulaCandidates(ctx, below, 'Dou', NUMBER)).toMatchObject([{ id: b.double, value: { value: { kind: 'number', value: 1600 } } }])
+    // Double's text links Total, so the word finds it too; the node named it comes first.
+    expect(ids(formulaCandidates(ctx, below, 'Total', NUMBER))).toEqual([b.total, b.double])
+  })
+
+  it('rank the nearest node first among those named alike, whatever the search’s order', async () => {
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=')
+    const near = row(ctx0(), HOME, 'Fuel', 'z0')
+    // Made later, so the search lists it first.
+    const far = row(ctx0(), STEP, 'Fuel', 'zz')
+    const ctx = await opened()
+    expect(ids(formulaCandidates(ctx, self, 'Fuel', ANY))).toEqual([near, far])
+  })
+
+  it('with nothing typed list the rows beside the formula that fit, nearest first', async () => {
+    const b = budget(ctx0())
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, '', NUMBER)
+    // Double, Total and Rent, then Groceries as its sum; the prose row between them doesn't fit.
+    expect(ids(got).slice(0, 4)).toEqual([b.double, b.total, b.rent, b.groceries])
+    expect(ids(got)).not.toContain(b.prose)
+    expect(got[3]).toMatchObject({ as: 'sum', rows: 3 })
+    expect(got[2]?.value).toEqual({ value: { kind: 'number', value: 800 } })
+    // The rows beside Home come after, a list among them taken as its sum.
+    expect(ids(got)).not.toContain(HOME)
+  })
+
+  it('agree with pointing’s fits for every node of the page, in every place', async () => {
+    const b = budget(ctx0())
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=')
+    const ctx = await opened()
+    const page = [b.groceries, ...b.numbers, b.prose, b.rent, b.total, b.double, self]
+    for (const slot of PLACES) {
+      const fits = formulaFits(ctx, self, slot, page)
+      expect(fits[self]).toBeUndefined()
+      const listed = ['Gro', 'Rent', 'Total', 'Double'].flatMap((q) => formulaCandidates(ctx, self, q, slot)).filter((c) => page.includes(c.id))
+      // Each node the picker lists is taken by pointing the same way, and what the picker lists of the page is what pointing takes.
+      expect(
+        listed.filter((c) => fits[c.id] !== c.as).map((c) => c.label),
+        JSON.stringify(slot),
+      ).toEqual([])
+      expect(Object.keys(fits).sort(), JSON.stringify(slot)).toEqual([...new Set(ids(listed))].sort())
+    }
+    // Editing Total, Double reads it: never a fit there.
+    expect(formulaFits(ctx, b.total, NUMBER, page)).not.toHaveProperty(b.double)
+  })
+
+  it('read as many statements for a list of 10 rows as for one of 10,000', async () => {
+    const small = row(ctx0(), HOME, 'Pantry', 'z1')
+    const large = row(ctx0(), HOME, 'Cellar', 'z2')
+    grow(small, 'c1', 10)
+    grow(large, 'c2', 10_000)
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    const ctx = await opened()
+    const pantry = counted(db, () => formulaCandidates(ctx, self, 'Pantry', NUMBER))
+    const cellar = counted(db, () => formulaCandidates(ctx, self, 'Cellar', NUMBER))
+    expect(ids(pantry.result)).toHaveLength(6)
+    expect(ids(cellar.result)).toHaveLength(6)
+    expect(cellar.result[0]).toMatchObject({ as: 'sum', rows: 10_000 })
+    expect(cellar.runs).toBe(pantry.runs)
+  })
+})
+
+/** `n` number rows under `parent`, written straight into the index. */
+function grow(parent: string, prefix: string, n: number): void {
+  const rows = `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(n - 1)})`
+  db.exec(
+    `${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT printf('${prefix}000000-0000-4000-a000-%012d', i), CAST(i % 97 AS TEXT), 0, 0 FROM n`,
+  )
+  db.exec(
+    `${rows} INSERT INTO placements (id, block_id, parent_id, position, created_at) ` +
+      `SELECT printf('${prefix}100000-0000-4000-a000-%012d', i), printf('${prefix}000000-0000-4000-a000-%012d', i), '${parent}', printf('a%08d', i), 0 FROM n`,
+  )
+}
+
+// Every kind of node, each read by the prefilter and by `fitAs` from its cell:
+// the prefilter keeps every node that fits, in every place, and the few more it
+// keeps are those its text can't tell apart, which `fitAs` leaves out.
+describe('the prefilter and the fit rule', () => {
+  it('keep every node that fits, in every place, and keep more only where the text can’t tell', async () => {
+    const c = ctx0()
+    const kinds = row(c, HOME, 'Kinds', 'z9')
+    const at = (n: number) => `k${String(n).padStart(2, '0')}`
+    const parentWithRows = row(c, kinds, 'A parent', at(20))
+    row(c, parentWithRows, 'A child', 'a0')
+    const numberWithRows = row(c, kinds, '7', at(21))
+    row(c, numberWithRows, 'A child', 'a0')
+    const linkWithRows = row(c, kinds, `[[id:${PERSON}][Ana]]`, at(22))
+    row(c, linkWithRows, 'A child', 'a0')
+    const nodes: Record<string, string> = {
+      number: row(c, kinds, '42', at(1)),
+      negative: row(c, kinds, '-3.5', at(2)),
+      spaced: row(c, kinds, '1 000', at(3)),
+      bold: row(c, kinds, '*12*', at(4)),
+      date: row(c, kinds, '<2026-12-10 Thu>', at(5)),
+      'text with a date': row(c, kinds, 'Meet <2026-12-10 Thu>', at(6)),
+      true: row(c, kinds, 'TRUE', at(7)),
+      false: row(c, kinds, 'false', at(8)),
+      'bold true': row(c, kinds, '*TRUE*', at(9)),
+      text: row(c, kinds, 'Some words', at(10)),
+      empty: row(c, kinds, '', at(11)),
+      formula: row(c, kinds, 'Sum =1+2', at(12)),
+      'link row': row(c, kinds, `[[id:${PERSON}][Ana]]`, at(13)),
+      'web link with a number': row(c, kinds, '[[https://example.com][12]]', at(14)),
+      'web link with true': row(c, kinds, '[[https://example.com][TRUE]]', at(15)),
+      'a time': row(c, kinds, '12:30', at(16)),
+      'dotted digits': row(c, kinds, '1.2.3', at(17)),
+      'a parent': parentWithRows,
+      'a number with rows': numberWithRows,
+      'a link row with rows': linkWithRows,
+      'a search node': SEARCH,
+      'a project': PROJECT,
+    }
+    // Kept by the prefilter and left out by the cell: a text holding a date stamp,
+    // digits that read as no number, a row that is one link with rows in a list place.
+    const wider = new Set(['text with a date', 'a time', 'dotted digits', 'a link row with rows'])
+    const ctx = await opened()
+    const read = ctx.formulas?.cellsOf(ctx, Object.values(nodes), { values: false })
+    let fitting = 0
+    const hidden: string[] = []
+    const unexplained: string[] = []
+    for (const slot of PLACES) {
+      const admitted = new Set(
+        db
+          .prepare(`SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND ${formulaFitSql(slot, 'b')}`)
+          .pluck()
+          .all(JSON.stringify(Object.values(nodes))) as string[],
+      )
+      for (const [name, id] of Object.entries(nodes)) {
+        const node = read?.get(id)
+        if (node === null || node === undefined) throw new Error(`${name} wasn't read`)
+        const fits = fitAs(node.fit, slot) !== null
+        const where = `${name} in ${JSON.stringify(slot)}`
+        if (fits) fitting++
+        if (fits && !admitted.has(id)) hidden.push(where)
+        if (!fits && admitted.has(id) && !wider.has(name)) unexplained.push(where)
+      }
+    }
+    expect(hidden).toEqual([])
+    expect(unexplained).toEqual([])
+    // Every kind fits somewhere: the walk is no empty check.
+    expect(fitting).toBeGreaterThan(Object.keys(nodes).length * 2)
+  })
+})

@@ -3,7 +3,7 @@
 // formula (whose result the keeper holds), or the node its one link names.
 // What a row's text yields is `rowValue` in `@aleph/shared`, the one rule.
 
-import { FORMULA_KIND, rowValue, type FormulaValue } from '@aleph/shared'
+import { FORMULA_KIND, rowValue, type FormulaCellKind, type FormulaValue } from '@aleph/shared'
 import { soleLinkTarget } from './canonical.js'
 
 /** What a row yields of itself, as a list keeps it in a byte: its number, nothing, another value, a formula's result, or a link's target's value. */
@@ -35,4 +35,22 @@ export function cellOf(content: string, kind: string | null, mark: '.' | ',', da
   if (value.kind === 'number') return { kind: CELL_NUMBER, num: value.value }
   if (value.kind === 'empty') return EMPTY_CELL
   return { kind: CELL_VALUE, value }
+}
+
+/** What a cell holds, as the fit rule reads it (FX3, docs/plans/fx3-picking-and-pointing.md 2.2). */
+export function cellKind(cell: Cell): FormulaCellKind {
+  switch (cell.kind) {
+    case CELL_NUMBER:
+      return 'number'
+    case CELL_EMPTY:
+      return 'empty'
+    case CELL_FORMULA:
+      return 'formula'
+    case CELL_LINK:
+      return 'link'
+    case CELL_VALUE: {
+      const kind = cell.value.kind
+      return kind === 'date' || kind === 'boolean' || kind === 'number' || kind === 'empty' ? kind : 'text'
+    }
+  }
 }
