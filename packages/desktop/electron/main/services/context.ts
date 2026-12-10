@@ -234,6 +234,8 @@ interface FormulasPort {
   decimalMark(): '.' | ','
   /** A node's property as a formula reads it, worked out without keeping where no cell is kept (FX4). */
   fieldNow(ctx: Ctx, holder: string, def: string): KeptFormula
+  /** Nodes' property worked out now, their slots read together, nothing kept (FX4, the snapshot). */
+  fieldsNow(ctx: Ctx, def: string, holders: readonly string[]): KeptFormula[]
 }
 
 /** The long sorted lists and the Library's orphans kept (`list-kept.ts`). */

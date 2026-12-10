@@ -73,6 +73,13 @@ The desktop works every value out and the phone only draws it, as it draws a sea
 so a value is as current as the snapshot (a formula reading today's date shows the desktop's last result).
 A reader that doesn't know the field shows the `title`, so the version stays 1.
 
+A property set by a formula (FX4, `docs/plans/fx4-formulas-in-fields.md`) is worked out by the desktop
+for each node of the snapshot that has it, and comes in the node's `fields` as any other: one value,
+its text as the desktop shows it at rest, or an error's token (`#REF!`). One still being worked out,
+or empty, is left out. What the node held before the property was set by a formula is not written.
+A value that is a formula is a node of `kind` `formula` with its `formula?`, and a reader draws its
+`value`, or its error's token. The version stays 1.
+
 Every id the snapshot names is a node it holds.
 
 ## A capture: `captures/<id>.json`

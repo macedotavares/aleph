@@ -25,10 +25,10 @@ Showing 50 of 682, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 22 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
@@ -133,9 +133,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1590, most imported first.
+Showing 60 of 1596, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 136 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 137 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 114 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files

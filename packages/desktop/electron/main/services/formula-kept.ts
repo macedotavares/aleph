@@ -618,8 +618,19 @@ export class FormulaKeeper implements KeeperReads {
   fieldNow(ctx: Ctx, holder: string, def: string): KeptFormula {
     if (!this.opened) return { pending: true }
     const world = new Previewing(this, ctx, holder, this.todayIs, this.transient(new Set()))
+    world.slots = this.fields.batchOf(holder)
     const value = world.field(holder, def)
     return world.pending || world.tooLong || world.wanted.size > 0 ? { pending: true } : { value }
+  }
+
+  /** Nodes' property `def` worked out now as `fieldNow` does, their slots read in one statement and kept nowhere (the snapshot, FX4 2.16). */
+  fieldsNow(ctx: Ctx, def: string, holders: readonly string[]): KeptFormula[] {
+    if (this.opened) this.fields.prefetchHolders(ctx.db, def, holders, this.options.decimalMark)
+    try {
+      return holders.map((h) => this.fieldNow(ctx, h, def))
+    } finally {
+      this.fields.endBatch()
+    }
   }
 
   /** The block of a kept list's row, by its index, in one statement: a preview's, which keeps no column. */

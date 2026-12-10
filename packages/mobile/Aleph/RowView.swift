@@ -306,15 +306,46 @@ struct FieldsView: View {
         var out = AttributedString()
         for (i, v) in values.enumerated() {
             if i > 0 { out += AttributedString(", ") }
-            if let node = graph.snapshot?.nodes[v] {
-                var a = AttributedString(node.title)
+            switch Self.shown(v, in: graph.snapshot) {
+            case .result(let text):
+                var a = AttributedString(text)
+                a.font = Face.text(.subheadline).monospacedDigit()
+                out += a
+            case .error(let token):
+                var a = AttributedString(token)
+                a.foregroundColor = Ink.danger
+                out += a
+            case .node(let title):
+                var a = AttributedString(title)
                 a.link = RowText.url(of: v)
                 out += a
-            } else {
-                out += AttributedString(v)
+            case .text(let text):
+                out += AttributedString(text)
             }
         }
         return out
+    }
+
+    /// A value as the line draws it.
+    enum Shown: Equatable {
+        /// A value that is a formula: its result, in the figures FormulaRest uses.
+        case result(String)
+        /// A value that is a formula in error: its token, in the danger ink.
+        case error(String)
+        /// A node: its title, a link to it.
+        case node(String)
+        /// Text, a number or a date, as the Mac wrote it; a property set by a formula comes as its value worked out.
+        case text(String)
+    }
+
+    /// How a value draws (docs/plans/fx4-formulas-in-fields.md, 2.16): a value
+    /// node that is a formula as FormulaRest draws its result, any other node by
+    /// its title, anything else as its text.
+    static func shown(_ value: String, in snapshot: GraphSnapshot?) -> Shown {
+        guard let node = snapshot?.nodes[value] else { return .text(value) }
+        guard let formula = node.formula else { return .node(node.title) }
+        if let error = formula.error { return .error(error.token) }
+        return .result(formula.value ?? "")
     }
 }
 

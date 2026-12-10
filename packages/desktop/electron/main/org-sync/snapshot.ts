@@ -63,7 +63,7 @@ import { CODE_KIND,
   type TagColorValue, present } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
-import type { SnapshotBuilds } from './snapshot-builds.js'
+import type { SnapshotBuilds, SnapshotWorked } from './snapshot-builds.js'
 import { readOrgFileState, unwrittenBlocks } from '../org-file-state.js'
 import { writeCopyText } from '../workspace-files.js'
 import { SETTINGS_DIR, numbersFromIndex } from '../workspace-settings.js'
@@ -78,6 +78,7 @@ import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
 import { getBlockView, placeInView } from '../services/views.js'
+import { computedValues, withComputed, type ComputedValues } from './snapshot-computed.js'
 
 /** How long after the last save the snapshot waits for quiet. */
 const SNAPSHOT_QUIET_MS = 10_000
@@ -235,7 +236,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   if (record === null) return null
   const unwritten = new Set(unwrittenBlocks(db))
   const defs = new Set(data.propDefs.map(d => d.id))
-  const fieldsOf = filledFields(ctx, defs)
+  // A property set by a formula carries its value worked out (`snapshot-computed.ts`): what its nodes held before is left out, as on the Mac (FX4 2.6).
+  const fieldsOf = filledFields(ctx, new Set(data.propDefs.flatMap(d => (d.setBy === 'formula' ? [] : [d.id]))))
 
   // What a load of the file would hold: what the walk from Root reaches,
   // every definition, whose heading is written under Properties whatever
@@ -654,6 +656,8 @@ export class SnapshotWriter {
   private results: Map<string, string[]> | null = null
   /** The last run's filters, by list, run with its results. */
   private filters: Map<string, SnapshotFilter> | null = null
+  /** The last run's properties set by a formula, worked out by the keeper (FX4 2.16), which a flush writes again. */
+  private computed: ComputedValues = new Map()
   private resultsSha = ''
   /**
    * The snapshot the open found current, by its hashes alone: its results
@@ -706,9 +710,9 @@ export class SnapshotWriter {
     this.saved()
   }
 
-  /** The named formulas' results, from the session's keeper. */
-  private formulasOf(ids: readonly string[]): ReadonlyMap<string, SnapshotFormula> {
-    return this.session.formulas?.(ids) ?? new Map()
+  /** The named formulas' results, from the session's keeper, and the last run's values worked out. */
+  private workedOf(ids: readonly string[]): SnapshotWorked {
+    return { formulas: this.session.formulas?.(ids) ?? new Map(), computed: this.computed }
   }
 
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
@@ -766,11 +770,12 @@ export class SnapshotWriter {
       if (snapshot === null) return
       this.keptResults()
       const filters = this.filters ?? new Map<string, SnapshotFilter>()
+      const worked = this.workedOf(formulaNodesOf(snapshot))
       writeSnapshot(
         this.session.folder,
-        withFormulas(
-          withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot))),
-          this.formulasOf(formulaNodesOf(snapshot)),
+        withComputed(
+          withFormulas(withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot))), worked.formulas),
+          worked.computed,
         ),
       )
     } catch (err) {
@@ -808,7 +813,8 @@ export class SnapshotWriter {
       const ran = async () => {
         const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
         const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
-        return results === null || filters === null ? null : { results, filters }
+        const computed = filters === null ? null : await computedValues(ctx, snapshot.computedFields, stop)
+        return results === null || filters === null || computed === null ? null : { results, filters, computed }
       }
       const run = await Promise.race([ran(), waited])
       if (run === null) putBack()
@@ -818,10 +824,11 @@ export class SnapshotWriter {
       if (run !== null) {
         this.results = run.results
         this.filters = run.filters
+        this.computed = run.computed
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.formulasOf(snapshot.formulaNodes))
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -877,15 +884,17 @@ export class SnapshotWriter {
       const stop = () => this.closed || this.session.ctx()?.db !== ctx.db
       const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
       const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
-      if (results === null || filters === null) {
+      const computed = filters === null ? null : await computedValues(ctx, snapshot.computedFields, stop)
+      if (results === null || filters === null || computed === null) {
         putBack()
         return
       }
       this.results = results
       this.filters = filters
+      this.computed = computed
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.formulasOf(snapshot.formulaNodes))
+      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.workedOf(snapshot.formulaNodes))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

@@ -982,6 +982,12 @@ describe('the snapshot’s thread (EA12b)', () => {
       expect(present(fromHere.nodes[SEARCH]).results).toEqual([WRITE])
       expect(fromHere.siteIcons).toEqual(icons)
       expect(snapshotProblems(fromHere)).toEqual([])
+      // What the keeper worked out crosses to the thread whole (FX4 2.16); a write takes the snapshot its build left.
+      const worked = { formulas: new Map(), computed: new Map([[SEARCH, [{ field: 'total', values: ['36'] }]]]) }
+      await Promise.all([here.build(), thread.build()]).then(() => here.write(results, built.orgSha256, icons, new Map(), worked))
+      const workedHere = read()
+      await thread.write(results, built.orgSha256, icons, new Map(), worked)
+      expect([read(), present(workedHere.nodes[SEARCH]).fields?.at(-1)]).toEqual([workedHere, { field: 'total', values: ['36'] }])
       // A write the files lack waits for its save's snapshot.
       markIndexDirty(db)
       expect(await thread.build()).toBeNull()

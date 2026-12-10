@@ -437,6 +437,16 @@ export class KeptFields {
     return readSlots(db, [parts.holder], [parts.def, ...(f.parsed?.links ?? [])], mark).get(parts.holder) ?? new Map<string, Slot>()
   }
 
+  /** `prefetch` for nodes' property `def`, as asked: the snapshot's batch (FX4 2.16). */
+  prefetchHolders(db: Database, def: string, holders: readonly string[], mark: '.' | ','): void {
+    this.prefetch(
+      db,
+      holders.map((h) => formulaCellKey(h, def)),
+      mark,
+      true,
+    )
+  }
+
   /**
    * The slots the cells of `keys` read of their nodes, in one statement for
    * each definition (FX4 step 7), kept until `endBatch` and nowhere after:

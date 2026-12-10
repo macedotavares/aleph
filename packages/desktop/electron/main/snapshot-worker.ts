@@ -31,7 +31,10 @@ port.on('message', (message: SnapshotRequest) => {
       break
     case 'write':
       try {
-        builder.write(new Map(message.results), message.sha, message.siteIcons, new Map(message.filters), new Map(message.formulas))
+        builder.write(new Map(message.results), message.sha, message.siteIcons, new Map(message.filters), {
+          formulas: new Map(message.formulas),
+          computed: new Map(message.computed),
+        })
         reply({ id: message.id, written: true })
       } catch (err) {
         // why: the error goes back in the reply, and the main process throws it there.

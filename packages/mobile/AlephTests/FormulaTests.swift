@@ -43,6 +43,24 @@ private func formulaRow(_ snapshot: GraphSnapshot, _ title: String) -> SnapshotN
 @Test func theBudgetsRowsAreAllInTheSnapshot() throws {
     let snapshot = try fixture()
     let formulas = snapshot.nodes.values.filter { $0.kind == "formula" }
-    #expect(formulas.count == 7)
+    // The budget's seven, and the two invoices' Notes (FX4).
+    #expect(formulas.count == 9)
     #expect(formulas.allSatisfy { $0.formula != nil })
+}
+
+// A property's values on the phone (docs/plans/fx4-formulas-in-fields.md,
+// 2.16): a value that is a formula draws its result, or its error's token; a
+// property set by a formula comes as the value the Mac worked out, as text.
+@Test func aFormulaValueDrawsItsResultAndAComputedPropertyItsValue() throws {
+    let snapshot = try fixture()
+    let invoice = formulaRow(snapshot, "Invoice 7")
+    let fields = try #require(invoice.fields)
+    #expect(fields.map { snapshot.fields[$0.field]?.name } == ["total", "note"])
+    #expect(fields.flatMap { $0.values.map { FieldsView.shown($0, in: snapshot) } } == [.text("36"), .result("24")])
+    let inError = try #require(formulaRow(snapshot, "Invoice 8").fields)
+    #expect(inError.flatMap { $0.values.map { FieldsView.shown($0, in: snapshot) } } == [.text("#REF!"), .error("#DIV/0!")])
+    // A value that is a node and no formula: its title.
+    let project = formulaRow(snapshot, "Project")
+    let status = try #require(project.fields?.first)
+    #expect(FieldsView.shown(status.values[0], in: snapshot) == .node(snapshot.nodes[status.values[0]]!.title))
 }

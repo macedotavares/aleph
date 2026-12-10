@@ -407,6 +407,22 @@ describe('the keeper’s reads of properties', () => {
     expect(keeper.fieldNow(ctx, LOOSE, PRICE)).toEqual(num(7))
     expect(JSON.stringify(keeper.sizes())).toBe(before)
   })
+
+  it('work a property out for many nodes at once, as one by one, keeping nothing (the snapshot)', async () => {
+    const { ctx, keeper } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const before = JSON.stringify(keeper.sizes())
+    const holders = [INV1, INV2, LOOSE]
+    const batch = counted(db, () => keeper.fieldsNow(ctx, TOTAL, holders))
+    const single = counted(db, () => holders.map((h) => keeper.fieldNow(ctx, h, TOTAL)))
+    expect(batch.result).toEqual(single.result)
+    expect(batch.result.slice(0, 2)).toEqual([num(36), num(0)])
+    // The holders' slots in one statement; one by one, a statement or more each.
+    expect(batch.runs).toBe(1)
+    expect(single.runs).toBeGreaterThan(holders.length)
+    expect(JSON.stringify(keeper.sizes())).toBe(before)
+  })
 })
 
 describe('a property across a list’s rows', () => {

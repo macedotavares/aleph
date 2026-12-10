@@ -437,6 +437,8 @@ export class Previewing extends Evaluating {
     this.t.cells.add(key)
     try {
       const inner = new Previewing(this.keeper, this.ctx, holder, this.today, this.t)
+      // THIS's slots read with the outer world's, for a batch's cells (FX4 2.16): none read one by one and kept.
+      if (holder === this.self) inner.slots = this.slots
       const { value } = evaluateFormula(parsed, inner, this.t.options)
       this.pending ||= inner.pending
       this.tooLong ||= inner.tooLong
