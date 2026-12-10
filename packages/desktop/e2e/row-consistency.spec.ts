@@ -115,11 +115,11 @@ test.describe('a property definition shows the same settings everywhere', () => 
     try {
       await gotoSection(page, 'Properties')
       await expand(page, 'notes')
-      expect(await settingsLabels(page)).toEqual(['Type', 'Multi', 'Fill from the parent', 'Default'])
+      expect(await settingsLabels(page)).toEqual(['Type', 'Set by', 'Multi', 'Fill from the parent', 'Default'])
 
       await rowWithText(page, 'notes').locator('.outline-item-bullet').first().dblclick()
       await page.waitForTimeout(500)
-      expect(await settingsLabels(page)).toEqual(['Type', 'Multi', 'Fill from the parent', 'Default'])
+      expect(await settingsLabels(page)).toEqual(['Type', 'Set by', 'Multi', 'Fill from the parent', 'Default'])
     } finally {
       await ws.close()
     }

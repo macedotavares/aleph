@@ -30,8 +30,8 @@ Showing 50 of 680, most imported first.
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 22 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
@@ -198,14 +198,14 @@ Showing 60 of 1579, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1714, most imported first.
+Showing 60 of 1715, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 45 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 41 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 36 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 37 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files

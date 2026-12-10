@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import type { PrimitiveType, PropertyDefinition, ValuesMode } from '@aleph/shared'
+import type { FieldSetBy, PrimitiveType, PropertyDefinition, ValuesMode } from '@aleph/shared'
 import { effectiveValuesMode } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -39,33 +39,35 @@ const PropertyDefinitionTypesContext = createContext<ReadonlyMap<string, Primiti
 // And each one's Values choice as it binds on its type, for the rows the
 // field draws under that setting and hides while it is another
 // (`lib/definition-rows.ts`): its search under Nodes, its Options under
-// Fixed options. From the same fetch, so the two never disagree. Read by
+// Fixed options. And its Set by, for its formula drawn under Set by ·
+// Formula (FX4). From the same fetch, so the three never disagree. Read by
 // id from a store, so a change of one field's choice renders that field's
 // rows alone, where a new map in context would render every row on screen.
-interface ModesStore {
-  get: (id: string) => ValuesMode | null
+interface IdStore<V> {
+  /** Undefined for a block that is no definition, and before the first fetch. */
+  get: (id: string) => V | undefined
   subscribe: (listener: () => void) => () => void
-  set: (next: ReadonlyMap<string, ValuesMode>) => void
+  set: (next: ReadonlyMap<string, V>) => void
 }
 
-function modesStore(): ModesStore {
-  let modes: ReadonlyMap<string, ValuesMode> = new Map()
+function idStore<V>(): IdStore<V> {
+  let held: ReadonlyMap<string, V> = new Map()
   const listeners = new Set<() => void>()
   return {
-    get: (id) => modes.get(id) ?? null,
+    get: (id) => held.get(id),
     subscribe: (listener) => {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
     set: (next) => {
-      if (next === modes) return
-      modes = next
+      if (next === held) return
+      held = next
       for (const listener of listeners) listener()
     },
   }
 }
 
-const PropertyDefinitionModesContext = createContext<ModesStore | null>(null)
+const PropertyDefinitionModesContext = createContext<{ modes: IdStore<ValuesMode>; setBy: IdStore<FieldSetBy | null> } | null>(null)
 
 /** Each definition's Values choice as it binds on its type. */
 function modesOf(defs: readonly PropertyDefinition[]): Map<string, ValuesMode> {
@@ -81,8 +83,9 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
   const version = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
   const [types, setTypes] = useState<ReadonlyMap<string, PrimitiveType> | null>(null)
   const [modes, setModes] = useState<ReadonlyMap<string, ValuesMode> | null>(null)
-  const store = useMemo(modesStore, [])
+  const store = useMemo(() => ({ modes: idStore<ValuesMode>(), setBy: idStore<FieldSetBy | null>() }), [])
   const lastModes = useRef<ReadonlyMap<string, ValuesMode> | null>(null)
+  const lastSetBy = useRef<ReadonlyMap<string, FieldSetBy | null> | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -97,7 +100,9 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
         setTypes(prev => keepSame(prev, next))
         const nextModes = keepSame(lastModes.current, modesOf(defs))
         lastModes.current = nextModes
-        store.set(nextModes)
+        lastSetBy.current = keepSame(lastSetBy.current, new Map(defs.map(d => [d.id, d.setBy])))
+        store.setBy.set(lastSetBy.current)
+        store.modes.set(nextModes)
         setModes(nextModes)
       })
       .catch(() => {
@@ -146,7 +151,17 @@ const NO_SUBSCRIPTION = () => () => {}
  * the provider, and before the first fetch.
  */
 export function usePropertyDefinitionMode(id: string | null): ValuesMode | null {
-  const store = useContext(PropertyDefinitionModesContext)
-  const read = useCallback(() => (store === null || id === null ? null : store.get(id)), [store, id])
+  const store = useContext(PropertyDefinitionModesContext)?.modes
+  const read = useCallback(() => (store === undefined || id === null ? null : (store.get(id) ?? null)), [store, id])
+  return useSyncExternalStore(store?.subscribe ?? NO_SUBSCRIPTION, read)
+}
+
+/**
+ * A definition's Set by (FX4): null for You, undefined for a block that is no
+ * definition, outside the provider, and before the first fetch.
+ */
+export function usePropertyDefinitionSetBy(id: string | null): FieldSetBy | null | undefined {
+  const store = useContext(PropertyDefinitionModesContext)?.setBy
+  const read = useCallback(() => (store === undefined || id === null ? undefined : store.get(id)), [store, id])
   return useSyncExternalStore(store?.subscribe ?? NO_SUBSCRIPTION, read)
 }

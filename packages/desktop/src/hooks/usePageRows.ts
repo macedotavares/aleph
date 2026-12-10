@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type SearchQuery } from '@aleph/shared'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../contexts/PropertyDefinitionsContext.js'
 import { definitionRows } from '../lib/definition-rows.js'
 import { isWhole } from '../lib/held-list.js'
 import { withTagSlots } from '../lib/tag-slots.js'
@@ -71,7 +71,8 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
   // title (`TitleSettingsRows`), and hides its search while Values isn't
   // Nodes: the list leaves them out (`lib/definition-rows.ts`).
   const definitionMode = usePropertyDefinitionMode(isSearchKind ? null : hoistedBlockId)
-  const ownRows = useMemo(() => definitionRows(definitionMode, pageItems, true), [definitionMode, pageItems])
+  const definitionSetBy = usePropertyDefinitionSetBy(isSearchKind ? null : hoistedBlockId)
+  const ownRows = useMemo(() => definitionRows(definitionMode, definitionSetBy, pageItems, true), [definitionMode, definitionSetBy, pageItems])
   const items = ownRows.listed
   // The rows the list leaves out, for a long list's window, which draws by index.
   const drawnElsewhere = useMemo(() => {

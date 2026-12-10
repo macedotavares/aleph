@@ -1384,7 +1384,7 @@ describe('a gesture made at the key', () => {
     createSourceSearch(ctx, STATUS)
     const b = createBlock(ctx, 'b', null, STATUS, generateKeyBetween(last(), null))
     // Fixed options: the Options under Values, the search hidden, a and b below.
-    const drawn = () => definitionRows('fixed', getChildren(ctx, STATUS), true).listed
+    const drawn = () => definitionRows('fixed', null, getChildren(ctx, STATUS), true).listed
     const rowOf = (id: string) => present(getChildren(ctx, STATUS).find((r) => r.block.id === id))
     expect(drawn().map((r) => r.block.content)).toEqual(['a', 'b'])
     expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'a', 'search', 'b'])

@@ -21,7 +21,7 @@ import { useSearchQuery } from '../../hooks/useSearchQuery.js'
 import type { SearchQuery } from '@aleph/shared'
 import { useSearchResults } from '../../hooks/useSearchResults.js'
 import { useNewResultsLook } from '../../hooks/useNewResultsLook.js'
-import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../../contexts/PropertyDefinitionsContext.js'
 import { definitionRows } from '../../lib/definition-rows.js'
 import { useAddTagSlotRow } from '../../hooks/useAddTagSlotRow.js'
 import { useInheritedTagFieldsLoaded } from '../../hooks/useTagExtends.js'
@@ -235,7 +235,11 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // while Values is anything else (`lib/definition-rows.ts`). Everything
   // else reads the children as the file holds them.
   const definitionMode = usePropertyDefinitionMode(isPropertyDefinition ? item.block.id : null)
-  const ownRows = useMemo(() => definitionRows(definitionMode, children, hasDefinitionRows), [definitionMode, children, hasDefinitionRows])
+  const definitionSetBy = usePropertyDefinitionSetBy(isPropertyDefinition ? item.block.id : null)
+  const ownRows = useMemo(
+    () => definitionRows(definitionMode, definitionSetBy, children, hasDefinitionRows),
+    [definitionMode, definitionSetBy, children, hasDefinitionRows],
+  )
   const addTagSlotRow = useAddTagSlotRow()
   // A tag's Fields or Template: a list that ends in its + row
   // (docs/plans/tag-page-config-only.md).

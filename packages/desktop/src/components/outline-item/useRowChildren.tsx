@@ -54,8 +54,10 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
   const heldFirstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && present(childrenHeld.runs[0])[0] === 0 ? present(childrenHeld.runs[0])[1] : null
   const firstRun =
     heldFirstRun === null || listedChildren === children ? heldFirstRun : children.slice(0, heldFirstRun).filter((c) => listedChildren.includes(c)).length
-  const valuesKeys = !collapsed && hasSettingsRows ? ownRows.values.map((c) => c.placement.id) : NO_KEYS
-  const valuesArrive = useOwnRowsArrive(valuesKeys.length > 0, !collapsed && hasDefinitionRows && definitionMode !== null && !childrenLoading)
+  // The setting a field's own rows are drawn under, while they are drawn (`under` is null with none).
+  const valuesUnder = collapsed || !hasSettingsRows ? null : ownRows.under
+  const valuesKeys = valuesUnder === null ? NO_KEYS : ownRows.values.map((c) => c.placement.id)
+  const valuesArrive = useOwnRowsArrive(valuesUnder, !collapsed && hasDefinitionRows && definitionMode !== null && !childrenLoading)
   const rowKeys = entryRowKeys(entries, item.block.id)
   const childKeys =
     hasChildren && !collapsed

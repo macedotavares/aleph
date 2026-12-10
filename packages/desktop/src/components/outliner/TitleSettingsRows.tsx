@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../../contexts/PropertyDefinitionsContext.js'
 import { useChildren } from '../../hooks/useChildren.js'
 import { definitionRows, useOwnRowsArrive } from '../../lib/definition-rows.js'
 import { OutlineItem } from '../OutlineItem.js'
@@ -15,11 +15,12 @@ import type { OnHoist } from './types.js'
  */
 export function TitleSettingsRows({ blockId, ancestorIds, onHoist }: { blockId: string; ancestorIds: string[]; onHoist: OnHoist }) {
   const mode = usePropertyDefinitionMode(blockId)
+  const setBy = usePropertyDefinitionSetBy(blockId)
   // The page's own list, the one its rows come from, read whatever the choice,
   // so a choice of Values finds it read.
   const { items, loading } = useChildren(blockId, mode !== null)
-  const own = useMemo(() => definitionRows(mode, items, true).values, [mode, items])
-  const arrives = useOwnRowsArrive(own.length > 0, mode !== null && !loading)
+  const { values: own, under } = useMemo(() => definitionRows(mode, setBy, items, true), [mode, setBy, items])
+  const arrives = useOwnRowsArrive(under, mode !== null && !loading)
   const ancestorKey = ancestorIds.join('/')
   const valuesRows = useMemo(() => {
     if (own.length === 0) return undefined

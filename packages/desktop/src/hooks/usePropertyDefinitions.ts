@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { BlockWithPlacement, PropertyDefinition, ValuesMode, PropertyDefinitionPatch, TagFieldSettingPatch } from '@aleph/shared'
+import type { BlockWithPlacement, FieldSetBy, PropertyDefinition, ValuesMode, PropertyDefinitionPatch, TagFieldSettingPatch } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -61,6 +61,20 @@ export function usePropertyDefinitions() {
     }, id)
   }, [update, bump])
 
+  // Who sets the property, and for Formula its formula: written as `=` last
+  // under the definition when it has none, one undo step with the setting
+  // (FX4, docs/plans/fx4-formulas-in-fields.md 2.5). Leaving Formula keeps the
+  // formula, hidden, and coming back finds it. Returns the formula it wrote,
+  // for the caller to put the caret in.
+  const setSetBy = useCallback(async (id: string, setBy: FieldSetBy | null): Promise<BlockWithPlacement | null> => {
+    return historyStore.batch(`property-set-by-${id}`, async () => {
+      await update(id, { setBy })
+      const made = setBy === 'formula' ? await localDataService.createFieldFormula(id) : null
+      if (made !== null) bump()
+      return made
+    }, id)
+  }, [update, bump])
+
   const remove = useCallback(async (id: string) => {
     // Deleting a definition is one row in `trash`, so `trashBlock` is the
     // command and `restoreBlock` the inverse — no new kind needed.
@@ -79,7 +93,7 @@ export function usePropertyDefinitions() {
     bump()
   }, [refresh, bump])
 
-  return { definitions: definitions ?? NONE, create, update, setValuesMode, remove, refresh, setTagSetting }
+  return { definitions: definitions ?? NONE, create, update, setValuesMode, setSetBy, remove, refresh, setTagSetting }
 }
 
 /** The patch that puts back what `patch` names, read off the definition as it stands. */

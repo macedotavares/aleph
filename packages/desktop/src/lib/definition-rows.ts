@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { OPTIONS_KIND, type ValuesMode } from '@aleph/shared'
+import { FORMULA_KIND, OPTIONS_KIND, type FieldSetBy, type ValuesMode } from '@aleph/shared'
 
 // A field's own rows, and where they show (docs/plans/one-field-type-for-writing.md,
 // section 7; your answers of 2026-11-24 and 2026-11-25). A setting's own
@@ -16,9 +16,14 @@ interface KindedRow {
   block: { kind?: string | null | undefined }
 }
 
+/** The setting a definition's own rows are drawn under: Values, or Set by for its formula (FX4). */
+export type OwnRowsUnder = 'values' | 'set-by'
+
 export interface DefinitionRows<T> {
-  /** Drawn under the Values row, in their order. */
+  /** Drawn under a setting, in their order: Values' rows, or the formula under Set by. */
   values: T[]
+  /** The setting `values` sit under; null when they are none. */
+  under: OwnRowsUnder | null
   /** Drawn below the settings, as the definition's children. */
   listed: T[]
 }
@@ -26,44 +31,69 @@ export interface DefinitionRows<T> {
 /**
  * Where a definition's children show. `mode` is the field's Values choice
  * as it binds on its type (`effectiveValuesMode`), null for a row that is
- * no definition; `nested` says whether the settings are drawn there, so a
- * setting's own rows have a row to sit under. Without them, its rows stay
- * among the children, and each still hides while Values isn't its own.
+ * no definition; `setBy` is its Set by; `nested` says whether the settings
+ * are drawn there, so a setting's own rows have a row to sit under. Without
+ * them, its rows stay among the children, and each still hides while its
+ * choice isn't made.
+ *
+ * Set by · Formula (FX4, docs/plans/fx4-formulas-in-fields.md 2.5): the
+ * first formula child is the property's formula, drawn under Set by, and
+ * kept, hidden, while Set by is anything else. While it is Formula, Values
+ * hides with its rows. A later formula child is an ordinary row.
  */
 export function definitionRows<T extends KindedRow>(
   mode: ValuesMode | null,
+  setBy: FieldSetBy | null | undefined,
   rows: readonly T[],
   nested: boolean,
 ): DefinitionRows<T> {
-  if (mode === null) return { values: [], listed: rows as T[] }
-  const own = (row: T): 'search' | 'options' | null =>
-    row.block.kind === 'search' ? 'search' : row.block.kind === OPTIONS_KIND ? 'options' : null
-  const under = mode === 'nodes' ? 'search' : mode === 'fixed' ? 'options' : null
+  if (mode === null) return { values: [], under: null, listed: rows as T[] }
+  const byFormula = setBy === 'formula'
+  const formula = rows.find((row) => row.block.kind === FORMULA_KIND)
   const values: T[] = []
   const listed: T[] = []
   for (const row of rows) {
-    const kind = own(row)
-    if (nested && kind !== null && kind === under) values.push(row)
-    // The search is kept, hidden, while Values isn't Nodes, and the Options
-    // list while Values isn't Fixed options: the cell reads it only then.
-    else if (kind === 'search' && mode !== 'nodes') continue
-    else if (kind === 'options' && mode !== 'fixed') continue
-    else listed.push(row)
+    const goes = row === formula ? formulaGoes(byFormula) : ownRowGoes(ownKind(row), mode, byFormula)
+    if (goes === 'own' && nested) values.push(row)
+    else if (goes !== 'hidden') listed.push(row)
   }
-  return values.length === 0 && listed.length === rows.length ? { values, listed: rows as T[] } : { values, listed }
+  const under = values.length === 0 ? null : byFormula ? 'set-by' : 'values'
+  return { values, under, listed: values.length === 0 && listed.length === rows.length ? (rows as T[]) : listed }
+}
+
+/** The property's formula: under Set by while it is Formula, hidden and kept otherwise. */
+function formulaGoes(byFormula: boolean): 'own' | 'hidden' {
+  return byFormula ? 'own' : 'hidden'
+}
+
+/** A setting's own row by its kind: a Nodes field's search, a Fixed options field's Options; null for any other row. */
+function ownKind(row: KindedRow): 'search' | 'options' | null {
+  return row.block.kind === 'search' ? 'search' : row.block.kind === OPTIONS_KIND ? 'options' : null
 }
 
 /**
- * Whether a setting's own rows arrive now: drawn in this render, and absent
- * from the last one that had the field's settings and its rows read. A
- * choice of Values brings them (motion rule 4: their space opens on the row
- * spring and they fade in at `base`);
- * opening the field, or its page, puts them in place with the rest
- * (rule 2). Read once, as their list mounts.
+ * Where a row other than the property's formula goes: under its setting
+ * while its choice is made, hidden and kept while it isn't (the cell reads
+ * it only then), and every other row among the children. While Set by is
+ * Formula, Values hides with its rows.
  */
-export function useOwnRowsArrive(shown: boolean, settled: boolean): boolean {
-  const last = useRef<{ shown: boolean; settled: boolean } | null>(null)
-  const arrives = shown && last.current !== null && last.current.settled && !last.current.shown
+function ownRowGoes(kind: 'search' | 'options' | null, mode: ValuesMode, byFormula: boolean): 'own' | 'hidden' | 'listed' {
+  if (kind === null) return 'listed'
+  const chosen = !byFormula && (kind === 'search' ? mode === 'nodes' : mode === 'fixed')
+  return chosen ? 'own' : 'hidden'
+}
+
+/**
+ * Whether a setting's own rows arrive now: drawn in this render under
+ * `shown`'s setting, and drawn under no setting or another in the last one
+ * that had the field's settings and its rows read. A choice of Values or of
+ * Set by brings them (motion rule 4: their space opens on the row spring and
+ * they fade in at `base`); opening the field, or its page, puts them in
+ * place with the rest (rule 2). Read once, as their list mounts.
+ */
+export function useOwnRowsArrive(shown: OwnRowsUnder | null, settled: boolean): boolean {
+  const last = useRef<{ shown: OwnRowsUnder | null; settled: boolean } | null>(null)
+  const arrives = shown !== null && last.current !== null && last.current.settled && last.current.shown !== shown
   useEffect(() => {
     last.current = { shown, settled }
   })

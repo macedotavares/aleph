@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { PROPERTY_TYPE_LABELS, VALUES_MODE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId, present } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type FieldSetBy, present } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -19,7 +19,8 @@ import { recordFillFieldDefault } from '../services/history/index.js'
 import { RowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { arriveAsSpace, leaveAsSpace } from '../lib/row-leave.js'
-import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../contexts/PropertyDefinitionsContext.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 
 // A property definition's settings, as rows inside the outline.
 //
@@ -216,11 +217,16 @@ const DATE_DEFAULTS: Array<Choice<string | null>> = [
   ...defaultVariablesFor('date').map(v => ({ value: v.id, label: v.label })),
 ]
 
-// Who sets a Date: the user, or a system variable shown live.
-const SET_BY_CHOICES: Array<Choice<SystemVariableId | null>> = [
-  { value: null, label: 'You' },
-  ...liveVariablesFor('date').map(v => ({ value: v.id, label: v.label })),
-]
+// Who sets a property: the user, a system variable shown live (a Date's
+// Created or Updated), or a formula worked out for each node that has the
+// property (FX4, docs/plans/fx4-formulas-in-fields.md 2.5), on every type.
+function setByChoices(type: PrimitiveType): Array<Choice<FieldSetBy | null>> {
+  return [
+    { value: null, label: 'You' },
+    ...liveVariablesFor(type).map(v => ({ value: v.id, label: v.label })),
+    { value: 'formula', label: 'Formula' },
+  ]
+}
 
 const BOOLEAN_DEFAULTS: Array<Choice<string | null>> = [
   { value: null, label: 'None' },
@@ -460,7 +466,8 @@ export interface SettingRows {
 }
 
 /**
- * Values' own rows, a level in. A choice that brings them opens their space
+ * A setting's own rows, a level in: Values' (its search, its Options), or
+ * Set by · Formula's formula (FX4). A choice that brings them opens their space
  * on the row spring, pushing the settings after Values and the rows below
  * down, while they fade in at `base`, as a row an edit brings arrives
  * (`arriveAsSpace`, motion rule 4); opening the field or its page puts them
@@ -489,16 +496,103 @@ function OwnRows({ rows, leaves }: { rows: SettingRows; leaves: RefObject<boolea
   )
 }
 
+/**
+ * Which settings a definition shows, by its type, its Values choice and its
+ * Set by. `Values` and `Suggest saved` only where they bind: a boolean
+ * already defines its two values and a date comes from the calendar, so
+ * those definitions show neither. Nodes is a Values choice on a Free field
+ * alone; one stored on another type shows as Freeform
+ * (docs/plans/one-field-type-for-writing.md). Set by a variable or a
+ * formula, the field shows its one value, read only, and what the user sets
+ * hides, kept as it was; Set by · Formula's settings are Type, Set by and
+ * the formula under it (FX4 2.5). A setting's own rows show under it when
+ * there are any.
+ */
+function shownSettings(type: PrimitiveType, mode: ValuesMode, setBy: FieldSetBy | null, hasOwnRows: boolean) {
+  const byFormula = setBy === 'formula'
+  const yours = setBy === null
+  const values = !byFormula && capabilitiesFor(type).options
+  return {
+    formulaRows: byFormula && hasOwnRows,
+    multi: yours,
+    relations: !byFormula && relationsApply(type, mode),
+    values,
+    ownRows: values && hasOwnRows,
+    suggest: !byFormula && suggestionsApply(type, mode),
+    fromParent: yours,
+    default: yours && mode !== 'nodes',
+  }
+}
+
+/** A field whose values can be nodes: they can list who points at them, and its holder can be part of its value. */
+function RelationRows({ def, patch, onTagSetting }: {
+  def: PropertyDefinition
+  patch: (p: PropertyDefinitionPatch) => Promise<void>
+  onTagSetting: (tag: string, p: TagFieldSettingPatch) => Promise<void>
+}) {
+  return (
+    <>
+      <InverseNameRow value={def.inverseName} partOf={def.partOf} onSet={(inverseName) => patch({ inverseName })} />
+      <SettingRow
+        label={partOfLine(def)}
+        labelContent={partOfLineContent(def)}
+        value={def.partOf}
+        choices={ON_OFF_CHOICES}
+        onPick={(partOf) => patch({ partOf })}
+      />
+      {/* A field on two tags or more sets them apart, a row a tag. */}
+      {def.tagSettings.length > 1 &&
+        def.tagSettings.map((setting) => (
+          <TagSettingRow key={setting.tag} def={def} setting={setting} onSet={(p) => onTagSetting(setting.tag, p)} />
+        ))}
+    </>
+  )
+}
+
+/** The offer to fill the empty fields of the nodes already tagged with a new default. */
+function FillOfferDialog({ def, offer, onDone }: { def: PropertyDefinition; offer: { count: number; value: string }; onDone: () => void }) {
+  const name = contentToPlainText(def.name)
+  return (
+    <ConfirmDialog
+      title={`Fill the empty ${name} values?`}
+      body={
+        // A whole sentence per count (docs/plans/copy-rewrite.md).
+        offer.count === 1 ? (
+          <p>
+            In <strong>1 node</strong>, {name} is empty. It takes{' '}
+            <strong>{defaultLabel(def.type, offer.value)}</strong>, the new default. Undo empties it again.
+          </p>
+        ) : (
+          <p>
+            In <strong>{offer.count.toLocaleString('en')} nodes</strong>, {name} is empty. Each takes{' '}
+            <strong>{defaultLabel(def.type, offer.value)}</strong>, the new default. Undo empties them again.
+          </p>
+        )
+      }
+      confirmLabel="Fill"
+      onConfirm={() => {
+        onDone()
+        void recordFillFieldDefault(def.id)
+      }}
+      onCancel={onDone}
+    />
+  )
+}
+
 export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: string; valuesRows?: SettingRows | undefined }) {
-  const { definitions, update, setValuesMode, setTagSetting } = usePropertyDefinitions()
+  const { definitions, update, setValuesMode, setSetBy, setTagSetting } = usePropertyDefinitions()
   const { ensureExpanded } = useCollapseContext()
+  const { requestFocus } = useOutlinerContext()
   const def = definitions.find(d => d.id === propertyId)
-  // The Values choice from where the rows under it read it, so the rows that
-  // follow from it and the rows drawn under it change in one frame.
+  // The Values and Set by choices from where the rows under them read them,
+  // so the rows that follow from them and the rows drawn under them change in
+  // one frame.
   const drawnMode = usePropertyDefinitionMode(propertyId)
-  // Whether Values' own rows, drawn last time, go with this render: read by
-  // them as they unmount, in this render's commit (`OwnRows`).
+  const drawnSetBy = usePropertyDefinitionSetBy(propertyId)
+  // Whether the rows drawn last time under Values, or under Set by, go with
+  // this render: read by them as they unmount, in this render's commit (`OwnRows`).
   const ownRowsLeave = useRef(false)
+  const formulaRowsLeave = useRef(false)
 
   const patch = useCallback(
     async (p: PropertyDefinitionPatch): Promise<void> => {
@@ -521,18 +615,15 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
 
   if (!def) {
     ownRowsLeave.current = false
+    formulaRowsLeave.current = false
     return null
   }
-  // `Values` and `Suggest saved` only where they bind. A boolean already
-  // defines its two values and a date comes from the calendar, so those
-  // definitions show neither. Nodes is a Values choice on a Free field
-  // alone; one stored on another type shows as Freeform
-  // (docs/plans/one-field-type-for-writing.md).
-  const caps = capabilitiesFor(def.type)
   const mode = drawnMode ?? effectiveValuesMode(def.type, def.valuesMode)
-  const valuesChoices = caps.nodes ? VALUES_CHOICES : VALUES_CHOICES.filter((c) => c.value !== 'nodes')
-  const ownRowsShown = caps.options && valuesRows !== undefined && valuesRows.keys.length > 0
-  ownRowsLeave.current = !ownRowsShown
+  const setBy = drawnSetBy === undefined ? def.setBy : drawnSetBy
+  const valuesChoices = capabilitiesFor(def.type).nodes ? VALUES_CHOICES : VALUES_CHOICES.filter((c) => c.value !== 'nodes')
+  const shown = shownSettings(def.type, mode, setBy, valuesRows !== undefined && valuesRows.keys.length > 0)
+  ownRowsLeave.current = !shown.ownRows
+  formulaRowsLeave.current = !shown.formulaRows
 
   return (
     <div className="settings-rows">
@@ -542,16 +633,23 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
         choices={TYPE_CHOICES}
         onPick={(type) => patch({ type })}
       />
-      {liveVariablesFor(def.type).length > 0 && (
-        <SettingRow
-          label="Set by"
-          value={def.setBy}
-          choices={SET_BY_CHOICES}
-          onPick={(setBy) => patch({ setBy })}
-        />
+      <SettingRow
+        label="Set by"
+        value={setBy}
+        choices={setByChoices(def.type)}
+        // Formula writes its `=` under the definition when it has none, and
+        // the caret goes after it, where the picker lists the functions.
+        onPick={async (next) => {
+          const made = await setSetBy(propertyId, next)
+          if (made !== null) requestFocus(made.block.id, made.block.content.length)
+        }}
+      />
+      {shown.formulaRows && (
+        // The property's formula, under Set by a level in, as Values' rows
+        // sit under Values: the formula row any formula is (rule §10).
+        <OwnRows rows={present(valuesRows)} leaves={formulaRowsLeave} />
       )}
-      {/* Set by a system variable, the field shows its one value, read only. */}
-      {def.setBy === null && (
+      {shown.multi && (
         <SettingRow
           label="Multi"
           value={def.multi}
@@ -559,26 +657,8 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
           onPick={(multi) => patch({ multi })}
         />
       )}
-      {relationsApply(def.type, mode) && (
-        // A field whose values can be nodes: they can list who points at
-        // them, and its holder can be part of its value.
-        <>
-          <InverseNameRow value={def.inverseName} partOf={def.partOf} onSet={(inverseName) => patch({ inverseName })} />
-          <SettingRow
-            label={partOfLine(def)}
-            labelContent={partOfLineContent(def)}
-            value={def.partOf}
-            choices={ON_OFF_CHOICES}
-            onPick={(partOf) => patch({ partOf })}
-          />
-          {/* A field on two tags or more sets them apart, a row a tag. */}
-          {def.tagSettings.length > 1 &&
-            def.tagSettings.map((setting) => (
-              <TagSettingRow key={setting.tag} def={def} setting={setting} onSet={(p) => setTagSetting(propertyId, setting.tag, p)} />
-            ))}
-        </>
-      )}
-      {caps.options && (
+      {shown.relations && <RelationRows def={def} patch={patch} onTagSetting={(tag, p) => setTagSetting(propertyId, tag, p)} />}
+      {shown.values && (
         <SettingRow
           label="Values"
           value={mode}
@@ -593,13 +673,13 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
           }}
         />
       )}
-      {ownRowsShown && (
+      {shown.ownRows && (
         // Values' own rows, under it a level in, as a row's children are:
         // its search while Nodes, its Options while Fixed options. The
         // setting takes no fold; the rows keep their bullets.
         <OwnRows rows={present(valuesRows)} leaves={ownRowsLeave} />
       )}
-      {suggestionsApply(def.type, mode) && (
+      {shown.suggest && (
         <SettingRow
           label="Suggest saved"
           value={def.suggestSaved}
@@ -609,7 +689,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
       )}
       {/* An empty value takes the row above's, before any default fills it
           (docs/plans/field-from-parent.md). A field set by a variable holds none. */}
-      {def.setBy === null && (
+      {shown.fromParent && (
         <SettingRow
           label="Fill from the parent"
           value={def.fromParent}
@@ -617,7 +697,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
           onPick={(fromParent) => patch({ fromParent })}
         />
       )}
-      {mode !== 'nodes' && def.setBy === null && (
+      {shown.default && (
         <DefaultRow
           propertyId={propertyId}
           type={def.type}
@@ -626,31 +706,7 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
           onSet={setDefault}
         />
       )}
-      {fillOffer && (
-        <ConfirmDialog
-          title={`Fill the empty ${contentToPlainText(def.name)} values?`}
-          body={
-            // A whole sentence per count (docs/plans/copy-rewrite.md).
-            fillOffer.count === 1 ? (
-              <p>
-                In <strong>1 node</strong>, {contentToPlainText(def.name)} is empty. It takes{' '}
-                <strong>{defaultLabel(def.type, fillOffer.value)}</strong>, the new default. Undo empties it again.
-              </p>
-            ) : (
-              <p>
-                In <strong>{fillOffer.count.toLocaleString('en')} nodes</strong>, {contentToPlainText(def.name)} is empty. Each takes{' '}
-                <strong>{defaultLabel(def.type, fillOffer.value)}</strong>, the new default. Undo empties them again.
-              </p>
-            )
-          }
-          confirmLabel="Fill"
-          onConfirm={() => {
-            setFillOffer(null)
-            void recordFillFieldDefault(propertyId)
-          }}
-          onCancel={() => { setFillOffer(null) }}
-        />
-      )}
+      {fillOffer && <FillOfferDialog def={def} offer={fillOffer} onDone={() => { setFillOffer(null) }} />}
     </div>
   )
 }

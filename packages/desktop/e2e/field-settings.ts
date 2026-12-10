@@ -7,10 +7,11 @@ import type { Page } from 'playwright'
 /**
  * The settings rows of a Free field, in order, for a field that a task is
  * `partOf`: its other side's two rows show between Multi and Values
- * (docs/plans/one-field-type-for-writing.md, section 1 and decision 9).
+ * (docs/plans/one-field-type-for-writing.md, section 1 and decision 9). Set
+ * by shows on every type since FX4 (docs/plans/fx4-formulas-in-fields.md 2.5).
  */
 export function freeFieldSettings(partOf: string): string[] {
-  return ['Type', 'Multi', 'Listed on the value as', `A task is part of its ${partOf}`, 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
+  return ['Type', 'Set by', 'Multi', 'Listed on the value as', `A task is part of its ${partOf}`, 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
 }
 
 /** The label of every settings row on screen, in order, with its whitespace folded (a narrow cell wraps the part-of line). */
