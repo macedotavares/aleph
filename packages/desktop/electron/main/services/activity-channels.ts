@@ -307,6 +307,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   library_node_usage: READ,
   create_link_target: { target: (_x, r) => madeRow(r) },
   create_source_search: { target: (_x, r) => madeRow(r) },
+  create_field_formula: { target: (_x, r) => madeRow(r) },
   get_block_references: READ,
   get_unlinked_mentions: READ,
   mentions_unlinked: READ,

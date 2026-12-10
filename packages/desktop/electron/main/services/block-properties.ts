@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { statement } from '../db/statements.js'
 import { pluckGet } from './sql-rows.js'
-import { readDeclaration, liveVariable } from './property-definitions.js'
+import { readDeclaration, fieldSetBy } from './property-definitions.js'
 import {
   newBlockId,
   repeaterOf,
@@ -142,6 +142,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     // An ad-hoc property has no definition, so COALESCE supplies the
     // defaults: accept anything, offer what has been used before.
     const declaration = readDeclaration(row, 9)
+    const setter = valueRowSource(ctx, propertyId, type, declaration.valuesMode)
     return {
       id,
       blockId: row[1] as string,
@@ -151,8 +152,9 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (row[8] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, propertyId, type, declaration.valuesMode),
-      isRequired: propertyId !== null && required.has(propertyId),
+      ...setter,
+      // A field a variable or a formula sets is never the user's to fill.
+      isRequired: propertyId !== null && required.has(propertyId) && setter.propertySetBy === null,
       source,
       fromTag: propertyId === null ? null : (fieldTags.get(propertyId) ?? null),
       values: valuesMap.get(id) ?? [],
@@ -164,6 +166,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
     const propertyId = def[0] as string
     const type = def[2] as PrimitiveType
     const declaration = readDeclaration(def, 4)
+    const setter = valueRowSource(ctx, propertyId, type, declaration.valuesMode)
     return {
       id: fieldRowId(blockId, propertyId),
       blockId,
@@ -173,8 +176,8 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (def[3] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, propertyId, type, declaration.valuesMode),
-      isRequired: required.has(propertyId),
+      ...setter,
+      isRequired: required.has(propertyId) && setter.propertySetBy === null,
       source: 'tag',
       fromTag: fieldTags.get(propertyId) ?? null,
       values: [],
@@ -439,7 +442,7 @@ export function reorderPropertyValues(ctx: Ctx, propertyId: string, valueIds: st
 
 /**
  * A value row's copy of its definition's source (Values · nodes only) and
- * of the system variable it shows live.
+ * of what sets it: the system variable it shows live, or its formula (FX4).
  */
 function valueRowSource(
   ctx: Ctx,
@@ -450,5 +453,5 @@ function valueRowSource(
   if (defId === null) return { propertySourceTag: null, propertyHasSource: false, propertySetBy: null }
   const { hasSource, sourceTag } = sourceOf(ctx, defId, type, mode)
   const setBy = statement(ctx.db, 'SELECT set_by FROM property_definitions WHERE id = ?', { pluck: true }).get(defId)
-  return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: liveVariable(setBy, type) }
+  return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: fieldSetBy(setBy, type) }
 }

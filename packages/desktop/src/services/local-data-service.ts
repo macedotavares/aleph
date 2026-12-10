@@ -79,11 +79,10 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
-import { readFormulaValues } from '../lib/formula-ipc.js'
+import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
-import { serializeEditorDOM } from '../lib/editor-dom.js'
-import { OUTSIDE_TEXT_EVENT, type OutsideSource, type OutsideText } from '../lib/outside-text.js'
+import { showTextInEditors } from '../lib/show-outside-text.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC, bridgeHear, bridgeNotify } from './data-version-bridge.js'
 import { announceTagAdded } from './tag-added-signal.js'
 
@@ -315,6 +314,8 @@ export interface LocalDataService {
   createLinkTarget(content: string): Promise<BlockWithPlacement>
   /** The empty source search of a field whose values are nodes, under its definition; null when it has one. */
   createSourceSearch(defId: string): Promise<BlockWithPlacement | null>
+  /** The formula of a property set by one, `=` last under its definition (FX4); null when it has one. */
+  createFieldFormula(defId: string): Promise<BlockWithPlacement | null>
   pinBlock(blockId: string): Promise<Placement>
   unpinBlock(blockId: string): Promise<void>
   getPinnedBlocks(): Promise<BlockWithPlacement[]>
@@ -523,6 +524,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   createLinkTarget(content: string) { return ipc.createLinkTarget(content) }
   createSourceSearch(defId: string) { return ipc.createSourceSearch(defId) }
+  createFieldFormula(defId: string) { return createFieldFormula(defId) }
   updateBlock(id: string, content: string, blockType: string | null, opts?: UpdateBlockOpts) {
     return ipc.updateBlock(id, content, blockType, opts)
   }
@@ -821,30 +823,6 @@ const EDITOR_TEXT_SETTLE_MS = 50
 
 /** How long writes must pause before the collapsed search nodes catch up. */
 export const GRAPH_SETTLED_MS = 1000
-
-/** Every editor of a block's text: a row's, a value's, a page's title. A clone at rest is a pill React draws. */
-const BLOCK_EDITORS = '.block-editor-input[data-block-id]:not([data-pill-widget]), .hoist-title[data-block-id]'
-
-/**
- * A row's editor owns its text once painted. When a write changes its block
- * (this window's, another window's, the main process's own, a reload,
- * another device's), each editor showing it hears the block's text from the
- * index, with what it showed when the read went, and its hook decides
- * (`useOutsideText`). No input event goes out, so nothing is written back.
- */
-async function showTextInEditors(changed: ReadonlySet<string>, every: boolean, source: OutsideSource): Promise<void> {
-  const editors = [...document.querySelectorAll<HTMLElement>(BLOCK_EDITORS)].filter((el) => every || changed.has(present(el.dataset['blockId'])))
-  if (editors.length === 0) return
-  const seen = new Map(editors.map((el) => [el, serializeEditorDOM(el)] as const))
-  const ids = [...new Set(editors.map((el) => present(el.dataset['blockId'])))]
-  const blocks = await Promise.all(ids.map((id) => ipc.getBlock(id).catch(() => /* why: a block that can't be read keeps what the editor shows. */ null)))
-  const texts = new Map(blocks.flatMap((b) => (b === null ? [] : [[b.id, b.content] as const])))
-  for (const el of editors) {
-    const text = texts.get(present(el.dataset['blockId']))
-    if (text === undefined || !el.isConnected) continue
-    el.dispatchEvent(new CustomEvent<OutsideText>(OUTSIDE_TEXT_EVENT, { detail: { text, source, seen: present(seen.get(el)) } }))
-  }
-}
 
 /** Who hears a reload once this window has read again (the toast). */
 const reloadListeners = new Set<(reload: WorkspaceReload) => void>()

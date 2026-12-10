@@ -401,32 +401,24 @@ export class RecordedLocalDataService implements LocalDataService {
   /** Undo trashes the new search and redo restores it, as for `createBlock`. */
   async createSourceSearch(defId: string): Promise<BlockWithPlacement | null> {
     const result = await this.raw.createSourceSearch(defId)
-    if (result !== null) {
-      push({
-        kind: 'createBlock',
-        blockId: result.block.id,
-        placementId: result.placement.id,
-        parentId: result.placement.parentId,
-        position: result.placement.position,
-        content: '',
-        blockType: null,
-      }, result.block.id)
-    }
+    if (result !== null) pushMade(result, '')
+    return result
+  }
+
+  /**
+   * Undo takes the new formula row away and redo makes it again, kind and
+   * all, as for `createBlock` (FX4 2.5): the taken rows hold the block whole.
+   */
+  async createFieldFormula(defId: string): Promise<BlockWithPlacement | null> {
+    const result = await this.raw.createFieldFormula(defId)
+    if (result !== null) pushMade(result, result.block.content)
     return result
   }
 
   /** Undo trashes the new node and redo restores it, as for `createBlock`. */
   async createLinkTarget(content: string): Promise<BlockWithPlacement> {
     const result = await this.raw.createLinkTarget(content)
-    push({
-      kind: 'createBlock',
-      blockId: result.block.id,
-      placementId: result.placement.id,
-      parentId: result.placement.parentId,
-      position: result.placement.position,
-      content,
-      blockType: null,
-    }, result.block.id)
+    pushMade(result, content)
     return result
   }
 
@@ -671,15 +663,7 @@ export class RecordedLocalDataService implements LocalDataService {
   /** A clipping (MD2): undo trashes the new quote block and redo restores it, as for `createBlock`. */
   async clipPassage(hostId: string, passage: string, place: string, path: string): Promise<BlockWithPlacement> {
     const result = await this.raw.clipPassage(hostId, passage, place, path)
-    push({
-      kind: 'createBlock',
-      blockId: result.block.id,
-      placementId: result.placement.id,
-      parentId: result.placement.parentId,
-      position: result.placement.position,
-      content: result.block.content,
-      blockType: null,
-    }, result.block.id)
+    pushMade(result, result.block.content)
     return result
   }
 
@@ -723,4 +707,18 @@ export class RecordedLocalDataService implements LocalDataService {
 
 function push(cmd: Command, primaryBlockId: string | null = null) {
   historyStore.run(cmd, primaryBlockId)
+}
+
+/** A row the main process made holding `content`, recorded as `createBlock`: undo takes it away and redo brings it back. */
+function pushMade(made: BlockWithPlacement, content: string) {
+  const { block, placement } = made
+  push({
+    kind: 'createBlock',
+    blockId: block.id,
+    placementId: placement.id,
+    parentId: placement.parentId,
+    position: placement.position,
+    content,
+    blockType: null,
+  }, block.id)
 }

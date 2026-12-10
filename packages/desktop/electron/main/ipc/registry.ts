@@ -54,6 +54,7 @@ import * as trailAnswer from '../services/trail-answer.js'
 import * as trailCandidates from '../services/trail-candidates.js'
 import * as trailKeep from '../services/trail-keep.js'
 import * as nodeSources from '../services/node-sources.js'
+import * as fieldFormula from '../services/field-formula.js'
 import * as graphFind from '../services/graph-find.js'
 import * as graphKept from '../services/graph-kept.js'
 import { saveGraphPlaces } from '../services/graph-place-saves.js'
@@ -316,6 +317,7 @@ const UNCHECKED: Record<string, Handler> = {
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
   create_link_target: (c, x) => mentionLinks.createLinkTarget(c, a(x, 'content')),
   create_source_search: (c, x) => nodeSources.createSourceSearch(c, a(x, 'defId')),
+  create_field_formula: (c, x) => fieldFormula.createFieldFormula(c, a(x, 'defId')),
   get_block_references: (c, x) =>
     entriesWindow.readBlockReferencesKept(
       c,

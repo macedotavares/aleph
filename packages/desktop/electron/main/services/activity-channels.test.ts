@@ -112,8 +112,8 @@ describe('what the log records for a write', () => {
     expect(targetOf('replace_trail_path', { request: { trailId: 'trail' } }, { pasted })).toEqual({ block: 'trail', made: ['a', 'b'] })
   })
 
-  it('a row made by a link target, a source search or a capture names it and its parent', () => {
-    for (const channel of ['create_link_target', 'create_source_search', 'file_capture']) {
+  it('a row made by a link target, a source search, a property’s formula or a capture names it and its parent', () => {
+    for (const channel of ['create_link_target', 'create_source_search', 'create_field_formula', 'file_capture']) {
       expect({ channel, target: targetOf(channel, {}, made('new', 'parent')) }).toEqual({ channel, target: { block: 'new', parent: 'parent', made: ['new'] } })
       expect({ channel, target: targetOf(channel, {}, {}) }).toEqual({ channel, target: { block: null, parent: null, made: [] } })
     }

@@ -175,7 +175,8 @@ export function getMissingRequiredProps(ctx: Ctx, blockId: string, tag: string):
     .prepare(
       'SELECT b.content, pd.type, pd.multi FROM property_definitions pd ' +
         'CROSS JOIN blocks b ON b.id = pd.id ' +
-        "WHERE pd.id = ? AND pd.type != 'boolean' " +
+        // A field a variable or a formula sets is never the user's to fill.
+        "WHERE pd.id = ? AND pd.type != 'boolean' AND pd.set_by IS NULL " +
         'AND NOT EXISTS ( ' +
         'SELECT 1 FROM block_property_values bpv ' +
         'JOIN block_properties bp ON bp.id = bpv.property_id ' +

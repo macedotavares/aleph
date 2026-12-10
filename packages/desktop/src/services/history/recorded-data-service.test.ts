@@ -68,6 +68,16 @@ describe('a row made', () => {
     expect(last()?.[0]).toMatchObject({ kind: 'createBlock', blockId: 'q', parentId: 'host', content: 'passage' })
   })
 
+  it('a property’s formula records the row it made, and nothing when the definition has one (FX4)', async () => {
+    answers('createFieldFormula', { block: { id: 'f', content: '=' }, placement: { id: 'fp', parentId: 'def', position: 'a5' } })
+    await service.createFieldFormula('def')
+    expect(last()?.[0]).toEqual({ kind: 'createBlock', blockId: 'f', placementId: 'fp', parentId: 'def', position: 'a5', content: '=', blockType: null })
+    answers('createFieldFormula', null)
+    ran.length = 0
+    await service.createFieldFormula('def')
+    expect(ran).toEqual([])
+  })
+
   it('a place made records its flag only when given', async () => {
     answers('createPlacement', { id: 'np' })
     await service.createPlacement('b', 'parent', 'a0')

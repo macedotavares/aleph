@@ -20,7 +20,7 @@ import {
   type PropertyDefinition,
   type PrimitiveType,
   type PropertyDefinitionPatch,
-  type SystemVariableId,
+  type FieldSetBy,
 } from '@aleph/shared'
 import { tagSettingsByField } from './tag-field-settings.js'
 import { PROPERTIES_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
@@ -130,10 +130,14 @@ export function createPropertyDefinition(ctx: Ctx, name: string, propType: strin
 }
 
 /**
- * The system variable a definition shows live, when it is one a field of
- * its type can show (docs/plans/system-variables.md); null otherwise.
+ * What sets a definition's value, read from its stored `set_by`: its
+ * formula, on every type (FX4, docs/plans/fx4-formulas-in-fields.md 2.4); a
+ * system variable a field of its type can show live
+ * (docs/plans/system-variables.md); null for anything else, which the user
+ * sets.
  */
-export function liveVariable(raw: unknown, type: PrimitiveType): SystemVariableId | null {
+export function fieldSetBy(raw: unknown, type: PrimitiveType): FieldSetBy | null {
+  if (raw === 'formula') return 'formula'
   return liveVariablesFor(type).find((v) => v.id === raw)?.id ?? null
 }
 
@@ -162,9 +166,9 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   const partOf = patch.partOf ?? before.partOf
   const fromParent = patch.fromParent ?? before.fromParent
   // A variable that can't fill the type goes with the type: a Text field
-  // isn't set by Block created.
-  const setBy = liveVariable(patch.setBy !== undefined ? patch.setBy : before.setBy, propType)
-  // A field a variable sets holds one value, and Multi hides while it does:
+  // isn't set by Block created. A formula sets any type (FX4).
+  const setBy = fieldSetBy(patch.setBy !== undefined ? patch.setBy : before.setBy, propType)
+  // A field a variable or a formula sets holds one value, and Multi hides while it does:
   // setting Set by turns it off, so the file says what the field does, and
   // the field turned back to You starts single (filed 2026-10-19).
   const multi = setBy !== null ? false : (patch.multi ?? (before.setBy !== null ? false : before.multi))
@@ -306,7 +310,7 @@ function definitionOfRow(ctx: Ctx, row: unknown[], tagSettings: PropertyDefiniti
     ...declaration,
     ...sourceOf(ctx, id, type, declaration.valuesMode),
     defaultValue: (row[8] as string | null) ?? null,
-    setBy: liveVariable(row[9], type),
+    setBy: fieldSetBy(row[9], type),
     inverseName: (row[10] as string | null) ?? null,
     partOf: (row[11] as number) !== 0,
     fromParent: (row[12] as number) !== 0,

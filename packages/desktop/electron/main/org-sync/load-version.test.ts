@@ -127,7 +127,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // `labelOf`), where 36 named it by its whole text: a value whose line reads `[[id:X][Rent]]` stores its label as one
 // that follows its node. The corpus's Budget, in Home: Rent, a formula with an IF over a link to it, its value in the
 // page's mood, and a link line placing Rent on 2 October.
-const RECORDED = { version: 37, digest: '6e606dc4318196ae' }
+// Its digest moved without a raise when the corpus gained FX4's headings (docs/plans/fx4-formulas-in-fields.md, step 3):
+// Price, Qty, Total set by a formula with its formula row under the definition, Note, an `#invoice` tag binding them,
+// and Invoice 1 in Home holding values, a stale Total and a formula value; a load of the corpus without them holds 37's.
+const RECORDED = { version: 37, digest: '6db08c82e7e3555a' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

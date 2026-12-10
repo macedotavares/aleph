@@ -19,10 +19,8 @@
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, FilterNode, PrimitiveType, SearchQuery, ValuesMode } from '@aleph/shared'
 import { picksNodes, tagFilterParts } from '@aleph/shared'
-import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
-import { nowMs, type Ctx } from './context.js'
-import { positionAfterLast } from './positions.js'
+import type { Ctx } from './context.js'
+import { writeDefinitionRow } from './definition-rows.js'
 import { getSearchQuery, setSearchQuery } from './search-queries.js'
 
 type TagClause = Extract<FilterNode, { kind: 'tag' }>
@@ -87,27 +85,8 @@ export function sourceOf(ctx: Ctx, defId: string, type: PrimitiveType, mode: Val
  * before, and coming back finds its searches intact.
  */
 export function createSourceSearch(ctx: Ctx, defId: string): BlockWithPlacement | null {
-  const { db } = ctx
-  if (searchChildren(db, defId).length > 0) return null
-  const now = nowMs()
-  const id = newBlockId(now)
-  const placementId = randomUUID()
-  const position = positionAfterLast(db, defId)
-  db.prepare(
-    "INSERT INTO blocks (id, content, type, kind, created_at, updated_at) VALUES (?, '', NULL, 'search', ?, ?)",
-  ).run(id, now, now)
-  db.prepare(
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  ).run(placementId, id, defId, position, now)
-  setSearchQuery(ctx, id, { filter: null })
-  ctx.requestOrgSync()
-  return {
-    block: { id, content: '', type: null, kind: 'search', createdAt: now, updatedAt: now },
-    placement: { id: placementId, blockId: id, parentId: defId, position, createdAt: now },
-    placementCount: 1,
-    propValueRefCount: 0,
-    referenceCount: 1,
-    tags: [],
-    ancestors: [],
-  }
+  if (searchChildren(ctx.db, defId).length > 0) return null
+  const made = writeDefinitionRow(ctx, defId, '', 'search')
+  setSearchQuery(ctx, made.block.id, { filter: null })
+  return made
 }

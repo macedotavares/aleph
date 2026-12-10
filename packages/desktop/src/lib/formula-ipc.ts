@@ -1,8 +1,9 @@
 // The formulas' calls to the main process (FX2, docs/plans/fx2-formula-rows.md
-// 2.4; FX3, docs/plans/fx3-picking-and-pointing.md 2.3), beside the bridge's
-// others in `ipc.ts`, through its one `invoke`.
+// 2.4; FX3, docs/plans/fx3-picking-and-pointing.md 2.3; FX4,
+// docs/plans/fx4-formulas-in-fields.md 2.5), beside the bridge's others in
+// `ipc.ts`, through its one `invoke`.
 
-import type { FormulaCandidate, FormulaFitAs, FormulaPreview, FormulaSlotShape, KeptFormula } from '@aleph/shared'
+import type { BlockWithPlacement, FormulaCandidate, FormulaFitAs, FormulaPreview, FormulaSlotShape, KeptFormula } from '@aleph/shared'
 import { invoke } from './ipc.js'
 
 /** Each id's value as a link to it yields it: a formula's kept result or pending, any other node's own. */
@@ -23,4 +24,9 @@ export async function formulaFits(args: { self: string; slot: FormulaSlotShape; 
 /** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. */
 export async function formulaPreview(args: { self: string; body: string }): Promise<FormulaPreview> {
   return invoke<FormulaPreview>('formula_preview', args)
+}
+
+/** The formula of a property set by one, written as `=` last under its definition; null when it has one. */
+export async function createFieldFormula(defId: string): Promise<BlockWithPlacement | null> {
+  return invoke<BlockWithPlacement | null>('create_field_formula', { defId })
 }

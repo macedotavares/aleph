@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { BlockProperty, SavedAsset } from '@aleph/shared'
+import type { BlockProperty, SavedAsset, SystemVariableId } from '@aleph/shared'
 import { dateValueLabel, formatOrgFileLink, generateKeyBetween, hasFigure, resolveSystemVariable } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -46,13 +46,12 @@ function firstLine(note: string | undefined): string | undefined {
  */
 const noop = () => {}
 
-function SystemFieldValue({ property }: { property: BlockProperty }) {
+function SystemFieldValue({ property, variable }: { property: BlockProperty; variable: SystemVariableId }) {
   const { block } = useBlock(property.blockId)
   const value =
-    // A formula's value is a cell of its own (FX4): no system variable here.
-    block === null || property.propertySetBy === null || property.propertySetBy === 'formula'
+    block === null
       ? null
-      : resolveSystemVariable(property.propertySetBy, {
+      : resolveSystemVariable(variable, {
           createdAt: block.createdAt,
           updatedAt: block.updatedAt,
           closedAt: block.closedAt ?? null,
@@ -82,7 +81,11 @@ function SystemFieldValue({ property }: { property: BlockProperty }) {
 }
 
 export function PropertyField(props: PropertyFieldProps) {
-  return props.property.propertySetBy !== null ? <SystemFieldValue property={props.property} /> : <ValuesField {...props} />
+  const setBy = props.property.propertySetBy
+  if (setBy === null) return <ValuesField {...props} />
+  // A formula's value is a cell of its own, drawn from FX4's step 8 on; its stored values stay hidden.
+  if (setBy === 'formula') return null
+  return <SystemFieldValue property={props.property} variable={setBy} />
 }
 
 function ValuesField({
