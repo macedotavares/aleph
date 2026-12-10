@@ -184,6 +184,15 @@ origin info recorded, but not displayed at all times").
 - Checks: `connection-tools.test.ts`, `workspace-ops` through the backlog
   script, `e2e/connections.spec.ts` (the real command against the app: a row
   added, its mark, Cmd+Z; the API with and without the token).
+- **A script of yours, against the API** (backlog #66, 2026-12-10):
+  `packages/desktop/scripts/alfred-log-search.py`, an Alfred workflow's Run
+  Script step that logs each search under a row in today's day, made at the
+  end of today when there is none, with `today` and `add_nodes` as
+  `X-Aleph-App: Alfred`. Its setup is its header. A search made while Aleph
+  can't be reached waits in the workflow's cache folder and lands with the
+  next; a `[[` in it takes a zero-width space so it stays text. Checked by
+  `e2e/alfred-log-search.spec.ts`, which runs it as Alfred does against the
+  test's app.
 
 ## As built: the guide and search nodes (2026-11-25)
 
