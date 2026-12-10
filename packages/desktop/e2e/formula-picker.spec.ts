@@ -145,6 +145,9 @@ test('a number place lists SUM(Groceries) and the numbers under it with their va
 
 test('a formula typed as a row of Groceries counts the list without itself, as its sum adds the rows (backlog #1507)', async () => {
   await withTree(async (page) => {
+    // A node with children loads folded: Groceries opened first.
+    await row(page, GROCERIES).locator('.outline-item-bullet').click()
+    await expect(page.locator('.app-main .block-editor-input', { hasText: exactly('23.00') })).toBeVisible()
     await newFormula(page, '23.00')
     await page.keyboard.type('1+Gro')
     await highlight(page, 'SUM(Groceries)')
