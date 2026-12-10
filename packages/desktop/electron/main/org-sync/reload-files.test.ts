@@ -42,6 +42,7 @@ import {
   compareByFilesInSteps,
   placeTrailRowFirst,
   atHeading,
+  copiedUnder,
   removed,
   idsOf,
 } from '../../../test-support/reload-harness.js'
@@ -101,6 +102,9 @@ const HORA_VALUE = '01a1f600-0000-7a00-a000-000000000033'
 const TENSE = '11111111-0000-4000-a000-0000000000a1'
 // The corpus's September, a month of 2026 with a day of its own.
 const SEPTEMBER = '5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e'
+// The corpus's Named with @, a Library page in no other place, and the row in home.org that is one link to it.
+const NAMED_ONCE = '01a1f600-0000-7a00-a000-000000000011'
+const LINK_TO_IT = '01a1f600-0000-7a00-a000-000000000012'
 
 /** A subtree copied as Emacs copies it, ids and all, the copy before the original. */
 const copiedBefore = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, 0, ...lines.slice(h.at, h.end)))
@@ -154,6 +158,14 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
   // list, which holds a heading read anew, as a load sorts it (`sortCalendar`).
   it('a month retitled into no date goes after its year’s dated months', () => {
     expect(compareByFiles(atHeading(SEPTEMBER, (lines, h) => void (lines[h.at] = headingLine(h, `${h.title} edited`, h.tags))))).toBe('')
+  })
+
+  // Found by the one-edit walk at 40 seeds once FX4 step 3 grew the corpus (2026-12-10). The row in home.org that is
+  // one link to a page in no other place, copied with its ids under that page: the copy, a row of its own (its id is
+  // home.org's), links the page from another row, a second place of it, so the row in home.org becomes a placement of
+  // the page (`otherPlaces`). The reload reads that row anew among the rows linking a node a row read anew links.
+  it('a row that is one link, copied with its ids under the page it links', () => {
+    expect(compareByFiles(copiedUnder(LINK_TO_IT, NAMED_ONCE))).toBe('')
   })
 
   // F13 (EA15b part 4): the index says the Library holds the page, and the

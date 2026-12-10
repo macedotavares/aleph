@@ -226,10 +226,12 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   convertDayClonesToLinks(db, touched)
   yield
   // A row holding one link is refused while its parent holds the node, or
-  // holds it inside itself: a node placed again, or a row moved, can lift
-  // that for a row the reload didn't write.
+  // holds it inside itself, or while the node has no other place: a node
+  // placed again, a row moved, or a row read anew that links the node or
+  // holds it as a value (a place of it, `otherPlaces`) can lift that for a
+  // row the reload didn't write.
   const moved = [...t.placed].flatMap((id) => subtree(db, id))
-  convertSoleLinkWrappers(db, [...touched, ...t.lists, ...t.named, ...soleLinksTo(db, [...t.placed]), ...moved])
+  convertSoleLinkWrappers(db, [...touched, ...t.lists, ...t.named, ...soleLinksTo(db, [...t.placed, ...linksIn(db, touched)]), ...moved])
   yield
 
   // 14a: date values.

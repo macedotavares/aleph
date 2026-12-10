@@ -57,11 +57,15 @@ import {
   oneEditAtSixSeeds,
   placeTrailRowFirst,
   atHeading,
+  copiedUnder,
   headingLine,
 } from '../../../test-support/reload-harness.js'
 
 // The corpus's September, a month of 2026 with a day of its own.
 const SEPTEMBER = '5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e'
+// The corpus's Named with @, a Library page in no other place, and the row in home.org that is one link to it.
+const NAMED_ONCE = '01a1f600-0000-7a00-a000-000000000011'
+const LINK_TO_IT = '01a1f600-0000-7a00-a000-000000000012'
 
 const withNote = { runs: 0, noted: 0 }
 
@@ -412,6 +416,14 @@ describe('a reload by heading builds what a full load of the new text builds', (
   // reload sorts the list holding a heading read anew as it sorts a list it wrote.
   it('a month retitled into no date goes after its year’s dated months', () => {
     expect(compare(atHeading(SEPTEMBER, (lines, h) => void (lines[h.at] = headingLine(h, `${h.title} edited`, h.tags))))).toBe('')
+  })
+
+  // Found by the one-edit walk at 40 seeds once FX4 step 3 grew the corpus (2026-12-10). The row in home.org that is
+  // one link to a page in no other place, copied with its ids under that page: the copy, a row of its own (its id is
+  // home.org's), links the page from another row, a second place of it, so the row in home.org becomes a placement of
+  // the page (`otherPlaces`). The reload reads that row anew among the rows linking a node a row read anew links.
+  it('a row that is one link, copied with its ids under the page it links', () => {
+    expect(compare(copiedUnder(LINK_TO_IT, NAMED_ONCE))).toBe('')
   })
 
   it('after random edits, a few at a time', async () => {

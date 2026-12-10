@@ -158,8 +158,7 @@ export const EDITS: Record<string, Edit> = {
     const hs = rows(lines)
     const h = pick(hs.filter((h) => h.id !== null))
     const target = pick(hs.filter((t) => t.id !== null && (t.at < h.at || t.at >= h.end)))
-    const copy = lines.slice(h.at, h.end).map((l) => (/^\*+ /u.test(l) ? l.replace(/^\*+/u, (s) => '*'.repeat(s.length - h.level + target.level + 1)) : l))
-    lines.splice(target.end, 0, ...copy)
+    copyUnder(lines, h, target)
     return `copy ${h.title} with its ids under ${target.title}`
   },
   tag(lines, pick) {
@@ -703,6 +702,20 @@ export function atHeading(id: string, change: (lines: string[], h: Heading) => v
     return { text: lines.join('\n'), trash: before.trash }
   }
 }
+
+/** The subtree of `h` copied with its ids as the last child of `target`, as a paste in Emacs makes it. */
+function copyUnder(lines: string[], h: Heading, target: Heading): void {
+  const copy = lines.slice(h.at, h.end).map((l) => (/^\*+ /u.test(l) ? l.replace(/^\*+/u, (s) => '*'.repeat(s.length - h.level + target.level + 1)) : l))
+  lines.splice(target.end, 0, ...copy)
+}
+
+/** The heading of `id` copied with its ids, and what is under it, as the last child of the heading of `target`. */
+export const copiedUnder = (id: string, target: string) =>
+  atHeading(id, (lines, h) => {
+    const t = headings(lines).find((x) => x.id === target)
+    if (t === undefined) throw new Error(`the corpus holds no ${target}`)
+    copyUnder(lines, h, t)
+  })
 
 /** A heading gone, with what is under it. */
 export const removed = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, h.end - h.at))
