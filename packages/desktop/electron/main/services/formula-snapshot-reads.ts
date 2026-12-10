@@ -17,7 +17,6 @@
 // carries no tag binding it, or its row waits on a read) is the caller's to
 // work out alone.
 
-import { TAGS_BLOCK_ID } from '@aleph/org'
 import { formulaRowShown, type FormulaOptions, type FormulaValue, type SnapshotFormula } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CELL_NUMBER, CELL_VALUE } from './formula-cells.js'
@@ -37,14 +36,15 @@ export function snapshotFormula(content: string, value: FormulaValue, options: F
 /**
  * The live tags that bind `@def` themselves, none of them below another that
  * does: the carriers of each, with those of the tags below it, are the nodes
- * that have the property by a tag (2.2), each in one list.
+ * that have the property by a tag (2.2), each in one list. Read from the
+ * property's bindings and the kept lineage (migration v52): each binding's
+ * tag by its own row there, and the bindings of the tags above it. It costs
+ * the tags that bind the property, whatever the workspace has.
  */
-const BINDERS =
-  'WITH live(id, name) AS (SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-  `WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)), ` +
-  'binds(id, name) AS (SELECT l.id, l.name FROM live l JOIN tag_properties tp ON tp.tag = l.name WHERE tp.property_id = @def) ' +
-  'SELECT b.id FROM binds b WHERE NOT EXISTS (SELECT 1 FROM tag_lineage tl JOIN binds o ON o.name = tl.ancestor ' +
-  'WHERE tl.tag = b.name AND tl.depth > 0) ORDER BY b.id'
+export const BINDERS =
+  'SELECT k.tag_id FROM tag_properties tp JOIN tag_lineage k ON k.tag = tp.tag AND k.depth = 0 WHERE tp.property_id = @def ' +
+  'AND NOT EXISTS (SELECT 1 FROM tag_lineage tl JOIN tag_properties up ON up.tag = tl.ancestor AND up.property_id = @def ' +
+  'WHERE tl.tag = k.tag AND tl.depth > 0) ORDER BY k.tag_id'
 
 /** What the snapshot's read asks of the keeper (`FormulaKeeper`). */
 export interface AcrossHost {

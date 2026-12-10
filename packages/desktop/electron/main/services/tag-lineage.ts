@@ -8,12 +8,15 @@
 // This file reads the graph and answers the questions the services ask of
 // it, from the database alone, so the loader can use it too. The writes live
 // in `tag-extends.ts`. SQL that needs the lineage inside a larger query reads
-// the `tag_lineage` and `effective_tag_properties` views (V27) instead.
+// the kept tables `tag_lineage` and `effective_tag_properties` instead
+// (migration v52): triggers keep them as each write runs, and a load rests
+// those and fills both once its tree is in (`restLineageTriggers`).
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { newBlockId, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { InheritedTagField } from '@aleph/shared'
 import { positionAfterLast } from './positions.js'
@@ -73,7 +76,7 @@ function readGraph(db: Database): TagGraph {
 
 /**
  * Live: a named block placed directly under Tags and absent from `trash`,
- * the rule `tag_colors` and the V27 views follow. A trashed tag keeps its
+ * the rule `tag_colors` and the kept lineage follow. A trashed tag keeps its
  * links, so an undo brings them back, and counts for nothing meanwhile.
  */
 function buildGraph(db: Database): TagGraph {
@@ -289,6 +292,52 @@ export function effectiveFieldIds(db: Database, tag: string): string[] {
   ]
   memo.set(tag, ids)
   return ids
+}
+
+/**
+ * The kept lineage made again from the index as it stands: each live tag
+ * with each tag it reaches up its Extends links, then the nearest binding of
+ * each property up each tag's lineage, as the two views say them
+ * (`db/migrations/v52.ts`).
+ */
+function fillLineage(db: Database): void {
+  statement(db, 'DELETE FROM tag_lineage').run()
+  statement(
+    db,
+    'INSERT INTO tag_lineage (tag_id, ancestor_id, tag, ancestor, depth) SELECT tag_id, ancestor_id, tag, ancestor, depth FROM tag_lineage_walk',
+  ).run()
+  statement(db, 'DELETE FROM effective_tag_properties').run()
+  statement(
+    db,
+    'INSERT INTO effective_tag_properties (tag, property_id, required, depth) ' +
+      'SELECT tag, property_id, required, depth FROM effective_tag_properties_nearest',
+  ).run()
+}
+
+/**
+ * The kept lineage's triggers taken off for a load's wipe and its tree,
+ * which would run them for each row. The function fills both tables from
+ * the rows then in and puts the triggers back: the load calls it before the
+ * passes, which read the lineage and whose writes the triggers then keep.
+ */
+export function restLineageTriggers(db: Database): () => void {
+  const back = restTriggers(db, 'tag_lineage_*')
+  return () => {
+    fillLineage(db)
+    back()
+  }
+}
+
+/**
+ * The tags some block carries, and the tags those extend: the tags whose
+ * Template reaches a block (T7), which a load broadcasts.
+ */
+export function carriedTagsAndAncestors(db: Database): string[] {
+  return statement(
+    db,
+    'SELECT DISTINCT tag FROM block_tags UNION SELECT DISTINCT ancestor FROM tag_lineage WHERE tag IN (SELECT tag FROM block_tags)',
+    { pluck: true },
+  ).all() as string[]
 }
 
 /** A tag heading's `:EXTENDS:` as read, before any tag name is resolved. */

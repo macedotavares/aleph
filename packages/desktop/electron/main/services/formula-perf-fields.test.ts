@@ -36,7 +36,10 @@
 // the first describe does), and the one after a digit typed, which reads the
 // column kept and works out the one row the change named. A snapshot is
 // built only under `SNAPSHOT_MAX_BLOCKS`, so its lines run at 100,000
-// invoices (300,000 blocks) alone.
+// invoices (300,000 blocks) alone. Its last case runs the same reads with 300
+// tags beside #invoice (backlog #1526): the tags' lineage is kept (migration
+// v52), so the reads run the statements they run with one tag and meet the
+// same targets, where each statement naming the lineage's views took 27 ms.
 //
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
 // on the Mac, under EA15's measuring lock. `ALEPH_PERF_FORMULA_SIZES` sets the
@@ -66,8 +69,12 @@ import { readFieldRows, type FieldRead } from './formula-field-columns.js'
 import { restGraphTriggers } from './graph-kept.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { readTagColumns, type TagRead } from './formula-tag-lists.js'
+import { createPropertyDefinition } from './property-definitions.js'
 import { setBlockKind } from './search.js'
 import { addTag } from './tag-edits.js'
+import { setTagExtends } from './tag-extends.js'
+import { liveTagIdOf } from './tag-lineage.js'
+import { addTagProperty } from './tag-schema.js'
 
 const SIZES = (process.env['ALEPH_PERF_FORMULA_SIZES'] ?? '100000,1000000').split(',').map(Number)
 
@@ -452,10 +459,30 @@ async function bestAsync(act: () => Promise<unknown>): Promise<Took> {
   return { ...fastest, runs: Math.max(...runs.map((r) => r.runs)), slowest: Math.max(...runs.map((r) => r.ms)) }
 }
 
-/** The reads steps 9 and 10 added, over `n` invoices. */
-async function measureReads(n: number): Promise<Reads> {
-  grow(n - 1)
+const MORE_TAGS = 300
+
+/**
+ * `count` tags beside #invoice, made as a session makes them, each on a row
+ * of its own under Home and binding Batch, a property no invoice has; two in
+ * three extend the tag before them, in chains of three.
+ */
+function moreTags(ctx: Ctx, count: number): void {
+  if (count === 0) return
+  const batch = createPropertyDefinition(ctx, 'Batch', 'free', false).id
+  const kinds = createBlock(ctx, 'Kinds', null, HOME, 'zy').block.id
+  for (let i = 0; i < count; i++) {
+    const name = `kind${String(i)}`
+    addTag(ctx, createBlock(ctx, `A row of kind ${String(i)}`, null, kinds, `k${String(i).padStart(4, '0')}`).block.id, name)
+    addTagProperty(ctx, name, batch)
+    if (i % 3 !== 0) setTagExtends(ctx, liveTagIdOf(db, name) ?? '', [`kind${String(i - 1)}`])
+  }
+}
+
+/** The reads steps 9 and 10 added, over `n` invoices, with `tags` tags beside #invoice. */
+async function measureReads(n: number, tags = 0): Promise<Reads> {
   const ctx: Ctx = { db, requestOrgSync: () => {} }
+  moreTags(ctx, tags)
+  grow(n - 1)
   const { keeper, readAhead } = keeperAhead()
   const kept: Ctx = { ...ctx, formulas: keeper }
   const changes = new ChangeSets(db)
@@ -546,57 +573,79 @@ async function measureReads(n: number): Promise<Reads> {
 
 describe.skipIf(!process.env['ALEPH_PERF'])('the reads of a property set by a formula meet their targets (pnpm test:perf formula-perf)', () => {
   const results = new Map<number, Reads>()
+  /** A node added: the build's statement, the main process's slices, the values' message and the write together. */
+  const perNode = (m: Reads, r: SnapshotRun | undefined) =>
+    m.snapshot === null || r === undefined ? 0 : ((m.snapshot.buildMs + r.valuesMs + r.messageMs + r.writeMs) * 1000) / m.snapshot.holders
+  /** Each line of `m`, printed under `over`, and held to its target. */
+  const held = (n: number, over: string, m: Reads) => {
+    const line = (what: string, got: string, target: string) => {
+      process.stdout.write(`${over}, ${what}: ${got} (target ${target})\n`)
+    }
+    const ran = (t: Took) => `${String(t.runs)} statements, ${t.ms.toFixed(2)} ms (the slowest of five ${(t.slowest ?? 0).toFixed(2)} ms)`
+    line('formula_fields, THIS in a formula value', ran(m.fieldsThis), '3 statements')
+    line('formula_fields, a list’s first 200 rows', ran(m.fieldsList), '10 ms')
+    line('read_node of an invoice', ran(m.readNode), 'the same statements at every size')
+    // Grown invoice 7's Total: its Price 7 % 97, its Qty 1 + 7 % 5.
+    const seven = [String((7 % 97) * (1 + (7 % 5)))]
+    const snap = m.snapshot
+    if (snap !== null) {
+      line(
+        'the snapshot, the build’s statement',
+        `${String(snap.buildRuns)} statement, ${snap.buildMs.toFixed(1)} ms for ${snap.holders.toLocaleString('en')} holders`,
+        'on the thread',
+      )
+      line('the first snapshot, the thread’s reads of the carriers and the two stored columns', `${snap.threadMs.toFixed(1)} ms`, 'on the thread')
+      for (const [what, r] of [
+        ['the first snapshot', snap.first],
+        ['the snapshot after a digit typed', snap.next],
+      ] as const) {
+        line(
+          `${what}, the main process’s slices`,
+          `${String(r.runs)} statements, ${r.valuesMs.toFixed(1)} ms, the longest turn ${r.longest.toFixed(1)} ms`,
+          '16 ms a turn',
+        )
+        line(`${what}, the values’ message to the thread`, `${r.messageMs.toFixed(1)} ms`, '16 ms a turn')
+        line(`${what}, the write`, `${r.writeMs.toFixed(1)} ms`, 'on the thread')
+        line(`${what}, a node added`, `${perNode(m, r).toFixed(2)} µs`, '3 µs')
+      }
+    }
+    // Past the snapshot's limit no snapshot is built, and its lines hold at the sizes that build one.
+    expect(snap?.first.sample ?? seven).toEqual(seven)
+    expect(snap?.next.sample ?? []).toEqual(snap?.typed ?? [])
+    expect(snap?.holders ?? n).toBe(n)
+    expect(snap?.buildRuns ?? 1).toBe(1)
+    expect(snap?.first.longest ?? 0).toBeLessThanOrEqual(16)
+    expect(snap?.next.longest ?? 0).toBeLessThanOrEqual(16)
+    expect(perNode(m, snap?.first)).toBeLessThanOrEqual(3)
+    expect(perNode(m, snap?.next)).toBeLessThanOrEqual(3)
+    expect(m.fieldsList.ms).toBeLessThanOrEqual(10)
+  }
   for (const n of READ_SIZES) {
     it(`over ${n.toLocaleString('en')} invoices`, async () => {
       const m = await measureReads(n)
       results.set(n, m)
-      const line = (what: string, got: string, target: string) => {
-        process.stdout.write(`${n.toLocaleString('en')} invoices, ${what}: ${got} (target ${target})\n`)
-      }
-      const ran = (t: Took) => `${String(t.runs)} statements, ${t.ms.toFixed(2)} ms (the slowest of five ${(t.slowest ?? 0).toFixed(2)} ms)`
-      line('formula_fields, THIS in a formula value', ran(m.fieldsThis), '3 statements')
-      line('formula_fields, a list’s first 200 rows', ran(m.fieldsList), '10 ms')
-      line('read_node of an invoice', ran(m.readNode), 'the same statements at every size')
-      // Grown invoice 7's Total: its Price 7 % 97, its Qty 1 + 7 % 5.
-      const seven = [String((7 % 97) * (1 + (7 % 5)))]
-      const snap = m.snapshot
-      /** A node added: the build's statement, the main process's slices, the values' message and the write together. */
-      const perNode = (r: SnapshotRun | undefined) =>
-        snap === null || r === undefined ? 0 : ((snap.buildMs + r.valuesMs + r.messageMs + r.writeMs) * 1000) / snap.holders
-      if (snap !== null) {
-        line(
-          'the snapshot, the build’s statement',
-          `${String(snap.buildRuns)} statement, ${snap.buildMs.toFixed(1)} ms for ${snap.holders.toLocaleString('en')} holders`,
-          'on the thread',
-        )
-        line('the first snapshot, the thread’s reads of the carriers and the two stored columns', `${snap.threadMs.toFixed(1)} ms`, 'on the thread')
-        for (const [what, r] of [
-          ['the first snapshot', snap.first],
-          ['the snapshot after a digit typed', snap.next],
-        ] as const) {
-          line(
-            `${what}, the main process’s slices`,
-            `${String(r.runs)} statements, ${r.valuesMs.toFixed(1)} ms, the longest turn ${r.longest.toFixed(1)} ms`,
-            '16 ms a turn',
-          )
-          line(`${what}, the values’ message to the thread`, `${r.messageMs.toFixed(1)} ms`, '16 ms a turn')
-          line(`${what}, the write`, `${r.writeMs.toFixed(1)} ms`, 'on the thread')
-          line(`${what}, a node added`, `${perNode(r).toFixed(2)} µs`, '3 µs')
-        }
-      }
-      // Past the snapshot's limit no snapshot is built, and its lines hold at the sizes that build one.
-      expect(snap?.first.sample ?? seven).toEqual(seven)
-      expect(snap?.next.sample ?? []).toEqual(snap?.typed ?? [])
-      expect(snap?.holders ?? n).toBe(n)
-      expect(snap?.buildRuns ?? 1).toBe(1)
-      expect(snap?.first.longest ?? 0).toBeLessThanOrEqual(16)
-      expect(snap?.next.longest ?? 0).toBeLessThanOrEqual(16)
-      expect(perNode(snap?.first)).toBeLessThanOrEqual(3)
-      expect(perNode(snap?.next)).toBeLessThanOrEqual(3)
+      held(n, `${n.toLocaleString('en')} invoices`, m)
       expect(m.fieldsThis.runs).toBeLessThanOrEqual(3)
-      expect(m.fieldsList.ms).toBeLessThanOrEqual(10)
     }, 1_800_000)
   }
+
+  // Backlog #1526. The case reads the first size's counts when that size ran before it, and holds its own lines alone otherwise.
+  const tagged = READ_SIZES[0] ?? 100_000
+  it(`over ${tagged.toLocaleString('en')} invoices with ${String(MORE_TAGS)} tags beside #invoice, in the statements and the time they take with one`, async () => {
+    const m = await measureReads(tagged, MORE_TAGS)
+    held(tagged, `${tagged.toLocaleString('en')} invoices and ${String(MORE_TAGS)} tags`, m)
+    const plain = results.get(tagged) ?? m
+    expect(db.prepare('SELECT COUNT(*) FROM tag_lineage WHERE depth = 0').pluck().get()).toBe(MORE_TAGS + 1)
+    // THIS in well under a frame: 0.16 ms with one tag, 35 ms with 300 while the lineage was two views.
+    expect(m.fieldsThis.ms).toBeLessThanOrEqual(1)
+    expect(m.fieldsThis.runs).toBeLessThanOrEqual(3)
+    expect(m.fieldsThis.runs).toBe(plain.fieldsThis.runs)
+    expect(m.fieldsList.runs).toBe(plain.fieldsList.runs)
+    // One statement more than with #invoice alone: the Required properties its tags get through an Extends link, read once a workspace has a link.
+    expect(m.readNode.runs).toBeLessThanOrEqual(plain.readNode.runs + 1)
+    expect(m.snapshot?.first.runs).toBe(plain.snapshot?.first.runs)
+    expect(m.snapshot?.next.runs).toBe(plain.snapshot?.next.runs)
+  }, 1_800_000)
 
   it('runs as many statements for the same reads at every size', () => {
     const counts = [...results.values()].map((m) => [m.fieldsThis.runs, m.fieldsList.runs, m.readNode.runs])

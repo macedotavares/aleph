@@ -303,9 +303,9 @@ const IN_LIST = 'IN (SELECT value FROM json_each(?))'
 
 /**
  * Each tag a query's clauses name, with the tags extending it, read once as
- * the query compiles (P5, docs/plans/p5-every-search-node-kept.md, §1). The
- * lineage view walks every tag's extensions, and each statement that asked
- * it walked them again, a kept query's re-test of one row included. A change
+ * the query compiles (P5, docs/plans/p5-every-search-node-kept.md, §1), from
+ * the kept lineage (migration v52): a kept query's re-test of one row then
+ * names the tags found here, with no read of the lineage. A change
  * to a tag's name or extensions names `tag-settings`, which runs a kept query
  * that reads tags whole (EA8), compiled again.
  */

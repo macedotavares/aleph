@@ -6,7 +6,7 @@
 // is stable and costs no sort. The keeper keeps the list as columns by those
 // rowids, as it keeps a search node's results (`formula-columns.ts`).
 //
-// The reads go through SQL alone (the `tag_lineage` view and `tag_extends`),
+// The reads go through SQL alone (the kept `tag_lineage` and `tag_extends`),
 // so the search thread runs them too: the lineage graph `tag-lineage.ts`
 // caches is the main connection's. How the list follows a change set:
 // - while a tag of its lineage is named in `tagNames`, a node named in `tags`

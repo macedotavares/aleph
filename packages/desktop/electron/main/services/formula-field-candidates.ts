@@ -18,7 +18,6 @@
 // names (`OWN_DEFS`), and the slots of the 20 offered with those their
 // formulas link.
 
-import { TAGS_BLOCK_ID } from '@aleph/org'
 import { rankByWords, type FormulaCaret, type FormulaFieldCandidate, type PrimitiveType } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { BINDING_TAGS } from './formula-fields.js'
@@ -68,7 +67,9 @@ const SOURCE =
  * out, in one statement however many it has:
  * - its tags' first, a tag at a time in the order the node got them (`t`);
  * - a tag's from the tags it extends and its own (`walk`: every way up its
- *   Extends, among live tags; `anc`: each tag above once, at its least
+ *   Extends, among live tags, each found by its own row of the kept lineage,
+ *   so the read costs the node's tags whatever the workspace has; `anc`:
+ *   each tag above once, at its least
  *   depth, by the way met first, `key` holding the place of each step in its
  *   tag's Extends), the farthest tag's first, tags at one depth in the order
  *   met, each tag's in its Fields' order (`b`);
@@ -78,19 +79,20 @@ const SOURCE =
  * - then those it holds a row of that no tag binds, in the rows' order.
  */
 const OWN_DEFS =
-  'WITH RECURSIVE live(id, name) AS MATERIALIZED (SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-  `WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content != '' AND b.id ${LIVE}), ` +
-  't(n, name) AS (SELECT row_number() OVER (ORDER BY created_at, rowid), tag FROM block_tags WHERE block_id = @node), ' +
-  "walk(n, id, depth, key, path) AS (SELECT t.n, l.id, 0, '', '/' || l.id || '/' FROM t JOIN live l ON l.name = t.name " +
+  'WITH RECURSIVE t(n, name) AS (SELECT row_number() OVER (ORDER BY created_at, rowid), tag FROM block_tags WHERE block_id = @node), ' +
+  "walk(n, id, depth, key, path) AS (SELECT t.n, l.tag_id, 0, '', '/' || l.tag_id || '/' FROM t JOIN tag_lineage l ON l.tag = t.name AND l.depth = 0 " +
   "UNION ALL SELECT w.n, e.parent_id, w.depth + 1, w.key || printf('%08d', e.position), w.path || e.parent_id || '/' " +
-  "FROM walk w JOIN tag_extends e ON e.tag_id = w.id JOIN live l ON l.id = e.parent_id WHERE instr(w.path, '/' || e.parent_id || '/') = 0), " +
+  'FROM walk w JOIN tag_extends e ON e.tag_id = w.id JOIN tag_lineage l ON l.tag_id = e.parent_id AND l.ancestor_id = e.parent_id ' +
+  "WHERE instr(w.path, '/' || e.parent_id || '/') = 0), " +
   'anc(n, id, depth, key) AS (SELECT n, id, depth, key FROM (' +
   'SELECT n, id, depth, key, row_number() OVER (PARTITION BY n, id ORDER BY depth, key) AS r FROM walk) WHERE r = 1), ' +
   // Named apart from every table's alias: a plan's scan of it would read as a scan of that table (`db/whole-scans.ts`).
   'binds(n, def, depth, key, pos) AS (' +
-  'SELECT a.n, tp.property_id, a.depth, a.key, tp.position FROM anc a JOIN live l ON l.id = a.id JOIN tag_properties tp ON tp.tag = l.name ' +
+  'SELECT a.n, tp.property_id, a.depth, a.key, tp.position FROM anc a JOIN tag_lineage l ON l.tag_id = a.id AND l.ancestor_id = a.id ' +
+  'JOIN tag_properties tp ON tp.tag = l.tag ' +
   // A tag with no live block has its own bindings alone.
-  "UNION ALL SELECT t.n, tp.property_id, 0, '', tp.position FROM t JOIN tag_properties tp ON tp.tag = t.name WHERE t.name NOT IN (SELECT name FROM live)), " +
+  "UNION ALL SELECT t.n, tp.property_id, 0, '', tp.position FROM t JOIN tag_properties tp ON tp.tag = t.name " +
+  'WHERE NOT EXISTS (SELECT 1 FROM tag_lineage l WHERE l.tag = t.name)), ' +
   'bound(def, n, depth, key, pos) AS (SELECT def, n, depth, key, pos FROM (' +
   'SELECT def, n, depth, key, pos, row_number() OVER (PARTITION BY def ORDER BY n, depth, key, pos) AS r FROM binds) WHERE r = 1), ' +
   'own(def, part, n, far, key, pos, created, row) AS (' +

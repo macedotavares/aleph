@@ -14,7 +14,7 @@ Showing 50 of 682, most imported first.
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 80 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1605, most imported first.
+Showing 60 of 1608, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 138 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 116 files
@@ -175,6 +175,7 @@ Showing 60 of 1605, most imported first.
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
+- `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
@@ -186,7 +187,6 @@ Showing 60 of 1605, most imported first.
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
-- `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 7 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files

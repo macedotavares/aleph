@@ -1,12 +1,13 @@
-// The three migrations that fill a kept table from the rows an index already
+// The four migrations that fill a kept table from the rows an index already
 // holds (test audit MC7): v37 the Map's pins, v43 each list's counts, v47
-// which fields name each node. The other tests open fresh indexes, which run
+// which fields name each node, v52 the tags' lineage (backlog #1526, where
+// the index held two views). The other tests open fresh indexes, which run
 // every migration on empty tables. Each case here opens an index, takes the
 // migration's table and triggers off, writes rows as an index of the version
 // before held them, runs the migration, and compares the table
 // with what the migration should have counted, written out by hand and
 // compared with the load's own whole count (`fillPins`, `fillListRows`,
-// `fillCounts`), as file-nodes.test.ts does for v50.
+// `fillCounts`, `restLineageTriggers`), as file-nodes.test.ts does for v50.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -16,10 +17,13 @@ import type { Database } from 'better-sqlite3'
 import { fillCounts } from '../services/kept-counts.js'
 import { fillListRows } from '../services/list-rows.js'
 import { fillPins } from '../services/place-pins.js'
+import { restLineageTriggers } from '../services/tag-lineage.js'
 import { openDatabase } from './index.js'
+import { BASELINE_SCHEMA } from './schema.js'
 import { v37 } from './migrations/v37.js'
 import { v43 } from './migrations/v43.js'
 import { v47 } from './migrations/v47.js'
+import { v52 } from './migrations/v52.js'
 
 let dir: string
 let db: Database
@@ -170,5 +174,84 @@ describe('v47, which fields name each node, filled from the rows an index holds'
     const kept = counts()
     fillCounts(db)
     expect(counts()).toEqual(kept)
+  })
+})
+
+describe("v52, the tags' lineage, filled from the rows an index holds", () => {
+  it('holds each live tag with the tags it extends, and the nearest binding of each property up its lineage', () => {
+    // The index as version 51 held it: the two views, and none of the tables, the indexes and the views v52 makes.
+    takeOff(['tag_lineage_*'], ['tag_lineage', 'effective_tag_properties'])
+    db.exec('DROP VIEW tag_lineage_walk; DROP VIEW effective_tag_properties_nearest; DROP INDEX idx_tag_extends_parent; DROP INDEX idx_tag_properties_property')
+    for (const view of ['tag_lineage', 'effective_tag_properties']) {
+      db.exec((new RegExp(`CREATE VIEW ${view} AS[\\s\\S]*?;\\n`).exec(BASELINE_SCHEMA) ?? [''])[0])
+    }
+    const TAGS = '00000000-0000-0000-0000-000000000004'
+    // #crate extends #box and #load, which both extend #thing: #thing is two links up, by two routes. #gone is in the Trash, #loose under no Tags.
+    for (const tag of ['thing', 'box', 'load', 'crate', 'gone', 'loose']) {
+      putBlock(`t-${tag}`, tag)
+      place(`p-${tag}`, `t-${tag}`, tag === 'loose' ? null : TAGS)
+    }
+    db.prepare("INSERT INTO trash (block_id, trashed_at) VALUES ('t-gone', 0)").run()
+    const link = db.prepare('INSERT INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, ?)')
+    for (const [tag, parent, at] of [
+      ['box', 'thing', 0],
+      ['load', 'thing', 0],
+      ['crate', 'box', 0],
+      ['crate', 'load', 1],
+      ['crate', 'gone', 2],
+      ['gone', 'thing', 0],
+      ['loose', 'thing', 0],
+    ] as const) {
+      link.run(`t-${tag}`, `t-${parent}`, at)
+    }
+    const bind = db.prepare('INSERT INTO tag_properties (tag, property_id, position, created_at, required) VALUES (?, ?, 0, 0, ?)')
+    for (const def of ['weight', 'lane', 'seal']) {
+      putBlock(`d-${def}`, def)
+      db.prepare("INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'free', 1, 0, 0)").run(`d-${def}`)
+    }
+    // Weight is bound at #thing and, Required, at #load; Lane at #box and at #load, Required at one; Seal at #gone alone.
+    for (const [tag, def, required] of [
+      ['thing', 'weight', 0],
+      ['load', 'weight', 1],
+      ['box', 'lane', 0],
+      ['load', 'lane', 1],
+      ['gone', 'seal', 0],
+    ] as const) {
+      bind.run(tag, `d-${def}`, required)
+    }
+    const lineage = () => (db.prepare('SELECT tag, ancestor, depth FROM tag_lineage ORDER BY 1, 3, 2').raw().all() as unknown[][]).map((r) => r.join(' '))
+    const effective = () =>
+      (db.prepare('SELECT tag, property_id, required, depth FROM effective_tag_properties ORDER BY 1, 2').raw().all() as unknown[][]).map((r) => r.join(' '))
+    const viewed = { lineage: lineage(), effective: effective() }
+    migrate(v52)
+
+    expect(lineage()).toEqual([
+      'box box 0',
+      'box thing 1',
+      'crate crate 0',
+      'crate box 1',
+      'crate load 1',
+      'crate thing 2',
+      'load load 0',
+      'load thing 1',
+      'thing thing 0',
+    ])
+    expect(effective()).toEqual([
+      'box d-lane 0 0',
+      'box d-weight 0 1',
+      'crate d-lane 1 1',
+      'crate d-weight 1 1',
+      'load d-lane 1 0',
+      'load d-weight 1 0',
+      'thing d-weight 0 0',
+    ])
+    // The rows the views gave, and the rows the load's own fill makes.
+    expect({ lineage: lineage(), effective: effective() }).toEqual(viewed)
+    expect(db.prepare('SELECT tag_id, ancestor_id FROM tag_lineage WHERE tag = ? AND depth = 2').raw().all('crate')).toEqual([['t-crate', 't-thing']])
+    restLineageTriggers(db)()
+    expect({ lineage: lineage(), effective: effective() }).toEqual(viewed)
+    // And the triggers are in: a write after the migration is kept.
+    db.prepare("DELETE FROM trash WHERE block_id = 't-gone'").run()
+    expect(effective()).toContain('crate d-seal 0 1')
   })
 })

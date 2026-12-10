@@ -118,9 +118,9 @@ export function ensureFieldRow(db: Database, field: FieldAddress, now: number): 
 
 
 /**
- * The stored rows a tag of their block binds. An uncorrelated `IN` reads the
- * recursive view once for the pass; a tag with no live tag block counts by
- * its own bindings, as the read counts it.
+ * The stored rows a tag of their block binds, by the properties kept for the
+ * tag through its lineage (migration v52); a tag with no live tag block counts
+ * by its own bindings, as the read counts it.
  */
 const BOUND_ROWS_SQL =
   'SELECT bp.id FROM block_properties bp ' +

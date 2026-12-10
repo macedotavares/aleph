@@ -198,6 +198,17 @@ export function graphOf(db: Database) {
   // settles them.
   settleCounts(db)
   const carriers = all<{ tag: string; count: number }>('SELECT tag, count FROM tag_carriers ORDER BY 1').map(r => `${r.tag} ${r.count}`)
+  // The tags' kept lineage and each tag's properties through it (migration
+  // v52), kept by triggers a load rests and fills: by name, since a load
+  // makes the block of a tag only an `:EXTENDS:` names.
+  const lineage = [
+    ...all<{ tag: string; ancestor: string; depth: number }>('SELECT tag, ancestor, depth FROM tag_lineage ORDER BY 1, 2, 3').map(
+      r => `${r.tag} < ${r.ancestor} ${r.depth}`,
+    ),
+    ...all<{ tag: string; property_id: string; required: number; depth: number }>(
+      'SELECT tag, property_id, required, depth FROM effective_tag_properties ORDER BY 1, 2',
+    ).map(r => `${r.tag} has ${r.property_id} ${r.depth}${r.required === 1 ? ' required' : ''}`),
+  ]
   // A Date value's block, which a load mints afresh, by its stamp: a value
   // names it, so it has a count (docs/plans/exact-clones.md, revised
   // 2026-11-19).
@@ -238,6 +249,7 @@ export function graphOf(db: Database) {
   const found = (q: string) => searchBlocks(ctx, q).map(b => b.block.id).sort()
   return {
     carriers,
+    lineage,
     places,
     pins,
     graph,

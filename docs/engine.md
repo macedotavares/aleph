@@ -1551,6 +1551,37 @@ index's own: kept through every open, and made again with its id by a rebuild
 (`keepCalendarBlocks`), as a placement's id is, so a page, Recent or an undo step on it
 finds it after a reload.
 
+The tags' lineage is kept (backlog #1526, migration v52). `tag_lineage` holds each live
+tag (a block with a name, placed under Tags, out of the Trash) with each tag it reaches up
+its Extends links, itself at depth 0, by block id and by name, at its least depth.
+`effective_tag_properties` holds, for each tag, each property it has through that lineage,
+from its nearest binding, Required when a binding at that depth is. Both were views until
+v52, and a statement naming either walked every live tag whatever it asked: 2.8 ms with
+100 live tags, 26 ms with 300, 109 ms with 600. As tables, a read seeks its rows by an
+index and costs the rows it returns: 0.001 to 0.009 ms at each of those sizes, for a
+tag's ancestors, an ancestor's tags, a tag's properties and a property's tags. Every
+reader's statement stands as written, on the main connection and on the search thread's.
+Triggers named `tag_lineage_*` keep both tables inside the statement that moves a tag, on
+every connection, so a read in the middle of a transaction finds them current: a tag's
+block placed under Tags or taken from it, named, left with no name, renamed, trashed,
+restored or deleted; an Extends link made, taken or given other ends; a binding made,
+taken or changed. A tag no link names costs its own rows (0.15 to 0.35 ms a tag made, with
+its transaction). A link made adds the pairs it joins, each tag at or below the one that
+extends with each ancestor of the one extended (0.10 ms). A binding settles its property
+over the tags at or below its tag (0.08 ms at every size). A link taken or given other
+ends, and a linked tag made live or taken from the live ones, make both tables again from
+two views that say what they hold (`tag_lineage_walk`, the walk the old view made, and
+`effective_tag_properties_nearest`): 0.5 ms with 100 tags, 1.8 ms with 300, 3.8 ms with
+600, 21 ms with 3,000, the one cost here that grows with the tags. No trigger's statement
+carries a conflict clause: an outer statement's would replace it (v24). A load rests the
+triggers and fills both tables once its tree and its links are in, before its repair
+passes, which read them (`restLineageTriggers`, `services/tag-lineage.ts`); a reload and
+a take write through the triggers. A reader that walks `tag_extends` in its own statement
+starts from the tags it asks about and finds each live tag by its own kept row
+(`tag_id = ancestor_id`), as the property picker's `OWN_DEFS` and the snapshot's
+`BINDERS` do: a statement that lists the Tags' rows to learn which tags are live costs
+every tag again.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Launch and reload** (`load-version.test.ts`, `reload-plan.test.ts`, `reload-files.test.ts`): a commit
@@ -1592,6 +1623,22 @@ The rules this area keeps, and the tests that hold them:
   the session or at an open takes its listing through `withOnlineOnly`
   (`s.listFolder` does), and a new reader of one file asks `onlineOnlyFile`
   first, so no read on the main process downloads a file.
+- **The tags' kept lineage** (`services/tag-lineage-kept.test.ts`,
+  `db/kept-fills.test.ts`'s v52 case, `formula-perf-fields.test.ts`'s case
+  with 300 tags, `graphOf` in `org-sync/test-support.ts`): `tag_lineage` and
+  `effective_tag_properties` hold the rows the baseline's views gave, after
+  each write through the services, after a load, and after each write of two
+  seeded walks made straight to the tables (cycles, two tags of one name,
+  rows replaced, foreign keys off). A write to `placements`, `blocks`,
+  `trash`, `tag_extends` or `tag_properties` needs no step of its own: the
+  triggers keep the tables. A new condition for a tag being live, or a new
+  table that decides it, changes the two views and the triggers in one
+  migration, and joins the walk's writes. A place that rests the triggers for
+  a write in bulk fills the tables after it (`restLineageTriggers`). A new
+  statement that reads a tag's lineage seeks it by an index, with no walk of
+  the Tags' rows, and joins the plans the test reads; the walks that hold a
+  kept index to a load (`reload-plan.test.ts`, `kept-index.test.ts`) compare
+  both tables by name.
 
 ## The window's own page
 

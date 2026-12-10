@@ -59,6 +59,7 @@ const DERIVED: Record<string, string> = {
   count_changes: 'the kept counts: a queue the triggers fill',
   day_rows: 'the calendar days holding rows, derived from placements',
   day_rows_pending: 'a queue of days to recount',
+  effective_tag_properties: "each tag's properties through the tags it extends, derived from tag_lineage and tag_properties",
   fields_owed: 'a queue of fields to settle',
   file_nodes: 'built from the files and their links',
   graph_chunks: "the Graph's kept layout, rebuilt from the rows",
@@ -90,6 +91,7 @@ const DERIVED: Record<string, string> = {
   search_words_docsize: 'the search words, derived',
   search_words_idx: 'the search words, derived',
   tag_carriers: 'the tags in use, derived from block_tags',
+  tag_lineage: 'each live tag with the tags it extends, derived from tag_extends',
   value_fields: 'which fields name each node, derived from the values',
 }
 

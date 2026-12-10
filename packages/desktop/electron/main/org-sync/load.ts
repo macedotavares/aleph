@@ -55,7 +55,7 @@ import { applyLibraryView, readDrawerView, writeViewRow } from '../services/view
 import { blockLabel } from '../services/code-blocks.js'
 import { namesColumn, normalizeNames } from '../services/names.js'
 import { ensureTagColors } from '../services/tag-colors.js'
-import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
+import { carriedTagsAndAncestors, loadTagExtends, restLineageTriggers, type PendingExtends } from '../services/tag-lineage.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
@@ -181,6 +181,10 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // The passes settle every field's row, so the log of rows to settle at
     // an open ends empty, its triggers gone till then (EA15b part 6).
     const fieldsOwedBack = fieldsOwedTable ? restFieldsOwedTriggers(db) : null
+    // The tags' kept lineage is filled once the tree is in, before the
+    // passes that read it; their writes keep it through its triggers, gone
+    // till then (migration v52).
+    const lineageBack = restLineageTriggers(db)
 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
@@ -291,6 +295,7 @@ function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): 
     // The rows the trash's entries hold are the trash's, for the passes to
     // read as a session does (EA4).
     settleTrashHeld(db)
+    lineageBack()
     runRepairPasses(db, now, { trashedSet, held }, opts, { pendingExtends, pendingTagTasks, pendingChildren })
     // The index knows which nodes' holders its files are behind on.
     if (opts.behind !== undefined) seedBehind(db, opts.behind, stale)
@@ -1358,15 +1363,7 @@ function runRepairPasses(
   //    A tag no block carries still broadcasts when a tag that extends it
   //    is carried (T7): its Template reaches those blocks.
   if (opts.syncTagTemplate) {
-    const tags = (
-      db
-        .prepare(
-          'SELECT DISTINCT tag FROM block_tags UNION ' +
-            'SELECT DISTINCT ancestor FROM tag_lineage WHERE tag IN (SELECT tag FROM block_tags)',
-        )
-        .all() as Array<{ tag: string }>
-    ).map(r => r.tag)
-    for (const tag of tags) opts.syncTagTemplate(db, tag, now)
+    for (const tag of carriedTagsAndAncestors(db)) opts.syncTagTemplate(db, tag, now)
   }
 
   settleUnheadedBlocks(db, now, trashedSet, opts.behind)

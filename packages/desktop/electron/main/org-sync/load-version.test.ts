@@ -133,7 +133,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Version 38 keeps the kind a value's own heading holds (FX4, docs/plans/fx4-formulas-in-fields.md, 2.7): a formula
 // value loads as a formula, where 37 read every value's heading as plain text and the next save wrote it without its
 // `:KIND:`. The corpus's Invoice 1 holds one, its Note.
-const RECORDED = { version: 38, digest: '22d2499e932e353e' }
+// Its digest moved without a raise with migration v52 (backlog #1526): `tag_lineage` and `effective_tag_properties`,
+// the tags' lineage kept as tables, filled by the migration at the upgrade and kept by its triggers, which a load rests
+// and fills, so a kept index holds what a load builds. With the two tables left out the digest is the one before.
+const RECORDED = { version: 38, digest: '5d8ba426503b268e' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
