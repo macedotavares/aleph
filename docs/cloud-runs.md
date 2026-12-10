@@ -20,6 +20,37 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-10, the startup screens without a card (#1380), the tips again (#72)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
+working tree.
+
+- **At 9258fd5** (#1380): `startup-layers.test.ts` and the style tests it
+  touches (`surface-ratchet`, `building-blocks`, `primitive-classes`) and the
+  two screens' own tests, 47 passed. E2E on a package of the change:
+  `startup-screens.spec.ts` (6), `welcome.spec.ts`, `opening-card.spec.ts`
+  and `opening-base.spec.ts`, 16 passed in all. The fade-out read by frame
+  took 267 ms, and 118 ms under reduced motion.
+- **At 339e0d3** (#72): `first-run.test.ts` (8, the two new cases among
+  them) and `SettingsPane.test.tsx`, 20 passed. E2E on a package of the
+  change: `tips-again.spec.ts`, passed (5.1 s); `welcome.spec.ts`, both
+  passed; `workspace-settings.spec.ts`, 3 of 6 passed. The package was
+  built one step before the commit, with the tips' text read through the
+  data service; the commit reads it through the workspace service, the same
+  channel, which the type check holds.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `workspace-settings.spec.ts` at :36, :182 and :280 fail
+  the same on a package without either change (Linux: the window's title,
+  the emoji panel's first paint, the zone's name); `workspace-menu.spec.ts`
+  at :21 likewise.
+- **To check on the Mac:** #1380 in the hand, launch and a workspace switch,
+  each screen fading out over what comes next; #72 in the hand, and its
+  words in the copy pass (`docs/copy-audit.md`, rows 459 and 460).
+
 ## 2026-12-10, improvements: a tag's fields open its row (#1521), an unreadable search (#1477), the agenda's values (#93), the Alfred script (#66)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
