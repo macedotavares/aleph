@@ -34,6 +34,7 @@ import { setCodeHeader } from '../electron/main/services/code-blocks.js'
 import { clipPassage } from '../electron/main/services/clippings.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { createSourceSearch } from '../electron/main/services/node-sources.js'
+import { createFieldFormula } from '../electron/main/services/field-formula.js'
 import { removeValue } from '../electron/main/services/value-removal.js'
 import { convertToClone } from '../electron/main/services/clones.js'
 import { restoreRemovedRow } from '../electron/main/services/removed-rows.js'
@@ -454,6 +455,18 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('its last value removed, the node in the Trash')
       updatePropertyDefinition(ctx, DIRECTOR, { valuesMode: 'freeform' })
       check('Values back to freeform, the search kept')
+    },
+  ],
+  [
+    'after a property set by a formula: its formula row written and typed, then Set by back to You, the row kept (FX4)',
+    (ctx, check) => {
+      updatePropertyDefinition(ctx, DIRECTOR, { setBy: 'formula' })
+      const formula = createFieldFormula(ctx, DIRECTOR)
+      check('Set by turned to Formula, its = written last under the definition')
+      updateBlock(ctx, present(formula).block.id, storedFormula(`=[@[[id:${STATUS}][status]]]&"!"`), null)
+      check('its formula typed, reading a property of each holder')
+      updatePropertyDefinition(ctx, DIRECTOR, { setBy: null })
+      check('Set by back to You: the formula row stays, hidden')
     },
   ],
   [

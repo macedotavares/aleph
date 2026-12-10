@@ -865,6 +865,9 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
 - The guard passes.
 - `xcodebuild … test` as section 4 gives the "✔ Test run with N tests" line, all passing.
 
+**As built (2026-12-10).**
+- **Part 1, the walk reaches `create_field_formula`.** `walk-paths.test.ts` failed since step 3: no shared walk called `createFieldFormula`, which the channel routes to. The writer's walk (`test-support/writer-workspace.ts`) gains a case: Set by turned to Formula on a free property, its `=` written under the definition, its formula typed reading another property of each holder, then Set by back to You with the row kept, each step checked as every case's is. The channel needs no excuse. Run with it, every test file that iterates the walk's cases: `walk-paths`, `org-writer`, `change-sets`, `change-sets-made-at`, `save-job`, `kept-index`, `saved-files-load`, `document` (8 files, 543 passed, 1 expected fail), and `devices-cases`, `devices-after-a-take`, `search-kept`, `list-kept`, `holders-kept`, `days-kept`, `row-facts`, `unlinked-kept`, `file-nodes`, `list-rows`, `list-filter`, `list-window`, `indexer`, `semantic-documents` (14 files, 1,099 passed).
+
 ### Step 11. The catalogue and the budgets
 **Opus 5.5, medium.**
 
