@@ -20,9 +20,9 @@ export function digits(n: number): string {
   return n.toLocaleString('en')
 }
 
-/** "1,200 nodes", "1 node". */
-export function amount(n: number, unit: CountUnit): string {
-  return n === 1 ? `1 ${ONE[unit]}` : `${digits(n)} ${unit}`
+/** "1,200 nodes", "1 node". `written` writes the digits: a surface whose numbers follow the workspace's marks (a formula's) passes its own. */
+export function amount(n: number, unit: CountUnit, written: (n: number) => string = digits): string {
+  return n === 1 ? `1 ${ONE[unit]}` : `${written(n)} ${unit}`
 }
 
 /** "1,200 of 4,000 nodes": `done` never past `total`, the unit agreeing with the total. */

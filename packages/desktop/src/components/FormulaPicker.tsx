@@ -6,7 +6,7 @@
 // primitive (rule §10). The row they belong to never draws again for them.
 
 import { Fragment, memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react'
-import { formulaOptionsOfNumbers, formulaShown, type FormulaOptions, type FormulaPreview, type KeptFormula } from '@aleph/shared'
+import { formulaOptionsOfNumbers, type FormulaOptions, type FormulaPreview } from '@aleph/shared'
 import { PopupRow, PortaledAutocomplete } from './AutocompletePopups.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { EmptyState } from './EmptyState.js'
@@ -16,39 +16,13 @@ import type { FormulaAssistPicker } from '../lib/formula-assist.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { POPUP_GAP, type PlacedBox } from '../lib/floating.js'
 import { NEAR_LABEL } from '../lib/near-rows.js'
-import { amount } from '../lib/status-words.js'
+import { pickerRowValue } from '../lib/formula-picker-values.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 
 type Row = FormulaAssistPicker['rows'][number]
 
 /** A node found by what the word may have meant (S5). */
 const isNear = (row: Row | undefined): boolean => row?.kind === 'node' && row.candidate.near === true
-
-/** What a pending value says to a screen reader, as a formula's own does (FX2). */
-const PENDING_NAME = 'Calculating…'
-
-/** A value as the picker shows it: its text at the workspace's marks, `…` while pending. */
-function valueText(kept: KeptFormula, options: FormulaOptions): string {
-  return 'pending' in kept ? '…' : formulaShown(kept.value, options).text
-}
-
-/** A list's sum once worked out, for its row's value; none when it is too long to work out here. */
-function sumText(preview: FormulaPreview | undefined, options: FormulaOptions): string | null {
-  if (preview === undefined || 'tooLong' in preview) return null
-  return valueText(preview, options)
-}
-
-/** What a row shows at its end (2.5's table), and what a screen reader says for it when pending. */
-function rowValue(row: Row, preview: FormulaPreview | undefined, options: FormulaOptions): { text?: string; name?: string } {
-  if (row.kind === 'function') return {}
-  const sum = sumText(preview, options)
-  if (row.kind === 'word') return sum === null ? {} : { text: sum }
-  const c = row.candidate
-  if (c.value !== undefined) return { text: valueText(c.value, options), ...('pending' in c.value ? { name: PENDING_NAME } : {}) }
-  if (c.rows === undefined) return {}
-  const count = amount(c.rows, 'nodes')
-  return { text: sum === null ? count : `${count} · ${sum}` }
-}
 
 /** The picker under the word and the signature above the caret's line, for one formula editor. */
 export function FormulaAssistPopups({ assist }: { assist: FormulaAssistHandle }) {
@@ -166,7 +140,7 @@ const FormulaPickerRow = memo(function FormulaPickerRow({
   assist: FormulaAssistHandle
   itemRefs: { current: Array<HTMLButtonElement | null> }
 }) {
-  const value = rowValue(row, preview, options)
+  const value = pickerRowValue(row, preview, options)
   return (
     <PopupRow
       selected={selected}

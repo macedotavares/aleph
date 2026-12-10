@@ -3854,6 +3854,43 @@ span.file-chip-thumb {
   font-weight: var(--weight-semibold);
 }
 
+/* Pointing (FX3, D150): while the caret is in a formula at a place that
+   takes a value, the row, link or page title under the pointer that a press
+   would link is framed with a dashed accent line, as a spreadsheet frames
+   the cell a formula refers to, and the cursor is the one CSS names for
+   making a link. Set by the listener under the pointer alone, at once
+   (motion rule 6). The cursor overrides each part's own, the links'
+   `pointer !important` among them. */
+.is-pointing-target {
+  outline: 1px dashed var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--radius-sm);
+}
+
+/* A row's text cell stands flush with its row's top and bottom, and a
+   list's first and last rows with the edges of the fold's box, which
+   clips: a frame outside the cell lost its top or its bottom line. The
+   row's frame is drawn inside the row's height and out at the text's
+   start, as the selected pill's ring is. */
+.block-title-cell.is-pointing-target {
+  position: relative;
+  outline: none;
+}
+
+.block-title-cell.is-pointing-target::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--row-text-pad) - 1px) 0 calc(var(--row-text-pad) - 1px) calc(0px - var(--space-2));
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.is-pointing-target,
+.is-pointing-target * {
+  cursor: alias !important;
+}
+
 /* Inline block properties — shown below block text, above children */
 .outliner-block-properties {
   padding-left: 48px; /* align with block text (28px actions + 20px toggle) */

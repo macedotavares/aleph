@@ -298,6 +298,33 @@ describe('what a pick puts in', () => {
   })
 })
 
+describe('what pointing puts in', () => {
+  it('puts a link at the caret, the caret after it, and the place filled disarms pointing', () => {
+    type('=SUM(')
+    assist.point('n3', '23.00', 'link')
+    expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('n3', '23.00')}`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+    expect(assist.getSnapshot().slot).toBeNull()
+  })
+
+  it('replaces the word or the @query typed at the caret, the picker shut or open, and puts a list in as its sum', () => {
+    type('=1+Gro')
+    assist.dismiss()
+    assist.point(GROCERIES, 'Groceries', 'sum')
+    expect(serializeEditorDOM(el)).toBe(`=1+SUM(${formatOrgLink(GROCERIES, 'Groceries')})`)
+    type('=SUM(@Groceries fo')
+    assist.point('n5', 'Groceries for the weekend', 'link')
+    expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('n5', 'Groceries for the weekend')}`)
+    expect(picker()).toBeNull()
+  })
+
+  it('escapes a label as the file writes it', () => {
+    type('=')
+    assist.point('n6', 'Plan [b]', 'link')
+    expect(serializeEditorDOM(el)).toBe(`=${formatOrgLink('n6', 'Plan [b]')}`)
+  })
+})
+
 describe('the offsets in the visible text', () => {
   // `Q1 [draft]` is written `Q1 [draft]` and a zero-width space in the file: its `]` closes the label otherwise.
   const draft = formatOrgLink('d', 'Q1 [draft]')

@@ -3,12 +3,15 @@
 // (`lib/formula-assist.ts`) while the row is a formula that can be edited, fed
 // by the editor's input, caret moves, focus and blur; the picker's ARIA set on
 // the editor by the store's changes; and the keys the picker takes, for the
-// row's `onKeyDown` to ask first. The row never draws again for any of it: the
-// popups read the store through `useSyncExternalStore`, by a handle that
-// stays the same while the store comes and goes.
+// row's `onKeyDown` to ask first; and pointing (`lib/formula-pointing.ts`),
+// its listeners on while the editor has the focus (2.9). The row never draws
+// again for any of it: the popups read the store through
+// `useSyncExternalStore`, by a handle that stays the same while the store
+// comes and goes.
 
 import { useCallback, useEffect, useId, useState, type KeyboardEvent, type RefObject } from 'react'
 import { FormulaAssist, type FormulaAssistSnapshot } from '../lib/formula-assist.js'
+import { FormulaPointing } from '../lib/formula-pointing.js'
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
 
@@ -93,6 +96,7 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
     const el = divRef.current
     if (!on || el === null) return
     const store = new FormulaAssist(el, self)
+    const pointing = new FormulaPointing(el, self, store)
     handle.attach(store, el)
     // Read after the editor's own input handler (React's, at the root), so
     // the text read is the text it left.
@@ -104,8 +108,10 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
     }
     const onFocus = () => {
       store.read(false)
+      pointing.attach()
     }
     const onBlur = () => {
+      pointing.detach()
       store.blur()
     }
     const stopAria = store.subscribe(() => {
@@ -115,8 +121,9 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
     document.addEventListener('selectionchange', onSelection)
     el.addEventListener('focus', onFocus)
     el.addEventListener('blur', onBlur)
-    if (document.activeElement === el) store.read(false)
+    if (document.activeElement === el) onFocus()
     return () => {
+      pointing.detach()
       window.removeEventListener('input', onInput)
       document.removeEventListener('selectionchange', onSelection)
       el.removeEventListener('focus', onFocus)

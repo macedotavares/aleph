@@ -9,7 +9,8 @@
 // what the picker lists: the functions and words that fit, from the window's
 // own data at once, and the nodes from the main process after a pause. It
 // holds the highlight, a highlighted list's sum, and the flag that keeps the
-// picker shut after a pick or an Esc until the next input. A pick goes in
+// picker shut after a pick or an Esc until the next input. A pick, and a
+// node pointed at (`point`, 2.9, from `lib/formula-pointing.ts`), goes in
 // through the editor's insert event (`lib/insert-link.ts`). Offsets in the
 // canonical text map to the editor's visible ones from the caret back: a link
 // counts as its label, and the zero-width space the editor keeps after a pill
@@ -25,6 +26,7 @@ import {
   signatureParts,
   wordCandidates,
   type FormulaCandidate,
+  type FormulaFitAs,
   type FormulaOptions,
   type FormulaPreview,
   type FormulaSignaturePart,
@@ -134,16 +136,7 @@ export class FormulaAssist {
    * or the `@query` it opened on, and closes it otherwise.
    */
   read(typed: boolean): void {
-    const { head, tail } = splitAtCursor(this.el)
-    this.text = head + tail
-    this.shown = this.el.textContent
-    this.caretShown = getCursorOffset(this.el)
-    const caret = head.length
-    const options = this.options()
-    const place = formulaSlotAt(this.text, caret, options)
-    const at = formulaAtQuery(this.text, caret, options.separator)
-    const atSlot = at === null ? null : formulaSlotAt(this.text, at.index, options).slot
-    const open = openAt(place.word, place.slot, at, atSlot, caret)
+    const { caret, options, place, at, atSlot, open } = this.readEditor()
     if (typed) this.shut = false
     const keep = open !== null && !this.shut && (typed || (this.open !== null && this.open.from === open.from && this.open.at === open.at))
     this.setOpen(keep ? open : null)
@@ -207,6 +200,19 @@ export class FormulaAssist {
     return true
   }
 
+  /**
+   * Pointing (2.9): a link to `id` at the caret, or its sum, over the word
+   * or the `@query` typed there if any, as a pick of that node puts it in.
+   * The picker closes; the place is then filled, so the slot goes and
+   * pointing disarms.
+   */
+  point(id: string, label: string, as: FormulaFitAs): void {
+    const { caret, open } = this.readEditor()
+    insertInto(this.el, { content: nodeContent(id, label, as), from: this.toShown(open?.from ?? caret, caret), to: this.caretShown })
+    this.dismiss()
+    this.read(false)
+  }
+
   /** Esc: the picker closes, the word stays, and nothing opens until the next input. */
   dismiss(): void {
     this.shut = true
@@ -224,6 +230,20 @@ export class FormulaAssist {
   dispose(): void {
     this.setOpen(null)
     this.listeners.clear()
+  }
+
+  /** The editor's text and caret as they stand, and what is open at the caret, whether or not the picker shows it. */
+  private readEditor() {
+    const { head, tail } = splitAtCursor(this.el)
+    this.text = head + tail
+    this.shown = this.el.textContent
+    this.caretShown = getCursorOffset(this.el)
+    const caret = head.length
+    const options = this.options()
+    const place = formulaSlotAt(this.text, caret, options)
+    const at = formulaAtQuery(this.text, caret, options.separator)
+    const atSlot = at === null ? null : formulaSlotAt(this.text, at.index, options).slot
+    return { caret, options, place, at, atSlot, open: openAt(place.word, place.slot, at, atSlot, caret) }
   }
 
   /** The visible offset of `from`, a canonical offset at or before `caret`, counted back from the visible caret. */
@@ -447,6 +467,12 @@ function linkOf(candidate: FormulaCandidate): string {
   return formatOrgLink(candidate.id, candidate.label)
 }
 
+/** What a node puts in, picked or pointed at: its link, or the sum of it. */
+function nodeContent(id: string, label: string, as: FormulaFitAs): string {
+  const link = formatOrgLink(id, label)
+  return as === 'sum' ? `SUM(${link})` : link
+}
+
 /**
  * What a pick of `row` puts in (2.7), and where the caret goes in it when not
  * at its end: a function's name and `(`, or its name alone before a `(`
@@ -456,7 +482,7 @@ function linkOf(candidate: FormulaCandidate): string {
 function pickContent(row: FormulaAssistRow, after: string): { text: string; caret?: number } {
   if (row.kind === 'function') return after.startsWith('(') ? { text: row.name, caret: row.name.length + 1 } : { text: `${row.name}(` }
   if (row.kind === 'word') return { text: row.name }
-  return { text: row.candidate.as === 'sum' ? `SUM(${linkOf(row.candidate)})` : linkOf(row.candidate) }
+  return { text: nodeContent(row.candidate.id, row.candidate.label, row.candidate.as) }
 }
 
 /** The formula whose value is a row's sum, when the row is a list (2.3); null for a row taken as a value. */

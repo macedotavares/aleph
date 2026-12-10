@@ -2,7 +2,7 @@
 // 2.4; FX3, docs/plans/fx3-picking-and-pointing.md 2.3), beside the bridge's
 // others in `ipc.ts`, through its one `invoke`.
 
-import type { FormulaCandidate, FormulaPreview, FormulaSlotShape, KeptFormula } from '@aleph/shared'
+import type { FormulaCandidate, FormulaFitAs, FormulaPreview, FormulaSlotShape, KeptFormula } from '@aleph/shared'
 import { invoke } from './ipc.js'
 
 /** Each id's value as a link to it yields it: a formula's kept result or pending, any other node's own. */
@@ -13,6 +13,11 @@ export async function readFormulaValues(ids: string[]): Promise<Record<string, K
 /** The nodes that fit `slot` for what is typed (`query`, empty for `@` alone), up to 20, with their values; never `self` or a formula reading it. */
 export async function formulaCandidates(args: { self: string; query: string; slot: FormulaSlotShape }): Promise<FormulaCandidate[]> {
   return invoke<FormulaCandidate[]>('formula_candidates', args)
+}
+
+/** How each of `ids` fits `slot`, by the picker's rule: an id that doesn't fit, `self` and a formula reading it are left out. Pointing asks it for the node under the pointer. */
+export async function formulaFits(args: { self: string; slot: FormulaSlotShape; ids: string[] }): Promise<Record<string, FormulaFitAs>> {
+  return invoke<Record<string, FormulaFitAs>>('formula_fits', args)
 }
 
 /** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. */
