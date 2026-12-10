@@ -80,14 +80,19 @@ axes, the inline exception, "The model a run takes"); this is what a session
 without the skill needs.
 
 ```
-**Run:** subagent · Plan: required · Planner: opus/high · Executor: sonnet/medium · Why: <one line>
-**Run:** inline · Plan: none · Executor: main session · Why: <one line>
+**Run:** subagent · Plan: required · Planner: opus/high · Executor: sonnet/medium · Axes: ambiguity high, blast low, breadth wide, verify high · Why: <one line>
+**Run:** inline · Plan: none · Executor: main session · Axes: ambiguity low, blast low, breadth narrow, verify high · Why: <one line>
 ```
 
 - `Run:` is `inline` or `subagent`; `Plan:` is `none`, `required` or `done`,
   and once done, `Plan doc:` links the plan.
 - Models, lowest first: haiku, sonnet, opus, fable. Effort, lowest first: low,
   medium, high, xhigh, max.
+- `Axes:` scores the item in one word each (ambiguity, blast radius, breadth,
+  verifiability) before a model is named (since 2026-12-10). A high blast
+  radius or a low verifiability raises the tier one level, opus to fable, for
+  the planner, and the executor keeps that tier when the blast radius is high.
+  A line without `Axes:` is unfinished.
 - Each subagent runs at the model and effort its item's line names, above the
   session's model too: the line is the user's go-ahead (his word, 2026-11-20).
   Any other subagent or workflow asks first.
