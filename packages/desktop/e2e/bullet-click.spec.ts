@@ -42,6 +42,13 @@ ${drawer(BRAVO)}**** b1
 *** Charlie
 `
 
+// Ten rows under Bravo: tall enough that the grow's slow end shows for most of its time.
+const TALL = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Bravo one
+${drawer(BRAVO)}${Array.from({ length: 10 }, (_, i) => `**** b${i + 1}\n`).join('')}*** Charlie
+`
+
 // In the page's own outline: since R4 the sidebar's Recent draws a row of
 // the hoisted block too, with the outline's own row (2026-11-16).
 const bulletOf = (page: Page, id: string) =>
@@ -74,6 +81,16 @@ function recordChildren(page: Page, ms: number) {
     }
     requestAnimationFrame(tick)
   }), ms)
+}
+
+/** How long the children's height moved: from the last frame at its first height to the first frame at its last. */
+function moving(frames: Array<{ t: number; height: number | null }>): number {
+  const heights = frames.map((f) => f.height ?? 0)
+  const from = present(heights[0])
+  const to = present(heights[heights.length - 1])
+  const starts = heights.findIndex((h) => h !== from)
+  const ends = heights.findIndex((h, i) => i > starts && h === to)
+  return starts < 1 || ends < 0 ? 0 : present(frames[ends]).t - present(frames[starts - 1]).t
 }
 
 test.describe('a click on a bullet', () => {
@@ -159,6 +176,34 @@ test.describe('a click on a bullet', () => {
       expect(steps.length, JSON.stringify(frames)).toBeGreaterThan(3)
       expect(Math.abs(present(steps[steps.length - 1])), JSON.stringify(frames)).toBeLessThan(10)
       expect(steps.every((d) => d > 0), JSON.stringify(frames)).toBe(true)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  // From the last frame at rest to the first at rest again, so a slower machine only lengthens it. At `base`, ten rows
+  // stopped moving 150 ms in, both ways; at `slow`, 233 ms in (#1237).
+  test('grows and shrinks over the same slow time, so neither reads as a jump', async () => {
+    const ws = await launchWith(TALL)
+    try {
+      const { page } = ws
+      await gotoSection(page, 'Notebook')
+      await expect(bullet(page)).toBeVisible()
+      // Opened and closed once first: the first open after a launch can show its rows in one frame (backlog #1523).
+      await bullet(page).click()
+      await page.waitForTimeout(600)
+      await bullet(page).click()
+      await page.waitForTimeout(600)
+      const opening = recordChildren(page, 800)
+      await page.waitForTimeout(30)
+      await bullet(page).click()
+      const open = await opening
+      const closing = recordChildren(page, 800)
+      await page.waitForTimeout(30)
+      await bullet(page).click()
+      const closed = await closing
+      expect(moving(open), JSON.stringify(open)).toBeGreaterThanOrEqual(220)
+      expect(moving(closed), JSON.stringify(closed)).toBeGreaterThanOrEqual(220)
     } finally {
       await ws.close()
     }

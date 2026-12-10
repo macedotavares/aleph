@@ -19,16 +19,22 @@ export function getAssetWidth(ctx: Ctx, blockId: string, path: string): number |
   return row ?? null
 }
 
-/** Save the dragged width; null returns the image to the default size. */
+/**
+ * Save the dragged width; null returns the image to the default size. The
+ * write asks for the sync as every write does, so a width set alone reaches
+ * this computer's log once the writes pause (backlog #80), as the Graph's
+ * places do, and not at the next write of another kind.
+ */
 export function setAssetWidth(ctx: Ctx, blockId: string, path: string, width: number | null): void {
   if (width === null) {
     ctx.db.prepare('DELETE FROM asset_widths WHERE block_id = ? AND path = ?').run(blockId, path)
-    return
-  }
-  ctx.db
-    .prepare(
-      `INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)
+  } else {
+    ctx.db
+      .prepare(
+        `INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)
        ON CONFLICT(block_id, path) DO UPDATE SET width = excluded.width, updated_at = excluded.updated_at`,
-    )
-    .run(blockId, path, Math.round(width), nowMs())
+      )
+      .run(blockId, path, Math.round(width), nowMs())
+  }
+  ctx.requestOrgSync()
 }

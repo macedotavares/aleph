@@ -322,6 +322,11 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
 
   `$SCRATCH` is your own scratchpad. `launchWith(org, { env })` passes a
   test's own variables to the app.
+- **A script you write in a scratchpad takes a name of its own**: its
+  purpose's or its session's (`probe-e107-take.mjs`, `bisect-1489.sh`),
+  never a bare `probe.mjs` or `run.sh`. Two sessions can share one
+  scratchpad, and on 2026-12-02 a second session's script replaced the
+  first's in the middle of E107's measuring run (macedotavares/aleph-backlog#160).
 - **A spec builds from the harness** (test audit EA13, EB11, EC12): a
   fixture's drawers and headings from `test-support/org-headings.ts`
   (`drawer`, `heading`, and `madeAt` for a fixture whose times are read),

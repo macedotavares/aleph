@@ -16,7 +16,7 @@ import { firstLiveFieldHolder } from './node-places.js'
  * property value, opens under the *owner* of the property field.
  *
  * Not in `@aleph/shared` — the renderer declares its own copy in
- * `src/lib/tauri.ts`. Field names match it exactly.
+ * `src/lib/ipc.ts`. Field names match it exactly.
  */
 export interface BlockBreadcrumbs {
   ancestors: string[]

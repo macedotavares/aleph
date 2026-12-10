@@ -22,7 +22,7 @@ Showing 50 of 679, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 24 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 25 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
@@ -49,9 +49,9 @@ Showing 50 of 679, most imported first.
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
+- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
-- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
@@ -94,6 +94,7 @@ Showing 40 of 109, most imported first.
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
+- `parseFragment` (function) packages/org/src/fragment.ts, 3 files
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
@@ -105,7 +106,6 @@ Showing 40 of 109, most imported first.
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
 - `PropertyValues` (interface) packages/org/src/serialize-types.ts, 2 files
 - `RESERVED_KEYS` (const) packages/org/src/types.ts, 2 files
-- `SubtreeCache` (interface) packages/org/src/serialize-types.ts, 2 files
 
 ## packages/api
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1578, most imported first.
+Showing 60 of 1579, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 132 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 112 files
@@ -251,6 +251,7 @@ Showing 60 of 1712, most imported first.
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 9 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 8 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
+- `MOTION` (const) packages/desktop/src/lib/motion.ts, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
@@ -259,11 +260,10 @@ Showing 60 of 1712, most imported first.
 - `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 8 files
 - `formatKeys` (function) packages/desktop/src/lib/actions.ts, 8 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 8 files
-- `linkTargetsOf` (function) packages/desktop/src/contexts/DataVersion.tsx, 8 files
 
 ## packages/site
 
-Showing 15 of 30, most imported first.
+Showing 15 of 34, most imported first.
 
 - `Cms` (interface) packages/site/src/lib/cms-types.ts, 3 files
 - `Page` (interface) packages/site/src/lib/cms-types.ts, 3 files
@@ -271,12 +271,12 @@ Showing 15 of 30, most imported first.
 - `Piece` (type) packages/site/src/lib/cms-types.ts, 2 files
 - `SITE_NAME` (const) packages/site/site.config.ts, 2 files
 - `strings` (const) packages/site/src/strings.ts, 2 files
+- `BACKLOG_REPO` (const) packages/site/site.config.ts, 1 file
 - `BASE_PATH` (const) packages/site/site.config.ts, 1 file
+- `BacklogFacts` (type) packages/site/scripts/facts.ts, 1 file
+- `BacklogIssue` (interface) packages/site/scripts/facts.ts, 1 file
 - `CMS_NODE_ID` (const) packages/site/site.config.ts, 1 file
 - `Facts` (interface) packages/site/scripts/facts.ts, 1 file
 - `Glyph` (type) packages/site/src/lib/glyphs.ts, 1 file
 - `INSERT_NAMES` (const) packages/site/src/inserts/names.ts, 1 file
 - `InsertName` (type) packages/site/src/inserts/names.ts, 1 file
-- `PROMPTS_COUNTED_FROM` (const) packages/site/site.config.ts, 1 file
-- `PromptLedger` (interface) packages/site/scripts/facts.ts, 1 file
-- `Section` (interface) packages/site/src/lib/cms-types.ts, 1 file

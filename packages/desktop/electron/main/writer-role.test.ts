@@ -20,6 +20,7 @@ import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { getOrCreateToday } from './services/calendar-dates.js'
 import { updateBlock } from './services/block-edits.js'
+import { setAssetWidth } from './services/asset-widths.js'
 import { writeGraphPositions } from './services/graph.js'
 import { placesFile } from './graph-places.js'
 import { blobId, hashText, readOrgFileRecords } from './org-file-state.js'
@@ -632,6 +633,22 @@ describe("the folder's copies (EA13c)", () => {
     await until(() => settingsText().includes('"width": "wide"'))
     expect(settingsFromIndex(ctxOf(a).db)).toEqual(settingsFromIndex(ctxOf(b).db))
   }, 60_000)
+
+  // A width set alone, with no other write (backlog #80): the log's timer is armed by the write itself, as the
+  // Graph's places arm it, where it waited for the next write or save.
+  it('an image’s width set alone on the other computer reaches the writer, and the file', async () => {
+    const [a, b] = await two()
+    const widths = () => join(folder, '.aleph', 'image-widths.json')
+    const widthOf = (s: WorkspaceSession) =>
+      ctxOf(s).db.prepare('SELECT width FROM asset_widths WHERE block_id = ? AND path = ?').pluck().get(NOTE, 'assets/shot.png') as number | undefined
+    setAssetWidth(ctxOf(b), NOTE, 'assets/shot.png', 321)
+    await until(() => widthOf(a) === 321)
+    await until(() => existsSync(widths()) && readFileSync(widths(), 'utf8').includes('321'))
+    expect(widthOf(b)).toBe(321)
+    setAssetWidth(ctxOf(b), NOTE, 'assets/shot.png', null)
+    await until(() => widthOf(a) === undefined)
+    expect(widthOf(b)).toBeUndefined()
+  }, 60_000)
 })
 
 describe('one History (EA13c)', () => {
@@ -823,9 +840,16 @@ describe('a computer that seeded its own document apart (#1378)', () => {
         : []
     await until(() => file().includes('Typed on the second') && basesBy().includes(bId() ?? ''), 30_000)
     const back = await computer('a')
-    typeOn(back, NOTE, 'Typed on the first, back')
+    // Back, it joins the second's base, and the computers in use change nothing: an edit there with no gesture reaches
+    // the second through its log, and the second keeps the files. Made with a gesture, the edit would move the files at
+    // once or a second later, by how soon after the open it came (backlog #1489).
+    updateBlock(ctxOf(back), NOTE, 'Typed on the first, back', null)
     await until(() => contentOf(b, NOTE) === 'Typed on the first, back', 60_000)
     expect(back.writesFiles()).toBe(false)
     await until(() => file().includes('Typed on the first, back') && file().includes('Typed on the second'), 30_000)
+    // Your gesture there moves the files, as on any computer of the workspace's lineage.
+    typeOn(back, OTHER, 'Typed on the first, back, with a gesture')
+    await until(() => back.writesFiles() && !b.writesFiles(), 30_000)
+    await until(() => file().includes('Typed on the first, back, with a gesture'), 30_000)
   }, 150_000)
 })

@@ -67,9 +67,8 @@ export default defineConfig({
   },
 
   renderer: {
-    // The real React app. `src/` is unchanged from the Tauri build apart from
-    // `lib/ipc.ts` and two service files — the whole point of the port's
-    // frozen-UI rule.
+    // The React app, which reaches the main process through `lib/ipc.ts`
+    // alone.
     root: '.',
     // `virtual:aleph-emoji`, the emoji panel's data in six languages, joined
     // once a build from emojibase's (docs/plans/emoji-panel.md).

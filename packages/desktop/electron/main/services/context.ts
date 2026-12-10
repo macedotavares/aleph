@@ -1,8 +1,7 @@
 // Shared service context and row mappers.
 //
 // Services hold ALL local business logic (rule §1/§2). The IPC layer is
-// routing only — it destructures arguments and calls a service function,
-// exactly as the Tauri command wrappers did.
+// routing only — it destructures arguments and calls a service function.
 
 import type { Database } from 'better-sqlite3'
 import type {

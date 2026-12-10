@@ -1,5 +1,5 @@
 import type { RecentWorkspace, WorkspaceStatus } from '@aleph/shared'
-import * as tauri from '../lib/ipc.js'
+import * as ipc from '../lib/ipc.js'
 
 export interface WorkspaceService {
   getStatus(): Promise<WorkspaceStatus>
@@ -24,28 +24,28 @@ export interface WorkspaceService {
 
 class ElectronWorkspaceService implements WorkspaceService {
   getStatus() {
-    return tauri.getWorkspaceStatus()
+    return ipc.getWorkspaceStatus()
   }
   onStatusChanged(callback: (status: WorkspaceStatus) => void) {
-    return tauri.onWorkspaceStatusChanged(callback)
+    return ipc.onWorkspaceStatusChanged(callback)
   }
   open(dir: string) {
-    return tauri.openWorkspaceDir(dir)
+    return ipc.openWorkspaceDir(dir)
   }
   create(dir: string) {
-    return tauri.createWorkspace(dir)
+    return ipc.createWorkspace(dir)
   }
   listRecent() {
-    return tauri.listRecentWorkspaces()
+    return ipc.listRecentWorkspaces()
   }
   forgetRecent(path: string) {
-    return tauri.forgetRecentWorkspace(path)
+    return ipc.forgetRecentWorkspace(path)
   }
   reveal(path: string) {
-    return tauri.revealWorkspace(path)
+    return ipc.revealWorkspace(path)
   }
   revealStartupLog() {
-    return tauri.revealStartupLog()
+    return ipc.revealStartupLog()
   }
   // The native dialogs live in the main process; a sandboxed renderer cannot
   // open one itself.

@@ -117,7 +117,10 @@ The document between your devices keeps all three, but a run of the whole graph'
 layout, the neighbours a drop's settle moved and the new nodes an open's settle places (E84), which only its files carry (`graph_layout`, by slot), and the computer that writes the
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
-(`workspace-files.ts`, `CopyRules`).
+(`workspace-files.ts`, `CopyRules`). Each of their writes asks for the sync, as
+any write does (`requestOrgSync`), so one made alone reaches this computer's log
+once the writes pause: an image's width since backlog #80 (`writer-role.test.ts`,
+the folder's copies).
 
 The open reads the workspace's zone without a write (backlog #1346): the zone
 the settings file records, else the one the kept index was read in

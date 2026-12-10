@@ -20,6 +20,63 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-10, quick wins: a row's collapse at `slow` (#1237), the site's facts from the issues (#179), #5's last words
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
+working tree.
+
+- **At a6d6f0d** (#1237), e2e on a Linux package of the change:
+  `bullet-click.spec.ts` (6), `collapse-all.spec.ts`,
+  `collapse-others.spec.ts`, `bullet-halo.spec.ts`, `row-presence.spec.ts`
+  and `one-commit-edits.spec.ts`: 30 passed, 1 failed, 2.1 min. The new
+  case alone, three runs of three. On a package without the change, the new
+  case failed twice (161 and 174 ms against 220), and a first open after a
+  launch showed its rows in one frame in two of three runs (34, 35 and
+  172 ms), which is why the case opens the row once first.
+- **At 94d035b** (#179): the site's suite, 82 passed; astro check, 0 errors.
+  The reader against the real backlog: 1,521 issues in about 21 s.
+- **At cdae252** (#5): WorkspaceMenu, WorkspaceSetup, paste-step and
+  recorded-data-service, 46 passed; the type check.
+
+Sorted:
+
+- **Any machine:** a row's first open after a launch can show its rows in
+  one frame, with and without #1237's change (macedotavares/aleph-backlog#1523,
+  filed; not yet seen on the Mac).
+- **The cloud's:** `bullet-halo.spec.ts`, "a folded row's halo is a seamless
+  oklab gradient through its tags' colours", on the list of drawing
+  measured in pixels already.
+- **To check on the Mac:** #1237's case, and how the slower collapse feels.
+
+## 2026-12-10, three bugs: Duplicate's value nodes (#1481), a width alone (#80), the #1435 case (#1489)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`;
+no e2e ran.
+
+- **At 21e1266** (#1481): `paste-rows.test.ts` and `take-away.test.ts`,
+  44 passed; then the 18 files that reach the paste and the clipboard
+  (long-write, kept-index, org-writer, clippings, field-from-parent,
+  file-nodes, origin, outline-edit, removed-rows, tag-children, trail-keep,
+  write-line and the six History files): 452 passed, 1 expected fail (the
+  listed `it.fails` case in kept-index, there before the change).
+- **At eb015bd** (#80): asset-widths, trash-view, asset-links,
+  reader-columns, document, devices, kept-index, workspace-files,
+  walk-paths, workspace-index and writer-role: 314 passed, 1 expected fail,
+  1 failed (writer-role's #1435 case, #1489, before its fix), about 3.7 min.
+- **At 4ae460e** (#1489): the #1435 case alone three times, 3 passed; then
+  writer-role, role, base-wait and devices-seeded-apart: 71 passed. A bisect
+  of the case alone, in a second checkout, from 29e71269 to eb015bd: first
+  failing commit 58a02013, every run.
+
+Sorted:
+
+- **Any machine:** writer-role's #1435 case, fixed in the test at 4ae460e
+  (the case checked a passing moment of the role; macedotavares/aleph-backlog#1489).
+- **To check on the Mac:** the #1435 case and #80's new case, on the Mac's
+  FSEvents watch, after the merge.
+
 ## 2026-12-10, the rows' toolbar (#112) and new since you last looked (#132)
 
 Branch `claude/ecstatic-hamilton-n6gj8c`. The machine: the cloud's

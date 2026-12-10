@@ -205,11 +205,11 @@ The tree for the CMS node. Page titles give the routes. Part 4 writes it with fi
 | `activeDays` | days with a commit | git | distinct dates of `git log --format=%as main` | 88 |
 | `fixCommits`, `featCommits`, `perfCommits` | commits by type | git | subjects starting `fix`, `feat`, `perf` (with an optional scope) | 637, 586, 79 |
 | `plans` | plans written | `docs/plans/` | entries at its top level | 143 |
-| `itemsFiled` | backlog items | the workspace, then `aleph-backlog` (item of 2026-12-02: `backlogFacts` reads both, each item counted once by the workspace id its issue names) | headings with an id tagged `bug`, `improvement`, `feature`, `question` or `chore` | 929 |
-| `bugsFixed` | bugs fixed | the workspace | those tagged `bug` and done | 352 |
-| `improvementsShipped` | improvements shipped | the workspace | tagged `improvement`, done | 319 |
-| `featuresShipped` | features shipped | the workspace | tagged `feature`, done | 93 |
-| `answers` | decisions Miguel answered | the workspace | rows whose text starts "Your answer" | 463 |
+| `itemsFiled` | backlog items | the workspace, then `aleph-backlog`'s issues through `gh api` (since 2026-12-10, backlog #179), each item counted once by the workspace id its issue names | headings with an id tagged `bug`, `improvement`, `feature`, `question` or `chore`, and issues with one of those labels | 929 |
+| `bugsFixed` | bugs fixed | the workspace, then the issues | those tagged `bug` and done; issues labelled `bug` and closed as completed, where the workspace hadn't done them | 352 |
+| `improvementsShipped` | improvements shipped | the workspace, then the issues | tagged `improvement`, done; the issues likewise | 319 |
+| `featuresShipped` | features shipped | the workspace, then the issues | tagged `feature`, done; the issues likewise | 93 |
+| `answers` | decisions Miguel answered | the workspace, then the issues | rows whose text starts "Your answer"; on an item's issue, its body's `Your answer` lines when the workspace doesn't hold the item, and its comments labelled `Your answer` or with no label | 463 |
 | `prompts`, `promptsSince` | prompts typed | `prompts.json` | the ledger's days from `PROMPTS_COUNTED_FROM`, summed | 688 since 1 October 2026 |
 | `unitTestFiles`, `e2eSpecs` | tests | git | `git ls-files` on `*.test.ts(x)`, `packages/desktop/e2e/*.spec.ts` | 347, 222 |
 | `codeLines`, `testLines` | lines of TypeScript | git | lines of tracked `packages/**/*.ts(x)` without and with tests | 164,466, 102,178 |

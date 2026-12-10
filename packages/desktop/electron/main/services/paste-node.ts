@@ -3,8 +3,19 @@
 // values, kind rows and tags. A leaf of `paste-rows.ts`.
 
 import { randomUUID } from 'node:crypto'
-import { newBlockId, TRAIL_KIND, canonicalTagName, textToContent, unescapeOrgLabel, type CopyOp } from '@aleph/shared'
-import { ANCHOR_IDS, flattenOrgLabel, indexToKey, parsePlacementLine, walkLink, type FragmentNode } from '@aleph/org'
+import {
+  newBlockId,
+  TRAIL_KIND,
+  canonicalTagName,
+  hostTimeZone,
+  picksNodes,
+  readValuesMode,
+  textToContent,
+  unescapeOrgLabel,
+  type CopyOp,
+  type PrimitiveType,
+} from '@aleph/shared'
+import { ANCHOR_IDS, flattenOrgLabel, indexToKey, parseFragment, parsePlacementLine, walkLink, type FragmentNode } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { blockLabel } from './code-blocks.js'
@@ -17,6 +28,7 @@ import { drawerFieldRow, fieldOfKey, groupDrawerValues, type FieldLookups } from
 import { isEmptied } from './taken-rows.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
 import { readDrawerView, writeViewRow } from './views.js'
+import { nodeText } from './rows-clipboard.js'
 
 export const ANCHORS = new Set<string>(ANCHOR_IDS)
 
@@ -51,6 +63,8 @@ export interface Run {
    * taking the next. Absent for a paste the main process makes alone.
    */
   ids?: CopyOp['made']
+  /** The values being copied, row's own nodes, down to the one in hand: one a row of its own copy names again is shared, not copied for ever. */
+  copying?: Set<string>
 }
 
 export function blockExists(db: Database, id: string): boolean {
@@ -127,7 +141,7 @@ export function insertNode(ctx: Ctx, node: FragmentNode, parentId: string, key: 
   )
   run.headings.push(placementId)
   run.touched.push(blockId)
-  writeFields(db, blockId, block, run)
+  writeFields(ctx, blockId, block, run)
   declineTemplateRows(db, blockId, block.templateDeleted, run.now)
   queueTags(block.tags, blockId, run)
 
@@ -226,7 +240,8 @@ function writeKindRows(db: Database, block: FragmentNode['block'], blockId: stri
 }
 
 /** The drawer's values and hidden marks, as the loader writes them (load.ts). */
-function writeFields(db: Database, blockId: string, block: FragmentNode['block'], run: Run): void {
+function writeFields(ctx: Ctx, blockId: string, block: FragmentNode['block'], run: Run): void {
+  const { db } = ctx
   const { properties, tags, hiddenKeys } = block
   const { lookups, now } = run
   const insertProp = statement(
@@ -250,6 +265,7 @@ function writeFields(db: Database, blockId: string, block: FragmentNode['block']
     insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
     const found = row.propertyId === null ? findLoose.get(blockId, row.key) : findField.get(blockId, row.propertyId)
     const actualPropId = (found as { id: string } | undefined)?.id ?? row.id
+    const shares = row.propertyId !== null && picksNodeValues(db, row.propertyId)
     values.forEach(([val, refId], pos) => {
       let ref = refId
       let label = val
@@ -259,6 +275,8 @@ function writeFields(db: Database, blockId: string, block: FragmentNode['block']
         ref = newBlockId(now)
         insertValueBlock.run(ref, settleLinks(db, val, ref), now, now)
         label = stripOrgLinks(val)
+      } else if (!shares && isOwnValue(db, ref, run)) {
+        ref = copyOwnValue(ctx, ref, run)
       }
       insertValue.run(randomUUID(), actualPropId, label, ref, pos, now, now)
     })
@@ -268,6 +286,48 @@ function writeFields(db: Database, blockId: string, block: FragmentNode['block']
     if (propertyId === null || findField.get(blockId, propertyId) !== undefined) continue
     statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(blockId, propertyId, now)
   }
+}
+
+/** A field whose values are nodes: a copy names the node itself, which a copy of it would make twice. */
+function picksNodeValues(db: Database, propertyId: string): boolean {
+  const def = statement(db, 'SELECT type, values_mode FROM property_definitions WHERE id = ?').get(propertyId) as
+    | { type: string; values_mode: string | null }
+    | undefined
+  return def !== undefined && picksNodes(def.type as PrimitiveType, readValuesMode(def.values_mode))
+}
+
+/**
+ * A node a value names that has no place of its own lives in the row's
+ * field: a value typed on the row, as the editor makes one (#1324). A copy
+ * of the row gets a copy of it, its rows with it, so an edit of one row's
+ * value never changes the other's, and the copy's undo takes its own along
+ * (the user's answer on backlog #1481, 2026-12-09). A node placed anywhere
+ * (an option, a page, a day), and any value of a field whose values are
+ * nodes, stays the one node: the rule a fill from the parent keeps
+ * (`ownRef`, `field-from-parent.ts`).
+ */
+function isOwnValue(db: Database, ref: string, run: Run): boolean {
+  return !ANCHORS.has(ref) && run.copying?.has(ref) !== true && statement(db, 'SELECT 1 FROM placements WHERE block_id = ?').get(ref) === undefined
+}
+
+/** A copy of the row's own value node, as a paste of it would make one, with no place of its own: its id. */
+function copyOwnValue(ctx: Ctx, ref: string, run: Run): string {
+  const node = parseFragment(nodeText(ctx, ref), hostTimeZone()).roots[0]
+  if (node === undefined) return ref
+  const blockId = newBlockId(run.now)
+  run.copying ??= new Set()
+  run.copying.add(ref)
+  insertBlockRow(ctx.db, node.block, blockId, false, run)
+  writeKindRows(ctx.db, node.block, blockId, run)
+  writeFields(ctx, blockId, node.block, run)
+  queueTags(node.block.tags, blockId, run)
+  // Its rows under it: none the window made, and none a heading of the paste's.
+  const rows: Run = { ...run, headings: [] }
+  delete rows.ids
+  node.children.forEach((child, i) => insertNode(ctx, child, blockId, indexToKey(i), rows))
+  run.refused = rows.refused
+  run.copying.delete(ref)
+  return blockId
 }
 
 /**
