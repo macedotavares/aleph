@@ -57,6 +57,8 @@ export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
   formulaRows?: string[]
   /** Definitions whose settings changed, came or went: the formulas' keeper reads them again (FX4); the main process's alone, as `formulaRows`. */
   formulaDefs?: string[]
+  /** Tag blocks moved under Tags, or whose links of Extends or task setting changed: the formulas' keeper reads their tags' lists again (FX4); the main process's alone. */
+  formulaTags?: string[]
 }
 
 /**
@@ -540,13 +542,15 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
   }
 }
 
-/** What the main process alone hears of a change set, taken off before the windows hear the rest: renames, formula rows, definitions (FX4). */
-function mainOwn(get: (kind: RawKind) => ReadonlySet<string>): Pick<ChangeSetBody, 'renamed' | 'formulaRows' | 'formulaDefs'> {
-  const out: Pick<ChangeSetBody, 'renamed' | 'formulaRows' | 'formulaDefs'> = {}
+/** What the main process alone hears of a change set, taken off before the windows hear the rest: renames, formula rows, definitions and tag blocks (FX4). */
+function mainOwn(get: (kind: RawKind) => ReadonlySet<string>): Pick<ChangeSetBody, 'renamed' | 'formulaRows' | 'formulaDefs' | 'formulaTags'> {
+  const out: Pick<ChangeSetBody, 'renamed' | 'formulaRows' | 'formulaDefs' | 'formulaTags'> = {}
   if (get('label').size > 0) out.renamed = [...get('label')]
   if (get('formula').size > 0) out.formulaRows = [...get('formula')]
   // A definition's settings: the formulas' keeper reads it again.
   if (get('definition').size > 0) out.formulaDefs = [...get('definition')]
+  // A tag's lineage or place: the tag lists it reaches are read again.
+  if (get('tagBlock').size > 0) out.formulaTags = [...get('tagBlock')]
   return out
 }
 

@@ -1,14 +1,20 @@
 // The properties a formula reads, kept as the writes come (FX4,
-// docs/plans/fx4-formulas-in-fields.md 2.8 to 2.12, `formula-fields.ts`). Over
-// an invented workspace of invoices, a walk types values, adds and removes
-// them, tags and untags nodes, edits the property's formula, toggles Set by,
-// trashes and restores definitions, makes and unmakes formula values, makes
-// and breaks cycles, and shares a value between two holders; after each write
-// every kept formula and every cell a window reads equals a keeper built from
-// scratch reading the same keys. Then the single cases: a computed Total, its
-// cycle, a property's formula row having no value, a formula value reading its
-// holder, a Set by variable, the change set's keys, a write naming nothing read
-// running no statement, and a read that keeps nothing.
+// docs/plans/fx4-formulas-in-fields.md 2.8 to 2.13, `formula-fields.ts`,
+// `formula-field-columns.ts`, `formula-tag-lists.ts`). Over an invented
+// workspace of invoices, a walk types values, adds and removes them, tags and
+// untags nodes, changes a tag's lineage, moves rows under a node and among
+// siblings, edits the property's formula, toggles Set by, trashes and restores
+// definitions, makes and unmakes formula values, makes and breaks cycles, and
+// shares a value between two holders; after each write every kept formula
+// (sums over a tag's nodes and a search node's results among them) and every
+// cell a window reads equals a keeper built from scratch reading the same
+// keys. It runs again with the lists past the keeper's lengths, read late as
+// on the search thread, and with ids sharing hashes. Then the single cases: a
+// computed Total, its cycle, a property's formula row having no value, a
+// formula value reading its holder, a Set by variable, the change set's keys,
+// a write naming nothing read running no statement, a read that keeps
+// nothing, a tag's list placed by one statement, and the bytes a column keeps
+// a row.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -17,6 +23,15 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { FORMULA_KIND, formulaCellKey, formatOrgLink, type KeptFormula } from '@aleph/shared'
 import { seeded, storedFormula } from '../../../test-support/writer-workspace.js'
+import type { RowHash } from './formula-columns.js'
+import { readFieldRows } from './formula-field-columns.js'
+import { readTagColumns } from './formula-tag-lists.js'
+import { readListColumns } from './formula-world.js'
+import { movePlacement } from './placement-edits.js'
+import { searchResultIds } from './search.js'
+import { SearchKeeper } from './search-kept.js'
+import { getSearchQuery } from './search-queries.js'
+import { setTagExtends } from './tag-extends.js'
 import { counted } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
@@ -55,6 +70,10 @@ const ONE = id(20)
 const SUM = id(21)
 const PRICES = id(22)
 const WHEN = id(23)
+const TAGSUM = id(24)
+const RESULTS = id(25)
+const RESSUM = id(26)
+const COUNTED = id(27)
 
 const STAMP = '[2026-11-24 Tue 10:00]'
 const head = (lvl: number, title: string, at: string, extra = '') =>
@@ -72,7 +91,9 @@ const Q = `[@${link(QTY, 'Qty')}]`
  * Price and Qty (Number), Total set by a formula `[@Price]*[@Qty]`, Note
  * (Free), Made (Date, set by Created); #invoice binding them, #bill extending
  * it; Invoices holding two invoices, the first with a Note `=[@Price]*2`, a
- * loose node holding a Price of its own, and four formulas reading them.
+ * loose node holding a Price of its own, a search node for what is under
+ * Invoices, and formulas reading them: across Invoices, #invoice, #bill and
+ * the search node's results, and on single nodes.
  */
 const SOURCE =
   head(1, 'Root', ROOT) +
@@ -94,6 +115,10 @@ const SOURCE =
   head(3, formula(`=SUM(${link(LIST, 'Invoices')}[${link(TOTAL, 'Total')}])`), SUM, ':KIND: formula\n') +
   head(3, formula(`=SUM(${link(LIST, 'Invoices')}[${link(PRICE, 'Price')}])+${link(LOOSE, 'Loose')}[${link(PRICE, 'Price')}]`), PRICES, ':KIND: formula\n') +
   head(3, formula(`=${link(INV1, 'Invoice 1')}[${link(MADE, 'Made')}]`), WHEN, ':KIND: formula\n') +
+  head(3, formula(`=SUM(${link(INVOICE, 'invoice')}[${link(TOTAL, 'Total')}])`), TAGSUM, ':KIND: formula\n') +
+  head(3, formula(`=COUNT(${link(INVOICE, 'invoice')})+SUM(${link(BILL, 'bill')}[${link(PRICE, 'Price')}])`), COUNTED, ':KIND: formula\n') +
+  head(3, 'Results', RESULTS, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","relation":"descendant-of","target":"${LIST}"}}\n`) +
+  head(3, formula(`=SUM(${link(RESULTS, 'Results')}[${link(PRICE, 'Price')}])`), RESSUM, ':KIND: formula\n') +
   head(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   head(3, 'invoice', INVOICE) +
   head(4, 'Fields', id(9), ':KIND: fields\n') +
@@ -123,33 +148,61 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** The index with a keeper beside it, each change set given to it as the session's drain gives it. */
-function session() {
+/** A read done now that answers once the writes made right after have gone, as the search thread's may. */
+async function late<T>(read: T): Promise<T> {
+  await new Promise((resolve) => setImmediate(resolve))
+  return read
+}
+
+/**
+ * The index with a keeper beside it and the kept searches before it, each
+ * change set given to both as the session's drain gives them. `late`: the
+ * keeper's lengths lowered, so its lists and columns take the long paths, and
+ * read on a thread that answers late. `hash`: how the keeper hashes ids.
+ */
+function session(options: { late?: boolean; hash?: RowHash } = {}) {
   const trashHeld = new TrashHeldWatch(db)
   trashHeld.install()
   const changes = new ChangeSets(db)
   changes.install()
-  const keeper = new FormulaKeeper()
+  const searches = new SearchKeeper()
+  const hash = options.hash
+  const keeper = new FormulaKeeper({
+    searchRows: async (c, node) => (getSearchQuery(c, node) === null ? null : await searchResultIds(c, node)),
+    ...(options.late === true
+      ? {
+          limits: { whole: 2, moved: 3, thread: 3 },
+          wholeRows: (parent, mark) => late({ columns: readListColumns(db, parent, mark, hash) }),
+          tagRows: (tag, mark) => late(readTagColumns(db, tag, mark, hash)),
+          fieldRows: (req) => late(readFieldRows(db, req, hash)),
+        }
+      : {}),
+    ...(hash === undefined ? {} : { hash }),
+  })
   const ctx: Ctx = {
     db,
     requestOrgSync: () => {
       trashHeld.settle()
     },
+    searches,
     formulas: keeper,
   }
   const step = (): string[] => {
     const body = changes.drain()
     if (body === null) return []
-    const { formulaRows, formulaDefs } = body
-    const taken: FormulaChanges = { ...body, ...(formulaRows === undefined ? {} : { formulaRows }), ...(formulaDefs === undefined ? {} : { formulaDefs }) }
+    const named = searches.take(ctx, body)
+    const taken: FormulaChanges = { ...body, results: [...named.now, ...named.later] }
     return keeper.take(ctx, taken)
   }
   return { ctx, keeper, step, changes }
 }
 
+/** A hash as weak as can be: every id in one of three. */
+const weakHash: RowHash = (at) => at.charCodeAt(at.length - 1) % 3
+
 async function freshKeeper(): Promise<FormulaKeeper> {
-  const fresh = new FormulaKeeper()
-  fresh.open({ db, requestOrgSync: () => {} })
+  const fresh = new FormulaKeeper({ searchRows: async (c, node) => (getSearchQuery(c, node) === null ? null : await searchResultIds(c, node)) })
+  fresh.open({ db, requestOrgSync: () => {}, searches: new SearchKeeper() })
   await fresh.settled()
   return fresh
 }
@@ -178,18 +231,34 @@ const valueBlocks = (def: string) =>
 const valueIds = () => live('SELECT id FROM block_property_values ORDER BY rowid')
 const address = (holder: string, def: string) => ({ id: fieldRowId(holder, def), blockId: holder, propertyId: def })
 
-/** Each formula's value and each key's, as `keeper` holds them now. */
-function everything(ctx: Ctx, keeper: FormulaKeeper, keys: readonly string[]): Record<string, KeptFormula | undefined> {
+/** Each formula's value and each key's, as `keeper` holds them once what reading the keys sent out has landed. */
+async function everything(ctx: Ctx, keeper: FormulaKeeper, keys: readonly string[]): Promise<Record<string, KeptFormula | undefined>> {
+  keeper.valuesOf(ctx, keys)
+  await keeper.settled()
   return { ...Object.fromEntries(formulaIds().map((f) => [f, keeper.fact(f)])), ...keeper.valuesOf(ctx, keys) }
 }
+
+/** A row's placement under `parent`, for a move. */
+const placementOf = (block: string, parent: string) =>
+  db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(block, parent) as string | undefined
+/** The rows under a node, live. */
+const rowsUnder = (parent: string) =>
+  live('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY position', parent)
 
 const num = (value: number) => ({ value: { kind: 'number', value } })
 
 describe('the properties a formula reads', () => {
   const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 200)
-  for (const seed of [0xf4a1, 0xf4a2]) {
-    it(`equal a keeper built from scratch reading the same keys, after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)})`, async () => {
-      const { ctx, keeper, step } = session()
+  const runs = [
+    { seed: 0xf4a1, slow: false, weak: false },
+    { seed: 0xf4a2, slow: false, weak: false },
+    { seed: 0xf4a3, slow: true, weak: false },
+    { seed: 0xf4a4, slow: true, weak: true },
+  ]
+  for (const { seed, slow, weak } of runs) {
+    const how = `${slow ? ', lists past the keeper’s lengths, read late' : ''}${weak ? ', ids sharing three hashes' : ''}`
+    it(`equal a keeper built from scratch reading the same keys, after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${how})`, async () => {
+      const { ctx, keeper, step } = session({ late: slow, ...(weak ? { hash: weakHash } : {}) })
       const random = seeded(seed)
       const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T
       const at = { n: 0 }
@@ -230,6 +299,21 @@ describe('the properties a formula reads', () => {
         },
         // A value shared by two holders.
         () => addPropertyValue(ctx, address(pick(holders()), NOTE), '', pick(valueBlocks(NOTE))),
+        // A tag's lineage changed: #bill extends #invoice, or no longer.
+        () => setTagExtends(ctx, BILL, pick([['invoice'], []])),
+        // A row moved under another node (CHILDREN), and a node moved among its siblings (ABOVE).
+        () => {
+          const holder = pick(holders())
+          const row = pick(live('SELECT block_id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?))', JSON.stringify(holders())))
+          const from = live('SELECT parent_id FROM placements WHERE block_id = ?', row)[0]
+          const placement = from === undefined ? undefined : placementOf(row, from)
+          if (placement !== undefined && row !== holder) movePlacement(ctx, placement, holder, `m${String(at.n).padStart(4, '0')}`)
+        },
+        () => {
+          const row = pick(rowsUnder(LIST))
+          const placement = placementOf(row, LIST)
+          if (placement !== undefined) movePlacement(ctx, placement, LIST, pick(['a', 'zz', `n${String(at.n % 7)}`]))
+        },
       ]
       keeper.open(ctx)
       await keeper.settled()
@@ -244,9 +328,9 @@ describe('the properties a formula reads', () => {
         if (step().length > 0) changed++
         await keeper.settled()
         const keys = windowKeys()
-        const now = everything(ctx, keeper, keys)
+        const now = await everything(ctx, keeper, keys)
         const fresh = await freshKeeper()
-        expect(now, `step ${String(at.n)}`).toEqual(everything({ db, requestOrgSync: () => {} }, fresh, keys))
+        expect(now, `step ${String(at.n)}`).toEqual(await everything({ db, requestOrgSync: () => {}, searches: new SearchKeeper() }, fresh, keys))
         if (keys.some((k) => k.endsWith(TOTAL) && keeper.fact(k) !== undefined)) computed++
         if (at.n % 10 === 9) await letGo()
       }
@@ -377,5 +461,84 @@ describe('the keeper’s reads of properties', () => {
     expect(keeper.fieldNow(ctx, INV1, NOTE)).toEqual(num(24))
     expect(keeper.fieldNow(ctx, LOOSE, PRICE)).toEqual(num(7))
     expect(JSON.stringify(keeper.sizes())).toBe(before)
+  })
+})
+
+describe('a property across a list’s rows', () => {
+  it('sums across the nodes carrying a tag or a tag below it, and places a node tagged by one statement, with no whole read', async () => {
+    const { ctx, keeper, changes } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(TAGSUM)).toEqual(num(36))
+    addTag(ctx, LOOSE, 'bill')
+    addPropertyValue(ctx, address(LOOSE, QTY), '2', null)
+    const body = changes.drain()
+    expect(body).not.toBeNull()
+    const taken = counted(db, () => keeper.take(ctx, { ...(body ?? { blocks: [], places: [], lists: [], results: [] }), results: [] }))
+    // Loose carries #bill, which extends #invoice: its Total, 7 × 2, joins the sum.
+    expect(keeper.fact(TAGSUM)).toEqual(num(50))
+    expect(taken.sources.filter((sql) => sql.includes('tag_lineage'))).toEqual([])
+    expect(taken.sources.filter((sql) => sql.includes('json_each(@names)'))).toHaveLength(2)
+  })
+
+  it('reads a tag’s nodes again when its lineage changes', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    addTag(ctx, LOOSE, 'bill')
+    step()
+    const before = keeper.fact(TAGSUM)
+    setTagExtends(ctx, BILL, [])
+    step()
+    expect(keeper.fact(TAGSUM)).toEqual(num(36))
+    setTagExtends(ctx, BILL, ['invoice'])
+    step()
+    expect(keeper.fact(TAGSUM)).toEqual(before)
+  })
+
+  it('reads a long list’s carriers and their properties on the thread, its readers pending until they land', async () => {
+    const { ctx, keeper, step } = session({ late: true })
+    keeper.open(ctx)
+    await keeper.settled()
+    for (const n of [1, 2, 3, 4]) {
+      const made = createBlock(ctx, `Invoice ${String(n + 2)}`, null, LIST, `y${String(n)}`).block.id
+      addTag(ctx, made, 'invoice')
+      addPropertyValue(ctx, address(made, PRICE), String(n), null)
+      addPropertyValue(ctx, address(made, QTY), '10', null)
+    }
+    step()
+    await keeper.settled()
+    // 36 + 10 × (1 + 2 + 3 + 4).
+    expect(keeper.fact(TAGSUM)).toEqual(num(136))
+    expect(keeper.fact(SUM)).toEqual(num(136))
+    updateBlock(ctx, id(30), '13', null)
+    step()
+    await keeper.settled()
+    expect(keeper.fact(TAGSUM)).toEqual(num(139))
+  })
+
+  it('works a computed property out across a search node’s results', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(RESSUM)).toEqual(num(22))
+    updateBlock(ctx, id(32), '11', null)
+    step()
+    await keeper.settled()
+    expect(keeper.fact(RESSUM)).toEqual(num(23))
+  })
+
+  it('keeps 17 bytes a row for a stored property and 9 for a computed one (2.20)', async () => {
+    const { ctx, keeper } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const list = keeper.keptList(INVOICE)
+    const bytes = (def: string) => {
+      const c = list?.columns.get(def)
+      return c === undefined ? 0 : (c.kinds.byteLength + c.nums.byteLength + c.hashes.byteLength + c.order.byteLength) / c.length
+    }
+    expect(list?.length).toBe(2)
+    expect(bytes(PRICE)).toBe(17)
+    expect(bytes(TOTAL)).toBe(9)
   })
 })

@@ -11,6 +11,12 @@
 // identity (`formula-world.ts`'s `readCells` with the placements), so two ids
 // sharing a hash never give a row the other's value. `formula-kept.ts` keeps
 // the lists; `formula-world.ts` reads them.
+//
+// A list keeps a column for each property read across its rows (FX4,
+// docs/plans/fx4-formulas-in-fields.md 2.13, `FieldColumn`): a stored
+// property's row is its value's cell and its value block's hash (17 bytes), a
+// computed one's its cell alone (9 bytes). A row stale is read or worked out
+// again when a formula next reads it (`formula-field-columns.ts`).
 
 import type { FormulaRow, FormulaValue } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
@@ -97,6 +103,169 @@ function hashOrder(hashes: Int32Array): Int32Array {
   return order
 }
 
+/** The rows whose hash is `hash`, found by a binary search on `order`, the rows sorted by hash. */
+function rowsWithHash(hashes: Int32Array, order: Int32Array, hash: number): number[] {
+  let lo = 0
+  let hi = order.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if ((hashes[order[mid] ?? 0] ?? 0) < hash) lo = mid + 1
+    else hi = mid
+  }
+  const out: number[] = []
+  for (let k = lo; k < order.length; k++) {
+    const i = order[k] ?? 0
+    if (hashes[i] !== hash) break
+    out.push(i)
+  }
+  return out
+}
+
+/** A row of a property column to read or work out again. */
+export const CELL_STALE = 255
+
+/**
+ * A property read across a kept list's rows (FX4 2.13), row for row with the
+ * list: each row's cell kind and number, the value or the link's target of a
+ * row whose cell is no number, a formula value's id; for a stored property,
+ * its value block's hash and the rows sorted by it, so a change set naming
+ * the value block finds its rows with no statement.
+ */
+export class FieldColumn {
+  kinds: Uint8Array
+  nums: Float64Array
+  hashes: Int32Array
+  order: Int32Array
+  readonly own = new Map<number, FormulaValue | string>()
+  readonly formulaAt = new Map<number, string>()
+  /** How many rows are stale. */
+  stale: number
+  /** A read or a build is out: its readers are pending. */
+  out = false
+  private sorted = true
+
+  constructor(
+    readonly def: string,
+    readonly computed: boolean,
+    n: number,
+  ) {
+    this.kinds = new Uint8Array(n).fill(CELL_STALE)
+    this.nums = new Float64Array(n)
+    this.hashes = new Int32Array(computed ? 0 : n)
+    this.order = computed ? new Int32Array(0) : Int32Array.from({ length: n }, (_, i) => i)
+    this.stale = n
+  }
+
+  get length(): number {
+    return this.kinds.length
+  }
+
+  /** Row `i`'s cell, a formula value's id with it; null while it is stale. */
+  cellAt(i: number): { cell: Cell; formula?: string } | null {
+    switch (this.kinds[i]) {
+      case CELL_NUMBER:
+        return { cell: { kind: CELL_NUMBER, num: this.nums[i] ?? 0 } }
+      case CELL_FORMULA: {
+        const formula = this.formulaAt.get(i)
+        return formula === undefined ? { cell: { kind: CELL_EMPTY } } : { cell: { kind: CELL_FORMULA }, formula }
+      }
+      case CELL_LINK: {
+        const target = this.own.get(i)
+        return { cell: typeof target === 'string' ? { kind: CELL_LINK, target } : { kind: CELL_EMPTY } }
+      }
+      case CELL_VALUE: {
+        const v = this.own.get(i)
+        return { cell: v === undefined || typeof v === 'string' ? { kind: CELL_EMPTY } : { kind: CELL_VALUE, value: v } }
+      }
+      case CELL_STALE:
+        return null
+      default:
+        return { cell: { kind: CELL_EMPTY } }
+    }
+  }
+
+  /** Row `i` set: its cell, a formula value's id for a formula, its value block's hash for a stored property. */
+  set(i: number, cell: Cell, formula: string | null, hash: number): void {
+    if (this.kinds[i] === CELL_STALE) this.stale--
+    this.own.delete(i)
+    this.formulaAt.delete(i)
+    this.kinds[i] = cell.kind
+    this.nums[i] = cell.kind === CELL_NUMBER ? cell.num : 0
+    if (cell.kind === CELL_VALUE) this.own.set(i, cell.value)
+    else if (cell.kind === CELL_LINK) this.own.set(i, cell.target)
+    else if (cell.kind === CELL_FORMULA && formula !== null) this.formulaAt.set(i, formula)
+    if (!this.computed && this.hashes[i] !== hash) {
+      this.hashes[i] = hash
+      this.sorted = false
+    }
+  }
+
+  /** Row `i` to read or work out again. */
+  staleRow(i: number): void {
+    if (i < 0 || i >= this.length || this.kinds[i] === CELL_STALE) return
+    this.kinds[i] = CELL_STALE
+    this.stale++
+  }
+
+  /** Every row to read or work out again. */
+  allStale(): void {
+    for (let i = 0; i < this.length; i++) this.staleRow(i)
+  }
+
+  /** The stale rows, in order, up to `limit`. */
+  staleRows(limit = Infinity): number[] {
+    const out: number[] = []
+    for (let i = 0; i < this.length && out.length < limit; i++) if (this.kinds[i] === CELL_STALE) out.push(i)
+    return out
+  }
+
+  /** The rows whose value block hashes to `hash`: none for a computed property. */
+  rowsHashed(hash: number): number[] {
+    if (this.computed) return []
+    if (!this.sorted) {
+      this.order = hashOrder(this.hashes)
+      this.sorted = true
+    }
+    return rowsWithHash(this.hashes, this.order, hash)
+  }
+
+  /** The rows kept moved where `moved` says (-1 for a row gone), the rows new to the list stale. */
+  splice(moved: Int32Array, n: number): void {
+    const kinds = new Uint8Array(n).fill(CELL_STALE)
+    const nums = new Float64Array(n)
+    const hashes = new Int32Array(this.computed ? 0 : n)
+    const own = new Map(this.own)
+    const formulaAt = new Map(this.formulaAt)
+    this.own.clear()
+    this.formulaAt.clear()
+    let kept = 0
+    for (let i = 0; i < moved.length; i++) {
+      const to = moved[i] ?? -1
+      if (to < 0) continue
+      kinds[to] = this.kinds[i] ?? CELL_STALE
+      nums[to] = this.nums[i] ?? 0
+      if (!this.computed) hashes[to] = this.hashes[i] ?? 0
+      const o = own.get(i)
+      if (o !== undefined) this.own.set(to, o)
+      const f = formulaAt.get(i)
+      if (f !== undefined) this.formulaAt.set(to, f)
+      if (kinds[to] !== CELL_STALE) kept++
+    }
+    this.kinds = kinds
+    this.nums = nums
+    this.hashes = hashes
+    this.stale = n - kept
+    this.sorted = false
+    if (this.computed) this.order = new Int32Array(0)
+  }
+}
+
+/** A tag's list (FX4 2.13): the names its carriers may carry, and its lineage's tag blocks, those in the Trash among them. */
+export interface TagLineage {
+  readonly names: ReadonlySet<string>
+  readonly blocks: ReadonlySet<string>
+}
+
 /** A row put in by a placement: where among the rows kept it goes, and its columns' row. */
 export interface PlacedRow {
   at: number
@@ -107,6 +276,12 @@ export interface PlacedRow {
 /** A list a formula reads, as columns. */
 export class KeptList {
   search = false
+  /** A tag's list: its carriers, in their blocks' order. */
+  tag: TagLineage | null = null
+  /** The properties read across its rows, by definition (FX4). */
+  readonly columns = new Map<string, FieldColumn>()
+  /** Counts each change to its rows: a column read out lands only on the rows it was read for. */
+  version = 0
   /** `reading`: its first read is out, and its readers are pending. `gone`: its node is gone, and it has no rows. */
   state: 'ready' | 'reading' | 'gone' = 'reading'
   /** A read out; `touched` when a change set named the list meanwhile, so the read lands and is made again. */
@@ -130,6 +305,11 @@ export class KeptList {
     return this.rowids.length
   }
 
+  /** Whether its rows are kept by their blocks' rowids: a search node's results, a tag's carriers. */
+  get byBlock(): boolean {
+    return this.search || this.tag !== null
+  }
+
   /** Whether a change set named the list while its read was out, cleared. */
   takeTouched(): boolean {
     const was = this.touched
@@ -142,6 +322,8 @@ export class KeptList {
     this.formulaAt.clear()
     this.formulaRows.clear()
     this.own.clear()
+    this.columns.clear()
+    this.version++
     if (columns === null) {
       this.state = 'gone'
       this.rowids = new Float64Array(0)
@@ -166,20 +348,12 @@ export class KeptList {
 
   /** The rows whose block's id hashes to `hash`: those that may be it, which a read confirms. */
   rowsHashed(hash: number): number[] {
-    let lo = 0
-    let hi = this.order.length
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if ((this.hashes[this.order[mid] ?? 0] ?? 0) < hash) lo = mid + 1
-      else hi = mid
-    }
-    const out: number[] = []
-    for (let k = lo; k < this.order.length; k++) {
-      const i = this.order[k] ?? 0
-      if (this.hashes[i] !== hash) break
-      out.push(i)
-    }
-    return out
+    return rowsWithHash(this.hashes, this.order, hash)
+  }
+
+  /** Row `i` to read or work out again in every property column. */
+  staleRow(i: number): void {
+    for (const column of this.columns.values()) column.staleRow(i)
   }
 
   /** The cell of row `i`; a formula row's when `isFormula` says its id is still a formula. */
@@ -274,7 +448,13 @@ export class KeptList {
     }
     placeAt(kept)
     next.order = this.mergedOrder(moved, fresh, next.hashes)
+    const columns = [...this.columns.values()]
     this.set(next)
+    // The property columns follow the rows: the rows new to the list are stale in them.
+    for (const column of columns) {
+      column.splice(moved, n)
+      this.columns.set(column.def, column)
+    }
   }
 
   /** The hash order of the rows kept, renumbered, merged with the rows put in. */

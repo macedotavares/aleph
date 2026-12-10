@@ -50,6 +50,8 @@ export interface KeeperReads {
   columnOf(ctx: Ctx, key: string): ParsedFormula | null
   /** The block of a kept list's row, by its index; null for one gone. */
   rowBlock(ctx: Ctx, list: KeptList, i: number): string | null
+  /** A property of a kept list's row, by its index, read from the list's column of it (FX4 2.13), recorded on `world`. */
+  fieldAt(ctx: Ctx, list: KeptList, i: number, def: string, world: Evaluating): FormulaValue
 }
 
 /** One evaluation's world: FX1's door to the keeper's lists and cells, recording what it read beyond the evaluator's own. */
@@ -63,7 +65,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
   readonly whole = new Set<string>()
   pending = false
   /** The list whose rows were handed out last: a row named by a number is its row. */
-  private listed: KeptList | null = null
+  protected listed: KeptList | null = null
   private readonly hops = new Set<FormulaRow>()
 
   constructor(
@@ -164,16 +166,44 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return list.refs(upTo)
   }
 
-  /** A node's property: a row of the list just read by its index, any other node by its id (FX4 2.9). */
+  /** A node's property: a row of the list just read by its index, from the list's column (2.13); any other node by its id (2.9). */
   field(node: FormulaRow, def: string): FormulaValue {
-    const owner = typeof node === 'string' ? node : this.listed === null ? null : this.keeper.rowBlock(this.ctx, this.listed, node)
-    return owner === null ? TRASHED : this.keeper.fieldOf(this.ctx, owner, def, this)
+    if (typeof node === 'string') return this.keeper.fieldOf(this.ctx, node, def, this)
+    return this.listed === null ? TRASHED : this.keeper.fieldAt(this.ctx, this.listed, node, def, this)
+  }
+
+  /** A property column's row as a formula reads it: a formula value's result, a link's target's value, or its own. */
+  columnValue(got: { cell: Cell; formula?: string }): FormulaValue {
+    if (got.formula !== undefined) return this.direct(got.formula)
+    if (got.cell.kind === CELL_LINK) return this.direct(got.cell.target)
+    return this.resolve(-1, got.cell)
   }
 
   /** A property's cell, read as a formula's result is: its key is recorded among the values read. */
   cellValue(key: string): FormulaValue {
     this.values.add(key)
     return this.keeper.cellResult(this.ctx, key, this)
+  }
+}
+
+/**
+ * One row of a list a property's formula is worked out for (FX4 2.13): THIS
+ * is the row's node, and its properties are read from the list's columns at
+ * the row, so a plain formula costs no statement a row.
+ */
+export class RowEvaluating extends Evaluating {
+  constructor(
+    keeper: KeeperReads,
+    ctx: Ctx,
+    self: string,
+    today: string,
+    private readonly row: { readonly list: KeptList; readonly i: number },
+  ) {
+    super(keeper, ctx, self, today)
+  }
+
+  override field(node: FormulaRow, def: string): FormulaValue {
+    return node === this.self ? this.keeper.fieldAt(this.ctx, this.row.list, this.row.i, def, this) : super.field(node, def)
   }
 }
 
@@ -250,6 +280,21 @@ export class Previewing extends Evaluating {
     else list.set(node === null ? null : readListColumns(this.ctx.db, id, this.t.options.decimalMark, this.t.hash))
     this.t.lists.set(id, list)
     return list
+  }
+
+  /** A row's property: from the kept list's column where it is read, else by the row's block, keeping nothing; past 5,000 rows, too long. */
+  override field(node: FormulaRow, def: string): FormulaValue {
+    const list = this.listed
+    if (typeof node === 'string' || list === null) return super.field(node, def)
+    const column = list.columns.get(def)
+    const got = column === undefined || column.out ? null : column.cellAt(node)
+    if (got !== null) return this.columnValue(got)
+    if (list.length > PREVIEW_READ) {
+      this.refuse()
+      return EMPTY
+    }
+    const owner = this.keeper.rowBlock(this.ctx, list, node)
+    return owner === null ? TRASHED : this.keeper.fieldOf(this.ctx, owner, def, this)
   }
 
   /** A cell: the kept one's value, or worked out for the preview alone, a cell met again on its way a cycle. */

@@ -5,7 +5,7 @@
 // its shared names read from the open's context (`./context.ts`).
 import { takeGraphDelta } from '../services/graph-kept.js'
 import { changeSeq, sendFormulas, sendLists, sendSearchResults, setChangeSource } from '../ipc/graph-changed.js'
-import { ChangeSets } from '../change-sets.js'
+import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { SearchKeeper } from '../services/search-kept.js'
 import { ListKeeper } from '../services/list-kept.js'
 import { HolderKeeper } from '../services/holders-kept.js'
@@ -47,6 +47,8 @@ export function installKept(s: SessionOpen): void {
   // change set goes to the windows in one of its own.
   s.formulas = new FormulaKeeper({
     wholeRows: searchRuns === null ? null : (parentId, mark) => searchRuns.formulaRows(parentId, mark),
+    tagRows: searchRuns === null ? null : (tagId, mark) => searchRuns.formulaTag(tagId, mark),
+    fieldRows: searchRuns === null ? null : (req) => searchRuns.formulaField(req),
     searchRows: async (ctx, id) => (getSearchQuery(ctx, id) === null ? null : await searchResultIds(ctx, id)),
     heard: (ids) => {
       if (s.current !== null) sendFormulas(ids)
@@ -101,11 +103,10 @@ export function installKept(s: SessionOpen): void {
       delete body.renamed
       // The holders a node's name settled names are the kept searches'
       // to leave out (EA15b part 2); a window reads them as any.
-      const { followers, daysIn, formulaRows, formulaDefs } = body
+      const { followers, daysIn } = body
       delete body.followers
       delete body.daysIn
-      delete body.formulaRows
-      delete body.formulaDefs
+      const formulaOwn = takeFormulaOwn(body)
       if (s.current === null) return body
       if (s.taking) {
         // A large take lands in ticks (part 8c): the kept searches and
@@ -124,13 +125,7 @@ export function installKept(s: SessionOpen): void {
       // The formulas, once the search nodes' results are known (FX2).
       // A search node named later is read again now, its query run whole where no re-test keeps it.
       // The properties a formula reads come with it: the definitions named, and the nodes whose values or tags changed (FX4).
-      const taken = {
-        ...body,
-        results: [...named.now, ...named.later],
-        ...(formulaRows === undefined ? {} : { formulaRows }),
-        ...(formulaDefs === undefined ? {} : { formulaDefs }),
-      }
-      const formulas = s.formulas.take(s.current.ctx, taken)
+      const formulas = s.formulas.take(s.current.ctx, { ...body, results: [...named.now, ...named.later], ...formulaOwn })
       if (formulas.length > 0) body.formulas = formulas
       s.snapshots.searchesChanged([...named.now, ...named.later])
       for (const id of named.later) s.later.add(id)
@@ -159,4 +154,13 @@ export function installKept(s: SessionOpen): void {
     // The formulas are worked out again on the index open then, in a task (FX2).
     s.formulas.rebuild(() => s.current?.ctx ?? null)
   }
+}
+
+/** The rows, definitions and tag blocks a change set names for the formulas' keeper alone (FX2, FX4), taken off the body the windows hear. */
+function takeFormulaOwn(body: ChangeSetBody): Pick<ChangeSetBody, 'formulaRows' | 'formulaDefs' | 'formulaTags'> {
+  const { formulaRows, formulaDefs, formulaTags } = body
+  delete body.formulaRows
+  delete body.formulaDefs
+  delete body.formulaTags
+  return { ...(formulaRows && { formulaRows }), ...(formulaDefs && { formulaDefs }), ...(formulaTags && { formulaTags }) }
 }

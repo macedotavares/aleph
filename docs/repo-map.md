@@ -14,7 +14,7 @@ Showing 50 of 677, most imported first.
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 76 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 77 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
@@ -37,12 +37,12 @@ Showing 50 of 677, most imported first.
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 15 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1521, most imported first.
+Showing 60 of 1549, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 130 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 110 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 132 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 112 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -177,6 +177,7 @@ Showing 60 of 1521, most imported first.
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
+- `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
@@ -187,14 +188,13 @@ Showing 60 of 1521, most imported first.
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
+- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 6 files
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
+- `WriteHold` (class) packages/desktop/electron/main/services/write-hold.ts, 6 files
 - `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 6 files
 - `ensureTagColors` (function) packages/desktop/electron/main/services/tag-colors.ts, 6 files
 - `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 6 files
-- `getPropertyDefinitions` (function) packages/desktop/electron/main/services/property-definitions.ts, 6 files
-- `inFieldSql` (const) packages/desktop/electron/main/services/node-places.ts, 6 files
-- `loadFiles` (function) packages/desktop/electron/main/org-sync/load-files.ts, 6 files
 
 ## packages/desktop/src
 

@@ -104,8 +104,9 @@ export interface FieldWorld {
   cellValue(key: string): FormulaValue
 }
 
-/** What a change set names that the properties hear (2.12): the main process's `formulaDefs` among them. */
-export type FieldChanges = Pick<ChangeSet, 'blocks' | 'places' | 'lists'> & Partial<Pick<ChangeSet, 'fields' | 'tags'>> & { formulaDefs?: readonly string[] }
+/** What a change set names that the properties and the tags' lists hear (2.12, 2.13): the main process's `formulaDefs` and `formulaTags` among them. */
+export type FieldChanges = Pick<ChangeSet, 'blocks' | 'places' | 'lists'> &
+  Partial<Pick<ChangeSet, 'fields' | 'tags' | 'tagNames'>> & { formulaDefs?: readonly string[]; formulaTags?: readonly string[] }
 
 const DEF_SELECT =
   'SELECT d.id, pd.type, pd.set_by, pd.id IS NOT NULL AND pd.id NOT IN (SELECT block_id FROM trash), f.id, f.content FROM d ' +
@@ -138,7 +139,7 @@ function sameDef(a: DefState, b: DefState): boolean {
 }
 
 /** The tags that bind `@def`, through their lineage, and a tag with no live block by its own bindings, as a node's read counts them. */
-const BINDING_TAGS = 'SELECT tag FROM effective_tag_properties WHERE property_id = @def UNION SELECT tag FROM tag_properties WHERE property_id = @def'
+export const BINDING_TAGS = 'SELECT tag FROM effective_tag_properties WHERE property_id = @def UNION SELECT tag FROM tag_properties WHERE property_id = @def'
 
 const SLOT =
   'SELECT b.id IN (SELECT block_id FROM trash), b.created_at, b.updated_at, b.closed_at, ' +
@@ -160,8 +161,8 @@ function readSlot(db: Database, holder: string, def: string): Slot {
   return { gone: trashed === 1, has: has === 1, value, text, created, updated, closed }
 }
 
-/** A Set by variable's date for one node, in the workspace's zone; empty for one it has none of. */
-function variableValue(setBy: FieldSetBy, slot: Slot, zone: string | null): FormulaValue {
+/** A Set by variable's date for one node, by its times, in the workspace's zone; empty for one it has none of. */
+export function variableValue(setBy: FieldSetBy, slot: Pick<Slot, 'created' | 'updated' | 'closed'>, zone: string | null): FormulaValue {
   const ms = setBy === 'created' ? slot.created : setBy === 'edited' ? slot.updated : setBy === 'done' ? slot.closed : null
   if (ms === null) return EMPTY
   const at = wallTime(ms, zone ?? hostTimeZone())
@@ -356,15 +357,18 @@ export class KeptFields {
    * their readers, their formula rows and their cells stale; each node it
    * names let go of its slots, its readers stale. `rows`: the formula rows it
    * names, with `now` as a read finds them. No statement when nothing named
-   * is held.
+   * is held. The definitions whose state changed, which the lists' columns
+   * of them let go.
    */
-  take(db: Database, changes: FieldChanges, rows: readonly string[], now: ReadonlyMap<string, FormulaRead>, mark: (id: string) => boolean): void {
+  take(db: Database, changes: FieldChanges, rows: readonly string[], now: ReadonlyMap<string, FormulaRead>, mark: (id: string) => boolean): string[] {
     const named = this.defsNamed(changes, rows, now)
-    if (named.size > 0) for (const [id, next] of readDefs(db, [...named])) this.defChanged(id, next, mark)
+    const changed: string[] = []
+    if (named.size > 0) for (const [id, next] of readDefs(db, [...named])) if (this.defChanged(id, next, mark)) changed.push(id)
     for (const id of new Set([...(changes.fields ?? []), ...(changes.tags ?? []), ...changes.blocks])) {
       this.slots.delete(id)
       for (const r of this.byHolder.get(id) ?? []) mark(r)
     }
+    return changed
   }
 
   /** The definitions a change set names that are held: by their settings, their block, their rows, or a formula row under one. */
@@ -383,10 +387,11 @@ export class KeptFields {
     return named
   }
 
-  private defChanged(id: string, next: DefState, mark: (id: string) => boolean): void {
+  /** A definition read again: whether its state changed, its readers, formula rows and cells marked then. */
+  private defChanged(id: string, next: DefState, mark: (id: string) => boolean): boolean {
     const was = this.defs.get(id)
     this.setDef(id, next)
-    if (was !== undefined && sameDef(was, next)) return
+    if (was !== undefined && sameDef(was, next)) return false
     for (const r of this.byDef.get(id) ?? []) mark(r)
     if (was?.column?.row !== next.column?.row) {
       if (was?.column) mark(was.column.row)
@@ -399,6 +404,7 @@ export class KeptFields {
       }
       mark(cell.id)
     }
+    return true
   }
 
   /** The cells found orphaned in a pass, let go: `drop` takes their reads away. */

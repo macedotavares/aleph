@@ -193,7 +193,7 @@ const CELLS_PLACED =
   '(SELECT json_group_array(p.rowid) FROM placements p WHERE p.block_id = b.id) FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?))'
 
 /** A live block's cell as a read finds it: a calendar day's, its date. */
-function liveCell(db: Database, id: string, content: string, kind: string | null, mark: '.' | ','): Cell {
+export function liveCell(db: Database, id: string, content: string, kind: string | null, mark: '.' | ','): Cell {
   const day = kind === null && dayIso(content) !== null ? (calendarDayDate(db, id) ?? undefined) : undefined
   return cellOf(content, kind, mark, day)
 }
