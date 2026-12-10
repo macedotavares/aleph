@@ -65,6 +65,12 @@ async function settle(): Promise<void> {
 }
 
 const picker = () => assist.getSnapshot().picker
+
+/** The editor focused, as the row's is while typed in: the test's DOM focuses a contenteditable only with a tab index. */
+function focusEditor(): void {
+  el.tabIndex = 0
+  el.focus()
+}
 const keys = () => picker()?.rows.map((r) => r.key) ?? null
 
 beforeEach(() => {
@@ -463,6 +469,37 @@ describe('inside a field’s brackets (FX4)', () => {
     await settle()
     expect(assist.key(']', false)).toBe(false)
     expect(serializeEditorDOM(el)).toBe('=[@Pri')
+  })
+
+  it('holds a ] typed before the list answers, then picks the name it closes, or puts it in as typed', async () => {
+    focusEditor()
+    type('=[@qty')
+    expect(assist.key(']', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe('=[@qty')
+    fieldsAsked[0]?.answer.resolve([price, qty])
+    await settle()
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(QTY, 'Qty')}]`)
+    expect(picker()).toBeNull()
+
+    type('=[@Pri')
+    expect(assist.key(']', false)).toBe(true)
+    fieldsAsked[1]?.answer.resolve([price])
+    await settle()
+    expect(serializeEditorDOM(el)).toBe('=[@Pri]')
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+    expect(picker()).toBeNull()
+  })
+
+  it('puts a held ] in as typed when the next key comes first, and leaves that key to the row', () => {
+    focusEditor()
+    type('=[@qty')
+    expect(assist.key(']', false)).toBe(true)
+    expect(assist.key('Enter', false)).toBe(false)
+    expect(serializeEditorDOM(el)).toBe('=[@qty]')
+    expect(picker()).toBeNull()
+    // The answer, late, finds nothing held.
+    fieldsAsked[0]?.answer.resolve([qty])
+    expect(serializeEditorDOM(el)).toBe('=[@qty]')
   })
 })
 

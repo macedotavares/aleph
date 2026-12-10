@@ -19,7 +19,10 @@
 // Inside a field's brackets (`[@`, `[[Invoices]][`, FX4 2.15) the picker
 // lists the properties whose name the typed word starts, from the main
 // process with no pause: a pick puts in the property's link and the `]`,
-// and a `]` typed on a name the list holds exactly picks it.
+// and a `]` typed on a name the list holds exactly picks it. A `]` typed
+// before the list has answered for the name is held until it does, then
+// picks or goes in as typed; the next key, an input or the list closing
+// puts it in as typed first.
 
 import {
   FORMULA_FUNCTION_WORDS,
@@ -131,6 +134,9 @@ export class FormulaAssist {
   private previews = new Map<string, FormulaPreview>()
   private nodeTimer: ReturnType<typeof setTimeout> | null = null
   private previewTimer: ReturnType<typeof setTimeout> | null = null
+  /** Where a `]` typed before the list answered goes, a visible offset; null with none held. */
+  private held: number | null = null
+  private reading = false
 
   constructor(
     private readonly el: HTMLElement,
@@ -154,6 +160,17 @@ export class FormulaAssist {
    * or the `@query` it opened on, and closes it otherwise.
    */
   read(typed: boolean): void {
+    this.reading = true
+    try {
+      this.readNow(typed)
+    } finally {
+      this.reading = false
+    }
+  }
+
+  private readNow(typed: boolean): void {
+    // An input lands after a held `]`, as it was typed after it.
+    if (typed) this.releaseBracket(false)
     const { caret, options, place, at, atSlot, open } = this.readEditor()
     if (typed) this.shut = false
     const keep = open !== null && !this.shut && (typed || (this.open !== null && this.open.from === open.from && this.open.at === open.at))
@@ -191,6 +208,7 @@ export class FormulaAssist {
    * is the row's.
    */
   key(key: string, shift: boolean): boolean {
+    this.releaseBracket(false)
     const picker = this.snapshot.picker
     if (picker === null) return false
     if (key === 'ArrowDown' || key === 'ArrowUp') {
@@ -203,10 +221,33 @@ export class FormulaAssist {
     }
     if ((key === 'Enter' || (key === 'Tab' && !shift)) && picker.rows.length > 0) return this.pick(picker.highlight)
     if (key === ']' && picker.field) {
+      if (!picker.answered && picker.query !== '') {
+        this.held = this.caretShown
+        return true
+      }
       const exact = exactField(picker.rows, picker.query)
       return exact >= 0 && this.pick(exact)
     }
     return false
+  }
+
+  /**
+   * A held `]` goes in: with `pick`, once the list has answered, as a pick of
+   * the property it names exactly when it names one; otherwise as typed, where
+   * it was typed. An editor that lost the focus drops it: putting it in would
+   * take the focus back.
+   */
+  private releaseBracket(pick: boolean, reread = true): void {
+    const at = this.held
+    if (at === null) return
+    this.held = null
+    const picker = this.snapshot.picker
+    const exact = pick && picker?.field === true ? exactField(picker.rows, picker.query) : -1
+    if (exact >= 0 && this.pick(exact)) return
+    if (document.activeElement !== this.el) return
+    insertInto(this.el, { content: ']', from: at, to: at })
+    // Read as it stands now, the brackets closed, unless a read is under way.
+    if (reread && !this.reading) this.read(false)
   }
 
   /** Put row `index` in, over the word or the `@query`; the picker shuts until the next input. */
@@ -282,6 +323,8 @@ export class FormulaAssist {
 
   private setOpen(open: Open | null): void {
     const was = this.open
+    // A held `]` goes in as typed as the list closes, read again by the caller.
+    if (open === null) this.releaseBracket(false, false)
     this.open = open
     if (open === null) {
       this.stopCalls()
@@ -315,6 +358,7 @@ export class FormulaAssist {
       fill()
       this.answeredFor = asked
       this.publish({})
+      this.releaseBracket(true)
     }
     const send = () => {
       this.nodeTimer = null
@@ -327,7 +371,8 @@ export class FormulaAssist {
               answer(() => (this.fields = found))
             })
       call.catch(() => {
-        // why: the picker keeps the rows it shows; the next key asks again.
+        // why: the picker keeps the rows it shows; the next key asks again. A held `]` goes in as typed.
+        if (sequence === this.sequence) this.releaseBracket(false)
       })
     }
     // A node's properties are a few reads: asked at once, so a `]` typed on a name finds it.
