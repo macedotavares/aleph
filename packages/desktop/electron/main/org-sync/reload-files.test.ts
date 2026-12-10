@@ -99,6 +99,8 @@ const SCREENING = '01a1f600-0000-7a00-a000-000000000031'
 const LENA = '01a1f600-0000-7a00-a000-000000000032'
 const HORA_VALUE = '01a1f600-0000-7a00-a000-000000000033'
 const TENSE = '11111111-0000-4000-a000-0000000000a1'
+// The corpus's September, a month of 2026 with a day of its own.
+const SEPTEMBER = '5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e'
 
 /** A subtree copied as Emacs copies it, ids and all, the copy before the original. */
 const copiedBefore = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, 0, ...lines.slice(h.at, h.end)))
@@ -145,6 +147,13 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
 
   it('a trail’s row placed again under its own trail, first', () => {
     expect(compareByFiles(placeTrailRowFirst)).toBe('')
+  })
+
+  // Found by the one-edit walk once FX4 step 3 grew the corpus (2026-12-10). A month retitled outside into no date
+  // leaves its month's file for its year's, which the folder lists after the months' files: the reload sorts the year's
+  // list, which holds a heading read anew, as a load sorts it (`sortCalendar`).
+  it('a month retitled into no date goes after its year’s dated months', () => {
+    expect(compareByFiles(atHeading(SEPTEMBER, (lines, h) => void (lines[h.at] = headingLine(h, `${h.title} edited`, h.tags))))).toBe('')
   })
 
   // F13 (EA15b part 4): the index says the Library holds the page, and the

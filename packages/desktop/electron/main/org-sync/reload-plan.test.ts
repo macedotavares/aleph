@@ -56,7 +56,12 @@ import {
   stepThrough,
   oneEditAtSixSeeds,
   placeTrailRowFirst,
+  atHeading,
+  headingLine,
 } from '../../../test-support/reload-harness.js'
+
+// The corpus's September, a month of 2026 with a day of its own.
+const SEPTEMBER = '5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e'
 
 const withNote = { runs: 0, noted: 0 }
 
@@ -400,6 +405,13 @@ describe('a reload by heading builds what a full load of the new text builds', (
   // places it by its siblings' dates (`withCalendarPlaces`, 2026-11-19).
   it('the deeper walk’s seed 46, at its edits', () => {
     expect(compare((before) => edit(before, 46, 1 + (46 % 6)).texts)).toBe('')
+  })
+
+  // Found by the one-edit walk at 40 seeds once FX4 step 3 grew the corpus (2026-12-10). A month retitled outside into
+  // no date leaves its year's list as it was, and a load's sort puts it after the dated months (`sortCalendar`): the
+  // reload sorts the list holding a heading read anew as it sorts a list it wrote.
+  it('a month retitled into no date goes after its year’s dated months', () => {
+    expect(compare(atHeading(SEPTEMBER, (lines, h) => void (lines[h.at] = headingLine(h, `${h.title} edited`, h.tags))))).toBe('')
   })
 
   it('after random edits, a few at a time', async () => {

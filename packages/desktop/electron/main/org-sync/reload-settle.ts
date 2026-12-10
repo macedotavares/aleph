@@ -204,7 +204,15 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   dropSchemaBlocksFromLibrary(db, touched)
   dropCalendarBlocksFromLibrary(db, touched)
   const calendar: Array<{ parentId: string; depth: number }> = []
-  for (const parent of t.lists) {
+  // The lists written, and the lists holding a heading read anew: a year or a
+  // month retitled into no date, or a row into one, takes another place in
+  // its parent's date order though the list itself is unchanged.
+  const sortedLists = new Set(t.lists)
+  for (const id of t.own) {
+    const parent = a.byId.get(id)?.parentId
+    if (parent != null) sortedLists.add(parent)
+  }
+  for (const parent of sortedLists) {
     if (parent === DAYS_BLOCK_ID) calendar.push({ parentId: parent, depth: 1 })
     else {
       const step = a.byId.get(parent)
