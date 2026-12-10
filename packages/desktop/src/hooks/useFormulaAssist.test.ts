@@ -12,6 +12,7 @@ import { FormulaAssistHandle } from './useFormulaAssist.js'
 const OPTIONS = () => ({ decimalMark: '.' as const, separator: ';' as const })
 const calls: FormulaAssistCalls = {
   candidates: () => new Promise(() => {}),
+  fields: () => new Promise(() => {}),
   preview: () => new Promise(() => {}),
 }
 

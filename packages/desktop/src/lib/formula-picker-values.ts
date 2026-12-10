@@ -1,6 +1,7 @@
 // What a row of the formula picker shows at its end (FX3,
 // docs/plans/fx3-picking-and-pointing.md 2.5, design-system D150): a node's
-// value, a list's count and, once highlighted and worked out, its sum; and
+// value, a list's count and, once highlighted and worked out, its sum, a
+// property's value on the node its brackets read (FX4 2.15); and
 // the value faint after a link in a formula being edited (FX2), left out as
 // the picker's is when it repeats the label beside it. Every
 // number follows the workspace's marks, as a formula's result does: the sum
@@ -34,8 +35,9 @@ export function pickerRowValue(row: Row, preview: FormulaPreview | undefined, op
   if (row.kind === 'word') return sum === null ? {} : { text: sum }
   const c = row.candidate
   if (c.value !== undefined) return { text: valueText(c.value, options), ...('pending' in c.value ? { name: PENDING_NAME } : {}) }
-  if (c.rows === undefined) return {}
-  const count = amount(c.rows, 'nodes', (n) => groupedNumber(n, options.decimalMark))
+  // A property with no value to show (FX4 2.15): a list's, or a property's own formula's.
+  if (row.kind === 'field' || row.candidate.rows === undefined) return {}
+  const count = amount(row.candidate.rows, 'nodes', (n) => groupedNumber(n, options.decimalMark))
   return { text: sum === null ? count : `${count} · ${sum}` }
 }
 

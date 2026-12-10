@@ -23,13 +23,55 @@ import type { FormulaAssistPicker } from '../lib/formula-assist.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { POPUP_GAP, type PlacedBox } from '../lib/floating.js'
 import { NEAR_LABEL } from '../lib/near-rows.js'
+import { formatPropertyName } from '../lib/property-display.js'
 import { pickerRowValue } from '../lib/formula-picker-values.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
 
 type Row = FormulaAssistPicker['rows'][number]
 
-/** A node found by what the word may have meant (S5). */
-const isNear = (row: Row | undefined): boolean => row?.kind === 'node' && row.candidate.near === true
+/** A row's group, which a label heads: the near rows have their own (S5). */
+type Group = 'Functions' | 'Nodes' | 'Tags' | 'Properties' | 'near'
+
+function groupOf(row: Row): Group {
+  if (row.kind === 'field') return 'Properties'
+  if (row.kind !== 'node') return 'Functions'
+  if (row.candidate.near === true) return 'near'
+  return row.candidate.tag === true ? 'Tags' : 'Nodes'
+}
+
+/**
+ * The label over each row that starts a group, by the row's index: the near
+ * rows' always; Functions, Nodes and Tags only when the list holds two of
+ * them; Properties always, since the brackets list nothing else (FX4 2.15).
+ */
+function groupLabels(rows: readonly Row[]): Map<number, string> {
+  const groups = rows.map(groupOf)
+  const named = new Set(groups.filter((g) => g !== 'near' && g !== 'Properties'))
+  const labels = new Map<number, string>()
+  groups.forEach((group, i) => {
+    if (group === groups[i - 1]) return
+    if (group === 'near') labels.set(i, NEAR_LABEL)
+    else if (group === 'Properties' || named.size > 1) labels.set(i, group)
+  })
+  return labels
+}
+
+/** What the list says when it holds nothing: for an `@`, and inside a field's brackets once answered. */
+function emptyWords(picker: FormulaAssistPicker): string {
+  if (!picker.field) return 'No nodes fit here.'
+  return picker.query === '' ? 'This node has no properties.' : `No properties match “${picker.query}”.`
+}
+
+/** A row's title and what it shows beside it. */
+function RowText({ row, value }: { row: Row; value: { text?: string; name?: string } }) {
+  if (row.kind === 'field') return <SuggestionRow title={formatPropertyName(row.candidate.name)} value={value.text} valueName={value.name} />
+  if (row.kind !== 'node') {
+    return <SuggestionRow title={row.name} aside={row.kind === 'function' ? row.signature : undefined} detail={row.description} value={value.text} />
+  }
+  const c = row.candidate
+  const title = c.tag === true ? `#${c.label}` : c.as === 'sum' ? `SUM(${c.label})` : c.label
+  return <SuggestionRow title={title} tags={c.tags} ancestors={c.ancestors} value={value.text} valueName={value.name} />
+}
 
 /** The picker under the word and the signature above the caret's line, for one formula editor. */
 export const FormulaAssistPopups = memo(function FormulaAssistPopups({ assist }: { assist: FormulaAssistHandle }) {
@@ -68,7 +110,7 @@ function FormulaSignature({ assist }: { assist: FormulaAssistHandle }) {
   )
 }
 
-/** The list (2.5): functions and words, then nodes, then the near rows; a group's label only when both groups have rows. */
+/** The list (2.5): functions and words, then nodes, then tags, then the near rows; or a node's properties (FX4 2.15). */
 function FormulaPicker({ assist }: { assist: FormulaAssistHandle }) {
   const picker = useSyncExternalStore(assist.subscribe, assist.getPicker)
   const gap = useSyncExternalStore(assist.subscribe, assist.getPickerGap)
@@ -77,33 +119,23 @@ function FormulaPicker({ assist }: { assist: FormulaAssistHandle }) {
   const { itemRefs } = useSelectedInView(picker?.highlight ?? 0)
   const el = picker === null ? null : assist.editor()
   if (picker === null || el === null || (picker.rows.length === 0 && !picker.answered)) return null
-  const both = picker.words > 0 && picker.rows.length > picker.words
+  const labels = groupLabels(picker.rows)
   return (
     <PortaledAutocomplete className="mention-autocomplete formula-picker" caretIn={el} anchorOffset={picker.anchor} gap={gap}>
       <div role="listbox" id={assist.ids.listbox} aria-label="Formula suggestions">
-        {picker.at && picker.rows.length === 0 && (
+        {(picker.at || picker.field) && picker.rows.length === 0 && (
           <EmptyState size="list" className="mention-autocomplete-empty">
-            No nodes fit here.
+            {emptyWords(picker)}
           </EmptyState>
         )}
         {picker.rows.map((row, i) => {
-          const nearStart = isNear(row) && !isNear(picker.rows[i - 1])
+          const label = labels.get(i)
           const value = pickerRowValue(row, picker.previews.get(row.key), options)
           return (
             <Fragment key={row.key}>
-              {both && i === 0 && (
-                <div className="global-search-group-label formula-picker-label" role="presentation">
-                  Functions
-                </div>
-              )}
-              {both && i === picker.words && (
-                <div className="global-search-group-label formula-picker-label" role="presentation">
-                  Nodes
-                </div>
-              )}
-              {nearStart && (
-                <div className="global-search-group-label mention-near-label" role="presentation">
-                  {NEAR_LABEL}
+              {label !== undefined && (
+                <div className={`global-search-group-label ${label === NEAR_LABEL ? 'mention-near-label' : 'formula-picker-label'}`} role="presentation">
+                  {label}
                 </div>
               )}
               <PopupRow
@@ -119,17 +151,7 @@ function FormulaPicker({ assist }: { assist: FormulaAssistHandle }) {
                   assist.assist()?.hover(i)
                 }}
               >
-                {row.kind === 'node' ? (
-                  <SuggestionRow
-                    title={row.candidate.as === 'sum' ? `SUM(${row.candidate.label})` : row.candidate.label}
-                    tags={row.candidate.tags}
-                    ancestors={row.candidate.ancestors}
-                    value={value.text}
-                    valueName={value.name}
-                  />
-                ) : (
-                  <SuggestionRow title={row.name} aside={row.kind === 'function' ? row.signature : undefined} detail={row.description} value={value.text} />
-                )}
+                <RowText row={row} value={value} />
               </PopupRow>
             </Fragment>
           )

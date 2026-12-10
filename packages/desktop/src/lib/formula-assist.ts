@@ -15,17 +15,28 @@
 // canonical text map to the editor's visible ones from the caret back: a link
 // counts as its label, and the zero-width space the editor keeps after a pill
 // as the editor holds it.
+//
+// Inside a field's brackets (`[@`, `[[Invoices]][`, FX4 2.15) the picker
+// lists the properties whose name the typed word starts, from the main
+// process with no pause: a pick puts in the property's link and the `]`,
+// and a `]` typed on a name the list holds exactly picks it.
 
 import {
   FORMULA_FUNCTION_WORDS,
   FORMULA_SIGNATURES,
   FORMULA_WORD_WORDS,
+  WordMatch,
   formatOrgLink,
   formulaSlotAt,
   linkSpans,
+  searchWords,
   signatureParts,
+  typedWords,
   wordCandidates,
+  wordMatchOf,
   type FormulaCandidate,
+  type FormulaCaret,
+  type FormulaFieldCandidate,
   type FormulaFitAs,
   type FormulaOptions,
   type FormulaPreview,
@@ -33,7 +44,7 @@ import {
   type FormulaSlotShape,
 } from '@aleph/shared'
 import { getCursorOffset, setCursorAt, splitAtCursor } from './editor-dom.js'
-import { formulaCandidates, formulaPreview } from './formula-ipc.js'
+import { formulaCandidates, formulaFields, formulaPreview } from './formula-ipc.js'
 import { workspaceFormulaOptions } from './formula-text.js'
 import { insertInto } from './insert-link.js'
 import { contentToVisibleText } from './render-links.js'
@@ -44,18 +55,26 @@ export const FORMULA_ASSIST_PAUSE_MS = 150
 
 const ZWSP = '​'
 
-/** A row of the picker: a function, a word, or a node. `key` names it for the list and its ARIA ids. */
+/** Whose properties a field's brackets read. */
+type FieldOf = NonNullable<FormulaCaret['field']>['of']
+
+/** A row of the picker: a function, a word, a node or tag, or a property. `key` names it for the list and its ARIA ids. */
 type FormulaAssistRow =
   | { readonly kind: 'function'; readonly key: string; readonly name: string; readonly signature: string; readonly description: string }
   | { readonly kind: 'word'; readonly key: string; readonly name: string; readonly description: string }
   | { readonly kind: 'node'; readonly key: string; readonly candidate: FormulaCandidate }
+  | { readonly kind: 'field'; readonly key: string; readonly candidate: FormulaFieldCandidate }
 
 export interface FormulaAssistPicker {
   /** Opened by an `@`: nodes alone. */
   readonly at: boolean
+  /** Opened inside a field's brackets: properties alone (FX4). */
+  readonly field: boolean
+  /** What is typed after the `@` or inside the brackets, trimmed: the empty states name it. */
+  readonly query: string
   /** Where the word or the `@` starts in the editor's visible text: the popup's anchor. */
   readonly anchor: number
-  /** Functions and words first, then nodes, then the near rows (`candidate.near`). */
+  /** Functions and words first, then nodes, then tags (`candidate.tag`), then the near rows (`candidate.near`); or properties alone. */
   readonly rows: readonly FormulaAssistRow[]
   /** How many of `rows` are functions and words. */
   readonly words: number
@@ -78,19 +97,17 @@ export interface FormulaAssistSnapshot {
 /** The main process's two calls the store makes; tests give their own. */
 export interface FormulaAssistCalls {
   readonly candidates: typeof formulaCandidates
+  readonly fields: typeof formulaFields
   readonly preview: typeof formulaPreview
 }
 
-const CALLS: FormulaAssistCalls = { candidates: formulaCandidates, preview: formulaPreview }
+const CALLS: FormulaAssistCalls = { candidates: formulaCandidates, fields: formulaFields, preview: formulaPreview }
 
-/** What is open at the caret: the word or the `@query` a pick replaces, in canonical offsets. */
-interface Open {
-  readonly at: boolean
-  readonly from: number
-  readonly caret: number
-  readonly query: string
-  readonly slot: FormulaSlotShape
-}
+/** What is open at the caret: the word or the `@query` a pick replaces, in canonical offsets, at a place or inside a field's brackets. */
+type Open = { readonly at: boolean; readonly from: number; readonly caret: number; readonly query: string } & (
+  | { readonly slot: FormulaSlotShape; readonly field: null }
+  | { readonly slot: null; readonly field: FieldOf }
+)
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
 
@@ -105,6 +122,7 @@ export class FormulaAssist {
   private shown = ''
   private caretShown = 0
   private nodes: readonly FormulaCandidate[] = []
+  private fields: readonly FormulaFieldCandidate[] = []
   /** What `nodes` answer, and what was last asked. */
   private answeredFor: string | null = null
   private askedFor: string | null = null
@@ -184,6 +202,10 @@ export class FormulaAssist {
       return true
     }
     if ((key === 'Enter' || (key === 'Tab' && !shift)) && picker.rows.length > 0) return this.pick(picker.highlight)
+    if (key === ']' && picker.field) {
+      const exact = exactField(picker.rows, picker.query)
+      return exact >= 0 && this.pick(exact)
+    }
     return false
   }
 
@@ -243,7 +265,8 @@ export class FormulaAssist {
     const place = formulaSlotAt(this.text, caret, options)
     const at = formulaAtQuery(this.text, caret, options.separator)
     const atSlot = at === null ? null : formulaSlotAt(this.text, at.index, options).slot
-    return { caret, options, place, at, atSlot, open: openAt(place.word, place.slot, at, atSlot, caret) }
+    const open = place.field === null ? openAt(place.word, place.slot, at, atSlot, caret) : fieldOpen(this.text, place.field, caret)
+    return { caret, options, place, at, atSlot, open }
   }
 
   /** The visible offset of `from`, a canonical offset at or before `caret`, counted back from the visible caret. */
@@ -263,6 +286,7 @@ export class FormulaAssist {
     if (open === null) {
       this.stopCalls()
       this.nodes = []
+      this.fields = []
       this.answeredFor = null
       this.askedFor = null
       this.previews = new Map()
@@ -271,8 +295,9 @@ export class FormulaAssist {
     }
     const asked = askKey(open)
     // A word typed in another place, or after an `@` alone, shows no node found for the last one.
-    if (was === null || slotKey(was.slot) !== slotKey(open.slot) || was.at !== open.at || (was.query === '' && open.query !== '')) {
+    if (was === null || placeKey(was) !== placeKey(open) || was.at !== open.at || (was.query === '' && open.query !== '')) {
       this.nodes = []
+      this.fields = []
       this.answeredFor = null
     }
     if (was?.query !== open.query || was.from !== open.from) this.highlight = 0
@@ -284,22 +309,29 @@ export class FormulaAssist {
     if (this.nodeTimer !== null) clearTimeout(this.nodeTimer)
     this.nodeTimer = null
     const sequence = ++this.sequence
+    const answer = (fill: () => void) => {
+      // An answer to an older query is dropped.
+      if (sequence !== this.sequence) return
+      fill()
+      this.answeredFor = asked
+      this.publish({})
+    }
     const send = () => {
       this.nodeTimer = null
-      this.calls
-        .candidates({ self: this.self, query: open.query, slot: open.slot })
-        .then((found) => {
-          // An answer to an older query is dropped.
-          if (sequence !== this.sequence) return
-          this.nodes = found
-          this.answeredFor = asked
-          this.publish({})
-        })
-        .catch(() => {
-          // why: the picker keeps the rows it shows; the next key asks again.
-        })
+      const call =
+        open.field === null
+          ? this.calls.candidates({ self: this.self, query: open.query, slot: open.slot }).then((found) => {
+              answer(() => (this.nodes = found))
+            })
+          : this.calls.fields({ self: this.self, of: open.field, query: open.query }).then((found) => {
+              answer(() => (this.fields = found))
+            })
+      call.catch(() => {
+        // why: the picker keeps the rows it shows; the next key asks again.
+      })
     }
-    if (open.at && open.query === '') send()
+    // A node's properties are a few reads: asked at once, so a `]` typed on a name finds it.
+    if ((open.at && open.query === '') || open.field !== null) send()
     else this.nodeTimer = setTimeout(send, FORMULA_ASSIST_PAUSE_MS)
   }
 
@@ -324,7 +356,7 @@ export class FormulaAssist {
     this.previewTimer = null
     const row = picker.rows[picker.highlight]
     const open = this.open
-    const body = row === undefined || open === null ? null : previewBody(row, open.slot)
+    const body = row === undefined || open?.slot == null ? null : previewBody(row, open.slot)
     if (row === undefined || body === null || this.previews.has(row.key)) return
     const sequence = this.sequence
     const previews = this.previews
@@ -358,34 +390,38 @@ export class FormulaAssist {
   private pickerNow(was: FormulaAssistPicker | null): FormulaAssistPicker | null {
     const open = this.open
     if (open === null) return null
-    const words = open.at ? [] : wordRows(open.query, open.slot, this.options().separator)
-    const nodes = [...this.nodes].sort((a, b) => Number(a.near === true) - Number(b.near === true)).map(nodeRow)
+    const words = open.at || open.slot === null ? [] : wordRows(open.query, open.slot, this.options().separator)
+    const nodes = open.field === null ? [...this.nodes].sort((a, b) => nodeGroup(a) - nodeGroup(b)).map(nodeRow) : this.fields.map(fieldRow)
     const rows = [...words, ...nodes]
-    const answered = this.answeredFor === this.askedFor
-    if (rows.length === 0 && !open.at) return null
-    const highlight = Math.min(this.highlight, Math.max(0, rows.length - 1))
-    const anchor = this.toShown(open.from, open.caret)
-    if (
-      was !== null &&
-      was.at === open.at &&
-      was.anchor === anchor &&
-      was.highlight === highlight &&
-      was.answered === answered &&
-      was.previews.size === this.previews.size &&
-      sameRows(was.rows, rows)
-    ) {
-      return was
-    }
-    return {
+    const field = open.field !== null
+    if (rows.length === 0 && !open.at && !field) return null
+    const now: FormulaAssistPicker = {
       at: open.at,
-      anchor,
+      field,
+      query: open.query.trim(),
+      anchor: this.toShown(open.from, open.caret),
       rows: sameRows(was?.rows ?? [], rows) ? (was?.rows ?? rows) : rows,
       words: words.length,
-      highlight,
-      answered,
-      previews: new Map(this.previews),
+      highlight: Math.min(this.highlight, Math.max(0, rows.length - 1)),
+      answered: this.answeredFor === this.askedFor,
+      previews: this.previews,
     }
+    return was !== null && samePicker(was, now) ? was : { ...now, previews: new Map(this.previews) }
   }
+}
+
+/** Whether a picker shows what `now` does: its rows, its place, its highlight and its sums as many. */
+function samePicker(was: FormulaAssistPicker, now: FormulaAssistPicker): boolean {
+  return (
+    was.at === now.at &&
+    was.field === now.field &&
+    was.query === now.query &&
+    was.anchor === now.anchor &&
+    was.highlight === now.highlight &&
+    was.answered === now.answered &&
+    was.previews.size === now.previews.size &&
+    was.rows === now.rows
+  )
 }
 
 /** What is open at the caret: an `@query` at an open place, else a word typed at one. */
@@ -396,9 +432,17 @@ function openAt(
   atSlot: FormulaSlotShape | null,
   caret: number,
 ): Open | null {
-  if (at !== null) return atSlot === null ? null : { at: true, from: at.index, caret, query: at.query, slot: atSlot }
+  if (at !== null) return atSlot === null ? null : { at: true, from: at.index, caret, query: at.query, slot: atSlot, field: null }
   if (word === null || slot === null) return null
-  return { at: false, from: word.from, caret, query: word.text, slot }
+  return { at: false, from: word.from, caret, query: word.text, slot, field: null }
+}
+
+/** Inside a field's brackets: the name typed since `[` or `[@`, past any spaces, which a pick replaces. */
+function fieldOpen(text: string, field: NonNullable<FormulaCaret['field']>, caret: number): Open {
+  let from = text.lastIndexOf('[', caret - 1) + 1
+  if (text[from] === '@') from++
+  while (from < caret && /\s/u.test(text[from] ?? '')) from++
+  return { at: false, from, caret, query: field.word, slot: null, field: field.of }
 }
 
 function collapsed(): boolean {
@@ -416,8 +460,14 @@ function slotKey(slot: FormulaSlotShape): string {
   return `${slot.shape}:${slot.takes}`
 }
 
+/** The place a word is typed at: a slot's shape, or whose properties the brackets read. */
+function placeKey(open: Open): string {
+  if (open.field === null) return slotKey(open.slot)
+  return `field:${typeof open.field === 'string' ? open.field : open.field.link}`
+}
+
 function askKey(open: Open): string {
-  return `${open.at ? '@' : ''}${slotKey(open.slot)}:${open.query}`
+  return `${open.at ? '@' : ''}${placeKey(open)}:${open.query}`
 }
 
 function wordRows(word: string, slot: FormulaSlotShape, separator: ';' | ','): FormulaAssistRow[] {
@@ -443,11 +493,28 @@ function nodeRow(candidate: FormulaCandidate): FormulaAssistRow {
   return { kind: 'node', key: `n:${candidate.as}:${candidate.id}`, candidate }
 }
 
+function fieldRow(candidate: FormulaFieldCandidate): FormulaAssistRow {
+  return { kind: 'field', key: `p:${candidate.id}`, candidate }
+}
+
+/** A node row's group, in the list's order: nodes, then tags, then the near rows. */
+function nodeGroup(c: FormulaCandidate): number {
+  return c.near === true ? 2 : c.tag === true ? 1 : 0
+}
+
+/** The property row whose name is exactly what is typed, case and accents aside; -1 with none. */
+function exactField(rows: readonly FormulaAssistRow[], query: string): number {
+  const typed = typedWords(query)
+  return rows.findIndex((row) => row.kind === 'field' && wordMatchOf(searchWords(row.candidate.name), typed) === WordMatch.Exactly)
+}
+
 function sameRows(a: readonly FormulaAssistRow[], b: readonly FormulaAssistRow[]): boolean {
   if (a.length !== b.length) return false
   return a.every((row, i) => {
     const other = b[i]
-    return other?.key === row.key && (row.kind !== 'node' || (other.kind === 'node' && row.candidate === other.candidate))
+    if (other?.key !== row.key) return false
+    if (row.kind === 'node') return other.kind === 'node' && row.candidate === other.candidate
+    return row.kind !== 'field' || (other.kind === 'field' && row.candidate === other.candidate)
   })
 }
 
@@ -477,18 +544,25 @@ function nodeContent(id: string, label: string, as: FormulaFitAs): string {
  * What a pick of `row` puts in (2.7), and where the caret goes in it when not
  * at its end: a function's name and `(`, or its name alone before a `(`
  * already there, the caret after that `(`; a word in capitals; a link; a sum
- * of a link.
+ * of a link; a property's link and `]`, or its link alone before a `]`
+ * already there, the caret after that `]` (a visible offset: the link
+ * counts as its label).
  */
 function pickContent(row: FormulaAssistRow, after: string): { text: string; caret?: number } {
   if (row.kind === 'function') return after.startsWith('(') ? { text: row.name, caret: row.name.length + 1 } : { text: `${row.name}(` }
   if (row.kind === 'word') return { text: row.name }
+  if (row.kind === 'field') {
+    // A property's link and the `]` that closes its brackets, or the caret past the one already there.
+    const link = formatOrgLink(row.candidate.id, row.candidate.name)
+    return after.trimStart().startsWith(']') ? { text: link, caret: visibleLength(link) + 1 + after.length - after.trimStart().length } : { text: `${link}]` }
+  }
   return { text: nodeContent(row.candidate.id, row.candidate.label, row.candidate.as) }
 }
 
 /** The formula whose value is a row's sum, when the row is a list (2.3); null for a row taken as a value. */
 function previewBody(row: FormulaAssistRow, slot: FormulaSlotShape): string | null {
   if (row.kind === 'word') return row.name === 'CHILDREN' || row.name === 'ABOVE' ? `SUM(${row.name})` : null
-  if (row.kind === 'function') return null
+  if (row.kind === 'function' || row.kind === 'field') return null
   const c = row.candidate
   return c.as === 'sum' || (c.value === undefined && slot.shape !== 'value') ? `SUM(${linkOf(c)})` : null
 }

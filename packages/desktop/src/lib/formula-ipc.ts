@@ -3,7 +3,16 @@
 // docs/plans/fx4-formulas-in-fields.md 2.5), beside the bridge's others in
 // `ipc.ts`, through its one `invoke`.
 
-import type { BlockWithPlacement, FormulaCandidate, FormulaFitAs, FormulaPreview, FormulaSlotShape, KeptFormula } from '@aleph/shared'
+import type {
+  BlockWithPlacement,
+  FormulaCandidate,
+  FormulaCaret,
+  FormulaFieldCandidate,
+  FormulaFitAs,
+  FormulaPreview,
+  FormulaSlotShape,
+  KeptFormula,
+} from '@aleph/shared'
 import { invoke } from './ipc.js'
 
 /** Each id's value as a link to it yields it: a formula's kept result or pending, any other node's own. */
@@ -24,6 +33,11 @@ export async function formulaFits(args: { self: string; slot: FormulaSlotShape; 
 /** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. */
 export async function formulaPreview(args: { self: string; body: string }): Promise<FormulaPreview> {
   return invoke<FormulaPreview>('formula_preview', args)
+}
+
+/** The properties a field's brackets offer for what is typed in them, up to 20 (FX4 2.15): THIS's and a single node's with their values. */
+export async function formulaFields(args: { self: string; of: NonNullable<FormulaCaret['field']>['of']; query: string }): Promise<FormulaFieldCandidate[]> {
+  return invoke<FormulaFieldCandidate[]>('formula_fields', args)
 }
 
 /** The formula of a property set by one, written as `=` last under its definition; null when it has one. */

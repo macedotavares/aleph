@@ -1,10 +1,11 @@
 // The formula picker's store (FX3, docs/plans/fx3-picking-and-pointing.md
 // 2.5 to 2.7): what it lists and in what order, the highlight, the calls with
-// their pause, the shut-until-input rule, and what a pick puts in. Every
-// example is invented.
+// their pause, the shut-until-input rule, and what a pick puts in; inside a
+// field's brackets, the properties and the `]` that picks (FX4,
+// docs/plans/fx4-formulas-in-fields.md 2.15). Every example is invented.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { formatOrgLink, type FormulaCandidate, type FormulaPreview, type FormulaSlotShape } from '@aleph/shared'
+import { formatOrgLink, type FormulaCandidate, type FormulaCaret, type FormulaFieldCandidate, type FormulaPreview, type FormulaSlotShape } from '@aleph/shared'
 import { getCursorOffset, insertContentAtCursor, selectOffsets, serializeEditorDOM, setCursorAt, setEditorContent } from './editor-dom.js'
 import { FORMULA_ASSIST_PAUSE_MS, FormulaAssist, type FormulaAssistCalls } from './formula-assist.js'
 import { INSERT_EVENT, type InsertDetail } from './insert-link.js'
@@ -30,12 +31,18 @@ let el: HTMLDivElement
 let inserts: InsertDetail[]
 let asked: Array<{ query: string; slot: FormulaSlotShape; answer: ReturnType<typeof deferred<FormulaCandidate[]>> }>
 let previewed: Array<{ body: string; answer: ReturnType<typeof deferred<FormulaPreview>> }>
+let fieldsAsked: Array<{ of: NonNullable<FormulaCaret['field']>['of']; query: string; answer: ReturnType<typeof deferred<FormulaFieldCandidate[]>> }>
 let assist: FormulaAssist
 
 const calls: FormulaAssistCalls = {
   candidates: (args) => {
     const answer = deferred<FormulaCandidate[]>()
     asked.push({ query: args.query, slot: args.slot, answer })
+    return answer.promise
+  },
+  fields: (args) => {
+    const answer = deferred<FormulaFieldCandidate[]>()
+    fieldsAsked.push({ of: args.of, query: args.query, answer })
     return answer.promise
   },
   preview: (args) => {
@@ -68,6 +75,7 @@ beforeEach(() => {
   inserts = []
   asked = []
   previewed = []
+  fieldsAsked = []
   // The row editor's listener, as `useBlockEditor` holds it.
   el.addEventListener(INSERT_EVENT, (e) => {
     const detail = (e as CustomEvent<InsertDetail>).detail
@@ -390,5 +398,83 @@ describe('the signature', () => {
     const calls = heard.mock.calls.length
     assist.read(false)
     expect(heard.mock.calls.length).toBe(calls)
+  })
+})
+
+const PRICE = 'def-price'
+const QTY = 'def-qty'
+const INVOICES = 'list-invoices'
+/** Whose properties brackets after a link read; its own type, so the key isn't read as a string's. */
+const linkTo = (at: string): { readonly link: string } => ({ link: at })
+const price: FormulaFieldCandidate = { id: PRICE, name: 'Price', type: 'number', value: { value: { kind: 'number', value: 12 } } }
+const qty: FormulaFieldCandidate = { id: QTY, name: 'Qty', type: 'number', value: { value: { kind: 'number', value: 3 } } }
+
+describe('inside a field’s brackets (FX4)', () => {
+  it('asks at once for THIS’s properties at [@, lists them alone, and names the typed word in the empty state', async () => {
+    type('=[@')
+    expect(fieldsAsked.map((a) => [a.of, a.query])).toEqual([['this', '']])
+    expect(asked).toHaveLength(0)
+    expect(picker()).toMatchObject({ field: true, query: '', rows: [], answered: false })
+    fieldsAsked[0]?.answer.resolve([price, qty])
+    await settle()
+    expect(keys()).toEqual([`p:${PRICE}`, `p:${QTY}`])
+    expect(picker()).toMatchObject({ field: true, words: 0, answered: true })
+    type('=[@Zz')
+    expect(fieldsAsked[1]).toMatchObject({ of: 'this', query: 'Zz' })
+    fieldsAsked[1]?.answer.resolve([])
+    await settle()
+    expect(picker()).toMatchObject({ field: true, query: 'Zz', rows: [], answered: true })
+  })
+
+  it('reads a link’s properties in the brackets after it', () => {
+    type(`=SUM(${formatOrgLink(INVOICES, 'Invoices')}[Pr`)
+    expect(fieldsAsked.map((a) => [a.of, a.query])).toEqual([[linkTo(INVOICES), 'Pr']])
+  })
+
+  it('puts the property in as a link and the ] that closes the brackets on Enter, the caret after it', async () => {
+    type('=[@Pr')
+    fieldsAsked[0]?.answer.resolve([price])
+    await settle()
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'Price')}]`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+    expect(picker()).toBeNull()
+  })
+
+  it('puts the link alone before a ] already there, the caret after that ]', async () => {
+    setEditorContent(el, '=[@Pr]*2')
+    setCursorAt(el, '=[@Pr'.length)
+    assist.read(true)
+    fieldsAsked[0]?.answer.resolve([price])
+    await settle()
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'Price')}]*2`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length - '*2'.length)
+  })
+
+  it('picks with a ] typed on a name the list holds exactly, case aside, and leaves a ] on part of a name to the row', async () => {
+    type('=[@qty')
+    fieldsAsked[0]?.answer.resolve([price, qty])
+    await settle()
+    expect(assist.key(']', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(QTY, 'Qty')}]`)
+    type('=[@Pri')
+    fieldsAsked[1]?.answer.resolve([price])
+    await settle()
+    expect(assist.key(']', false)).toBe(false)
+    expect(serializeEditorDOM(el)).toBe('=[@Pri')
+  })
+})
+
+describe('tags in the list (FX4)', () => {
+  it('lists the tags after the nodes and before the near rows', async () => {
+    type('=SUM(inv')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([node('near', 'Inventory', { near: true }), node('tag', 'invoice', { tag: true, rows: 2 }), node('list', 'Invoices', { rows: 2 })])
+    await settle()
+    expect(keys()).toEqual(['n:link:list', 'n:link:tag', 'n:link:near'])
+    assist.key('ArrowDown', false)
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('tag', 'invoice')}`)
   })
 })

@@ -59,8 +59,8 @@ Showing 50 of 681, most imported first.
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
+- `searchWords` (function) packages/shared/src/search-words.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
 
 ## packages/org
 
@@ -198,7 +198,7 @@ Showing 60 of 1581, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1715, most imported first.
+Showing 60 of 1716, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

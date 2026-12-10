@@ -10,6 +10,13 @@
 // it reads changes it. `=` in an empty value of a Free or Number property
 // makes the value a formula, from the + row too; a Date's takes `=` as text.
 // A property's formula reading itself is `#REF!`, its words on hover.
+//
+// The picker inside a field's brackets (step 9, 2.15): `[@` lists the node's
+// properties with their values, under Properties; Enter puts the highlighted
+// one in with its `]`, and a `]` typed on a name puts that one in. `SUM(`
+// and a word offer the tags it names, with their counts, and `[` after a
+// tag lists the tag's properties. Each value stands on its title's capitals
+// within 0.75 px in both themes.
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
@@ -89,6 +96,11 @@ const computed = (page: Page, defId: string) =>
 /** A stored property's values on the open invoice. */
 const values = (page: Page, defId: string) => page.locator(`.app-main .property-field-values[data-field-property-id="${defId}"]`).first()
 const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).textContent)
+/** The editor's text without the zero-width space it keeps after a pill. */
+const typedText = async (page: Page) => (await focusedText(page)).replace(/\u200B/gu, '')
+const options = (page: Page) => page.locator('.formula-picker [role="option"]')
+/** The picker's row whose title is `title`. */
+const option = (page: Page, title: string) => options(page).filter({ has: page.locator('.suggestion-row-title', { hasText: new RegExp(`^${title}\u200B?$`) }) })
 
 async function withSource(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(SOURCE)
@@ -266,6 +278,90 @@ test('the value worked out stands on the stored values’ baseline within 0.75 p
         (await textInk(page, computed(page, TOTAL), '36')).bottom - (await textInk(page, line(TOTAL).locator('.property-table-key'), 'tota')).bottom
       const dy = worked - stored
       console.log(`the computed value's baseline, ${theme}: ${dy.toFixed(2)} px`)
+      expect(Math.abs(dy), `${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    }
+  })
+})
+
+test('[@ in a formula value lists its node’s properties with their values; Enter and ] put them in, and the value works out', async () => {
+  await withSource(async (page, ws) => {
+    await openInvoice(page)
+    await openFieldFromTray(page, 'Note')
+    await page.keyboard.type('=')
+    // The value becomes a formula, and its editor the formula's, before the brackets are typed.
+    await expect(values(page, NOTE).locator('[data-glyph="formula"]')).toHaveCount(1)
+    await page.keyboard.type('[@')
+    await expect(option(page, 'Price').locator('.suggestion-row-value')).toHaveText('12')
+    await expect(option(page, 'Qty').locator('.suggestion-row-value')).toHaveText('3')
+    await expect(option(page, 'Total').locator('.suggestion-row-value')).toHaveText('36')
+    // The value's own property is left out; the list is headed Properties.
+    await expect(option(page, 'Note')).toHaveCount(0)
+    await expect(page.locator('.formula-picker .formula-picker-label')).toHaveText(['Properties'])
+    // ARIA: the listbox, and the editor pointing at the highlighted row.
+    const editor = page.locator('.app-main .block-editor-input:focus')
+    await expect(page.locator('.formula-picker [role="listbox"]')).toHaveAttribute('aria-label', 'Formula suggestions')
+    await expect(editor).toHaveAttribute('aria-expanded', 'true')
+    await expect(editor).toHaveAttribute('aria-activedescendant', (await options(page).first().getAttribute('id')) ?? '')
+    await expect(options(page).first()).toHaveAttribute('aria-selected', 'true')
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => typedText(page)).toBe('=[@price]')
+    await expect(page.locator('.formula-picker')).toHaveCount(0)
+    await page.keyboard.type('*[@qty')
+    await expect(options(page)).toHaveCount(1)
+    await page.keyboard.type(']')
+    await expect.poll(() => typedText(page)).toBe('=[@price]*[@qty]')
+    await page.keyboard.press('Escape')
+    await expect(values(page, NOTE).locator('.formula-rest .formula-value')).toHaveText('36')
+    await expect.poll(() => file(ws.dir)).toContain(`=[@[[id:${PRICE}][price]]]*[@[[id:${QTY}][qty]]]`)
+  })
+})
+
+test('a word in SUM( offers the tag it names with its count, and [ after the tag lists the tag’s properties', async () => {
+  await withSource(async (page, ws) => {
+    await gotoSection(page, 'Notebook')
+    await page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICE}"] .block-editor-input`).first().click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('=SUM(invo')
+    const tag = option(page, '#invoice')
+    await expect(tag.locator('.suggestion-row-value')).toHaveText('1 node')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => typedText(page)).toBe('=SUM(invoice')
+    await page.keyboard.type('[')
+    await expect(option(page, 'Total')).toHaveCount(1)
+    await expect(option(page, 'Price')).toHaveCount(1)
+    // A list's rows have no one value to show.
+    await expect(option(page, 'Total').locator('.suggestion-row-value')).toHaveCount(0)
+    // A ] on a name the list holds picks it, once the list has answered for the name.
+    await page.keyboard.type('Total')
+    await expect(options(page)).toHaveCount(1)
+    await page.keyboard.type('])')
+    await expect.poll(() => typedText(page)).toBe('=SUM(invoice[total])')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => file(ws.dir)).toContain(`=SUM([[id:${TAG}][invoice]][[[id:${TOTAL}][total]]])`)
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: /^36$/u })).toHaveCount(1)
+  })
+})
+
+test('a property’s value in the picker stands on its title’s capitals within 0.75 px, in both themes', async () => {
+  await withSource(async (page) => {
+    await openInvoice(page)
+    await openFieldFromTray(page, 'Note')
+    await page.keyboard.type('=')
+    await expect(values(page, NOTE).locator('[data-glyph="formula"]')).toHaveCount(1)
+    await page.keyboard.type('[@')
+    const total = option(page, 'Total')
+    await expect(total.locator('.suggestion-row-value')).toHaveText('36')
+    const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) / 2
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await page.waitForTimeout(300)
+      const dy =
+        centre(await textInk(page, total.locator('.suggestion-row-value'), '36')) - centre(await textInk(page, total.locator('.suggestion-row-title'), 'T'))
+      console.log(`a property’s value against its title, ${theme}: ${dy.toFixed(2)} px`)
       expect(Math.abs(dy), `${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
     }
   })
