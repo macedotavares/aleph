@@ -21,7 +21,7 @@ import type { Database } from 'better-sqlite3'
 import { FORMULA_ERRORS, evaluateFormula, rowValue, type FieldSetBy, type FormulaOptions, type FormulaValue } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, cellOf, type Cell } from './formula-cells.js'
-import { FieldColumn, rowHash, type KeptList, type RowHash } from './formula-columns.js'
+import { FieldColumn, hashOrder, keptNumbersOf, rowHash, type KeptList, type KeptNumbers, type RowHash } from './formula-columns.js'
 import { RowEvaluating, type Evaluating, type KeeperReads } from './formula-evaluating.js'
 import { BINDING_TAGS, variableValue, type DefState, type KeptF, type Reads } from './formula-fields.js'
 import type { Ctx } from './context.js'
@@ -47,7 +47,8 @@ export function columnKeyParts(key: string): { list: string; def: string } | nul
 export interface FieldRequest {
   /** Whether the rows are kept by their blocks' rowids (a search node's results, a tag's carriers), else by their placements'. */
   readonly byBlock: boolean
-  readonly rowids: readonly number[]
+  /** The rows asked for; the list's own rowids, all of them, for a column read whole. */
+  readonly rowids: Float64Array | readonly number[]
   readonly def: string
   readonly setBy: FieldSetBy | null
   readonly mark: '.' | ','
@@ -61,20 +62,28 @@ export interface FieldRead {
   readonly hashes: Int32Array
   readonly own: Array<[number, FormulaValue | string]>
   readonly formulas: Array<[number, string]>
+  /** The rows in hash order, made with the read where it runs (`readFieldRows`): a column read whole takes it as it is. */
+  readonly order?: Int32Array
+  /** Its numbers as a column keeps them, added where the read runs; null when a row is no whole number. */
+  readonly numbers?: KeptNumbers | null
 }
 
-const fieldRows = (join: string) =>
-  'WITH r(k, rid) AS (SELECT key, value FROM json_each(@rows)) ' +
+// One property for every row (`@def`), or each row naming its own: one statement reads a row's every stored property a list keeps.
+const ONE_DEF = 'WITH r(k, rid, def) AS (SELECT key, value, @def FROM json_each(@rows)) '
+const EACH_DEF = "WITH r(k, rid, def) AS (SELECT key, json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(@rows)) "
+const fieldRows = (join: string, rows: string) =>
+  rows +
   'SELECT r.k, b.created_at, b.updated_at, b.closed_at, ' +
-  'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = @def) ' +
-  `OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND tag IN (${BINDING_TAGS})), ` +
+  'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = r.def) ' +
+  `OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND tag IN (${BINDING_TAGS.replaceAll('@def', 'r.def')})), ` +
   'v.ref_block_id, v.value, vb.content, vb.kind, vb.id IN (SELECT block_id FROM trash) ' +
   `FROM r ${join} LEFT JOIN block_property_values v ON v.id = (` +
   'SELECT fv.id FROM block_properties bp JOIN block_property_values fv ON fv.property_id = bp.id ' +
-  'WHERE bp.block_id = b.id AND bp.property_id = @def ORDER BY fv.position, fv.rowid LIMIT 1) ' +
+  'WHERE bp.block_id = b.id AND bp.property_id = r.def ORDER BY fv.position, fv.rowid LIMIT 1) ' +
   'LEFT JOIN blocks vb ON vb.id = v.ref_block_id'
-const FIELD_ROWS_PLACED = fieldRows('JOIN placements p ON p.rowid = r.rid JOIN blocks b ON b.id = p.block_id')
-const FIELD_ROWS_BY_BLOCK = fieldRows('JOIN blocks b ON b.rowid = r.rid')
+const PLACED = 'JOIN placements p ON p.rowid = r.rid JOIN blocks b ON b.id = p.block_id'
+const BY_BLOCK = 'JOIN blocks b ON b.rowid = r.rid'
+const FIELD_ROWS = { placed: [fieldRows(PLACED, ONE_DEF), fieldRows(PLACED, EACH_DEF)], byBlock: [fieldRows(BY_BLOCK, ONE_DEF), fieldRows(BY_BLOCK, EACH_DEF)] }
 
 type FieldRow = [number, number, number, number | null, number, string | null, string | null, string | null, string | null, number | null]
 
@@ -98,15 +107,38 @@ function rowCell(row: FieldRow, req: FieldRequest, hash: RowHash): { cell: Cell;
 
 /** A stored property for the request's rows, in one statement; a row gone is empty. */
 export function readFieldRows(db: Database, req: FieldRequest, hash: RowHash = rowHash): FieldRead {
-  const n = req.rowids.length
-  const out: FieldRead = { kinds: new Uint8Array(n).fill(CELL_EMPTY), nums: new Float64Array(n), hashes: new Int32Array(n), own: [], formulas: [] }
-  if (n === 0) return out
-  const rows = statement(db, req.byBlock ? FIELD_ROWS_BY_BLOCK : FIELD_ROWS_PLACED, { raw: true }).all({
-    rows: JSON.stringify(req.rowids),
-    def: req.def,
-  }) as FieldRow[]
+  const read = readFieldRowsOf(db, [req], hash)[0] ?? emptyRead(0)
+  // The hash order and the numbers made where the read runs: on the thread, a whole column's sort and sum stay off the main process.
+  return { ...read, order: hashOrder(read.hashes), numbers: keptNumbersOf(read.kinds, read.nums) }
+}
+
+function emptyRead(n: number): FieldRead {
+  return { kinds: new Uint8Array(n).fill(CELL_EMPTY), nums: new Float64Array(n), hashes: new Int32Array(n), own: [], formulas: [] }
+}
+
+/** Stored properties for the requests' rows, the rows kept by the same rowids, in one statement; a read for each request. */
+function readFieldRowsOf(db: Database, reqs: readonly FieldRequest[], hash: RowHash = rowHash): FieldRead[] {
+  const outs = reqs.map((req) => emptyRead(req.rowids.length))
+  const first = reqs[0]
+  if (first === undefined) return outs
+  const one = reqs.length === 1
+  const at: Array<[number, number]> = []
+  const asked: Array<number | [number, string]> = []
+  reqs.forEach((req, j) => {
+    for (let k = 0; k < req.rowids.length; k++) {
+      const rowid = req.rowids[k] ?? 0
+      at.push([j, k])
+      asked.push(one ? rowid : [rowid, req.def])
+    }
+  })
+  if (asked.length === 0) return outs
+  const sql = (first.byBlock ? FIELD_ROWS.byBlock : FIELD_ROWS.placed)[one ? 0 : 1] ?? ''
+  const rows = statement(db, sql, { raw: true }).all({ rows: JSON.stringify(asked), ...(one ? { def: first.def } : {}) }) as FieldRow[]
   for (const row of rows) {
-    const k = row[0]
+    const [j, k] = at[row[0]] ?? [0, 0]
+    const req = reqs[j]
+    const out = outs[j]
+    if (req === undefined || out === undefined) continue
     const { cell, formula, hash: h } = rowCell(row, req, hash)
     out.kinds[k] = cell.kind
     out.hashes[k] = h
@@ -115,7 +147,7 @@ export function readFieldRows(db: Database, req: FieldRequest, hash: RowHash = r
     else if (cell.kind === CELL_LINK) out.own.push([k, cell.target])
     else if (formula !== null) out.formulas.push([k, formula])
   }
-  return out
+  return outs
 }
 
 /** A row's cell from what a read carries of it. */
@@ -127,14 +159,37 @@ function readCell(kind: number, num: number, own: FormulaValue | string | undefi
   return EMPTY_CELL
 }
 
-/** A read set into the column, `rows` the column's rows the request named, in its order. */
-function applyFieldRead(column: FieldColumn, rows: readonly number[], read: FieldRead): void {
+/** A read set into the column, `rows` the column's rows the request named, in its order (null: every row, read whole). */
+function applyFieldRead(column: FieldColumn, rows: readonly number[] | null, read: FieldRead): void {
+  if (rows === null && column.stale === column.length) {
+    column.fill(read)
+    return
+  }
+  rows ??= Array.from({ length: column.length }, (_, i) => i)
   const own = new Map(read.own)
   const formulas = new Map(read.formulas)
   for (let k = 0; k < rows.length; k++) {
     const i = rows[k] ?? 0
     column.set(i, readCell(read.kinds[k] ?? CELL_EMPTY, read.nums[k] ?? 0, own.get(k)), formulas.get(k) ?? null, read.hashes[k] ?? 0)
   }
+}
+
+/** The list's stored columns besides `column` whose stale rows are read here, each with its request. */
+function otherParts(
+  list: KeptList,
+  column: FieldColumn,
+  req: FieldRequest,
+  how: StoredReads,
+): Array<{ column: FieldColumn; rows: number[]; req: FieldRequest }> {
+  const out: Array<{ column: FieldColumn; rows: number[]; req: FieldRequest }> = []
+  for (const other of list.columns.values()) {
+    if (other === column || other.computed || other.out || other.stale === 0 || other.stale > how.thread) continue
+    const setBy = how.setByOf(other.def)
+    if (setBy === undefined || setBy === 'formula') continue
+    const rows = other.staleRows()
+    out.push({ column: other, rows, req: { ...req, rowids: rows.map((i) => list.rowids[i] ?? 0), def: other.def, setBy } })
+  }
+  return out
 }
 
 /** A computed row's value as a column keeps it. */
@@ -171,6 +226,8 @@ export interface StoredReads {
   readonly thread: number
   /** The read on the search thread; null where there is none. */
   readonly fieldRows: ((req: FieldRequest) => Promise<FieldRead | null>) | null
+  /** A definition's Set by, as the keeper holds it; undefined for one gone. */
+  setByOf(def: string): FieldSetBy | null | undefined
   /** `read` out, `land` given its result when it comes back to a keeper still open; the list's readers worked out then. */
   late(list: KeptList, read: () => Promise<FieldRead>, land: (read: FieldRead | null) => void): void
 }
@@ -278,10 +335,21 @@ export class ColumnWork {
   /** A stored column's stale rows read: here in one statement, or on the search thread past its length. */
   refresh(db: Database, list: KeptList, column: FieldColumn, setBy: FieldSetBy | null, how: StoredReads): void {
     if (column.out || column.stale === 0) return
-    const rows = column.staleRows()
-    const req: FieldRequest = { byBlock: list.byBlock, rowids: rows.map((i) => list.rowids[i] ?? 0), def: column.def, setBy, mark: how.mark, zone: how.zone }
-    if (how.fieldRows === null || rows.length <= how.thread) {
-      applyFieldRead(column, rows, readFieldRows(db, req, how.hash))
+    // Every row stale (a column new to the list): the list's rowids asked as they stand, and the read taken whole.
+    const rows = column.stale === column.length ? null : column.staleRows()
+    const rowids = rows === null ? list.rowids : rows.map((i) => list.rowids[i] ?? 0)
+    const req: FieldRequest = { byBlock: list.byBlock, rowids, def: column.def, setBy, mark: how.mark, zone: how.zone }
+    if (how.fieldRows === null || rowids.length <= how.thread) {
+      // The list's other stored columns with rows stale come in the same statement: a row new to the list is stale in each.
+      const parts = [{ column, rows, req }, ...otherParts(list, column, req, how)]
+      const reads = readFieldRowsOf(
+        db,
+        parts.map((p) => p.req),
+        how.hash,
+      )
+      parts.forEach((p, j) => {
+        applyFieldRead(p.column, p.rows, reads[j] ?? emptyRead(p.req.rowids.length))
+      })
       return
     }
     column.out = true
@@ -313,6 +381,7 @@ export class ColumnWork {
       rows.map((i) => list.rowids[i] ?? 0),
       column.def,
     )
+    let world: RowEvaluating | null = null
     for (let k = 0; k < rows.length; k++) {
       const i = rows[k] ?? 0
       const holder = holders[k]
@@ -324,13 +393,24 @@ export class ColumnWork {
         column.set(i, computedCell(FORMULA_ERRORS.parse), null, 0)
         continue
       }
-      const world = new RowEvaluating(work.keeper, work.ctx, holder.id, work.today, { list, i })
+      if (world === null) world = new RowEvaluating(work.keeper, work.ctx, holder.id, work.today, { list, i })
+      else world.moveTo(holder.id, i)
       const ran = evaluateFormula(formula.parsed, world, work.options)
       // A row whose read is out stays stale; what it read is kept all the same, so its landing works the column out again.
       if (!world.pending) column.set(i, computedCell(ran.value), null, 0)
       addRow(union, added, world, ran.reads, { holder: holder.id, key })
     }
     return { union, added }
+  }
+
+  /**
+   * A column's reads begun again: the rows worked out next replace those it
+   * holds, which stay indexed until then, so a list its rows read stays kept
+   * while they wait for a slice (a list let go and read again each time would
+   * never land in time).
+   */
+  renew(key: string): void {
+    this.unions.delete(key)
   }
 
   /** The rows worked out while a cycle ran through the column: each shows `#REF!`. */

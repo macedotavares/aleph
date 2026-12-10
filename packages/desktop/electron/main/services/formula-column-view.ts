@@ -23,8 +23,11 @@ export interface ColumnReader {
 
 /** A column of one value for every row: a definition gone gives each row `#REF!`. */
 export function sameEverywhere(length: number, value: FormulaValue): FormulaColumn {
-  return { length, at: () => value, numbers: () => null }
+  return { length, at: () => value, numbers: () => (value.kind === 'empty' ? NO_NUMBERS : null) }
 }
+
+/** The numbers of a column of empty items: none. */
+const NO_NUMBERS: FormulaNumbers = { count: 0, sum: 0, min: 0, max: 0 }
 
 /** Items as a column, its numbers read a row at a time: a preview's. */
 export function itemsColumn(items: readonly FormulaValue[]): FormulaColumn {

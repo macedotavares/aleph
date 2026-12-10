@@ -58,6 +58,29 @@ export function readListColumns(db: Database, parentId: string, mark: '.' | ',',
   return columnsOf(db, parentId, statement(db, LIST_ROWS, { raw: true }).iterate(parentId) as Iterable<ListRow>, mark, hash)
 }
 
+/** A node's rows read now, each its id and cell, kept nowhere (FX4 step 7: CHILDREN read by a cell or a column's row); null for a node gone. */
+export function readRowsNow(db: Database, parentId: string, mark: '.' | ','): Array<[string, Cell]> | null {
+  if (!liveNode(db, parentId)) return null
+  const rows = statement(db, LIST_ROWS, { raw: true }).all(parentId) as ListRow[]
+  return rows.map(([block, , content, kind]) => [block, liveCell(db, block, content, kind, mark)])
+}
+
+const ROWS_OF_MANY =
+  'SELECT p.parent_id, p.block_id, p.rowid, b.content, b.kind FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+  'WHERE p.parent_id IN (SELECT value FROM json_each(?)) AND p.block_id NOT IN (SELECT block_id FROM trash) ORDER BY p.parent_id, p.position, p.rowid'
+
+/** The rows of several nodes read now in one statement, as `readRowsNow` reads each; a node with none has no entry. */
+export function readRowsOfMany(db: Database, parents: readonly string[], mark: '.' | ','): Map<string, Array<[string, Cell]>> {
+  const out = new Map<string, Array<[string, Cell]>>()
+  const rows = statement(db, ROWS_OF_MANY, { raw: true }).all(JSON.stringify(parents)) as Array<[string, ...ListRow]>
+  for (const [parent, block, , content, kind] of rows) {
+    let of = out.get(parent)
+    if (of === undefined) out.set(parent, (of = []))
+    of.push([block, liveCell(db, block, content, kind, mark)])
+  }
+  return out
+}
+
 /** How many rows a node has, as its list counts them (`list_rows`). */
 export function listLength(db: Database, parentId: string): number {
   return (statement(db, 'SELECT rows FROM list_rows WHERE parent_id = ?', { pluck: true }).get(parentId) as number | undefined) ?? 0

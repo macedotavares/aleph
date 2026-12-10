@@ -47,6 +47,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { readFieldRows, type FieldRead } from './formula-field-columns.js'
+import { restGraphTriggers } from './graph-kept.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { readTagColumns, type TagRead } from './formula-tag-lists.js'
 import { setBlockKind } from './search.js'
@@ -123,6 +124,9 @@ function grow(n: number): void {
       .pluck()
       .get(...args) as string
   db.transaction(() => {
+    // The kept graph's log rests while the rows go in, as at a load, and the graph is left without them: no formula
+    // reads it, and settling three million blocks at the first change set took 90 s at 1,000,000.
+    const graphBack = restGraphTriggers(db)
     db.exec(`${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT ${grown('c1', 'i')}, 'Invoice ' || (i + 1), 0, 0 FROM n`)
     db.exec(
       `${rows} INSERT INTO placements (id, block_id, parent_id, position, created_at) ` +
@@ -148,6 +152,7 @@ function grow(n: number): void {
     }
     db.exec("UPDATE tag_carriers SET count = (SELECT COUNT(*) FROM block_tags WHERE tag = 'invoice') WHERE tag = 'invoice'")
     db.exec('DELETE FROM count_changes')
+    graphBack()
   })()
 }
 
@@ -186,11 +191,14 @@ interface Measured {
   bytesPerRow: number
   heapMb: number
   cellsMb: number
+  grownS: number
 }
 
 /** The keeper over `n` invoices, each target of 2.20 measured. */
 async function measure(n: number): Promise<Measured> {
+  const grownAt = performance.now()
   grow(n - 1)
+  const grownS = (performance.now() - grownAt) / 1000
   const ctx: Ctx = { db, requestOrgSync: () => {} }
   // The thread's reads, done before they are asked for (below): the main side's work is the keeper's alone.
   let tagRead: TagRead | null = null
@@ -301,7 +309,7 @@ async function measure(n: number): Promise<Measured> {
   await keeper.settled()
   const cellsMb = ((await memory()) - bare) / 1024 / 1024
   changes.uninstall()
-  return { cell, sum, quiet, key, keyRows, first, tagged, bytesPerRow: heap / n, heapMb: heap / 1024 / 1024, cellsMb }
+  return { cell, sum, quiet, key, keyRows, first, tagged, bytesPerRow: heap / n, heapMb: heap / 1024 / 1024, cellsMb, grownS }
 }
 
 /** The tag list's whole read (`formula-tag-lists.ts`). */
@@ -338,11 +346,25 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet
       line('the heap', `${m.bytesPerRow.toFixed(0)} bytes a row, ${m.heapMb.toFixed(1)} MB`, '68 bytes (25 + 2 × 17 + 9), 100 MB')
       line('the SUM', JSON.stringify(m.first.value), String(m.first.expected))
       line('10,000 cells kept', `${m.cellsMb.toFixed(2)} MB`, '5 MB')
+      line('the fixture grown', `${m.grownS.toFixed(1)} s`, 'none')
+      // Every line of 2.20 held. The landings of a key in Total's formula are 2.20's for a 100,000-row column, held there and shown at the other sizes.
+      const hundredThousand = n === 100_000
       expect(m.first.value).toEqual({ value: { kind: 'number', value: m.first.expected } })
       expect(m.cell.runs).toBeLessThanOrEqual(4)
+      expect(m.cell.ms).toBeLessThanOrEqual(3)
+      expect(m.sum.ms).toBeLessThanOrEqual(big ? 150 : 16)
       expect(m.quiet.runs).toBe(0)
+      expect(m.key.cells.ms).toBeLessThanOrEqual(16)
+      expect(m.keyRows.cells.ms).toBeLessThanOrEqual(16)
+      expect(m.key.landing).toBeLessThanOrEqual(hundredThousand ? 1000 : Infinity)
+      expect(m.keyRows.landing).toBeLessThanOrEqual(hundredThousand ? 3000 : Infinity)
+      expect(m.first.longest).toBeLessThanOrEqual(16)
+      expect(m.first.landing).toBeLessThanOrEqual(big ? 8000 : 1000)
       expect(m.tagged.runs).toBeLessThanOrEqual(3)
       expect(m.tagged.sources.some((s) => s.includes(CARRIERS))).toBe(false)
+      expect(m.bytesPerRow).toBeLessThanOrEqual(68)
+      expect(m.heapMb).toBeLessThanOrEqual(100)
+      expect(m.cellsMb).toBeLessThanOrEqual(5)
     }, 1_800_000)
   }
 

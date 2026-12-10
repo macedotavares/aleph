@@ -19,7 +19,7 @@ import { getOrCreateDate } from './calendar-dates.js'
 import type { Ctx } from './context.js'
 import { pinBlock } from './favorites.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, cellOf } from './formula-cells.js'
-import { rowHash, type ListColumns } from './formula-columns.js'
+import { ownValueAt, rowHash, type ListColumns } from './formula-columns.js'
 import { firstPlace, nodeKind, readCells, readFormulas, readFormulasAmong, readListColumns, readNamedRows } from './formula-world.js'
 import { createPlacement } from './placement-edits.js'
 import { setBlockKind } from './search.js'
@@ -86,10 +86,7 @@ describe('a node’s rows', () => {
     expect(columns?.nums[0]).toBe(12)
     // A formula row keeps its id, a row that is no number its value; a number row neither.
     expect(columns?.formulas).toEqual([[4, total]])
-    expect(columns?.own).toEqual([
-      [1, { kind: 'text', value: 'Words' }],
-      [3, PROJECT],
-    ])
+    expect(columns?.own).toEqual({ at: [1, 3], values: [{ kind: 'text', value: 'Words' }, PROJECT] })
     // Each row's id hashed, and the rows in the order of their hashes.
     expect([...(columns?.hashes ?? [])]).toEqual(blocks.map(rowHash))
     const order = [...(columns?.order ?? [])]
@@ -104,7 +101,7 @@ describe('a node’s rows', () => {
     const columns = readListColumns(db, monthId, '.')
     const at = blocksOf(columns).indexOf(dayId)
     expect(columns?.kinds[at]).toBe(CELL_VALUE)
-    expect(columns?.own).toContainEqual([at, { kind: 'date', day: '2026-12-09' }])
+    expect(columns === null ? undefined : ownValueAt(columns.own, at)).toEqual({ kind: 'date', day: '2026-12-09' })
     expect(readCells(db, [dayId], '.').get(dayId)?.cell).toEqual({ kind: CELL_VALUE, value: { kind: 'date', day: '2026-12-09' } })
   })
 

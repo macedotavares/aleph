@@ -140,8 +140,9 @@ export class KeptLists {
   }
 
   /** How a stored column is read, and where a long one lands. */
-  storedReads(ctx: Ctx): StoredReads {
+  storedReads(ctx: Ctx, setByOf: StoredReads['setByOf']): StoredReads {
     return {
+      setByOf,
       mark: this.host.mark(),
       zone: this.host.zone(),
       hash: this.from.hash,

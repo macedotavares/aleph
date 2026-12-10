@@ -541,4 +541,29 @@ describe('a property across a list’s rows', () => {
     expect(bytes(PRICE)).toBe(17)
     expect(bytes(TOTAL)).toBe(9)
   })
+
+  it('settles a column whose rows read a list out on the thread, worked out in slices, as a keeper built from scratch does (FX4 step 7)', async () => {
+    const { ctx, keeper, step } = session({ late: true })
+    keeper.open(ctx)
+    await keeper.settled()
+    // Three invoices made under Home, whose rows the thread reads late: Total's rows read ABOVE there.
+    for (const n of [1, 2, 3]) {
+      const made = createBlock(ctx, `Home invoice ${String(n)}`, null, HOME, `y${String(n)}`).block.id
+      addTag(ctx, made, 'invoice')
+      addPropertyValue(ctx, address(made, PRICE), String(n), null)
+    }
+    updateBlock(ctx, TOTAL_FORMULA, formula(`=${P}+COUNT(ABOVE)`), null)
+    step()
+    const settled = await Promise.race([
+      keeper.settled().then(() => true),
+      new Promise<false>((resolve) => {
+        setTimeout(() => {
+          resolve(false)
+        }, 5000)
+      }),
+    ])
+    expect(settled).toBe(true)
+    const fresh = await freshKeeper()
+    expect(keeper.fact(TAGSUM)).toEqual(fresh.fact(TAGSUM))
+  })
 })

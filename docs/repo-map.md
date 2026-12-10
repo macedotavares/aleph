@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1553, most imported first.
+Showing 60 of 1560, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 132 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 112 files
@@ -176,6 +176,7 @@ Showing 60 of 1553, most imported first.
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
+- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 7 files
@@ -189,7 +190,6 @@ Showing 60 of 1553, most imported first.
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
-- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 6 files
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
 - `WriteHold` (class) packages/desktop/electron/main/services/write-hold.ts, 6 files
 - `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files

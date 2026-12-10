@@ -17,9 +17,9 @@ import {
 } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
 import { KeptList, type RowHash } from './formula-columns.js'
-import type { FieldWorld } from './formula-fields.js'
+import type { FieldWorld, Slot } from './formula-fields.js'
 import { itemsColumn, sameEverywhere } from './formula-column-view.js'
-import { firstPlace, readListColumns, readNodes, readSearchColumns, type NodeRead } from './formula-world.js'
+import { firstPlace, readListColumns, readNodes, readRowsNow, readSearchColumns, type NodeRead } from './formula-world.js'
 import type { Ctx } from './context.js'
 
 /** A preview reads a list it doesn't keep up to this length, and sums a kept one up to the next (FX3 2.3). */
@@ -40,6 +40,8 @@ export interface KeeperReads {
   listFor(ctx: Ctx, node: string): KeptList
   isFormula(node: string): boolean
   fact(id: string): KeptFormula | undefined
+  /** The workspace's decimal mark. */
+  decimalMark(): '.' | ','
   /** A node's cell as the keeper holds it, read nowhere; undefined for one it doesn't hold. */
   keptCell(node: string): Cell | null | undefined
   /** The list of a node's rows the keeper keeps, read nowhere. */
@@ -70,16 +72,38 @@ export class Evaluating implements FormulaWorld, FieldWorld {
   /** The lists read whole: the others were read up to the formula's place (ABOVE). */
   readonly whole = new Set<string>()
   pending = false
+  /** THIS's slots, read with a cell's evaluation (FX4 step 7): none kept. */
+  slots: ReadonlyMap<string, Slot> | null = null
   /** The list whose rows were handed out last: a row named by a number is its row. */
   protected listed: KeptList | null = null
+  /** A cell's or a column row's world: THIS's rows are read when asked, as ids, and kept nowhere (FX4 step 7). */
+  ownRows = false
+  /** How a cell's world reads THIS's rows: with the other cells' of its pass (`FormulaFields.rowsOf`); a column row's alone. */
+  rowsRead: ((node: string) => Array<[string, Cell]> | null) | null = null
+  private readonly rowCells = new Map<string, Cell>()
   private readonly hops = new Set<FormulaRow>()
 
   constructor(
     protected readonly keeper: KeeperReads,
     protected readonly ctx: Ctx,
-    readonly self: string,
+    public self: string,
     readonly today: string,
   ) {}
+
+  /** The world begun again for another THIS, what it read let go: a column's rows worked out by one world (FX4 step 7). */
+  protected restart(self: string): void {
+    this.self = self
+    this.values.clear()
+    this.holders.clear()
+    this.defs.clear()
+    this.lists.clear()
+    this.whole.clear()
+    this.pending = false
+    this.slots = null
+    this.listed = null
+    this.rowCells.clear()
+    this.hops.clear()
+  }
 
   value(node: FormulaRow): FormulaValue {
     if (typeof node === 'number') {
@@ -93,7 +117,13 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     }
     // A formula row of the list just read: its result, read as a row of the list.
     if (this.listed?.formulaRows.has(node) === true && this.keeper.isFormula(node)) return this.resolve(node, { kind: CELL_FORMULA })
-    return this.direct(node)
+    const own = this.rowCells.get(node)
+    return own === undefined ? this.direct(node) : this.valueOf(node, own)
+  }
+
+  valueOf(node: string, cell: Cell | null): FormulaValue {
+    this.values.add(node)
+    return this.resolve(node, cell)
   }
 
   private direct(node: string): FormulaValue {
@@ -148,8 +178,19 @@ export class Evaluating implements FormulaWorld, FieldWorld {
 
   rows(node: string): readonly FormulaRow[] | null {
     this.whole.add(node)
+    if (this.ownRows && node === this.self && this.keeper.keptList(node) === undefined) return this.rowsNow(node)
     const list = this.listOf(node)
     return list === null ? [] : this.shown(list, list.length)
+  }
+
+  /** THIS's rows read now: their ids, and their cells for the values read, kept nowhere; the list recorded among those read. */
+  private rowsNow(node: string): readonly FormulaRow[] | null {
+    this.lists.add(node)
+    this.listed = null
+    const rows = this.rowsRead === null ? readRowsNow(this.ctx.db, node, this.keeper.decimalMark()) : this.rowsRead(node)
+    if (rows === null) return null
+    for (const [id, cell] of rows) this.rowCells.set(id, cell)
+    return rows.map(([id]) => id)
   }
 
   above(node: string): readonly FormulaRow[] {
@@ -227,9 +268,16 @@ export class RowEvaluating extends Evaluating {
     ctx: Ctx,
     self: string,
     today: string,
-    private readonly row: { readonly list: KeptList; readonly i: number },
+    private row: { readonly list: KeptList; readonly i: number },
   ) {
     super(keeper, ctx, self, today)
+    this.ownRows = true
+  }
+
+  /** The world moved to another row of its list: no world made a row, so a million rows make no million worlds. */
+  moveTo(self: string, i: number): void {
+    this.restart(self)
+    this.row = { list: this.row.list, i }
   }
 
   override field(node: FormulaRow, def: string): FormulaValue {
