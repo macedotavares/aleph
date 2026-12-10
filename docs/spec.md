@@ -2010,7 +2010,7 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Formulas (phase 1, FX; formula rows built, FX2)
+### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3)
 
 A formula is a node of kind `formula` whose text works out a value from numbers and other nodes, written with
 `=` first, as a spreadsheet writes it: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`,
@@ -2024,7 +2024,7 @@ row's text, held to LibreOffice by FX1's tests. FX2 (2026-12-09) built formula r
 only (a page's title keeps `=` as text), on a row with no task box and no value of a property. The row's
 bullet becomes an `=` mark. A formula row can't be made a task. Enter anywhere in a formula starts a new plain
 row and leaves the formula whole, and a merge that would cut or join a formula rings the bell and changes nothing.
-Links are made with the @ menu, as on any row, and `/` and `#` type as characters inside a formula.
+Links are made by picking or pointing (below); `/` and `#` type as characters inside a formula, and the @ menu doesn't open there.
 
 **What it reads.**
 
@@ -2060,8 +2060,26 @@ number by the new marks and leaves the files' formulas as they are.
 carried in the snapshot (`docs/formats/snapshot-and-captures.md`); it edits none. `read_node` gives a formula's
 value next to its text, and a search's Kind choice has "a formula".
 
-**Not built.** FX3: the formula's own picker, the function's signature above the caret, pointing at a row to
-link it. FX4: formulas in properties, a property set by a formula, `[@Property]` and `list[Property]`, a tag's
+**Picking.** (FX3, 2026-12-10, `docs/plans/fx3-picking-and-pointing.md`.) Typing a word in a formula, such as
+`=SU` or `=1+Gro`, opens a list under it of the functions, the words (`CHILDREN`, `ABOVE`, `TRUE`, `FALSE`) and
+the nodes that fit the place under the caret; what doesn't fit is hidden. A number place offers numbers, dates
+and formulas, and a node with rows as `SUM(node)`; a test place offers booleans, numbers and formulas; a list
+place (`SUMIF`'s) offers nodes with rows and search nodes; any other place offers every node. A formula is never
+offered where it would read itself. Each node shows the value it would bring, or "3 nodes" for a list, and
+"3 nodes · 43.55" once highlighted. A number row is found by its parent's words. ↑ and ↓ move the highlight,
+Enter or Tab puts it in, Esc closes the list and keeps the word, and the list opens on typing only. `@` in a
+formula opens the same list for nodes alone, over several words, and on its own lists the nodes nearest the
+formula. While the caret is inside a function's parentheses, a label above the line shows the signature,
+`SUM(number; …)`, with the argument under the caret in bold. Both follow the workspace's decimal mark and
+separator. A formula's page title (a hoisted formula) has neither yet.
+
+**Pointing.** While the caret is in a formula at a place that takes a value, a click on another row, on a link
+in its text, or on a page's title links that node at the caret and the caret stays in the formula; the node
+under the pointer shows a dashed accent frame and the link cursor when it fits. A bullet folds or opens as
+ever. With ⌘, ⇧, ⌥ or Ctrl held, or a touch, the click is ordinary. Once the place is filled a click is a
+click again.
+
+**Not built.** The picker, the signature and pointing in a hoisted formula's title. FX4: formulas in properties, a property set by a formula, `[@Property]` and `list[Property]`, a tag's
 nodes as a list. FX5: a formula inside a sentence, `{=…}`. Later, outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
 `UNIQUE`, `XLOOKUP`, the text and date functions, `PARENT`, `SIBLINGS`, number formats per formula, keeping a value
 as a plain row, the MCP making formulas, and scripts (a sandboxed JavaScript function called from formulas,

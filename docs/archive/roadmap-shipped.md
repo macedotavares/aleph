@@ -2425,3 +2425,27 @@ Mac's region at the first open. The phone draws each formula row with the value 
 the snapshot. `read_node` gives a formula's value and search's Kind choice gains "a formula". Six gestures joined
 the efficiency catalogue with budgets, and no ceiling rose. What is left for later is in the plan's "Left for
 later". The version rises to 0.1.71.
+
+## Phase 1, FX3 — picking and pointing (✅ shipped 2026-12-10)
+
+From the roadmap's FX table:
+
+| FX3 | Picking and pointing: a word in a formula opens a picker filtered by the slot under the caret, candidates that don't fit hidden, each shown with its value; the function's signature above the caret; a click on a row links it | M |
+
+What shipped (`docs/plans/fx3-picking-and-pointing.md`, As built; the engine's description is `docs/engine.md`,
+Formulas, Picking and pointing; the spec's is §6.8). Typing a word in a formula (`=SU`, `=1+Gro`) opens a list
+under it of the functions, the words and the nodes that fit the place under the caret, the rest hidden; each
+node shows the value it would bring, a list its count and, once highlighted, its sum. ↑ and ↓ move, Enter or Tab
+puts the choice in, Esc closes the list and keeps the word; `@` in a formula opens the same list for nodes
+alone. While the caret is inside a function's parentheses a label above the line shows its signature with the
+argument under the caret in bold. While the caret is at a place that takes a value, a click on another row, a
+link in its text or a page's title links that node and keeps the caret in the formula; a bullet folds as ever.
+One rule (`@aleph/shared`'s `fit.ts`) decides what fits for the list and the click, and `formulaSlotAt` finds
+the place under the caret in text that doesn't yet parse. Three channels serve the window (`formula_candidates`,
+`formula_fits`, `formula_preview`); the search reads the rarer side in a formula's place, and a list's sum is
+worked out for the highlighted row alone and keeps nothing. A word typed at 60 ms a key makes no call, the row
+doesn't draw again as the list changes, and FX2's six formula gestures stayed inside their ceilings after two
+cuts to the renders the picker's arrival had raised. Three gestures joined the efficiency catalogue with
+budgets. At a million blocks a word half the blocks hold, in a number place, takes 33 ms against a target of 25,
+the near rows' read of the dictionary every search shares (macedotavares/aleph-backlog#1504). What is left for
+later is in the plan's "Left for later". The version rises to 0.1.72.

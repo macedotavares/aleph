@@ -984,6 +984,58 @@ value. Only a formula row keeps its id and only a row whose cell is no number ke
   rows runs one, and the keeper's heap is 24 bytes a row, equal statement counts at 100,000 and 1,000,000
   blocks (`docs/efficiency-audit.md`, Formulas (FX2)).
 
+**Picking and pointing** (FX3, `docs/plans/fx3-picking-and-pointing.md`). Typing a word in a formula opens a
+picker of what fits the place under the caret; a click on a row on screen links it. Nothing of it is written
+to a file or kept in the index: no migration, no `LOAD_VERSION`.
+
+- **The place under the caret** is `formulaSlotAt(text, caret, options)` (`formula/slot.ts`), a pure function
+  of the editor's text and the caret's offset: the slot (`value`, `list` or `either`, and what it takes,
+  `number`, `test` or `any`), the bare word the caret ends, and the innermost call with its argument index.
+  It lexes the text up to the caret and walks a stack of calls and groups, so a formula that doesn't parse yet
+  still has a place. `signatureParts` (`formula/signature-parts.ts`) writes a function's signature from its
+  arguments, marking the current one. `@` is the editor's: `formulaAtQuery` (`lib/trigger-query.ts`) finds it,
+  and the slot is asked at its offset; the @ menu itself never opens in a formula.
+- **One fit rule for the list and the click** (`formula/fit.ts`). Every argument in `FORMULA_SIGNATURES` says
+  what it takes; `fitAs(node, slot)` answers `'link'`, `'sum'` (a node with rows or a search node in a number
+  place, put in as `SUM(link)`) or null, from the node's cell kind, its row count and whether it is a search
+  node; `wordCandidates(word, slot)` does the same for functions and words by what they give. The picker's
+  nodes (main process) and pointing's clicks read `fitAs`; the window reads `wordCandidates`. A formula fits
+  every number and test place whatever it shows now. The formula being edited and every formula that reads it
+  (`dependentsOf`) are never offered.
+- **Three channels**, all `READ` in `activity-channels.ts`, built in `services/formula-candidates.ts`:
+  - `formula_candidates({ self, query, slot })` answers up to 20 nodes with their values and counts in the
+    same trip. A typed word runs the picker's own search (`searchBlocks`, S5's rule) with the place's SQL
+    prefilter (`formula-fit-sql.ts`) applied inside every one of its reads, so hits that don't fit never crowd
+    out ones that do; `fitAs` confirms each from its cell. A number row is found by its parent's words: the
+    first 10 hits are read as parents, each by one statement over its first 200 rows, keeping 5. `@` with
+    nothing typed lists the nearest 200 rows on each side of the formula that fit, then its parent's siblings.
+    Ranking is an exact name, then tree distance from the formula, then the search's order. One statement reads
+    every candidate's cell, kind and row count (`readNodes`).
+  - `formula_fits({ self, slot, ids })` answers what a node fits, for pointing: one statement, no target read.
+  - `formula_preview({ self, body })` works out a list's sum for the highlighted row alone. The keeper
+    evaluates `SUM(...)` as `self` on a transient map of lists and keeps nothing (cells, lists and reverse maps
+    as before). A list it doesn't keep is read when its `list_rows` count is 5,000 or less; past that, or past
+    100,000 rows for a kept list, it answers `{ tooLong: true }` after one statement.
+- **The rarer side** (`block-search.ts`, `formulaFitSourcesSql`): in a number or test place, when the typed
+  words are held by more rows than a walk reads and the indexes name fewer rows that may fit (dates, formulas,
+  search nodes, nodes with rows, rows with other names), those rows are read newest first and tested by the
+  search rule in code. A word half the blocks hold then costs 16 statements at 100,000 and at a million
+  blocks. At a million the near rows' read of the dictionary (S5, shared by every search) leaves it at 33 ms
+  against 25 until macedotavares/aleph-backlog#1504 lands; its test holds 40 ms.
+- **The window** (`lib/formula-assist.ts`, `FormulaAssist`): one store per formula editor, outside React, so a
+  keystroke draws the picker, the signature and the rows' buttons and not the row. Functions and words come
+  from the window at the key, nodes 150 ms after the last key (a sequence number drops a late answer), a
+  list's sum 150 ms after the highlight rests, again after each input. The picker opens on typing only and
+  stays shut after a pick or Esc until the next input. A pick goes in through `INSERT_EVENT`
+  (`lib/insert-link.ts`: canonical text and a visible range), the one insertion Cmd+F's link shares.
+  `FormulaPointing` (`lib/formula-pointing.ts`) is armed while the caret is at a place that takes a value:
+  a primary mouse press on another row, link or page title that fits links its node and keeps the focus in the
+  formula; a bullet folds as ever; a modifier makes the press ordinary. What fits is asked at `pointermove`
+  and cached by the slot's shape.
+- **Efficiency** (`docs/efficiency-audit.md`, Formulas: picking and pointing (FX3)): a word typed at 60 ms a
+  key makes no call; every statement count outside the search's own walk is equal at 100,000 and 1,000,000
+  blocks; FX2's six formula gestures stay inside their ceilings.
+
 The rules this area keeps, and the tests that hold them:
 
 - **A new thing a formula reads joins the world and the keeper's take**: a kind of row, a place, a list or a
@@ -1004,6 +1056,16 @@ The rules this area keeps, and the tests that hold them:
 - **The files stay what a load builds** with formula rows in them: `org-writer.test.ts`, `kept-index.test.ts`,
   `reload.test.ts`, `document.test.ts` and `devices.test.ts` hold walks that carry formula rows, with the
   corpus's Budget page.
+- **A new place in the language joins `slot.test.ts`, and a new function its `takes`** (`functions.test.ts`
+  holds each argument's `takes`; `fit.test.ts` holds the node table and the word cases). The list and the click
+  agree by construction (`formulaFits` against the candidates in `formula-candidates.test.ts`), and the SQL
+  prefilter admits every node `fitAs` keeps (`picker-hits.test.ts`: the rarer side, the list and the walk give
+  the same rows in five places).
+- **The picker and pointing** are held by `formula-candidates.test.ts` (an invented budget page, statements
+  equal at two sizes), `formula-kept.test.ts` (`dependentsOf` against a fresh keeper; a preview keeps nothing),
+  `formula-assist.test.ts`, `formula-pointing.test.ts`, `formula-picker-values.test.ts`,
+  `statement-scans.test.ts`, `formula-perf.test.ts` (`ALEPH_PERF=1`), `e2e/formula-picker.spec.ts` and
+  `e2e/formula-pointing.spec.ts` (behaviour, ARIA and the pixels of D150 in both themes).
 - **The words an error shows** live in `@aleph/shared`'s `formula/words.ts` and are written to
   `docs/voice-and-words.md`; the snapshot's `formula` field is checked by `snapshotProblems`
   (`snapshot-format.test.ts`).

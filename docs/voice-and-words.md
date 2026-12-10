@@ -101,6 +101,9 @@ One word per idea, and one idea per word.
   progress ("Reading the page…").
 - **Numbers** are digits with thousands separators: "1,200 nodes". Plurals
   agree: "1 node", "2 nodes". Units take a space: "1.2 MB", "about 50 metres".
+  On a formula's surface (its result, the picker's values and counts) numbers follow the workspace's
+  marks, grouped in threes by a narrow no-break space: "1 200 nodes · 43,55" with a comma mark, so the
+  comma means one thing.
 - **Keys** as each system writes them: ⌘K and ⌥Enter on the Mac, Ctrl+K
   and Alt+Enter elsewhere. Shift is ⇧ on every system, standard and short:
   ⇧⌘2 on the Mac, Ctrl+⇧2 elsewhere (your word, 2026-12-01). `formatKeys`
