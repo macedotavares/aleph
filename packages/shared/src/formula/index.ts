@@ -12,3 +12,5 @@ export { toText as formulaValueText, ERRORS as FORMULA_ERRORS } from './values.j
 export { errorDetail, formulaErrorWords, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, type ErrorDetail } from './words.js'
 export { formulaShown, groupedNumber, type FormulaShown } from './shown.js'
 export { formulaRowShown, type FormulaRowShown } from './row-shown.js'
+export { formulaSlotAt } from './slot.js'
+export { signatureParts } from './signature-parts.js'

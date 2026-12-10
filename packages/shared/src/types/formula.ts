@@ -195,6 +195,15 @@ export interface FormulaCaret {
   readonly call: { readonly name: string; readonly from: number; readonly open: number; readonly arg: number } | null
 }
 
+/** One piece of a function's signature as the hint writes it, `IF(test; then; [else])` (FX3 2.6). */
+export interface FormulaSignaturePart {
+  readonly text: string
+  /** An argument's name, as written (`number`, `[else]`); absent for the function's name, the parentheses and the separators. */
+  readonly arg?: true
+  /** The argument the caret is in. */
+  readonly current?: true
+}
+
 /** How a node fits a place: as a link to it, or summed, `SUM(link)` (FX3 2.2). */
 export type FormulaFitAs = 'link' | 'sum'
 

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import type { FormulaCaret, FormulaOptions } from '../types/formula.js'
+import { FILE_FORMULA_OPTIONS, formulaOptionsFor } from './canonical.js'
+import { formulaSlotAt } from './slot.js'
+
+const POINT_COMMA: FormulaOptions = formulaOptionsFor('.')
+const COMMA_MARK: FormulaOptions = formulaOptionsFor(',')
+
+/** A place written `shape, takes`; a call `NAME, arg`. */
+type Row = [text: string, slot: string | null, word: string | null, call: string | null, options?: FormulaOptions]
+
+// The plan's table (docs/plans/fx3-picking-and-pointing.md, step 2), then a few more.
+const TABLE: Row[] = [
+  ['=|', 'value, any', null, null],
+  ['=SU|', 'value, any', 'SU', null],
+  ['=SUM(|', 'either, number', null, 'SUM, 0'],
+  ['=SUM(1;|', 'either, number', null, 'SUM, 1'],
+  ['=SUM(CHILD|', 'either, number', 'CHILD', 'SUM, 0'],
+  ['=SUM(|+1)', 'value, number', null, 'SUM, 0'],
+  ['=ROUND(1;|', 'value, number', null, 'ROUND, 1'],
+  ['=IF(|', 'value, test', null, 'IF, 0'],
+  ['=IF(1;|', 'value, any', null, 'IF, 1'],
+  ['=IF("ab|', null, null, 'IF, 0'],
+  ['=SUMIF(|', 'list, any', null, 'SUMIF, 0'],
+  ['=[[id:a][A]]+|', 'value, number', null, null],
+  ['=[[id:a][A]]|', null, null, null],
+  ['=[[id:a][A]] & |', 'value, any', null, null],
+  ['=-|', 'value, number', null, null],
+  ['=SUM(1)+ABS(|', 'value, number', null, 'ABS, 0'],
+  ['=TODAY(|', null, null, 'TODAY, 0'],
+  ['=12 SU|', null, null, null],
+  ['Ren|t =800', null, null, null],
+  ['Rent =8|', null, null, null],
+  ['=SUM(ABOVE[|', null, null, 'SUM, 0'],
+  ['=SUM(1,5;|', 'either, number', null, 'SUM, 1', COMMA_MARK],
+  ['=SUM(1,|', 'either, number', null, 'SUM, 1', POINT_COMMA],
+  ['=FOO(|', 'value, any', null, null],
+  // More.
+  ['Total =SUM(|', 'either, number', null, 'SUM, 0'],
+  ['=sum(|', 'either, number', null, 'SUM, 0'],
+  ['=SUM(SU|+1)', 'value, number', 'SU', 'SUM, 0'],
+  ['=SUM(SU|', 'either, number', 'SU', 'SUM, 0'],
+  ['=SUM((|', 'value, any', null, 'SUM, 0'],
+  ['=SUM(1*|', 'value, number', null, 'SUM, 0'],
+  ['=SUM(1;2|', null, null, 'SUM, 1'],
+  ['=AND(|', 'either, test', null, 'AND, 0'],
+  ['=IF(1;2;3;|', null, null, 'IF, 3'],
+  ['=IF(1;2;|', 'value, any', null, 'IF, 2'],
+  ['=1 > |', 'value, any', null, null],
+  ['="a" & -|', 'value, number', null, null],
+  ['=12%|', null, null, null],
+  ['=12%+|', 'value, number', null, null],
+  ['=ABS(SUM(1;|', 'either, number', null, 'SUM, 1'],
+  ['=ABS(SUM(1);|', null, null, 'ABS, 1'],
+  ['=ABS(FOO(|', 'value, any', null, 'ABS, 0'],
+  ['=SUM(ABOVE[[[id:f][F]]]+|', 'value, number', null, 'SUM, 0'],
+  ['=SUM([[id:a][Gro|', null, null, 'SUM, 0'],
+  ['=1;|', null, null, null],
+  ['=1 2+|', null, null, null],
+  ['=IF("a;b";|', 'value, any', null, 'IF, 1'],
+  ['=IF("ab|c";', null, null, 'IF, 0'],
+]
+
+function slotText(caret: FormulaCaret): string | null {
+  return caret.slot === null ? null : `${caret.slot.shape}, ${caret.slot.takes}`
+}
+
+describe('formulaSlotAt', () => {
+  it.each(TABLE)('%s', (marked, slot, word, call, options = FILE_FORMULA_OPTIONS) => {
+    const caret = marked.indexOf('|')
+    const text = marked.slice(0, caret) + marked.slice(caret + 1)
+    const got = formulaSlotAt(text, caret, options)
+    expect(slotText(got)).toBe(slot)
+    expect(got.word?.text ?? null).toBe(word)
+    expect(got.word === null ? null : text.slice(got.word.from, got.word.to)).toBe(word)
+    expect(got.word === null || got.word.to === caret).toBe(true)
+    expect(got.call === null ? null : `${got.call.name}, ${got.call.arg}`).toBe(call)
+  })
+
+  it('says where the call’s name and its parenthesis are', () => {
+    const text = 'Total =SUM(1)+abs(2;'
+    expect(formulaSlotAt(text, text.length, FILE_FORMULA_OPTIONS).call).toEqual({ name: 'ABS', from: 14, open: 17, arg: 1 })
+  })
+
+  it('reads a link whose label holds spaces as one operand', () => {
+    const text = '=[[id:a][Food and drink]] + '
+    expect(formulaSlotAt(text, text.length, FILE_FORMULA_OPTIONS).slot).toEqual({ shape: 'value', takes: 'number' })
+  })
+
+  it('reads nothing with no = or with the caret before it', () => {
+    const none = { slot: null, word: null, call: null }
+    expect(formulaSlotAt('Rent 800', 4, FILE_FORMULA_OPTIONS)).toEqual(none)
+    expect(formulaSlotAt('=1+', 0, FILE_FORMULA_OPTIONS)).toEqual(none)
+  })
+})

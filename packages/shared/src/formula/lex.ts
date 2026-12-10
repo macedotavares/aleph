@@ -130,6 +130,19 @@ function readToken(text: string, i: number, c: string, mark: string): Token {
   return readSymbol(text, i, c, mark)
 }
 
+/** The first token of `text` from `start`, spaces skipped; an `end` token when none follows, null where the text doesn't lex. */
+export function tokenAt(text: string, start: number, options: FormulaOptions): Token | null {
+  let i = start
+  while (i < text.length && SPACE.has(present(text[i]))) i++
+  if (i >= text.length) return { t: 'end', from: text.length, to: text.length }
+  try {
+    return readToken(text, i, present(text[i]), options.decimalMark)
+  } catch (e) {
+    if (e instanceof FormulaSyntaxError) return null
+    throw e
+  }
+}
+
 /** The tokens of `text` from `start`, ending with an `end` token. */
 export function lexFormula(text: string, start: number, options: FormulaOptions): Token[] {
   const tokens: Token[] = []

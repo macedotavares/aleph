@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 656, most imported first.
+Showing 50 of 660, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -45,13 +45,13 @@ Showing 50 of 656, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 12 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files

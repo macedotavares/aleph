@@ -397,6 +397,13 @@ Each commit message ends with the attribution line. Unit tests run through the g
 
   `signature-parts.test.ts`: `SUM` with `;` gives `SUM(number; …)`, and with `,` gives `SUM(number, …)`; `IF` at argument 2 marks `else`, written `[else]`; `SUM` at argument 4 marks `number`; `TODAY` gives `TODAY()`; `ROUND` at argument 5 marks none.
 - Check: shared's vitest and typecheck pass; both new tests fail before the step.
+- **As built, 2026-12-10** (an Opus 5.5 executor). Both new tests failed before the step (their modules missing) and pass after it: `slot.test.ts` holds the table above and 23 more cases (a name before `=`, a name in small letters, a word before an operator, a group, `%`, nested calls, a field closed, a link cut by the caret, a `;` outside a call, two operands in a row, strings holding a separator), 50 tests; `signature-parts.test.ts`, 7. `pnpm exec vitest run src/formula` in `packages/shared` gives 387 passed, 13 files; the typecheck of shared and desktop is clean. What differs from the list above, or settles what it leaves open:
+  - **`FormulaSignaturePart`** (`{ text, arg?, current? }`) joins `types/formula.ts`, the type `signatureParts` answers. The window draws each part as it comes; `arg` tells an argument's name from the name, the parentheses and the separators.
+  - **`lex.ts` gains `tokenAt(text, start, options)`**, the first token from an offset, for step 6 of 2.1's walk: it reads one token where lexing the rest of the text would stop at an unclosed string further on.
+  - **The word is null wherever the slot is**, as the table's `=12 SU|` has it: a word typed where an operator is due opens nothing.
+  - **Tokens that stop making a formula** (an operand where an operator is due, `(` after a value, `)` with nothing open, `%` where an operand is due, a stray `]`) give `slot` null from there on; `call` still follows the open calls.
+  - **`call` skips an unknown name**: in `=ABS(FOO(|` it is ABS, argument 0, by 2.1's item 7; the slot is FOO's, value and any.
+  - **A word the caret is inside** (`=SU|M(`): 2.1's item 6 looks past the rest of it for the operator.
 
 **3. What fits** (Opus 5.5, medium).
 - Files: `formula/fit.ts` (`fitAs`, `wordCandidates`, 2.2), `formula/index.ts`.

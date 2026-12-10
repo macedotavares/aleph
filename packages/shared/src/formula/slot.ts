@@ -1,0 +1,199 @@
+// The place under a caret in a formula being typed (FX3,
+// docs/plans/fx3-picking-and-pointing.md 2.1): what it takes, the word typed
+// so far, and the call around it. The picker, the signature hint and
+// pointing read it. A formula being typed rarely parses, so this walks the
+// tokens before the caret with a stack of open calls and groups.
+
+import type { FormulaCaret, FormulaOptions, FormulaSignature, FormulaSlotShape } from '../types/formula.js'
+import { FORMULA_FUNCTIONS } from './functions.js'
+import { FormulaSyntaxError, lexFormula, tokenAt, type Token } from './lex.js'
+import { splitFormula } from './parse.js'
+
+type Frame =
+  | { readonly kind: 'call'; readonly name: string; readonly from: number; readonly open: number; arg: number }
+  | { readonly kind: 'group' }
+  /** A field's brackets, `ABOVE[…]` or `[@…]`: no place inside them until the `]` (FX4). */
+  | { readonly kind: 'field' }
+
+/** What comes right before a place where an operand is due. */
+type After = 'start' | 'arithmetic' | 'join' | 'argument' | 'group'
+
+const ARITHMETIC = new Set(['+', '-', '*', '/', '^'])
+const BINARY = new Set([...ARITHMETIC, '&', '=', '<>', '<', '>', '<=', '>='])
+const NONE: FormulaCaret = { slot: null, word: null, call: null }
+const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
+
+/** The argument a call's index falls on: a repeated one covers every index from its own. */
+function argumentAt(f: FormulaSignature, index: number): FormulaSignature['args'][number] | undefined {
+  const repeated = f.args.findIndex((a) => a.repeat === true)
+  return repeated >= 0 && index >= repeated ? f.args[repeated] : f.args[index]
+}
+
+class Walk {
+  readonly frames: Frame[] = []
+  /** Whether an operand is due; an operator is due otherwise. */
+  private operand = true
+  private after: After = 'start'
+  /** The tokens stop making a formula here: no place from now on. */
+  private broken = false
+
+  /** Walks `tokens`, the last `end` token left out. */
+  run(tokens: readonly Token[]): void {
+    tokens.forEach((token, i) => {
+      if (token.t !== 'end') this.step(token, tokens[i - 1], tokens[i + 1])
+    })
+  }
+
+  private top(): Frame | undefined {
+    return this.frames[this.frames.length - 1]
+  }
+
+  private step(token: Token, before: Token | undefined, next: Token | undefined): void {
+    if (this.top()?.kind === 'field') {
+      if (token.t === ']') this.close()
+      return
+    }
+    switch (token.t) {
+      case 'ident':
+        if (next?.t !== '(') this.value()
+        return
+      case '(':
+        this.open(token, before)
+        return
+      case ')':
+        this.close()
+        return
+      case 'sep':
+        this.separate()
+        return
+      case 'op':
+        this.operator(token.op)
+        return
+      case '[':
+      case '[@':
+        this.frames.push({ kind: 'field' })
+        return
+      case ']':
+        this.broken = true
+        return
+      default:
+        this.value()
+    }
+  }
+
+  private value(): void {
+    if (!this.operand) this.broken = true
+    this.operand = false
+  }
+
+  private open(token: Token, before: Token | undefined): void {
+    if (!this.operand) this.broken = true
+    if (before?.t === 'ident') {
+      this.frames.push({ kind: 'call', name: before.name.toUpperCase(), from: before.from, open: token.from, arg: 0 })
+      this.after = 'argument'
+    } else {
+      this.frames.push({ kind: 'group' })
+      this.after = 'group'
+    }
+    this.operand = true
+  }
+
+  private close(): void {
+    if (this.frames.pop() === undefined) this.broken = true
+    this.operand = false
+  }
+
+  private separate(): void {
+    const top = this.top()
+    if (top?.kind !== 'call') {
+      this.broken = true
+      return
+    }
+    top.arg++
+    this.operand = true
+    this.after = 'argument'
+  }
+
+  private operator(op: string): void {
+    if (op === '%') {
+      if (this.operand) this.broken = true
+      return
+    }
+    if (!this.operand && BINARY.has(op)) {
+      this.operand = true
+      this.after = ARITHMETIC.has(op) ? 'arithmetic' : 'join'
+    } else if (this.operand && (op === '+' || op === '-')) {
+      this.after = 'arithmetic'
+    } else {
+      this.broken = true
+    }
+  }
+
+  /** What the place the walk ends at takes; null where no operand is due. */
+  slot(): FormulaSlotShape | null {
+    const top = this.top()
+    if (this.broken || !this.operand || top?.kind === 'field') return null
+    if (this.after === 'arithmetic') return { shape: 'value', takes: 'number' }
+    if (this.after !== 'argument' || top?.kind !== 'call') return ANY
+    const f = FORMULA_FUNCTIONS.get(top.name)
+    if (f === undefined) return ANY
+    const arg = argumentAt(f, top.arg)
+    return arg === undefined ? null : { shape: arg.slot, takes: arg.takes }
+  }
+
+  /** The innermost open call whose name is a function's. */
+  call(): FormulaCaret['call'] {
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const frame = this.frames[i]
+      if (frame?.kind === 'call' && FORMULA_FUNCTIONS.has(frame.name)) {
+        return { name: frame.name, from: frame.from, open: frame.open, arg: frame.arg }
+      }
+    }
+    return null
+  }
+}
+
+/** The tokens from `from` to `to`, or where they stop lexing. */
+function tokensUpTo(text: string, from: number, to: number, options: FormulaOptions): { tokens: Token[]; stopped: boolean } {
+  try {
+    return { tokens: lexFormula(text.slice(0, to), from, options), stopped: false }
+  } catch (e) {
+    if (!(e instanceof FormulaSyntaxError)) throw e
+    return { tokens: lexFormula(text.slice(0, e.at), from, options), stopped: true }
+  }
+}
+
+/** Whether the first token after the caret, past the rest of the word it is in, is a binary operator. */
+function operatorFollows(text: string, caret: number, options: FormulaOptions): boolean {
+  let next = tokenAt(text, caret, options)
+  if (next?.t === 'ident' && next.from === caret) next = tokenAt(text, next.to, options)
+  return next?.t === 'op' && BINARY.has(next.op)
+}
+
+/**
+ * The place under `caret` in a formula row's `text` (the editor's canonical
+ * text, links as `[[id:…][label]]`, in the workspace's marks): what it takes,
+ * the word the caret ends, and the innermost function call around it.
+ */
+export function formulaSlotAt(text: string, caret: number, options: FormulaOptions): FormulaCaret {
+  const split = splitFormula(text)
+  if (split === null || caret < split.bodyFrom) return NONE
+  const { tokens, stopped } = tokensUpTo(text, split.bodyFrom, caret, options)
+  tokens.pop() // the `end` token
+  const walk = new Walk()
+  if (stopped) {
+    walk.run(tokens)
+    return { slot: null, word: null, call: walk.call() }
+  }
+  const last = tokens[tokens.length - 1]
+  const word = last?.t === 'ident' && last.to === caret ? last : null
+  if (word !== null) tokens.pop()
+  walk.run(tokens)
+  let slot = walk.slot()
+  if (slot?.shape === 'either' && operatorFollows(text, caret, options)) slot = { shape: 'value', takes: slot.takes }
+  return {
+    slot,
+    word: slot !== null && word !== null ? { from: word.from, to: word.to, text: word.name } : null,
+    call: walk.call(),
+  }
+}
