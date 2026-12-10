@@ -30,7 +30,7 @@ import { buildAncestorPaths } from './ancestor-paths.js'
 import { searchBlocks } from './block-search.js'
 import { blockLabel } from './code-blocks.js'
 import { cellKind } from './formula-cells.js'
-import { firstPlace, readListNodes, rowsOfIn, type ListNode, type NodeRead } from './formula-world.js'
+import { firstPlace, placesOf, readListNodes, type ListNode, type NodeRead } from './formula-world.js'
 import { tagsOf } from './result-rows.js'
 import type { Ctx } from './context.js'
 
@@ -73,8 +73,7 @@ function lessSelf(id: string, fit: FormulaFitNode, own: OwnRows): FormulaFitNode
 }
 
 /** The formula's first place and the path down to it (root first, the place's parent last); null with none. */
-function home(ctx: Ctx, self: string) {
-  const place = firstPlace(ctx.db, self)
+function home(ctx: Ctx, place: ReturnType<typeof firstPlace>) {
   if (place === null) return null
   return { place, path: buildAncestorPaths(ctx, [place.parent]).get(place.parent) ?? [] }
 }
@@ -89,8 +88,9 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   const keeper = ctx.formulas
   if (keeper === undefined) return []
   const skip = new Set([self, ...keeper.dependentsOf(self)])
-  const own = rowsOfIn(ctx.db, self)
-  const at = home(ctx, self)
+  const places = placesOf(ctx.db, self)
+  const own = places.rows
+  const at = home(ctx, places.first)
   const typed = query.trim()
   const found = typed === '' ? beside(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
   const nodes = keeper.cellsOf(
@@ -255,7 +255,7 @@ export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids:
   const keeper = ctx.formulas
   if (keeper === undefined) return {}
   const skip = new Set([self, ...keeper.dependentsOf(self)])
-  const own = rowsOfIn(ctx.db, self)
+  const own = placesOf(ctx.db, self).rows
   const out: Record<string, FormulaFitAs> = {}
   for (const [id, node] of keeper.cellsOf(
     ctx,
