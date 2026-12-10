@@ -25,8 +25,8 @@ Showing 50 of 674, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 22 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 21 files
@@ -51,10 +51,10 @@ Showing 50 of 674, most imported first.
 - `labelOf` (function) packages/shared/src/row-text.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
+- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
-- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
@@ -94,6 +94,7 @@ Showing 40 of 109, most imported first.
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
+- `parseFragment` (function) packages/org/src/fragment.ts, 3 files
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
@@ -105,7 +106,6 @@ Showing 40 of 109, most imported first.
 - `PropertyDef` (interface) packages/org/src/serialize-types.ts, 2 files
 - `PropertyValues` (interface) packages/org/src/serialize-types.ts, 2 files
 - `RESERVED_KEYS` (const) packages/org/src/types.ts, 2 files
-- `SubtreeCache` (interface) packages/org/src/serialize-types.ts, 2 files
 
 ## packages/api
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1511, most imported first.
+Showing 60 of 1512, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 128 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 108 files

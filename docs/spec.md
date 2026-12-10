@@ -3250,7 +3250,10 @@ the file, in one transaction and one undo step:
   that parent rings the bell for the row. A node the workspace lacks becomes
   a row holding its label, and so does a link to one in text.
 - **A copy carries** text, note, tags, field values (a free-text value gets a
-  value block of its own), its kind (a code block, a search node with its
+  value block of its own, and so does a value typed on the row, with its
+  rows, so the two rows' values are edited apart; a node placed anywhere,
+  and a value of a field whose values are nodes, stay the one node), its
+  kind (a code block, a search node with its
   query), its task state, and template marks that come with their tag. It
   leaves behind other names, graph positions and pins. Links between copied
   rows keep pointing at the originals.

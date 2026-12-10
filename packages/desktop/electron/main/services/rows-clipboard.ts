@@ -65,6 +65,17 @@ export function duplicateText(ctx: Ctx, rows: ClipboardSourceRow[]): RowsClipboa
   return flavours(ctx, copied, 'copy').payload
 }
 
+/**
+ * A node with no place of its own as a copy writes it whole, with its drawer
+ * and its rows: what a paste copies when a row it makes holds the node as a
+ * value (backlog #1481).
+ */
+export function nodeText(ctx: Ctx, blockId: string): string {
+  const childAsLink = livesElsewhere(ctx.db)
+  const data = { ...SerializeModel.loadRows(ctx.db, [{ id: blockId, whole: true }], childAsLink).data, zone: hostTimeZone() }
+  return serializeSubtree(data, [{ blockId, parentId: '', asLink: false }], { drawers: true, childAsLink })
+}
+
 /** What a selected row copies as, or null for a row that doesn't copy. */
 function copiedRoot(ctx: Ctx, row: ClipboardSourceRow, whole: boolean): CopiedRoot | null {
   const { db } = ctx

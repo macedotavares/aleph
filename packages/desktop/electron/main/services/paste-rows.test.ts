@@ -3,6 +3,7 @@
 // make of it. Each case drives the services the IPC calls.
 
 import { describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,9 +15,10 @@ import { deleteRendering } from './delete-rendering.js'
 import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
 import { copyRows } from './rows-clipboard.js'
 import { addTag } from './tag-edits.js'
-import { createBlock, setTaskState } from './block-edits.js'
+import { createBlock, setTaskState, updateBlock } from './block-edits.js'
+import { addPropertyValue } from './block-properties.js'
 import { ensureTagContainer, findOrCreateTagBlock } from './tag-blocks.js'
-import { createPropertyDefinition } from './property-definitions.js'
+import { createPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import { trashBlock } from './trash.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
@@ -461,6 +463,47 @@ describe('Duplicate', () => {
       redoPasteRows(ctx, receipt)
       expect(rowsUnder(ctx, HOME).filter(r => r[1] === 'Plans')).toHaveLength(2)
       expect(contents(ctx, copy.blockId)).toEqual(['first'])
+    })
+  })
+
+  // A value typed on the row lives in the row's field (the user's answer on backlog #1481, 2026-12-09): a copy of the
+  // row, made with Duplicate or copied and pasted, gets a node of its own for it, with the value's rows, so an edit of
+  // one row's value leaves the other's. A value of a field whose values are nodes, and a node with a place of its own,
+  // stay the one node, as a fill from the parent keeps them (`field-from-parent.ts`).
+  it("gives the copy a node of its own for a value typed on the row, with the value's rows", () => {
+    withCtx(ctx => {
+      const status = createPropertyDefinition(ctx, 'Status', 'free', false).id
+      const lead = createPropertyDefinition(ctx, 'Lead', 'free', false).id
+      const people = createPropertyDefinition(ctx, 'People', 'free', true).id
+      updatePropertyDefinition(ctx, people, { valuesMode: 'nodes' })
+      const on = (propertyId: string) => ({ id: randomUUID(), blockId: PLANS, propertyId })
+      const typed = present(addPropertyValue(ctx, on(status), 'Drafted', null).refBlockId)
+      createBlock(ctx, 'Signed off by the board', null, typed, 'a0')
+      const someone = present(addPropertyValue(ctx, on(people), 'Rita', null).refBlockId)
+      addPropertyValue(ctx, on(lead), 'Bruno', ANDRE)
+      const valueOf = (holder: string, propertyId: string) =>
+        ctx.db
+          .prepare('SELECT v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = ? AND bp.property_id = ?')
+          .pluck()
+          .get(holder, propertyId) as string
+      const text = (id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+      const source = [{ placementId: present(placementUnder(ctx, PLANS, HOME)), blockId: PLANS }]
+      const duplicated = present(duplicateRows(ctx, { rows: source }).rows[0]).blockId
+      const pasted = present(paste(ctx, copy(ctx, { rows: source, mode: 'copy' }), { kind: 'end', parentId: HOME }).rows[0]).blockId
+      const copies = [duplicated, pasted].map(row => valueOf(row, status))
+      for (const [i, row] of [duplicated, pasted].entries()) {
+        const own = present(copies[i])
+        expect(own).not.toBe(typed)
+        expect(text(own)).toBe('Drafted')
+        expect(contents(ctx, own)).toEqual(['Signed off by the board'])
+        expect(rowsUnder(ctx, own)[0]?.[0]).not.toBe(rowsUnder(ctx, typed)[0]?.[0])
+        expect(valueOf(row, people)).toBe(someone)
+        expect(valueOf(row, lead)).toBe(ANDRE)
+      }
+      expect(new Set(copies).size).toBe(2)
+      updateBlock(ctx, present(copies[0]), 'Approved', null)
+      expect(text(typed)).toBe('Drafted')
+      expect(text(present(copies[1]))).toBe('Drafted')
     })
   })
 
