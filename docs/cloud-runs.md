@@ -20,6 +20,37 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-10, the rows' toolbar (#112) and new since you last looked (#132)
+
+Branch `claude/ecstatic-hamilton-n6gj8c`. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux
+packages of the working tree as committed at dc3d66f and at 05e8204. What
+ran: the two new spec files and the specs beside what they touch, 51 tests
+in 18 files, about 6 min, with the unit test `lib/new-results.test.ts`
+(7 passed).
+
+- **At dc3d66f** (the rows' toolbar): `rows-toolbar.spec.ts` (3),
+  `selection.spec.ts` (10), `selection-toolbar.spec.ts` (3),
+  `rows-clipboard.spec.ts` (8), `quick-look.spec.ts` (2),
+  `selection-indent-frames.spec.ts` (1), `collapse-others.spec.ts` (1):
+  27 passed, 1 failed.
+- **At 05e8204** (new since you last looked):
+  - `new-since-you-looked.spec.ts` (2), `live-search.spec.ts` (5),
+    `search-task-rows.spec.ts` (1), `history-view.spec.ts` (4),
+    `rows-toolbar.spec.ts` (3), `search-result-gestures.spec.ts` (1):
+    16 passed;
+  - `history.spec.ts` (2), `search-node-open.spec.ts` (1),
+    `search-page-motion.spec.ts` (2), `search-node-title.spec.ts` (2):
+    7 passed.
+
+Sorted:
+
+- **On the whole suite's list already:** `selection-toolbar.spec.ts`, "a
+  mouse selection brings the toolbar, its buttons style it, and highlight
+  splits around a pill". It fails the same way on a package of the
+  branch's base, before this branch's work.
+- **Any machine:** none.
+
 ## 2026-12-09, the window's tabs kept (#141): the specs that relaunch or navigate
 
 Branch `claude/ecstatic-hamilton-n6gj8c`, at cdc2b01 (macedotavares/aleph-backlog#141,
