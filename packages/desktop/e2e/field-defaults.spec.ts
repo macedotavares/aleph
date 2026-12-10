@@ -78,9 +78,8 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     expect(values).toContain('nota: por ver\n')
     expect(values).not.toContain('criado:')
 
-    // The row's fields: Created reads the block's own time.
-    const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
-    await row.locator('.outline-item-bullet').first().click()
+    // The row's fields, which the tag opened it onto (#1521): Created reads
+    // the block's own time.
     const made = page.locator(`.property-field-system[data-field-property-id="${MADE}"]`)
     await expect(made).toContainText('9 October')
     // Read only, it stands on its name's baseline (the Inbox of 2026-10-27,
@@ -434,17 +433,18 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
 })
 
 // A task Tabbed under the meeting takes its projecto as it moves (the answer
-// of 2026-11-15), the disc landing a moment after (2026-11-16); undo moves it
-// back without it, and redo brings both again.
+// of 2026-11-15); undo moves it back without it, and redo brings both again.
+// Its bullet keeps the disc throughout: its tag's field shows, empty or
+// filled (#1521, 2026-12-10; from 2026-11-16 the disc landed with the fill).
 test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo brings it back', async () => {
   const ws = await launchWith(FROM_PARENT)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
     const book = page.locator('.block-editor-input', { hasText: /^Book the room/ }).first()
-    // Its bullet's disc, which says the row holds something: none while its field is empty.
+    // Its bullet's disc, which says the row holds something: its empty field.
     const disc = page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first()
-    await expect(disc).not.toHaveAttribute('data-collapsed', '')
+    await expect(disc).toHaveAttribute('data-collapsed', '')
     await book.click()
     await page.keyboard.press('End')
     await page.keyboard.press('Tab')
@@ -452,12 +452,11 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
     const parent = () => page.locator(`.outline-item-row[data-row-block-id="${BOOK}"]`).first().getAttribute('data-parent-block-id')
     await expect.poll(parent).toBe(MEETING)
     await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][Brightpath]]`)
-    // The disc lands with the fill (the answer of 2026-11-16).
     await expect(disc).toHaveAttribute('data-collapsed', '')
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(parent).toBe(HOME_ID)
     await expect.poll(() => valuesOf(ws, BOOK)).not.toContain('projecto:')
-    await expect(disc).not.toHaveAttribute('data-collapsed', '')
+    await expect(disc).toHaveAttribute('data-collapsed', '')
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(parent).toBe(MEETING)
     await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][Brightpath]]`)

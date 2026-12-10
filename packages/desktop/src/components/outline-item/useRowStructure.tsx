@@ -275,17 +275,13 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // the holder back) opens no second table, or the two would nest for ever,
   // as the children's cycle guard below stops a clone of an ancestor.
   const hasProperties = decoration.belowSlots.includes('properties') && !ancestorIds.includes(item.block.id) && fields !== 'none'
-  // Fields count as content once one holds a value (2026-10-13). A tag's
-  // empty fields open onto their tray, which is something to open and no
-  // content; a field set by a system variable is no one's writing either.
-  const hasFilledProperties = hasProperties && fields === 'held'
   // Search nodes always reveal a setup panel under the row, so the bullet's
   // expand/collapse glyph should appear even when the result list is empty.
   // A definition earns a disclosure triangle from its settings rows even
-  // with no children of its own.
+  // with no children of its own. Fields count, empty ones too: a tag's
+  // fields are something the row shows, so its folded bullet draws the disc
+  // (#1521, 2026-12-10; from 2026-10-13 it took a value held).
   const hasHiddenContent = hasChildren || hasInheritedFields || hasProperties || searchPanel || hasSettingsRows
-  // What the folded bullet's disc says: the same, with only filled fields.
-  const hasContent = hasChildren || hasInheritedFields || hasFilledProperties || searchPanel || hasSettingsRows
   // When this row is the primary row of a non-collapsible host (an in-place
   // portal panel via Alt+Click), `BlockRowShell` forces the body open
   // regardless of the row's own collapse state — so a togglable bullet there
@@ -428,7 +424,6 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     filterHere,
     foldShows,
     hasChildren,
-    hasContent,
     hasInheritedFields,
     hasProperties,
     heldList,

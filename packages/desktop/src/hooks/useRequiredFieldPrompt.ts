@@ -12,14 +12,22 @@ export interface PromptRendering {
   placementId: string | undefined
 }
 
+/** Whether `tag` gives the blocks it lands on fields, its inherited ones counted (T7). */
+async function bringsFields(tag: string): Promise<boolean> {
+  return (await localDataService.getTagFieldIds(tag)).length > 0
+}
+
 /**
- * The prompt a tag gives for the required fields it leaves empty (Stage 6,
- * `docs/plans/required-fields-prompt.md`).
+ * What a row does as a tag lands on it: the prompt for the required fields
+ * the tag leaves empty (Stage 6, `docs/plans/required-fields-prompt.md`),
+ * and the opening onto the fields it brings (#1521).
  *
  * The block's Properties are the prompt. The rendering the tag was applied
  * on opens, and the caret goes to the first missing field's + row, where
  * typing starts the value and Escape hands the caret back to the row. A tag
- * that leaves nothing required empty changes nothing.
+ * that leaves nothing required empty but brings fields opens the rendering
+ * onto them, the caret staying in the row's text, so they can be filled at
+ * once. A tag with no fields changes nothing.
  */
 export function useRequiredFieldPrompt() {
   const { ensureExpanded } = useCollapseContext()
@@ -30,27 +38,22 @@ export function useRequiredFieldPrompt() {
     async (blockId: string, tag: string, rendering: PromptRendering) => {
       const missing = await localDataService.getMissingRequiredProps(blockId, tag)
       const first = missing[0]
-      if (first === undefined) return
+      if (first === undefined && !(await bringsFields(tag))) return
       if (rendering.collapseKey !== null) ensureExpanded(rendering.collapseKey)
       ensureExpanded(propertiesCollapseKey(blockId, rendering.placementId))
-      requestFocus(fieldFocusKey(blockId, rendering.placementId, first.propertyId))
+      if (first !== undefined) requestFocus(fieldFocusKey(blockId, rendering.placementId, first.propertyId))
     },
     [ensureExpanded, requestFocus],
   )
 
   /**
-   * A tag just landed on a selection: each row whose block now misses a
-   * required field opens, and the caret stays where it is.
+   * A tag just landed on a selection: each row opens onto the fields it
+   * brings, and the caret stays where it is.
    */
   const openAfterTag = useCallback(
     async (rows: ReadonlyArray<{ blockId: string; placementId: string }>, tag: string) => {
-      const blockIds = [...new Set(rows.map(r => r.blockId))]
-      const missing = await Promise.all(
-        blockIds.map(id => localDataService.getMissingRequiredProps(id, tag)),
-      )
-      const open = new Set(blockIds.filter((_, i) => (missing[i]?.length ?? 0) > 0))
+      if (!(await bringsFields(tag))) return
       for (const row of rows) {
-        if (!open.has(row.blockId)) continue
         ensureExpanded(row.placementId)
         ensureExpanded(propertiesCollapseKey(row.blockId, row.placementId))
       }

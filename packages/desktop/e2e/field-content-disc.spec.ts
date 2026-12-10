@@ -1,8 +1,8 @@
 // What a bullet's disc says (2026-10-13): a folded row hides content.
-// Filled fields are content, on a row and on a value whose node holds them;
-// a tag's empty fields are not, though the bullet still opens their tray. A
-// value's node opens onto its own fields, and a node already up the chain
-// opens none. A new tag starts with its Fields.
+// Fields are content, on a row and on a value whose node holds them, and a
+// tag's empty fields are too (#1521, 2026-12-10): the row shows them, so its
+// folded bullet says so. A value's node opens onto its own fields, and a
+// node already up the chain opens none. A new tag starts with its Fields.
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
@@ -40,21 +40,24 @@ ${d(CONTACTO, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 const disc = (page: Page, name: string) => rowWithText(page, name).locator('.outline-item-bullet').first()
 const values = (page: Page) => page.locator('.property-field-values .outline-item-row')
 
-test('filled fields give the disc, on a row and on a value; empty ones open their tray without it', async () => {
+test('fields give the disc, empty ones too, on a row and on a value', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    // Folded: Tomas holds a value, Lonely only empty fields.
+    // Folded: Tomas holds a value, Lonely only empty fields, Plain row none.
     await expect(disc(page, 'Tomas')).toHaveAttribute('data-collapsed', '')
-    await expect(disc(page, 'Lonely')).not.toHaveAttribute('data-collapsed', '')
-    // Lonely's bullet still opens the tray of its empty fields.
+    await expect(disc(page, 'Lonely')).toHaveAttribute('data-collapsed', '')
+    await expect(disc(page, 'Plain row')).not.toHaveAttribute('data-collapsed', '')
+    // Lonely's bullet opens the tray of its empty fields, and the disc goes.
     await disc(page, 'Lonely').click()
+    await expect(disc(page, 'Lonely')).not.toHaveAttribute('data-collapsed', '')
     await expect(page.locator('.property-tray')).toHaveCount(1)
     // Past the double-click window, which would open Lonely's page.
     await page.waitForTimeout(500)
     await disc(page, 'Lonely').click()
     await expect(page.locator('.property-tray')).toHaveCount(0)
+    await expect(disc(page, 'Lonely')).toHaveAttribute('data-collapsed', '')
 
     // Tomas's value, Corvel, holds a sector: folded, it has the disc, and
     // it opens onto its own fields.

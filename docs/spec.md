@@ -1463,7 +1463,8 @@ through the same row as any block: Enter adds a value (Multiple only),
 Backspace removes one, and moving a row reorders values.
 
 **A value opens onto its node's fields** (2026-10-13), as the node does
-anywhere, and a filled one gives its folded bullet the disc. A node already
+anywhere, and those fields, empty or filled, give its folded bullet the disc
+(#1521, 2026-12-10). A node already
 up the chain opens no second table, so two values naming each other never
 nest for ever.
 
@@ -1544,9 +1545,10 @@ up to 200 results each.
 empty required field says "Required" in the block's Properties. A tag that
 leaves a required field empty asks for it at once: the row opens and the
 caret goes to the first missing field, where typing starts the value and
-Escape returns to the row's text. On a selection, each row missing a field
-opens and the caret stays. Boolean fields never ask. Nothing waits on a
-required field.
+Escape returns to the row's text. A tag whose fields are all optional opens
+the row onto them, the caret staying in its text (#1521, 2026-12-10). On a
+selection, each row the tag brings fields to opens and the caret stays.
+Boolean fields never ask. Nothing waits on a required field.
 
 **Help text.** A definition's note shows in an empty value cell of that
 field, in faint ink: its first line, cut short if long.
@@ -2782,11 +2784,11 @@ There is no chevron. Collapse and hoist both live on the bullet:
 
 The bullet shows the state: its glyph alone for a row with nothing hidden,
 the same glyph on a faint disc when collapsed with hidden content. Content
-is children, a field holding a value, a search, a definition's settings; a
-tag's empty fields are not, so a row with only those folds and opens their
-tray with no disc (2026-10-13). An expanded parent draws a vertical guide
-line down its children. The row being edited lights its path: from each
-ancestor's bullet a thread in the accent runs down the guide and curves
+is children, fields, a search, a definition's settings. A tag's empty fields
+count: the row shows them, so folded it draws the disc (#1521, 2026-12-10;
+from 2026-10-13 a field counted once it held a value). An expanded parent
+draws a vertical guide line down its children. The row being edited
+lights its path: from each ancestor's bullet a thread in the accent runs down the guide and curves
 into the next bullet on the way, as Logseq's bullet-threading plugin draws
 it; a selection of rows shows none.
 
