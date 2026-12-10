@@ -13,8 +13,9 @@
 // computed Total, its cycle, a property's formula row having no value, a
 // formula value reading its holder, a Set by variable, the change set's keys,
 // a write naming nothing read running no statement, a read that keeps
-// nothing, a tag's list placed by one statement, and the bytes a column keeps
-// a row.
+// nothing, a tag's list placed by one statement, the bytes a column keeps a
+// row, and a row's text, which no list and no stored column keeps: counted
+// by its kind, and read from its block for a formula that compares it.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -565,5 +566,180 @@ describe('a property across a list’s rows', () => {
     expect(settled).toBe(true)
     const fresh = await freshKeeper()
     expect(keeper.fact(TAGSUM)).toEqual(fresh.fact(TAGSUM))
+  })
+})
+
+describe('a row’s text, kept by no list and no stored column (FX4 step 7)', () => {
+  /** The read of rows' cells by their rowids, which a formula asking for a text runs (`readCellsAt`). */
+  const ASKED = 'SELECT r.k, b.id, b.content, b.kind FROM r'
+  /** The read of a stored property's rows, which a column's stale rows and a formula asking for a text both run. */
+  const FIELD_ROWS = 'SELECT r.k, b.created_at, b.updated_at, b.closed_at'
+
+  /** A formula made under Home; its id. */
+  const make = (ctx: Ctx, typed: string, at: string): string => {
+    const made = createBlock(ctx, '', null, HOME, at).block.id
+    setBlockKind(ctx, made, FORMULA_KIND)
+    updateBlock(ctx, made, formula(typed), null)
+    return made
+  }
+  /** A node under Home holding rows of `texts`, in order; its id and its rows'. */
+  const page = (ctx: Ctx, name: string, texts: readonly string[], at: string) => {
+    const node = createBlock(ctx, name, null, HOME, at).block.id
+    const rows = texts.map((text, k) => createBlock(ctx, text, null, node, `a${String(k).padStart(3, '0')}`).block.id)
+    return { node, rows }
+  }
+
+  it('counts a list’s text rows by their kind with no statement, and reads their text in one for a formula that compares it', async () => {
+    const { ctx, keeper, step, changes } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const words = page(ctx, 'Words', ['5', 'alpha', '', 'beta', '7'], 'zw')
+    const W = link(words.node, 'Words')
+    const counta = make(ctx, `=COUNTA(${W})`, 'zx1')
+    const sum = make(ctx, `=SUM(${W})+COUNT(${W})`, 'zx2')
+    step()
+    await keeper.settled()
+    expect(keeper.fact(counta)).toEqual(num(4))
+    expect(keeper.fact(sum)).toEqual(num(14))
+    // The list holds each row's kind and number, and nothing else of it.
+    expect(Object.keys(keeper.keptList(words.node) ?? {})).not.toContain('own')
+    // A text row written: its cell read again, and the aggregates worked out from the kinds alone.
+    updateBlock(ctx, words.rows[1] ?? '', 'gamma', null)
+    const quiet = counted(db, () => keeper.take(ctx, { ...(changes.drain() ?? { blocks: [], places: [], lists: [] }), results: [] }))
+    expect(quiet.sources.filter((sql) => sql.includes(ASKED))).toEqual([])
+    updateBlock(ctx, words.rows[2] ?? '', 'delta', null)
+    step()
+    expect(keeper.fact(counta)).toEqual(num(5))
+    // A criterion reads the text: every text row of the list in one statement.
+    const starts = make(ctx, `=COUNTIF(${W};"g*")+COUNTIF(${W};"delta")`, 'zx3')
+    step()
+    expect(keeper.fact(starts)).toEqual(num(2))
+    updateBlock(ctx, words.rows[3] ?? '', 'gold', null)
+    const asked = counted(db, () => keeper.take(ctx, { ...(changes.drain() ?? { blocks: [], places: [], lists: [] }), results: [] }))
+    expect(keeper.fact(starts)).toEqual(num(3))
+    // One read for the formula's two criteria: the rows read for the first are held for the second.
+    expect(asked.sources.filter((sql) => sql.includes(ASKED))).toHaveLength(1)
+    expect(asked.result).toContain(starts)
+  })
+
+  it('gives a list’s dates, truths and links their values, among text read from its blocks', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const eight = createBlock(ctx, '8', null, HOME, 'ze').block.id
+    const ledger = page(ctx, 'Ledger', ['12', 'paid in cash', '', link(eight, 'Eight'), 'TRUE', '<2026-12-09 Wed>', 'paid by card', '30'], 'zl')
+    const L = link(ledger.node, 'Ledger')
+    const total = make(ctx, `=SUM(${L})`, 'zx1')
+    const counts = make(ctx, `=COUNT(${L})*100+COUNTA(${L})`, 'zx2')
+    const paid = make(ctx, `=COUNTIF(${L};"paid*")`, 'zx3')
+    const day = make(ctx, `=COUNTIF(${L};"2026-12-09")+COUNTIF(${L};8)`, 'zx4')
+    step()
+    await keeper.settled()
+    // 12, the link's 8, TRUE as 1, and 30; the date and the text skipped.
+    expect(keeper.fact(total)).toEqual(num(51))
+    expect(keeper.fact(counts)).toEqual(num(507))
+    expect(keeper.fact(paid)).toEqual(num(2))
+    expect(keeper.fact(day)).toEqual(num(2))
+    const fresh = await freshKeeper()
+    for (const f of [total, counts, paid, day]) expect(keeper.fact(f)).toEqual(fresh.fact(f))
+    // A preview reads the list the same way, and keeps nothing.
+    expect(await keeper.preview(ctx, total, `SUM(${L})+COUNTIF(${L};"paid*")`)).toEqual(num(53))
+  })
+
+  for (const slow of [false, true]) {
+    it(`reads a stored property’s text from its value blocks when a formula compares it${slow ? ', the column read late' : ''}`, async () => {
+      const { ctx, keeper, step, changes } = session({ late: slow })
+      keeper.open(ctx)
+      await keeper.settled()
+      addPropertyValue(ctx, address(INV2, NOTE), 'urgent', null)
+      for (const [n, note] of [
+        [3, 'usual'],
+        [4, 'unpaid'],
+        [5, 'late'],
+      ] as const) {
+        const made = createBlock(ctx, `Invoice ${String(n)}`, null, LIST, `y${String(n)}`).block.id
+        addTag(ctx, made, 'invoice')
+        addPropertyValue(ctx, address(made, NOTE), note, null)
+      }
+      const N = `${link(INVOICE, 'invoice')}[${link(NOTE, 'Note')}]`
+      const counta = make(ctx, `=COUNTA(${N})`, 'zx1')
+      step()
+      await keeper.settled()
+      // Invoice 1's Note is a formula value, 24; the four others are text.
+      expect(keeper.fact(counta)).toEqual(num(5))
+      // The column holds no text: its rows' kinds, numbers and hashes, and the formula value's id.
+      const column = keeper.keptList(INVOICE)?.columns.get(NOTE)
+      expect(column?.asks(1)).toBe(true)
+      expect(JSON.stringify(Object.values(column ?? {}))).not.toContain('urgent')
+      /** A Note written, and the reads of stored properties its take ran. */
+      const written = async (text: string) => {
+        updateBlock(ctx, valueBlocks(NOTE).at(-1) ?? '', text, null)
+        const taken = counted(db, () => keeper.take(ctx, { ...(changes.drain() ?? { blocks: [], places: [], lists: [] }), results: [] }))
+        await keeper.settled()
+        return taken.sources.filter((sql) => sql.includes(FIELD_ROWS)).length
+      }
+      // With COUNTA alone, a Note written reads its row again and no text.
+      const before = await written('upheld')
+      expect(keeper.fact(counta)).toEqual(num(5))
+      // A criterion reads the text: the column's text rows, in one statement more.
+      const us = make(ctx, `=COUNTIF(${N};"u*")+COUNTIF(${N};"usual")`, 'zx2')
+      step()
+      await keeper.settled()
+      expect(keeper.fact(us)).toEqual(num(5))
+      const after = await written('late again')
+      expect(keeper.fact(us)).toEqual(num(4))
+      // Read late, the column's own rows are the thread's to read, and the count says nothing.
+      expect(slow || after - before === 1).toBe(true)
+      // A property's formula reading the text of each node, and a criterion over what it makes of it.
+      updateBlock(ctx, TOTAL_FORMULA, formula(`=[@${link(NOTE, 'Note')}]&"!"`), null)
+      const marked = make(ctx, `=COUNTIF(${link(INVOICE, 'invoice')}[${link(TOTAL, 'Total')}];"u*!")`, 'zx3')
+      step()
+      await keeper.settled()
+      expect(keeper.fact(marked)).toEqual(num(3))
+      expect(keeper.valuesOf(ctx, [formulaCellKey(INV2, TOTAL)])).toEqual({ [formulaCellKey(INV2, TOTAL)]: { value: { kind: 'text', value: 'urgent!' } } })
+      const fresh = await freshKeeper()
+      for (const f of [counta, us, marked]) expect(keeper.fact(f)).toEqual(fresh.fact(f))
+    })
+  }
+})
+
+describe('a window’s keys (FX4 step 7)', () => {
+  /** The read of nodes' slots, one statement for every node of a definition (`readSlots`). */
+  const SLOTS = 'FROM json_each(@holders)'
+
+  it('read their nodes’ properties in one statement for each definition, whatever their number', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const made = Array.from({ length: 40 }, (_, k) => {
+      const node = createBlock(ctx, `Invoice ${String(k + 3)}`, null, LIST, `y${String(k).padStart(2, '0')}`).block.id
+      addTag(ctx, node, 'invoice')
+      addPropertyValue(ctx, address(node, PRICE), String(k + 1), null)
+      addPropertyValue(ctx, address(node, QTY), '2', null)
+      return node
+    })
+    step()
+    await keeper.settled()
+    const some = counted(db, () =>
+      keeper.valuesOf(
+        ctx,
+        made.slice(0, 4).map((node) => formulaCellKey(node, TOTAL)),
+      ),
+    )
+    const all = counted(db, () =>
+      keeper.valuesOf(
+        ctx,
+        made.map((node) => formulaCellKey(node, TOTAL)),
+      ),
+    )
+    expect(all.result[formulaCellKey(made[39] ?? '', TOTAL)]).toEqual({ value: { kind: 'number', value: 80 } })
+    expect(some.sources.filter((sql) => sql.includes(SLOTS))).toHaveLength(1)
+    expect(all.sources.filter((sql) => sql.includes(SLOTS))).toHaveLength(1)
+    // Ten times the keys, and no statement more.
+    expect(all.runs).toBe(some.runs)
+    // A Price written reaches its Total, whose node's properties were kept nowhere.
+    updateBlock(ctx, valueBlocks(PRICE).at(-1) ?? '', '50', null)
+    step()
+    expect(keeper.fact(formulaCellKey(made[39] ?? '', TOTAL))).toEqual(num(100))
   })
 })

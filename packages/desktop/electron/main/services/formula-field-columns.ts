@@ -20,8 +20,8 @@
 import type { Database } from 'better-sqlite3'
 import { FORMULA_ERRORS, evaluateFormula, rowValue, type FieldSetBy, type FormulaOptions, type FormulaValue } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, cellOf, type Cell } from './formula-cells.js'
-import { FieldColumn, hashOrder, keptNumbersOf, rowHash, type KeptList, type KeptNumbers, type RowHash } from './formula-columns.js'
+import { CELL_EMPTY, CELL_FORMULA, CELL_NUMBER, CELL_VALUE, cellOf, packCell, type Cell } from './formula-cells.js'
+import { FieldColumn, hashOrder, keptNumbersOf, rowHash, type ColumnCell, type KeptList, type KeptNumbers, type RowHash } from './formula-columns.js'
 import { RowEvaluating, type Evaluating, type KeeperReads } from './formula-evaluating.js'
 import { BINDING_TAGS, variableValue, type DefState, type KeptF, type Reads } from './formula-fields.js'
 import type { Ctx } from './context.js'
@@ -55,12 +55,11 @@ export interface FieldRequest {
   readonly zone: string | null
 }
 
-/** What `readFieldRows` gives, by the request's rows: each one's cell kind, number and value block's hash, the values and links of those that are no number, the formula values' ids. */
+/** What `readFieldRows` gives, by the request's rows: each one's cell kind, number and value block's hash, and the formula values' ids. No text: a row's is read from its value block when a formula asks (`readFieldCells`). */
 export interface FieldRead {
   readonly kinds: Uint8Array
   readonly nums: Float64Array
   readonly hashes: Int32Array
-  readonly own: Array<[number, FormulaValue | string]>
   readonly formulas: Array<[number, string]>
   /** The rows in hash order, made with the read where it runs (`readFieldRows`): a column read whole takes it as it is. */
   readonly order?: Int32Array
@@ -113,14 +112,13 @@ export function readFieldRows(db: Database, req: FieldRequest, hash: RowHash = r
 }
 
 function emptyRead(n: number): FieldRead {
-  return { kinds: new Uint8Array(n).fill(CELL_EMPTY), nums: new Float64Array(n), hashes: new Int32Array(n), own: [], formulas: [] }
+  return { kinds: new Uint8Array(n).fill(CELL_EMPTY), nums: new Float64Array(n), hashes: new Int32Array(n), formulas: [] }
 }
 
-/** Stored properties for the requests' rows, the rows kept by the same rowids, in one statement; a read for each request. */
-function readFieldRowsOf(db: Database, reqs: readonly FieldRequest[], hash: RowHash = rowHash): FieldRead[] {
-  const outs = reqs.map((req) => emptyRead(req.rowids.length))
+/** The rows the requests name read in one statement, the rows kept by the same rowids: each given to `each` with its request's index and its place among that request's rows. */
+function eachFieldRow(db: Database, reqs: readonly FieldRequest[], each: (j: number, k: number, row: FieldRow, req: FieldRequest) => void): void {
   const first = reqs[0]
-  if (first === undefined) return outs
+  if (first === undefined) return
   const one = reqs.length === 1
   const at: Array<[number, number]> = []
   const asked: Array<number | [number, string]> = []
@@ -131,32 +129,45 @@ function readFieldRowsOf(db: Database, reqs: readonly FieldRequest[], hash: RowH
       asked.push(one ? rowid : [rowid, req.def])
     }
   })
-  if (asked.length === 0) return outs
+  if (asked.length === 0) return
   const sql = (first.byBlock ? FIELD_ROWS.byBlock : FIELD_ROWS.placed)[one ? 0 : 1] ?? ''
   const rows = statement(db, sql, { raw: true }).all({ rows: JSON.stringify(asked), ...(one ? { def: first.def } : {}) }) as FieldRow[]
   for (const row of rows) {
     const [j, k] = at[row[0]] ?? [0, 0]
     const req = reqs[j]
-    const out = outs[j]
-    if (req === undefined || out === undefined) continue
-    const { cell, formula, hash: h } = rowCell(row, req, hash)
-    out.kinds[k] = cell.kind
-    out.hashes[k] = h
-    if (cell.kind === CELL_NUMBER) out.nums[k] = cell.num
-    else if (cell.kind === CELL_VALUE) out.own.push([k, cell.value])
-    else if (cell.kind === CELL_LINK) out.own.push([k, cell.target])
-    else if (formula !== null) out.formulas.push([k, formula])
+    if (req !== undefined) each(j, k, row, req)
   }
+}
+
+/** Stored properties for the requests' rows, the rows kept by the same rowids, in one statement; a read for each request. */
+function readFieldRowsOf(db: Database, reqs: readonly FieldRequest[], hash: RowHash = rowHash): FieldRead[] {
+  const outs = reqs.map((req) => emptyRead(req.rowids.length))
+  eachFieldRow(db, reqs, (j, k, row, req) => {
+    const out = outs[j]
+    if (out === undefined) return
+    const { cell, formula, hash: h } = rowCell(row, req, hash)
+    const packed = packCell(cell)
+    out.kinds[k] = packed.kind
+    out.nums[k] = packed.num
+    out.hashes[k] = h
+    if (formula !== null) out.formulas.push([k, formula])
+  })
   return outs
 }
 
-/** A row's cell from what a read carries of it. */
-function readCell(kind: number, num: number, own: FormulaValue | string | undefined): Cell {
-  if (kind === CELL_NUMBER) return { kind, num }
-  if (kind === CELL_FORMULA) return { kind }
-  if (kind === CELL_LINK && typeof own === 'string') return { kind, target: own }
-  if (kind === CELL_VALUE && own !== undefined && typeof own !== 'string') return { kind, value: own }
-  return EMPTY_CELL
+/**
+ * A stored property's cells for the request's rows, with their values, in
+ * one statement: what a column keeps none of (a text, a link's target),
+ * read when a formula asks for it (FX4 step 7, `formula-rows-asked.ts`). A
+ * row gone is empty.
+ */
+export function readFieldCells(db: Database, req: FieldRequest): ColumnCell[] {
+  const out = new Array<ColumnCell>(req.rowids.length).fill({ cell: EMPTY_CELL })
+  eachFieldRow(db, [req], (_, k, row) => {
+    const { cell, formula } = rowCell(row, req, rowHash)
+    out[k] = formula === null ? { cell } : { cell, formula }
+  })
+  return out
 }
 
 /** A read set into the column, `rows` the column's rows the request named, in its order (null: every row, read whole). */
@@ -166,11 +177,10 @@ function applyFieldRead(column: FieldColumn, rows: readonly number[] | null, rea
     return
   }
   rows ??= Array.from({ length: column.length }, (_, i) => i)
-  const own = new Map(read.own)
   const formulas = new Map(read.formulas)
   for (let k = 0; k < rows.length; k++) {
     const i = rows[k] ?? 0
-    column.set(i, readCell(read.kinds[k] ?? CELL_EMPTY, read.nums[k] ?? 0, own.get(k)), formulas.get(k) ?? null, read.hashes[k] ?? 0)
+    column.put(i, read.kinds[k] ?? CELL_EMPTY, read.nums[k] ?? 0, formulas.get(k) ?? null, read.hashes[k] ?? 0)
   }
 }
 

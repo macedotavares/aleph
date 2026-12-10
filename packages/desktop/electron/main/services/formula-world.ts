@@ -239,6 +239,25 @@ export function readCells(db: Database, ids: readonly string[], mark: '.' | ',',
   return out
 }
 
+const CELLS_AT = (join: string) => `WITH r(k, rid) AS (SELECT key, value FROM json_each(?)) SELECT r.k, b.id, b.content, b.kind FROM r ${join}`
+const CELLS_AT_PLACED = CELLS_AT('JOIN placements p ON p.rowid = r.rid JOIN blocks b ON b.id = p.block_id')
+const CELLS_AT_BLOCKS = CELLS_AT('JOIN blocks b ON b.rowid = r.rid')
+
+/**
+ * The cells of a kept list's rows, by their rowids (their blocks' for a
+ * search node's results or a tag's carriers, else their placements'), in
+ * one statement: the values a list keeps none of, read when a formula asks
+ * (FX4 step 7, `formula-rows-asked.ts`). A row gone has none.
+ */
+export function readCellsAt(db: Database, byBlock: boolean, rowids: readonly number[], mark: '.' | ','): Array<Cell | undefined> {
+  const out = new Array<Cell | undefined>(rowids.length).fill(undefined)
+  const rows = statement(db, byBlock ? CELLS_AT_BLOCKS : CELLS_AT_PLACED, { raw: true }).all(JSON.stringify(rowids)) as Array<
+    [number, string, string, string | null]
+  >
+  for (const [k, id, content, kind] of rows) out[k] = liveCell(db, id, content, kind, mark)
+  return out
+}
+
 /** A node as the fit rule and a preview read it (FX3, docs/plans/fx3-picking-and-pointing.md 2.3): its cell, its kind, how many rows it has (`list_rows`). */
 export interface NodeRead {
   readonly cell: Cell

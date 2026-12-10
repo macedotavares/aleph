@@ -725,6 +725,39 @@ What the three lines missed wait on:
 - *The SUM made's longest hold at 1,000,000.* A slice works rows for 8 ms. In the runs over 16 ms, one row of a batch took 14 to 30 ms, with no statement in it: a collection of the old heap, whose length follows the objects alive. In the runs where the collector worked in short steps (3 to 6 ms each), the hold stayed at 13 to 14 ms. The million names above are most of those objects, so this line waits on the heap's.
 - *10,000 cells: 875 bytes a cell.* What is left is the cell, its key, the ids of its two value blocks (Price and Qty) and those value blocks' entries among the readers. Part 3 measured the other parts gone; these were not measured one by one. Under 500 bytes means trimming these further, past what decision 2 named: the main session's call.
 
+**As built, the third run (2026-12-10): every line of 2.20 met at both sizes.** Part 4 takes the from-scratch way for the three lines the second run missed. The table is at the end.
+
+- **Part 4, no text kept; a cell trimmed; the hold measured without the thread's garbage.**
+  - *A list and a stored column keep no text* (the heap). A row's kind byte now says what it is: a number, a date, a date with a time, a truth (each held in the row's number: a date as its day count, kept there only when it reads back the same), text, a link, or another value such as an error (`packCell`, `unpackCell` in `formula-cells.ts`). `ListColumns` and `FieldColumn` lost their `own` values; a computed column alone keeps a row's text or error, since no block holds it. The carriers' names are never read into a list, kept or sent between threads.
+  - *The aggregates read the kinds.* The evaluator reads a plain list (`[[Expenses]]`, `CHILDREN`, `ABOVE`) through `across(of, null)` when the world has it, as it reads a property across a list since part 1; `RowsView` (`formula-column-view.ts`) answers from the list's arrays. `FormulaNumbers` gains `texts`: a column's numbers stand when every row is a number, text or empty, COUNTA adds the texts, and SUM, AVERAGE, COUNT, MIN and MAX leave them out. A formula row of the list is read by its result. `evaluate.test.ts` holds 20 formulas equal with a list read a row at a time and at once.
+  - *A row's text is read when a formula asks for it* (`RowsAsked`, the new `formula-rows-asked.ts`; `readCellsAt` in `formula-world.ts`, `readFieldCells` in `formula-field-columns.ts`). A criterion, a comparison or `&` reads the row's block by its rowid, the asking rows after it with it in one statement: 16 rows at the first miss, four times as many at each miss after, up to 512, one window held for the one evaluation. A list holding a date, a truth, a link or an error sends its aggregates the same way, a row at a time.
+  - **Taken default (2026-12-10): the cost of text criteria over a long list.** `COUNTIF([[#invoice]];"A*")` over a million names now reads them 512 at a statement at each evaluation, about 2,000 statements, where the names kept in memory cost none and 92 bytes a row for every list. Formulas that sum or count pay nothing. A list whose text criteria are slow can keep its texts in a column of their own later, for that list alone; nothing built here rules it out.
+  - *A list's numbers are made with its first number.* A list whose rows hold no number but zero keeps no `nums` array (`ColumnsBuilder`, `KeptList.setCell`, `splice`): a tag's carriers, named in words, keep 17 bytes a row where 2.20 counts 25. The heap at 1,000,000 was 67 to 68.3 bytes a row without this, on a target of 68 that is the arrays' own sum.
+  - *Where a cell's 875 bytes went* (10,000 cells kept, each part let go in turn, bytes a cell): its node's slots, kept by a window's read of its key, 365; the cell's array of value ids with the two id strings 167; the value blocks' entries among the readers 92; the cell 80 and its key's string 107; the cells' map 46; its value 40.
+  - *A cell now*: a window's keys read their nodes' slots in one statement for each definition and keep none (`KeptFields.prefetch` with `asked`, `batchOf`): `valuesOf` had read them a key at a time and kept them until a change named the node. The first two value ids sit in fields of the cell (`KeptCell.first`, `second`), with no array. What is left, by the same measure: the two id strings 103, the readers' entries 91, the cell 88, its key 107, the cells' map 46, its value 40.
+  - *Tried and dropped: the cells indexed by a 32-bit hash of the ids they read.* It saves the two id strings (about 100 bytes a cell), and makes a cell a reader of every id sharing a hash. The walk with ids that share hashes (seed f4a4) never settled: a column landing marked cells that had not read it, their readers' columns were worked out again, and those landed in turn. The ids stay exact.
+  - *The SUM made's longest hold at 1,000,000 was the test's own.* The perf file does the thread's reads on the main thread, just before the SUM is made, and their garbage stayed on its heap: 341 MB of dead rows when the hold was measured. With that much heap no major collection ran while the column was worked out, and two turns took 16 and 32 ms with no statement and no collection in them, each inside one row, at rows 338,000 and 688,000: with the 11,000 entries a table already held, the sizes at which a hash table of V8's own doubles. Which table was not found; a major collection empties it. With the reads' garbage collected first, the heap is 33 MB, as the main process's is, a major collection runs every 165 ms for 2 ms, and no turn passes 11 ms. The perf file now collects before the hold is measured. The 8 ms slice is as it was.
+  - *Left as measured: a node tagged while a 1,000,000-row list is kept holds the main process 66 ms* (112 before this part; 6.3 ms at 100,000). 2.20 holds its statements, which are met. The splice makes every array of the list and of its columns again: see Left for later.
+
+The numbers after part 4, both sizes in one run:
+
+| Line | 100,000 | 1,000,000 | Target | Held |
+|---|---|---|---|---|
+| A digit in a Price a kept Total reads | 1 statement, 0.11 ms | 1 statement, 0.07 ms | 4, 3 ms | met |
+| The same, `SUM([[#invoice]][Total])` kept | 3 statements, 0.3 ms | 3 statements, 1.5 ms | 16 ms; 150 ms | met |
+| A write naming nothing a formula reads | 0 statements, 0.02 ms | 0 statements, 0.01 ms | 0 | met |
+| A key in Total's formula, 1,000 cells kept | 3 statements, 12.3 ms; landed in 205 ms | 3 statements, 12.3 ms; landed in 1,933 ms | 16 ms; 1 s at 100,000 | met |
+| The same, `COUNT(CHILDREN)` | 4 statements, 13.3 ms; landed in 655 ms | 4 statements, 13.9 ms; landed in 6,867 ms | 16 ms; 3 s at 100,000 | met |
+| The SUM made: the longest hold | 8.2 ms | 10.6 ms | 16 ms | met |
+| The SUM made: landed | 180 ms | 2,121 ms | 1 s; 8 s | met |
+| A node tagged while the list is kept | 3 statements, 6.3 ms, no whole read | 3 statements, 65.6 ms, no whole read | 3, none | met |
+| The heap | 54.4 bytes a row, 5.2 MB | 59.9 bytes a row, 57.1 MB | 68 bytes; 100 MB | met |
+| 10,000 cells kept | 4.40 MB | 4.36 MB | 5 MB | met |
+
+The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), and the same writes run as many statements at both sizes. FX2's and FX3's lines were run again, since a plain list is now read at once (`formula-perf.test.ts`, both sizes, all met): a digit in a SUM over 999,000 rows takes 39.1 ms against 150, and the keeper's heap is 24 bytes a row against 64.
+
+**Left for later, from step 7:** a node tagged or untagged while a 1,000,000-row tag list is kept holds the main process 66 ms, four screen frames. The list's arrays and each column's are made again whole at every splice. Arrays with room to spare, the rows after the change moved in place and the hash orders renumbered in one pass, would bring it under 16 ms.
+
 ### Step 8. The window: settings, computed values, formula values
 **Opus 5.5, high.**
 

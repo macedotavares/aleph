@@ -116,18 +116,20 @@ class Evaluation {
   /** A node where a list is taken: a link's rows, `CHILDREN`, `ABOVE`, a field across them; any other a value. */
   list(node: FormulaNode): Arg {
     if (node.kind === 'link') {
+      if (this.world.across !== undefined) return this.across(node.link.id, null)
       const ids = this.rowsOf(node.link.id)
       return 'code' in ids ? scalar(ids) : { kind: 'list', items: ids.map((id) => this.world.value(id)) }
     }
     if (node.kind === 'word') {
       if (node.word === 'THIS') return scalar(ERRORS.cycle)
+      if (this.world.across !== undefined) return this.across(node.word === 'CHILDREN' ? this.world.self : null, null)
       const ids = node.word === 'CHILDREN' ? this.rowsOf(this.world.self) : this.aboveRows()
       return 'code' in ids ? scalar(ids) : { kind: 'list', items: ids.map((id) => this.world.value(id)) }
     }
     if (node.kind === 'field') {
       const of = node.of
       if (of.kind === 'word' && of.word === 'THIS') return this.fieldValue(node)
-      if (this.world.across !== undefined) return this.across(node)
+      if (this.world.across !== undefined) return this.across(of.kind === 'link' ? of.link.id : of.word === 'CHILDREN' ? this.world.self : null, node.field.id)
       const ids =
         of.kind === 'link' ? this.rowsOf(of.link.id) : of.word === 'CHILDREN' ? this.rowsOf(this.world.self) : this.aboveRows()
       if ('code' in ids) return scalar(ids)
@@ -190,15 +192,13 @@ class Evaluation {
     return scalar(this.world.field(owner, node.field.id), false)
   }
 
-  /** A field across a list's rows read at once, as the world gives it (FX4). */
-  private across(node: FieldNode): Arg {
-    const of = node.of
-    const source = of.kind === 'link' ? of.link.id : of.word === 'CHILDREN' ? this.world.self : null
-    const column = this.world.across?.(source, node.field.id) ?? null
+  /** A list's rows read at once, as the world gives them (FX4): `source`'s, or with null those above; each row's `field`, or with null its own value. */
+  private across(source: string | null, field: string | null): Arg {
+    const column = this.world.across?.(source, field) ?? null
     if (column === null) return scalar(ERRORS.trashed)
     if (source === null) this.above = true
     else this.rows.add(source)
-    this.fieldsAcross.add(node.field.id)
+    if (field !== null) this.fieldsAcross.add(field)
     return columnList(column)
   }
 

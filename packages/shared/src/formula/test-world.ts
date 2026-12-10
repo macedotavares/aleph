@@ -2,8 +2,8 @@
 // id, each a value, a formula evaluated on demand (a cycle answering
 // `#REF!`), rows, the rows above it, fields, or gone. A tag node lists its
 // carriers, which stand as its rows (FX4); a node without a field reads it
-// as empty, as a node without the property does. With `across`, a field
-// across a list is read at once, as a column (FX4 step 7).
+// as empty, as a node without the property does. With `across`, a list's
+// rows, or a field across them, are read at once, as a column (FX4 step 7).
 
 import type { FormulaColumn, FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
 import { approxAdd } from './numbers.js'
@@ -25,7 +25,7 @@ export interface TestWorldSpec {
   readonly self?: string
   readonly nodes?: Readonly<Record<string, TestNode>>
   readonly today?: string
-  /** Fields across a list read at once, as columns. */
+  /** Lists, and fields across them, read at once, as columns. */
   readonly across?: true
 }
 
@@ -35,7 +35,7 @@ export interface WorldCounts {
   rows: number
 }
 
-/** Items as a column: its numbers at once when every item is a number or empty. */
+/** Items as a column: its numbers at once when every item is a number, text or empty. */
 function columnOf(items: readonly FormulaValue[]): FormulaColumn {
   return {
     length: items.length,
@@ -43,17 +43,22 @@ function columnOf(items: readonly FormulaValue[]): FormulaColumn {
     numbers() {
       let sum = 0
       let count = 0
+      let texts = 0
       let min = Infinity
       let max = -Infinity
       for (const v of items) {
         if (v.kind === 'empty') continue
+        if (v.kind === 'text') {
+          texts++
+          continue
+        }
         if (v.kind !== 'number') return null
         sum = approxAdd(sum, v.value)
         count++
         min = Math.min(min, v.value)
         max = Math.max(max, v.value)
       }
-      return count === 0 ? { count, sum, min: 0, max: 0 } : { count, sum, min, max }
+      return count === 0 ? { count, sum, min: 0, max: 0, texts } : { count, sum, min, max, texts }
     },
   }
 }
@@ -102,7 +107,7 @@ export function testWorld(
   if (spec.across === true) {
     world.across = (of, field) => {
       const rows = of === null ? world.above(self) : world.rows(of)
-      return rows === null ? null : columnOf(rows.filter((row) => row !== self).map((row) => world.field(row, field)))
+      return rows === null ? null : columnOf(rows.filter((row) => row !== self).map((row) => (field === null ? world.value(row) : world.field(row, field))))
     }
   }
   return world

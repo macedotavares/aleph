@@ -254,13 +254,21 @@ async function measure(n: number): Promise<Measured> {
   // The SUM over every invoice's Total made: read on the thread, worked out in slices. The thread's reads are
   // done here, after the writes above, and the heap counted before them: they are the thread's until the keeper takes them.
   const before = await memory()
-  const rowids = db
-    .prepare("SELECT rowid FROM blocks WHERE id IN (SELECT block_id FROM block_tags WHERE tag = 'invoice') ORDER BY rowid")
-    .pluck()
-    .all() as number[]
-  tagRead = readTagColumns(db, INVOICE, '.')
-  preRows = rowids.length
-  for (const def of [PRICE, QTY]) fieldReads.set(def, readFieldRows(db, { byBlock: true, rowids, def, setBy: null, mark: '.', zone: null }))
+  // In a function of its own: the carriers' rowids, an array of the test's, are let go before the heap is counted (8 bytes a row otherwise).
+  const readAhead = () => {
+    const rowids = db
+      .prepare("SELECT rowid FROM blocks WHERE id IN (SELECT block_id FROM block_tags WHERE tag = 'invoice') ORDER BY rowid")
+      .pluck()
+      .all() as number[]
+    tagRead = readTagColumns(db, INVOICE, '.')
+    preRows = rowids.length
+    for (const def of [PRICE, QTY]) fieldReads.set(def, readFieldRows(db, { byBlock: true, rowids, def, setBy: null, mark: '.', zone: null }))
+  }
+  readAhead()
+  // The thread's garbage is the thread's too: at 1,000,000 its reads leave 300 MB of dead rows on this heap, which put
+  // off every major collection while the column is worked out (holds of 16 and 32 ms that no collection made, and none with them collected first).
+  await letGo()
+  await letGo()
   const sumId = createBlock(ctx, '', null, HOME, 'zz').block.id
   setBlockKind(ctx, sumId, FORMULA_KIND)
   const delay = monitorEventLoopDelay({ resolution: 1 })
@@ -343,7 +351,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet
         `${ran(m.tagged)}, ${String(m.tagged.sources.filter((s) => s.includes(CARRIERS)).length)} whole reads`,
         '3, none',
       )
-      line('the heap', `${m.bytesPerRow.toFixed(0)} bytes a row, ${m.heapMb.toFixed(1)} MB`, '68 bytes (25 + 2 × 17 + 9), 100 MB')
+      line('the heap', `${m.bytesPerRow.toFixed(1)} bytes a row, ${m.heapMb.toFixed(1)} MB`, '68 bytes (25 + 2 × 17 + 9), 100 MB')
       line('the SUM', JSON.stringify(m.first.value), String(m.first.expected))
       line('10,000 cells kept', `${m.cellsMb.toFixed(2)} MB`, '5 MB')
       line('the fixture grown', `${m.grownS.toFixed(1)} s`, 'none')

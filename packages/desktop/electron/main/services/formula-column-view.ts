@@ -1,24 +1,24 @@
-// A property read across a kept list's rows at once (FX4,
+// A kept list's rows read at once (FX4,
 // docs/plans/fx4-formulas-in-fields.md 2.13, step 7): what `FormulaWorld.across`
-// gives the evaluator for `SUM([[#invoice]][Total])`. The column is read or
-// worked out once for the whole list (`formula-kept.ts`); its numbers are
-// summed straight from its typed arrays, so SUM, AVERAGE, COUNT, COUNTA, MIN
-// and MAX make no value a row. A row that is no number, a formula row of the
-// list (read by its id, as a row's own property is) or a row still stale
-// sends the evaluator a row at a time, through `at`.
+// gives the evaluator for `SUM([[#invoice]][Total])` (`ColumnView`, a
+// property across the rows) and for `SUM([[Expenses]])` (`RowsView`, the rows'
+// own values). A column is read or worked out once for the whole list
+// (`formula-kept.ts`); the numbers are summed straight from the typed arrays
+// and the text rows counted by their kind, so SUM, AVERAGE, COUNT, COUNTA,
+// MIN and MAX make no value a row and read no text. A row that is a date, a
+// truth, a link or an error, a formula row whose result is one, or a row
+// still stale sends the evaluator a row at a time, through `at`.
 
-import type { FormulaColumn, FormulaNumbers, FormulaValue } from '@aleph/shared'
-import { CELL_FORMULA, type Cell } from './formula-cells.js'
-import type { FieldColumn, KeptList } from './formula-columns.js'
+import { approxAdd, type FormulaColumn, type FormulaNumbers, type FormulaValue } from '@aleph/shared'
+import { CELL_EMPTY, CELL_FORMULA, CELL_NUMBER, CELL_TEXT } from './formula-cells.js'
+import { numbersOf, type FieldColumn, type KeptList } from './formula-columns.js'
 
 /** How a view's rows are read for the evaluator. */
 export interface ColumnReader {
   /** A formula row of the list, read by its id. */
   byId(id: string): FormulaValue
-  /** A row's cell as a formula reads it. */
-  cell(got: { cell: Cell; formula?: string }): FormulaValue
-  /** A row still stale: pending, or a cycle when the column is being worked out. */
-  stale(): FormulaValue
+  /** Any other row, by its index in the list. */
+  row(i: number): FormulaValue
 }
 
 /** A column of one value for every row: a definition gone gives each row `#REF!`. */
@@ -27,7 +27,7 @@ export function sameEverywhere(length: number, value: FormulaValue): FormulaColu
 }
 
 /** The numbers of a column of empty items: none. */
-const NO_NUMBERS: FormulaNumbers = { count: 0, sum: 0, min: 0, max: 0 }
+const NO_NUMBERS: FormulaNumbers = { count: 0, sum: 0, min: 0, max: 0, texts: 0 }
 
 /** Items as a column, its numbers read a row at a time: a preview's. */
 export function itemsColumn(items: readonly FormulaValue[]): FormulaColumn {
@@ -46,33 +46,90 @@ function rowsLeftOf(list: KeptList, upTo: number, self: string): Int32Array | nu
   return rows
 }
 
-/** A kept list's column of one property, rows `0` to `upTo` (ABOVE reads up to the formula's place). */
-export class ColumnView implements FormulaColumn {
+/** Whether a formula row of the list stands in its rows before `upTo`. */
+function holdsFormulaRows(list: KeptList, upTo: number): boolean {
+  for (const i of list.formulaAt.keys()) if (i < upTo && list.kinds[i] === CELL_FORMULA) return true
+  return false
+}
+
+/** A kept list's rows `0` to `upTo` (ABOVE reads up to the formula's place) as the evaluator reads them one at a time, the formula's own left out. */
+abstract class ListView {
   readonly length: number
-  private readonly rows: Int32Array | null
+  protected readonly rows: Int32Array | null
   /** Whether a formula row of the list stands in the rows read. */
-  private readonly formulaRows: boolean
+  protected readonly formulaRows: boolean
 
   constructor(
-    private readonly list: KeptList,
-    private readonly column: FieldColumn,
-    private readonly upTo: number,
+    protected readonly list: KeptList,
+    protected readonly upTo: number,
     self: string,
     private readonly reader: ColumnReader,
   ) {
     this.rows = rowsLeftOf(list, upTo, self)
     this.length = this.rows?.length ?? upTo
-    let formulaRows = false
-    for (const i of list.formulaAt.keys()) if (i < upTo && list.kinds[i] === CELL_FORMULA) formulaRows = true
-    this.formulaRows = formulaRows
+    this.formulaRows = holdsFormulaRows(list, upTo)
   }
 
   at(j: number): FormulaValue {
     const i = this.rows === null ? j : (this.rows[j] ?? 0)
     const formula = this.list.kinds[i] === CELL_FORMULA ? this.list.formulaAt.get(i) : undefined
-    if (formula !== undefined) return this.reader.byId(formula)
-    const got = this.column.cellAt(i)
-    return got === null ? this.reader.stale() : this.reader.cell(got)
+    return formula === undefined ? this.reader.row(i) : this.reader.byId(formula)
+  }
+}
+
+/** A column's numbers as they are added up, a row at a time. */
+interface Adding {
+  count: number
+  sum: number
+  min: number
+  max: number
+  texts: number
+}
+
+/** One number added into a column's numbers, in the column's order. */
+function addNumber(acc: Adding, n: number): void {
+  acc.sum = approxAdd(acc.sum, n)
+  acc.count++
+  if (n < acc.min) acc.min = n
+  if (n > acc.max) acc.max = n
+}
+
+/** A formula row's result added into a column's numbers; false when it is anything but a number, text or empty. */
+function addResult(acc: Adding, v: FormulaValue): boolean {
+  if (v.kind === 'text') acc.texts++
+  else if (v.kind === 'number') addNumber(acc, v.value)
+  else return v.kind === 'empty'
+  return true
+}
+
+/** A kept list's own rows. */
+export class RowsView extends ListView implements FormulaColumn {
+  /** The numbers by the rows' kinds: a formula row by its result, which is read; null when a row or a result is anything but a number, text or empty. */
+  numbers(): FormulaNumbers | null {
+    const { kinds, nums } = this.list
+    if (!this.formulaRows) return numbersOf(kinds, nums, this.upTo)
+    const acc: Adding = { count: 0, sum: 0, min: Infinity, max: -Infinity, texts: 0 }
+    for (let j = 0; j < this.length; j++) {
+      const i = this.rows === null ? j : (this.rows[j] ?? 0)
+      const kind = kinds[i]
+      if (kind === CELL_TEXT) acc.texts++
+      else if (kind === CELL_NUMBER) addNumber(acc, nums[i] ?? 0)
+      else if (kind === CELL_FORMULA ? !addResult(acc, this.at(j)) : kind !== CELL_EMPTY) return null
+    }
+    return acc.count === 0 ? { ...acc, min: 0, max: 0 } : acc
+  }
+}
+
+/** A kept list's column of one property. */
+export class ColumnView extends ListView implements FormulaColumn {
+  constructor(
+    list: KeptList,
+    private readonly column: FieldColumn,
+    upTo: number,
+    self: string,
+    reader: ColumnReader,
+  ) {
+    super(list, upTo, self, reader)
   }
 
   numbers(): FormulaNumbers | null {

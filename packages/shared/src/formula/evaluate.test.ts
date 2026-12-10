@@ -187,6 +187,56 @@ describe('links and lists', () => {
     })
   })
 
+  it('gives the same values with a list’s rows read one by one and at once, its text counted and never added (step 7)', () => {
+    const mixed: TestWorldSpec = {
+      self: 't',
+      nodes: {
+        t: { rows: ['a', 'b', 'c', 't'], above: ['x', 'y', 'z'] },
+        a: { value: 1 },
+        b: { value: 'two' },
+        c: { formula: '=3' },
+        x: { value: 10 },
+        y: { value: 'z' },
+        z: { value: date('2026-12-25') },
+        words: { value: 'Words', rows: ['b', 'y', 'none'] },
+        none: {},
+        gone: { gone: true },
+      },
+    }
+    const formulas = [
+      `=SUM(${L('expenses')})`,
+      `=COUNT(${L('expenses')})`,
+      `=COUNTA(${L('expenses')})`,
+      `=AVERAGE(${L('expenses')};5)`,
+      `=MIN(${L('expenses')})`,
+      `=MAX(${L('expenses')})`,
+      `=COUNTIF(${L('expenses')};"paid*")`,
+      `=SUMIF(${L('expenses')};">100")`,
+      `=SUM(${L('words')})`,
+      `=COUNTA(${L('words')})`,
+      `=MAX(${L('words')})`,
+      `=AVERAGE(${L('words')})`,
+      `=SUM(${L('empty')})`,
+      `=SUM(${L('gone')})`,
+      '=SUM(CHILDREN)',
+      '=COUNTA(CHILDREN)',
+      '=SUM(ABOVE)',
+      '=COUNT(ABOVE)',
+      '=COUNTA(ABOVE)',
+      '=MAX(ABOVE)',
+    ]
+    for (const spec of [budget, mixed]) {
+      const nodes = { ...budget.nodes, ...mixed.nodes, ...spec.nodes }
+      for (const f of formulas) expect(value(f, { ...spec, nodes, across: true }), f).toBe(value(f, { ...spec, nodes }))
+    }
+    expect(value(`=COUNTA(${L('words')})`, { ...mixed, across: true })).toBe('2')
+    expect(value(`=SUM(${L('words')})`, { ...mixed, across: true })).toBe('0')
+    const { reads } = run(`=SUM(${L('expenses')})+SUM(ABOVE)`, { ...budget, across: true })
+    expect([...reads.rows]).toEqual(['expenses'])
+    expect(reads.above).toBe(true)
+    expect(reads.fieldsAcross.size).toBe(0)
+  })
+
   it('carries a node gone and a cycle as #REF!', () => {
     const spec: TestWorldSpec = {
       self: 'a',

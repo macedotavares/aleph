@@ -4,7 +4,10 @@
 // search node's results), its cell's kind and number, a 32-bit hash of its
 // block's id, and its place in the list's rows sorted by that hash. Only a
 // formula row keeps its id (the evaluator leaves the formula's own row out by
-// it), and only a row whose cell is no number keeps its value.
+// it). No row keeps its text (FX4 step 7): the kind says a row is text, a
+// link or another value, a date and a truth are held as numbers
+// (`formula-cells.ts`, `packCell`), and the value itself is read from the
+// row's block when a formula asks for it (`formula-rows-asked.ts`).
 //
 // A change set names blocks by id: the hash finds the rows that may be it in
 // a binary search, and the read that fetches their cells confirms each by its
@@ -15,11 +18,12 @@
 // A list keeps a column for each property read across its rows (FX4,
 // docs/plans/fx4-formulas-in-fields.md 2.13, `FieldColumn`): a stored
 // property's row is its value's cell and its value block's hash (17 bytes), a
-// computed one's its cell alone (9 bytes). A row stale is read or worked out
-// again when a formula next reads it (`formula-field-columns.ts`).
+// computed one's its cell alone (9 bytes), with its text or its error kept by
+// row, since no block holds those. A row stale is read or worked out again
+// when a formula next reads it (`formula-field-columns.ts`).
 
 import { approxAdd, type FormulaNumbers, type FormulaRow, type FormulaValue } from '@aleph/shared'
-import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
+import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_TEXT, CELL_VALUE, packCell, unpackCell, type Cell } from './formula-cells.js'
 
 /** A block id's 32-bit hash (FNV-1a over its UTF-16 code units). */
 export function rowHash(id: string): number {
@@ -37,8 +41,10 @@ export type RowHash = (id: string) => number
 /**
  * A list's rows as a read gives them, in the list's order, sent between
  * threads: each row's identity, cell kind, number and id hash, the rows
- * sorted by hash, and the ids of its formula rows and the values of its rows
- * whose cell is no number, by row.
+ * sorted by hash, and the ids of its formula rows, by row. No text: a
+ * million carriers' names are never read, kept or sent. `nums` is empty
+ * while no row holds a number but zero: a tag's carriers, named in words,
+ * keep 17 bytes a row.
  */
 export interface ListColumns {
   rowids: Float64Array
@@ -47,28 +53,10 @@ export interface ListColumns {
   hashes: Int32Array
   order: Int32Array
   formulas: Array<[number, string]>
-  own: OwnValues
 }
 
-/** The values of a read's rows whose cell is no number, in row order: each one's row (`at`) beside it, two arrays and no pair a row. */
-export interface OwnValues {
-  at: number[]
-  values: Array<FormulaValue | string>
-}
-
-/** The value a read holds for row `i`, found by a binary search of its rows. */
-export function ownValueAt(own: OwnValues, i: number): FormulaValue | string | undefined {
-  let lo = 0
-  let hi = own.at.length - 1
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1
-    const at = own.at[mid] ?? 0
-    if (at === i) return own.values[mid]
-    if (at < i) lo = mid + 1
-    else hi = mid - 1
-  }
-  return undefined
-}
+/** What a column holds of a row whose value is read from its block when a formula asks for it. */
+export const ASK = 'ask'
 
 /** Rows gathered one at a time, then made columns. */
 export class ColumnsBuilder {
@@ -77,21 +65,20 @@ export class ColumnsBuilder {
   private readonly nums: number[] = []
   private readonly hashes: number[] = []
   private readonly formulas: Array<[number, string]> = []
-  private readonly own: OwnValues = { at: [], values: [] }
+  /** Whether a row holds a number but zero. */
+  private numbered = false
 
   constructor(private readonly hash: RowHash) {}
 
   push(id: string, rowid: number, cell: Cell): void {
     const i = this.rowids.length
+    const packed = packCell(cell)
     this.rowids.push(rowid)
-    this.kinds.push(cell.kind)
-    this.nums.push(cell.kind === CELL_NUMBER ? cell.num : 0)
+    this.kinds.push(packed.kind)
+    this.nums.push(packed.num)
+    if (packed.num !== 0) this.numbered = true
     this.hashes.push(this.hash(id))
     if (cell.kind === CELL_FORMULA) this.formulas.push([i, id])
-    else if (cell.kind === CELL_VALUE || cell.kind === CELL_LINK) {
-      this.own.at.push(i)
-      this.own.values.push(cell.kind === CELL_VALUE ? cell.value : cell.target)
-    }
   }
 
   done(): ListColumns {
@@ -99,11 +86,10 @@ export class ColumnsBuilder {
     return {
       rowids: Float64Array.from(this.rowids),
       kinds: Uint8Array.from(this.kinds),
-      nums: Float64Array.from(this.nums),
+      nums: this.numbered ? Float64Array.from(this.nums) : new Float64Array(0),
       hashes,
       order: hashOrder(hashes),
       formulas: this.formulas,
-      own: this.own,
     }
   }
 }
@@ -161,15 +147,20 @@ function rowsWithHash(hashes: Int32Array, order: Int32Array, hash: number): numb
   return out
 }
 
-/** The numbers of a column's rows before `upTo` read from its arrays, in order; null when a row is anything but a number or empty. */
-function numbersOf(kinds: Uint8Array, nums: Float64Array, upTo: number): FormulaNumbers | null {
+/** The numbers of a column's rows before `upTo` read from its arrays, in order, its text rows counted; null when a row is anything but a number, text or empty. */
+export function numbersOf(kinds: Uint8Array, nums: Float64Array, upTo: number): FormulaNumbers | null {
   let sum = 0
   let count = 0
+  let texts = 0
   let min = Infinity
   let max = -Infinity
   for (let i = 0; i < upTo; i++) {
     const kind = kinds[i]
     if (kind === CELL_EMPTY) continue
+    if (kind === CELL_TEXT) {
+      texts++
+      continue
+    }
     if (kind !== CELL_NUMBER) return null
     const n = nums[i] ?? 0
     sum = approxAdd(sum, n)
@@ -177,7 +168,7 @@ function numbersOf(kinds: Uint8Array, nums: Float64Array, upTo: number): Formula
     if (n < min) min = n
     if (n > max) max = n
   }
-  return count === 0 ? { count, sum: 0, min: 0, max: 0 } : { count, sum, min, max }
+  return count === 0 ? { count, sum: 0, min: 0, max: 0, texts } : { count, sum, min, max, texts }
 }
 
 /** The largest whole number a kept sum holds: below it, adding and taking away whole numbers is exact, as LibreOffice's tolerance leaves them (2^47). */
@@ -188,12 +179,14 @@ function wholeFits(n: number, sum: number): boolean {
   return Number.isInteger(n) && Math.abs(n) < WHOLE_LIMIT && Math.abs(sum + n) < WHOLE_LIMIT
 }
 
-/** A whole column's numbers, kept (FX4 step 7): its rows not stale, while each is a whole number or empty. */
+/** A whole column's numbers, kept (FX4 step 7): its rows not stale, while each is a whole number, text or empty. */
 export interface KeptNumbers {
   sum: number
   count: number
   min: number
   max: number
+  /** How many rows are text. */
+  texts: number
   /** Whether min and max still hold: a row taken away that held one leaves them to be read again. */
   extremes: boolean
 }
@@ -201,11 +194,26 @@ export interface KeptNumbers {
 /** A row of a property column to read or work out again. */
 export const CELL_STALE = 255
 
-/** The numbers of rows read, kept as a column keeps them (FX4 step 7): null when a row is anything but a whole number that fits, or empty. */
+/** A property column's row as a formula reads it: its cell, and a formula value's id. */
+export interface ColumnCell {
+  readonly cell: Cell
+  readonly formula?: string
+}
+
+/** Whether a column's byte says the row's value is held outside its number: text, a link's target, another value. */
+function asksBlock(kind: number): boolean {
+  return kind === CELL_TEXT || kind === CELL_LINK || kind === CELL_VALUE
+}
+
+/** The numbers of rows read, kept as a column keeps them (FX4 step 7): null when a row is anything but a whole number that fits, text or empty. */
 export function keptNumbersOf(kinds: Uint8Array, nums: Float64Array): KeptNumbers | null {
-  const kept: KeptNumbers = { sum: 0, count: 0, min: 0, max: 0, extremes: true }
+  const kept: KeptNumbers = { sum: 0, count: 0, min: 0, max: 0, texts: 0, extremes: true }
   for (let i = 0; i < kinds.length; i++) {
     if (kinds[i] === CELL_EMPTY) continue
+    if (kinds[i] === CELL_TEXT) {
+      kept.texts++
+      continue
+    }
     const n = nums[i] ?? 0
     if (kinds[i] !== CELL_NUMBER || !wholeFits(n, kept.sum)) return null
     kept.min = kept.count === 0 ? n : Math.min(kept.min, n)
@@ -218,17 +226,19 @@ export function keptNumbersOf(kinds: Uint8Array, nums: Float64Array): KeptNumber
 
 /**
  * A property read across a kept list's rows (FX4 2.13), row for row with the
- * list: each row's cell kind and number, the value or the link's target of a
- * row whose cell is no number, a formula value's id; for a stored property,
- * its value block's hash and the rows sorted by it, so a change set naming
- * the value block finds its rows with no statement.
+ * list: each row's cell kind and number, a formula value's id; for a stored
+ * property, its value block's hash and the rows sorted by it, so a change
+ * set naming the value block finds its rows with no statement. A stored
+ * row's text, link or other value is read from its value block when asked
+ * (`ASK`); a computed row's text or error is kept here, by row.
  */
 export class FieldColumn {
   kinds: Uint8Array
   nums: Float64Array
   hashes: Int32Array
   order: Int32Array
-  readonly own = new Map<number, FormulaValue | string>()
+  /** A computed column's values that no number holds: a row's text, or its error. */
+  private readonly own = new Map<number, FormulaValue>()
   readonly formulaAt = new Map<number, string>()
   /** How many rows are stale. */
   stale: number
@@ -256,7 +266,7 @@ export class FieldColumn {
     this.stale = n
     this.firstStale = 0
     // No row set yet: the numbers of none, each row added as it is set, so a column worked out whole has its numbers when it ends.
-    this.kept = { sum: 0, count: 0, min: 0, max: 0, extremes: true }
+    this.kept = { sum: 0, count: 0, min: 0, max: 0, texts: 0, extremes: true }
   }
 
   /** The numbers, hashes and hash order made for every row, once a row is set one at a time. */
@@ -274,31 +284,27 @@ export class FieldColumn {
     return this.kinds.length
   }
 
-  /** Row `i`'s cell, a formula value's id with it; null while it is stale. */
-  cellAt(i: number): { cell: Cell; formula?: string } | null {
-    switch (this.kinds[i]) {
-      case CELL_NUMBER:
-        return { cell: { kind: CELL_NUMBER, num: this.nums[i] ?? 0 } }
-      case CELL_FORMULA: {
-        const formula = this.formulaAt.get(i)
-        return formula === undefined ? { cell: { kind: CELL_EMPTY } } : { cell: { kind: CELL_FORMULA }, formula }
-      }
-      case CELL_LINK: {
-        const target = this.own.get(i)
-        return { cell: typeof target === 'string' ? { kind: CELL_LINK, target } : { kind: CELL_EMPTY } }
-      }
-      case CELL_VALUE: {
-        const v = this.own.get(i)
-        return { cell: v === undefined || typeof v === 'string' ? { kind: CELL_EMPTY } : { kind: CELL_VALUE, value: v } }
-      }
-      case CELL_STALE:
-        return null
-      default:
-        return { cell: { kind: CELL_EMPTY } }
+  /** Row `i`'s cell, a formula value's id with it; `ASK` for a stored row whose value its block holds; null while it is stale. */
+  cellAt(i: number): ColumnCell | typeof ASK | null {
+    const kind = this.kinds[i] ?? CELL_EMPTY
+    if (kind === CELL_STALE) return null
+    if (kind === CELL_FORMULA) {
+      const formula = this.formulaAt.get(i)
+      return formula === undefined ? { cell: { kind: CELL_EMPTY } } : { cell: { kind: CELL_FORMULA }, formula }
     }
+    const held = unpackCell(kind, this.nums[i] ?? 0)
+    if (held !== null) return { cell: held }
+    if (!this.computed) return ASK
+    const v = this.own.get(i)
+    return { cell: v === undefined ? { kind: CELL_EMPTY } : { kind: CELL_VALUE, value: v } }
   }
 
-  /** The numbers of its rows before `upTo`, in order, for the aggregates; null when a row is anything but a number or empty, or stale. */
+  /** Whether row `i`'s value is read from its block when asked. */
+  asks(i: number): boolean {
+    return !this.computed && asksBlock(this.kinds[i] ?? CELL_EMPTY)
+  }
+
+  /** The numbers of its rows before `upTo`, in order, for the aggregates; null when a row is anything but a number, text or empty, or stale. */
   numbersUpTo(upTo: number): FormulaNumbers | null {
     if (upTo < this.length) return numbersOf(this.kinds, this.nums, upTo)
     if (this.stale > 0) return null
@@ -336,46 +342,58 @@ export class FieldColumn {
   /** Row `i`'s number taken out of the kept numbers, as it goes stale or is set again. */
   private keptLess(i: number): void {
     const kept = this.kept
-    if (kept === null || this.kinds[i] !== CELL_NUMBER) return
+    if (kept === null) return
+    if (this.kinds[i] === CELL_TEXT) kept.texts--
+    if (this.kinds[i] !== CELL_NUMBER) return
     const n = this.nums[i] ?? 0
     kept.sum -= n
     kept.count--
     if (n === kept.min || n === kept.max) kept.extremes = false
   }
 
-  /** Row `i`'s new cell added into the kept numbers: a number by its value alone, anything else lets them go. */
-  private keptMore(cell: Cell): void {
+  /** A row's new kind and number added into the kept numbers: a number by its value alone, text counted, anything else lets them go. */
+  private keptMore(kind: number, num: number): void {
     const kept = this.kept
-    if (kept === null || cell.kind === CELL_EMPTY) return
-    if (cell.kind !== CELL_NUMBER || !wholeFits(cell.num, kept.sum)) {
+    if (kept === null || kind === CELL_EMPTY) return
+    if (kind === CELL_TEXT) {
+      kept.texts++
+      return
+    }
+    if (kind !== CELL_NUMBER || !wholeFits(num, kept.sum)) {
       this.kept = null
       return
     }
-    kept.sum += cell.num
+    kept.sum += num
     kept.count++
     if (kept.count === 1) {
-      kept.min = kept.max = cell.num
+      kept.min = kept.max = num
       kept.extremes = true
     } else if (kept.extremes) {
-      kept.min = Math.min(kept.min, cell.num)
-      kept.max = Math.max(kept.max, cell.num)
+      kept.min = Math.min(kept.min, num)
+      kept.max = Math.max(kept.max, num)
     }
   }
 
   /** Row `i` set: its cell, a formula value's id for a formula, its value block's hash for a stored property. */
   set(i: number, cell: Cell, formula: string | null, hash: number): void {
+    const { kind, num } = packCell(cell)
+    this.put(i, kind, num, formula, hash)
+    // A computed row's text or error is kept: no block holds it.
+    if (this.computed && cell.kind === CELL_VALUE && asksBlock(kind)) this.own.set(i, cell.value)
+  }
+
+  /** Row `i` set from what a read carries of it: its kind, its number, a formula value's id, its value block's hash. */
+  put(i: number, kind: number, num: number, formula: string | null, hash: number): void {
     this.ready()
     this.summed = undefined
     if (this.kinds[i] === CELL_STALE) this.stale--
     else this.keptLess(i)
-    this.keptMore(cell)
-    this.own.delete(i)
-    this.formulaAt.delete(i)
-    this.kinds[i] = cell.kind
-    this.nums[i] = cell.kind === CELL_NUMBER ? cell.num : 0
-    if (cell.kind === CELL_VALUE) this.own.set(i, cell.value)
-    else if (cell.kind === CELL_LINK) this.own.set(i, cell.target)
-    else if (cell.kind === CELL_FORMULA && formula !== null) this.formulaAt.set(i, formula)
+    this.keptMore(kind, num)
+    if (this.own.size > 0) this.own.delete(i)
+    if (this.formulaAt.size > 0) this.formulaAt.delete(i)
+    this.kinds[i] = kind
+    this.nums[i] = num
+    if (kind === CELL_FORMULA && formula !== null) this.formulaAt.set(i, formula)
     if (!this.computed && this.hashes[i] !== hash) {
       this.hashes[i] = hash
       this.moved.add(i)
@@ -394,7 +412,6 @@ export class FieldColumn {
     hashes: Int32Array
     order?: Int32Array
     numbers?: KeptNumbers | null
-    own: Iterable<[number, FormulaValue | string]>
     formulas: Iterable<[number, string]>
   }): void {
     this.kinds = read.kinds
@@ -405,7 +422,6 @@ export class FieldColumn {
     }
     this.own.clear()
     this.formulaAt.clear()
-    for (const [i, v] of read.own) this.own.set(i, v)
     for (const [i, id] of read.formulas) this.formulaAt.set(i, id)
     this.moved.clear()
     this.stale = 0
@@ -528,42 +544,6 @@ export interface PlacedRow {
   j: number
 }
 
-/**
- * A list's values that are no number, by row (a text, a date, a link's
- * target): the read's pairs taken as they come, in row order, with no copy,
- * and the rows set since kept over them. A million carriers' names land
- * with no map made of them (FX4 step 7).
- */
-class RowValues {
-  private read: OwnValues = { at: [], values: [] }
-  private readonly changed = new Map<number, FormulaValue | string | null>()
-
-  /** The values of a read, in row order. */
-  take(read: OwnValues): void {
-    this.read = read
-    this.changed.clear()
-  }
-
-  clear(): void {
-    this.take({ at: [], values: [] })
-  }
-
-  get(i: number): FormulaValue | string | undefined {
-    const changed = this.changed.get(i)
-    if (changed !== undefined) return changed ?? undefined
-    return ownValueAt(this.read, i)
-  }
-
-  set(i: number, v: FormulaValue | string): void {
-    this.changed.set(i, v)
-  }
-
-  delete(i: number): void {
-    if (this.get(i) === undefined) this.changed.delete(i)
-    else this.changed.set(i, null)
-  }
-}
-
 /** A list a formula reads, as columns. */
 export class KeptList {
   search = false
@@ -587,8 +567,6 @@ export class KeptList {
   formulaAt = new Map<number, string>()
   /** The ids of its formula rows: a change of their value reaches this list's readers. */
   formulaRows = new Set<string>()
-  /** The value, or the link's target, of each row whose cell is no number, by row. */
-  readonly own = new RowValues()
 
   constructor(readonly node: string) {}
 
@@ -612,7 +590,6 @@ export class KeptList {
   set(columns: ListColumns | null): void {
     this.formulaAt.clear()
     this.formulaRows.clear()
-    this.own.clear()
     this.columns.clear()
     this.version++
     if (columns === null) {
@@ -634,7 +611,6 @@ export class KeptList {
       this.formulaAt.set(i, id)
       this.formulaRows.add(id)
     }
-    this.own.take(columns.own)
   }
 
   /** The rows whose block's id hashes to `hash`: those that may be it, which a read confirms. */
@@ -647,26 +623,19 @@ export class KeptList {
     for (const column of this.columns.values()) column.staleRow(i)
   }
 
-  /** The cell of row `i`; a formula row's when `isFormula` says its id is still a formula. */
-  cellAt(i: number, isFormula: (id: string) => boolean): Cell {
-    switch (this.kinds[i]) {
-      case CELL_NUMBER:
-        return { kind: CELL_NUMBER, num: this.nums[i] ?? 0 }
-      case CELL_FORMULA: {
-        const id = this.formulaAt.get(i)
-        return id !== undefined && isFormula(id) ? { kind: CELL_FORMULA } : { kind: CELL_EMPTY }
-      }
-      case CELL_LINK: {
-        const target = this.own.get(i)
-        return typeof target === 'string' ? { kind: CELL_LINK, target } : { kind: CELL_EMPTY }
-      }
-      case CELL_VALUE: {
-        const v = this.own.get(i)
-        return v === undefined || typeof v === 'string' ? { kind: CELL_EMPTY } : { kind: CELL_VALUE, value: v }
-      }
-      default:
-        return { kind: CELL_EMPTY }
+  /** The cell of row `i`; a formula row's when `isFormula` says its id is still a formula; `ASK` for a row whose value its block holds. */
+  cellAt(i: number, isFormula: (id: string) => boolean): Cell | typeof ASK {
+    const kind = this.kinds[i] ?? CELL_EMPTY
+    if (kind === CELL_FORMULA) {
+      const id = this.formulaAt.get(i)
+      return id !== undefined && isFormula(id) ? { kind: CELL_FORMULA } : { kind: CELL_EMPTY }
     }
+    return unpackCell(kind, this.nums[i] ?? 0) ?? ASK
+  }
+
+  /** Whether row `i`'s value is read from its block when asked. */
+  asks(i: number): boolean {
+    return asksBlock(this.kinds[i] ?? CELL_EMPTY)
   }
 
   /** The rows before `upTo` as the evaluator names them: a formula row by its id, any other by its index. */
@@ -679,15 +648,14 @@ export class KeptList {
   /** Row `i`'s cell set from a read of block `id`; null for a row gone (the list's own read takes it away). */
   setCell(i: number, id: string, cell: Cell | null): void {
     const was = this.formulaAt.get(i)
-    this.own.delete(i)
     this.formulaAt.delete(i)
     if (was !== undefined && ![...this.formulaAt.values()].includes(was)) this.formulaRows.delete(was)
-    const kind = cell === null ? CELL_EMPTY : cell.kind
+    const { kind, num } = cell === null ? { kind: CELL_EMPTY, num: 0 } : packCell(cell)
     this.kinds[i] = kind
-    this.nums[i] = cell?.kind === CELL_NUMBER ? cell.num : 0
-    if (cell?.kind === CELL_VALUE) this.own.set(i, cell.value)
-    else if (cell?.kind === CELL_LINK) this.own.set(i, cell.target)
-    else if (kind === CELL_FORMULA) {
+    // The numbers are made with the first row that holds one.
+    if (num !== 0 && this.nums.length === 0) this.nums = new Float64Array(this.length)
+    this.nums[i] = num
+    if (kind === CELL_FORMULA) {
       this.formulaAt.set(i, id)
       this.formulaRows.add(id)
     }
@@ -701,14 +669,14 @@ export class KeptList {
    */
   splice(gone: ReadonlySet<number>, placed: readonly PlacedRow[]): void {
     const n = this.length - gone.size + placed.length
+    const numbered = this.nums.length > 0 || placed.some((p) => p.from.nums.length > 0)
     const next: ListColumns = {
       rowids: new Float64Array(n),
       kinds: new Uint8Array(n),
-      nums: new Float64Array(n),
+      nums: new Float64Array(numbered ? n : 0),
       hashes: new Int32Array(n),
       order: new Int32Array(n),
       formulas: [],
-      own: { at: [], values: [] },
     }
     const moved = new Int32Array(this.length).fill(-1)
     const fresh: number[] = []
@@ -716,29 +684,25 @@ export class KeptList {
     for (const p of placed) byAt.set(p.at, [...(byAt.get(p.at) ?? []), p])
     let w = 0
     let kept = 0
-    const put = (from: ListColumns | KeptList, j: number, formula: string | undefined, own: FormulaValue | string | undefined) => {
+    const put = (from: ListColumns | KeptList, j: number, formula: string | undefined) => {
       next.rowids[w] = from.rowids[j] ?? 0
       next.kinds[w] = from.kinds[j] ?? CELL_EMPTY
       next.nums[w] = from.nums[j] ?? 0
       next.hashes[w] = from.hashes[j] ?? 0
       if (formula !== undefined) next.formulas.push([w, formula])
-      if (own !== undefined) {
-        next.own.at.push(w)
-        next.own.values.push(own)
-      }
       w++
     }
     const placeAt = (at: number) => {
       for (const p of byAt.get(at) ?? []) {
         fresh.push(w)
-        put(p.from, p.j, p.from.formulas.find(([j]) => j === p.j)?.[1], ownValueAt(p.from.own, p.j))
+        put(p.from, p.j, p.from.formulas.find(([j]) => j === p.j)?.[1])
       }
     }
     for (let i = 0; i < this.length; i++) {
       if (gone.has(i)) continue
       placeAt(kept++)
       moved[i] = w
-      put(this, i, this.formulaAt.get(i), this.own.get(i))
+      put(this, i, this.formulaAt.get(i))
     }
     placeAt(kept)
     next.order = this.mergedOrder(moved, fresh, next.hashes)

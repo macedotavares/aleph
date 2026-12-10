@@ -74,7 +74,7 @@ function toBoolean(v: FormulaValue): boolean | ErrorValue {
   }
 }
 
-/** Each argument given, where a value or a list is taken, and its column's numbers when it is a field across a list's rows of numbers alone (FX4). */
+/** Each argument given, where a value or a list is taken, and its column's numbers when it is a list's rows, or a field across them, of numbers and text alone (FX4). */
 function* argsOf(call: FormulaCall): Generator<{ arg: Arg; kept: FormulaNumbers | null }> {
   for (let i = 0; i < call.count; i++) {
     if (call.missing(i)) continue
@@ -252,7 +252,7 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     run(call) {
       let n = 0
       for (const { arg, kept } of argsOf(call)) {
-        if (kept !== null) n += kept.count
+        if (kept !== null) n += kept.count + kept.texts
         else for (const { v } of itemsOf(arg)) if (v.kind !== 'empty') n++
       }
       return num(n)

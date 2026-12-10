@@ -12,10 +12,11 @@
 //   a formula is, under its key (`formulaCellKey`), with THIS its node. It is
 //   made when something reads it and kept until a rebuild, or until its node
 //   stops having the property. It holds its value and the ids of the value
-//   blocks it read (2.12, `KeptCell`), about 400 bytes: its node's slots come
-//   with its evaluation, read in one statement for every cell a pass works out
-//   (`prefetch`), and are kept nowhere; its own node and the definitions it
-//   read are found by its key and by its definition, with no entry of its own.
+//   blocks it read (2.12, `KeptCell`): its node's slots come with its
+//   evaluation, read in one statement for every cell a pass works out or a
+//   window asks for (`prefetch`), and are kept nowhere; its own node and the
+//   definitions it read are found by its key and by its definition, with no
+//   entry of its own.
 // - Reverse maps say who read a node's properties (`byHolder`) and who read a
 //   definition (`byDef`); `take` marks them stale from the change set's
 //   `fields`, `tags`, `blocks` and the definitions it names.
@@ -86,12 +87,19 @@ export interface KeptF {
   holders?: readonly string[]
 }
 
-/** A cell kept (2.12): its value, and what it read, as the ids of the values it read alone when that is all. */
+/**
+ * A cell kept (2.12): its value, and what it read. A cell that read values
+ * alone, as most do (its node's Price and Quantity), keeps their ids and
+ * nothing else: the first two in fields of its own, since an array for them
+ * is 64 bytes a cell (FX4 step 7).
+ */
 export class KeptCell implements KeptF {
   value: FormulaValue | null = null
   stale = true
-  private values: readonly string[] | null = null
-  private other: Reads | null = null
+  private first: string | null = null
+  private second: string | null = null
+  /** The values past the second, or everything it read when that is more than values; null with no read kept. */
+  private rest: readonly string[] | Reads | null = null
 
   constructor(
     readonly id: string,
@@ -100,19 +108,29 @@ export class KeptCell implements KeptF {
   ) {}
 
   get reads(): Reads | null {
-    if (this.other !== null) return this.other
-    return this.values === null ? null : { values: this.values, lists: NONE, whole: NO_SET, clock: false, holders: NONE, defs: NONE }
+    const rest = this.rest
+    if (rest === null) return null
+    if (!Array.isArray(rest)) return rest as Reads
+    const values = [...(this.first === null ? NONE : [this.first]), ...(this.second === null ? NONE : [this.second]), ...(rest as readonly string[])]
+    return { values, lists: NONE, whole: NO_SET, clock: false, holders: NONE, defs: NONE }
   }
 
   /** Kept as the ids of the values read when that is all; its own node and its definitions are found by its key, and left out. */
   set reads(r: Reads | null) {
-    this.other = null
-    this.values = null
+    this.first = null
+    this.second = null
+    this.rest = null
     if (r === null) return
     const own = cellKeyParts(this.id)?.holder
     const holders = [...r.holders].filter((h) => h !== own)
-    if (r.clock || r.whole.size > 0 || !isEmpty(r.lists) || holders.length > 0) this.other = { ...r, holders, defs: NONE }
-    else this.values = [...r.values]
+    if (r.clock || r.whole.size > 0 || !isEmpty(r.lists) || holders.length > 0) {
+      this.rest = { ...r, holders, defs: NONE }
+      return
+    }
+    const [first = null, second = null, ...rest] = r.values
+    this.first = first
+    this.second = second
+    this.rest = rest.length === 0 ? NONE : rest
   }
 }
 
@@ -417,21 +435,38 @@ export class KeptFields {
     return readSlots(db, [parts.holder], [parts.def, ...(f.parsed?.links ?? [])], mark).get(parts.holder) ?? new Map<string, Slot>()
   }
 
-  /** The slots of the stale cells a pass is about to work out, read in one statement for each definition; kept until `endBatch`. */
-  prefetch(db: Database, stale: Iterable<string>, mark: '.' | ','): void {
+  /**
+   * The slots the cells of `keys` read of their nodes, in one statement for
+   * each definition (FX4 step 7), kept until `endBatch` and nowhere after:
+   * each cell's property, and those its formula links. `asked`: a window's
+   * keys (2.14), which are no cells yet; a pass's stale set names kept cells
+   * among formulas, and those alone are read.
+   */
+  prefetch(db: Database, keys: Iterable<string>, mark: '.' | ',', asked = false): void {
     const byDef = new Map<string, string[]>()
-    for (const key of stale) {
-      const parts = this.cells.has(key) ? cellKeyParts(key) : null
+    for (const key of keys) {
+      const parts = asked || this.cells.has(key) ? cellKeyParts(key) : null
       if (parts === null) continue
       const holders = byDef.get(parts.def)
       if (holders === undefined) byDef.set(parts.def, [parts.holder])
       else holders.push(parts.holder)
     }
     for (const [def, holders] of byDef) {
-      if (holders.length < 2) continue
       const links = this.def(db, def).column?.parsed?.links ?? []
-      for (const [holder, slots] of readSlots(db, holders, [def, ...links], mark)) this.batch.set(holder, slots)
+      for (const [holder, slots] of readSlots(db, holders, [def, ...links], mark)) this.batchMore(holder, slots)
     }
+  }
+
+  /** A node's slots added to the batch: a node with cells of two definitions holds the slots of both. */
+  private batchMore(holder: string, slots: Map<string, Slot>): void {
+    const held = this.batch.get(holder)
+    if (held === undefined) this.batch.set(holder, slots)
+    else for (const [def, slot] of slots) held.set(def, slot)
+  }
+
+  /** A node's slots in the batch being read, for the world of a window's read of one of its keys. */
+  batchOf(holder: string): ReadonlyMap<string, Slot> | null {
+    return this.batch.get(holder) ?? null
   }
 
   endBatch(): void {

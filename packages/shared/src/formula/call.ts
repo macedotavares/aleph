@@ -13,7 +13,7 @@ export interface Scalar {
   readonly from?: string
 }
 
-/** A list's items, the formula's own node left out; a field read across a list's rows (FX4) keeps its column, whose numbers the aggregates read at once. */
+/** A list's items, the formula's own node left out; a list read at once (FX4) keeps its column, whose numbers the aggregates read with no item made. */
 interface List {
   readonly kind: 'list'
   readonly items: readonly FormulaValue[]

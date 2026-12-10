@@ -8,7 +8,7 @@ export { escapeFormulaMarkup, formulaShownText, formulaStoredText } from './stor
 export { rowValue } from './row-value.js'
 export { readNumber, formatNumber, approxAdd } from './numbers.js'
 export { FORMULA_SIGNATURES } from './functions.js'
-export { toText as formulaValueText, ERRORS as FORMULA_ERRORS } from './values.js'
+export { toText as formulaValueText, ERRORS as FORMULA_ERRORS, dayNumber as formulaDayNumber, fromDayNumber as formulaDateOfDayNumber } from './values.js'
 export { errorDetail, formulaErrorWords, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, type ErrorDetail } from './words.js'
 export { formulaShown, groupedNumber, type FormulaShown } from './shown.js'
 export { formulaRowShown, type FormulaRowShown } from './row-shown.js'

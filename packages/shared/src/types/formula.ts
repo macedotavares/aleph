@@ -140,26 +140,27 @@ export interface FormulaWorld {
   /** The value of a node's field, by the field's definition id (FX4). */
   field(node: FormulaRow, field: string): FormulaValue
   /**
-   * A field read across a list's rows at once (FX4): `of`'s rows, or with
-   * null the rows above `self`, the formula's own node left out as `rows`
-   * leaves it out. Null for a node gone. A world without it is read a row at
-   * a time, through `rows`, `above` and `field`.
+   * A list's rows read at once (FX4): `of`'s rows, or with null the rows
+   * above `self`, the formula's own node left out as `rows` leaves it out;
+   * each row's value of `field`, or with null its own value. Null for a node
+   * gone. A world without it is read a row at a time, through `rows`, `above`,
+   * `value` and `field`.
    */
-  across?(of: string | null, field: string): FormulaColumn | null
+  across?(of: string | null, field: string | null): FormulaColumn | null
   /** Today, in the workspace's zone (`YYYY-MM-DD`). */
   readonly today: string
 }
 
-/** A field across a list's rows, as `FormulaWorld.across` gives it: an item a row, and its numbers at once. */
+/** A list's rows, or a field across them, as `FormulaWorld.across` gives them: an item a row, and its numbers at once. */
 export interface FormulaColumn {
   readonly length: number
   /** Item `i`'s value, `i` from 0. */
   at(i: number): FormulaValue
-  /** What SUM, AVERAGE, COUNT, COUNTA, MIN and MAX read of it with no item a row; null when an item is anything but a number or empty. */
+  /** What SUM, AVERAGE, COUNT, COUNTA, MIN and MAX read of it with no item a row; null when an item is anything but a number, text or empty. */
   numbers(): FormulaNumbers | null
 }
 
-/** A column's numbers, its empty items left out. */
+/** A column's numbers, its empty items left out and its text items counted alone. */
 export interface FormulaNumbers {
   readonly count: number
   /** Their sum, added in the column's order as SUM adds them. */
@@ -167,6 +168,8 @@ export interface FormulaNumbers {
   /** The least and the greatest; 0 when there are none. */
   readonly min: number
   readonly max: number
+  /** How many items are text: COUNTA counts them, and no other aggregate reads them, so their text is never asked for. */
+  readonly texts: number
 }
 
 /** What one evaluation read: FX2 runs the formula again when a write changes any of it. */

@@ -18,9 +18,22 @@ import { createBlock } from './block-edits.js'
 import { getOrCreateDate } from './calendar-dates.js'
 import type { Ctx } from './context.js'
 import { pinBlock } from './favorites.js'
-import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, cellOf } from './formula-cells.js'
-import { ownValueAt, rowHash, type ListColumns } from './formula-columns.js'
-import { firstPlace, nodeKind, readCells, readFormulas, readFormulasAmong, readListColumns, readNamedRows } from './formula-world.js'
+import {
+  CELL_BOOLEAN,
+  CELL_DATE,
+  CELL_DATE_TIME,
+  CELL_EMPTY,
+  CELL_FORMULA,
+  CELL_LINK,
+  CELL_NUMBER,
+  CELL_TEXT,
+  CELL_VALUE,
+  cellOf,
+  packCell,
+  unpackCell,
+} from './formula-cells.js'
+import { rowHash, type ListColumns } from './formula-columns.js'
+import { firstPlace, nodeKind, readCells, readCellsAt, readFormulas, readFormulasAmong, readListColumns, readNamedRows } from './formula-world.js'
 import { createPlacement } from './placement-edits.js'
 import { setBlockKind } from './search.js'
 import { trashBlock } from './trash.js'
@@ -71,6 +84,48 @@ describe('a row’s cell', () => {
     // A calendar day is its date.
     expect(cellOf('2026-12-09 Wednesday', null, '.', '2026-12-09')).toEqual({ kind: CELL_VALUE, value: { kind: 'date', day: '2026-12-09' } })
   })
+
+  it('is kept by a column as a byte and a number: a date and a truth whole, text, a link and an error by their kind alone', () => {
+    const held = [
+      cellOf('12.40', null, '.'),
+      cellOf('', null, '.'),
+      cellOf('=1+1', FORMULA_KIND, '.'),
+      cellOf('2026-12-09 Wednesday', null, '.', '2026-12-09'),
+      cellOf('<2026-12-09 Wed 14:30>', null, '.'),
+      cellOf('<2026-12-09 Wed 00:00>', null, '.'),
+      cellOf('TRUE', null, '.'),
+      cellOf('false', null, '.'),
+    ]
+    for (const cell of held) {
+      const { kind, num } = packCell(cell)
+      expect(unpackCell(kind, num), JSON.stringify(cell)).toEqual(cell)
+    }
+    expect(held.map((cell) => packCell(cell).kind)).toEqual([
+      CELL_NUMBER,
+      CELL_EMPTY,
+      CELL_FORMULA,
+      CELL_DATE,
+      CELL_DATE_TIME,
+      CELL_DATE_TIME,
+      CELL_BOOLEAN,
+      CELL_BOOLEAN,
+    ])
+    // Text, a link's target and an error are their blocks' to give: the column holds their kind.
+    const asked = [
+      cellOf('Some words', null, '.'),
+      cellOf(`[[id:${PROJECT}][Project]]`, null, '.'),
+      { kind: CELL_VALUE, value: { kind: 'error', code: '#REF!', why: 'trashed' } } as const,
+      // A day no calendar holds would come back as another: its block keeps it.
+      { kind: CELL_VALUE, value: { kind: 'date', day: '2026-02-31' } } as const,
+    ]
+    expect(asked.map((cell) => packCell(cell))).toEqual([
+      { kind: CELL_TEXT, num: 0 },
+      { kind: CELL_LINK, num: 0 },
+      { kind: CELL_VALUE, num: 0 },
+      { kind: CELL_VALUE, num: 0 },
+    ])
+    for (const cell of asked) expect(unpackCell(packCell(cell).kind, 0)).toBeNull()
+  })
 })
 
 describe('a node’s rows', () => {
@@ -82,11 +137,21 @@ describe('a node’s rows', () => {
     const columns = readListColumns(db, node, '.')
     const blocks = blocksOf(columns)
     expect(blocks).toEqual([...rows.slice(0, 4), total])
-    expect([...(columns?.kinds ?? [])]).toEqual([CELL_NUMBER, CELL_VALUE, CELL_EMPTY, CELL_LINK, CELL_FORMULA])
+    expect([...(columns?.kinds ?? [])]).toEqual([CELL_NUMBER, CELL_TEXT, CELL_EMPTY, CELL_LINK, CELL_FORMULA])
     expect(columns?.nums[0]).toBe(12)
-    // A formula row keeps its id, a row that is no number its value; a number row neither.
+    // A formula row keeps its id; a row that is text or a link keeps its kind alone, and its block gives its value when asked, by its rowid.
     expect(columns?.formulas).toEqual([[4, total]])
-    expect(columns?.own).toEqual({ at: [1, 3], values: [{ kind: 'text', value: 'Words' }, PROJECT] })
+    expect(Object.keys(columns ?? {}).sort()).toEqual(['formulas', 'hashes', 'kinds', 'nums', 'order', 'rowids'])
+    expect(readCellsAt(db, false, [columns?.rowids[3] ?? 0, 0, columns?.rowids[1] ?? 0], '.')).toEqual([
+      { kind: CELL_LINK, target: PROJECT },
+      undefined,
+      { kind: CELL_VALUE, value: { kind: 'text', value: 'Words' } },
+    ])
+    const blockRowid = db
+      .prepare('SELECT rowid FROM blocks WHERE id = ?')
+      .pluck()
+      .get(rows[1] ?? '') as number
+    expect(readCellsAt(db, true, [blockRowid], '.')).toEqual([{ kind: CELL_VALUE, value: { kind: 'text', value: 'Words' } }])
     // Each row's id hashed, and the rows in the order of their hashes.
     expect([...(columns?.hashes ?? [])]).toEqual(blocks.map(rowHash))
     const order = [...(columns?.order ?? [])]
@@ -100,8 +165,8 @@ describe('a node’s rows', () => {
     const { monthId, dayId } = getOrCreateDate(ctx, 2026, 12, 9)
     const columns = readListColumns(db, monthId, '.')
     const at = blocksOf(columns).indexOf(dayId)
-    expect(columns?.kinds[at]).toBe(CELL_VALUE)
-    expect(columns === null ? undefined : ownValueAt(columns.own, at)).toEqual({ kind: 'date', day: '2026-12-09' })
+    expect(columns?.kinds[at]).toBe(CELL_DATE)
+    expect(unpackCell(CELL_DATE, columns?.nums[at] ?? 0)).toEqual({ kind: CELL_VALUE, value: { kind: 'date', day: '2026-12-09' } })
     expect(readCells(db, [dayId], '.').get(dayId)?.cell).toEqual({ kind: CELL_VALUE, value: { kind: 'date', day: '2026-12-09' } })
   })
 

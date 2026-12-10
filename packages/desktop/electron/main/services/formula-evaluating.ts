@@ -16,10 +16,11 @@ import {
   type ParsedFormula,
 } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
-import { KeptList, type RowHash } from './formula-columns.js'
+import { ASK, KeptList, type ColumnCell, type FieldColumn, type RowHash } from './formula-columns.js'
 import type { FieldWorld, Slot } from './formula-fields.js'
-import { itemsColumn, sameEverywhere } from './formula-column-view.js'
-import { firstPlace, readListColumns, readNodes, readRowsNow, readSearchColumns, type NodeRead } from './formula-world.js'
+import { RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
+import { RowsAsked } from './formula-rows-asked.js'
+import { firstPlace, readCellsAt, readListColumns, readNodes, readRowsNow, readSearchColumns, type NodeRead } from './formula-world.js'
 import type { Ctx } from './context.js'
 
 /** A preview reads a list it doesn't keep up to this length, and sums a kept one up to the next (FX3 2.3). */
@@ -58,6 +59,8 @@ export interface KeeperReads {
   fieldAt(ctx: Ctx, list: KeptList, i: number, def: string, world: Evaluating): FormulaValue
   /** A property across a kept list's rows before `upTo` at once, from the list's column of it (FX4 step 7), recorded on `world`. */
   across(ctx: Ctx, list: KeptList, upTo: number, def: string, world: Evaluating): FormulaColumn
+  /** A stored column's rows read from their value blocks, for a formula asking a value the column holds none of (FX4 step 7). */
+  fieldCells(ctx: Ctx, list: KeptList, column: FieldColumn, rows: readonly number[]): ColumnCell[]
 }
 
 const NO_ROWS = sameEverywhere(0, EMPTY)
@@ -82,6 +85,9 @@ export class Evaluating implements FormulaWorld, FieldWorld {
   rowsRead: ((node: string) => Array<[string, Cell]> | null) | null = null
   private readonly rowCells = new Map<string, Cell>()
   private readonly hops = new Set<FormulaRow>()
+  /** The values read from blocks for this evaluation, by the list or the column they are rows of: none is kept (FX4 step 7). */
+  private readonly askedRows = new Map<KeptList, RowsAsked<Cell>>()
+  private readonly askedFields = new Map<FieldColumn, RowsAsked<ColumnCell>>()
 
   constructor(
     protected readonly keeper: KeeperReads,
@@ -108,17 +114,45 @@ export class Evaluating implements FormulaWorld, FieldWorld {
   value(node: FormulaRow): FormulaValue {
     if (typeof node === 'number') {
       const list = this.listed
-      return list === null
-        ? TRASHED
-        : this.resolve(
-            node,
-            list.cellAt(node, (id) => this.keeper.isFormula(id)),
-          )
+      return list === null ? TRASHED : this.rowOf(list, node)
     }
     // A formula row of the list just read: its result, read as a row of the list.
     if (this.listed?.formulaRows.has(node) === true && this.keeper.isFormula(node)) return this.resolve(node, { kind: CELL_FORMULA })
     const own = this.rowCells.get(node)
     return own === undefined ? this.direct(node) : this.valueOf(node, own)
+  }
+
+  /** Row `i` of a kept list as a formula reads it: its cell from the list's columns, or from its block when they hold no value of it. */
+  private rowOf(list: KeptList, i: number): FormulaValue {
+    let cell = list.cellAt(i, (id) => this.keeper.isFormula(id))
+    if (cell === ASK) {
+      let asked = this.askedRows.get(list)
+      if (asked === undefined) {
+        const read = (rows: readonly number[]) =>
+          readCellsAt(
+            this.ctx.db,
+            list.byBlock,
+            rows.map((k) => list.rowids[k] ?? 0),
+            this.keeper.decimalMark(),
+          )
+        this.askedRows.set(list, (asked = new RowsAsked(list.length, (k) => list.asks(k), read)))
+      }
+      cell = asked.at(i) ?? { kind: CELL_EMPTY }
+    }
+    return this.resolve(i, cell)
+  }
+
+  /** A property column's row as a formula reads it, its value read from its value block when the column holds none; null while the row is stale. */
+  columnRow(list: KeptList, column: FieldColumn, i: number): FormulaValue | null {
+    const got = column.cellAt(i)
+    if (got === null) return null
+    if (got !== ASK) return this.columnValue(got)
+    let asked = this.askedFields.get(column)
+    if (asked === undefined) {
+      const read = (rows: readonly number[]) => this.keeper.fieldCells(this.ctx, list, column, rows)
+      this.askedFields.set(column, (asked = new RowsAsked(column.length, (k) => column.asks(k), read)))
+    }
+    return this.columnValue(asked.at(i) ?? { cell: { kind: CELL_EMPTY } })
   }
 
   valueOf(node: string, cell: Cell | null): FormulaValue {
@@ -219,19 +253,15 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return this.listed === null ? TRASHED : this.keeper.fieldAt(this.ctx, this.listed, node, def, this)
   }
 
-  /** A property across a list's rows at once (FX4 step 7): `of`'s rows, or with null those above THIS in its first place. */
-  across(of: string | null, def: string): FormulaColumn | null {
-    let list: KeptList | null
-    let upTo: number
-    if (of !== null) {
-      this.whole.add(of)
-      list = this.listOf(of)
-      upTo = list?.length ?? 0
-    } else {
-      const place = firstPlace(this.ctx.db, this.self)
-      list = place === null ? null : this.listOf(place.parent)
-      upTo = place === null || list === null ? 0 : Math.max(list.rowids.indexOf(place.rowid), 0)
+  /** A list's rows at once (FX4 step 7): `of`'s rows, or with null those above THIS in its first place; each row's property `def`, or with null its own value. */
+  across(of: string | null, def: string | null): FormulaColumn | null {
+    if (of !== null) this.whole.add(of)
+    // THIS's own rows, for a cell or a column's row: read when asked, as ids, and kept nowhere.
+    if (of !== null && def === null && this.ownRows && of === this.self && this.keeper.keptList(of) === undefined) {
+      const own = this.rowsNow(of)
+      return own === null ? null : itemsColumn(own.filter((row) => row !== this.self).map((row) => this.value(row)))
     }
+    const { list, upTo } = of === null ? this.listAbove() : { list: this.listOf(of), upTo: Infinity }
     this.listed = null
     if (list === null) return NO_ROWS
     if (list.state === 'reading') {
@@ -240,11 +270,24 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     }
     if (list.state === 'gone') return of === null ? NO_ROWS : null
     this.listed = list
-    return this.keeper.across(this.ctx, list, upTo, def, this)
+    const rows = Math.min(upTo, list.length)
+    if (def !== null) return this.keeper.across(this.ctx, list, rows, def, this)
+    return new RowsView(list, rows, this.self, {
+      // A formula row of the list: its result, read as a row of the list; its own cell once it is a formula no more.
+      byId: (id) => (this.keeper.isFormula(id) ? this.resolve(id, { kind: CELL_FORMULA }) : this.direct(id)),
+      row: (i) => this.rowOf(list, i),
+    })
   }
 
-  /** A property column's row as a formula reads it: a formula value's result, a link's target's value, or its own. */
-  columnValue(got: { cell: Cell; formula?: string }): FormulaValue {
+  /** The list THIS stands in at its first place, and how many of its rows stand above it. */
+  private listAbove(): { list: KeptList | null; upTo: number } {
+    const place = firstPlace(this.ctx.db, this.self)
+    const list = place === null ? null : this.listOf(place.parent)
+    return { list, upTo: place === null || list === null ? 0 : Math.max(list.rowids.indexOf(place.rowid), 0) }
+  }
+
+  /** A property column's row's cell as a formula reads it: a formula value's result, a link's target's value, or its own. */
+  private columnValue(got: ColumnCell): FormulaValue {
     if (got.formula !== undefined) return this.direct(got.formula)
     if (got.cell.kind === CELL_LINK) return this.direct(got.cell.target)
     return this.resolve(-1, got.cell)
@@ -365,8 +408,8 @@ export class Previewing extends Evaluating {
     const list = this.listed
     if (typeof node === 'string' || list === null) return super.field(node, def)
     const column = list.columns.get(def)
-    const got = column === undefined || column.out ? null : column.cellAt(node)
-    if (got !== null) return this.columnValue(got)
+    const got = column === undefined || column.out ? null : this.columnRow(list, column, node)
+    if (got !== null) return got
     if (list.length > PREVIEW_READ) {
       this.refuse()
       return EMPTY
@@ -375,8 +418,9 @@ export class Previewing extends Evaluating {
     return owner === null ? TRASHED : this.keeper.fieldOf(this.ctx, owner, def, this)
   }
 
-  /** A property across a list, a row at a time, as a preview reads its rows. */
-  override across(of: string | null, def: string): FormulaColumn | null {
+  /** A property across a list, a row at a time, as a preview reads its rows; a list's own rows at once, by their kinds. */
+  override across(of: string | null, def: string | null): FormulaColumn | null {
+    if (def === null) return super.across(of, null)
     const rows = of === null ? this.above(this.self) : this.rows(of)
     if (rows === null) return null
     return itemsColumn(rows.filter((row) => row !== this.self).map((row) => this.field(row, def)))

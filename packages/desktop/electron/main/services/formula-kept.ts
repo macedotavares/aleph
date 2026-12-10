@@ -57,11 +57,11 @@ import {
 } from '@aleph/shared'
 import { numbersFromIndex, settingsFromIndex } from '../workspace-settings.js'
 import { CELL_FORMULA, CELL_LINK, cellKind, type Cell } from './formula-cells.js'
-import { CELL_STALE, rowHash, type FieldColumn, type KeptList, type RowHash } from './formula-columns.js'
+import { CELL_STALE, rowHash, type ColumnCell, type FieldColumn, type KeptList, type RowHash } from './formula-columns.js'
 import { readCells, readFormulas, readFormulasAmong, readNodes, readRowBlock, type FormulaRead } from './formula-world.js'
 import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
 import { KeptFields, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
-import { ColumnWork, columnKey, columnKeyParts, isColumnKey, type BuiltReads, type StoredReads } from './formula-field-columns.js'
+import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
@@ -390,19 +390,27 @@ export class FormulaKeeper implements KeeperReads {
   /** Each id's value as a link to it yields it: a formula's kept result, or pending; any other node's own value. */
   valuesOf(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula> {
     const out: Record<string, KeptFormula> = {}
-    for (const id of ids) {
-      const fact = this.fact(id)
-      if (fact !== undefined || !this.opened) {
-        out[id] = fact ?? { pending: true }
-        continue
+    const asked = this.opened ? ids.filter((id) => this.entry(id) === undefined) : []
+    // The keys' nodes' slots read together, a statement for each definition, and kept nowhere (FX4 step 7).
+    this.fields.prefetch(ctx.db, asked, this.options.decimalMark, true)
+    try {
+      for (const id of ids) {
+        const fact = this.fact(id)
+        if (fact !== undefined || !this.opened) {
+          out[id] = fact ?? { pending: true }
+          continue
+        }
+        const parts = cellKeyParts(id)
+        // A key reads the node's property, as `[@…]` would (FX4 2.14): a cell is kept from then on.
+        const world = new Evaluating(this, ctx, parts?.holder ?? id, this.todayIs)
+        if (parts !== null) world.slots = this.fields.batchOf(parts.holder)
+        const value = parts === null ? world.value(id) : world.field(parts.holder, parts.def)
+        out[id] = world.pending ? { pending: true } : { value }
+        // A cell no formula reads isn't kept.
+        for (const read of world.values) if (!this.byValue.has(read)) this.direct.delete(read)
       }
-      const parts = cellKeyParts(id)
-      // A key reads the node's property, as `[@…]` would (FX4 2.14): a cell is kept from then on.
-      const world = new Evaluating(this, ctx, parts?.holder ?? id, this.todayIs)
-      const value = parts === null ? world.value(id) : world.field(parts.holder, parts.def)
-      out[id] = world.pending ? { pending: true } : { value }
-      // A cell no formula reads isn't kept.
-      for (const read of world.values) if (!this.byValue.has(read)) this.direct.delete(read)
+    } finally {
+      this.fields.endBatch()
     }
     return out
   }
@@ -631,8 +639,8 @@ export class FormulaKeeper implements KeeperReads {
       if (column.kinds[i] === CELL_STALE && this.stack.includes(key)) return this.cycleThrough(key)
       this.workOut(ctx, list, column, d)
     } else this.columns.refresh(ctx.db, list, column, d.setBy, this.storedReads(ctx))
-    const got = column.out ? null : column.cellAt(i)
-    if (got !== null) return world.columnValue(got)
+    const got = column.out ? null : world.columnRow(list, column, i)
+    if (got !== null) return got
     world.pending = true
     return EMPTY
   }
@@ -657,12 +665,28 @@ export class FormulaKeeper implements KeeperReads {
     }
     return new ColumnView(list, column, upTo, world.self, {
       byId: (id) => world.field(id, def),
-      cell: (got) => world.columnValue(got),
-      stale: () => {
+      row: (i) => {
+        const got = world.columnRow(list, column, i)
+        if (got !== null) return got
+        // A row still stale: a cycle while the column is being worked out, else pending.
         if (cycle) return CYCLE
         world.pending = true
         return EMPTY
       },
+    })
+  }
+
+  /** A stored column's rows read from their value blocks, in one statement: a formula asked a value the column holds none of (FX4 step 7). */
+  fieldCells(ctx: Ctx, list: KeptList, column: FieldColumn, rows: readonly number[]): ColumnCell[] {
+    const d = this.fields.def(ctx.db, column.def)
+    const rowids = rows.map((i) => list.rowids[i] ?? 0)
+    return readFieldCells(ctx.db, {
+      byBlock: list.byBlock,
+      rowids,
+      def: column.def,
+      setBy: d.live ? d.setBy : null,
+      mark: this.options.decimalMark,
+      zone: this.zone,
     })
   }
 

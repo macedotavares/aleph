@@ -958,7 +958,14 @@ node's results), its cell's kind and number, a 32-bit hash of its block's id (FN
 place in the rows sorted by that hash: 24 bytes a row and 23 MB at a million rows read. A change set's id
 finds the rows that may be its own by a binary search on the hash, with no statement, and the read that
 fetches their cells confirms each by its identity, so two ids sharing a hash never give a row the other's
-value. Only a formula row keeps its id and only a row whose cell is no number keeps its value.
+value. Only a formula row keeps its id. No row keeps text (FX4 step 7): a row's kind says it is a number,
+a date, a truth (each held in its number), text, a link or another value, and the numbers are made only
+once a row holds one, so a list of words keeps 17 bytes a row. `SUM`, `COUNT`, `COUNTA` and the other
+aggregates read a list at once from the kinds and the numbers (`RowsView`, `formula-column-view.ts`) and
+read no text. A formula that needs a row's text, a link's target or an error (a criterion, a comparison,
+`&`) reads it from the row's block by its rowid, the rows after it with it in one statement: 16 rows, then
+four times as many at each miss, up to 512, one window held for the evaluation (`RowsAsked`,
+`formula-rows-asked.ts`, `readCellsAt`).
 
 - **`take(ctx, changes)`** runs in the session's `keeping.drain` (`session/kept.ts`) right after
   `searches.take`. With no formula it returns at once. A formula written, made or unmade is parsed again; a
@@ -1046,8 +1053,10 @@ The rules this area keeps, and the tests that hold them:
   from scratch after each write (number rows, formulas reading links, `CHILDREN`, `ABOVE` and search nodes,
   clones, moves, trash and restore, text edits, a cycle made and broken), with ids that share hashes. A write
   that names nothing a formula reads runs no statement there.
-- **The kept columns hold no id strings** (`formula-kept.test.ts`, `formula-perf.test.ts` through
-  `test:perf`): a change in what a list holds per row meets 2.4's 64 bytes a row.
+- **The kept columns hold no id strings and no text** (`formula-kept.test.ts`, `formula-perf.test.ts` through
+  `test:perf`): a change in what a list holds per row meets 2.4's 64 bytes a row. A row's text is read from
+  its block when a formula asks for it, and the aggregates read none (`formula-fields.test.ts`, a row's text;
+  `formula-columns.test.ts`; `formula-rows-asked.test.ts`).
 - **A node's label goes through `labelOf`** (`row-text.test.ts`, `formula-lines.test.ts`, the writer's and the
   document's walks, `load-version.test.ts`).
 - **The stored form is one form** (`stored.test.ts`: each heading's escape finds no span in Aleph's scanner,
