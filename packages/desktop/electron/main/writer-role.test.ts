@@ -20,6 +20,7 @@ import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { getOrCreateToday } from './services/calendar-dates.js'
 import { updateBlock } from './services/block-edits.js'
+import { setAssetWidth } from './services/asset-widths.js'
 import { writeGraphPositions } from './services/graph.js'
 import { placesFile } from './graph-places.js'
 import { blobId, hashText, readOrgFileRecords } from './org-file-state.js'
@@ -631,6 +632,22 @@ describe("the folder's copies (EA13c)", () => {
     await until(() => settingsFromIndex(ctxOf(a).db).text.width === 'wide' && !settingsFromIndex(ctxOf(b).db).spellcheck)
     await until(() => settingsText().includes('"width": "wide"'))
     expect(settingsFromIndex(ctxOf(a).db)).toEqual(settingsFromIndex(ctxOf(b).db))
+  }, 60_000)
+
+  // A width set alone, with no other write (backlog #80): the log's timer is armed by the write itself, as the
+  // Graph's places arm it, where it waited for the next write or save.
+  it('an image’s width set alone on the other computer reaches the writer, and the file', async () => {
+    const [a, b] = await two()
+    const widths = () => join(folder, '.aleph', 'image-widths.json')
+    const widthOf = (s: WorkspaceSession) =>
+      ctxOf(s).db.prepare('SELECT width FROM asset_widths WHERE block_id = ? AND path = ?').pluck().get(NOTE, 'assets/shot.png') as number | undefined
+    setAssetWidth(ctxOf(b), NOTE, 'assets/shot.png', 321)
+    await until(() => widthOf(a) === 321)
+    await until(() => existsSync(widths()) && readFileSync(widths(), 'utf8').includes('321'))
+    expect(widthOf(b)).toBe(321)
+    setAssetWidth(ctxOf(b), NOTE, 'assets/shot.png', null)
+    await until(() => widthOf(a) === undefined)
+    expect(widthOf(b)).toBeUndefined()
   }, 60_000)
 })
 
