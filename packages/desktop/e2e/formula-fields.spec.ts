@@ -396,16 +396,18 @@ test('Show on a list draws a computed value and a formula value’s result; Sort
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    await page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICES_LIST}"] .outline-item-bullet`).first().click()
+    await page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICES_LIST}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Invoices'])
     // Invoice 1: Total 12 × 3, no Note. Invoice 2: Total 10 × 4, its Note 10 × 2.
     await expect(detailsOf(page, INVOICE)).toHaveText('36')
     await expect(detailsOf(page, INVOICE_2)).toHaveText('40 · 20')
     await expect(detailsOf(page, INVOICE_2)).toHaveAttribute('title', 'total: 40 · note: 20')
 
     // View…: Show keeps Total; Sort and Group offer every property the rows have but the two set by a formula.
-    await page.locator('.app-main .hoist-title .block-editor-input').first().click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
-    const panel = page.locator('.view-panel')
+    const title = page.locator('.app-main:not(.app-main--side) .hoist-title-wrapper')
+    await title.hover()
+    await title.locator('.page-view-button').click()
+    const panel = page.locator('.page-view-options .view-panel')
     await expect(panel.getByLabel('Sort by').locator('option')).toHaveText([
       'Your order',
       'Text',
@@ -421,7 +423,7 @@ test('Show on a list draws a computed value and a formula value’s result; Sort
     await expect(panel.getByRole('button', { name: 'Stop showing total' })).toBeVisible()
     await page.keyboard.press('Escape')
 
-    // A qty typed on Invoice 2's page: the list shows its new Total on the way back.
+    // A qty typed under Invoice 2, opened in the list: its row shows the new Total.
     await page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICE_2}"] .outline-item-bullet`).first().click()
     const qty = values(page, QTY).locator('.block-editor-input').first()
     await qty.click()
@@ -429,7 +431,6 @@ test('Show on a list draws a computed value and a formula value’s result; Sort
     await page.keyboard.type('5')
     await expect(computed(page, TOTAL)).toHaveText('50')
     await page.keyboard.press('Escape')
-    await page.keyboard.press('ControlOrMeta+[')
     await expect(detailsOf(page, INVOICE_2)).toHaveText('50 · 20')
   } finally {
     await ws.close()
