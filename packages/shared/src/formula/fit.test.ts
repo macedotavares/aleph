@@ -52,6 +52,17 @@ describe('fitAs', () => {
   it.each(cases)('$name', ({ node, slot, want }) => {
     expect(fitAs(node, slot)).toBe(want)
   })
+
+  it('gives a tag where a list is taken, carriers or none, and never where a value is (FX4 2.15)', () => {
+    for (const rows of [0, 12]) {
+      const tag: FormulaFitNode = { cell: 'text', rows, search: false, tag: true }
+      for (const takes of ['number', 'test', 'any'] as const) {
+        expect(fitAs(tag, { shape: 'list', takes })).toBe('link')
+        expect(fitAs(tag, { shape: 'either', takes })).toBe('link')
+        expect(fitAs(tag, { shape: 'value', takes })).toBeNull()
+      }
+    }
+  })
 })
 
 const names = (word: string, slot: FormulaSlotShape | null): string[] => wordCandidates(word, slot).map((c) => c.name)

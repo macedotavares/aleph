@@ -14,7 +14,7 @@ Showing 50 of 680, most imported first.
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 77 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
@@ -57,10 +57,10 @@ Showing 50 of 680, most imported first.
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
+- `rankByWords` (function) packages/shared/src/search-words.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
-- `FilterNode` (type) packages/shared/src/types/search.ts, 9 files
 
 ## packages/org
 
@@ -136,7 +136,7 @@ Showing 5 of 5, most imported first.
 Showing 60 of 1579, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 132 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 112 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 113 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files

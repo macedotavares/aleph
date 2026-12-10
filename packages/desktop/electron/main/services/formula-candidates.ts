@@ -7,14 +7,19 @@
 // the formula. Every candidate comes with its value or its count of rows,
 // read for all of them at once: no read runs per row.
 //
+// Tags join where a list is taken, after the nodes, named by what is typed
+// (FX4, docs/plans/fx4-formulas-in-fields.md 2.15).
+//
 // Never offered: the formula itself, and every formula that reads it
 // (the keeper's `dependentsOf`). A list the formula is a row of counts its
 // rows without it, as its sum adds them (`rowsOf` in the evaluator leaves the
 // formula out of every list it reads).
 
+import { TAGS_BLOCK_ID } from '@aleph/org'
 import {
   WordMatch,
   fitAs,
+  rankByWords,
   searchWords,
   typedWords,
   wordMatchOf,
@@ -26,10 +31,12 @@ import {
   type FormulaSlotShape,
   type KeptFormula,
 } from '@aleph/shared'
+import { statement } from '../db/statements.js'
 import { buildAncestorPaths } from './ancestor-paths.js'
 import { searchBlocks } from './block-search.js'
 import { blockLabel } from './code-blocks.js'
 import { cellKind } from './formula-cells.js'
+import { settleCounts } from './kept-counts.js'
 import { firstPlace, placesOf, readListNodes, type ListNode, type NodeRead } from './formula-world.js'
 import { tagsOf } from './result-rows.js'
 import type { Ctx } from './context.js'
@@ -108,8 +115,33 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
     fitting.push({ found: f, candidate: candidateOf(ctx, { ...f, tags: f.tags ?? tags.get(f.id) ?? [] }, node, as, slot) })
   }
   if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
-  return fitting.slice(0, CANDIDATES).map((f) => f.candidate)
+  return [...fitting.slice(0, CANDIDATES).map((f) => f.candidate), ...tagCandidates(ctx, typed, slot)]
 }
+
+/** The live tags under the Tags anchor, with how many nodes carry each. */
+const TAGS =
+  'SELECT b.id, b.content, COALESCE((SELECT count FROM tag_carriers WHERE tag = b.content), 0) FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+  `WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)`
+
+/**
+ * The tags named by what is typed, where a list is taken (FX4 2.13, 2.15),
+ * up to 20 with their counts: a link to a tag stands for the nodes that
+ * carry it. The block search leaves tags out, so they are read here, in one
+ * statement after the counts settle, and matched by name as a tag picker
+ * matches them. None for nothing typed.
+ */
+function tagCandidates(ctx: Ctx, typed: string, slot: FormulaSlotShape): FormulaCandidate[] {
+  if (typed === '' || fitAs(TAG_FIT, slot) === null) return []
+  // A read of the counts settles them first, as every reader does.
+  settleCounts(ctx.db)
+  const tags = statement(ctx.db, TAGS, { raw: true }).all() as Array<[string, string, number]>
+  return rankByWords(tags, typed, ([, name]) => name.replace(/_/g, ' '), 0)
+    .slice(0, CANDIDATES)
+    .map(({ item: [id, name, rows] }) => ({ id, label: name, as: 'link', ancestors: [], tags: [], rows, tag: true }))
+}
+
+/** A tag as the fit rule reads it: where a list is taken, carriers or none. */
+const TAG_FIT: FormulaFitNode = { cell: 'text', rows: 0, search: false, tag: true }
 
 /** A candidate as the picker lists it: its value where it is taken as a value, its count where as a list. */
 function candidateOf(

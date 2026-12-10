@@ -35,9 +35,11 @@ function linkFits(node: FormulaFitNode, takes: FormulaTakes): boolean {
  * How a node fits `slot`: as a link to it, as `SUM(link)`, or not at all.
  * A formula fits every number and test place whatever its value now; a row
  * that is one link fits only where any value is taken, since its node is
- * offered by its own name.
+ * offered by its own name. A tag fits every list and either place, with its
+ * carriers or none.
  */
 export function fitAs(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | null {
+  if (node.tag === true) return tagFit(slot)
   const listed = node.rows > 0 || node.search
   if (node.cell === 'link') return slot.takes === 'any' && slot.shape !== 'list' ? 'link' : null
   switch (slot.shape) {
@@ -49,6 +51,11 @@ export function fitAs(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitA
       if (linkFits(node, slot.takes)) return 'link'
       return slot.takes === 'number' && listed && node.cell !== 'number' ? 'sum' : null
   }
+}
+
+/** A tag stands for the nodes that carry it, where a list is taken (FX4 2.13, 2.15). */
+function tagFit(slot: FormulaSlotShape): FormulaFitAs | null {
+  return slot.shape === 'value' ? null : 'link'
 }
 
 /** Whether a function's result fits `slot`. */

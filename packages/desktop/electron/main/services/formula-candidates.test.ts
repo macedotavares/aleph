@@ -2,7 +2,8 @@
 // (FX3, docs/plans/fx3-picking-and-pointing.md 2.3, `formula-candidates.ts`),
 // on an invented budget under Home: Groceries with the rows 12.40, 8.15 and
 // 23.00, a prose row "Groceries for the weekend", Rent `=800`, Total
-// `=SUM(ABOVE)` and Double `=[[Total]]*2`.
+// `=SUM(ABOVE)` and Double `=[[Total]]*2`; and the tags offered where a list
+// is taken (FX4, docs/plans/fx4-formulas-in-fields.md 2.15).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -22,6 +23,8 @@ import { formulaFitSql } from './formula-fit-sql.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { executeSearchQuery, setBlockKind } from './search.js'
 import { getSearchQuery } from './search-queries.js'
+import { settleCounts } from './kept-counts.js'
+import { addTag } from './tag-edits.js'
 
 let dir: string
 let db: Database
@@ -248,17 +251,41 @@ describe('the formula picker’s nodes', () => {
     for (const [k, n] of [2_000, 18_000].entries()) {
       grow(long, `c${String(k)}`, n, ORDER_ROW)
       const ctx = await opened()
+      // The counts settled, as each change set settles them before the window asks.
+      settleCounts(db)
       const order = counted(db, () => formulaCandidates(ctx, self, 'order', NUMBER))
       const either = counted(db, () => formulaCandidates(ctx, self, 'order', { shape: 'either', takes: 'number' }))
       expect(ids(order.result)).toEqual([])
       expect(ids(either.result)).toEqual([])
       expect(order.sources.filter((src) => src.includes(WALK_PAGE))).toEqual([])
       expect(either.sources.filter((src) => src.includes(WALK_PAGE))).toEqual([])
-      expect(either.runs).toBe(order.runs)
+      // A place that takes a list reads the tags too, and settles their counts first (FX4 2.15): two statements.
+      expect(either.runs).toBe(order.runs + 2)
       runs.push(order.runs)
     }
     expect(runs[1]).toBe(runs[0])
     expect(runs[0]).toBeLessThanOrEqual(20)
+  })
+
+  it('offer a tag named by the word where a list is taken, with its count, and none where a value is or nothing is typed (FX4 2.15)', async () => {
+    const b = budget(ctx0())
+    addTag(ctx0(), b.numbers[0] ?? '', 'groceries_run')
+    addTag(ctx0(), b.numbers[1] ?? '', 'groceries_run')
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=SUM(')
+    const ctx = await opened()
+    const tagsOf = (list: readonly FormulaCandidate[]) => list.filter((c) => c.tag === true)
+    for (const slot of [
+      { shape: 'list', takes: 'number' },
+      { shape: 'either', takes: 'number' },
+    ] as const) {
+      const got = formulaCandidates(ctx, self, 'groceries run', slot)
+      expect(tagsOf(got), slot.shape).toEqual([expect.objectContaining({ label: 'groceries_run', as: 'link', rows: 2, tag: true })])
+      // After the nodes.
+      expect(got.findIndex((c) => c.tag === true)).toBe(got.length - 1)
+    }
+    expect(tagsOf(formulaCandidates(ctx, self, 'groceries', NUMBER))).toEqual([])
+    expect(tagsOf(formulaCandidates(ctx, self, '', { shape: 'list', takes: 'number' }))).toEqual([])
   })
 })
 
