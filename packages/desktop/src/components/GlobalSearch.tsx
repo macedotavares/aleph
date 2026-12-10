@@ -152,7 +152,8 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
     (result: BlockWithPlacement) => {
       if (insertTarget === null || isTagBlock(result)) return
       remember()
-      const label = formatBlockLabel(result.block.content, result.ancestors) || result.block.id.slice(0, 8)
+      // A day's link names no year: the link draws it (lib/day-years.ts).
+      const label = formatBlockLabel(result.block.content, result.ancestors, 'never') || result.block.id.slice(0, 8)
       linking.current = true
       onClose()
       requestAnimationFrame(() => { insertLinkAt(insertTarget, result.block.id, label) })

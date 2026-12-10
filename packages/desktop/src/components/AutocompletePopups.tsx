@@ -477,7 +477,8 @@ export function MentionAutocomplete({
         // The suggestion row and the inserted link carry the same label
         // (`mentionRows`). A day reads as its title ("Friday, 8 May", no
         // "Today"), since a date stays a link, and the link is all the row
-        // will show. Any other block inserts its plain content, which is
+        // will show; a day of another year names its year here, which its
+        // link draws after the label. Any other block inserts its plain content, which is
         // what useAutoRenamePills treats as a "default-labeled" pill (label
         // matches canonical → tracks future renames). A day is never
         // renamed. A row of one of the node's other names inserts that name,
@@ -492,7 +493,7 @@ export function MentionAutocomplete({
           <Fragment key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
             <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onPick(row) }}>
-              <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
+              <SuggestionRow title={row.shown ?? row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
             </PopupRow>
           </Fragment>
         )

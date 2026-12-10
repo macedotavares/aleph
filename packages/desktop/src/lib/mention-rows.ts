@@ -15,6 +15,11 @@ export interface MentionRow {
   mainName?: string
   /** The day a date row links, made when picked. */
   day?: { y: number; m: number; d: number }
+  /**
+   * A date row's name in the menu: its label, with the year for a day of
+   * another year, as the link shows it on screen.
+   */
+  shown?: string
 }
 
 /**
@@ -46,6 +51,10 @@ export function mentionRows(results: readonly BlockWithPlacement[], query: strin
   const date = query === null ? null : parseNaturalDate(query, now)
   if (date === null) return rows
   const { y, m, d } = date.start
-  const label = formatDayLabel(d, present(MONTH_NAMES[m - 1]), y)
-  return [{ result: null, label, day: { y, m, d } }, ...rows]
+  // The link's label names no year: the link draws it on screen for a day
+  // of another year (lib/day-years.ts), and a label naming it too showed it
+  // twice (backlog #1514). The menu names it, as the link will show it.
+  const month = present(MONTH_NAMES[m - 1])
+  const label = formatDayLabel(d, month, y, 'never')
+  return [{ result: null, label, day: { y, m, d }, shown: formatDayLabel(d, month, y) }, ...rows]
 }

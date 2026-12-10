@@ -3,7 +3,7 @@
 // references / breadcrumb components.
 // ---------------------------------------------------------------------------
 
-import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, calendarLabel, dateBlockLabel, displayTagName, readDayHeading, type AncestorEntry, type CalendarLevel } from '@aleph/shared'
+import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, calendarLabel, dateBlockLabel, displayTagName, readDayHeading, type AncestorEntry, type CalendarLevel, type DayYear } from '@aleph/shared'
 import { contentToPlainText } from './render-links.js'
 
 // The day's name is `@aleph/shared`'s, so the main process names it the same.
@@ -33,10 +33,12 @@ export function dayHeadingDate(content: string): Date | null {
 // show raw content (autocomplete results, search results, sidebar pinned
 // tree) instead of the formatted form. Returns "" only for empty content —
 // callers can decide how to render the empty case (e.g. "(untitled)").
-export function formatBlockLabel(content: string, ancestors: AncestorEntry[] = []): string {
+// `withYear` 'never' for a link's label: the link draws a day's year after
+// it (lib/day-years.ts).
+export function formatBlockLabel(content: string, ancestors: AncestorEntry[] = [], withYear: DayYear = 'other-years'): string {
   // A tag's block, directly under the Tags anchor: its name, with spaces.
   if (ancestors[ancestors.length - 1]?.blockId === TAGS_BLOCK_ID) return displayTagName(content)
   const level = calendarLevelOf(ancestors)
   // A Date value's own block (DT1) reads as the cell shows it.
-  return (level === null ? null : calendarLabel(level, content)) ?? dateBlockLabel(content) ?? contentToPlainText(content)
+  return (level === null ? null : calendarLabel(level, content, withYear)) ?? dateBlockLabel(content) ?? contentToPlainText(content)
 }

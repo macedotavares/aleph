@@ -2326,7 +2326,10 @@ none of the target's names offers "Add as another name", which saves the
 label and adds the name in one step.
 
 **Days are always linked.** A date mention stays a link labelled "Friday, 25
-September", and a day is never cloned.
+September", and a day is never cloned. The label names no year, from the @ menu
+and from Cmd+F's link alike: on screen, a link to a day of another year draws
+its year after the label, and the @ menu's row names the year (backlog #1514,
+2026-12-10).
 
 ### 7.5 References
 
