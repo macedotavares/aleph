@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { FormulaCandidate, FormulaOptions } from '@aleph/shared'
-import { pickerRowValue } from './formula-picker-values.js'
+import { linkValueText, pickerRowValue } from './formula-picker-values.js'
 
 const POINT: FormulaOptions = { decimalMark: '.', separator: ',' }
 const COMMA: FormulaOptions = { decimalMark: ',', separator: ';' }
@@ -44,5 +44,20 @@ describe('a row’s value at the workspace’s marks', () => {
   it('shows no count for a list too long to sum here, and none for a function', () => {
     expect(pickerRowValue(list(6000), { tooLong: true }, COMMA).text).toBe(`6${GROUP}000 nodes`)
     expect(pickerRowValue({ kind: 'function', key: 'f:SUM', name: 'SUM', signature: 'SUM(number; …)', description: '' }, undefined, COMMA)).toEqual({})
+  })
+})
+
+describe('a link’s value after it in a formula being edited (backlog #1508)', () => {
+  it('is left out where it repeats the link’s label, as a node with rows reads as its own text', () => {
+    expect(linkValueText({ value: { kind: 'text', value: 'Groceries' } }, 'Groceries', POINT)).toBeNull()
+    expect(linkValueText({ value: { kind: 'text', value: 'Groceries' } }, 'Groceries\u200B', POINT)).toBeNull()
+    expect(linkValueText({ value: { kind: 'empty' } }, 'Spare', POINT)).toBeNull()
+  })
+
+  it('shows a value that says more than the label, in the workspace’s mark, and … while pending', () => {
+    expect(linkValueText({ value: { kind: 'number', value: 8.15 } }, '8.15', COMMA)).toBe('8,15')
+    expect(linkValueText({ value: { kind: 'number', value: 800 } }, 'Rent', POINT)).toBe('800')
+    expect(linkValueText({ pending: true }, 'Rent', POINT)).toBe('…')
+    expect(linkValueText(undefined, 'Rent', POINT)).toBeNull()
   })
 })

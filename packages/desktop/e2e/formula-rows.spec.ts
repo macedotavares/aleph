@@ -270,16 +270,17 @@ test('an @ link to a number row: its value faint after the link while editing, a
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('Enter')
     await page.keyboard.type('=')
-    await page.keyboard.type('@8.15')
-    await expect(page.locator('.formula-picker [role="option"]').first()).toContainText('8.15')
+    await page.keyboard.type('@12.40')
+    await expect(page.locator('.formula-picker [role="option"]').first()).toContainText('12.40')
     await page.keyboard.press('Enter')
     await page.keyboard.type('*2')
     const made = page.locator('.app-main .outline-item-row:has(.block-editor-input:focus)')
-    await expect(made.locator('.formula-result')).toHaveText('→ 16.3')
-    await expect(made.locator('.inline-link')).toHaveAttribute('data-formula-value', '8.15')
+    await expect(made.locator('.formula-result')).toHaveText('→ 24.8')
+    // The value as the formula reads it: 12.4, where the label says 12.40.
+    await expect(made.locator('.inline-link')).toHaveAttribute('data-formula-value', '12.4')
     // At rest the value alone.
     await page.keyboard.press('Escape')
-    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('16.3') })).toHaveCount(1)
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('24.8') })).toHaveCount(1)
   } finally {
     await ws.close()
   }

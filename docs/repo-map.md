@@ -42,10 +42,10 @@ Showing 50 of 675, most imported first.
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 14 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 13 files
@@ -198,7 +198,7 @@ Showing 60 of 1514, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1711, most imported first.
+Showing 60 of 1712, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

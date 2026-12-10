@@ -146,6 +146,23 @@ test('a formula typed as a row of Groceries counts the list without itself, as i
   })
 })
 
+test('while editing, a link to a list shows its name once; a link to a number shows the value it reads (backlog #1508)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SUM(Gro')
+    await highlight(page, 'Groceries')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(',@12.40')
+    await highlight(page, '12.40')
+    await page.keyboard.press('Enter')
+    const links = focused(page).locator('.inline-link')
+    await expect(links).toHaveText(['Groceries', '12.40'])
+    // Both values are read in one answer: once 12.40 shows 12.4, Groceries has been answered too.
+    await expect(links.nth(1)).toHaveAttribute('data-formula-value', '12.4')
+    await expect(links.nth(0)).not.toHaveAttribute('data-formula-value')
+  })
+})
+
 test('Tab puts the highlighted one in', async () => {
   await withTree(async (page) => {
     await newFormula(page)

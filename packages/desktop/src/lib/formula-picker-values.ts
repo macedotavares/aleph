@@ -1,6 +1,8 @@
 // What a row of the formula picker shows at its end (FX3,
 // docs/plans/fx3-picking-and-pointing.md 2.5, design-system D150): a node's
-// value, a list's count and, once highlighted and worked out, its sum. Every
+// value, a list's count and, once highlighted and worked out, its sum; and
+// the value faint after a link in a formula being edited (FX2), left out as
+// the picker's is when it repeats the label beside it. Every
 // number follows the workspace's marks, as a formula's result does: the sum
 // in its decimal mark, the count grouped in threes as the result is
 // (`groupedNumber`), so a comma workspace reads "1 200 nodes · 43,55".
@@ -35,4 +37,15 @@ export function pickerRowValue(row: Row, preview: FormulaPreview | undefined, op
   if (c.rows === undefined) return {}
   const count = amount(c.rows, 'nodes', (n) => groupedNumber(n, options.decimalMark))
   return { text: sum === null ? count : `${count} · ${sum}` }
+}
+
+/**
+ * A link's value as it shows faint after the link in a formula being edited:
+ * its value, an error's token, `…` while pending; none when it repeats the
+ * link's label, as a node with rows reads as its own text (backlog #1508).
+ */
+export function linkValueText(kept: KeptFormula | undefined, label: string, options: FormulaOptions): string | null {
+  if (kept === undefined) return null
+  const text = valueText(kept, options)
+  return text === '' || text === label.replace(/\u200B/g, '') ? null : text
 }

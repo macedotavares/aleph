@@ -7,12 +7,13 @@
 // signature (FX3), which read the editor's store and never draw the row again.
 
 import { useEffect, type RefObject } from 'react'
-import { formulaOptionsOfNumbers, formulaShown, type BlockWithPlacement, type KeptFormula, type Placement } from '@aleph/shared'
+import { formulaOptionsOfNumbers, type BlockWithPlacement, type Placement } from '@aleph/shared'
 import { FormulaRest, FormulaResult } from '../FormulaRest.js'
 import { FormulaAssistPopups } from '../FormulaPicker.js'
 import type { FormulaAssistHandle } from '../../hooks/useFormulaAssist.js'
 import { useFormulaValue } from '../../hooks/useFormulaValue.js'
 import { readFormulaValues } from '../../lib/formula-ipc.js'
+import { linkValueText } from '../../lib/formula-picker-values.js'
 import { setCursorAtEnd } from '../../lib/editor-dom.js'
 import { workspaceSettings } from '../../lib/workspace-settings.js'
 
@@ -58,16 +59,10 @@ export function useRowFormula({ item, isFormula, editing, readOnly, content, div
   }
 }
 
-/** A link's value as it shows faint after the link: a value, an error's token, `…` while pending. */
-function linkValueText(kept: KeptFormula | undefined): string | null {
-  if (kept === undefined) return null
-  if ('pending' in kept) return '…'
-  return formulaShown(kept.value, formulaOptionsOfNumbers(workspaceSettings().numbers)).text
-}
-
 /**
  * While the caret is in a formula, each link's value faint after it, drawn by
- * CSS from `data-formula-value` (outliner.css), so nothing enters the text:
+ * CSS from `data-formula-value` (outliner.css), so nothing enters the text,
+ * and none where it repeats the link's label (`linkValueText`):
  * read as the caret arrives, and again as the typing pauses.
  */
 function useLinkValues(divRef: RefObject<HTMLDivElement | null>, on: boolean): void {
@@ -83,9 +78,10 @@ function useLinkValues(divRef: RefObject<HTMLDivElement | null>, on: boolean): v
       readFormulaValues(ids)
         .then((read) => {
           if (cancelled) return
+          const options = formulaOptionsOfNumbers(workspaceSettings().numbers)
           for (const link of links()) {
-            const text = linkValueText(read[link.dataset['linkId'] ?? ''])
-            if (text === null || text === '') link.removeAttribute('data-formula-value')
+            const text = linkValueText(read[link.dataset['linkId'] ?? ''], link.textContent, options)
+            if (text === null) link.removeAttribute('data-formula-value')
             else link.setAttribute('data-formula-value', text)
           }
         })
