@@ -13,6 +13,7 @@ import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityRepo
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
+import * as tips from '../services/tips.js'
 import * as formulaKept from '../services/formula-kept.js'
 import * as formulaCandidates from '../services/formula-candidates.js'
 import * as tagEdits from '../services/tag-edits.js'
@@ -254,6 +255,8 @@ const UNCHECKED: Record<string, Handler> = {
   get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
   get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),
   get_or_create_today: c => calendarDates.getOrCreateToday(c),
+  // The first workspace's tips again, from Settings (#72): Org text the window pastes.
+  tips_text: (c, x) => tips.tipsText(c, a(x, 'title')),
   peek_today: c => calendarDates.peekToday(c),
   get_or_create_date: (c, x) =>
     calendarDates.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),

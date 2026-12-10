@@ -36,9 +36,9 @@ Showing 50 of 675, most imported first.
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 17 files
+- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 15 files
-- `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 14 files
@@ -133,9 +133,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1513, most imported first.
+Showing 60 of 1515, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 128 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 129 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 108 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
@@ -198,17 +198,17 @@ Showing 60 of 1513, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1714, most imported first.
+Showing 60 of 1716, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 138 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 45 files
-- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 41 files
+- `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 42 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 36 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 27 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 26 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 20 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 19 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 17 files
@@ -245,6 +245,7 @@ Showing 60 of 1714, most imported first.
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
+- `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
@@ -255,7 +256,6 @@ Showing 60 of 1714, most imported first.
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 8 files
-- `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 8 files
 - `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
 - `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 8 files
 - `formatKeys` (function) packages/desktop/src/lib/actions.ts, 8 files

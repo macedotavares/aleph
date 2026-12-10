@@ -574,7 +574,11 @@ index, the vectors and the activity log stay in app data.
   workspace made there, the first on the Mac, starts with tips: a row per
   feature under the Notebook, each showing it in place (a tagged row, a field, a
   link, a task, a search node), and today's day node pointing to them
-  (`docs/plans/first-run-tips.md`). Any later workspace starts empty. A
+  (`docs/plans/first-run-tips.md`). Any later workspace starts empty.
+  Settings › Workspace › Tips puts the tips back in any workspace, under
+  one row titled Tips at the end of the Notebook, and opens its page; each
+  press makes a fresh copy, which ⌘Z takes back (since 2026-12-10,
+  `docs/plans/tips-again.md`). A
   configured folder that has moved or gone, or holds no `home.org`, shows
   "Can’t find the workspace" with the same choices. A file in the folder the
   layout doesn't name is left out, and named in a toast (§3.2).
