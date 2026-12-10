@@ -3,13 +3,28 @@
 // sets are held to (`electron/main/change-sets.test.ts`).
 
 import { describe, expect, it } from 'vitest'
-import type { ChangeSet } from '@aleph/shared'
+import { formulaCellKey, type ChangeSet } from '@aleph/shared'
 import { CLIPPINGS_TOPIC, DAYS_TOPIC, FORMULAS_TOPIC, SEMANTIC_STATUS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
 
 function changeSet(names: Partial<Omit<ChangeSet, 'seq' | 'from'>>): ChangeSet {
-  return { seq: 1, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], ...names }
+  return {
+    seq: 1,
+    from: [],
+    blocks: [],
+    lists: [],
+    places: [],
+    tags: [],
+    tagNames: [],
+    fields: [],
+    refs: [],
+    queries: [],
+    results: [],
+    related: [],
+    globals: [],
+    ...names,
+  }
 }
 
 /**
@@ -65,6 +80,20 @@ describe('the landing of a change set', () => {
     expect(land({ blocks: [B(1)] }).topics.some((t) => t.startsWith('formula:'))).toBe(false)
   })
 
+  it("reads a property's computed value where a change set names its cell, and its node's row in a list on screen (FX4)", () => {
+    const key = formulaCellKey(B(3), B(7))
+    const named = land({ formulas: [key] })
+    expect(named.topics).toContain(`formula:${key}`)
+    // The list holding the node's row reads it again, and nothing else does.
+    expect(named.lists).toEqual([B(1)])
+    const byRow = land({ formulas: [key] }, screen({ byRow: new Set([B(1)]) }))
+    expect(byRow.rows).toEqual([[B(1), [B(3)]]])
+    // A node off screen reads nothing but its cell.
+    const off = land({ formulas: [formulaCellKey(B(8), B(7))] })
+    expect(off.lists).toEqual([])
+    expect(off.topics).toContain(`formula:${formulaCellKey(B(8), B(7))}`)
+  })
+
   it('reads every value and every list on screen when the keeper is rebuilt (FX2)', () => {
     const rebuilt = land({ globals: ['formulas'] })
     expect(rebuilt.topics).toContain(FORMULAS_TOPIC)
@@ -77,7 +106,7 @@ describe('the landing of a change set', () => {
     expect(l.topics).toEqual(expect.arrayContaining(['children:home', 'children:elsewhere', 'children:null']))
   })
 
-  it("reads again every list showing a row whose block it names, by any kind a row shows", () => {
+  it('reads again every list showing a row whose block it names, by any kind a row shows', () => {
     for (const kind of ['blocks', 'tags', 'places', 'refs', 'fields'] as const) {
       const l = land({ [kind]: [B(3)] })
       expect(l.lists, kind).toEqual([B(1)])
@@ -165,7 +194,7 @@ describe('the landing of a change set', () => {
     expect(land({ blocks: [B(4)] }, on).lists).toEqual([B(3)])
   })
 
-  it("reads again a list whose rows link to a node retagged, trashed or restored, and no other", () => {
+  it('reads again a list whose rows link to a node retagged, trashed or restored, and no other', () => {
     expect(land({ tags: [B(9)] }).lists).toEqual(['home'])
     expect(land({ blocks: [B(9)], globals: ['trash'] }).lists).toEqual(['home'])
     // Its text changing changes no link's tint.

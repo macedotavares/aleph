@@ -5,6 +5,8 @@
 // process (`read_formula_values`) each time a change set names its formula
 // (`formula:<id>`) or the keeper is rebuilt (`formulas`). A value once held is
 // heard for the window's life: a row scrolled away and back shows the newest.
+// A property's computed value (FX4) is kept under its cell's key, the node
+// and the definition (`formulaCellKey`), and passes through here unchanged.
 
 import type { KeptFormula } from '@aleph/shared'
 import { readFormulaValues } from './formula-ipc.js'

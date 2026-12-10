@@ -647,6 +647,8 @@ The main session announces the item (`in-progress` and a `working` note) before 
 
 **Checks:** the guard passes.
 
+**As built (2026-12-10).** `landFormulas` gives each name its topic, `formula:<id>` or `formula:<node> <definition>`, and reads again the row of the node a cell's key names (`cellKeyParts` from `@aleph/shared`), where the row is on screen; a formula's own id reads its row as before. A column's key never reaches the window: its entry's value stays empty, so a settle never names it. `formula-values.ts` gains the comment line. The window's other readers of `formulas` were looked for again: `land-changes.ts` alone reads them. `land-changes.test.ts` gains the case (a node's row on screen read again, its cell's topic, a node off screen reading its cell alone): 19 tests, all passing.
+
 ### Step 7. Measured on the Mac
 **Opus 5.5, medium.**
 

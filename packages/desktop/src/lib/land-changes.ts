@@ -31,13 +31,16 @@
 //   the rows on screen under a block whose places changed ask again.
 // - A formula's value worked out again (`formulas`, FX2): its cell reads it
 //   again (`formula:<id>`), and a list on screen holding its row reads that
-//   row, so a row it mounts later shows the value its facts carry. The global
-//   `formulas` (the keeper rebuilt) reads every list on screen and every value.
+//   row, so a row it mounts later shows the value its facts carry. A
+//   property's computed value is named by its cell's key, the node and the
+//   definition (`formula:<node> <definition>`, FX4): the node's row is the
+//   one read again. The global `formulas` (the keeper rebuilt) reads every
+//   list on screen and every value.
 // - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
 //   a list on screen, or a list of entries, whose rows link to a node whose
 //   tags changed, or one that went to the trash or came back, is read again.
 
-import type { ChangeSet, ChangeSetGlobal } from '@aleph/shared'
+import { cellKeyParts, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
 
 /** Several change sets as one: what they changed, together. */
 export interface Changes {
@@ -277,7 +280,8 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
 
 /**
  * A formula whose value changed (FX2): its cell reads it again, and its rows
- * on screen are read again with the blocks named, for their facts. The keeper
+ * on screen are read again with the blocks named, for their facts; a
+ * property's value (a cell's key, FX4) reads its node's row. The keeper
  * rebuilt: every value, and every list on screen. Returns the blocks whose
  * rows a list on screen reads again.
  */
@@ -287,7 +291,10 @@ function landFormulas(c: Changes, screen: OnScreen, rows: ReadonlySet<string>, l
     topics.add(FORMULAS_TOPIC)
     for (const key of screen.lists.keys()) lists.add(key)
   }
-  return c.formulas.size === 0 ? rows : new Set([...rows, ...c.formulas])
+  if (c.formulas.size === 0) return rows
+  const listed = new Set(rows)
+  for (const id of c.formulas) listed.add(cellKeyParts(id)?.holder ?? id)
+  return listed
 }
 
 function anyIn(shown: ReadonlySet<string>, named: ReadonlySet<string>): boolean {
