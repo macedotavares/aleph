@@ -1,0 +1,595 @@
+# FX3: picking and pointing
+
+Planned 2026-12-10 from the roadmap's FX row ([`docs/roadmap.md`](/Users/migueltavares/Documents/claude/aleph/docs/roadmap.md), FX), backlog item macedotavares/aleph-backlog#1498, [`programmability.md`](/Users/migueltavares/Documents/claude/aleph/docs/plans/programmability.md) (Picking a reference, Pointing, The candidates again, and the sixth round's "candidates that don't fit the slot are hidden"), and [`fx2-formula-rows.md`](/Users/migueltavares/Documents/claude/aleph/docs/plans/fx2-formula-rows.md) with its "As built" notes, against the code at `38bb081f`. Every example is invented. The work runs on `main`, one commit per step. Section 6's questions each have a default already taken, and none blocks a step.
+
+## 0. Goal and non-goals
+
+**FX3 delivers three things in a formula row, in plain words.**
+
+- **The picker.** You type a word in a formula, such as `=SU` or `=1+Gro`, and a list opens under the word. It lists the functions, the words (`CHILDREN`, `ABOVE`, `TRUE`, `FALSE`) and the nodes that fit the place under the caret. What doesn't fit is hidden. Each node shows the value it would bring. ↑ and ↓ move the highlight. Enter or Tab puts the highlighted one in. Esc closes the list and keeps what you typed. In a formula, `@` opens the same list, for nodes only, with a search that may span words.
+- **The signature.** While the caret is inside a function's parentheses, a small label above the caret shows the function's signature, `SUM(number; …)` or `IF(test; then; [else])`, with the argument under the caret in bold.
+- **Pointing.** While the caret is in a formula at a place that takes a value, a click on another row on screen puts a link to that row's node at the caret. The caret stays in the formula. Once the place is filled, a click is an ordinary click again.
+
+**What FX3 leaves out.**
+
+- **A hoisted formula's title** gets no picker, no signature and no pointing in FX3. That title editor has no link insertion today (no @ menu, no insert event), and FX2 left its rest view for later too. Both come in one follow-up, filed by the main session (2.10).
+- **Touch.** Pointing answers a mouse press alone. The phone edits no formula (FX2, 2.10).
+- **`THIS`** stays out of the picker. Its one use is a field of the row, `THIS[Field]`, which FX4 builds. Used alone it reads its own formula, a cycle.
+- **Fields** (`[@Field]`, `list[Field]`, a field in the picker after `.` or `[`): FX4.
+- **A formula inside a sentence**: FX5.
+- **Function descriptions in other languages**: function names are English only (fourth round).
+
+## 1. Read and measured (2026-12-10)
+
+- **FX1's and FX2's tests** pass: `pnpm exec vitest run src/formula` in `packages/shared` gave 309 passed, 10 files.
+- **The language already gives the picker its data.**
+  - `FORMULA_SIGNATURES` (`packages/shared/src/formula/functions.ts`, line 351) lists the sixteen functions with their arguments: a name, a slot (`value`, `list`, `either`), `optional`, `repeat`, and what each gives (`number`, `date`, `boolean`, `value`).
+  - What an argument must yield is implied by its name only (`number`, `test`, `then`). No field says it.
+  - Every tree node keeps its offsets (`types/formula.ts`, `Span`).
+  - **No function reads the place under a caret.** The parser stops at the first error (`parse.ts`), and a formula being typed rarely parses. `pnpm find-similar slot`, `signature` and `caret token` found no helper that does it. FX3 adds it to `@aleph/shared` first (step 2).
+- **The @ menu, the slash menu and the tag menu** share one surface: `PortaledAutocomplete` (`components/AutocompletePopups.tsx`), a `PopupRow` per row (picked on the press, which keeps the caret), `SuggestionRow` (title, a faint aside, tags, path) and `useSelectedInView`. Their keys are caught by `useMentionTagPopups.handlePopupKeys`, composed first in `useRowEditor.handleKeyDownWithMention`. The picker reuses that surface (rule 10).
+- **In a formula `@` opens the @ menu today** (`lib/trigger-query.ts`, `opensInFormula`). `findTriggerQuery` has two callers, `useBlockEditor` and `useTitleEditor` (Codebase-Memory, `trace_path`, inbound).
+- **One way already puts a link into the row being edited from outside it**: Cmd+F's "insert a link" (`lib/insert-link.ts`, `INSERT_LINK_EVENT`, listened to in `useBlockEditor.ts` lines 621 to 642). `insertContentAtCursor` (`lib/editor-dom.ts`, line 669) puts canonical text at the selection, its links as live pills. `selectOffsets` selects a range of the visible text. `formatOrgLink(id, label)` (`@aleph/shared`'s `org-label.ts`) writes a link.
+- **The bullet is the fold control.** In Aleph a click on the bullet folds or unfolds its row, after a wait, and a double click opens it as a page (`components/BlockBullet.tsx`). There is no separate collapse arrow. A row's element carries `data-row-block-id` (`BlockRowShell.tsx`). An inline link is `.inline-link[data-link-id]` (`lib/render-links.ts`). A page's title is `.hoist-title[data-block-id]`.
+- **What the keeper offers** (`electron/main/services/formula-kept.ts`, 843 lines):
+  - `valuesOf(ctx, ids)` answers what a link to each node yields, one cell read for each id not cached (`readCells`, one statement each today).
+  - `listLength(db, node)` (`formula-world.ts`) reads `list_rows`, a kept count: one statement, whatever the list's length.
+  - The reverse maps (`byValue`, `byList`) and `close(pass)` give every formula that reads a formula. `close` evaluates nothing.
+  - `listFor` keeps every list it reads. A preview must not, or the keeper's heap would grow with every list the picker looked at.
+- **The picker search's cost**, from `docs/efficiency-audit.md` (E19, since its fix): a picker typing "p" takes 3.4 ms at 10k blocks and 10.5 ms at a million; "a" takes 15 ms at a million. A screen frame is 16 ms, a delay feels slow from about 100 ms, and the project's line for any gesture is 250 ms.
+- **FX2's formula gestures** in the budgets (the efficiency audit's "Formulas (FX2), measured"): "type a formula" (`SUM(ABOVE)`, 60 ms a key) is 9 calls, 9 trips, 828 statements and 469 renders at 9,847 blocks, 481 renders at 28,397. FX3 must keep these under their ceilings (section 5).
+- **Files at their size limits** (`docs/quality/file-size-ceilings.json`, limit 1,000 lines; a file with no entry may not pass it):
+
+  | File | Lines | Ceiling | What FX3 does |
+  |---|---|---|---|
+  | `src/components/OutlineItem.tsx` | 1,000 | 1,000 (the limit) | Untouched. The picker renders through `content.formulaCell`. |
+  | `src/hooks/useBlockEditor.ts` | 1,615 | 1,625 | One handler's two lines change; net zero. |
+  | `src/components/outline-item/useRowContent.tsx` | 966 | 1,000 | One argument added inside an existing call. |
+  | `src/services/local-data-service.ts` | 999 | 1,000 | Untouched. Formula calls go through `lib/formula-ipc.ts`. |
+  | `src/lib/ipc.ts` | 1,820 | 1,827 | Untouched. |
+  | `shared/src/types/block.ts` | 1,167 | 1,225 | Untouched. New types go in `types/formula.ts` (173 lines). |
+  | `electron/main/services/search.ts` | 1,604 | 1,604 | Untouched. |
+  | `electron/main/services/formula-kept.ts` | 843 | 1,000 | About 60 lines added. |
+  | `src/components/AutocompletePopups.tsx` | 711 | 1,000 | About 10 lines added. |
+  | `electron/main/services/block-search.ts` | 318 | 1,000 | About 15 lines added. |
+
+- **The next design-system entry** is D150 (D149 is the last).
+- **Version**: 0.1.71 (FX2). FX3 raises it to 0.1.72, tag `v0.1.72`.
+
+## 2. Decisions already made
+
+### 2.1 Where the place under the caret is computed
+
+- **One pure function in `@aleph/shared`**, `formulaSlotAt(text, caret, options)` in `formula/slot.ts`, held by a table of cases against the language. Reason: the slot is a fact of the formula language, and the phone's editor (M7) and FX4 and FX5 will read it the same way.
+- **Its input** is the editor's canonical text (links as `[[id:…][label]]`), in the display form the editor shows (the workspace's marks), and the caret's offset in that text. The renderer gets both from `splitAtCursor(el)`: text is `head + tail`, caret is `head.length`. Options are the workspace's formula options (`lib/formula-text.ts`'s `workspaceFormulaOptions`, exported for it). Reason: links must lex as one operand, and a label holding spaces would lex as several words in the visible text.
+- **Its answer** (types in `types/formula.ts`, step 1):
+
+  ```ts
+  export type FormulaTakes = 'number' | 'test' | 'any'
+  export interface FormulaSlotShape { readonly shape: FormulaSlot; readonly takes: FormulaTakes }
+  export interface FormulaCaret {
+    /** What the place under the caret takes; null where an operator or the end is due, inside a string, a link or a field's brackets, or in the name before `=`. */
+    readonly slot: FormulaSlotShape | null
+    /** The bare word the caret ends, as typed so far: its span in the text. */
+    readonly word: { readonly from: number; readonly to: number; readonly text: string } | null
+    /** The innermost call around the caret whose name is a function's: where its name starts, where its `(` is, and the argument the caret is in (0-based). */
+    readonly call: { readonly name: string; readonly from: number; readonly open: number; readonly arg: number } | null
+  }
+  ```
+
+- **How it works**, decided so the executor writes it once:
+  1. `splitFormula(text)`. No `=`, or the caret at or before the `=`: every field null.
+  2. Lex `text.slice(0, caret)` from `bodyFrom` with `lexFormula`. On a `FormulaSyntaxError` at offset `at`, lex `text.slice(0, at)` for `call` alone and return `slot` and `word` null. That covers an unclosed string (`=IF("ab|`) and a character the language doesn't read.
+  3. If the last token is an `ident` ending at the caret, it is the word. The state is read from the tokens before it.
+  4. Walk the tokens with a stack of frames, each a call (its name in capitals, its name's start, its `(` offset, its argument index) or a group (a bare `(`), and a flag saying whether an operand or an operator is due.
+     - A number, a string, a link, another link, a word not followed by `(`, `)` and `%` after a value: an operator is due.
+     - `(` after an ident pushes a call frame; any other `(` pushes a group. An operand is due.
+     - `sep` inside a call: the argument index rises by one, and an operand is due. Outside a call it ends the walk with `slot` null.
+     - A binary operator where an operator is due: an operand is due, and the operator is remembered. `-` or `+` where an operand is due is a prefix, remembered as such.
+     - `[`, `[@`: no slot until the matching `]` (FX4's field syntax).
+  5. Where an operand is due, the slot is, in this order:
+     - after `+ - * / ^` or a prefix sign: `{ shape: 'value', takes: 'number' }`;
+     - after `&` or a comparison: `{ value, any }`;
+     - at the start of an argument of a known function: that argument's shape and takes (a repeated argument covers every index from its own; an index past the last argument gives `slot` null);
+     - at the start of an argument of an unknown name, inside a group, or at the body's start: `{ value, any }`.
+  6. When the first token after the caret (or after the word), lexed from the caret, is a binary operator, an `either` slot becomes `value`. `SUM(|+1)` takes a value.
+  7. `call` is the innermost call frame whose name is in `FORMULA_FUNCTIONS`; null otherwise.
+- **`@` is the editor's**, outside the language: `lib/trigger-query.ts` gains `formulaAtQuery(text, caret, boundaries)`, built from today's `opensInFormula`. It finds the last `@` before the caret that follows a character other than a letter or a digit, with no `( ) ; " [ ]` and no workspace separator between it and the caret. The slot is then asked at the `@`'s offset. Reason: `@` is a typing gesture of the app; the file never holds it.
+- **`findTriggerQuery` with its `formula` flag returns null** in every case: in a formula `/` divides, `#` starts an error's token, and `@` belongs to the formula picker. `opensInFormula` moves into `formulaAtQuery` (no orphaned code).
+
+### 2.2 What fits a place
+
+- **One rule in `@aleph/shared`**, `formula/fit.ts`, read by the main process for the picker's nodes and for pointing, and by the renderer for functions and words. Reason: the list and the click must agree on what fits.
+- **Every argument says what it must yield**: `FormulaSignature`'s argument gains `takes: FormulaTakes`.
+
+  | Function | Arguments: shape, takes |
+  |---|---|
+  | `SUM`, `AVERAGE`, `MIN`, `MAX` | repeated, either, number |
+  | `COUNT`, `COUNTA` | repeated, either, any |
+  | `ROUND` | number: value, number; digits: value, number (optional) |
+  | `ABS` | number: value, number |
+  | `IF` | test: value, test; then: value, any; else: value, any (optional) |
+  | `AND`, `OR` | repeated, either, test |
+  | `NOT` | test: value, test |
+  | `IFERROR` | value: value, any; fallback: value, any |
+  | `SUMIF` | list: list, any; criterion: value, any; sum list: list, any (optional) |
+  | `COUNTIF` | list: list, any; criterion: value, any |
+  | `TODAY` | none |
+
+- **A node fits as a link, as `SUM(node)`, or not at all**: `fitAs(node, slot): 'link' | 'sum' | null`, where `node` is `{ cell, rows, search }`. `cell` is `'number' | 'date' | 'boolean' | 'text' | 'empty' | 'formula' | 'link'`, read from the keeper's cell (`CELL_NUMBER`, `CELL_EMPTY`, `CELL_VALUE`'s value kind, `CELL_FORMULA`, `CELL_LINK`). `rows` is its `list_rows` count. `search` says it is a search node.
+
+  | Place | Fits as a link | Fits as `SUM(node)` |
+  |---|---|---|
+  | value, takes number (after an arithmetic operator, `ROUND`, `ABS`) | number, date, formula | a node with rows or a search node, when it is no number itself |
+  | value, takes test (`IF`'s test, `NOT`) | boolean, number, formula | none |
+  | value, takes any (the body's start, `&`, a comparison, `IF`'s then and else, `IFERROR`, a criterion) | every node | none |
+  | list (`SUMIF`'s and `COUNTIF`'s lists) | a node with rows, a search node | none |
+  | either (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `AND`, `OR`) | what the value rule for its takes gives as a link, and every node with rows or search node | none |
+
+  Reasons:
+  - A formula fits every number and test place whatever its value now: one showing an error is often the one being fixed.
+  - A row that is one link (`cell: 'link'`) fits only an `any` place: its node is offered by its own name, and offering both would list the same node twice.
+  - `SUM(node)` in a number place is the programmability design's "a list candidate shows as its sum and inserts sum([[Expenses]])", and FX2's error words already point there ("SUM(…) adds them up"). Section 6, question 2, holds the default.
+- **Functions and words fit by what they give**: `wordCandidates(word, slot)` in `fit.ts`.
+  - A number place takes functions giving `number`, `date` or `value`. A test place takes `boolean`, `number` or `value`. An any place takes all. A list place takes none (no function gives a list yet). An either place goes by its takes.
+  - `CHILDREN` and `ABOVE` fit list and either places. `TRUE` and `FALSE` fit test and any places, and either places that take a test or anything.
+  - The word typed matches a name's start, case aside. An exact name comes first, then the rest in alphabetical order, functions before words.
+- **Never offered**: the formula itself, and every formula that reads it, directly or through others (the keeper's closure, 2.4). A list that holds such a formula is still offered; picking it shows `#REF!` in place, as any cycle does. Reason: finding those lists means reading list memberships at each keystroke, which no budget allows.
+
+### 2.3 Where the candidates come from
+
+- **Functions and words**: in the window, from `FORMULA_SIGNATURES` and `wordCandidates`, at the key, with no call. Reason: sixteen functions and four words are data the window holds.
+- **Nodes**: one call, `formula_candidates({ self, query, slot })`, in `services/formula-candidates.ts`, answering up to 20 `FormulaCandidate`s with their values in the same trip:
+
+  ```ts
+  export type FormulaFitAs = 'link' | 'sum'
+  export interface FormulaCandidate {
+    readonly id: string
+    /** As a link to it is labelled (`labelOf`): a formula's name, a row's text. */
+    readonly label: string
+    readonly as: FormulaFitAs
+    readonly ancestors: AncestorEntry[]
+    readonly tags: string[]
+    /** What a link to it yields, when it is taken as a value. */
+    readonly value?: KeptFormula
+    /** How many rows it has (`list_rows`), when taken as a list or summed; a search node's results when the kept searches hold them. */
+    readonly rows?: number
+    /** Found as what the word may have meant (S5's near rows). */
+    readonly near?: true
+  }
+  ```
+
+- **A typed word or an `@` query** runs the picker's own search, `searchBlocks(ctx, query, fit)`, with a new optional SQL condition over the alias `b` that every one of its reads applies: `PICKER_LISTS_SQL`, the walk's `listable`, and `nearPickerRows`. The condition is a prefilter by `blocks.type` (partial index `idx_blocks_type`), `blocks.kind` and `list_rows`. `fitAs` then confirms each hit from its cell. A unit test holds the prefilter and `fitAs` to the same answers over every kind of node. Reason: one search rule for every picker (S5), and the fit applied inside the read so 40 hits that don't fit never crowd out the ones that do.
+- **Number rows by their parent's words**, in number, test, any and either places: the plain search's first 10 hits are taken as parents. For each, one statement reads its first 200 rows in order and keeps up to 5 that fit. Reason: a number row's own text is digits, so "Groceries" must find 12.40 under Groceries (programmability, The candidates). The 200-row bound keeps a parent of a million text rows from being read whole.
+- **`@` with nothing typed** lists the rows nearest the formula that fit: of its first place's parent, the nearest 200 rows on each side, filtered, 10 before it and 5 after, nearest first; then the parent's own siblings, 5 nearest. Reason: `@` alone is the way to ask for nodes with no word, as the @ menu opens on recent nodes.
+- **Ranking**: an exact name first (`wordMatchOf(…) === WordMatch.Exactly`), then tree distance from the formula's first place, then the search's own order. Tree distance is the steps from each node up to the nearest ancestor it shares with the formula, plus the formula's steps up to it. The paths come from `buildAncestorPaths` (`services/ancestor-paths.ts`), already read for every hit's path. A node with no shared ancestor goes last.
+- **Values in the same trip, with no read per row**: every candidate's cell is read in one `readCells` statement over all of them (a new keeper method `cellsOf(ctx, ids)` that fills its `direct` cache for the call and empties what no formula reads, as `valuesOf` does). Every count is read in one `list_rows` statement (`WHERE parent_id IN (SELECT value FROM json_each(?))`). A search node's count comes from the kept searches in memory when they hold it, and is left out otherwise.
+- **The sum of a list is shown for the highlighted candidate alone**, after the highlight rests 150 ms, through `formula_preview({ self, body })`, `body` being `SUM([[id:…][…]])`, `SUM(CHILDREN)` or `SUM(ABOVE)`. The keeper evaluates it as if it were `self`'s formula and keeps nothing: no list, no cell, no reverse map. A list it doesn't already keep is read when its `list_rows` count is 5,000 or less, and refused with `{ tooLong: true }` otherwise, after one statement. A list the keeper already keeps is summed from its columns up to 100,000 rows, and refused past that. `FormulaPreview = KeptFormula | { readonly tooLong: true }`. Reason: reading a list of 5,000 cells costs about 8 ms (FX2's bench: 1.6 ms a thousand rows at the first read), inside a frame, and the inserted formula shows the true sum at once anyway.
+- **Calls and their pauses**: the node call goes 150 ms after the last key, as `useSearchBlocks` waits; at once for `@` alone. An answer to an older query is dropped (a sequence number). A word typed at 60 ms a key, as the catalogue's "type a formula" types `SUM(ABOVE)`, makes no call.
+
+### 2.4 The keeper's two new readings
+
+- **`dependentsOf(id): Set<string>`**: marks `id`'s readers on a fresh `Pass` (`readersStale`), runs `close`, and returns `pass.stale`. It evaluates nothing and changes no state.
+- **`preview(ctx, self, body): FormulaPreview`**: parses `'=' + body` with `FILE_FORMULA_OPTIONS`, evaluates it with an `Evaluating` world given a transient map of lists. `rows` and `above` look in the keeper's kept lists first, then in the transient map, then read the list into the transient map under the bounds of 2.3. The `direct` cache is emptied of what no formula reads after the evaluation, as `valuesOf` does. A pending value answers `{ pending: true }`.
+- `formula-kept.test.ts` holds both: `dependentsOf` equals the closure a fresh keeper computes; after `preview`, the keeper's kept lists, its `direct` size and every kept value are as before.
+
+### 2.5 The picker on screen (rule 10)
+
+- **One surface**: `PortaledAutocomplete` with the classes `mention-autocomplete formula-picker`, rows as `PopupRow` holding a `SuggestionRow`, `useSelectedInView` for the highlight. `PopupRow` is exported from `AutocompletePopups.tsx`. The picker's component, `FormulaPicker`, lives in a new `components/FormulaPicker.tsx` with the signature label. Reason: the popup's glass, placement, pop and leave are the @ menu's; no second popup primitive.
+- **`SuggestionRow` gains `value?: string`**, drawn at the row's end as `.suggestion-row-value`, tabular figures, `--ink-muted`, `--space-3` from the title. When a row's label equals its shown value (a number row), the value is left out.
+- **What each row shows**:
+
+  | Candidate | Title | Aside (faint, beside the title) | Meta line | Value |
+  |---|---|---|---|---|
+  | A function | `SUM` | its signature, `SUM(number; …)` | its description (2.9) | none |
+  | A word | `CHILDREN` | none | its description | the sum, highlighted and short enough |
+  | A node as a link, taken as a value | its label | none | its tags and path | its value; `…` while pending |
+  | A node as a link, taken as a list | its label | none | its tags and path | `{n} nodes`; `{n} nodes · {sum}` once highlighted and summed |
+  | A node as `SUM(node)` | `SUM({label})` | none | its tags and path | as the list above |
+
+- **Order and groups**: functions and words first, then nodes, then near rows under the existing `NEAR_LABEL`. A group label (`global-search-group-label`) heads each group only when both groups have rows: "Functions" and "Nodes". With `@`, nodes alone, and no label.
+- **When nothing fits**, the picker closes, so Enter and Tab stay the row's. With `@` it stays open on the empty state "No nodes fit here." (`EmptyState size="list"`), as the @ menu shows "No nodes match."
+- **The first highlight** is the first row. Reason: an exact name sorts first, so Enter on `=SUM` takes `SUM`.
+- **Its anchor** is the word's start (or the `@`), held still as the word narrows, as the @ menu anchors at its trigger. `PortaledAutocomplete` gains an optional `caretIn?: HTMLElement`: the editor the offset counts in, since the picker renders beside the editor in the content cell. Its `gap` becomes a prop too (2.6).
+- **Where it renders**: in `content.formulaCell` (`useRowFormula`), while the row is being edited, so `OutlineItem.tsx` doesn't grow.
+- **The row doesn't draw again as the picker changes.** The picker's state lives in a store of its own, one per formula editor (`lib/formula-assist.ts`, class `FormulaAssist`, with `subscribe` and `getSnapshot`). `FormulaPicker` reads it through `useSyncExternalStore`, and the row's keys read it at once. Reason: a row drawn again at each keystroke of a formula would raise "type a formula"'s renders past its ceiling, and FX2 kept values in a store for the same reason (`lib/formula-values.ts`).
+
+### 2.6 The signature on screen
+
+- **A one-line label on the overlay's glass** (`overlay-surface formula-signature`), above the caret's line, anchored at the function name's start so it holds still while the arguments are typed. Placement `top-start` through `float` (`lib/floating.ts`), shifted to stay inside the window.
+- **Its text** comes from `signatureParts(signature, arg, separator)` in `@aleph/shared`'s `formula/signature-parts.ts`: the name, `(`, the arguments joined by the workspace's separator and a space, `)`. An optional argument is in brackets, `[else]`. A repeated one is written once, followed by `; …` (or `, …`). `TODAY()` shows its empty parentheses. The parts carry which one is current: for a repeated argument, every index from its own.
+- **Its dress**: the caption size, the UI font. Name, parentheses and other arguments in `--ink-muted`; the current argument in `--ink` at `--weight-semibold` (`.formula-signature-arg.is-current`). Padding `--space-1` by `--space-2`. An index past the last argument marks none.
+- **Near the top of the view**, where `float` flips it below the line, the picker opens under it: `float`'s `onPlaced` gives the label's box, and the picker's gap becomes `POPUP_GAP + label height + POPUP_GAP`. Reason: the two surfaces never cover each other, and nothing moves at a keystroke, since the side depends on the row's place alone.
+- **It shows** while `call` is not null and the editor has focus, inside a string included, and goes when the caret leaves the parentheses or the editor.
+
+### 2.7 Keys
+
+| Key | The picker open | The picker closed |
+|---|---|---|
+| ↓ / ↑ | moves the highlight, held at the first and the last row | the row's (FX2: the caret leaves by line) |
+| Enter | puts the highlighted one in | the row's (FX2: a plain row below) |
+| Tab | puts the highlighted one in | the row's (indent) |
+| ⇧Tab | the row's; the picker closes as the caret leaves | the row's |
+| Esc | closes the picker; the word stays | the row's (FX2: leaves editing) |
+| ← / → | move the caret; the picker closes once the caret leaves the word | the caret |
+| Space, `(`, an operator | typed; the word ends, so the picker closes | typed |
+
+- **The picker opens on typing only**: an input that leaves the caret at the end of a word at an open place, or an `@`. A caret moved by an arrow or a click into a word opens nothing. Reason: the menus open on typing alone today (`findTriggerQuery`), and a list popping up as the caret passes a word would get in the way of reading.
+- **After a pick or an Esc, the picker stays shut until the next input.** `=TRUE` then Enter takes `TRUE` (no change), and a second Enter is the row's.
+- **What a pick puts in**, replacing the word (or the `@query`) through the insert event of 2.8:
+  - a function: `SUM(`, the caret after `(`; when the text after the word already starts with `(`, the name alone, and the caret after that `(`;
+  - a word: the word in capitals;
+  - a node as a link: `formatOrgLink(id, label)`, a pill;
+  - a node as a sum: `SUM(` + the link + `)`, the caret after `)`.
+- **Undo**: a pick is typing, as an @ link is: it joins the typing run, and one Cmd+Z of the run takes it out with the text around it (`updateTextEdit` in the insert handler).
+- **The @ menu in a formula** is gone: `findTriggerQuery`'s formula flag returns null (2.1), so `useBlockEditor` never opens it there. In every other row it is as it was.
+
+### 2.8 One way to put text into the row from outside its editor
+
+- **`lib/insert-link.ts`'s event carries canonical text and a range**: `INSERT_EVENT = 'aleph:insert'`, detail `{ content: string; from: number; to: number }`, visible offsets. `useBlockEditor`'s listener selects `from` to `to` (`selectOffsets`) and calls `insertContentAtCursor(el, content)`, then saves as today. Cmd+F's `insertLinkAt(target, blockId, label)` keeps its signature and sends `{ content: formatOrgLink(blockId, label), from: offset, to: offset }`. Reason: Cmd+F, the picker and pointing then share one insertion with one save path, and `useBlockEditor.ts` changes by two lines replaced with two.
+- **The attribute `data-accepts-links`** stays as it is.
+
+### 2.9 Pointing
+
+- **Armed** while all of these hold: a formula row's editor has focus, the selection is collapsed, and `formulaSlotAt` gives a slot (or a word, or an `@query`, at an open place). No state of its own: it follows the slot at each input and caret move.
+- **The listeners**: `lib/formula-pointing.ts`, a class the `FormulaAssist` store owns, attaches to `window` in the capture phase on the editor's focus and detaches on its blur: `pointerover`, `pointerdown`, `mousedown`, `click`.
+- **What a press on screen does while armed** (a primary press with no modifier, `pointerType` `mouse`):
+
+  | Pressed | What happens |
+  |---|---|
+  | An inline link inside another row's text (`.inline-link[data-link-id]`) | links the node the link names |
+  | A row that is one link (`[data-pill-widget]`) | links the node its pill names (its inner `[data-link-id]`; the row's block when none) |
+  | Another row's text, its empty line, a web or file link in it | links the row's node (`data-row-block-id` on `.outline-item-row`) |
+  | A page's title (`.hoist-title[data-block-id]`) | links the page's node |
+  | Any row's bullet | folds or unfolds it as ever, or opens it as a page on a double click; the caret stays in the formula |
+  | A tag chip, a task box, a button, an input, the References badge, the toolbars | as ever, untouched |
+  | The formula's own row, or a row whose node doesn't fit | as ever: an ordinary click |
+
+  - Reason for the bullet: it is the fold control, and folding a node open to reach a number under it is the press a person makes while pointing.
+  - A press that links: `preventDefault` and `stopPropagation` on `pointerdown` and on its `mousedown`, and the same on the `click` it ends with (once). So the focus stays, no caret goes into the other row, no selection or marquee starts, and no drag begins.
+  - A press on a bullet while armed: `preventDefault` on its `mousedown` alone, so the focus stays and the bullet's own handlers still run.
+  - With ⌘, ⇧, ⌥ or Ctrl held, or another button, the press is ordinary: the way to click as usual without leaving the formula first.
+- **What fits** is asked of the main process by the same rule as the picker: `formula_fits({ self, slot, ids })` → `Record<string, FormulaFitAs>`, for the node under the pointer at `pointerover`, kept in a cache for the slot's shape and takes, emptied when they change. A press on a node whose answer hasn't come is ordinary. A mouse always passes over the row before pressing it, so the answer is there.
+- **What it puts in**: the same as a pick of that node (2.7): a link, or `SUM(link)` in a number place for a node with rows. It replaces the word or the `@query` at the caret, if any. The picker closes. The place is then filled, so pointing disarms by itself: "with the slot filled, a click is a click again" (programmability, Pointing).
+- **The look**: while armed, a row or link that fits takes `.is-pointing-target` under the pointer: `outline: 1px dashed var(--accent)`, `outline-offset: 1px`, `border-radius: var(--radius-sm)`, and `cursor: alias`, the cursor CSS names for making a link. Set on the element by the listener; no React state. Reason: a spreadsheet frames the cell a formula refers to with a coloured dashed border. Rows that fit are marked under the pointer alone, at once (section 6, question 1, holds the default).
+- **Esc** has nothing of its own to close: the first Esc closes an open picker, the next leaves editing, which disarms.
+
+### 2.10 States and their motion
+
+| State | What shows | Motion |
+|---|---|---|
+| A word typed at an open place, or `@` | the picker under the word: functions and words at once, nodes after the pause | the overlays' pop from the word (`float`'s `popFrom`, `base`), as the @ menu |
+| The word narrows or widens | the list in place | at once (motion rule 1) |
+| The nodes arrive | rows added under the functions; the popup placed again | at once (rule 2: a result arriving, no travel) |
+| The highlight moves (keys, pointer) | `mention-autocomplete-item--selected` | at once (rule 6) |
+| A highlighted list's sum, or a pending value, arrives | the value's text | at once (rule 2; no tween on text in place, D128) |
+| A pick, Esc, the word ended, the caret out of the word, focus gone | the picker leaves | the overlays' leave (`useOverlayLeave`, `quick`), as the @ menu |
+| The caret enters a function's parentheses | the signature above the line | at once (rule 1: it comes with a keystroke) |
+| The argument under the caret changes | the bold argument | at once |
+| The caret leaves the parentheses or the editor | the signature goes | at once |
+| Armed, the pointer over a row or link that fits | the dashed accent outline, the alias cursor | at once (rule 6) |
+| A pointed link lands | the pill at the caret, its faint value (FX2), the outline gone | at once (rule 1) |
+| Undo or redo of a pick or a pointed link | the formula's text | D44's wash, as every undo |
+| Reduced motion | the pop and leave as fades at `quick` | rule 7, as every overlay |
+
+These go into `docs/design-system.md` as **D150**, with the measurements of step 7 and step 8.
+
+### 2.11 Accessibility
+
+- **The picker** is a listbox: its list `role="listbox"` with the accessible name "Formula suggestions", each row `role="option"` with an id and `aria-selected`, the group labels `role="presentation"`.
+- **The editor**, while the picker is open: `aria-autocomplete="list"`, `aria-expanded="true"`, `aria-controls` the listbox's id, `aria-activedescendant` the highlighted row's id. Set and taken off by the store on the element, so the row doesn't draw again.
+- **The signature**: `role="tooltip"` with an id, and the editor's `aria-describedby` names it while it shows (any id already there is kept).
+- **Every picker action has its key** (2.7). Pointing is a mouse gesture, and the picker and `@` reach the same nodes by keys.
+- **A pending value** reads "Calculating…", FX2's accessible name.
+
+### 2.12 Both themes
+
+Tokens only, no new token. Step 7 and step 8 measure from the pixels, light and dark:
+
+- the signature's current argument and its other text against the glass, in OKLab (a colour under about 0.07 doesn't read), and the two against each other;
+- the value column against the picker's ground;
+- the dashed outline against the row's ground;
+- each row's value digits' ink centre against its title's capitals, within 0.75 px (`e2e/ink.ts`).
+
+### 2.13 The strings
+
+Each step that writes a string runs it through the `ux-writing` skill with [`docs/voice-and-words.md`](/Users/migueltavares/Documents/claude/aleph/docs/voice-and-words.md) beside it, before its commit, and writes the result where this list says. The list is the starting text.
+
+- **Function descriptions**, in `@aleph/shared`'s `formula/words.ts`, `FORMULA_FUNCTION_WORDS`, one phrase each, no full stop (a phrase, by the guide's mechanics):
+  - SUM: "Adds up numbers and lists"
+  - AVERAGE: "The average of numbers and lists"
+  - MIN: "The smallest number, or the earliest date"
+  - MAX: "The largest number, or the latest date"
+  - COUNT: "Counts the numbers and dates"
+  - COUNTA: "Counts what isn’t empty"
+  - ROUND: "Rounds a number to a number of digits"
+  - ABS: "A number without its sign"
+  - IF: "One value when a test holds, another when it fails"
+  - AND: "TRUE when every test holds"
+  - OR: "TRUE when any test holds"
+  - NOT: "The opposite of a test"
+  - IFERROR: "A fallback for a value that is an error"
+  - SUMIF: "Adds up the items that meet a criterion"
+  - COUNTIF: "Counts the items that meet a criterion"
+  - TODAY: "Today’s date"
+- **Word descriptions**, `FORMULA_WORD_WORDS`:
+  - CHILDREN: "The nodes under this formula"
+  - ABOVE: "The siblings above this formula"
+  - TRUE: "The value true"
+  - FALSE: "The value false"
+- **Argument names**, shown in the signature, as `functions.ts` writes them: number, digits, test, then, else, value, fallback, list, criterion, sum list.
+- **The picker**: group labels "Functions" and "Nodes"; the empty state with `@`, "No nodes fit here."; the listbox's name "Formula suggestions"; a list's value "{n} nodes", "1 node", and "{n} nodes · {sum}" (counts with thousands separators, plurals agreeing).
+- **`docs/copy-audit.md`** gains a section "Formulas: picking and pointing (FX3)" listing them (step 10).
+- **`docs/voice-and-words.md`** gains a word only if the pass coins one.
+
+### 2.14 Efficiency targets
+
+They hold at 100,000 and at a million blocks alike: every read is by id, by a list's count, or by the picker search's bounded walk.
+
+| What | Target | Basis |
+|---|---|---|
+| A word typed at 60 ms a key | no node call; the window alone | the 150 ms pause |
+| `formula_candidates` for a word, at a million blocks | 25 ms or less of the main process; the picker search's statements plus 16 or fewer | the search 10.5 to 15 ms at a million (E19); one cells read, one counts read, the path, 10 parents' bounded reads |
+| The same at 100,000 and at a million | equal statement counts outside the search's own walk | |
+| `formula_fits` for one node | 3 statements or fewer; 1 ms or less | one cell, one count, the closure in memory |
+| `formula_preview` of a list of 5,000 rows not kept | 10 ms or less; nothing kept after | FX2's bench, 1.6 ms a thousand rows at the first read |
+| `formula_preview` of a longer list not kept | 1 statement; under 1 ms; `tooLong` | `list_rows` |
+| `dependentsOf` with 1,000 formulas reading in a chain | no statement; 2 ms or less | memory |
+| The keeper's heap after 1,000 previews | unchanged | nothing kept |
+| FX2's six formula gestures in the budgets | inside their ceilings | section 5 |
+
+### 2.15 Who runs each step
+
+- **Opus 5.5** for every step that reaches the editor, the caret, the keeper or the screen's pixels: 1, 3 and 5 at medium effort; 2, 4, 6, 7 and 8 at high effort; 9 at medium effort, under the measuring rules of FX2's step 12.
+- **Sonnet**, medium effort, for 10, the docs and the release.
+- Before a step edits a shared function or a written field, its executor runs Codebase-Memory's `detect_changes` on its diff and `trace_path` on the function ([`docs/quality/gates.md`](/Users/migueltavares/Documents/claude/aleph/docs/quality/gates.md), Finding what exists), then greps the test files, which the graph leaves out. Before writing any helper it runs `pnpm find-similar <words>` and reads the folder's `README.md` and its part of `docs/repo-map.md`.
+- No step raises a gate's number, writes a `ratchet:` commit, adds an `eslint-disable`, or skips the hooks. A file reaching its ceiling is split; a ceiling is never raised.
+
+## 3. Ordered steps (one commit each)
+
+Each commit message ends with the attribution line. Unit tests run through the guard: `pnpm test:guarded <files>` in `packages/desktop`; `pnpm exec vitest run <files>` in `packages/shared`.
+
+**1. The arguments' types and the words** (Opus 5.5, medium).
+- Files:
+  - `packages/shared/src/types/formula.ts`: `FormulaTakes`; `takes` on each argument of `FormulaSignature`; `FormulaSlotShape`, `FormulaCaret`, `FormulaFitAs`, `FormulaCandidate`, `FormulaPreview` (2.1, 2.3). `AncestorEntry` imported from `types/block.ts`.
+  - `formula/functions.ts`: `takes` on every argument, per 2.2's table; `repeat(name, takes)`.
+  - `formula/words.ts`: `FORMULA_FUNCTION_WORDS` and `FORMULA_WORD_WORDS` (2.13), after the `ux-writing` pass.
+  - `formula/index.ts`: export them.
+- Tests:
+  - `formula/functions.test.ts` (new): every argument of every signature has `takes`, and 2.2's table holds row by row.
+  - `words.test.ts`: every function in `FORMULA_FUNCTIONS` and every word but `THIS` has a description; no description holds a banned word or an antithesis (the existing check's lists).
+- Check: in `packages/shared`, `pnpm exec vitest run src/formula` passes (309 today, plus the new ones) and `pnpm typecheck` is clean; in `packages/desktop`, `pnpm typecheck` is clean. `functions.test.ts` fails before the step.
+
+**2. The place under the caret, and the signature's parts** (Opus 5.5, high).
+- Files: `formula/slot.ts` (`formulaSlotAt`, 2.1), `formula/signature-parts.ts` (`signatureParts`, 2.6), `formula/index.ts`, and the shared folder's `README.md` Exports line.
+- Tests: `slot.test.ts`, a table of text with `|` for the caret, each with its slot, word and call. At least these, with the point mark and `,` and `;` options where marked:
+
+  | Text | Slot | Word | Call |
+  |---|---|---|---|
+  | `=\|` | value, any | none | none |
+  | `=SU\|` | value, any | `SU` | none |
+  | `=SUM(\|` | either, number | none | SUM, 0 |
+  | `=SUM(1;\|` | either, number | none | SUM, 1 |
+  | `=SUM(CHILD\|` | either, number | `CHILD` | SUM, 0 |
+  | `=SUM(\|+1)` | value, number | none | SUM, 0 |
+  | `=ROUND(1;\|` | value, number | none | ROUND, 1 |
+  | `=IF(\|` | value, test | none | IF, 0 |
+  | `=IF(1;\|` | value, any | none | IF, 1 |
+  | `=IF("ab\|` | none | none | IF, 0 |
+  | `=SUMIF(\|` | list, any | none | SUMIF, 0 |
+  | `=[[id:a][A]]+\|` | value, number | none | none |
+  | `=[[id:a][A]]\|` | none | none | none |
+  | `=[[id:a][A]] & \|` | value, any | none | none |
+  | `=-\|` | value, number | none | none |
+  | `=SUM(1)+ABS(\|` | value, number | none | ABS, 0 |
+  | `=TODAY(\|` | none | none | TODAY, 0 |
+  | `=12 SU\|` | none | none | none |
+  | `Ren\|t =800` | none | none | none |
+  | `Rent =8\|` | none | none | none |
+  | `=SUM(ABOVE[\|` | none | none | SUM, 0 |
+  | `=SUM(1,5;\|` with a comma mark | either, number | none | SUM, 1 |
+  | `=SUM(1,\|` with a point mark and `,` | either, number | none | SUM, 1 |
+  | `=FOO(\|` | value, any | none | none |
+
+  `signature-parts.test.ts`: `SUM` with `;` gives `SUM(number; …)`, and with `,` gives `SUM(number, …)`; `IF` at argument 2 marks `else`, written `[else]`; `SUM` at argument 4 marks `number`; `TODAY` gives `TODAY()`; `ROUND` at argument 5 marks none.
+- Check: shared's vitest and typecheck pass; both new tests fail before the step.
+
+**3. What fits** (Opus 5.5, medium).
+- Files: `formula/fit.ts` (`fitAs`, `wordCandidates`, 2.2), `formula/index.ts`.
+- Tests: `fit.test.ts`: every row of 2.2's node table for each cell kind, with and without rows, search or not; `wordCandidates('S', {either, number})` gives `SUM`, State the cases from the table: `'A'` in `{either, number}` gives `ABOVE`, `ABS`, `AVERAGE` and leaves out `AND`; `'T'` in `{value, test}` gives `TRUE` and `TODAY` is left out; `'T'` in `{value, number}` gives `TODAY`; `''` in `{list, any}` gives `ABOVE` and `CHILDREN` and no function; `THIS` is never given; an exact name sorts first (`'SUM'` gives `SUM` then `SUMIF`).
+- Check: shared's vitest and typecheck pass; `fit.test.ts` fails before the step.
+
+**4. The main process: candidates, fits, preview** (Opus 5.5, high).
+- Files:
+  - `electron/main/services/block-search.ts`: `searchBlocks(ctx, query, fit?: (alias: string) => string)`, the condition applied in `PICKER_LISTS_SQL`, `listable` and `nearPickerRows`.
+  - `electron/main/services/formula-kept.ts`: `dependentsOf`, `preview` with the transient lists (2.4), `cellsOf` for a batch.
+  - `electron/main/services/formula-candidates.ts` (new): `formulaCandidates(ctx, { self, query, slot })`, `formulaFits(ctx, { self, slot, ids })`, `formulaPreview(ctx, { self, body })`, the SQL prefilter for each place, the parents' number rows, the near rows for an empty query, the ranking (2.3). Labels through `labelOf`.
+  - `electron/main/ipc/registry.ts`: `formula_candidates`, `formula_fits`, `formula_preview`.
+  - `electron/main/services/activity-channels.ts`: the three as `READ`.
+  - `electron/main/services/README.md` if its Exports line names the new service's main export.
+- Tests:
+  - `formula-candidates.test.ts` (new), on an invented page: Groceries with rows 12.40, 8.15 and 23.00, a prose row "Groceries for the weekend", Rent `=800`, Total `=SUM(ABOVE)` and Double `=[[Total]]*2`. A number place offers `SUM(Groceries)` and the three numbers found by the parent's word, and leaves out the prose row; an any place offers the prose row too; editing Total, Double is never offered, nor Total; the nearest node ranks first among equals; an empty query lists the rows beside the formula; values and counts arrive with the candidates; `formulaFits` agrees with the candidates for every node of the page; the SQL prefilter and `fitAs` agree over a walk of every kind of node; the reads stay the same in number for a parent of 10 rows and of 10,000 rows (statements counted).
+  - `formula-kept.test.ts`: `dependentsOf` equals a fresh keeper's closure after each write of the existing walk; after `preview`, the keeper's state and values are as before; `preview` of a list of 6,000 rows not kept answers `tooLong` after one statement; `preview` of `SUM(CHILDREN)` equals the formula's own value once made.
+  - `picker-hits.test.ts`: with a fit condition, the walk and the list keep only rows that fit, and 40 hits that don't fit never hide one that does.
+  - `statement-scans.test.ts`: the three services read no large table whole.
+- Check: those files pass through the guard with `canonical.test.ts` and `library-home.test.ts` (the other `searchBlocks` callers); the typecheck of shared and desktop is clean. `formula-candidates.test.ts` fails before the step.
+
+**5. The targets measured** (Opus 5.5, medium; on the Mac).
+- Files: `electron/main/services/formula-perf.test.ts` gains 2.14's lines at 100,000 and 1,000,000 blocks: the candidates for a word that half the blocks hold, `formula_fits` for one node, `preview` of a 5,000-row list and of a 999,000-row list, `dependentsOf` over a chain of 1,000 formulas, the heap after 1,000 previews.
+- Check: `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf` prints each line under its target. The numbers go into this plan's "As built" for step 5.
+
+**6. The window's assist: store, insert event, triggers** (Opus 5.5, high).
+- Files:
+  - `src/lib/formula-ipc.ts`: `formulaCandidates`, `formulaFits`, `formulaPreview`.
+  - `src/lib/trigger-query.ts`: the formula flag returns null; `formulaAtQuery` (2.1).
+  - `src/lib/insert-link.ts`: `INSERT_EVENT`, `{ content, from, to }`; `insertLinkAt` builds its content (2.8). `src/components/GlobalSearch.tsx` keeps its call.
+  - `src/hooks/useBlockEditor.ts`: the listener selects the range and calls `insertContentAtCursor` (two lines for two; the file stays at 1,615 or under).
+  - `src/lib/formula-text.ts`: export `workspaceFormulaOptions`.
+  - `src/lib/formula-assist.ts` (new): `FormulaAssist`, the store of 2.5. It reads the caret (`splitAtCursor`, `getCursorOffset`), maps canonical offsets to visible ones through `linkSpans` and `unescapeOrgLabel`, computes the slot, the word, the `@query` and the call, merges `wordCandidates` with the node answer, holds the highlight, the shut-until-input flag and the previews, sends the calls with their pause and sequence number, and builds what a pick inserts (2.7).
+- Tests:
+  - `trigger-query.test.ts`: the formula flag returns null for `@`, `#` and `/`; `formulaAtQuery` cases (`=@`, `=SUM(@Gro`, `=1*@8.15`, `a@b` gives none, `=@Rent; x` gives none).
+  - `formula-assist.test.ts` (new): the merge and order, groups, the first highlight, ↓ and ↑ held at the ends, the shut-until-input rule after a pick and after Esc, a late answer dropped, what each pick inserts (function with and without a `(` after it, word, link, sum), the offset mapping across a link whose label holds an escaped `]`.
+  - `e2e/global-search.spec.ts`'s insert-a-link case still passes (step 7's run).
+- Check: the unit files pass through the guard; desktop's typecheck is clean; `pnpm check:readmes` and `pnpm find-similar --like src/lib/formula-assist.ts` show no copy.
+
+**7. The picker and the signature on screen** (Opus 5.5, high).
+- Files:
+  - `src/components/FormulaPicker.tsx` (new): `FormulaPicker` (the list) and `FormulaSignature` (the label), both reading the store.
+  - `src/components/AutocompletePopups.tsx`: export `PopupRow`; `caretIn` and `gap` on `PortaledAutocomplete`.
+  - `src/components/SuggestionRow.tsx`: `value`.
+  - `src/hooks/useFormulaAssist.ts` (new): one store per formula editor, its listeners (`input`, `selectionchange`, `focus`, `blur`), the ARIA of 2.11 on the editor, `onKeyDown` (2.7), and the popups' element.
+  - `src/components/outline-item/useRowEditor.tsx`: `useFormulaAssist` for a formula row that isn't read-only; its `onKeyDown` composed first in `handleKeyDownWithMention`; returned.
+  - `src/components/outline-item/useRowFormula.tsx` and `useRowContent.tsx`: the popups in `formulaCell` while editing.
+  - `src/styles/outliner.css`: `.formula-picker`, `.suggestion-row-value`, `.formula-signature` and its parts, with 2.5's and 2.6's tokens.
+  - `docs/design-system.md`: D150, the picker and the signature (the pointing part joins at step 8).
+- Tests: `e2e/formula-picker.spec.ts` (new), fixtures from `test-support/org-headings.ts`, on the invented page of step 4:
+  - `=SU` lists SUM and SUMIF under "Functions", each with its description; Enter types `SUM(`; the signature shows `SUM(number; …)` with `number` bold;
+  - `=1+Gro` lists `SUM(Groceries)` and 12.40, 8.15 and 23.00 with their values, and not the prose row; `=Gro` lists the prose row;
+  - the highlighted `SUM(Groceries)` shows `3 nodes · 43.55`;
+  - ↓ then Enter puts the link in, and at rest the formula shows its value;
+  - Tab puts the highlighted one in;
+  - `=@Groceries for` lists the prose row; no `.mention-autocomplete` without `.formula-picker` opens in a formula;
+  - Esc closes the picker and keeps the word; a second Esc shows the rest view;
+  - editing Total, `+Dou` lists no Double;
+  - `=IF(1;` marks `then`; ← twice marks `test`; after `)` the signature is gone;
+  - the editor's `aria-expanded`, `aria-activedescendant` and `aria-describedby` follow the picker and the signature;
+  - from the pixels, both themes: 2.12's measures.
+  - FX2's two `@` cases in `e2e/formula-rows.spec.ts` assert `.formula-picker` and take its title ("…and @ opens the formula picker").
+- Check: against a scratch build, `formula-picker.spec.ts`, `formula-rows.spec.ts`, `open-editors.spec.ts`, `global-search.spec.ts` and the `mention-*.spec.ts` files pass, `--workers=1`. `formula-picker.spec.ts` fails before the step.
+
+**8. Pointing** (Opus 5.5, high).
+- Files: `src/lib/formula-pointing.ts` (new, 2.9), owned by the store; `src/hooks/useFormulaAssist.ts` (its life with the editor's focus); `src/styles/outliner.css` (`.is-pointing-target`); `docs/design-system.md` D150's pointing part.
+- Tests: `e2e/formula-pointing.spec.ts` (new), on the same page:
+  - `=SUM(` then a click on 23.00's text links it; the formula's editor keeps the focus; no other row is in edit; `)` and Esc show 23;
+  - with the place filled (after the link), a click on 12.40 puts the caret there;
+  - the pointer over 12.40 in a number place shows `.is-pointing-target` and the alias cursor; over the prose row, none; a click on the prose row there is ordinary;
+  - a click on a link inside the prose row, in an any place, links the link's node;
+  - a click on a folded node's bullet unfolds it and the caret stays; a click on a child then links it;
+  - ⌘-click on a row is ordinary;
+  - a pointed press starts no selection, no marquee and no drag (no `.is-selected` row, no drag ghost);
+  - undo takes the pointed link out with its typing run;
+  - from the pixels, both themes: the outline against the row's ground.
+- Check: against a scratch build, `formula-pointing.spec.ts`, `formula-picker.spec.ts`, `formula-rows.spec.ts`, `bullet-click.spec.ts`, `selection.spec.ts`, `chrome-selection.spec.ts` and `option-drag-clone.spec.ts` pass, `--workers=1`. `formula-pointing.spec.ts` fails before the step.
+
+**9. The catalogue and the budgets** (Opus 5.5, medium; on the Mac, as FX2's step 12).
+- Changes:
+  - `audit/gestures.spec.ts`, after FX2's formula steps, on the day:
+    1. **"type a word in a formula"**. Prepare: Enter; type `Audit groceries`; Enter; Tab; paste `12.40\n8.15\n23.00`; wait for the caret's row to read `23.00`; Enter; ⇧Tab; wait for an empty row; `s.quiet()`. Gesture: type `=SUM(Audit`, 60 ms a key, then wait for `.formula-picker` to list "Audit groceries".
+    2. **"pick in the formula picker"**: Enter.
+    3. **"point at a row in a formula"**. Prepare: type `)+`. Gesture: a click on the row reading `23.00`.
+  - `pnpm test:budgets --set --only "type a word in a formula" --only "pick in the formula picker" --only "point at a row in a formula"`, on a scratch build with the model set aside.
+  - `docs/efficiency-audit.md`: a section "Formulas: picking and pointing (FX3), measured", with 2.14's targets, step 5's numbers and the three gestures' counts at both sizes.
+- Check: `pnpm test:budgets --read --only` for the three new gestures and for FX2's six formula gestures shows each inside its ceilings. The whole `--read` stays red on older counts (#1491); those are not this step's.
+
+**10. Ship** (Sonnet, medium).
+- Docs:
+  - `docs/engine.md`'s "Formulas" gains "Picking and pointing": the slot rule (`slot.ts`), the one fit rule (`fit.ts`) for the list and the click, the three channels, the bounds (20 candidates, one cells read and one counts read, the 200-row bounds, a preview of 5,000 rows or fewer that keeps nothing), and the tests that hold them (`slot.test.ts`, `fit.test.ts`, `formula-candidates.test.ts`, `formula-kept.test.ts`'s preview cases, `formula-picker.spec.ts`, `formula-pointing.spec.ts`). Its rule: a new place in the language joins `slot.test.ts`, and a new function its `takes`.
+  - `docs/spec.md` §6.8 gains "Picking" and "Pointing" as built.
+  - `docs/copy-audit.md` gains its section (2.13); `docs/voice-and-words.md` a word only if the pass coined one.
+  - `docs/roadmap.md`: FX3 `(✅ shipped <date>)` in the FX table and in the queue line (`→ FX2 ✅ → FX3 ✅ → FX4 → FX5`), a clause in phase 1's summary ("FX3, picking and pointing, shipped <date> (version 0.1.72)"), and its write-up moved to `docs/archive/roadmap-shipped.md`.
+  - This plan gains "As built" for each step.
+- Release: root `package.json` 0.1.72, a local tag `v0.1.72`. The commit says `Closes macedotavares/aleph-backlog#1498`.
+- Before the tag: `e2e/packaged-app.spec.ts` against the stage's scratch build passes (`docs/testing.md`, The routine, item 3). The full unit suite is due at the stage's end: stop and report; the main session asks the user first.
+- For the main session, after the commit: the `Status:` comment, the follow-ups of 2.10 and section 6 filed, the `in-progress` label and the working note updated, and the user's Aleph rebuilt and relaunched.
+
+## 4. Verification
+
+- **Tests written with the change**, each failing before its step: `functions.test.ts`, `slot.test.ts`, `signature-parts.test.ts`, `fit.test.ts`, `formula-candidates.test.ts`, `formula-assist.test.ts`, `e2e/formula-picker.spec.ts`, `e2e/formula-pointing.spec.ts`. The walks and lists that gain cases: `words.test.ts`, `formula-kept.test.ts`, `picker-hits.test.ts`, `statement-scans.test.ts`, `trigger-query.test.ts`, `formula-perf.test.ts`, `e2e/formula-rows.spec.ts`.
+- **Commands, the project's way, with the result to expect** ([`docs/testing.md`](/Users/migueltavares/Documents/claude/aleph/docs/testing.md)):
+  - `packages/shared`: `pnpm exec vitest run src` passes (309 formula tests today, plus the new ones); `pnpm typecheck` is clean.
+  - `packages/desktop`: `pnpm test:guarded <each step's files>` passes; `pnpm typecheck` is clean.
+  - Gates at each commit (the commit hook runs them): `pnpm check:ratchet`, `pnpm check:readmes`, knip, dependency-cruiser and jscpd pass with no number raised. If jscpd finds the picker repeating `MentionAutocomplete`, the shared part moves into one function both use.
+  - E2E: a scratch build per `docs/testing.md` › The user's Aleph (about 1 min), then `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/formula-picker.spec.ts e2e/formula-pointing.spec.ts e2e/formula-rows.spec.ts e2e/open-editors.spec.ts e2e/global-search.spec.ts e2e/bullet-click.spec.ts e2e/selection.spec.ts --workers=1`: all pass, about 3 min.
+  - Perf: `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf`: every line of 2.14 under its target.
+  - Budgets: `pnpm test:budgets --read --only <each of the nine formula gestures>`: each inside its ceilings.
+  - Packaged app: `e2e/packaged-app.spec.ts` against the stage's build passes, under a minute.
+  - Full unit suite (`pnpm test:guarded --full`, about 15 min): once, at the stage's end, after the main session asks the user.
+
+## 5. Risks and stop conditions
+
+Stop and report, with what was seen, when:
+
+- A step would make `OutlineItem.tsx` pass 1,000 lines, `useBlockEditor.ts` pass 1,625, or any file pass its ceiling, and no split inside the step's own files keeps it under.
+- FX2's "type a formula", "type = on an empty line", "leave a formula" or "a formula over a thousand rows" passes a ceiling after step 7 or step 8. Raising one is a `ratchet:` commit, which the gates session makes, never an executor. Report the counts that moved and why.
+- The candidates call misses 2.14's target at a million blocks by more than half (over 37 ms), or its statements differ between 100,000 and a million outside the search's own walk.
+- A `preview` changes the keeper's kept lists, its cells or a value (step 4's test), and the fix needs more than the transient map of 2.4.
+- A pointed press moves the focus out of the formula, starts a selection or a drag, or places a caret in the other row, and preventing the defaults of 2.9 doesn't stop it. Report which handler ran.
+- The kept searches hold no count in memory for a search node: show none, and report.
+- `selectOffsets` and `insertContentAtCursor` can't replace a range that ends beside a pill in one step (the insert event of 2.8).
+- A walk test (`formula-kept`, `picker-hits`, `statement-scans`, `canonical`, `library-home`) fails, and the cause sits outside this plan's changes.
+- A string's `ux-writing` pass would change what a function does or what the picker lists.
+- The full unit suite is due: the main session asks the user first.
+- Any step would need a migration, a change to the writer's triggers, a `LOAD_VERSION` raise or a `SNAPSHOT_VERSION` raise: the plan has none.
+
+## 6. Open questions
+
+Each has a default the steps are written for. None blocks a step. The main session files them for the user after the ship.
+
+### Question 1: should the rows that fit be marked before the pointer reaches them?
+
+**What's being decided.** How pointing shows which rows a click would link, while you type a formula.
+
+**What you see.** With the default, nothing changes on the page while you type. When the pointer rests on a row that fits, a dashed accent frame appears around it, with the link cursor. The other option marks every fitting row on screen at once, a shade brighter than the rest, as the programmability sketch drew it.
+
+**A scenario.** An invented budget page: Groceries with 12.40, 8.15 and 23.00, and a line "Groceries for the weekend". You type `=SUM(`, then `[[12.40]]`, then `+`, then pick another.
+
+| | Default: under the pointer | Every fitting row at once |
+|---|---|---|
+| While you type `=SUM(…)+…` | the page stays still | the page changes look at `(`, back at the link, again at `+`: each keystroke that opens or fills a place |
+| Finding what fits | move the pointer and see | see it all at a glance |
+| To build | in the plan | about half a day more: every row on screen asks what fits at each open place |
+| What can break | nothing new | a flicker as you type; a cost that grows with the rows on screen |
+
+**Recommendation: under the pointer.** Motion rule 1 says typing is still, and the other option changes the page's look at most keystrokes of a formula.
+
+**From scratch.** Both are from-scratch designs. Either can follow the other.
+
+### Question 2: should a node with children be offered as its sum in a number place?
+
+**What's being decided.** Whether `=[[Income]] - Gro` offers "SUM(Groceries)", which puts in `SUM([[Groceries]])`.
+
+**What you see.** With the default, the list offers `SUM(Groceries)` with "3 nodes · 43.55". Without it, Groceries is hidden there: a node with children isn't a number, and linking it alone shows `#VALUE!`.
+
+| | Default: offered as its sum | Hidden |
+|---|---|---|
+| For you | the total of a list is one pick away | you type `SUM(` first, then pick Groceries |
+| To build | in the plan | a little less |
+| What can break | nothing new | nothing new |
+
+**Recommendation: offered.** It is the programmability design's own candidate, and FX2's error words already point to SUM for this case.
+
+**From scratch.** The default is the design as drawn.
+
+### Question 3: the picker, the signature and pointing in a hoisted formula's title
+
+**What's being decided.** Whether a formula opened as a page gets them in FX3.
+
+**What you see.** With the default, they work in formula rows, and a formula's page title stays as FX2 left it, with no list, no label and no pointing.
+
+**Recommendation: in the follow-up that builds that title's rest view.** The title editor has no way to put a link in today, no @ menu and no insert event, and giving it one belongs with its rest view, which FX2 left for later. Doing both together builds that editor's half once.
+
+**From scratch.** The from-scratch design is one editor for a row and its page title. That consolidation is the follow-up's.
+
+## 7. Try it (in your running Aleph, once FX3 ships)
+
+Invented examples; any page works.
+
+1. On an empty line, type `=` and then `SU`. **Expect**: a list opens under `SU` with SUM and SUMIF, each with a short line saying what it does. Press Enter. **Expect**: `SUM(` is typed, and a small label above the line shows `SUM(number; …)` with "number" in bold.
+2. Make a node "Groceries" with three children: 12.40, 8.15 and 23.00. On a new line below Groceries (at Groceries' level), type `=1+Gro`. **Expect**: the list shows `SUM(Groceries)` with "3 nodes · 43.55", and the three numbers with their values. A line of plain words holding "groceries" isn't listed.
+3. Press ↓ to a number, then Enter. **Expect**: a link to it goes in. Press Esc. **Expect**: the line shows its result.
+4. On a new line type `=@`. **Expect**: the list shows the nodes nearest the line. Type `=@Groceries for` on a line of plain words' page. **Expect**: the search spans both words.
+5. Type `=IF(1;`. **Expect**: the label shows `IF(test; then; [else])` with "then" in bold. Press ← twice. **Expect**: "test" is bold. Type to the end and `)`. **Expect**: the label goes.
+6. Type `=SUM(` and move the pointer over 23.00. **Expect**: a dashed accent frame around it and the link cursor. Click. **Expect**: a link to 23.00 goes in, and the caret stays in your formula. Type `)` and press Esc. **Expect**: 23.
+7. Fold Groceries. Edit a formula to `=SUM(` and click Groceries' bullet. **Expect**: it unfolds and the caret stays in the formula. Click 8.15. **Expect**: it is linked.
+8. Type a word and press Esc. **Expect**: the list closes and the word stays. Press Esc again. **Expect**: the formula shows its result.
+9. On a formula `Total =SUM(ABOVE)` with `Double =[[Total]]*2` below it, edit Total and type `+Dou`. **Expect**: Double isn't offered, since it reads Total.
+
+---
+
+Files relevant to this plan (absolute paths):
+
+- Plan inputs: /Users/migueltavares/Documents/claude/aleph/docs/plans/programmability.md, /Users/migueltavares/Documents/claude/aleph/docs/plans/fx2-formula-rows.md, /Users/migueltavares/Documents/claude/aleph/docs/plans/fx1-the-formula-language.md, /Users/migueltavares/Documents/claude/aleph/docs/roadmap.md, /Users/migueltavares/Documents/claude/aleph/docs/design-system.md, /Users/migueltavares/Documents/claude/aleph/docs/voice-and-words.md, /Users/migueltavares/Documents/claude/aleph/docs/testing.md, /Users/migueltavares/Documents/claude/aleph/docs/efficiency-audit.md, /Users/migueltavares/Documents/claude/aleph/docs/quality/file-size-ceilings.json
+- Language: /Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/functions.ts, /Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/parse.ts, /Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/lex.ts, /Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/words.ts, /Users/migueltavares/Documents/claude/aleph/packages/shared/src/types/formula.ts
+- Main process: /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-kept.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-world.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/block-search.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/ancestor-paths.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/ipc/registry.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/activity-channels.ts
+- Window: /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/AutocompletePopups.tsx, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/SuggestionRow.tsx, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/hooks/useMentionTagPopups.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/trigger-query.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/insert-link.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/hooks/useBlockEditor.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/outline-item/useRowEditor.tsx, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/outline-item/useRowFormula.tsx, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/BlockBullet.tsx, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/editor-dom.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/floating.ts
+- Catalogue and tests: /Users/migueltavares/Documents/claude/aleph/packages/desktop/audit/gestures.spec.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/e2e/formula-rows.spec.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/statement-scans.test.ts, /Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-perf.test.ts
