@@ -44,11 +44,11 @@ Showing 50 of 675, most imported first.
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
+- `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
-- `labelOf` (function) packages/shared/src/row-text.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files

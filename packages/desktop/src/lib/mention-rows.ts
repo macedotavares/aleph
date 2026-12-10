@@ -1,4 +1,4 @@
-import { MONTH_NAMES, formatDayLabel, type BlockWithPlacement, present } from '@aleph/shared'
+import { MONTH_NAMES, formatDayLabel, labelOf, type BlockWithPlacement, present } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
 import { parseNaturalDate } from './natural-dates.js'
 import { firstActive } from './near-rows.js'
@@ -28,7 +28,8 @@ export function firstMentionRow(rows: readonly MentionRow[]): number {
 }
 
 /**
- * The @ menu's rows: each result's own, labelled with its title, then one per
+ * The @ menu's rows: each result's own, labelled with its title (`labelOf`, the
+ * one rule: a formula by its name, or its text after the `=`), then one per
  * other name the query matched where its own name didn't, whose link takes
  * that name (docs/plans/other-names.md). A query that is a date in words ("next
  * friday", "amanhã") puts that day first. The results hold no calendar days
@@ -38,7 +39,7 @@ export function firstMentionRow(rows: readonly MentionRow[]): number {
 export function mentionRows(results: readonly BlockWithPlacement[], query: string | null = null, now = new Date()): MentionRow[] {
   const rows: MentionRow[] = []
   for (const result of results) {
-    const label = formatBlockLabel(result.block.content, result.ancestors) || result.block.id.slice(0, 8)
+    const label = labelOf(result.block.content, result.block.kind, (text) => formatBlockLabel(text, result.ancestors)) || result.block.id.slice(0, 8)
     rows.push({ result, label })
     for (const name of result.matchedNames ?? []) rows.push({ result, label: name, mainName: label })
   }
