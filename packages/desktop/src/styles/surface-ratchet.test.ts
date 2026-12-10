@@ -90,10 +90,6 @@ const ALLOWED = new Set([
   // none; opaque, so the colour it shows reads true over the glass.
   '.tag-colour-tooltip',
 
-  // --- real debt: not floating surfaces at all -------------------------
-  // An in-flow card, 14px corners against the floor's 10px.
-  '.workspace-setup-card',
-
   // --- not surfaces; they carry a shadow for another reason ------------
   // A drop indicator is a line.
   '.outliner-dnd-indicator',

@@ -55,12 +55,12 @@ Showing 50 of 675, most imported first.
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
+- `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
-- `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
 
 ## packages/org
 
@@ -198,7 +198,7 @@ Showing 60 of 1513, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1709, most imported first.
+Showing 60 of 1714, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

@@ -844,7 +844,7 @@ buckets in app data, and writes what it changed into a log of its own in
 the folder's `.aleph/devices/`; the others take each log as it grows, and a
 base in `.aleph/document/` holds the whole document for a computer new to
 the workspace, which joins from it and the logs. A computer new to the
-workspace whose base has not arrived waits for it on the opening card, up to
+workspace whose base has not arrived waits for it on the opening screen, up to
 two minutes, with `Open now` to open from its own files at once (#1365,
 #1378). A computer that opened so starts its own document, keeps what you
 write on it, says so in the quiet line, and joins the shared document once

@@ -7,13 +7,16 @@ around or behind it." Your answer the same day: all startup screens, the
 Welcome screen, a workspace not found, in use or unreadable, and the
 failure after an open that stopped, follow the waits.
 
-## What the window shows today
+Your answer of 2026-12-10, on the screenshots: build it, and make sure the
+screens fade out as well. Built the same day (D151).
 
-Every screen before the workspace is one card (`.workspace-setup-card`):
+## What the window showed before
+
+Every screen before the workspace was one card (`.workspace-setup-card`):
 at most 520 px wide, a border, `--radius-lg`, `--shadow-lg`, on a grey
 ground (`.workspace-setup`, `--color-surface-3`, the sunken surface) that
-fills the window. The title is the heading size (19 px), left-aligned, as
-are the words under it. The screens:
+fills the window. The title was the heading size (19 px), left-aligned, as
+were the words under it. The opening wait left with no exit. The screens:
 
 - **The ground alone**, before the first status reaches the window (`App.tsx`).
 - **The opening wait** (`WorkspaceOpening`, D145 part 2 and #1378): `Opening
@@ -60,8 +63,20 @@ and no new primitive.
 
 ## States and motion
 
-The motion is D145's and #1378's, unchanged; only the card that carried it
-is gone, its column carrying it now.
+The entrances are D145's and #1378's, unchanged; only the card that carried
+them is gone, its column carrying them now. The exits are new (your answer
+of 2026-12-10): every screen fades out when it leaves.
+
+- **Leaving**, when the workspace opens or a screen of another kind follows
+  (the ground for the opening wait, Welcome for the opening wait, the wait
+  for its failure): the screen keeps its words as they were and fades out
+  over `slow`, above what came. What came is already there under it and
+  takes the keys and the pointer: the leaving screen is inert, lets the
+  pointer through, and the window doesn't drag from it. At the end of its
+  fade it is removed. A status of the same kind (a missing workspace found
+  unreadable on Try again) changes the screen in place, with no motion.
+  Each screen keeps its own instance while it leaves, its clock and its
+  words included (`StartupScreens`, `useStartupLayers`, `lib/startup-layers.ts`).
 
 - **The ground alone**, before the first status: the page's ground, nothing
   on it.
@@ -72,13 +87,13 @@ is gone, its column carrying it now.
   from 15 s. Long, from 60 s: the sentence fades in over `base`. The wait for
   the base: the skip block's space opens on the row spring from 5 s, the
   title and the line moving up with it, its content fading in over `base`.
-  Ready: the workspace replaces the screen, with no exit. Failed: the
-  failure screen replaces it at once.
-- **Welcome, missing, in use, unreadable**: shown at once, as today; the
+  Ready: the screen fades out over the workspace. Failed: the failure
+  screen comes in under it at once, as it fades.
+- **Welcome, missing, in use, unreadable**: shown at once, as before; the
   rows' hover, press and disabled states are the button primitive's; the
   busy line and the error line appear at once below the rows.
-- **Reduced motion**: as D145 says, `base` falls to `quick` and the fades
-  stay; the skip block's space is whole in its first frame.
+- **Reduced motion**: as D145 says, `base` and `slow` fall to `quick` and
+  the fades stay; the skip block's space is whole in its first frame.
 
 ## What doesn't change
 
@@ -92,6 +107,9 @@ Every word. The screens' structure and their order. D145's clock
   `.workspace-setup-content`, since it's no card.
 - `WorkspaceOpening.tsx` and `WorkspaceSetup.tsx`: the class name, and their
   comments ("the card" becomes "the screen").
+- `App.tsx`: the workspace renders once it's ready, and `StartupScreens`
+  stands over it in every state, holding each screen as a layer
+  (`.startup-layer`) that stays while it fades out.
 - `surface-ratchet.test.ts`: `.workspace-setup-card` leaves the allow-list of
   real debt, since the column has no shadow.
 - `docs/design-system.md`: a new row (the next free D number) with the look
@@ -106,7 +124,12 @@ Every word. The screens' structure and their order. D145's clock
   window within 1 px across, and the column sits above the middle; a path
   in the sentence doesn't break inside a word when it fits on a line; in a
   window 420 px tall, Welcome's title can be scrolled to and isn't cut off.
-  Both themes, screenshots kept in the test's output.
+  Both themes, screenshots kept in the test's output. The fade-out read by
+  frame as the workspace opens: from whole, falling and never rising, the
+  workspace under it from the first frame, gone after; and the same under
+  reduced motion, shorter.
+- `startup-layers.test.ts`: which screen each status shows, which leave and
+  which stay, and that a leaving screen keeps its words.
 - `e2e/welcome.spec.ts`, `opening-card.spec.ts` and `opening-base.spec.ts`
   run as they are: they read the words and the classes that stay.
 - `WorkspaceOpening.test.tsx` and `WorkspaceSetup.test.tsx` as they are.

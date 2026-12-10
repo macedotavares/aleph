@@ -24,7 +24,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
 
   return (
     <div className="workspace-setup">
-      <div className="workspace-setup-card">
+      <div className="workspace-setup-content">
         <h1 className="workspace-setup-title">
           {isMissing
             ? 'Can’t find the workspace'

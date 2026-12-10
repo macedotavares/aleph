@@ -15,8 +15,7 @@ import { SidebarPinnedSection, SidebarRecentSection } from './components/Sidebar
 import { SectionDragContext } from './components/SidebarSection.js'
 import { SPRING } from './lib/motion.js'
 import { useSidebarSettings } from './hooks/useSidebarSettings.js'
-import { WorkspaceSetup } from './components/WorkspaceSetup.js'
-import { WorkspaceOpening } from './components/WorkspaceOpening.js'
+import { StartupScreens } from './components/StartupScreens.js'
 import { SettingsPane, type SettingsAt } from './components/settings/SettingsPane.js'
 import { warmAccentStrip } from './components/settings/AppearanceSection.js'
 import type { SettingsSectionId } from './lib/settings-catalog.js'
@@ -1244,22 +1243,15 @@ export default function App() {
     return off
   }, [])
 
-  if (!workspaceStatus) {
-    return (
-      <div className="workspace-setup" />
-    )
-  }
-
-  if (workspaceStatus.status === 'opening') {
-    return <WorkspaceOpening status={workspaceStatus} />
-  }
-
-  if (workspaceStatus.status !== 'ready') {
-    return <WorkspaceSetup status={workspaceStatus} />
-  }
-
-  // The workspace is its folder (EA12a): its name is the folder's.
-  return <AppShell workspacePath={workspaceStatus.dir ?? workspaceStatus.path} />
+  // The workspace is its folder (EA12a): its name is the folder's. The
+  // startup screens stand over it until it's ready, and fade out over it
+  // (#1380).
+  return (
+    <>
+      {workspaceStatus?.status === 'ready' && <AppShell workspacePath={workspaceStatus.dir ?? workspaceStatus.path} />}
+      <StartupScreens status={workspaceStatus} />
+    </>
+  )
 }
 
 function AppShell({ workspacePath }: { workspacePath: string | null }) {
