@@ -7117,6 +7117,18 @@ button.day-heading-label:hover {
   line-height: var(--type-body-leading);
   padding: var(--space-1) 0;
 }
+/* A value a property's formula works out (FX4, design-system D151): the
+   time's ink and line, in figures of one width; `…` faint while it is worked
+   out, an error's token in --danger, as a formula row's (D144). */
+.property-field-computed-value {
+  font-variant-numeric: tabular-nums;
+}
+.property-field-computed-value[data-formula-state='pending'] {
+  color: var(--ink-faint);
+}
+.property-field-computed-value[data-formula-state='error'] {
+  color: var(--danger);
+}
 
 /* A web embed (MD3, docs/plans/media-figures.md): under a row whose whole
    text is one web link, a full line indented to the text, as the figures

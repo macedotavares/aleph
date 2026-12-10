@@ -249,6 +249,7 @@ Showing 60 of 1715, most imported first.
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 9 files
+- `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 9 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 8 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 8 files
@@ -259,7 +260,6 @@ Showing 60 of 1715, most imported first.
 - `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
 - `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 8 files
 - `formatKeys` (function) packages/desktop/src/lib/actions.ts, 8 files
-- `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 8 files
 
 ## packages/site
 

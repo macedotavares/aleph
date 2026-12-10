@@ -1,0 +1,272 @@
+// Formulas in properties, the window (FX4 step 8,
+// docs/plans/fx4-formulas-in-fields.md 2.5 to 2.8, 2.18), in the packaged app.
+//
+// Set by · Formula writes the property's formula under its definition, `=`
+// with the caret after it, one undo step with the setting; the settings are
+// then Type, Set by and the formula. Set by · You hides the formula, kept, and
+// Formula shows it again. A node with the property shows the value worked out
+// for it, read only, on the line a time Aleph sets is drawn on, its digits on
+// the stored values' baseline within 0.75 px in both themes; a typed value
+// it reads changes it. `=` in an empty value of a Free or Number property
+// makes the value a formula, from the + row too; a Date's takes `=` as text.
+// A property's formula reading itself is `#REF!`, its words on hover.
+
+import { expect, test } from '@playwright/test'
+import type { Page } from 'playwright'
+import { gotoSection, launchWith, openFieldFromTray, workspaceText, type Workspace } from './workspace.js'
+import { textInk } from './ink.js'
+import { heading } from '../test-support/org-headings.js'
+
+const id = (n: number) => `f4e00000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const INVOICE = id(1)
+const TAG = id(10)
+const PRICE = id(20)
+const QTY = id(21)
+const TOTAL = id(22)
+const NOTE = id(23)
+const WHEN = id(24)
+const AMOUNT = id(25)
+const LOOP = id(26)
+
+const SOURCE =
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Invoice 1  :invoice:', INVOICE, ':price: 12\n:qty: 3\n') +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'invoice', TAG) +
+  heading(4, 'Fields', id(11), ':KIND: fields\n') +
+  (
+    [
+      [PRICE, 'price'],
+      [QTY, 'qty'],
+      [TOTAL, 'total'],
+      [NOTE, 'note'],
+      [WHEN, 'when'],
+      [AMOUNT, 'amount'],
+      [LOOP, 'loop'],
+    ] as const
+  )
+    .map(([f, name]) => `***** [[ref:${f}][${name}]]\n`)
+    .join('') +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'price', PRICE, ':TYPE: number\n:MULTI: false\n') +
+  heading(3, 'qty', QTY, ':TYPE: number\n:MULTI: false\n') +
+  heading(3, 'total', TOTAL, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
+  heading(4, `=[@[[id:${PRICE}][price]]]*[@[[id:${QTY}][qty]]]`, id(30), ':KIND: formula\n') +
+  heading(3, 'note', NOTE, ':TYPE: free\n:MULTI: false\n') +
+  heading(3, 'when', WHEN, ':TYPE: date\n:MULTI: false\n') +
+  heading(3, 'amount', AMOUNT, ':TYPE: number\n:MULTI: false\n') +
+  heading(3, 'loop', LOOP, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
+  heading(4, `=[@[[id:${LOOP}][loop]]]+1`, id(31), ':KIND: formula\n')
+
+/** The workspace's text without the drawers' own lines. */
+const file = (dir: string) =>
+  workspaceText(dir)
+    .split('\n')
+    .filter((l) => !/^:(ID|CREATED|UPDATED|PROPERTIES|END):/.test(l))
+    .join('\n')
+
+/** A definition's drawer and the headings under it, up to the next definition. */
+const definitionText = (ws: Workspace, defId: string) => {
+  const text = workspaceText(ws.dir)
+  const at = text.indexOf(`:ID: ${defId}`)
+  const next = text.indexOf('\n*** ', at)
+  return text.slice(at, next < 0 ? undefined : next)
+}
+
+/** A Number property's settings while the user sets it. */
+const YOU_SET = ['Type', 'Set by', 'Multi', 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
+
+const settingRow = (page: Page, label: string) =>
+  page
+    .locator('.settings-row')
+    .filter({ has: page.locator('.settings-row-label', { hasText: new RegExp(`^${label}$`) }) })
+    .first()
+const settingsLabels = (page: Page) => page.locator('.settings-rows:not(.settings-rows--tag) .settings-row-label').allInnerTexts()
+/** A property's value worked out by its formula, on the open invoice. */
+const computed = (page: Page, defId: string) =>
+  page.locator(`.app-main .property-field-computed[data-field-property-id="${defId}"] .property-field-computed-value`).first()
+/** A stored property's values on the open invoice. */
+const values = (page: Page, defId: string) => page.locator(`.app-main .property-field-values[data-field-property-id="${defId}"]`).first()
+const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).textContent)
+
+async function withSource(fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(SOURCE)
+  try {
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+/** A definition's settings, opened from the Properties page; a definition left open there stays open. */
+async function openDefinition(page: Page, name: string): Promise<void> {
+  await gotoSection(page, 'Properties')
+  await page.waitForTimeout(300)
+  if ((await page.locator('.app-main .settings-rows:not(.settings-rows--tag)').count()) > 0) return
+  await page
+    .locator('.app-main .outline-item-row')
+    .filter({ has: page.locator('.block-editor-input', { hasText: new RegExp(`^${name}$`) }) })
+    .first()
+    .locator('.outline-item-bullet')
+    .first()
+    .click()
+  await expect(settingRow(page, 'Type')).toBeVisible()
+}
+
+async function pickSetBy(page: Page, choice: string): Promise<void> {
+  await settingRow(page, 'Set by').locator('.settings-row-value').click()
+  await page.locator('.settings-popover .settings-popover-item', { hasText: new RegExp(`^${choice}$`) }).click()
+}
+
+/** The invoice open on Home, its Properties showing. */
+async function openInvoice(page: Page): Promise<void> {
+  await gotoSection(page, 'Notebook')
+  const row = page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICE}"]`).first()
+  await row.locator('.outline-item-bullet').first().click()
+  await expect(values(page, PRICE)).toContainText('12')
+}
+
+test('Set by · Formula writes the formula with the caret after =, a node shows its value, and You hides it, kept', async () => {
+  await withSource(async (page, ws) => {
+    await openDefinition(page, 'amount')
+    await expect.poll(() => settingsLabels(page)).toEqual(YOU_SET)
+    await settingRow(page, 'Set by').locator('.settings-row-value').click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['You', 'Formula'])
+    await page.locator('.settings-popover .settings-popover-item', { hasText: /^Formula$/ }).click()
+
+    // The settings are Type, Set by and the formula, the caret after its `=`.
+    await expect.poll(() => settingsLabels(page)).toEqual(['Type', 'Set by'])
+    await expect.poll(() => focusedText(page)).toBe('=')
+    expect(await page.evaluate(() => window.getSelection()?.focusOffset)).toBe(1)
+    await expect(page.locator('.block-editor-input:focus')).toHaveCount(1)
+    await expect(page.locator('.settings-row-children .block-editor-input:focus')).toHaveCount(1)
+    await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':SET_BY: formula')
+    await expect.poll(() => definitionText(ws, AMOUNT)).toMatch(/\*\*\*\* =\n[^*]*:KIND: formula/u)
+
+    // Its text, kept as typed; at rest the text, with no value of its own.
+    await page.keyboard.type('2*3')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => file(ws.dir)).toContain('**** =2*3\n:KIND: formula\n')
+    await expect(page.locator('.app-main .block-editor-input', { hasText: /^=2\*3/u })).toBeVisible()
+
+    // A node with the property shows the value worked out for it.
+    await openInvoice(page)
+    await expect(computed(page, AMOUNT)).toHaveText('6')
+
+    // You: what the user sets comes back, and the formula hides, kept.
+    await openDefinition(page, 'amount')
+    await pickSetBy(page, 'You')
+    await expect.poll(() => settingsLabels(page)).toEqual(YOU_SET)
+    await expect(page.locator('.app-main .block-editor-input', { hasText: /^=2\*3/u })).toHaveCount(0)
+    await expect.poll(() => file(ws.dir)).toContain('**** =2*3\n:KIND: formula\n')
+    // Formula again: the formula as it was, no second one made.
+    await pickSetBy(page, 'Formula')
+    await expect(page.locator('.settings-row-children .block-editor-input', { hasText: /^=2\*3/u })).toBeVisible()
+    expect((definitionText(ws, AMOUNT).match(/:KIND: formula/gu) ?? []).length).toBe(1)
+  })
+})
+
+test('undo takes Set by · Formula and its formula back in one step, and redo makes them again', async () => {
+  await withSource(async (page, ws) => {
+    await openDefinition(page, 'amount')
+    await pickSetBy(page, 'Formula')
+    await expect.poll(() => focusedText(page)).toBe('=')
+    await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':KIND: formula')
+    await page.keyboard.press('Escape')
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => definitionText(ws, AMOUNT)).not.toContain(':SET_BY:')
+    await expect.poll(() => definitionText(ws, AMOUNT)).not.toContain(':KIND: formula')
+    await expect.poll(() => settingsLabels(page)).toEqual(YOU_SET)
+
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':SET_BY: formula')
+    await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':KIND: formula')
+    await expect.poll(() => settingsLabels(page)).toEqual(['Type', 'Set by'])
+  })
+})
+
+test('a value a formula reads, typed, changes the value worked out; a formula reading itself is #REF!; both read only', async () => {
+  await withSource(async (page) => {
+    await openInvoice(page)
+    const total = computed(page, TOTAL)
+    await expect(total).toHaveText('36')
+    await expect(total).toHaveAttribute('aria-readonly', 'true')
+    await expect(total).toHaveAttribute('aria-label', 'Total: 36. Set by a formula.')
+    await expect(total).toHaveAttribute('title', 'Set by a formula')
+
+    const qty = values(page, QTY).locator('.block-editor-input').first()
+    await qty.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('4')
+    await expect(total).toHaveText('48')
+
+    const loop = computed(page, LOOP)
+    await expect(loop).toHaveText('#REF!')
+    await expect(loop).toHaveAttribute('data-formula-state', 'error')
+    const words = (await loop.getAttribute('title')) ?? ''
+    expect(words).not.toBe('Set by a formula')
+    expect(await loop.getAttribute('aria-label')).toBe(`Loop: #REF!. ${words} Set by a formula.`)
+    // Nothing to type into: no editor in the cell.
+    await expect(page.locator(`.app-main .property-field-computed[data-field-property-id="${TOTAL}"] .block-editor-input`)).toHaveCount(0)
+  })
+})
+
+test('= on an empty value makes it a formula, from the + row too; Backspace on its = makes it plain; a Date takes = as text', async () => {
+  await withSource(async (page, ws) => {
+    await openInvoice(page)
+    // The + row: the key makes the value, and the value takes it as a formula.
+    await openFieldFromTray(page, 'Note')
+    await page.keyboard.type('=')
+    const note = values(page, NOTE)
+    await expect(note.locator('[data-glyph="formula"]')).toHaveCount(1)
+    await expect.poll(() => focusedText(page)).toBe('=')
+    await expect.poll(() => file(ws.dir)).toMatch(/=\n:KIND: formula\n/u)
+    await page.keyboard.type('2*21')
+    await page.keyboard.press('Escape')
+    await expect(note.locator('.formula-rest .formula-value')).toHaveText('42')
+    // No mismatch chip on a formula's text.
+    await expect(page.locator('.app-main .property-value-type-mismatch')).toHaveCount(0)
+
+    // Backspace on its lone `=` makes the value plain, and `=` again a formula.
+    await note.locator('.formula-rest').click()
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace')
+    await expect.poll(() => focusedText(page)).toBe('=')
+    await page.keyboard.press('Backspace')
+    await expect(note.locator('[data-glyph="formula"]')).toHaveCount(0)
+    await page.keyboard.type('=')
+    await expect(note.locator('[data-glyph="formula"]')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    // A Date's + row: the key goes to its picker as text, and no formula is made.
+    await openFieldFromTray(page, 'When')
+    await page.keyboard.type('=')
+    await expect(page.locator('input[aria-label="Type a date"]')).toHaveValue('=')
+    await page.keyboard.press('Escape')
+    expect((file(ws.dir).match(/:KIND: formula/gu) ?? []).length).toBe(3)
+  })
+})
+
+test('the value worked out stands on the stored values’ baseline within 0.75 px, in both themes', async () => {
+  await withSource(async (page) => {
+    await openInvoice(page)
+    await expect(computed(page, TOTAL)).toHaveText('36')
+    await page.waitForTimeout(300)
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await page.waitForTimeout(200)
+      // Each value against its own name, on one line: the stored Price's
+      // digits and the worked-out Total's stand alike.
+      const line = (defId: string) => page.locator('.app-main .property-table-row', { has: page.locator(`[data-field-property-id="${defId}"]`) }).first()
+      const stored = (await textInk(page, values(page, PRICE), '12')).bottom - (await textInk(page, line(PRICE).locator('.property-table-key'), 'rice')).bottom
+      const worked =
+        (await textInk(page, computed(page, TOTAL), '36')).bottom - (await textInk(page, line(TOTAL).locator('.property-table-key'), 'tota')).bottom
+      const dy = worked - stored
+      console.log(`the computed value's baseline, ${theme}: ${dy.toFixed(2)} px`)
+      expect(Math.abs(dy), `${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    }
+  })
+})

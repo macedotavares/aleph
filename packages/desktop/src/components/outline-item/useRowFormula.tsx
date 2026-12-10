@@ -39,6 +39,12 @@ export function useRowFormula({ item, isFormula, editing, readOnly, content, div
   const kept = useFormulaValue(isFormula ? item.block.id : null, item.facts?.formula)
   useLinkValues(divRef, isFormula && editing)
   if (!isFormula) return { cell: null, rest: false }
+  // A property's formula works out a value for each node, and has none of
+  // its own (`per-node`): it shows its text at rest, and no result while
+  // edited (FX4, docs/plans/fx4-formulas-in-fields.md 2.15).
+  if (kept !== undefined && !('pending' in kept) && kept.value.kind === 'error' && kept.value.why === 'per-node') {
+    return { cell: editing && assist !== null ? <FormulaAssistPopups assist={assist} /> : null, rest: false }
+  }
   const rest = !editing
   const enter = () => {
     const el = divRef.current
@@ -71,16 +77,31 @@ function useLinkValues(divRef: RefObject<HTMLDivElement | null>, on: boolean): v
     if (!on || el === null) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    const links = () => [...el.querySelectorAll<HTMLElement>(LINK)]
+    // A property's link in its brackets (`[@Price]`, `Invoices[Total]`) names
+    // a property and holds no value of its own: it shows its name alone
+    // (FX4, docs/plans/fx4-formulas-in-fields.md 2.15).
+    const all = () => [...el.querySelectorAll<HTMLElement>(LINK)]
+    const clear = () => {
+      for (const link of all()) link.removeAttribute('data-formula-value')
+    }
     const ask = () => {
-      const ids = [...new Set(links().map((link) => link.dataset['linkId'] ?? ''))].filter((id) => id !== '')
-      if (ids.length === 0) return
+      const ids = [
+        ...new Set(
+          all()
+            .filter((link) => !inFieldBrackets(el, link))
+            .map((link) => link.dataset['linkId'] ?? ''),
+        ),
+      ].filter((id) => id !== '')
+      if (ids.length === 0) {
+        clear()
+        return
+      }
       readFormulaValues(ids)
         .then((read) => {
           if (cancelled) return
           const options = formulaOptionsOfNumbers(workspaceSettings().numbers)
-          for (const link of links()) {
-            const text = linkValueText(read[link.dataset['linkId'] ?? ''], link.textContent, options)
+          for (const link of all()) {
+            const text = inFieldBrackets(el, link) ? null : linkValueText(read[link.dataset['linkId'] ?? ''], link.textContent, options)
             if (text === null) link.removeAttribute('data-formula-value')
             else link.setAttribute('data-formula-value', text)
           }
@@ -99,7 +120,15 @@ function useLinkValues(divRef: RefObject<HTMLDivElement | null>, on: boolean): v
       cancelled = true
       clearTimeout(timer)
       el.removeEventListener('input', onInput)
-      for (const link of links()) link.removeAttribute('data-formula-value')
+      clear()
     }
   }, [divRef, on])
+}
+
+/** Whether `link` opens a property's brackets in `editor`'s formula: the text before it ends in `[` or `[@`. */
+function inFieldBrackets(editor: HTMLElement, link: HTMLElement): boolean {
+  const before = document.createRange()
+  before.setStart(editor, 0)
+  before.setEndBefore(link)
+  return /\[@?\s*$/u.test(before.toString().replace(/\u200B/gu, ''))
 }

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BlockProperty, SavedAsset, SystemVariableId } from '@aleph/shared'
-import { dateValueLabel, formatOrgFileLink, generateKeyBetween, hasFigure, resolveSystemVariable } from '@aleph/shared'
+import { dateValueLabel, formatOrgFileLink, formulaCellKey, formulaOptionsOfNumbers, formulaShown, generateKeyBetween, hasFigure, resolveSystemVariable } from '@aleph/shared'
+import { useFormulaValue } from '../hooks/useFormulaValue.js'
+import { useWorkspaceSetting } from '../lib/workspace-settings.js'
+import { formatPropertyName } from '../lib/property-display.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
@@ -80,11 +83,51 @@ function SystemFieldValue({ property, variable }: { property: BlockProperty; var
   )
 }
 
+/** What a value still being worked out says (docs/voice-and-words.md, Formula error). */
+const CALCULATING = 'Calculating…'
+/** The hover of a value a formula sets. */
+const SET_BY_FORMULA = 'Set by a formula'
+
+/**
+ * A property set by a formula (FX4, docs/plans/fx4-formulas-in-fields.md
+ * 2.6): the value its formula works out for this node, read only, from the
+ * keeper's cell under the node and the definition (`formulaCellKey`). No
+ * value is written. On the row a time Aleph sets is drawn on, in its ink;
+ * `…` while it is worked out, an error's token with its words on hover and
+ * read aloud. Every change is at once (motion rules 1 and 6).
+ */
+function ComputedFieldValue({ property, definition }: { property: BlockProperty; definition: string }) {
+  const kept = useFormulaValue(formulaCellKey(property.blockId, definition), undefined)
+  const options = formulaOptionsOfNumbers(useWorkspaceSetting('numbers'))
+  const shown = kept === undefined || 'pending' in kept ? null : formulaShown(kept.value, options)
+  const name = formatPropertyName(property.key)
+  const said = shown === null ? CALCULATING : shown.error === undefined ? shown.text : `${shown.error.code}. ${shown.error.words}`
+  return (
+    <div className="property-field-values property-field-system property-field-computed" data-field-property-id={definition}>
+      <BlockRowShell
+        bullet={<BlockBullet hasHiddenContent={false} collapsed={false} glyph="dot" onToggleCollapse={noop} onHoist={noop} inert />}
+        content={
+          <span
+            className="property-field-system-time property-field-computed-value"
+            data-formula-state={shown === null ? 'pending' : shown.error === undefined ? 'value' : 'error'}
+            role="textbox"
+            aria-readonly="true"
+            aria-label={`${name}: ${said}${/[.…]$/u.test(said) ? '' : '.'} ${SET_BY_FORMULA}.`}
+            title={shown?.error?.words ?? SET_BY_FORMULA}
+          >
+            {shown === null ? '…' : shown.text}
+          </span>
+        }
+      />
+    </div>
+  )
+}
+
 export function PropertyField(props: PropertyFieldProps) {
   const setBy = props.property.propertySetBy
   if (setBy === null) return <ValuesField {...props} />
-  // A formula's value is a cell of its own, drawn from FX4's step 8 on; its stored values stay hidden.
-  if (setBy === 'formula') return null
+  // A formula's value is a cell of its own; the values stored before stay hidden.
+  if (setBy === 'formula') return props.property.propertyId === null ? null : <ComputedFieldValue property={props.property} definition={props.property.propertyId} />
   return <SystemFieldValue property={props.property} variable={setBy} />
 }
 
