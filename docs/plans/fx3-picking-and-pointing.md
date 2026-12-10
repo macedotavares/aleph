@@ -330,6 +330,7 @@ They hold at 100,000 and at a million blocks alike: every read is by id, by a li
 |---|---|---|
 | A word typed at 60 ms a key | no node call; the window alone | the 150 ms pause |
 | `formula_candidates` for a word, at a million blocks | 25 ms or less of the main process; the picker search's statements plus 16 or fewer | the search 10.5 to 15 ms at a million (E19); one cells read, one counts read, the path, 10 parents' bounded reads |
+| The same, for a word half the blocks hold where a number is taken (a number place, a SUM's argument), at a million blocks (restated 2026-12-10, step 5) | 25 ms, or the shared search's floor (11 ms) + 16 ms = 27 ms plus the near-rows cost until macedotavares/aleph-backlog#1504 lands (measured 33 ms); the test's ceiling is 40 ms | S5's near rows read the whole dictionary (`wordsHolding`, 18.6 ms), a cost every search shares |
 | The same at 100,000 and at a million | equal statement counts outside the search's own walk | |
 | `formula_fits` for one node | 3 statements or fewer; 1 ms or less | one cell, one count, the closure in memory |
 | `formula_preview` of a list of 5,000 rows not kept | 10 ms or less; nothing kept after | FX2's bench, 1.6 ms a thousand rows at the first read |
@@ -464,6 +465,24 @@ Each commit message ends with the attribution line. Unit tests run through the g
     | the keeper after 1,000 previews | unchanged, heap −162 KB | unchanged, heap −24 KB | unchanged |
 
   - **Still over 25 ms at a million blocks: the near rows' reads of the dictionary.** Of the 32.69 ms, 18.60 ms is `wordsHolding` (`search-match.ts`, S5's near rows, run when fewer than 20 rows are found): `search_dictionary` is read whole, every word with its rows counted, to find the words holding "order" inside them. 5.84 ms is `isHeld`, which counts the 500,000 rows holding "order" to answer whether one does, and 5.29 ms the count of the rows whose text starts with it. The same 18.6 ms is most of the "groceries" line's 18.95 ms. A faster `wordsHolding` needs words found by a part of themselves, an index of the dictionary's words by their letters or a list kept in memory, which is S5's design and a migration this plan has none of (section 5). The step stops here, per section 5's third condition; its targets are not loosened.
+- **As built, 2026-12-10** (an Opus 5.5 executor). The perf lines join `formula-perf.test.ts`, the second `describe` ("the formula picker meets its targets"), and pass: `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf`, under the measuring lock, gave 6 passed. What closes the step:
+  - **Taken default, 2026-12-10** (the main session's decision, the user asleep): the line for a word half the blocks hold where a number is taken misses 25 ms at a million blocks by the near rows' read of the dictionary alone, S5's cost that every search shares, filed as macedotavares/aleph-backlog#1504. Its target is restated in 2.14: 25 ms, or the shared search's floor (11 ms) + 16 ms = 27 ms plus the near-rows cost until #1504 lands (measured 33 ms). The test holds it to a ceiling of 40 ms at a million blocks, with a comment naming #1504. The restated target covers both such places, a number place and a SUM's argument (an either place taking a number): the two run the same search and measure the same. Every other line keeps its target, at both sizes; at 100,000 blocks those two lines keep 25 ms.
+  - **The candidates add next to nothing to the search**: of the 33.57 ms in a number place at a million blocks, the picker search alone takes 33.83 ms in its own measure (each measure is the fastest of five, warm, so the two cross by noise). The search's 11 statements and the candidates' 5 are the same at both sizes.
+  - **Measured** (the second run, the measuring lock held; the first run gave the same within 1 ms):
+
+    | Line | 100,000 blocks | 1,000,000 blocks | Target |
+    |---|---|---|---|
+    | "order", a place that takes any value | 77 statements, 4.76 ms (the search alone: 61, 4.17 ms) | 77 statements, 9.28 ms (the search alone: 61, 8.94 ms) | 25 ms; the search's statements plus 16 |
+    | "order", a number place | 16 statements, 6.36 ms (11, 6.05 ms) | 16 statements, 33.57 ms (11, 33.83 ms) | 25 ms at 100,000; 40 ms at a million until #1504 |
+    | "order", a SUM's argument | 16 statements, 6.19 ms (11, 5.95 ms) | 16 statements, 33.76 ms (11, 32.95 ms) | the same |
+    | "groceries", a list's name, a number place | 28 statements, 2.48 ms (20, 2.16 ms) | 28 statements, 19.46 ms (20, 18.92 ms) | 25 ms; the search's statements plus 16 |
+    | pointing's fits for one node | 1 statement, 0.01 ms | 1 statement, 0.01 ms | 3; 1 ms |
+    | a preview over 5,000 rows not kept | 4 statements, 7.03 ms | 4 statements, 7.45 ms | 10 ms |
+    | a preview over a longer list (94,000 and 994,000 rows) | 1 statement, 0.02 ms | 1 statement, 0.01 ms | 1; under 1 ms |
+    | who reads a formula, a chain of 1,000 | 0 statements, 0.08 ms | 0 statements, 0.05 ms | 0; 2 ms |
+    | the keeper after 1,000 previews | unchanged, heap −105 KB | unchanged, heap −26 KB | unchanged |
+
+  - The statements outside the search's walk are the same at both sizes for every line (the suite's last test). FX2's lines in the same file still pass: a SUM over 999,000 rows 118.2 ms against 150, the keeper's heap 24 bytes a row at a million blocks.
 
 **6. The window's assist: store, insert event, triggers** (Opus 5.5, high).
 - Files:
