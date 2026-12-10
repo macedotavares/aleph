@@ -49,6 +49,7 @@ import { getSearchQuery } from './search-queries.js'
 import { getTagExtends } from './tag-extends.js'
 import { getTagTask } from './tag-tasks.js'
 import { applyOp, placementOf } from './workspace-ops.js'
+import { computedForApp, formulaOf, formulaValueForApp, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
 
 /** A tool as the MCP lists it: its name, its title, what it does, its arguments' schema, and what it touches. */
 export interface ToolDef {
@@ -71,6 +72,7 @@ How a workspace is organised:
 - A task is a node with a checkbox, open or done. tick marks it done; untick opens it again. add_nodes makes one with "task": "open". A tag can make every node carrying it a task.
 - A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
 - A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone.
+- A property set by a formula works out its value for each node that has it. read_node shows the value; set_property and clear_property can’t write it.
 
 How to work:
 - Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.
@@ -389,16 +391,6 @@ function mentionsOf(content: string): Array<{ id: string; text: string }> {
 }
 
 /** A node as an app reads it: its id, its text with links as their labels, its tags, its task, the nodes it mentions. */
-/** A formula node's result as an app reads it: its value as Aleph shows it, its error with the token and words Aleph shows, or that it is still being worked out. Nothing for any other node. */
-function formulaOf(ctx: Ctx, id: string): Record<string, unknown> {
-  const keeper = ctx.formulas
-  if (keeper?.isFormula(id) !== true) return {}
-  const shown = keeper.snapshotOf([id]).get(id)
-  if (shown === undefined) return { calculating: true }
-  if (shown.error !== undefined) return { error: shown.error }
-  return { value: shown.value }
-}
-
 function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: string | null } }) {
   const tags = getBlockTags(ctx, row.block.id).map((t) => t.tag)
   const mentions = mentionsOf(row.block.content)
@@ -448,7 +440,9 @@ function shownText(ctx: Ctx, id: string, content: string): string {
  * Every property a node's tags give it and every one it holds, an empty one
  * as []. A value naming a node reads as {node, text}; text, a date or an
  * option as its text. A value's own block is unplaced, an option sits under
- * its Options, and a node sits where it lives.
+ * its Options, and a node sits where it lives. A property set by a formula
+ * reads as the value worked out for the node, a value that is a formula as
+ * its result (FX4 2.16).
  */
 function propertiesOf(ctx: Ctx, id: string): Record<string, unknown[]> {
   const fixed = new Set(getPropertyDefinitions(ctx).filter((d) => d.valuesMode === 'fixed').map((d) => d.id))
@@ -456,8 +450,14 @@ function propertiesOf(ctx: Ctx, id: string): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {}
   for (const p of getBlockProperties(ctx, id)) {
     if (p.hidden === true) continue
+    if (p.propertySetBy === 'formula' && p.propertyId !== null) {
+      out[p.key] = computedForApp(ctx, id, p.propertyId)
+      continue
+    }
     out[p.key] = p.values.map((v) => {
       if (v.refBlockId === null || v.refBlockId === '') return stripOrgLinks(v.value)
+      const result = formulaValueForApp(ctx, v.refBlockId)
+      if (result !== undefined) return result
       const text = stripOrgLinks(v.value !== '' ? v.value : contentOf(ctx, v.refBlockId))
       return fixed.has(p.propertyId ?? '') || placed.get(v.refBlockId) === undefined ? text : { node: v.refBlockId, text: stripOrgLinks(contentOf(ctx, v.refBlockId)) }
     })
@@ -517,10 +517,12 @@ function tagsAndProperties(ctx: Ctx) {
     .slice(0, 200)
   const properties = defs.slice(0, 200).map((d) => {
     const options = d.valuesMode === 'fixed' ? optionsOf(ctx, d.id) : []
+    const formula = d.setBy === 'formula' ? propertyFormulaText(ctx, d.id) : null
     return {
       name: d.name,
       values: valuesOf(d),
       several: d.multi,
+      ...(formula !== null ? { formula } : {}),
       ...(d.valuesMode === 'fixed' ? { options: options.length > 30 ? [...options.slice(0, 30), `and ${options.length - 30} more`] : options } : {}),
     }
   })
@@ -836,7 +838,9 @@ const propertyTool =
   (clear: boolean): Handler =>
   (ctx, app, x) => {
     const id = idRefOrDay(ctx, str(x, 'id'))
-    const field = definitionOf(ctx, str(x, 'property')).name
+    const def = definitionOf(ctx, str(x, 'property'))
+    if (def.setBy === 'formula') throw AppError.invalidInput(setByFormulaWords(def.name))
+    const field = def.name
     const before = fieldValues(ctx, id, field)
     const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, field)
     const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]

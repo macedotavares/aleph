@@ -39,10 +39,12 @@ import {
   type ChangeSet,
   type FieldSetBy,
   type FormulaValue,
+  type KeptFormula,
   type ParsedFormula,
   type PrimitiveType,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import type { Ctx } from './context.js'
 import { fieldSetBy } from './property-definitions.js'
 import type { Cell } from './formula-cells.js'
 import { liveCell, readRowsNow, readRowsOfMany, type FormulaRead } from './formula-world.js'
@@ -610,4 +612,13 @@ export class KeptFields {
     }
     this.orphans.clear()
   }
+}
+
+/**
+ * A node's property as an app reads it through the connection (FX4 2.16):
+ * worked out now by the keeper, a cell kept used where there is one, nothing
+ * kept; null with no keeper.
+ */
+export function fieldValueForConnection(ctx: Ctx, holder: string, def: string): KeptFormula | null {
+  return ctx.formulas?.fieldNow(ctx, holder, def) ?? null
 }

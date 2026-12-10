@@ -36,12 +36,12 @@ Showing 50 of 682, most imported first.
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 16 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
@@ -58,9 +58,9 @@ Showing 50 of 682, most imported first.
 - `rankByWords` (function) packages/shared/src/search-words.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
+- `formulaOptionsOfNumbers` (function) packages/shared/src/formula/canonical.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `searchWords` (function) packages/shared/src/search-words.ts, 10 files
-- `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
 
 ## packages/org
 
@@ -133,9 +133,9 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1583, most imported first.
+Showing 60 of 1590, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 134 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 136 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 114 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
