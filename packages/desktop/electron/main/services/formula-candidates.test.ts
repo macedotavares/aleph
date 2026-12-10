@@ -166,6 +166,24 @@ describe('the formula picker’s nodes', () => {
     expect(ids(got)).not.toContain(HOME)
   })
 
+  it('count a list the formula is a row of without it, as its sum adds the rows (backlog #1507)', async () => {
+    const b = budget(ctx0())
+    // The formula typed as Groceries' fourth row, summing the three above it.
+    const self = row(ctx0(), b.groceries, '', 'a3')
+    asFormula(ctx0(), self, '=1+')
+    const ctx = await opened()
+    const sum = formulaCandidates(ctx, self, 'Gro', NUMBER).find((c) => c.id === b.groceries)
+    expect(sum).toMatchObject({ as: 'sum', rows: 3 })
+    expect(await ctx.formulas?.preview(ctx, self, `SUM([[id:${b.groceries}][Groceries]])`)).toEqual({ value: { kind: 'number', value: 43.55 } })
+    // A list whose one row is the formula has nothing to add up: no list to offer.
+    const alone = row(ctx0(), HOME, 'Spare', 'z7')
+    const lone = row(ctx0(), alone, '', 'a0')
+    asFormula(ctx0(), lone, '=1+')
+    const again = await opened()
+    expect(ids(formulaCandidates(again, lone, 'Spare', NUMBER))).not.toContain(alone)
+    expect(formulaFits(again, lone, NUMBER, [alone, b.groceries])).toEqual({ [b.groceries]: 'sum' })
+  })
+
   it('agree with pointing’s fits for every node of the page, in every place', async () => {
     const b = budget(ctx0())
     const self = row(ctx0(), HOME, '', 'z6')

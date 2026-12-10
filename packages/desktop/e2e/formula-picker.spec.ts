@@ -62,10 +62,10 @@ async function withTree(fn: (page: Page, ws: Workspace) => Promise<void>) {
   }
 }
 
-/** A new formula row under the last line, its `=` typed, the caret after it. */
-async function newFormula(page: Page): Promise<void> {
+/** A new formula row after the line `after` (the last line by default), its `=` typed, the caret after it. */
+async function newFormula(page: Page, after = 'a plain line'): Promise<void> {
   await page
-    .locator('.app-main .block-editor-input', { hasText: exactly('a plain line') })
+    .locator('.app-main .block-editor-input', { hasText: exactly(after) })
     .first()
     .click()
   await page.keyboard.press('ControlOrMeta+ArrowRight')
@@ -134,6 +134,15 @@ test('a number place lists SUM(Groceries) and the numbers under it with their va
     await newFormula(page)
     await page.keyboard.type('Gro')
     await expect(option(page, 'Groceries for the weekend')).toBeVisible()
+  })
+})
+
+test('a formula typed as a row of Groceries counts the list without itself, as its sum adds the rows (backlog #1507)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page, '23.00')
+    await page.keyboard.type('1+Gro')
+    await highlight(page, 'SUM(Groceries)')
+    await expect(option(page, 'SUM(Groceries)').locator('.suggestion-row-value')).toHaveText('3 nodes · 43.55')
   })
 })
 

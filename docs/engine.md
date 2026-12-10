@@ -1010,7 +1010,8 @@ to a file or kept in the index: no migration, no `LOAD_VERSION`.
     first 10 hits are read as parents, each by one statement over its first 200 rows, keeping 5. `@` with
     nothing typed lists the nearest 200 rows on each side of the formula that fit, then its parent's siblings.
     Ranking is an exact name, then tree distance from the formula, then the search's order. One statement reads
-    every candidate's cell, kind and row count (`readNodes`).
+    every candidate's cell, kind and row count (`readNodes`). A list the formula is a row of counts its rows
+    without it, as its sum adds them (`rowsOfIn`).
   - `formula_fits({ self, slot, ids })` answers what a node fits, for pointing: one statement, no target read.
   - `formula_preview({ self, body })` works out a list's sum for the highlighted row alone. The keeper
     evaluates `SUM(...)` as `self` on a transient map of lists and keeps nothing (cells, lists and reverse maps

@@ -697,6 +697,12 @@ Invented examples; any page works.
 8. Type a word and press Esc. **Expect**: the list closes and the word stays. Press Esc again. **Expect**: the formula shows its result.
 9. On a formula `Total =SUM(ABOVE)` with `Double =[[Total]]*2` below it, edit Total and type `+Dou`. **Expect**: Double isn't offered, since it reads Total.
 
+## 8. Fixes after the hands-on test (2026-12-10)
+
+The user tried FX3 in his running Aleph and filed four bugs (macedotavares/aleph-backlog#1507 to #1510). Each was fixed in a commit of its own by an Opus 5.5 executor, with a test that failed before it.
+
+- **#1507, a list's count held the formula.** The picker said "4 nodes · 43.55" for a list of three numbers. The fourth row was the formula being edited: it had been typed as the list's last row. The evaluator leaves the formula out of every list it reads (`rowsOf` in `evaluate.ts`), but the count came from `list_rows`, which counts every live row. `formulaCandidates` and `formulaFits` now count a list without the formula's own rows (`rowsOfIn` in `formula-world.ts`, one statement over the formula's placements), so the count is what the sum adds up, and a list whose one row is the formula is offered as no list. Tests: `formula-candidates.test.ts` (the count, the preview's 43.55, and the lone list in both channels) and `e2e/formula-picker.spec.ts` (a formula typed as Groceries' fourth row shows "3 nodes · 43.55").
+
 ---
 
 Files relevant to this plan (absolute paths):

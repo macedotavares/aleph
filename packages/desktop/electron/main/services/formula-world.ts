@@ -63,6 +63,14 @@ export function listLength(db: Database, parentId: string): number {
   return (statement(db, 'SELECT rows FROM list_rows WHERE parent_id = ?', { pluck: true }).get(parentId) as number | undefined) ?? 0
 }
 
+/** The lists `block` is a row of, each with how many of its rows it is, in one statement. */
+export function rowsOfIn(db: Database, block: string): Map<string, number> {
+  const rows = statement(db, 'SELECT parent_id, COUNT(*) FROM placements WHERE block_id = ? AND parent_id IS NOT NULL GROUP BY parent_id', {
+    raw: true,
+  }).all(block) as Array<[string, number]>
+  return new Map(rows)
+}
+
 /** The rows of `blocks` under `parentId`, live, in their order, as columns with each one's position: the rows a change set names in a long list. */
 export function readNamedRows(
   db: Database,

@@ -8,7 +8,9 @@
 // read for all of them at once: no read runs per row.
 //
 // Never offered: the formula itself, and every formula that reads it
-// (the keeper's `dependentsOf`).
+// (the keeper's `dependentsOf`). A list the formula is a row of counts its
+// rows without it, as its sum adds them (`rowsOf` in the evaluator leaves the
+// formula out of every list it reads).
 
 import {
   WordMatch,
@@ -28,7 +30,7 @@ import { buildAncestorPaths } from './ancestor-paths.js'
 import { searchBlocks } from './block-search.js'
 import { blockLabel } from './code-blocks.js'
 import { cellKind } from './formula-cells.js'
-import { firstPlace, readListNodes, type ListNode, type NodeRead } from './formula-world.js'
+import { firstPlace, readListNodes, rowsOfIn, type ListNode, type NodeRead } from './formula-world.js'
 import { tagsOf } from './result-rows.js'
 import type { Ctx } from './context.js'
 
@@ -56,9 +58,18 @@ interface Found {
   readonly near?: true
 }
 
+/** How many rows of each list the formula being edited is: a list counts its rows without them. */
+type OwnRows = ReadonlyMap<string, number>
+
 /** What the fit rule reads of a node read with its row. */
-function fitOf(node: NodeRead): FormulaFitNode {
-  return { cell: cellKind(node.cell), rows: node.rows, search: node.kind === SEARCH_KIND }
+function fitOf(id: string, node: NodeRead, own: OwnRows): FormulaFitNode {
+  return lessSelf(id, { cell: cellKind(node.cell), rows: node.rows, search: node.kind === SEARCH_KIND }, own)
+}
+
+/** A node's fit with its rows counted as a formula's list reads them: the formula being edited left out. */
+function lessSelf(id: string, fit: FormulaFitNode, own: OwnRows): FormulaFitNode {
+  const self = fit.search ? 0 : (own.get(id) ?? 0)
+  return self === 0 ? fit : { ...fit, rows: Math.max(fit.rows - self, 0) }
 }
 
 /** The formula's first place and the path down to it (root first, the place's parent last); null with none. */
@@ -78,9 +89,10 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   const keeper = ctx.formulas
   if (keeper === undefined) return []
   const skip = new Set([self, ...keeper.dependentsOf(self)])
+  const own = rowsOfIn(ctx.db, self)
   const at = home(ctx, self)
   const typed = query.trim()
-  const found = typed === '' ? beside(ctx, at, slot, skip) : byWords(ctx, typed, slot, skip)
+  const found = typed === '' ? beside(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
   const nodes = keeper.cellsOf(
     ctx,
     found.map((f) => f.id),
@@ -89,7 +101,8 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   const tags = untagged.length === 0 ? new Map<string, string[]>() : tagsOf(ctx.db, untagged)
   const fitting: Array<{ found: Found; candidate: FormulaCandidate }> = []
   for (const f of found) {
-    const node = nodes.get(f.id) ?? null
+    const read = nodes.get(f.id) ?? null
+    const node = read === null ? null : { ...read, fit: lessSelf(f.id, read.fit, own) }
     const as = node === null ? null : fitAs(node.fit, slot)
     if (node === null || as === null) continue
     fitting.push({ found: f, candidate: candidateOf(ctx, { ...f, tags: f.tags ?? tags.get(f.id) ?? [] }, node, as, slot) })
@@ -119,7 +132,14 @@ function candidateOf(
  * that fit kept (a number row's own text is digits, so a word finds it by
  * its parent's).
  */
-function byWords(ctx: Ctx, query: string, slot: FormulaSlotShape, skip: ReadonlySet<string>): Found[] {
+/** What the reads of the candidates share: the place, the nodes never offered, the formula's own rows. */
+interface Reading {
+  readonly slot: FormulaSlotShape
+  readonly skip: ReadonlySet<string>
+  readonly own: OwnRows
+}
+
+function byWords(ctx: Ctx, query: string, { slot, skip, own }: Reading): Found[] {
   const hits = searchBlocks(ctx, query, slot).filter((h) => !skip.has(h.block.id))
   const out: Found[] = hits.map((h) => ({
     id: h.block.id,
@@ -135,7 +155,7 @@ function byWords(ctx: Ctx, query: string, slot: FormulaSlotShape, skip: Readonly
     let kept = 0
     for (const row of readListNodes(ctx.db, parent.id, decimalMark(ctx), PARENT_ROWS)) {
       if (kept === PARENT_KEEP) break
-      if (skip.has(row.id) || listed.has(row.id) || fitAs(fitOf(row.node), slot) === null) continue
+      if (skip.has(row.id) || listed.has(row.id) || fitAs(fitOf(row.id, row.node, own), slot) === null) continue
       listed.add(row.id)
       kept++
       out.push(foundOf(row, [...parent.ancestors, { blockId: parent.id, content: parent.content }]))
@@ -160,7 +180,7 @@ function decimalMark(ctx: Ctx): '.' | ',' {
  * nearest 5. Nearest first, a row before ahead of one after at the same
  * distance.
  */
-function beside(ctx: Ctx, at: ReturnType<typeof home>, slot: FormulaSlotShape, skip: ReadonlySet<string>): Found[] {
+function beside(ctx: Ctx, at: ReturnType<typeof home>, { slot, skip, own }: Reading): Found[] {
   if (at === null) return []
   const mark = decimalMark(ctx)
   const near = (parent: string, from: { position: string; rowid: number }, before: number, after: number, ancestors: AncestorEntry[]): Found[] => {
@@ -168,7 +188,7 @@ function beside(ctx: Ctx, at: ReturnType<typeof home>, slot: FormulaSlotShape, s
       const rows: ListNode[] = []
       for (const row of readListNodes(ctx.db, parent, mark, BESIDE_ROWS, { ...from, back })) {
         if (rows.length === keep) break
-        if (!skip.has(row.id) && fitAs(fitOf(row.node), slot) !== null) rows.push(row)
+        if (!skip.has(row.id) && fitAs(fitOf(row.id, row.node, own), slot) !== null) rows.push(row)
       }
       return rows
     }
@@ -219,20 +239,21 @@ function distanceOf(node: readonly string[], chain: readonly string[] | null): n
 
 /**
  * How each of `ids` fits `slot` for the formula `self` (pointing, FX3 2.9),
- * by the rule the picker's list reads: one statement for them all. A node
+ * by the rule the picker's list reads: two statements for them all. A node
  * that doesn't fit, the formula, and a formula reading it are left out.
  */
 export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaFitAs> {
   const keeper = ctx.formulas
   if (keeper === undefined) return {}
   const skip = new Set([self, ...keeper.dependentsOf(self)])
+  const own = rowsOfIn(ctx.db, self)
   const out: Record<string, FormulaFitAs> = {}
   for (const [id, node] of keeper.cellsOf(
     ctx,
     ids.filter((id) => !skip.has(id)),
     { values: false },
   )) {
-    const as = node === null ? null : fitAs(node.fit, slot)
+    const as = node === null ? null : fitAs(lessSelf(id, node.fit, own), slot)
     if (as !== null) out[id] = as
   }
   return out
