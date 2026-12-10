@@ -20,6 +20,48 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-10, improvements: a tag's fields open its row (#1521), an unreadable search (#1477), the agenda's values (#93), the Alfred script (#66)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
+working tree.
+
+- **At 1cc7ea6** (#1521), e2e on a Linux package of the change:
+  `field-content-disc.spec.ts`, `required-fields.spec.ts`,
+  `field-defaults.spec.ts` and `properties-anchor.spec.ts`, all passed once
+  two cases were brought to the change. Then the specs that tag rows and
+  open them: `at-key`, `drawn-caret`, `fields-picker`, `formula-rows`,
+  `library-home`, `tag-menu`, `tag-names`, `title-row`, `undo-gestures`,
+  `adhoc-properties`, `tag-authoring`, `tag-page` and `bullet-halo`: 171
+  passed, 5 failed, 16.7 min. The three not explained by the list below,
+  run again alone: failed again, each for its key.
+- **At 77e6250** (#1477): `search-queries.test.ts` (2, and both fail with the
+  check taken out), the shared check's own test (4), and twelve files that
+  read searches, 139 passed; `search-unreadable.spec.ts` on a package of
+  the change, passed.
+- **At 2e5efdd** (#93): the companion's code in Emacs 29.3, run without a
+  window over an agenda of a node with a Date value: the line reads the
+  time, then "A film › screening"; with a `%b` prefix of the user's, the
+  prefix stays and the name follows it; without the new code the line
+  holds the time alone.
+- **At 702d027** (#66): `alfred-log-search.spec.ts`, passed (3.1 s), with
+  Python 3 from the container.
+
+Sorted:
+
+- **Any machine:** `title-row.spec.ts`, "the title's menu is the row's
+  menu": the row's menu has Put under a new row and Unwrap (#143, #150,
+  merged at 38bb081) and the title's has neither. Main's own, not this
+  branch's; handed to the Mac on the board (#1520).
+- **The cloud's:** `undo-gestures.spec.ts`, "a deleted word comes back" and
+  "a value's text edited is put back", press Alt+Backspace, which deletes a
+  word on the Mac and nothing on Linux. `formula-rows.spec.ts`, "a formula's
+  page title, with a comma mark…", presses Ctrl+Right for the line's end,
+  which on Linux moves one word. `bullet-halo.spec.ts`, as before.
+- **To check on the Mac:** #1521 in the hand (a tag that brings fields opens
+  the row, and the disc on a row whose fields are empty); #1477's new line
+  in the copy pass (`docs/copy-audit.md`, row 458).
+
 ## 2026-12-10, quick wins: a row's collapse at `slow` (#1237), the site's facts from the issues (#179), #5's last words
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
