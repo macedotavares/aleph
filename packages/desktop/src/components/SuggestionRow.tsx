@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import type { AncestorEntry, ValueHolder } from '@aleph/shared'
 import { matchRanges } from '@aleph/shared'
 import { matchLineStart } from '../lib/match-line.js'
@@ -72,7 +72,12 @@ function marked(title: string, query: string, near: readonly string[]): ReactNod
   return out
 }
 
-export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
+/**
+ * A suggestion's text, drawn again only when what it shows changed: a list
+ * whose highlight moves, or that narrows to fewer rows, draws its rows'
+ * buttons and keeps their text.
+ */
+export const SuggestionRow = memo(function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
   const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
   const titleLine = (
@@ -112,4 +117,4 @@ export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn,
       )}
     </span>
   )
-}
+})

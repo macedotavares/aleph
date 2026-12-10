@@ -7,7 +7,7 @@
 // its listeners on while the editor has the focus (2.9). The row never draws
 // again for any of it: the popups read the store through
 // `useSyncExternalStore`, by a handle that stays the same while the store
-// comes and goes.
+// comes and goes, each popup its own part of the snapshot.
 
 import { useCallback, useEffect, useId, useState, type KeyboardEvent, type RefObject } from 'react'
 import { FormulaAssist, type FormulaAssistSnapshot } from '../lib/formula-assist.js'
@@ -26,12 +26,17 @@ export interface FormulaAssistIds {
 /**
  * What the popups read: the store's snapshot through a handle that stays the
  * same while the store comes and goes, the store itself for a pick or a
- * hover, and the editor the popups anchor in.
+ * hover, and the editor the popups anchor in. Each popup reads its own part
+ * of the snapshot (`getPicker`, `getSignature`, `getPickerGap`), so a key
+ * that changes one part draws that popup alone, and a change of the place
+ * under the caret, which pointing reads, draws neither.
  */
 export class FormulaAssistHandle {
   private store: FormulaAssist | null = null
   private el: HTMLElement | null = null
   private unsubscribe: (() => void) | null = null
+  /** The picker's gap below its word while the signature stands below the line (2.6). */
+  private gap: number | undefined = undefined
   /** Told when the store comes, goes or changes. */
   private readonly changes = new EventTarget()
 
@@ -45,6 +50,20 @@ export class FormulaAssistHandle {
   }
 
   readonly getSnapshot = (): FormulaAssistSnapshot => this.store?.getSnapshot() ?? CLOSED
+
+  readonly getPicker = (): FormulaAssistSnapshot['picker'] => this.getSnapshot().picker
+
+  readonly getSignature = (): FormulaAssistSnapshot['signature'] => this.getSnapshot().signature
+
+  /** The picker's gap: none while no signature shows. */
+  readonly getPickerGap = (): number | undefined => (this.getSnapshot().signature === null ? undefined : this.gap)
+
+  /** Where the signature was placed: the gap the picker opens at under it, none while it stands above the line. */
+  setPickerGap(gap: number | undefined): void {
+    if (gap === this.gap) return
+    this.gap = gap
+    this.notify()
+  }
 
   /** The store, while the editor has one. */
   assist(): FormulaAssist | null {
@@ -68,6 +87,7 @@ export class FormulaAssistHandle {
     this.unsubscribe = null
     this.store = null
     this.el = null
+    this.gap = undefined
     this.notify()
   }
 

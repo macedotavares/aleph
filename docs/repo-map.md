@@ -38,10 +38,10 @@ Showing 50 of 674, most imported first.
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 15 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
