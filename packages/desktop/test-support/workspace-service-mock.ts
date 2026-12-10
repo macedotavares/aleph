@@ -4,9 +4,12 @@
 //
 //   const service = await vi.hoisted(async () => (await import('../../test-support/workspace-service-mock.js')).workspaceServiceMock())
 
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 
-export function workspaceServiceMock() {
+export function workspaceServiceMock(): Record<
+  'getStatus' | 'open' | 'create' | 'listRecent' | 'forgetRecent' | 'reveal' | 'revealStartupLog' | 'pickExisting' | 'pickNewFolder',
+  Mock
+> {
   return {
     getStatus: vi.fn(),
     open: vi.fn(),

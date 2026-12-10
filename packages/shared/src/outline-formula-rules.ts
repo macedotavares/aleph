@@ -43,7 +43,8 @@ export function keptText(s: SplitText): string {
 /**
  * A formula joined to a text is a broken formula: a merge into a formula, or
  * of one away, rings and changes nothing, unless the leaving row is empty
- * (which goes as any empty row does, the main process's way).
+ * (which goes as any empty row does, the main process's way). Empty by the
+ * text the merge joins, the editor's, which its list's row may lag.
  */
 export function formulaMergeRefused(m: MergeRows, awayEmpty: boolean): boolean {
   if (m.into.block.kind !== FORMULA_KIND && m.away.block.kind !== FORMULA_KIND) return false

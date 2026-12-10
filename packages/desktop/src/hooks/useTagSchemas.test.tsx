@@ -3,7 +3,7 @@
 // (which lets the window's shown-check compare what it shows again), and it
 // keeps the fields it showed, as PropertyDefinitionsContext keeps its map.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
@@ -17,7 +17,7 @@ vi.mock('../services/local-data-service.js', () => ({
 
 const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider>{children}</DataVersionProvider>
 
-let logged: ReturnType<typeof vi.spyOn>
+let logged: MockInstance
 beforeEach(() => {
   getSchema.mockReset()
   logged = vi.spyOn(console, 'error').mockImplementation(() => {})

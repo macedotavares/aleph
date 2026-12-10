@@ -31,7 +31,7 @@ import { getCursorOffsetWithin, setCursorAt, setCursorAtEnd, serializeEditorDOM,
 import { contentToVisibleText, joinContent, parseSoleLink } from '../../lib/render-links.js'
 import { normalizeNote } from '@aleph/org'
 import { hideLeavingRow } from '../../lib/leaving-row.js'
-import { canMergeAway } from '../../services/merge-guard.js'
+import { canMergeAway, mergeJoinsFormula } from '../../services/merge-guard.js'
 import { useDeleteRendering } from '../../hooks/useDeleteRendering.js'
 import type { RowContext } from '../../lib/row-gestures.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -349,8 +349,8 @@ export function useRowGestures(
           showAgain()
         }
         // The merge trashes this row's block: not one that is held or
-        // pointed at anywhere else.
-        if (!(await canMergeAway(item.block.id))) {
+        // pointed at anywhere else. Nor does a formula take or give its text (FX2).
+        if ((await mergeJoinsFormula(prevRow?.block ?? prevInfo.blockId, item.block, currentContent)) || !(await canMergeAway(item.block.id))) {
           ringBell()
           return
         }
@@ -525,8 +525,8 @@ export function useRowGestures(
         showAgain()
       }
       // The merge trashes the next row's block: not one that is held or
-      // pointed at anywhere else.
-      if (!(await canMergeAway(nextInfo.blockId))) {
+      // pointed at anywhere else. Nor does a formula take or give its text (FX2).
+      if ((await mergeJoinsFormula(item.block, next?.block ?? nextInfo.blockId, serializeEditorDOM(nextInfo.el))) || !(await canMergeAway(nextInfo.blockId))) {
         ringBell()
         return
       }

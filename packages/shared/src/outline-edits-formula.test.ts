@@ -128,6 +128,11 @@ describe('Backspace beside a formula', () => {
     expect(mergeEdit(merge(formula('=1'), text('')))).toBeNull()
   })
 
+  // Found by e2e/formula-rows.spec.ts: a row just typed in, its list still holding it empty.
+  it('reads the leaving row by the text the merge joins, which its list may lag', () => {
+    expect(mergeEdit({ ...merge(formula('=1'), text('')), content: '=1two' })).toBe('refused')
+  })
+
   it('keeps the lists key of the row it leaves', () => {
     expect(listKey('home')).toBe('home')
   })

@@ -19,4 +19,12 @@ describe('outsideTextAction', () => {
       expect(outsideTextAction({ ...base, ...over })).toBe(want)
     })
   }
+
+  // A formula row's editor shows its text as typed, which the index keeps in its stored form (FX2).
+  it('agrees when the index keeps what the editor shows in another form, a name typed in lower case left as typed', () => {
+    const formula = { ...base, dom: '=sum(above)', seen: '=sum(above)', text: '=SUM(ABOVE)' }
+    expect(outsideTextAction({ ...formula, kept: { dom: '=SUM(ABOVE)', text: '=SUM(ABOVE)' } })).toBe('agree')
+    expect(outsideTextAction({ ...formula, kept: { dom: '=SUM(ABOVE)', text: '=SUM(ABOVE)*2' } })).toBe('take')
+    expect(outsideTextAction(formula)).toBe('take')
+  })
 })

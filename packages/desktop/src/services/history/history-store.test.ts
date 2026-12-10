@@ -45,6 +45,20 @@ describe('historyStore', () => {
     historyStore.setRawService(recorder.service)
   })
 
+  // FX2: a formula made or unmade the main process's way, its kind and its text one write each way.
+  it('replays a kind that changed with its text as one outline edit carrying the kind, backwards and again', async () => {
+    historyStore.recordStep('make-formula', [{ kind: 'updateBlock', blockId: 'f', before: '', after: '=', beforeKind: null, afterKind: 'formula' }], 'f')
+    const edits = () => recorder.calls.filter((c) => c.method === 'applyOutlineEdit').map((c) => (c.args[0] as { ops: OutlineOp[] }).ops)
+    await historyStore.undo()
+    await historyStore.redo()
+    expect(edits()).toEqual([
+      [{ kind: 'text', blockId: 'f', content: '', before: '=', at: expect.any(Number) as number, rowKind: { before: 'formula', after: null } }],
+      [{ kind: 'text', blockId: 'f', content: '=', before: '', at: expect.any(Number) as number, rowKind: { before: null, after: 'formula' } }],
+    ])
+    // Never as a plain text write, which would take the kind for the text's type.
+    expect(recorder.calls.filter((c) => c.method === 'updateBlock')).toEqual([])
+  })
+
   describe('a placement made again keeps its id', () => {
     const removed = (r: Recorder) => r.calls.filter(c => c.method === 'removePlacement').map(c => c.args[0])
 

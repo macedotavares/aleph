@@ -33,7 +33,14 @@ let drop: MockInstance<typeof historyStore.dropStep>
 const sent = (): OutlineOp[] => (mocks.apply.mock.calls[0]?.[0] as OutlineEdit).ops
 
 beforeEach(() => {
-  bridge = { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => 7), settleEdit: vi.fn(), editRows: vi.fn(() => undefined) }
+  bridge = {
+    bump: vi.fn<LandingBridge['bump']>(),
+    hear: vi.fn<LandingBridge['hear']>(),
+    notify: vi.fn<LandingBridge['notify']>(),
+    landEdit: vi.fn(() => 7),
+    settleEdit: vi.fn<LandingBridge['settleEdit']>(),
+    editRows: vi.fn(() => undefined),
+  }
   setBumpBridge(bridge)
   record = vi.spyOn(historyStore, 'recordStep')
   drop = vi.spyOn(historyStore, 'dropStep')
@@ -154,6 +161,20 @@ describe('a gesture made at the key', () => {
 })
 
 describe('an undo or a redo replayed at the key', () => {
+  // FX2: `=` alone on an empty row makes it a formula at the key, its kind and its text one op.
+  it('replays a kind that changed with its text as one op carrying the kind, backwards and again', async () => {
+    const made: OutlineOp = { kind: 'text', blockId: 'a', content: '=', before: '', at: AT, rowKind: { before: null, after: 'formula' } }
+    editAtKey({ label: 'make-formula', edit: { ops: [made] }, primaryBlockId: 'a' })
+    expect(record.mock.calls[0]?.[1]).toEqual([{ kind: 'updateBlock', blockId: 'a', before: '', after: '=', beforeKind: null, afterKind: 'formula' }])
+    await flush()
+    mocks.apply.mockClear()
+    await historyStore.undo()
+    expect(sent()).toEqual([{ ...made, content: '', before: '=', at: expect.any(Number) as number, rowKind: { before: 'formula', after: null } }])
+    mocks.apply.mockClear()
+    await historyStore.redo()
+    expect(sent()).toEqual([{ ...made, at: expect.any(Number) as number }])
+  })
+
   it('lands the ops with the rows the step kept, and sends them', async () => {
     const refused = vi.fn()
     expect(replayAtKey([text], new Map([['p-a', row('a')]]), 'a', refused)).toBe(true)

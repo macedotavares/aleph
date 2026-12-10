@@ -10,6 +10,10 @@
 // A `/` opens the row's actions (K1, docs/plans/command-palette.md) where a
 // word starts too, so `a/b`, `9/10` and a URL stay text; its query may span
 // words ("turn into"), but not a second `/`: `/etc/hosts` is a path.
+//
+// In a formula (FX2, docs/plans/fx2-formula-rows.md 2.5) `/` divides and `#`
+// starts an error's token, so both are characters, and `@` opens the mention
+// menu after any character that isn't a letter or a digit: `=SUM(@`, `*@`.
 
 import { deleteTagQuery, getCursorOffset, holdCaretBesideIsland, setCursorAt } from './editor-dom.js'
 import { present } from '@aleph/shared'
@@ -46,26 +50,37 @@ function opensTag(text: string, index: number, boundaries: ReadonlySet<number>):
 
 const NO_BOUNDARIES: ReadonlySet<number> = new Set()
 
+/** Whether the `@` at `index` of a formula opens the mention menu: after anything but a letter or a digit. */
+function opensInFormula(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
+  return startsWord(text, index, boundaries) || !/[\p{L}\p{N}]/u.test(present(text[index - 1]))
+}
+
+/** Where the last `mark` in `text` that `opens` stands, or -1. */
+function lastOpening(text: string, mark: string, boundaries: ReadonlySet<number>, opens: (text: string, index: number, boundaries: ReadonlySet<number>) => boolean): number {
+  let at = text.lastIndexOf(mark)
+  while (at !== -1 && !opens(text, at, boundaries)) at = text.lastIndexOf(mark, at - 1)
+  return at
+}
+
 /**
  * The trigger the caret is typing after, if any: the nearest `@` before the
  * caret that starts a word, or the nearest `#` that opens the tag menu
  * (`opensTag`), `#` only while its query has no whitespace. `boundaries`
  * are further word starts in the text: where a pill or a link ends
  * (`elementEndOffsets`), since a `#` typed right after a pill is a new word
- * though the pill's label precedes it.
+ * though the pill's label precedes it. `formula`: the text is a formula's,
+ * where only `@` opens a menu.
  */
 export function findTriggerQuery(
   text: string,
   cursor: number,
   boundaries: ReadonlySet<number> = NO_BOUNDARIES,
+  formula = false,
 ): TriggerQuery | null {
   const before = text.slice(0, cursor)
-  let hashIdx = before.lastIndexOf('#')
-  while (hashIdx !== -1 && !opensTag(before, hashIdx, boundaries)) hashIdx = before.lastIndexOf('#', hashIdx - 1)
-  let atIdx = before.lastIndexOf('@')
-  while (atIdx !== -1 && !startsWord(before, atIdx, boundaries)) atIdx = before.lastIndexOf('@', atIdx - 1)
-  let slashIdx = before.lastIndexOf('/')
-  while (slashIdx !== -1 && !startsWord(before, slashIdx, boundaries)) slashIdx = before.lastIndexOf('/', slashIdx - 1)
+  const hashIdx = formula ? -1 : lastOpening(before, '#', boundaries, opensTag)
+  const atIdx = lastOpening(before, '@', boundaries, formula ? opensInFormula : startsWord)
+  const slashIdx = formula ? -1 : lastOpening(before, '/', boundaries, startsWord)
   if (slashIdx !== -1 && slashIdx > atIdx && slashIdx > hashIdx) {
     const query = before.slice(slashIdx + 1)
     if (query.includes('/') || /^\s/u.test(query)) return null

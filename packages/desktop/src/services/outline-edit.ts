@@ -160,8 +160,9 @@ function commandOf(op: OutlineOp): Command {
         blockId: op.blockId,
         before: op.before,
         after: op.content,
-        beforeKind: null,
-        afterKind: null,
+        // A kind that changes with the text (a formula made or unmade, FX2) goes back with it.
+        beforeKind: op.rowKind?.before ?? null,
+        afterKind: op.rowKind?.after ?? null,
         ...(op.origin !== undefined ? { origin: op.origin } : {}),
       }
     case 'trash':

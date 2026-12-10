@@ -1,6 +1,6 @@
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, type TextOp } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
 
 type Dir = 'undo' | 'redo'
@@ -46,6 +46,13 @@ async function updateAgain(svc: LocalDataService, cmd: UpdateCmd, dir: Dir, writ
   }
 }
 
+/** A step's text and the kind that changed with it, as the one op that writes both back. */
+function kindAndText(cmd: UpdateCmd, dir: Dir): TextOp {
+  const [before, after] = dir === 'undo' ? [cmd.after, cmd.before] : [cmd.before, cmd.after]
+  const rowKind = dir === 'undo' ? { before: cmd.afterKind, after: cmd.beforeKind } : { before: cmd.beforeKind, after: cmd.afterKind }
+  return { kind: 'text', blockId: cmd.blockId, content: after, before, at: Date.now(), rowKind }
+}
+
 /** A value as a call that may have no result reads it, where the types promise one. */
 function orNone<T>(value: T | null | undefined): T | null | undefined {
   return value
@@ -67,7 +74,9 @@ const HANDLERS: Handlers = {
     const target = dir === 'undo' ? cmd.before : cmd.after
     const targetKind = dir === 'undo' ? cmd.beforeKind : cmd.afterKind
     const origin = updateOrigin(cmd, dir)
-    if (dir === 'undo' && cmd.labels !== undefined) await undoUpdateWithLabels(svc, cmd, cmd.labels, { target, targetKind, origin })
+    // A kind that changed with the text (a formula made or unmade, FX2): both back as one write.
+    if (cmd.beforeKind !== cmd.afterKind) await svc.applyOutlineEdit({ ops: [kindAndText(cmd, dir)] })
+    else if (dir === 'undo' && cmd.labels !== undefined) await undoUpdateWithLabels(svc, cmd, cmd.labels, { target, targetKind, origin })
     else await updateAgain(svc, cmd, dir, { target, targetKind, origin })
     // Mirror the change to any rendered editor for the same block so
     // contenteditable doesn't repaint the stale text on the next React tick.

@@ -25,6 +25,7 @@ import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { copyRowsAt } from './paste-rows.js'
+import { setBlockKind } from './search.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
   return ctx.db.transaction(() => runSteps(outlineEditSteps(ctx, edit).steps))()
@@ -300,7 +301,14 @@ function applyCreate(ctx: Ctx, op: CreateOp): void {
 }
 
 function applyText(ctx: Ctx, op: TextOp): void {
-  if (ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(op.blockId) === undefined) throw AppError.notFound(op.blockId)
+  const kind = statement(ctx.db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(op.blockId) as string | null | undefined
+  if (kind === undefined) throw AppError.notFound(op.blockId)
+  // The row's kind changes with its text, as one write (a formula made or
+  // unmade, FX2): refused whole when the row's kind moved since the window read it.
+  if (op.rowKind !== undefined) {
+    if (kind !== op.rowKind.before) throw AppError.invalidInput(`The row's kind changed since the edit was made: ${op.blockId}`)
+    setBlockKind(ctx, op.blockId, op.rowKind.after)
+  }
   updateBlock(ctx, op.blockId, op.content, null, { at: op.at, ...(op.origin !== undefined ? { origin: op.origin.after } : {}) })
 }
 

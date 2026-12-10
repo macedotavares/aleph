@@ -4,7 +4,7 @@
 // a stand-in answering what the main process answers; the history store's `run`
 // and `batch` are spies that keep what they were given.
 
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance, type Mock } from 'vitest'
 import { FAVORITES_BLOCK_ID, present, type DeletedTag, type ReplacedTag } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
@@ -37,7 +37,7 @@ vi.mock('./text-edit-coalesce.js', () => ({ flushTextEdit: mocks.flush }))
 vi.mock('../../lib/undo-mark.js', () => ({ markTouched: mocks.touched }))
 vi.mock('../../lib/stays-in-library.js', () => ({ announceStaysInLibrary: mocks.stays }))
 
-type Raw = Record<string, ReturnType<typeof vi.fn>>
+type Raw = Record<string, Mock<(...args: never[]) => unknown>>
 let raw: Raw
 /** Every command `run` was given, with the block it names to focus, in order; and each batch's label and focus. */
 let rebase: MockInstance<typeof historyStore.rebaseText>

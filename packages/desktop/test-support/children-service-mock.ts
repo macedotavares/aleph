@@ -5,9 +5,9 @@
 //   vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
 import type { BlockWithPlacement } from '@aleph/shared'
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
 
-export function childrenServiceMock() {
+export function childrenServiceMock(): { localDataService: { getChildren: Mock; getChildrenOf: Mock } } {
   return {
     localDataService: {
       getChildren: vi.fn(),

@@ -33,7 +33,14 @@ const landed = (): OutlineOp[][] => bridge.landEdit.mock.calls.map((call) => cal
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 beforeEach(() => {
-  bridge = { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => 7), settleEdit: vi.fn(), editRows: vi.fn(() => undefined) }
+  bridge = {
+    bump: vi.fn<LandingBridge['bump']>(),
+    hear: vi.fn<LandingBridge['hear']>(),
+    notify: vi.fn<LandingBridge['notify']>(),
+    landEdit: vi.fn(() => 7),
+    settleEdit: vi.fn<LandingBridge['settleEdit']>(),
+    editRows: vi.fn(() => undefined),
+  }
   setBumpBridge(bridge)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => {

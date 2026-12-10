@@ -2,7 +2,7 @@
 // logged with the node it was reading, the hook stops counting as loading,
 // and it keeps the query it showed for that node, never another node's.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { SearchQuery } from '@aleph/shared'
@@ -22,7 +22,7 @@ function renderQuery(blockId: string) {
   return renderHook((props: { blockId: string }) => ({ q: useSearchQuery(props.blockId), bump: useDataVersion().bump }), { wrapper, initialProps: { blockId } })
 }
 
-let logged: ReturnType<typeof vi.spyOn>
+let logged: MockInstance
 beforeEach(() => {
   getQuery.mockReset()
   logged = vi.spyOn(console, 'error').mockImplementation(() => {})

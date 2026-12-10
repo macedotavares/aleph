@@ -1,3 +1,4 @@
+import { emptyRowText, FORMULA_KIND, type Block } from '@aleph/shared'
 import { localDataService } from './local-data-service.js'
 
 /**
@@ -19,4 +20,15 @@ export async function canMergeAway(blockId: string): Promise<boolean> {
     localDataService.getBlockProperties(blockId),
   ])
   return renderings <= 1 && references <= 1 && tags.length === 0 && properties.length === 0
+}
+
+/**
+ * Whether a merge joining `away`'s text into `into` rings: a formula joined to
+ * a text is a broken formula (FX2). A leaving row that is empty goes as any
+ * empty row does. A row given by its id, which the window doesn't hold, is read.
+ */
+export async function mergeJoinsFormula(into: Pick<Block, 'kind'> | string, away: Pick<Block, 'kind'> | string, awayText: string): Promise<boolean> {
+  if (emptyRowText(awayText)) return false
+  const kinds = await Promise.all([into, away].map(async (row) => (typeof row === 'string' ? (await localDataService.getBlock(row)).kind : row.kind)))
+  return kinds.includes(FORMULA_KIND)
 }
