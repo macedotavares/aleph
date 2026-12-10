@@ -1,0 +1,353 @@
+// The properties a formula reads against the targets of FX4's 2.20
+// (docs/plans/fx4-formulas-in-fields.md, `formula-fields.ts`,
+// `formula-field-columns.ts`, `formula-tag-lists.ts`), with as many #invoice
+// nodes as the size, 100,000 and 1,000,000, each holding its Price and Qty in
+// value blocks (so the index holds three blocks a node), and Total set by
+// `[@Price]*[@Qty]`:
+//
+// - a digit typed in a Price a kept Total reads: 4 statements or fewer in the
+//   keeper, 3 ms or less;
+// - the same with `SUM([[#invoice]][Total])` kept: the SUM's new value in the
+//   same take, 16 ms or less at 100,000, 150 ms or less at 1,000,000;
+// - a write that names nothing a formula reads: no statement;
+// - a key in Total's formula with 1,000 cells kept: the cells in 16 ms or
+//   less, the column over every node landing in 1 s or less (3 s for a
+//   formula reading each node's rows, a statement a row);
+// - that SUM made: the tag's nodes and the stored columns read on the thread
+//   (read here before, as FX2's perf test reads its long list), the main
+//   process's longest task 16 ms or less, landing in 1 s or less at 100,000,
+//   8 s or less at 1,000,000;
+// - a tag added to one node while the list is kept: 3 statements or fewer, no
+//   whole read;
+// - the heap: 25 bytes a row, 17 for each stored column, 9 for the computed
+//   one, 100 MB or less at 1,000,000;
+// - 10,000 cells kept: 5 MB or less;
+// - the same writes run as many statements at both sizes.
+//
+// `formula_fields` and the snapshot's lines are the window's and the phone's,
+// measured with steps 8 and 10.
+//
+// On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
+// on the Mac, under EA15's measuring lock. `ALEPH_PERF_FORMULA_SIZES` sets the
+// sizes, by default 100000,1000000.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
+import type { Database } from 'better-sqlite3'
+import { FORMULA_KIND, formatOrgLink, formulaCellKey } from '@aleph/shared'
+import { storedFormula } from '../../../test-support/writer-workspace.js'
+import { counted } from '../../../test-support/counted.js'
+import { letGo } from '../../../test-support/let-go.js'
+import { ChangeSets } from '../change-sets.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import type { Ctx } from './context.js'
+import { readFieldRows, type FieldRead } from './formula-field-columns.js'
+import { FormulaKeeper } from './formula-kept.js'
+import { readTagColumns, type TagRead } from './formula-tag-lists.js'
+import { setBlockKind } from './search.js'
+import { addTag } from './tag-edits.js'
+
+const SIZES = (process.env['ALEPH_PERF_FORMULA_SIZES'] ?? '100000,1000000').split(',').map(Number)
+
+const id = (n: number) => `01b2f700-0000-7a00-a000-${n.toString(16).padStart(12, '0')}`
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PRICE = id(1)
+const QTY = id(2)
+const TOTAL = id(3)
+const TOTAL_FORMULA = id(4)
+const INVOICE = id(7)
+const LIST = id(10)
+const FIRST = id(11)
+
+const STAMP = '[2026-11-24 Tue 10:00]'
+const head = (lvl: number, title: string, at: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${at}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const props = (lvl: number) => `${'*'.repeat(lvl)} Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n`
+const value = (lvl: number, def: string, name: string, text: string, at: string) => `${'*'.repeat(lvl)} ${formatOrgLink(def, name)}\n${head(lvl + 1, text, at)}`
+const P = `[@${formatOrgLink(PRICE, 'Price')}]`
+const Q = `[@${formatOrgLink(QTY, 'Qty')}]`
+
+/** One invoice, its Price and Qty; #invoice binding Price, Qty and Total; Total set by a formula. The rest is grown from the first invoice. */
+const SOURCE =
+  head(1, 'Root', ROOT) +
+  head(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  head(2, 'Home', HOME) +
+  head(3, 'Invoices', LIST) +
+  head(4, 'Invoice 0  :invoice:', FIRST) +
+  props(5) +
+  value(6, PRICE, 'Price', '12', id(30)) +
+  value(6, QTY, 'Qty', '3', id(31)) +
+  head(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  head(3, 'invoice', INVOICE) +
+  head(4, 'Fields', id(9), ':KIND: fields\n') +
+  `***** [[ref:${PRICE}][Price]]\n***** [[ref:${QTY}][Qty]]\n***** [[ref:${TOTAL}][Total]]\n` +
+  head(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  head(3, 'Price', PRICE, ':TYPE: number\n:MULTI: false\n') +
+  head(3, 'Qty', QTY, ':TYPE: number\n:MULTI: false\n') +
+  head(3, 'Total', TOTAL, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
+  head(4, storedFormula(`=${P}*${Q}`), TOTAL_FORMULA, ':KIND: formula\n')
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-formula-perf-fields-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const grown = (prefix: string, i: string) => `printf('${prefix}000000-0000-4000-a000-%012d', ${i})`
+const invoice = (i: number) => `c1000000-0000-4000-a000-${String(i).padStart(12, '0')}`
+
+/**
+ * `n` invoices more under Invoices, written straight into the index, each
+ * carrying #invoice and holding a Price (`i % 97`) and a Qty (`1 + i % 5`)
+ * in value blocks of their own, as the first invoice does.
+ */
+function grow(n: number): void {
+  const rows = `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(n - 1)})`
+  const first = (sql: string, ...args: string[]) =>
+    db
+      .prepare(sql)
+      .pluck()
+      .get(...args) as string
+  db.transaction(() => {
+    db.exec(`${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT ${grown('c1', 'i')}, 'Invoice ' || (i + 1), 0, 0 FROM n`)
+    db.exec(
+      `${rows} INSERT INTO placements (id, block_id, parent_id, position, created_at) ` +
+        `SELECT ${grown('c2', 'i')}, ${grown('c1', 'i')}, '${LIST}', printf('b%08d', i), 0 FROM n`,
+    )
+    db.exec(
+      `${rows} INSERT INTO block_tags (block_id, tag, created_at) SELECT ${grown('c1', 'i')}, t.tag, 0 FROM n, block_tags t WHERE t.block_id = '${FIRST}'`,
+    )
+    for (const [def, prefix, content] of [
+      [PRICE, 'p', 'CAST(i % 97 AS TEXT)'],
+      [QTY, 'q', 'CAST(1 + i % 5 AS TEXT)'],
+    ] as const) {
+      const bp = first('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?', FIRST, def)
+      db.exec(`${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT ${grown(`${prefix}1`, 'i')}, ${content}, 0, 0 FROM n`)
+      db.exec(
+        `${rows} INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) ` +
+          `SELECT ${grown(`${prefix}2`, 'i')}, ${grown('c1', 'i')}, t.key, ${content}, t.source, t.property_id, 0, 0 FROM n, block_properties t WHERE t.id = '${bp}'`,
+      )
+      db.exec(
+        `${rows} INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ` +
+          `SELECT ${grown(`${prefix}3`, 'i')}, ${grown(`${prefix}2`, 'i')}, ${content}, ${grown(`${prefix}1`, 'i')}, 0, 0, 0 FROM n`,
+      )
+    }
+    db.exec("UPDATE tag_carriers SET count = (SELECT COUNT(*) FROM block_tags WHERE tag = 'invoice') WHERE tag = 'invoice'")
+    db.exec('DELETE FROM count_changes')
+  })()
+}
+
+/** A node's Price value block, grown or the first's. */
+const priceOf = (node: string) =>
+  db
+    .prepare(
+      'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?',
+    )
+    .pluck()
+    .get(node, PRICE) as string
+
+/** The heap and the buffers outside it, collected first. */
+async function memory(): Promise<number> {
+  await letGo()
+  const { heapUsed, arrayBuffers } = process.memoryUsage()
+  return heapUsed + arrayBuffers
+}
+
+interface Took {
+  runs: number
+  ms: number
+  sources: string[]
+  changed: string[]
+}
+
+interface Measured {
+  cell: Took
+  sum: Took
+  quiet: Took
+  key: { cells: Took; landing: number }
+  keyRows: { cells: Took; landing: number }
+  first: { landing: number; longest: number; value: unknown; expected: number }
+  tagged: Took
+  bytesPerRow: number
+  heapMb: number
+  cellsMb: number
+}
+
+/** The keeper over `n` invoices, each target of 2.20 measured. */
+async function measure(n: number): Promise<Measured> {
+  grow(n - 1)
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  // The thread's reads, done before they are asked for (below): the main side's work is the keeper's alone.
+  let tagRead: TagRead | null = null
+  const fieldReads = new Map<string, FieldRead>()
+  let preRows = 0
+  const thread = async <T>(read: () => T): Promise<T> => {
+    await new Promise((resolve) => setImmediate(resolve))
+    return read()
+  }
+  const keeper = new FormulaKeeper({
+    tagRows: (tag, mark) =>
+      thread(() => {
+        const pre = tagRead
+        tagRead = null
+        return pre ?? readTagColumns(db, tag, mark)
+      }),
+    fieldRows: (req) =>
+      thread(() => {
+        const pre = req.rowids.length === preRows ? fieldReads.get(req.def) : undefined
+        fieldReads.delete(req.def)
+        return pre ?? readFieldRows(db, req)
+      }),
+  })
+  const kept: Ctx = { ...ctx, formulas: keeper }
+  const changes = new ChangeSets(db)
+  changes.install()
+  keeper.open(kept)
+  await keeper.settled()
+  const take = (write: () => void): Took => {
+    write()
+    const body = changes.drain() ?? { blocks: [], places: [], lists: [] }
+    const t0 = performance.now()
+    const taken = counted(db, () => keeper.take(kept, { ...body, results: [] }))
+    return { runs: taken.runs, ms: performance.now() - t0, sources: taken.sources, changed: taken.result }
+  }
+  /** The best of five, warm. */
+  const best = (write: (k: number) => void): Took => {
+    const runs = [0, 1, 2, 3, 4].map((k) =>
+      take(() => {
+        write(k)
+      }),
+    )
+    const fastest = runs.reduce((a, b) => (b.ms < a.ms ? b : a))
+    return { ...fastest, runs: Math.max(...runs.map((r) => r.runs)) }
+  }
+  const middle = invoice(Math.floor(n / 2))
+  const middlePrice = priceOf(middle)
+  // A Total kept for a window, and a digit typed in its Price.
+  keeper.valuesOf(kept, [formulaCellKey(middle, TOTAL)])
+  await keeper.settled()
+  const cell = best((k) => updateBlock(ctx, middlePrice, String(20 + k), null))
+  const quiet = best((k) => setBlockNote(ctx, LIST, `A note ${String(k)}`))
+  // The SUM over every invoice's Total made: read on the thread, worked out in slices. The thread's reads are
+  // done here, after the writes above, and the heap counted before them: they are the thread's until the keeper takes them.
+  const before = await memory()
+  const rowids = db
+    .prepare("SELECT rowid FROM blocks WHERE id IN (SELECT block_id FROM block_tags WHERE tag = 'invoice') ORDER BY rowid")
+    .pluck()
+    .all() as number[]
+  tagRead = readTagColumns(db, INVOICE, '.')
+  preRows = rowids.length
+  for (const def of [PRICE, QTY]) fieldReads.set(def, readFieldRows(db, { byBlock: true, rowids, def, setBy: null, mark: '.', zone: null }))
+  const sumId = createBlock(ctx, '', null, HOME, 'zz').block.id
+  setBlockKind(ctx, sumId, FORMULA_KIND)
+  const delay = monitorEventLoopDelay({ resolution: 1 })
+  delay.enable()
+  const t0 = performance.now()
+  take(() => updateBlock(ctx, sumId, storedFormula(`=SUM(${formatOrgLink(INVOICE, 'invoice')}[${formatOrgLink(TOTAL, 'Total')}])`), null))
+  await keeper.settled()
+  const landing = performance.now() - t0
+  delay.disable()
+  const heap = (await memory()) - before
+  const expected = db
+    .prepare(
+      'SELECT SUM(CAST(p.content AS REAL) * CAST(q.content AS REAL)) FROM block_properties bp JOIN block_property_values pv ON pv.property_id = bp.id JOIN blocks p ON p.id = pv.ref_block_id ' +
+        'JOIN block_properties bq ON bq.block_id = bp.block_id AND bq.property_id = ? JOIN block_property_values qv ON qv.property_id = bq.id JOIN blocks q ON q.id = qv.ref_block_id WHERE bp.property_id = ?',
+    )
+    .pluck()
+    .get(QTY, PRICE) as number
+  const first = { landing, longest: delay.max / 1e6, value: keeper.fact(sumId), expected }
+  const sum = best((k) => updateBlock(ctx, middlePrice, String(30 + k), null))
+  expect(sum.changed).toContain(sumId)
+  // A node tagged while the list is kept.
+  const loose = [0, 1, 2, 3, 4].map((k) => createBlock(ctx, `Loose ${String(k)}`, null, HOME, `y${String(k)}`).block.id)
+  take(() => {})
+  const tagged = best((k) => addTag(ctx, loose[k] ?? '', 'invoice'))
+  // A thousand Totals kept for windows, then a key typed in Total's formula; then a formula reading each node's rows.
+  keeper.valuesOf(
+    kept,
+    Array.from({ length: 1000 }, (_, i) => formulaCellKey(invoice(i), TOTAL)),
+  )
+  await keeper.settled()
+  const keyed = async (typed: string) => {
+    const t = performance.now()
+    const cells = take(() => updateBlock(ctx, TOTAL_FORMULA, storedFormula(typed), null))
+    await keeper.settled()
+    return { cells, landing: performance.now() - t }
+  }
+  const key = await keyed(`=${P}*${Q}+1`)
+  const keyRows = await keyed(`=${P}*${Q}+COUNT(CHILDREN)`)
+  await keyed(`=${P}*${Q}`)
+  // Ten thousand more cells kept, the formula plain again.
+  const bare = await memory()
+  keeper.valuesOf(
+    kept,
+    Array.from({ length: 10_000 }, (_, i) => formulaCellKey(invoice(n - 1 - i), TOTAL)),
+  )
+  await keeper.settled()
+  const cellsMb = ((await memory()) - bare) / 1024 / 1024
+  changes.uninstall()
+  return { cell, sum, quiet, key, keyRows, first, tagged, bytesPerRow: heap / n, heapMb: heap / 1024 / 1024, cellsMb }
+}
+
+/** The tag list's whole read (`formula-tag-lists.ts`). */
+const CARRIERS = 'SELECT b.id, b.rowid, b.content, b.kind FROM blocks b WHERE b.id IN (SELECT block_id FROM block_tags'
+
+describe.skipIf(!process.env['ALEPH_PERF'])('the properties a formula reads meet their targets (pnpm test:perf formula-perf)', () => {
+  const results = new Map<number, Measured>()
+  for (const n of SIZES) {
+    it(`over ${n.toLocaleString('en')} invoices`, async () => {
+      const m = await measure(n)
+      results.set(n, m)
+      const line = (what: string, got: string, target: string) => {
+        // Straight to the terminal: the run's console is shown only for a test that fails.
+        process.stdout.write(`${n.toLocaleString('en')} invoices, ${what}: ${got} (target ${target})\n`)
+      }
+      const ran = (t: Took, digits = 2) => `${String(t.runs)} statements, ${t.ms.toFixed(digits)} ms`
+      const big = n >= 1_000_000
+      line('a digit in a Price a kept Total reads', ran(m.cell), '4, 3 ms')
+      line('the same with the SUM over every Total kept', ran(m.sum, 1), big ? '150 ms' : '16 ms')
+      line('a write naming nothing a formula reads', ran(m.quiet, 3), '0')
+      line('a key in Total’s formula, 1,000 cells kept', `${ran(m.key.cells)}, the column landed in ${m.key.landing.toFixed(0)} ms`, '16 ms, 1,000 ms')
+      line(
+        'the same, a formula reading each node’s rows',
+        `${ran(m.keyRows.cells)}, the column landed in ${m.keyRows.landing.toFixed(0)} ms`,
+        '16 ms, 3,000 ms',
+      )
+      line('the SUM made, its longest hold of the main process', `${m.first.longest.toFixed(1)} ms`, '16 ms')
+      line('the SUM made, landed', `${m.first.landing.toFixed(0)} ms`, big ? '8,000 ms' : '1,000 ms')
+      line(
+        'a node tagged while the list is kept',
+        `${ran(m.tagged)}, ${String(m.tagged.sources.filter((s) => s.includes(CARRIERS)).length)} whole reads`,
+        '3, none',
+      )
+      line('the heap', `${m.bytesPerRow.toFixed(0)} bytes a row, ${m.heapMb.toFixed(1)} MB`, '68 bytes (25 + 2 × 17 + 9), 100 MB')
+      line('the SUM', JSON.stringify(m.first.value), String(m.first.expected))
+      line('10,000 cells kept', `${m.cellsMb.toFixed(2)} MB`, '5 MB')
+      expect(m.first.value).toEqual({ value: { kind: 'number', value: m.first.expected } })
+      expect(m.cell.runs).toBeLessThanOrEqual(4)
+      expect(m.quiet.runs).toBe(0)
+      expect(m.tagged.runs).toBeLessThanOrEqual(3)
+      expect(m.tagged.sources.some((s) => s.includes(CARRIERS))).toBe(false)
+    }, 1_800_000)
+  }
+
+  it('runs as many statements for the same writes at every size', () => {
+    const counts = [...results.values()].map((m) => [m.cell.runs, m.sum.runs, m.quiet.runs, m.tagged.runs, m.key.cells.runs])
+    expect(counts.length).toBe(SIZES.length)
+    for (const count of counts) expect(count).toEqual(counts[0])
+  })
+})

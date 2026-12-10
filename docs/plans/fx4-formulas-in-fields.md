@@ -656,6 +656,33 @@ The main session announces the item (`in-progress` and a `working` note) before 
 
 **Checks:** each line within its target, run under the measuring lock as FX3's step 5 was. The numbers go into the As built and, at ship, into the efficiency ledger.
 
+**As built (2026-12-10): stopped, five lines missed by more than half (section 5).** `services/formula-perf-fields.test.ts` grows as many #invoice nodes as the size, each holding its Price and Qty in value blocks of their own (three blocks a node, as every typed value is a block), Total set by `[@Price]*[@Qty]`. The thread's reads are done just before the SUM is made, as FX2's perf test reads its long list, so the main side's work is the keeper's alone. Run with `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf-fields` under the measuring lock, on the Mac.
+
+At 100,000 nodes:
+
+| Line | Measured | Target | Ratio |
+|---|---|---|---|
+| A digit in a Price a kept Total reads | 4 statements, 0.10 ms | 4, 3 ms | met |
+| The same, `SUM([[#invoice]][Total])` kept | 7 statements, 26.6 ms | 16 ms | 1.7, missed |
+| A write naming nothing a formula reads | 0 statements, 0.02 ms | 0 | met |
+| A key in Total's formula, 1,000 cells kept | 2 statements, 25.9 ms; the column landed in 327 ms | 16 ms; 1 s | 1.6, missed; met |
+| The same, a formula reading each node's rows (`COUNT(CHILDREN)`) | 4,006 statements, 81 ms; landed in 1,667 ms | 16 ms; 3 s | 5.1, missed; met |
+| The SUM made: the main process's longest hold | 49.5 ms | 16 ms | 3.1, missed |
+| The SUM made: landed | 353 ms | 1 s | met |
+| A node tagged while the list is kept | 4 statements, 56 ms, no whole read | 3, none | 1.33 |
+| The heap | 194 bytes a row, 18.5 MB | 68 bytes (25 + 2 x 17 + 9) | 2.85, missed |
+| 10,000 cells kept | 25.2 MB | 5 MB | 5.0, missed |
+
+The SUM's value equals the index's own sum (14,398,805). At 1,000,000 nodes the test ran past its 30-minute limit, growing three million blocks and building the list, and gave no lines: the statement counts at both sizes are therefore unchecked. `formula_fields` and the snapshot's lines wait for steps 8 and 10.
+
+Where the time and the memory go, as far as the run shows:
+- The SUM over a column evaluates `[Total]` a row at a time through `fieldAt` (a key built and a read recorded a row): about 0.26 µs a row, so 26 ms at 100,000. A read of the whole column at once would take it under the target.
+- A cell is a whole `KeptF` with five sets of reads, its holder's slots and its index entries, about 2.5 KB; 2.12 asks for its value and the value blocks it read.
+- A tagged node costs one statement to place it and three to work out the SUM's new row (the row's holder, its Price and its Qty); the 56 ms is the SUM evaluated again over the whole list.
+- A formula reading each node's rows keeps a list for each node it reads.
+
+**Fixed on the way.** A computed column's reads were copied whole at every row and indexed again whole at every batch, so a column whose rows each read a list of their own cost the square of its rows: 11.6 s at 20,000 rows. They now grow in place, the keeper indexing only what a batch adds (`BuiltReads`, `indexMore`): 269 ms at 20,000, 1,667 ms at 100,000. The walks hold it (the guard over `formula-fields`, `formula-kept`, `formula-world`, `formula-candidates` and `connection-formula`, 58 tests, passing).
+
 ### Step 8. The window: settings, computed values, formula values
 **Opus 5.5, high.**
 

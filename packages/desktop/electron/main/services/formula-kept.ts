@@ -60,7 +60,7 @@ import { CELL_STALE, rowHash, type FieldColumn, type KeptList, type RowHash } fr
 import { readCells, readFormulas, readFormulasAmong, readNodes, readRowBlock, type FormulaRead } from './formula-world.js'
 import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
 import { KeptFields, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
-import { ColumnWork, columnKey, columnKeyParts, isColumnKey } from './formula-field-columns.js'
+import { ColumnWork, columnKey, columnKeyParts, isColumnKey, type BuiltReads } from './formula-field-columns.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx } from './context.js'
@@ -652,7 +652,7 @@ export class FormulaKeeper implements KeeperReads {
     const { list, column, d } = at
     const key = columnKey(list.node, column.def)
     this.stack.push(...waiting, key)
-    let reads: Reads
+    let reads: BuiltReads
     try {
       reads = this.columns.build({ keeper: this, ctx, today: this.todayIs, options: this.options }, list, column, d.column, rows)
     } finally {
@@ -661,7 +661,9 @@ export class FormulaKeeper implements KeeperReads {
       for (const id of waiting) this.inCycle.delete(id)
     }
     if (this.inCycle.delete(key)) this.columns.cycle(column, rows)
-    this.setReads(this.columns.entryOf(key), reads)
+    const f = this.columns.entryOf(key)
+    if (f.reads === reads.union) this.indexMore(f, reads.added)
+    else this.setReads(f, reads.union)
   }
 
   /** A long computed column worked out in 8 ms slices, its readers pending meanwhile and worked out once it lands. */
@@ -826,6 +828,14 @@ export class FormulaKeeper implements KeeperReads {
     for (const id of reads.lists) this.index(this.byList, id, f.id)
     if (reads.clock) this.byClock.add(f.id)
     this.fields.index(f.id, reads, true)
+  }
+
+  /** Reads added to those `f` holds (a column's batch of rows), indexed alone. */
+  private indexMore(f: KeptF, added: Reads): void {
+    for (const id of added.values) this.index(this.byValue, id, f.id)
+    for (const id of added.lists) this.index(this.byList, id, f.id)
+    if (added.clock) this.byClock.add(f.id)
+    this.fields.index(f.id, added, true)
   }
 
   private index(map: Map<string, Set<string>>, key: string, id: string): void {

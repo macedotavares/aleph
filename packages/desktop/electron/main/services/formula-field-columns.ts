@@ -183,24 +183,54 @@ export interface RowWork {
   readonly options: FormulaOptions
 }
 
-const NO_READS: Reads = { values: new Set(), lists: new Set(), whole: new Set(), clock: false, holders: new Set(), defs: new Set() }
+/** A column's reads as its rows add to them: sets the column owns, grown in place. */
+interface ColumnReads {
+  values: Set<string>
+  lists: Set<string>
+  whole: Set<string>
+  clock: boolean
+  holders: Set<string>
+  defs: Set<string>
+}
 
-/** What one row read, added to the column's, its node's own properties and value left out (a change to them names the row, worked out again alone), and the column itself (a row reading its own property is a cycle). */
-function merge(into: Reads, row: Evaluating, ran: ReadonlySet<string>, clock: boolean, own: { holder: string; key: string }): Reads {
-  const add = (to: ReadonlySet<string>, from: Iterable<string>): Set<string> => {
-    const out = new Set(to)
-    for (const id of from) if (id !== own.holder && id !== own.key) out.add(id)
-    return out
+const noReads = (): ColumnReads => ({ values: new Set(), lists: new Set(), whole: new Set(), clock: false, holders: new Set(), defs: new Set() })
+
+/** What a batch of rows read: the column's reads, and those of them new with the batch, for the keeper to index alone. */
+export interface BuiltReads {
+  readonly union: Reads
+  readonly added: Reads
+}
+
+/**
+ * What one row read, added to the column's and to the batch's new ones, its
+ * node's own properties and value left out (a change to them names the row,
+ * worked out again alone), and the column itself (a row reading its own
+ * property is a cycle). In place: a column of a million rows costs a
+ * million additions, never a copy a row.
+ */
+function addRow(
+  union: ColumnReads,
+  added: ColumnReads,
+  row: Evaluating,
+  ran: { values: ReadonlySet<string>; clock: boolean },
+  own: { holder: string; key: string },
+): void {
+  const add = (field: 'values' | 'lists' | 'whole' | 'holders' | 'defs', from: Iterable<string>, mine: boolean) => {
+    for (const id of from) {
+      if (mine && (id === own.holder || id === own.key)) continue
+      if (union[field].has(id)) continue
+      union[field].add(id)
+      added[field].add(id)
+    }
   }
-  return {
-    values: add(into.values, [...ran, ...row.values]),
-    // A row's own rows (`CHILDREN`) stay among the lists read: the keeper keeps them, and a read of them that lands works the column out again.
-    lists: new Set([...into.lists, ...row.lists]),
-    whole: new Set([...into.whole, ...row.whole]),
-    clock: into.clock || clock,
-    holders: add(into.holders, row.holders),
-    defs: add(into.defs, row.defs),
-  }
+  add('values', ran.values, true)
+  add('values', row.values, true)
+  // A row's own rows (`CHILDREN`) stay among the lists read: the keeper keeps them, and a read of them that lands works the column out again.
+  add('lists', row.lists, false)
+  add('whole', row.whole, false)
+  add('holders', row.holders, true)
+  add('defs', row.defs, true)
+  if (ran.clock && !union.clock) union.clock = added.clock = true
 }
 
 /**
@@ -210,9 +240,12 @@ function merge(into: Reads, row: Evaluating, ran: ReadonlySet<string>, clock: bo
  */
 export class ColumnWork {
   private readonly entries = new Map<string, KeptF>()
+  /** Each entry's reads, owned here so a batch adds to them in place; one no longer the entry's starts afresh. */
+  private readonly unions = new Map<string, ColumnReads>()
 
   reset(): void {
     this.entries.clear()
+    this.unions.clear()
   }
 
   /** A computed column's entry, by its key. */
@@ -269,9 +302,11 @@ export class ColumnWork {
    * without the property empty, a row whose read is out left stale. What
    * they read is added to the entry's reads, which `setReads` indexes.
    */
-  build(work: RowWork, list: KeptList, column: FieldColumn, formula: DefState['column'], rows: readonly number[]): Reads {
+  build(work: RowWork, list: KeptList, column: FieldColumn, formula: DefState['column'], rows: readonly number[]): BuiltReads {
     const key = columnKey(list.node, column.def)
-    let reads = this.entryOf(key).reads ?? NO_READS
+    let union = this.unions.get(key)
+    if (union === undefined || this.entryOf(key).reads !== union) this.unions.set(key, (union = noReads()))
+    const added = noReads()
     const holders = readRowHolders(
       work.ctx.db,
       list.byBlock,
@@ -293,9 +328,9 @@ export class ColumnWork {
       const ran = evaluateFormula(formula.parsed, world, work.options)
       // A row whose read is out stays stale; what it read is kept all the same, so its landing works the column out again.
       if (!world.pending) column.set(i, computedCell(ran.value), null, 0)
-      reads = merge(reads, world, ran.reads.values, ran.reads.clock, { holder: holder.id, key })
+      addRow(union, added, world, ran.reads, { holder: holder.id, key })
     }
-    return reads
+    return { union, added }
   }
 
   /** The rows worked out while a cycle ran through the column: each shows `#REF!`. */
@@ -328,5 +363,6 @@ export class ColumnWork {
     if (f === undefined) return
     drop(f)
     this.entries.delete(key)
+    this.unions.delete(key)
   }
 }
