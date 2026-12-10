@@ -86,12 +86,13 @@ const OWN_DEFS =
   "FROM walk w JOIN tag_extends e ON e.tag_id = w.id JOIN live l ON l.id = e.parent_id WHERE instr(w.path, '/' || e.parent_id || '/') = 0), " +
   'anc(n, id, depth, key) AS (SELECT n, id, depth, key FROM (' +
   'SELECT n, id, depth, key, row_number() OVER (PARTITION BY n, id ORDER BY depth, key) AS r FROM walk) WHERE r = 1), ' +
-  'b(n, def, depth, key, pos) AS (' +
+  // Named apart from every table's alias: a plan's scan of it would read as a scan of that table (`db/whole-scans.ts`).
+  'binds(n, def, depth, key, pos) AS (' +
   'SELECT a.n, tp.property_id, a.depth, a.key, tp.position FROM anc a JOIN live l ON l.id = a.id JOIN tag_properties tp ON tp.tag = l.name ' +
   // A tag with no live block has its own bindings alone.
   "UNION ALL SELECT t.n, tp.property_id, 0, '', tp.position FROM t JOIN tag_properties tp ON tp.tag = t.name WHERE t.name NOT IN (SELECT name FROM live)), " +
   'bound(def, n, depth, key, pos) AS (SELECT def, n, depth, key, pos FROM (' +
-  'SELECT def, n, depth, key, pos, row_number() OVER (PARTITION BY def ORDER BY n, depth, key, pos) AS r FROM b) WHERE r = 1), ' +
+  'SELECT def, n, depth, key, pos, row_number() OVER (PARTITION BY def ORDER BY n, depth, key, pos) AS r FROM binds) WHERE r = 1), ' +
   'own(def, part, n, far, key, pos, created, row) AS (' +
   "SELECT def, 0, n, -depth, key, pos, 0, 0 FROM bound UNION ALL SELECT bp.property_id, 1, 0, 0, '', 0, MIN(bp.created_at), MIN(bp.rowid) " +
   'FROM block_properties bp WHERE bp.block_id = @node AND bp.property_id IS NOT NULL AND bp.property_id NOT IN (SELECT def FROM bound) GROUP BY bp.property_id) ' +

@@ -18,6 +18,7 @@ import { formatOrgLink, type FormulaFieldCandidate } from '@aleph/shared'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
 import { counted, countedAsync } from '../../../test-support/counted.js'
 import { openDatabase } from '../db/index.js'
+import { partialIndexes, planOf, wholeScans } from '../db/whole-scans.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, hideBlockField } from './block-properties.js'
@@ -234,6 +235,15 @@ describe('the properties a field’s brackets offer', () => {
     const runs = async (): Promise<{ runs: number; names: string[] }> => {
       const ctx = await opened()
       const c = await countedAsync(db, () => formulaFieldCandidates(ctx, NOTE1, 'this', ''))
+      // None of the three reads a large table whole, by the rule the budgets hold every gesture to.
+      const partial = partialIndexes(db)
+      for (const sql of c.sources) {
+        // The plan is the same whatever the parameters hold.
+        const named = Object.fromEntries([...sql.matchAll(/@(\w+)/gu)].map((m) => [m[1] ?? '', '']))
+        const plan = planOf(db, sql, Object.keys(named).length > 0 ? [named] : [...sql.matchAll(/\?/gu)].map(() => ''))
+        expect(plan.length).toBeGreaterThan(0)
+        expect(wholeScans(sql, plan, partial)).toEqual([])
+      }
       return { runs: c.runs, names: names(c.result) }
     }
     const few = await runs()
