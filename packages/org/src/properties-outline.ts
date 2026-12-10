@@ -80,7 +80,8 @@ function foldValue(holder: OrgBlock, key: string, x: OrgBlock, rows: OrgBlock[],
   // escapes a label, so one ending in `]` reads back whole.
   holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.content)}]]`])
   const shift = x.level - (holder.level + 1)
-  const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, level: holder.level + 1 }
+  // The node's own kind is kept beside the marker: a formula value stays a formula through a load.
+  const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, valueKind: x.kind === VALUE_HEADING_KIND ? null : x.kind, level: holder.level + 1 }
   out.push(value)
   for (const r of rows) out.push({ ...r, level: r.level - shift })
 }

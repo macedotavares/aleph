@@ -366,7 +366,8 @@ flattens to nothing keeps its `:PROPERTY:` drawer); under each, its values in
 order. Neither the Properties node nor a property heading is a block. A
 value whose node has no place of its own (a typed value, a node made in a
 Nodes cell) is written in full as any row, its heading carrying the node's
-`:ID:`, its times, its note and its rows, under its first holder by id
+`:ID:`, its times, its `:KIND:` (a formula value's, which a load keeps:
+`OrgBlock.valueKind`, load version 38), its note and its rows, under its first holder by id
 (`setValueHeadings`); every other holder, and every holder of a node that
 stands elsewhere (a picked node, an option, a page), writes a bare link
 line, `[[id:…][label]]`, the placement line a clone writes (rule 2; one

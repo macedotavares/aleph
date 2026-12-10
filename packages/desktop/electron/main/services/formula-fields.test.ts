@@ -105,7 +105,7 @@ const SOURCE =
   props(5) +
   value(6, PRICE, 'Price', '12', id(30)) +
   value(6, QTY, 'Qty', '3', id(31)) +
-  value(6, NOTE, 'Note', formula(`=${P}*2`), NOTE1) +
+  value(6, NOTE, 'Note', formula(`=${P}*2`), NOTE1, ':KIND: formula\n') +
   head(4, 'Invoice 2  :invoice:', INV2) +
   props(5) +
   value(6, PRICE, 'Price', '10', id(32)) +
@@ -140,8 +140,6 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'aleph-formula-fields-'))
   db = openDatabase(dir)
   loadWorkspace(db, SOURCE)
-  // A load reads a value's heading as plain text, its kind left aside (the plan's step 4, As built): made a formula here.
-  setBlockKind({ db, requestOrgSync: () => {} }, NOTE1, FORMULA_KIND)
 })
 
 afterEach(() => {

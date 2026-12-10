@@ -894,12 +894,14 @@ export function* writeTreeSteps(
     const blockCreatedAt =
       step.ownDate ?? block.createdAt ?? step.dateAbove ?? (ANCHOR_SET.has(blockId) ? (anchorCreated.get(blockId) as number | undefined) : undefined) ?? now
     const blockUpdatedAt = step.ownDate ?? block.updatedAt ?? blockCreatedAt
+    // A value's heading keeps the kind its own drawer held (a formula value, FX4): `value` is the file's marker alone.
+    const kind = step.valueHeading ? (block.valueKind ?? null) : block.kind
 
     if (own) {
       insertBlock.run(
         blockId,
         block.content,
-        step.valueHeading ? null : block.kind,
+        kind,
         block.templateTag,
         block.templateSourceId,
         block.note,
@@ -920,7 +922,7 @@ export function* writeTreeSteps(
         // save leaves them out.
         parentId === TAGS_BLOCK_ID || step.ownDate !== null
           ? null
-          : namesColumn(normalizeNames(block.aliases, blockLabel(block.content, block.kind))),
+          : namesColumn(normalizeNames(block.aliases, blockLabel(block.content, kind))),
         // Where it came from, and the app that changed it last (docs/plans/mcp-and-api.md).
         block.origin,
         block.changedBy,
@@ -935,11 +937,9 @@ export function* writeTreeSteps(
         blockUpdatedAt,
       )
 
-      if (block.kind === 'search' && block.queryJson !== null) {
-        insertSearchQuery.run(blockId, block.queryJson, now)
-      }
+      if (kind === 'search' && block.queryJson !== null) insertSearchQuery.run(blockId, block.queryJson, now)
       // A trail's question (TQ3), from its drawer.
-      if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, now)
+      if (kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, now)
 
       for (const tag of block.tags) insertTag.run(blockId, tag, now)
     }

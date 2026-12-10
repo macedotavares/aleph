@@ -133,6 +133,12 @@ export interface OrgBlock {
   templateDeleted: string[]
   /** `:KIND:`. Empty string coerced to null. */
   kind: string | null
+  /**
+   * On a value's heading read from a Properties outline, whose `kind` is
+   * `VALUE_HEADING_KIND`: the `:KIND:` its own drawer held, a formula
+   * value's `formula` (FX4), which the index keeps. Absent on any other.
+   */
+  valueKind?: string | null
   /** `:QUERY:`. Raw JSON string, never parsed here. */
   queryJson: string | null
   /**
@@ -398,7 +404,8 @@ export const ORG_PROPERTY_KEYS: readonly string[] = [
  * value that keeps children is written as a heading of this kind under the
  * block holding it, its children under it; the value stays on the
  * holder's drawer line. The heading is the value's block, with no place in
- * the outline: the kind is the file's, never the index's.
+ * the outline: the kind is the file's, never the index's, which keeps the
+ * kind the value's own drawer held (`OrgBlock.valueKind`).
  */
 export const VALUE_HEADING_KIND = 'value'
 

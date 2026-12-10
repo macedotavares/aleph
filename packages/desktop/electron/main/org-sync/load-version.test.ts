@@ -130,7 +130,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise when the corpus gained FX4's headings (docs/plans/fx4-formulas-in-fields.md, step 3):
 // Price, Qty, Total set by a formula with its formula row under the definition, Note, an `#invoice` tag binding them,
 // and Invoice 1 in Home holding values, a stale Total and a formula value; a load of the corpus without them holds 37's.
-const RECORDED = { version: 37, digest: '6db08c82e7e3555a' }
+// Version 38 keeps the kind a value's own heading holds (FX4, docs/plans/fx4-formulas-in-fields.md, 2.7): a formula
+// value loads as a formula, where 37 read every value's heading as plain text and the next save wrote it without its
+// `:KIND:`. The corpus's Invoice 1 holds one, its Note.
+const RECORDED = { version: 38, digest: '22d2499e932e353e' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

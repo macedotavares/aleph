@@ -9,10 +9,13 @@ import { formatOrgLink, FORMULA_KIND, present } from '@aleph/shared'
 import { withIndex } from '../../../test-support/with-index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { updateBlock } from './block-edits.js'
+import { addPropertyValue } from './block-properties.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { createFieldFormula, firstFormulaChild } from './field-formula.js'
 import { getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
+import { setBlockKind } from './search.js'
+import { fieldRowId } from './tag-fields.js'
 import { beginTaking, bringBack, takeAwayMade } from './take-away.js'
 
 const PRICE = '01a1f600-0000-7a00-a000-0000000000f1'
@@ -135,6 +138,39 @@ describe('createFieldFormula (FX4)', () => {
       expect(contentOf(ctx, id)).toEqual({ content: FORMULA, kind: FORMULA_KIND })
       expect(firstFormulaChild(ctx.db, TOTAL)).toBe(id)
       expect(getPropertyDefinition(ctx, TOTAL).setBy).toBe('formula')
+    })
+  })
+})
+
+describe('a formula value (FX4 2.7)', () => {
+  const ROOT = '00000000-0000-0000-0000-000000000001'
+  /** Every block's text and kind, by id. */
+  const blocksOf = (ctx: Ctx) => ctx.db.prepare('SELECT id, content, kind FROM blocks ORDER BY id').all()
+
+  it('keeps its kind through a save and a load: the index after is the index before', () => {
+    withIndex(SOURCE, (ctx) => {
+      const node = createBlock(ctx, 'An invoice', null, ROOT, 'a0').block.id
+      addPropertyValue(ctx, { id: fieldRowId(node, PRICE), blockId: node, propertyId: PRICE }, '7', null)
+      addPropertyValue(ctx, { id: fieldRowId(node, QTY), blockId: node, propertyId: QTY }, '2', null)
+      const value = ctx.db
+        .prepare(
+          'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?',
+        )
+        .pluck()
+        .get(node, QTY) as string
+      setBlockKind(ctx, value, FORMULA_KIND)
+      updateBlock(ctx, value, '=2*3', null)
+      const before = blocksOf(ctx)
+      const text = serializeWorkspace(ctx.db)
+      // The value's node, written in full under its property, says what it is.
+      expect(text).toMatch(new RegExp(`:ID: ${value}\\n(?:[^\\n]+\\n)*?:KIND: formula\\n`))
+      loadWorkspace(ctx.db, text)
+      expect(contentOf(ctx, value)).toEqual({ content: '=2*3', kind: FORMULA_KIND })
+      expect(blocksOf(ctx)).toEqual(before)
+      // The node is written again as it was.
+      const written = (all: string) => all.slice(all.indexOf('** An invoice\n'), all.indexOf('** Tags\n')).replace(/\*\* Calendar\n[^*]+/u, '')
+      expect(written(text)).toContain(`:ID: ${value}\n`)
+      expect(written(serializeWorkspace(ctx.db))).toBe(written(text))
     })
   })
 })

@@ -180,6 +180,14 @@ describe('a Properties outline, written', () => {
     expect(text).not.toContain(':KIND: value')
   })
 
+  it('keeps the kind a value’s own drawer holds beside the value marker: a formula value stays one (FX4)', () => {
+    const text =
+      `* Root\n${d(ROOT_BLOCK_ID)}** A film\n${d(FILM)}*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n` +
+      `**** rating\n***** =2*3\n:PROPERTIES:\n:ID: ${RATING}\n:CREATED: [2026-11-24 Tue 09:00]\n:KIND: formula\n:END:\n`
+    const rating = present(parse(text, ZONE).find(b => b.id === RATING))
+    expect([rating.kind, rating.valueKind, rating.content]).toEqual(['value', 'formula', '=2*3'])
+  })
+
   it('reads back to the same values, the value nodes with their times, notes and rows', () => {
     const blocks = parse(serialize(film()), ZONE)
     const filmBlock = present(blocks.find(b => b.id === FILM))
@@ -194,6 +202,8 @@ describe('a Properties outline, written', () => {
     expect([due.kind, due.createdAt, due.updatedAt]).toEqual(['value', T, T + 3 * 60_000])
     const rating = present(blocks.find(b => b.id === RATING))
     expect([rating.kind, rating.note]).toEqual(['value', 'out of five'])
+    // Neither holds a kind of its own.
+    expect([due.valueKind, rating.valueKind]).toEqual([null, null])
     expect(blocks.map(b => b.content)).not.toContain('Properties')
     expect(blocks.map(b => b.content)).toContain('a row under the value')
   })
