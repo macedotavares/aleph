@@ -1,0 +1,201 @@
+// The properties the formula picker offers inside a field's brackets (FX4,
+// docs/plans/fx4-formulas-in-fields.md 2.15, `formula-field-candidates.ts`),
+// on an invented invoice page: Price and Qty (Number), Total set by the
+// formula `[@Price]*[@Qty]`, Note (Free) and Made (Date, set by Created),
+// #invoice binding them; Invoices holding two invoices, the first with a
+// Note `=[@Price]*2`; a loose node with a Price of its own; a search node
+// for what is under Invoices.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { formatOrgLink, type FormulaFieldCandidate } from '@aleph/shared'
+import { storedFormula } from '../../../test-support/writer-workspace.js'
+import { counted } from '../../../test-support/counted.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { createBlock } from './block-edits.js'
+import type { Ctx } from './context.js'
+import { formulaFieldCandidates, type FormulaFieldOf } from './formula-field-candidates.js'
+import { FormulaKeeper } from './formula-kept.js'
+import { searchResultIds } from './search.js'
+import { getSearchQuery } from './search-queries.js'
+import { addTag } from './tag-edits.js'
+
+const id = (n: number) => `01b2f700-0000-7a00-a000-${n.toString(16).padStart(12, '0')}`
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PRICE = id(1)
+const QTY = id(2)
+const TOTAL = id(3)
+const TOTAL_FORMULA = id(4)
+const NOTE = id(5)
+const MADE = id(6)
+const INVOICE = id(7)
+const LIST = id(10)
+const INV1 = id(11)
+const INV2 = id(12)
+const LOOSE = id(13)
+const NOTE1 = id(14)
+const ROW = id(20)
+const RESULTS = id(25)
+
+const STAMP = '[2026-11-24 Tue 10:00]'
+const head = (lvl: number, title: string, at: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${at}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const props = (lvl: number) => `${'*'.repeat(lvl)} Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n`
+const link = (at: string, label: string) => formatOrgLink(at, label)
+const value = (lvl: number, def: string, name: string, text: string, at: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${link(def, name)}\n${head(lvl + 1, text, at, extra)}`
+const P = `[@${link(PRICE, 'Price')}]`
+const Q = `[@${link(QTY, 'Qty')}]`
+
+const SOURCE =
+  head(1, 'Root', ROOT) +
+  head(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  head(2, 'Home', HOME) +
+  head(3, 'Invoices', LIST) +
+  head(4, 'Invoice 1  :invoice:', INV1) +
+  props(5) +
+  value(6, PRICE, 'Price', '12', id(30)) +
+  value(6, QTY, 'Qty', '3', id(31)) +
+  value(6, NOTE, 'Note', storedFormula(`=${P}*2`), NOTE1, ':KIND: formula\n') +
+  head(4, 'Invoice 2  :invoice:', INV2) +
+  props(5) +
+  value(6, PRICE, 'Price', '10', id(32)) +
+  head(3, 'Loose', LOOSE) +
+  props(4) +
+  value(5, PRICE, 'Price', '7', id(33)) +
+  head(3, storedFormula('=1+1'), ROW, ':KIND: formula\n') +
+  head(3, 'Results', RESULTS, `:KIND: search\n:QUERY: {"filter":{"kind":"relation","relation":"descendant-of","target":"${LIST}"}}\n`) +
+  head(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  head(3, 'invoice', INVOICE) +
+  head(4, 'Fields', id(9), ':KIND: fields\n') +
+  `***** [[ref:${PRICE}][Price]]\n***** [[ref:${QTY}][Qty]]\n***** [[ref:${TOTAL}][Total]]\n***** [[ref:${NOTE}][Note]]\n***** [[ref:${MADE}][Made]]\n` +
+  head(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  head(3, 'Price', PRICE, ':TYPE: number\n:MULTI: false\n') +
+  head(3, 'Qty', QTY, ':TYPE: number\n:MULTI: false\n') +
+  head(3, 'Total', TOTAL, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
+  head(4, storedFormula(`=${P}*${Q}`), TOTAL_FORMULA, ':KIND: formula\n') +
+  head(3, 'Note', NOTE, ':MULTI: false\n') +
+  head(3, 'Made', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n')
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-formula-field-candidates-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** A keeper opened on the index as it stands, its values worked out. */
+async function opened(): Promise<Ctx> {
+  const keeper = new FormulaKeeper({
+    searchRows: async (c, node) => (getSearchQuery(c, node) === null ? null : await searchResultIds(c, node)),
+  })
+  const ctx: Ctx = { db, requestOrgSync: () => {}, formulas: keeper }
+  keeper.open(ctx)
+  await keeper.settled()
+  return ctx
+}
+
+const names = (list: readonly FormulaFieldCandidate[]) => list.map((c) => c.name)
+const shown = (list: readonly FormulaFieldCandidate[]) => Object.fromEntries(list.map((c) => [c.name, c.value]))
+const num = (n: number) => ({ value: { kind: 'number', value: n } })
+/** Whose properties brackets after a link read; its own type, so the key isn't read as a string's. */
+const linkTo = (at: string): { readonly link: string } => ({ link: at })
+
+/** `n` more invoices under Invoices, each tagged, as a long list grows. */
+function moreInvoices(ctx: Ctx, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const made = createBlock(ctx, `Invoice ${String(i + 3)}`, null, LIST, `z${String(i).padStart(5, '0')}`).block.id
+    addTag(ctx, made, 'invoice')
+  }
+}
+
+describe('the properties a field’s brackets offer', () => {
+  it('in a formula value, THIS’s: its holder’s in its Properties’ order with their values, the value’s own left out', async () => {
+    const ctx = await opened()
+    const got = await formulaFieldCandidates(ctx, NOTE1, 'this', '')
+    expect(names(got)).toEqual(['Price', 'Qty', 'Total', 'Made'])
+    expect(shown(got)).toMatchObject({ Price: num(12), Qty: num(3), Total: num(36) })
+    expect(got[0]).toMatchObject({ id: PRICE, type: 'number' })
+  })
+
+  it('in a property’s own formula, THIS’s: the properties of the tags binding it, in binding order, itself left out, with no value', async () => {
+    const ctx = await opened()
+    const got = await formulaFieldCandidates(ctx, TOTAL_FORMULA, 'this', '')
+    expect(names(got)).toEqual(['Price', 'Qty', 'Note', 'Made'])
+    expect(got.every((c) => c.value === undefined)).toBe(true)
+  })
+
+  it('after a link to a tag: the tag’s properties in binding order', async () => {
+    const ctx = await opened()
+    expect(names(await formulaFieldCandidates(ctx, ROW, linkTo(INVOICE), ''))).toEqual(['Price', 'Qty', 'Total', 'Note', 'Made'])
+  })
+
+  it('after a link to a node with rows or a search node: the rows’ properties, the most common first, with no value', async () => {
+    const ctx = await opened()
+    // Invoice 2 has its tag's alone; Loose, beside them under Home, a Price of its own.
+    const listed = await formulaFieldCandidates(ctx, ROW, linkTo(LIST), '')
+    expect(names(listed)).toEqual(['Price', 'Qty', 'Total', 'Note', 'Made'])
+    expect(listed.every((c) => c.value === undefined)).toBe(true)
+    const home = await formulaFieldCandidates(ctx, ROW, linkTo(HOME), '')
+    expect(names(home)[0]).toBe('Price')
+    expect(names(await formulaFieldCandidates(ctx, ROW, linkTo(RESULTS), ''))).toEqual(['Price', 'Qty', 'Total', 'Note', 'Made'])
+  })
+
+  it('after a link to a single node, and THIS in a formula row: its own properties, with their values', async () => {
+    const ctx = await opened()
+    const loose = await formulaFieldCandidates(ctx, ROW, linkTo(LOOSE), '')
+    expect(names(loose)).toEqual(['Price'])
+    expect(shown(loose)).toEqual({ Price: num(7) })
+    expect(await formulaFieldCandidates(ctx, ROW, 'this', '')).toEqual([])
+  })
+
+  it('matched by name as the picker matches words, up to 20', async () => {
+    const ctx = await opened()
+    expect(names(await formulaFieldCandidates(ctx, NOTE1, 'this', 'q'))).toEqual(['Qty'])
+    expect(names(await formulaFieldCandidates(ctx, ROW, linkTo(INVOICE), 'MA'))).toEqual(['Made'])
+    expect(await formulaFieldCandidates(ctx, ROW, linkTo(INVOICE), 'zz')).toEqual([])
+  })
+
+  it('in a property’s own formula, CHILDREN and ABOVE offer every property, as any node’s rows may hold any', async () => {
+    const ctx = await opened()
+    expect(names(await formulaFieldCandidates(ctx, TOTAL_FORMULA, 'children', ''))).toEqual(['Made', 'Note', 'Price', 'Qty', 'Total'])
+    // Above the formula row under Home: Loose, with a Price of its own, and Invoices, with none.
+    expect(names(await formulaFieldCandidates(ctx, ROW, 'above', ''))).toEqual(['Price'])
+  })
+
+  it('reads as many statements with 2 invoices as with 600, for each of the five', async () => {
+    const asks: Array<[string, FormulaFieldOf]> = [
+      [NOTE1, 'this'],
+      [TOTAL_FORMULA, 'this'],
+      [ROW, linkTo(INVOICE)],
+      [ROW, linkTo(LIST)],
+      [ROW, linkTo(LOOSE)],
+    ]
+    const runs = async (): Promise<number[]> => {
+      const ctx = await opened()
+      const out: number[] = []
+      for (const [self, of] of asks) {
+        // The search thread's read aside: the list's lists are read whole in one statement here.
+        const c = counted(db, () => formulaFieldCandidates(ctx, self, of, ''))
+        await c.result
+        out.push(c.runs)
+      }
+      return out
+    }
+    const small = await runs()
+    moreInvoices({ db, requestOrgSync: () => {} }, 598)
+    expect(await runs()).toEqual(small)
+  })
+})

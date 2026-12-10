@@ -172,6 +172,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   formula_candidates: READ,
   formula_fits: READ,
   formula_preview: READ,
+  formula_fields: READ,
   file_node_for: READ,
   set_tag_color: on('tagId', x => ({ color: x['color'] })),
   get_clippings_tag: READ,

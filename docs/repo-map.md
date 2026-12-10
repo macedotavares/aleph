@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 680, most imported first.
+Showing 50 of 681, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -21,8 +21,8 @@ Showing 50 of 680, most imported first.
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 27 files
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
@@ -43,10 +43,10 @@ Showing 50 of 680, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
@@ -55,9 +55,9 @@ Showing 50 of 680, most imported first.
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
+- `rankByWords` (function) packages/shared/src/search-words.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
-- `rankByWords` (function) packages/shared/src/search-words.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1579, most imported first.
+Showing 60 of 1581, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 132 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 113 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 133 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 114 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -182,6 +182,7 @@ Showing 60 of 1579, most imported first.
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 7 files
 - `askAway` (function) packages/desktop/electron/main/workspace-folder.ts, 7 files
 - `completeRows` (function) packages/desktop/electron/main/services/complete-rows.ts, 7 files
+- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 7 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
@@ -193,7 +194,6 @@ Showing 60 of 1579, most imported first.
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
 - `WriteHold` (class) packages/desktop/electron/main/services/write-hold.ts, 6 files
 - `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files
-- `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 6 files
 - `ensureTagColors` (function) packages/desktop/electron/main/services/tag-colors.ts, 6 files
 
 ## packages/desktop/src

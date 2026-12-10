@@ -15,6 +15,7 @@ import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
 import * as formulaKept from '../services/formula-kept.js'
 import * as formulaCandidates from '../services/formula-candidates.js'
+import { formulaFieldCandidates, type FormulaFieldOf } from '../services/formula-field-candidates.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
@@ -168,6 +169,8 @@ const UNCHECKED: Record<string, Handler> = {
   formula_candidates: (c, x) => formulaCandidates.formulaCandidates(c, a(x, 'self'), a(x, 'query'), a<FormulaSlotShape>(x, 'slot')),
   formula_fits: (c, x) => formulaCandidates.formulaFits(c, a(x, 'self'), a<FormulaSlotShape>(x, 'slot'), a<string[]>(x, 'ids')),
   formula_preview: (c, x) => formulaCandidates.formulaPreview(c, a(x, 'self'), a(x, 'body')),
+  // The properties a field's brackets offer (FX4).
+  formula_fields: (c, x) => formulaFieldCandidates(c, a(x, 'self'), a<FormulaFieldOf>(x, 'of'), a(x, 'query')),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => { tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')) },
   get_clippings_tag: c => tagClippings.getClippingsTag(c),
