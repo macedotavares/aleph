@@ -889,6 +889,122 @@
         "renders": 0
       }
     },
+    "open a node with a property set by a formula": {
+      "ceiling": {
+        "calls": 64,
+        "trips": 29,
+        "statements": 354,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1150
+      }
+    },
+    "type a digit in a value a property's formula reads": {
+      "ceiling": {
+        "calls": 12,
+        "trips": 8,
+        "statements": 481,
+        "files": 3,
+        "bytes": 876,
+        "renders": 145
+      }
+    },
+    "type a digit in a value a property's formula reads, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "type = in an empty value": {
+      "ceiling": {
+        "calls": 55,
+        "trips": 27,
+        "statements": 1541,
+        "files": 3,
+        "bytes": 1605,
+        "renders": 1793
+      },
+      "grown": {
+        "statements": 1615
+      }
+    },
+    "type = in an empty value, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "type a formula in a value": {
+      "ceiling": {
+        "calls": 45,
+        "trips": 32,
+        "statements": 1945,
+        "files": 3,
+        "bytes": 1382,
+        "renders": 925
+      }
+    },
+    "type a formula in a value, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "edit a property's formula": {
+      "ceiling": {
+        "calls": 21,
+        "trips": 17,
+        "statements": 1349,
+        "files": 3,
+        "bytes": 13393,
+        "renders": 487
+      },
+      "grown": {
+        "statements": 1405
+      }
+    },
+    "edit a property's formula, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a number a SUM over a tag's property reads typed": {
+      "ceiling": {
+        "calls": 12,
+        "trips": 8,
+        "statements": 470,
+        "files": 3,
+        "bytes": 1181,
+        "renders": 145
+      }
+    },
+    "a number a SUM over a tag's property reads typed, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Cmd+F, typing": {
       "ceiling": {
         "calls": 4,

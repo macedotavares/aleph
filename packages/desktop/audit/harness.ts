@@ -429,9 +429,7 @@ function meters(now: () => Running, run: Run) {
   const indexed = async (): Promise<void> => {
     const deadline = Date.now() + INDEX_MS
     while (Date.now() < deadline) {
-      const status = await now().page.evaluate(() =>
-        (window as unknown as { aleph: { invoke<T>(channel: string): Promise<T> } }).aleph.invoke<{ indexed: number; total: number; indexing: boolean; error: string | null }>('semantic_status'),
-      )
+      const status = await invokeIn<{ indexed: number; total: number; indexing: boolean; error: string | null }>(now().page, 'semantic_status')
       if (status.error !== null || (status.total > 0 && status.indexed >= status.total && !status.indexing)) return
       await new Promise(r => setTimeout(r, 2000))
     }
@@ -618,6 +616,14 @@ export async function openSession(label: string, source = sourceFolder(), opts: 
     throw error
   }
   return session
+}
+
+/** A channel asked from the window, as the renderer asks it: a probe's set-up, and a read of what the app holds. */
+export function invokeIn<R>(page: Page, channel: string, args: Record<string, unknown> = {}): Promise<R> {
+  return page.evaluate(
+    ([c, a]) => (window as unknown as { aleph: { invoke<T>(channel: string, args: unknown): Promise<T> } }).aleph.invoke<unknown>(c, a),
+    [channel, args] as const,
+  ) as Promise<R>
 }
 
 /** Write the run's results where `report.ts` reads them. */

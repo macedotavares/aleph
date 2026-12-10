@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection } from '../e2e/workspace.js'
-import { openSession, saveRun, type Session } from './harness.js'
+import { invokeIn, openSession, saveRun, type Session } from './harness.js'
 import { findTargets } from './targets.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'run'
@@ -390,6 +390,141 @@ test('the gestures', async () => {
       }
       await s.quiet()
       console.log(`FX3's rows ${(await listed.count()) === 0 ? 'taken out by undo' : 'still on the day'}`)
+    }
+
+    // Formulas in properties (FX4, docs/plans/fx4-formulas-in-fields.md, step
+    // 11). The set-up, through the channels, gives the tag on the most rows
+    // four properties, one of them set by a formula over two others, so every
+    // row of the tag has a value worked out; it makes a row of the tag on the
+    // day with a price and a quantity, and a formula on the day that sums the
+    // property over the tag. Each step opens what it acts on, except the
+    // formula typed in a value, which follows the `=` typed before it. After
+    // the steps the tag loses the four properties and the rows go to the
+    // trash, so the steps below find the tag as it was.
+    const fx4 = [
+      'open a node with a property set by a formula',
+      "type a digit in a value a property's formula reads",
+      'type = in an empty value',
+      'type a formula in a value',
+      "edit a property's formula",
+      "a number a SUM over a tag's property reads typed",
+    ]
+    const call = <R,>(channel: string, args: Record<string, unknown>): Promise<R> => invokeIn<R>(s.page, channel, args)
+    interface Fx4 { invoice: string; sum: string; price: string; qty: string; note: string; total: string }
+    const setUpFx4 = async (): Promise<Fx4> => {
+      const definition = async (name: string, propType: 'number' | 'free') =>
+        (await call<{ id: string }>('create_property_definition', { name, propType, multi: false })).id
+      const price = await definition('Audit price', 'number')
+      const qty = await definition('Audit qty', 'number')
+      const note = await definition('Audit note', 'free')
+      const total = await definition('Audit total', 'number')
+      await call('update_property_definition', { id: total, patch: { setBy: 'formula' } })
+      const formula = await call<{ block: { id: string } } | null>('create_field_formula', { defId: total })
+      if (formula === null) throw new Error('Audit total has a formula already')
+      const typed = `=[@[[id:${price}][Audit price]]]*[@[[id:${qty}][Audit qty]]]`
+      await call('apply_outline_edit', { edit: { ops: [{ kind: 'text', blockId: formula.block.id, content: typed, before: '=', at: Date.now() }] } })
+      for (const propertyId of [price, qty, note, total]) await call('add_tag_property', { tag: t.tag.name, propertyId })
+      const row = async (content: string, position: string) =>
+        (await call<{ block: { id: string } }>('create_block', { content, blockType: null, parentId: t.day.id, position })).block.id
+      const invoice = await row('Audit invoice', 'zzzy')
+      await call('add_tag', { blockId: invoice, tag: t.tag.name })
+      const fields = await call<Array<{ id: string; propertyId: string | null }>>('get_block_properties', { blockId: invoice })
+      for (const [propertyId, value] of [[price, '12'], [qty, '3']] as const) {
+        const field = fields.find(f => f.propertyId === propertyId)
+        if (field === undefined) throw new Error('the row has no such property')
+        await call('add_property_value', { field: { id: field.id, blockId: invoice, propertyId }, value, refBlockId: null })
+      }
+      const sum = await row('', 'zzzz')
+      const over = `=SUM([[id:${t.tag.id}][${t.tag.name}]][[[id:${total}][Audit total]]])`
+      await call('apply_outline_edit', { edit: { ops: [{ kind: 'text', blockId: sum, content: over, before: '', at: Date.now(), rowKind: { before: null, after: 'formula' } }] } })
+      return { invoice, sum, price, qty, note, total }
+    }
+    let made: Fx4 | null = null
+    if (ONLY === null || fx4.some(name => ONLY.has(name))) {
+      try {
+        made = await setUpFx4()
+        await s.quiet()
+      } catch (err) {
+        console.log(`FX4's set-up: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
+      }
+    }
+    const fx = (): Fx4 => {
+      if (made === null) throw new Error("FX4's set-up made nothing")
+      return made
+    }
+    const valuesOf = (defId: string) => s.page.locator(`.app-main .property-field-values[data-field-property-id="${defId}"]`).first()
+    const worked = (defId: string) => s.page.locator(`.app-main .property-field-computed[data-field-property-id="${defId}"] .property-field-computed-value`).first()
+    /** The row of the tag open as a page, its total worked out on screen. */
+    const onInvoice = async () => {
+      await s.page.keyboard.press('Escape')
+      await openUrl(s, `aleph://id/${fx().invoice}`)
+      await worked(fx().total).waitFor({ timeout: 60_000 })
+    }
+    /** The caret at the end of the open row's value of a property. */
+    const endOfValue = async (defId: string) => {
+      await valuesOf(defId).locator('.block-editor-input').first().click()
+      await s.page.keyboard.press('Meta+ArrowRight')
+    }
+    await step('open a node with a property set by a formula', async () => {
+      await openUrl(s, `aleph://id/${fx().invoice}`)
+      await worked(fx().total).waitFor({ timeout: 60_000 })
+    }, { prepare: onDay })
+    await step("type a digit in a value a property's formula reads", () => s.page.keyboard.type('4'), {
+      prepare: async () => {
+        await onInvoice()
+        await endOfValue(fx().qty)
+      },
+    })
+    await step('type = in an empty value', () => s.page.keyboard.type('='), {
+      prepare: async () => {
+        await onInvoice()
+        // The tray shows a name with each word's capital.
+        await s.page.locator('.app-main .property-tray .dashed-add-button', { hasText: /^\+ Audit Note$/ }).first().click()
+        await pause(s.page, 300)
+      },
+    })
+    await step('type a formula in a value', async () => {
+      await s.page.keyboard.type('[@Audit qty]*2', { delay: 60 })
+      await s.page.waitForFunction(() => document.activeElement?.textContent.replace(/\u200B/gu, '') === '=[@Audit qty]*2', undefined, { timeout: 60_000 })
+    }, {
+      prepare: async () => {
+        if ((await valuesOf(fx().note).locator('.block-editor-input:focus').count()) === 0) throw new Error('no formula value holds the caret')
+      },
+    })
+    if (made !== null && (ONLY === null || ONLY.has('type a formula in a value'))) {
+      // The `]` picks the property the name before it matches: the file then holds its link.
+      console.log(`Audit qty in the value's formula: ${s.text().includes(`=[@[[id:${made.qty}][Audit qty]]]*2`) ? 'picked, a link in the file' : 'no link in the file'}`)
+    }
+    await step("edit a property's formula", () => s.page.keyboard.type('+1', { delay: 60 }), {
+      prepare: async () => {
+        await s.page.keyboard.press('Escape')
+        await openUrl(s, `aleph://id/${fx().total}`)
+        const formula = s.page.locator('.app-main .settings-row-children .block-editor-input', { hasText: /^=/ }).first()
+        await formula.click({ timeout: 60_000 })
+        await s.page.keyboard.press('Meta+ArrowRight')
+      },
+    })
+    await step("a number a SUM over a tag's property reads typed", () => s.page.keyboard.type('5'), {
+      prepare: async () => {
+        // The day first, so the sum is worked out and kept before the number it reads changes.
+        await s.page.keyboard.press('Escape')
+        await openUrl(s, `aleph://id/${t.day.id}`)
+        const sum = s.page.locator(`.app-main .outline-item-row[data-row-block-id="${fx().sum}"] .formula-rest`).first()
+        await sum.waitFor({ timeout: 120_000 })
+        await s.quiet()
+        console.log(`the sum over the tag's property: ${(await sum.innerText()).trim()}`)
+        await onInvoice()
+        await endOfValue(fx().price)
+      },
+    })
+    if (made !== null) {
+      await s.page.keyboard.press('Escape')
+      const { invoice, sum, price, qty, note, total } = made
+      for (const propertyId of [price, qty, note, total]) await call('remove_tag_property', { tag: t.tag.name, propertyId })
+      await call('trash_blocks', { blockIds: [invoice, sum] })
+      for (const id of [price, qty, note, total]) await call('delete_property_definition', { id })
+      await s.quiet()
+      console.log("FX4's properties taken off the tag, its rows in the trash")
     }
 
     // Finding.
