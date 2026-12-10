@@ -2,9 +2,11 @@
 // id, each a value, a formula evaluated on demand (a cycle answering
 // `#REF!`), rows, the rows above it, fields, or gone. A tag node lists its
 // carriers, which stand as its rows (FX4); a node without a field reads it
-// as empty, as a node without the property does.
+// as empty, as a node without the property does. With `across`, a field
+// across a list is read at once, as a column (FX4 step 7).
 
-import type { FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
+import type { FormulaColumn, FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
+import { approxAdd } from './numbers.js'
 import { evaluateText } from './evaluate.js'
 import { EMPTY, ERRORS, num, text } from './values.js'
 
@@ -23,12 +25,37 @@ export interface TestWorldSpec {
   readonly self?: string
   readonly nodes?: Readonly<Record<string, TestNode>>
   readonly today?: string
+  /** Fields across a list read at once, as columns. */
+  readonly across?: true
 }
 
 /** Counts of what the evaluator asked the world, for tests that count rather than time. */
 export interface WorldCounts {
   value: number
   rows: number
+}
+
+/** Items as a column: its numbers at once when every item is a number or empty. */
+function columnOf(items: readonly FormulaValue[]): FormulaColumn {
+  return {
+    length: items.length,
+    at: (i) => items[i] ?? EMPTY,
+    numbers() {
+      let sum = 0
+      let count = 0
+      let min = Infinity
+      let max = -Infinity
+      for (const v of items) {
+        if (v.kind === 'empty') continue
+        if (v.kind !== 'number') return null
+        sum = approxAdd(sum, v.value)
+        count++
+        min = Math.min(min, v.value)
+        max = Math.max(max, v.value)
+      }
+      return count === 0 ? { count, sum, min: 0, max: 0 } : { count, sum, min, max }
+    },
+  }
 }
 
 function asValue(v: FormulaValue | number | string | undefined): FormulaValue {
@@ -71,6 +98,12 @@ export function testWorld(
     },
     above: (id) => nodes[id]?.above ?? [],
     field: (id, field) => asValue(nodes[id]?.fields?.[field]),
+  }
+  if (spec.across === true) {
+    world.across = (of, field) => {
+      const rows = of === null ? world.above(self) : world.rows(of)
+      return rows === null ? null : columnOf(rows.filter((row) => row !== self).map((row) => world.field(row, field)))
+    }
   }
   return world
 }

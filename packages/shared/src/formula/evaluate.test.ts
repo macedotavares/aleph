@@ -154,6 +154,29 @@ describe('links and lists', () => {
       expect([...reads.fieldsAcross]).toEqual(['total'])
     })
 
+    it('gives the same values read a row at a time and as a column at once (step 7)', () => {
+      const withText: TestWorldSpec = { ...invoices, nodes: { ...invoices.nodes, inv3: { value: 'Invoice 3', fields: { price: 'four', total: 2.5 } } } }
+      const formulas = [
+        `=SUM(${L('list')}[${L('total')}])`,
+        `=SUM(4;${L('list')}[${L('total')}];1)`,
+        `=AVERAGE(${L('list')}[${L('total')}])`,
+        `=AVERAGE(${L('memo')}[${L('total')}])`,
+        `=MIN(${L('invoice')}[${L('price')}])`,
+        `=MAX(${L('invoice')}[${L('price')}];50)`,
+        `=MIN(${L('memo')}[${L('price')}])`,
+        `=COUNT(${L('list')}[${L('qty')}])`,
+        `=COUNTA(${L('list')}[${L('price')}])`,
+        `=SUMIF(${L('list')}[${L('price')}];">5")`,
+        `=SUM(${L('gone')}[${L('price')}])`,
+        '=SUM(CHILDREN[price])',
+      ]
+      for (const spec of [invoices, onInvoice, withText]) {
+        const nodes = { ...spec.nodes, gone: { gone: true as const } }
+        for (const f of formulas) expect(value(f, { ...spec, nodes, across: true }), f).toBe(value(f, { ...spec, nodes }))
+      }
+      expect(run(`=SUM(${L('invoice')}[${L('total')}])`, { ...invoices, across: true }).reads.rows).toEqual(new Set(['invoice']))
+    })
+
     it('gives #NAME? for a name in brackets that links no property', () => {
       expect(value('=[@Price]*2', onInvoice)).toBe('#NAME? unknown-field')
       expect(value(`=SUM(${L('list')}[Total])`, invoices)).toBe('#NAME? unknown-field')

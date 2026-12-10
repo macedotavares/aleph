@@ -47,6 +47,7 @@ import {
   wallTime,
   type ChangeSet,
   type FormulaFitNode,
+  type FormulaColumn,
   type FormulaOptions,
   type FormulaPreview,
   type FormulaValue,
@@ -62,6 +63,7 @@ import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient 
 import { KeptFields, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, type BuiltReads } from './formula-field-columns.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
+import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx } from './context.js'
 
@@ -627,6 +629,31 @@ export class FormulaKeeper implements KeeperReads {
     if (got !== null) return world.columnValue(got)
     world.pending = true
     return EMPTY
+  }
+
+  /** A property across a kept list's rows before `upTo`, its column read or worked out once for them all (FX4 step 7); pending while it is out. */
+  across(ctx: Ctx, list: KeptList, upTo: number, def: string, world: Evaluating): FormulaColumn {
+    world.defs.add(def)
+    const d = this.fields.def(ctx.db, def)
+    if (!d.live) return sameEverywhere(upTo, FORMULA_ERRORS.fieldGone)
+    const column = this.columns.of(list, def, d.setBy === 'formula')
+    let cycle = false
+    if (column.computed) {
+      const key = columnKey(list.node, def)
+      world.values.add(key)
+      if (!this.stack.includes(key)) this.workOut(ctx, list, column, d)
+      else if (column.stale > 0) cycle = this.cycleThrough(key) === CYCLE
+    } else this.columns.refresh(ctx.db, list, column, d.setBy, this.kept.storedReads(ctx))
+    if (column.out) world.pending = true
+    return new ColumnView(list, column, upTo, world.self, {
+      byId: (id) => world.field(id, def),
+      cell: (got) => world.columnValue(got),
+      stale: () => {
+        if (cycle) return CYCLE
+        world.pending = true
+        return EMPTY
+      },
+    })
   }
 
   /** A computed column's stale rows worked out: here, or in 8 ms slices past 500 of them. A column marked stale works out every row. */

@@ -4,7 +4,7 @@
 // where Aleph differs on purpose, dates, which never show as serial numbers,
 // and SUMIF's two lists, which must be of one length.
 
-import type { FormulaSignature, FormulaTakes, FormulaValue } from '../types/formula.js'
+import type { FormulaNumbers, FormulaSignature, FormulaTakes, FormulaValue } from '../types/formula.js'
 import type { Arg, FormulaCall } from './call.js'
 import { criterion } from './criteria.js'
 import { approxAdd, readNumber, roundHalfAway } from './numbers.js'
@@ -74,24 +74,46 @@ function toBoolean(v: FormulaValue): boolean | ErrorValue {
   }
 }
 
-/**
- * The numbers `SUM` and `AVERAGE` add: numbers and booleans (1 and 0, as
- * LibreOffice counts them), a list's text, dates and empty items skipped;
- * typed text that isn't a number an error, a typed date too.
- */
-function numbers(call: FormulaCall): number[] | ErrorValue {
-  const out: number[] = []
-  for (const { v, direct } of allItems(call)) {
+/** Each argument given, where a value or a list is taken, and its column's numbers when it is a field across a list's rows of numbers alone (FX4). */
+function* argsOf(call: FormulaCall): Generator<{ arg: Arg; kept: FormulaNumbers | null }> {
+  for (let i = 0; i < call.count; i++) {
+    if (call.missing(i)) continue
+    const arg = call.either(i)
+    yield { arg, kept: arg.kind === 'list' ? (arg.column?.numbers() ?? null) : null }
+  }
+}
+
+/** One argument's numbers added into `acc`, as SUM and AVERAGE add them; the error it holds, if any. */
+function addNumbers(arg: Arg, acc: { sum: number; count: number }): ErrorValue | null {
+  for (const { v, direct } of itemsOf(arg)) {
     if (v.kind === 'error') return v
     if (v.kind === 'number' || v.kind === 'boolean') {
-      out.push(v.kind === 'number' ? v.value : Number(v.value))
-      continue
-    }
-    if (!direct) continue
-    if (v.kind === 'date') return ERRORS.wrongType
-    else if (v.kind === 'text') return ERRORS.notNumber
+      acc.sum = approxAdd(acc.sum, v.kind === 'number' ? v.value : Number(v.value))
+      acc.count++
+    } else if (direct && v.kind === 'date') return ERRORS.wrongType
+    else if (direct && v.kind === 'text') return ERRORS.notNumber
   }
-  return out
+  return null
+}
+
+/**
+ * What `SUM` and `AVERAGE` add: numbers and booleans (1 and 0, as
+ * LibreOffice counts them), a list's text, dates and empty items skipped;
+ * typed text that isn't a number an error, a typed date too. Added in order,
+ * a column's numbers as one (their sum is added in their order).
+ */
+function numbers(call: FormulaCall): { sum: number; count: number } | ErrorValue {
+  const acc = { sum: 0, count: 0 }
+  for (const { arg, kept } of argsOf(call)) {
+    if (kept === null) {
+      const error = addNumbers(arg, acc)
+      if (error !== null) return error
+    } else {
+      acc.sum = approxAdd(acc.sum, kept.sum)
+      acc.count += kept.count
+    }
+  }
+  return acc
 }
 
 function sum(values: readonly number[]): number {
@@ -106,26 +128,47 @@ function extremeItem(v: FormulaValue, direct: boolean): { n: number; isDate: boo
   return direct && v.kind === 'text' ? ERRORS.notNumber : null
 }
 
-/** `MIN` and `MAX`: over numbers, or over dates, giving a date; both kinds at once are an error. */
-function extreme(call: FormulaCall, pick: (a: number, b: number) => boolean): FormulaValue {
-  let best: number | null = null
-  let dates: boolean | null = null
-  let withTime = false
-  for (const { v, direct } of allItems(call)) {
-    if (v.kind === 'error') return v
-    const item = extremeItem(v, direct)
-    if (item === null) continue
-    if ('kind' in item) return item
-    const { n, isDate } = item
-    if (dates !== null && dates !== isDate) return ERRORS.wrongType
-    dates = isDate
-    if (best === null || pick(n, best)) {
-      best = n
-      withTime = v.kind === 'date' && v.minutes !== undefined
-    }
+/** What `MIN` and `MAX` hold so far: the best number, whether they read dates, and whether the best date has a time. */
+interface Extreme {
+  best: number | null
+  dates: boolean | null
+  withTime: boolean
+  readonly pick: (a: number, b: number) => boolean
+}
+
+/** One item taken into `e`; the error it makes, if any. */
+function takeExtreme(e: Extreme, v: FormulaValue, direct: boolean): ErrorValue | null {
+  if (v.kind === 'error') return v
+  const item = extremeItem(v, direct)
+  if (item === null) return null
+  if ('kind' in item) return item
+  if (e.dates !== null && e.dates !== item.isDate) return ERRORS.wrongType
+  e.dates = item.isDate
+  if (e.best === null || e.pick(item.n, e.best)) {
+    e.best = item.n
+    e.withTime = v.kind === 'date' && v.minutes !== undefined
   }
-  if (best === null) return num(0)
-  return dates === true ? fromDayNumber(best, withTime) : num(best)
+  return null
+}
+
+/** Every item of one argument taken into `e`; the first error, if any. */
+function takeAll(e: Extreme, arg: Arg): ErrorValue | null {
+  for (const { v, direct } of itemsOf(arg)) {
+    const error = takeExtreme(e, v, direct)
+    if (error !== null) return error
+  }
+  return null
+}
+
+/** `MIN` and `MAX`: over numbers, or over dates, giving a date; both kinds at once are an error. */
+function extreme(call: FormulaCall, which: 'min' | 'max'): FormulaValue {
+  const e: Extreme = { best: null, dates: null, withTime: false, pick: which === 'min' ? (a, b) => a < b : (a, b) => a > b }
+  for (const { arg, kept } of argsOf(call)) {
+    const error = kept === null ? takeAll(e, arg) : kept.count > 0 ? takeExtreme(e, num(which === 'min' ? kept.min : kept.max), false) : null
+    if (error !== null) return error
+  }
+  if (e.best === null) return num(0)
+  return e.dates === true ? fromDayNumber(e.best, e.withTime) : num(e.best)
 }
 
 /** The items of argument `i` where a list is taken; an error stands for the whole list. */
@@ -158,7 +201,7 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     gives: 'number',
     run(call) {
       const values = numbers(call)
-      return Array.isArray(values) ? num(sum(values)) : values
+      return 'sum' in values ? num(values.sum) : values
     },
   },
   {
@@ -167,22 +210,22 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     gives: 'number',
     run(call) {
       const values = numbers(call)
-      if (!Array.isArray(values)) return values
-      if (values.length === 0) return ERRORS.divZero
-      return num(sum(values) / values.length)
+      if (!('sum' in values)) return values
+      if (values.count === 0) return ERRORS.divZero
+      return num(values.sum / values.count)
     },
   },
   {
     name: 'MIN',
     args: [repeat('number', 'number')],
     gives: 'value',
-    run: (call) => extreme(call, (a, b) => a < b),
+    run: (call) => extreme(call, 'min'),
   },
   {
     name: 'MAX',
     args: [repeat('number', 'number')],
     gives: 'value',
-    run: (call) => extreme(call, (a, b) => a > b),
+    run: (call) => extreme(call, 'max'),
   },
   {
     name: 'COUNT',
@@ -190,9 +233,14 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     gives: 'number',
     run(call) {
       let n = 0
-      for (const { v, direct } of allItems(call)) {
-        if (v.kind === 'number' || v.kind === 'date' || v.kind === 'boolean') n++
-        else if (direct && v.kind === 'text' && readNumber(v.value, call.options.decimalMark) !== null) n++
+      const counts = (v: FormulaValue, direct: boolean) =>
+        v.kind === 'number' ||
+        v.kind === 'date' ||
+        v.kind === 'boolean' ||
+        (direct && v.kind === 'text' && readNumber(v.value, call.options.decimalMark) !== null)
+      for (const { arg, kept } of argsOf(call)) {
+        if (kept !== null) n += kept.count
+        else for (const { v, direct } of itemsOf(arg)) if (counts(v, direct)) n++
       }
       return num(n)
     },
@@ -203,7 +251,10 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     gives: 'number',
     run(call) {
       let n = 0
-      for (const { v } of allItems(call)) if (v.kind !== 'empty') n++
+      for (const { arg, kept } of argsOf(call)) {
+        if (kept !== null) n += kept.count
+        else for (const { v } of itemsOf(arg)) if (v.kind !== 'empty') n++
+      }
       return num(n)
     },
   },

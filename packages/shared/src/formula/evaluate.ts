@@ -9,6 +9,7 @@
 // write changes any of it.
 
 import type {
+  FormulaColumn,
   FormulaNode,
   FormulaOptions,
   FormulaReads,
@@ -41,6 +42,19 @@ const MISSING: FormulaNode = { kind: 'missing', from: 0, to: 0 }
 
 function scalar(v: FormulaValue, direct = true): Scalar {
   return { kind: 'scalar', v, direct }
+}
+
+/** A column as a list: its items made only when a function reads them one by one. */
+function columnList(column: FormulaColumn): Arg {
+  let items: FormulaValue[] | null = null
+  return {
+    kind: 'list',
+    column,
+    get items(): readonly FormulaValue[] {
+      items ??= Array.from({ length: column.length }, (_, i) => column.at(i))
+      return items
+    },
+  }
 }
 
 class Evaluation {
@@ -113,6 +127,7 @@ class Evaluation {
     if (node.kind === 'field') {
       const of = node.of
       if (of.kind === 'word' && of.word === 'THIS') return this.fieldValue(node)
+      if (this.world.across !== undefined) return this.across(node)
       const ids =
         of.kind === 'link' ? this.rowsOf(of.link.id) : of.word === 'CHILDREN' ? this.rowsOf(this.world.self) : this.aboveRows()
       if ('code' in ids) return scalar(ids)
@@ -173,6 +188,18 @@ class Evaluation {
     const owner = of.kind === 'word' ? this.world.self : of.link.id
     this.fields.add(`${owner} ${node.field.id}`)
     return scalar(this.world.field(owner, node.field.id), false)
+  }
+
+  /** A field across a list's rows read at once, as the world gives it (FX4). */
+  private across(node: FieldNode): Arg {
+    const of = node.of
+    const source = of.kind === 'link' ? of.link.id : of.word === 'CHILDREN' ? this.world.self : null
+    const column = this.world.across?.(source, node.field.id) ?? null
+    if (column === null) return scalar(ERRORS.trashed)
+    if (source === null) this.above = true
+    else this.rows.add(source)
+    this.fieldsAcross.add(node.field.id)
+    return columnList(column)
   }
 
   private rowsOf(id: string): readonly FormulaRow[] | ErrorValue {

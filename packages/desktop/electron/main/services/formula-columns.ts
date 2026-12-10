@@ -18,7 +18,7 @@
 // computed one's its cell alone (9 bytes). A row stale is read or worked out
 // again when a formula next reads it (`formula-field-columns.ts`).
 
-import type { FormulaRow, FormulaValue } from '@aleph/shared'
+import { approxAdd, type FormulaNumbers, type FormulaRow, type FormulaValue } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
 
 /** A block id's 32-bit hash (FNV-1a over its UTF-16 code units). */
@@ -121,6 +121,25 @@ function rowsWithHash(hashes: Int32Array, order: Int32Array, hash: number): numb
   return out
 }
 
+/** The numbers of a column's rows before `upTo` read from its arrays, in order; null when a row is anything but a number or empty. */
+function numbersOf(kinds: Uint8Array, nums: Float64Array, upTo: number): FormulaNumbers | null {
+  let sum = 0
+  let count = 0
+  let min = Infinity
+  let max = -Infinity
+  for (let i = 0; i < upTo; i++) {
+    const kind = kinds[i]
+    if (kind === CELL_EMPTY) continue
+    if (kind !== CELL_NUMBER) return null
+    const n = nums[i] ?? 0
+    sum = approxAdd(sum, n)
+    count++
+    if (n < min) min = n
+    if (n > max) max = n
+  }
+  return count === 0 ? { count, sum: 0, min: 0, max: 0 } : { count, sum, min, max }
+}
+
 /** A row of a property column to read or work out again. */
 export const CELL_STALE = 255
 
@@ -182,6 +201,11 @@ export class FieldColumn {
       default:
         return { cell: { kind: CELL_EMPTY } }
     }
+  }
+
+  /** The numbers of its rows before `upTo`, in order, for the aggregates; null when a row is anything but a number or empty, or stale. */
+  numbersUpTo(upTo: number): FormulaNumbers | null {
+    return numbersOf(this.kinds, this.nums, Math.min(upTo, this.length))
   }
 
   /** Row `i` set: its cell, a formula value's id for a formula, its value block's hash for a stored property. */

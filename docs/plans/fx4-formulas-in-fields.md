@@ -683,6 +683,10 @@ Where the time and the memory go, as far as the run shows:
 
 **Fixed on the way.** A computed column's reads were copied whole at every row and indexed again whole at every batch, so a column whose rows each read a list of their own cost the square of its rows: 11.6 s at 20,000 rows. They now grow in place, the keeper indexing only what a batch adds (`BuiltReads`, `indexMore`): 269 ms at 20,000, 1,667 ms at 100,000. The walks hold it (the guard over `formula-fields`, `formula-kept`, `formula-world`, `formula-candidates` and `connection-formula`, 58 tests, passing).
 
+**As built, the second run (2026-12-10): the five lines met, in parts.** The main session took the from-scratch way for each line missed (its decisions 1 to 5), built in parts, each a commit named FX4 step 7, part n.
+
+- **Part 1, a field across a list read at once (decision 1).** `FormulaWorld` gains `across(of, field)`: a field across `of`'s rows, or with null the rows above THIS, as a `FormulaColumn` (`at(i)`, and `numbers()`: the count, sum, least and greatest when every item is a number or empty). The evaluator reads `X[Total]`, `CHILDREN[Total]` and `ABOVE[Total]` through it when the world has it, and a world without it a row at a time as before (the test world gives both, `across: true`, and `evaluate.test.ts` holds them equal). SUM, AVERAGE, COUNT, COUNTA, MIN and MAX read a column's numbers at once; a column's sum is added in its order as one item, so `SUM(4;list[Total])` adds 4 to the column's sum. The keeper answers from the list's column (`across` in `formula-kept.ts`, `ColumnView` in the new `formula-column-view.ts`): the column read or worked out once for the list, its numbers summed from its typed arrays (`FieldColumn.numbersUpTo`), a formula row of the list read by its id and a stale row pending, as `fieldAt` read them a row at a time. A preview reads a column a row at a time, as before. At 100,000 nodes, a digit in a Price with the SUM kept went from 26.6 ms to 3.7 ms.
+
 ### Step 8. The window: settings, computed values, formula values
 **Opus 5.5, high.**
 

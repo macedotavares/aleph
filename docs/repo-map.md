@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 677, most imported first.
+Showing 50 of 679, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -38,8 +38,8 @@ Showing 50 of 677, most imported first.
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 16 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1550, most imported first.
+Showing 60 of 1553, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 132 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 112 files
@@ -176,6 +176,7 @@ Showing 60 of 1550, most imported first.
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
+- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 7 files
@@ -188,13 +189,12 @@ Showing 60 of 1550, most imported first.
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
-- `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 6 files
+- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 6 files
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
 - `WriteHold` (class) packages/desktop/electron/main/services/write-hold.ts, 6 files
 - `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 6 files
 - `ensureTagColors` (function) packages/desktop/electron/main/services/tag-colors.ts, 6 files
-- `getOrCreateDate` (function) packages/desktop/electron/main/services/calendar-dates.ts, 6 files
 
 ## packages/desktop/src
 

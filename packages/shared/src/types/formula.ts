@@ -139,8 +139,34 @@ export interface FormulaWorld {
   above(node: string): readonly FormulaRow[]
   /** The value of a node's field, by the field's definition id (FX4). */
   field(node: FormulaRow, field: string): FormulaValue
+  /**
+   * A field read across a list's rows at once (FX4): `of`'s rows, or with
+   * null the rows above `self`, the formula's own node left out as `rows`
+   * leaves it out. Null for a node gone. A world without it is read a row at
+   * a time, through `rows`, `above` and `field`.
+   */
+  across?(of: string | null, field: string): FormulaColumn | null
   /** Today, in the workspace's zone (`YYYY-MM-DD`). */
   readonly today: string
+}
+
+/** A field across a list's rows, as `FormulaWorld.across` gives it: an item a row, and its numbers at once. */
+export interface FormulaColumn {
+  readonly length: number
+  /** Item `i`'s value, `i` from 0. */
+  at(i: number): FormulaValue
+  /** What SUM, AVERAGE, COUNT, COUNTA, MIN and MAX read of it with no item a row; null when an item is anything but a number or empty. */
+  numbers(): FormulaNumbers | null
+}
+
+/** A column's numbers, its empty items left out. */
+export interface FormulaNumbers {
+  readonly count: number
+  /** Their sum, added in the column's order as SUM adds them. */
+  readonly sum: number
+  /** The least and the greatest; 0 when there are none. */
+  readonly min: number
+  readonly max: number
 }
 
 /** What one evaluation read: FX2 runs the formula again when a write changes any of it. */
