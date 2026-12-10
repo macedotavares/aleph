@@ -840,9 +840,16 @@ describe('a computer that seeded its own document apart (#1378)', () => {
         : []
     await until(() => file().includes('Typed on the second') && basesBy().includes(bId() ?? ''), 30_000)
     const back = await computer('a')
-    typeOn(back, NOTE, 'Typed on the first, back')
+    // Back, it joins the second's base, and the computers in use change nothing: an edit there with no gesture reaches
+    // the second through its log, and the second keeps the files. Made with a gesture, the edit would move the files at
+    // once or a second later, by how soon after the open it came (backlog #1489).
+    updateBlock(ctxOf(back), NOTE, 'Typed on the first, back', null)
     await until(() => contentOf(b, NOTE) === 'Typed on the first, back', 60_000)
     expect(back.writesFiles()).toBe(false)
     await until(() => file().includes('Typed on the first, back') && file().includes('Typed on the second'), 30_000)
+    // Your gesture there moves the files, as on any computer of the workspace's lineage.
+    typeOn(back, OTHER, 'Typed on the first, back, with a gesture')
+    await until(() => back.writesFiles() && !b.writesFiles(), 30_000)
+    await until(() => file().includes('Typed on the first, back, with a gesture'), 30_000)
   }, 150_000)
 })
