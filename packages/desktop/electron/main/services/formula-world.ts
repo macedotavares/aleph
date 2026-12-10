@@ -255,22 +255,41 @@ export function nodeKind(db: Database, id: string): string | null | undefined {
   return row === undefined ? undefined : row[0]
 }
 
-/** Every live formula in the workspace, with its text: one read of the kind's index. */
-export function readFormulas(db: Database): Array<[string, string]> {
-  return statement(db, `SELECT id, content FROM blocks WHERE kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash)`, {
-    raw: true,
-  }).all() as Array<[string, string]>
+/** A formula block as a read finds it: its text, whether it has a place of its own, and its first place's parent (FX4 2.8). */
+export interface FormulaRead {
+  readonly content: string
+  readonly placed: boolean
+  readonly parent: string | null
 }
 
-/** Each named block that is a live formula now, with its text; the others are absent. */
-export function readFormulasAmong(db: Database, ids: readonly string[]): Map<string, string> {
+/** A block's first place's parent, '' at the top, null with no place. */
+const FIRST_PARENT = "(SELECT IFNULL(parent_id, '') FROM placements WHERE block_id = blocks.id ORDER BY created_at, rowid LIMIT 1)"
+
+/** Every live formula in the workspace, with its text and whether it is placed: one read of the kind's index. */
+export function readFormulas(db: Database): Array<[string, string, boolean]> {
+  const rows = statement(
+    db,
+    `SELECT id, content, EXISTS (SELECT 1 FROM placements WHERE block_id = blocks.id) FROM blocks WHERE kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash)`,
+    { raw: true },
+  ).all() as Array<[string, string, number]>
+  return rows.map(([id, content, placed]) => [id, content, placed === 1])
+}
+
+/** Each named block that is a live formula now, with its text, whether it is placed, and its first place's parent; the others are absent. */
+export function readFormulasAmong(db: Database, ids: readonly string[]): Map<string, FormulaRead> {
   if (ids.length === 0) return new Map()
   const rows = statement(
     db,
-    `SELECT id, content FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash)`,
+    `SELECT id, content, ${FIRST_PARENT} FROM blocks WHERE id IN (SELECT value FROM json_each(?)) AND kind = '${FORMULA_KIND}' AND id NOT IN (SELECT block_id FROM trash)`,
     { raw: true },
-  ).all(JSON.stringify(ids)) as Array<[string, string]>
-  return new Map(rows)
+  ).all(JSON.stringify(ids)) as Array<[string, string, string | null]>
+  return new Map(rows.map(([id, content, parent]) => [id, { content, placed: parent !== null, parent: parent === '' ? null : parent }]))
+}
+
+/** The block of row `rowid` of a kept list: a placement's for a node's rows, a block's for a search node's results; null for one gone. */
+export function readRowBlock(db: Database, search: boolean, rowid: number): string | null {
+  const sql = search ? 'SELECT id FROM blocks WHERE rowid = ?' : 'SELECT block_id FROM placements WHERE rowid = ?'
+  return (statement(db, sql, { pluck: true }).get(rowid) as string | undefined) ?? null
 }
 
 /**

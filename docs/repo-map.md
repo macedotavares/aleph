@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 675, most imported first.
+Showing 50 of 677, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -22,10 +22,10 @@ Showing 50 of 675, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 24 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
@@ -34,27 +34,27 @@ Showing 50 of 675, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 18 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
+- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
-- `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 15 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 15 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 14 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
+- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
-- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1514, most imported first.
+Showing 60 of 1521, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 130 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 109 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 110 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files

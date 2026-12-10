@@ -1,0 +1,381 @@
+// The properties a formula reads, kept as the writes come (FX4,
+// docs/plans/fx4-formulas-in-fields.md 2.8 to 2.12, `formula-fields.ts`). Over
+// an invented workspace of invoices, a walk types values, adds and removes
+// them, tags and untags nodes, edits the property's formula, toggles Set by,
+// trashes and restores definitions, makes and unmakes formula values, makes
+// and breaks cycles, and shares a value between two holders; after each write
+// every kept formula and every cell a window reads equals a keeper built from
+// scratch reading the same keys. Then the single cases: a computed Total, its
+// cycle, a property's formula row having no value, a formula value reading its
+// holder, a Set by variable, the change set's keys, a write naming nothing read
+// running no statement, and a read that keeps nothing.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { FORMULA_KIND, formulaCellKey, formatOrgLink, type KeptFormula } from '@aleph/shared'
+import { seeded, storedFormula } from '../../../test-support/writer-workspace.js'
+import { counted } from '../../../test-support/counted.js'
+import { letGo } from '../../../test-support/let-go.js'
+import { ChangeSets } from '../change-sets.js'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { addPropertyValue } from './block-properties.js'
+import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
+import type { Ctx } from './context.js'
+import { FormulaKeeper, type FormulaChanges } from './formula-kept.js'
+import { readFormulas } from './formula-world.js'
+import { updatePropertyDefinition } from './property-definitions.js'
+import { setBlockKind } from './search.js'
+import { addTag, removeTag } from './tag-edits.js'
+import { fieldRowId } from './tag-fields.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { TrashHeldWatch } from './trash-held.js'
+import { removeValue } from './value-removal.js'
+
+const id = (n: number) => `01b2f600-0000-7a00-a000-${n.toString(16).padStart(12, '0')}`
+const ROOT = '00000000-0000-0000-0000-000000000001'
+const HOME = '00000000-0000-0000-0000-000000000008'
+const PRICE = id(1)
+const QTY = id(2)
+const TOTAL = id(3)
+const TOTAL_FORMULA = id(4)
+const NOTE = id(5)
+const MADE = id(6)
+const INVOICE = id(7)
+const BILL = id(8)
+const LIST = id(10)
+const INV1 = id(11)
+const INV2 = id(12)
+const LOOSE = id(13)
+const NOTE1 = id(14)
+const ONE = id(20)
+const SUM = id(21)
+const PRICES = id(22)
+const WHEN = id(23)
+
+const STAMP = '[2026-11-24 Tue 10:00]'
+const head = (lvl: number, title: string, at: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${at}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const props = (lvl: number) => `${'*'.repeat(lvl)} Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n`
+const link = (at: string, label: string) => formatOrgLink(at, label)
+/** A value line under a property heading: the property's link, then its value's heading. */
+const value = (lvl: number, def: string, name: string, text: string, at: string, extra = '') =>
+  `${'*'.repeat(lvl)} ${link(def, name)}\n${head(lvl + 1, text, at, extra)}`
+const formula = (typed: string) => storedFormula(typed)
+const P = `[@${link(PRICE, 'Price')}]`
+const Q = `[@${link(QTY, 'Qty')}]`
+
+/**
+ * Price and Qty (Number), Total set by a formula `[@Price]*[@Qty]`, Note
+ * (Free), Made (Date, set by Created); #invoice binding them, #bill extending
+ * it; Invoices holding two invoices, the first with a Note `=[@Price]*2`, a
+ * loose node holding a Price of its own, and four formulas reading them.
+ */
+const SOURCE =
+  head(1, 'Root', ROOT) +
+  head(2, 'Library', '00000000-0000-0000-0000-000000000002') +
+  head(2, 'Home', HOME) +
+  head(3, 'Invoices', LIST) +
+  head(4, 'Invoice 1  :invoice:', INV1) +
+  props(5) +
+  value(6, PRICE, 'Price', '12', id(30)) +
+  value(6, QTY, 'Qty', '3', id(31)) +
+  value(6, NOTE, 'Note', formula(`=${P}*2`), NOTE1) +
+  head(4, 'Invoice 2  :invoice:', INV2) +
+  props(5) +
+  value(6, PRICE, 'Price', '10', id(32)) +
+  head(3, 'Loose', LOOSE) +
+  props(4) +
+  value(5, PRICE, 'Price', '7', id(33)) +
+  head(3, formula(`=${link(INV1, 'Invoice 1')}[${link(TOTAL, 'Total')}]`), ONE, ':KIND: formula\n') +
+  head(3, formula(`=SUM(${link(LIST, 'Invoices')}[${link(TOTAL, 'Total')}])`), SUM, ':KIND: formula\n') +
+  head(3, formula(`=SUM(${link(LIST, 'Invoices')}[${link(PRICE, 'Price')}])+${link(LOOSE, 'Loose')}[${link(PRICE, 'Price')}]`), PRICES, ':KIND: formula\n') +
+  head(3, formula(`=${link(INV1, 'Invoice 1')}[${link(MADE, 'Made')}]`), WHEN, ':KIND: formula\n') +
+  head(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  head(3, 'invoice', INVOICE) +
+  head(4, 'Fields', id(9), ':KIND: fields\n') +
+  `***** [[ref:${PRICE}][Price]]\n***** [[ref:${QTY}][Qty]]\n***** [[ref:${TOTAL}][Total]]\n***** [[ref:${NOTE}][Note]]\n***** [[ref:${MADE}][Made]]\n` +
+  head(3, 'bill', BILL, ':EXTENDS: invoice\n') +
+  head(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  head(3, 'Price', PRICE, ':TYPE: number\n:MULTI: false\n') +
+  head(3, 'Qty', QTY, ':TYPE: number\n:MULTI: false\n') +
+  head(3, 'Total', TOTAL, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
+  head(4, formula(`=${P}*${Q}`), TOTAL_FORMULA, ':KIND: formula\n') +
+  head(3, 'Note', NOTE, ':MULTI: false\n') +
+  head(3, 'Made', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n')
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-formula-fields-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE)
+  // A load reads a value's heading as plain text, its kind left aside (the plan's step 4, As built): made a formula here.
+  setBlockKind({ db, requestOrgSync: () => {} }, NOTE1, FORMULA_KIND)
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** The index with a keeper beside it, each change set given to it as the session's drain gives it. */
+function session() {
+  const trashHeld = new TrashHeldWatch(db)
+  trashHeld.install()
+  const changes = new ChangeSets(db)
+  changes.install()
+  const keeper = new FormulaKeeper()
+  const ctx: Ctx = {
+    db,
+    requestOrgSync: () => {
+      trashHeld.settle()
+    },
+    formulas: keeper,
+  }
+  const step = (): string[] => {
+    const body = changes.drain()
+    if (body === null) return []
+    const { formulaRows, formulaDefs } = body
+    const taken: FormulaChanges = { ...body, ...(formulaRows === undefined ? {} : { formulaRows }), ...(formulaDefs === undefined ? {} : { formulaDefs }) }
+    return keeper.take(ctx, taken)
+  }
+  return { ctx, keeper, step, changes }
+}
+
+async function freshKeeper(): Promise<FormulaKeeper> {
+  const fresh = new FormulaKeeper()
+  fresh.open({ db, requestOrgSync: () => {} })
+  await fresh.settled()
+  return fresh
+}
+
+const formulaIds = () => readFormulas(db).map(([f]) => f)
+const live = (sql: string, ...args: string[]) =>
+  db
+    .prepare(sql)
+    .pluck()
+    .all(...args) as string[]
+/** Every node that holds a value or carries a tag: the holders a window shows. */
+const holders = () =>
+  live(
+    'SELECT DISTINCT id FROM (SELECT block_id AS id FROM block_properties UNION SELECT block_id FROM block_tags) ' +
+      'WHERE id NOT IN (SELECT block_id FROM trash) ORDER BY id',
+  )
+/** The keys a window reads: each holder's Price, Total and Note. */
+const windowKeys = () => holders().flatMap((h) => [TOTAL, PRICE, NOTE].map((def) => formulaCellKey(h, def)))
+/** The value blocks of a property, live. */
+const valueBlocks = (def: string) =>
+  live(
+    'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+      'WHERE bp.property_id = ? AND v.ref_block_id NOT IN (SELECT block_id FROM trash) ORDER BY v.rowid',
+    def,
+  )
+const valueIds = () => live('SELECT id FROM block_property_values ORDER BY rowid')
+const address = (holder: string, def: string) => ({ id: fieldRowId(holder, def), blockId: holder, propertyId: def })
+
+/** Each formula's value and each key's, as `keeper` holds them now. */
+function everything(ctx: Ctx, keeper: FormulaKeeper, keys: readonly string[]): Record<string, KeptFormula | undefined> {
+  return { ...Object.fromEntries(formulaIds().map((f) => [f, keeper.fact(f)])), ...keeper.valuesOf(ctx, keys) }
+}
+
+const num = (value: number) => ({ value: { kind: 'number', value } })
+
+describe('the properties a formula reads', () => {
+  const STEPS = Number(process.env['ALEPH_WALK_STEPS'] ?? 200)
+  for (const seed of [0xf4a1, 0xf4a2]) {
+    it(`equal a keeper built from scratch reading the same keys, after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)})`, async () => {
+      const { ctx, keeper, step } = session()
+      const random = seeded(seed)
+      const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)] as T
+      const at = { n: 0 }
+      const columns = [`=${P}*${Q}`, `=${P}+1`, `=[@${link(TOTAL, 'Total')}]+1`, '=SUM(CHILDREN)', `=[@${link(NOTE, 'Note')}]*3`, `=${P}*${Q}+COUNT(ABOVE)`]
+      const notes = [`=${P}*2`, `=[@${link(NOTE, 'Note')}]+1`, `=[@${link(TOTAL, 'Total')}]-${P}`, '=SUM(CHILDREN)']
+      const ops: Array<() => void> = [
+        // Values typed, Price's and Qty's most of all.
+        () => updateBlock(ctx, pick([...valueBlocks(PRICE), ...valueBlocks(QTY)]), String(Math.floor(random() * 40)), null),
+        () => updateBlock(ctx, pick(valueBlocks(NOTE)), pick(['5', 'words', '']), null),
+        // A value added and removed.
+        () => addPropertyValue(ctx, address(pick(holders()), pick([PRICE, QTY, NOTE])), String(at.n % 9), null),
+        () => removeValue(ctx, pick(valueIds()), false),
+        // A tag added and removed; a node made under the list, and rows under a holder.
+        () => addTag(ctx, pick([...holders(), LIST, LOOSE]), pick(['invoice', 'bill'])),
+        () => removeTag(ctx, pick(holders()), pick(['invoice', 'bill'])),
+        () => {
+          const made = createBlock(ctx, `Invoice ${String(at.n)}`, null, LIST, `z${String(at.n).padStart(4, '0')}`).block.id
+          addTag(ctx, made, 'invoice')
+        },
+        () => createBlock(ctx, String(at.n % 7), null, pick(holders()), `r${String(at.n).padStart(4, '0')}`),
+        // The property's formula edited; Set by toggled.
+        () => updateBlock(ctx, TOTAL_FORMULA, formula(pick(columns)), null),
+        () => updatePropertyDefinition(ctx, TOTAL, { setBy: pick([null, 'formula', 'formula']) }),
+        // A definition trashed, and brought back.
+        () => {
+          trashBlock(ctx, pick([TOTAL, PRICE]))
+        },
+        () => restoreBlock(ctx, pick(live('SELECT block_id FROM trash WHERE root_id IS NULL ORDER BY rowid'))),
+        // A formula value made, written (a cycle through its own property among them) and unmade.
+        () => {
+          const vb = pick(valueBlocks(NOTE))
+          setBlockKind(ctx, vb, FORMULA_KIND)
+          updateBlock(ctx, vb, formula(pick(notes)), null)
+        },
+        () => {
+          const vb = pick(valueBlocks(NOTE).filter((b) => formulaIds().includes(b)))
+          setBlockKind(ctx, vb, null)
+        },
+        // A value shared by two holders.
+        () => addPropertyValue(ctx, address(pick(holders()), NOTE), '', pick(valueBlocks(NOTE))),
+      ]
+      keeper.open(ctx)
+      await keeper.settled()
+      let changed = 0
+      let computed = 0
+      for (at.n = 0; at.n < STEPS; at.n++) {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
+        if (step().length > 0) changed++
+        await keeper.settled()
+        const keys = windowKeys()
+        const now = everything(ctx, keeper, keys)
+        const fresh = await freshKeeper()
+        expect(now, `step ${String(at.n)}`).toEqual(everything({ db, requestOrgSync: () => {} }, fresh, keys))
+        if (keys.some((k) => k.endsWith(TOTAL) && keeper.fact(k) !== undefined)) computed++
+        if (at.n % 10 === 9) await letGo()
+      }
+      // The walk changed values often and kept computed cells most of the way.
+      expect(changed).toBeGreaterThan(STEPS / 10)
+      expect(computed).toBeGreaterThan(STEPS / 4)
+    }, 240_000)
+  }
+})
+
+describe('a property set by a formula', () => {
+  it('works out its value for each node that has it, and follows a value typed, in the change set that typed it', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(ONE)).toEqual(num(36))
+    // Invoice 2 has no Qty: it counts as 0.
+    expect(keeper.fact(SUM)).toEqual(num(36))
+    expect(keeper.fact(PRICES)).toEqual(num(29))
+    updateBlock(ctx, id(31), '4', null)
+    const named = step()
+    expect(named).toEqual(expect.arrayContaining([ONE, SUM, formulaCellKey(INV1, TOTAL)]))
+    expect(keeper.fact(ONE)).toEqual(num(48))
+    expect(keeper.fact(formulaCellKey(INV1, TOTAL))).toEqual(num(48))
+  })
+
+  it('reads empty on a node without the property, and `#REF!` when the definition is in the Trash, and its value again once restored', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.valuesOf(ctx, [formulaCellKey(LIST, TOTAL)])).toEqual({ [formulaCellKey(LIST, TOTAL)]: { value: { kind: 'empty' } } })
+    trashBlock(ctx, TOTAL)
+    step()
+    expect(keeper.fact(ONE)).toEqual({ value: { kind: 'error', code: '#REF!', why: 'field-gone' } })
+    restoreBlock(ctx, TOTAL)
+    step()
+    expect(keeper.fact(ONE)).toEqual(num(36))
+  })
+
+  it('shows `#REF!` for its own value read in its formula, and its value once the cycle is broken', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    updateBlock(ctx, TOTAL_FORMULA, formula(`=[@${link(TOTAL, 'Total')}]+1`), null)
+    step()
+    expect(keeper.fact(ONE)).toEqual({ value: { kind: 'error', code: '#REF!', why: 'cycle' } })
+    updateBlock(ctx, TOTAL_FORMULA, formula(`=${P}+1`), null)
+    step()
+    expect(keeper.fact(ONE)).toEqual(num(13))
+  })
+
+  it('gives its formula row no value of its own, and the row its own value once Set by is You again', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(TOTAL_FORMULA)).toEqual({ value: { kind: 'error', code: '#VALUE!', why: 'per-node' } })
+    updatePropertyDefinition(ctx, TOTAL, { setBy: null })
+    step()
+    // An ordinary formula row now: THIS is the row itself, which has no Price.
+    expect(keeper.fact(TOTAL_FORMULA)).toEqual(num(0))
+    // Invoice 1 holds no Total of its own.
+    expect(keeper.fact(ONE)).toEqual(num(0))
+  })
+
+  it('is let go when its node stops having the property', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const key = formulaCellKey(INV2, TOTAL)
+    keeper.valuesOf(ctx, [key])
+    expect(keeper.fact(key)).toEqual(num(0))
+    removeTag(ctx, INV2, 'invoice')
+    expect(step()).toContain(key)
+    expect(keeper.fact(key)).toBeUndefined()
+  })
+})
+
+describe('a formula value', () => {
+  it('reads its holder’s properties as THIS, and its holder’s key goes out with its value', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(NOTE1)).toEqual(num(24))
+    updateBlock(ctx, id(30), '5', null)
+    expect(step()).toEqual(expect.arrayContaining([NOTE1, formulaCellKey(INV1, NOTE)]))
+    expect(keeper.fact(NOTE1)).toEqual(num(10))
+  })
+
+  it('reading its own property is a cycle', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    updateBlock(ctx, NOTE1, formula(`=[@${link(NOTE, 'Note')}]+1`), null)
+    step()
+    expect(keeper.fact(NOTE1)).toEqual({ value: { kind: 'error', code: '#REF!', why: 'cycle' } })
+  })
+})
+
+describe('the keeper’s reads of properties', () => {
+  it('give a Set by variable’s date', async () => {
+    const { ctx, keeper } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    expect(keeper.fact(WHEN)).toMatchObject({ value: { kind: 'date' } })
+  })
+
+  it('run no statement for a change set naming nothing a formula or a cell reads', async () => {
+    const { ctx, keeper, step, changes } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    keeper.valuesOf(ctx, windowKeys())
+    const other = createBlock(ctx, 'Elsewhere', null, ROOT, 'zq').block.id
+    step()
+    setBlockNote(ctx, other, 'A note')
+    const body = changes.drain()
+    expect(body?.blocks).toContain(other)
+    const taken = counted(db, () => keeper.take(ctx, body ?? { blocks: [], places: [], lists: [], results: [] }))
+    expect(taken.result).toEqual([])
+    expect(taken.runs).toBe(0)
+  })
+
+  it('work a property out for a connection without keeping anything', async () => {
+    const { ctx, keeper } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const before = JSON.stringify(keeper.sizes())
+    expect(keeper.fieldNow(ctx, INV2, TOTAL)).toEqual(num(0))
+    expect(keeper.fieldNow(ctx, INV1, NOTE)).toEqual(num(24))
+    expect(keeper.fieldNow(ctx, LOOSE, PRICE)).toEqual(num(7))
+    expect(JSON.stringify(keeper.sizes())).toBe(before)
+  })
+})

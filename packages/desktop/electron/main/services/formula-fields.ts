@@ -1,0 +1,417 @@
+// The properties a formula reads (FX4, docs/plans/fx4-formulas-in-fields.md
+// 2.8, 2.9 and 2.12), held beside the keeper's formulas (`formula-kept.ts`).
+//
+// - Each definition read is kept: whether it is live, its Set by, and, while
+//   it is set by a formula, its formula row (its first formula child) and that
+//   row's text parsed once. `columnFor` is the one place a node's formula is
+//   found, so a later formula on one tag's binding changes it alone.
+// - Whether a node has a property (a tag of it binds the property, through
+//   Extends too, or it holds a row of it) and its first value's block are read
+//   in one statement and kept until a change set names the node.
+// - A cell, the value a property's formula works out for one node, is kept as
+//   a formula is, under its key (`formulaCellKey`), with THIS its node. It is
+//   made when something reads it and kept until a rebuild, or until its node
+//   stops having the property.
+// - Reverse maps say who read a node's properties (`byHolder`) and who read a
+//   definition (`byDef`); `take` marks them stale from the change set's
+//   `fields`, `tags`, `blocks` and the definitions it names.
+//
+// THIS for a formula is the row itself while it has a place; a formula value,
+// placed nowhere, is its first live holder's (`selfOf`).
+
+import type { Database } from 'better-sqlite3'
+import {
+  FILE_FORMULA_OPTIONS,
+  FORMULA_ERRORS,
+  FORMULA_KIND,
+  cellKeyParts,
+  dayString,
+  formulaCellKey,
+  hostTimeZone,
+  parseFormula,
+  rowValue,
+  wallTime,
+  type ChangeSet,
+  type FieldSetBy,
+  type FormulaValue,
+  type ParsedFormula,
+  type PrimitiveType,
+} from '@aleph/shared'
+import { statement } from '../db/statements.js'
+import { fieldSetBy } from './property-definitions.js'
+import type { FormulaRead } from './formula-world.js'
+
+const EMPTY: FormulaValue = { kind: 'empty' }
+
+/** What one formula or cell read, the last time it was evaluated. */
+export interface Reads {
+  values: ReadonlySet<string>
+  lists: ReadonlySet<string>
+  /** The lists among them read whole; the others up to the formula's place (ABOVE). */
+  whole: ReadonlySet<string>
+  clock: boolean
+  /** The nodes whose properties it read, and the definitions. */
+  holders: ReadonlySet<string>
+  defs: ReadonlySet<string>
+}
+
+/** A formula the keeper holds, or a cell: a formula's id, or a cell's key. */
+export interface KeptF {
+  readonly id: string
+  content: string
+  parsed: ParsedFormula | null
+  /** Null while pending. */
+  value: FormulaValue | null
+  stale: boolean
+  reads: Reads | null
+  /** Whether a formula has a place of its own; undefined until read. */
+  placed?: boolean
+  /** THIS, once read: the row, or a formula value's first live holder. */
+  self?: string
+  /** A formula value's holders' keys, which go out with its value (2.14). */
+  holders?: readonly string[]
+}
+
+/** A definition as the keeper reads it. */
+export interface DefState {
+  readonly live: boolean
+  readonly setBy: FieldSetBy | null
+  /** Its formula, while it is live and set by one and has a formula row. */
+  readonly column: { readonly row: string; readonly content: string; readonly parsed: ParsedFormula | null } | null
+}
+
+/** A node and one property, as a read finds them. */
+interface Slot {
+  /** The node gone, or in the Trash. */
+  readonly gone: boolean
+  /** Whether the node has the property (2.2). */
+  readonly has: boolean
+  /** Its first value's block, and the value's text for one that has none. */
+  readonly value: string | null
+  readonly text: string | null
+  readonly created: number
+  readonly updated: number
+  readonly closed: number | null
+}
+
+/** What a property read records and asks of the world reading it. */
+export interface FieldWorld {
+  readonly holders: Set<string>
+  readonly defs: Set<string>
+  /** A block's value, read as a link reads it: the value block's. */
+  value(node: string): FormulaValue
+  /** A cell's value, kept or worked out. */
+  cellValue(key: string): FormulaValue
+}
+
+/** What a change set names that the properties hear (2.12): the main process's `formulaDefs` among them. */
+export type FieldChanges = Pick<ChangeSet, 'blocks' | 'places' | 'lists'> & Partial<Pick<ChangeSet, 'fields' | 'tags'>> & { formulaDefs?: readonly string[] }
+
+const DEF_SELECT =
+  'SELECT d.id, pd.type, pd.set_by, pd.id IS NOT NULL AND pd.id NOT IN (SELECT block_id FROM trash), f.id, f.content FROM d ' +
+  'LEFT JOIN property_definitions pd ON pd.id = d.id ' +
+  'LEFT JOIN blocks f ON f.id = (SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+  `WHERE p.parent_id = d.id AND b.kind = '${FORMULA_KIND}' AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position LIMIT 1)`
+const DEFS_NAMED = `WITH d(id) AS (SELECT value FROM json_each(?)) ${DEF_SELECT}`
+const DEFS_BY_FORMULA = `WITH d(id) AS (SELECT id FROM property_definitions WHERE set_by = 'formula') ${DEF_SELECT}`
+
+/** The named definitions, or with null every one set by a formula, in one statement. */
+function readDefs(db: Database, ids: readonly string[] | null): Map<string, DefState> {
+  const rows = (
+    ids === null ? statement(db, DEFS_BY_FORMULA, { raw: true }).all() : statement(db, DEFS_NAMED, { raw: true }).all(JSON.stringify(ids))
+  ) as Array<[string, PrimitiveType | null, string | null, number, string | null, string | null]>
+  const out = new Map<string, DefState>()
+  for (const [id, type, raw, live, row, content] of rows) {
+    const setBy = type === null ? null : fieldSetBy(raw, type)
+    const formula = live === 1 && setBy === 'formula' && row !== null && content !== null
+    out.set(id, {
+      live: live === 1,
+      setBy,
+      column: formula ? { row, content, parsed: parseFormula(content, FILE_FORMULA_OPTIONS) } : null,
+    })
+  }
+  return out
+}
+
+function sameDef(a: DefState, b: DefState): boolean {
+  return a.live === b.live && a.setBy === b.setBy && a.column?.row === b.column?.row && a.column?.content === b.column?.content
+}
+
+/** The tags that bind `@def`, through their lineage, and a tag with no live block by its own bindings, as a node's read counts them. */
+const BINDING_TAGS = 'SELECT tag FROM effective_tag_properties WHERE property_id = @def UNION SELECT tag FROM tag_properties WHERE property_id = @def'
+
+const SLOT =
+  'SELECT b.id IN (SELECT block_id FROM trash), b.created_at, b.updated_at, b.closed_at, ' +
+  'EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id AND property_id = @def) ' +
+  `OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND tag IN (${BINDING_TAGS})), ` +
+  'v.ref_block_id, v.value FROM blocks b LEFT JOIN block_property_values v ON v.id = (' +
+  'SELECT fv.id FROM block_properties bp JOIN block_property_values fv ON fv.property_id = bp.id ' +
+  'WHERE bp.block_id = b.id AND bp.property_id = @def ORDER BY fv.position, fv.rowid LIMIT 1) WHERE b.id = @holder'
+
+const GONE: Slot = { gone: true, has: false, value: null, text: null, created: 0, updated: 0, closed: null }
+
+/** A node and one property, in one statement. */
+function readSlot(db: Database, holder: string, def: string): Slot {
+  const row = statement(db, SLOT, { raw: true }).get({ holder, def }) as
+    | [number, number, number, number | null, number, string | null, string | null]
+    | undefined
+  if (row === undefined) return GONE
+  const [trashed, created, updated, closed, has, value, text] = row
+  return { gone: trashed === 1, has: has === 1, value, text, created, updated, closed }
+}
+
+/** A Set by variable's date for one node, in the workspace's zone; empty for one it has none of. */
+function variableValue(setBy: FieldSetBy, slot: Slot, zone: string | null): FormulaValue {
+  const ms = setBy === 'created' ? slot.created : setBy === 'edited' ? slot.updated : setBy === 'done' ? slot.closed : null
+  if (ms === null) return EMPTY
+  const at = wallTime(ms, zone ?? hostTimeZone())
+  return { kind: 'date', day: dayString(at), minutes: at.h * 60 + at.min }
+}
+
+const HOLDERS_OF_VALUE =
+  'SELECT (SELECT 1 FROM placements WHERE block_id = @id LIMIT 1), json_group_array(json_array(h.block_id, h.property_id)) FROM (' +
+  'SELECT bp.block_id, bp.property_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+  'WHERE v.ref_block_id = @id AND bp.block_id NOT IN (SELECT block_id FROM trash) ORDER BY v.created_at, v.rowid) h'
+
+/** The keeper's properties: definitions, nodes' slots, cells and who read them. */
+export class KeptFields {
+  private readonly defs = new Map<string, DefState>()
+  /** The formula rows of the definitions set by a formula, to their definition. */
+  private readonly columnRows = new Map<string, string>()
+  private readonly slots = new Map<string, Map<string, Slot>>()
+  /** The cells kept, by definition, then node. */
+  private readonly cells = new Map<string, Map<string, KeptF>>()
+  readonly byHolder = new Map<string, Set<string>>()
+  readonly byDef = new Map<string, Set<string>>()
+  /** Cells whose node no longer has the property: let go once the pass settles. */
+  private readonly orphans = new Set<string>()
+
+  /** At an open: every definition set by a formula read, so its formula row is known for what it is. */
+  open(db: Database): void {
+    this.reset()
+    for (const [id, state] of readDefs(db, null)) this.setDef(id, state)
+  }
+
+  reset(): void {
+    this.defs.clear()
+    this.columnRows.clear()
+    this.slots.clear()
+    this.cells.clear()
+    this.byHolder.clear()
+    this.byDef.clear()
+    this.orphans.clear()
+  }
+
+  /** How many cells are kept. */
+  count(): number {
+    let n = 0
+    for (const byHolder of this.cells.values()) n += byHolder.size
+    return n
+  }
+
+  /** Whether a change set needs nothing of these: no cell, no one reading a property. */
+  idle(): boolean {
+    return this.cells.size === 0 && this.byHolder.size === 0 && this.byDef.size === 0
+  }
+
+  /** Whether the block is a property's formula row, which has no value of its own (2.11, `per-node`). */
+  isColumn(id: string): boolean {
+    return this.columnRows.has(id)
+  }
+
+  /** The formula `holder`'s cell of `def` works out: the definition's (2.1). */
+  columnFor(db: Database, _holder: string, def: string): DefState['column'] {
+    return this.def(db, def).column
+  }
+
+  /** A cell kept, by its key. */
+  cell(key: string): KeptF | undefined {
+    const parts = cellKeyParts(key)
+    return parts === null ? undefined : this.cells.get(parts.def)?.get(parts.holder)
+  }
+
+  /** The cell of `key`, made pending when none is kept; undefined when its definition has no formula. */
+  ensureCell(db: Database, key: string): KeptF | undefined {
+    const kept = this.cell(key)
+    if (kept !== undefined) return kept
+    const parts = cellKeyParts(key)
+    if (parts === null) return undefined
+    const column = this.columnFor(db, parts.holder, parts.def)
+    if (column === null) return undefined
+    const made: KeptF = { id: key, content: column.content, parsed: column.parsed, value: null, stale: true, reads: null }
+    let byHolder = this.cells.get(parts.def)
+    if (byHolder === undefined) this.cells.set(parts.def, (byHolder = new Map<string, KeptF>()))
+    byHolder.set(parts.holder, made)
+    return made
+  }
+
+  /** A definition, read once and kept until a change set names it. */
+  def(db: Database, id: string): DefState {
+    const kept = this.defs.get(id)
+    if (kept !== undefined) return kept
+    const read = readDefs(db, [id]).get(id) ?? { live: false, setBy: null, column: null }
+    this.setDef(id, read)
+    return read
+  }
+
+  private slot(db: Database, holder: string, def: string): Slot {
+    let byDef = this.slots.get(holder)
+    const kept = byDef?.get(def)
+    if (kept !== undefined) return kept
+    const read = readSlot(db, holder, def)
+    if (byDef === undefined) this.slots.set(holder, (byDef = new Map<string, Slot>()))
+    byDef.set(def, read)
+    return read
+  }
+
+  private setDef(id: string, state: DefState): void {
+    const was = this.defs.get(id)?.column?.row
+    if (was !== undefined) this.columnRows.delete(was)
+    this.defs.set(id, state)
+    if (state.column !== null) this.columnRows.set(state.column.row, id)
+  }
+
+  /**
+   * `owner`'s property `def` as a formula reads it (2.9): `#REF!` for a
+   * definition gone, empty for a node without the property, the cell for one
+   * set by a formula, a variable's date, else its first value as a link to
+   * the value's block reads it. The owner and the definition are recorded.
+   */
+  read(db: Database, owner: string, def: string, world: FieldWorld, how: { mark: '.' | ','; zone: string | null }): FormulaValue {
+    world.holders.add(owner)
+    world.defs.add(def)
+    const d = this.def(db, def)
+    if (!d.live) return FORMULA_ERRORS.fieldGone
+    const slot = this.slot(db, owner, def)
+    if (slot.gone) return FORMULA_ERRORS.trashed
+    if (!slot.has) return EMPTY
+    if (d.setBy === 'formula') return d.column === null ? EMPTY : world.cellValue(formulaCellKey(owner, def))
+    if (d.setBy !== null) return variableValue(d.setBy, slot, how.zone)
+    if (slot.value !== null) return world.value(slot.value)
+    return slot.text === null ? EMPTY : rowValue(slot.text, how.mark)
+  }
+
+  /**
+   * What stands before evaluating a kept formula or cell: a property's own
+   * formula row has no value (`per-node`); a cell whose node no longer has
+   * the property, or whose definition has no formula, is empty and let go
+   * once the pass settles. Undefined: evaluate it.
+   */
+  gate(db: Database, f: KeptF, world: Pick<FieldWorld, 'holders' | 'defs'>): FormulaValue | undefined {
+    const parts = cellKeyParts(f.id)
+    if (parts === null) {
+      const def = this.columnRows.get(f.id)
+      if (def === undefined) return undefined
+      world.defs.add(def)
+      return FORMULA_ERRORS.perNode
+    }
+    world.holders.add(parts.holder)
+    world.defs.add(parts.def)
+    const d = this.def(db, parts.def)
+    const slot = d.live && d.column !== null ? this.slot(db, parts.holder, parts.def) : null
+    if (slot !== null && !slot.gone && slot.has) return undefined
+    this.orphans.add(f.id)
+    return EMPTY
+  }
+
+  /** THIS for `f` (2.8): a cell's node; a formula with a place, itself; a formula value, its first live holder. */
+  selfOf(db: Database, f: KeptF): string {
+    const parts = cellKeyParts(f.id)
+    if (parts !== null) return parts.holder
+    if (f.self !== undefined) return f.self
+    if (f.placed === true) {
+      f.self = f.id
+      f.holders = []
+      return f.id
+    }
+    const [placed, holders] = statement(db, HOLDERS_OF_VALUE, { raw: true }).get({ id: f.id }) as [number | null, string]
+    const pairs = (JSON.parse(holders) as Array<[string | null, string | null]>).filter((p): p is [string, string] => p[0] !== null && p[1] !== null)
+    f.placed = placed === 1
+    f.holders = f.placed ? [] : pairs.map(([holder, def]) => formulaCellKey(holder, def))
+    f.self = f.placed ? f.id : (pairs[0]?.[0] ?? f.id)
+    return f.self
+  }
+
+  /** `id`'s reads of nodes and definitions indexed, or let go with `add` false. */
+  index(id: string, reads: Reads, add: boolean): void {
+    for (const holder of reads.holders) this.keep(this.byHolder, holder, id, add)
+    for (const def of reads.defs) this.keep(this.byDef, def, id, add)
+  }
+
+  private keep(map: Map<string, Set<string>>, key: string, id: string, add: boolean): void {
+    let set = map.get(key)
+    if (add) {
+      if (set === undefined) map.set(key, (set = new Set()))
+      set.add(id)
+      return
+    }
+    if (set === undefined) return
+    set.delete(id)
+    if (set.size === 0) map.delete(key)
+  }
+
+  /**
+   * What a change set changed of the properties read (2.12): the definitions
+   * it names read again, in one statement, those whose state changed marking
+   * their readers, their formula rows and their cells stale; each node it
+   * names let go of its slots, its readers stale. `rows`: the formula rows it
+   * names, with `now` as a read finds them. No statement when nothing named
+   * is held.
+   */
+  take(db: Database, changes: FieldChanges, rows: readonly string[], now: ReadonlyMap<string, FormulaRead>, mark: (id: string) => boolean): void {
+    const named = this.defsNamed(changes, rows, now)
+    if (named.size > 0) for (const [id, next] of readDefs(db, [...named])) this.defChanged(id, next, mark)
+    for (const id of new Set([...(changes.fields ?? []), ...(changes.tags ?? []), ...changes.blocks])) {
+      this.slots.delete(id)
+      for (const r of this.byHolder.get(id) ?? []) mark(r)
+    }
+  }
+
+  /** The definitions a change set names that are held: by their settings, their block, their rows, or a formula row under one. */
+  private defsNamed(changes: FieldChanges, rows: readonly string[], now: ReadonlyMap<string, FormulaRead>): Set<string> {
+    const named = new Set(changes.formulaDefs ?? [])
+    const held = (id: string | null | undefined) => {
+      if (id !== null && id !== undefined && this.defs.has(id)) named.add(id)
+    }
+    for (const id of changes.blocks) held(id)
+    for (const id of changes.places) held(id)
+    for (const id of changes.lists) held(id)
+    for (const id of rows) {
+      held(this.columnRows.get(id))
+      held(now.get(id)?.parent)
+    }
+    return named
+  }
+
+  private defChanged(id: string, next: DefState, mark: (id: string) => boolean): void {
+    const was = this.defs.get(id)
+    this.setDef(id, next)
+    if (was !== undefined && sameDef(was, next)) return
+    for (const r of this.byDef.get(id) ?? []) mark(r)
+    if (was?.column?.row !== next.column?.row) {
+      if (was?.column) mark(was.column.row)
+      if (next.column) mark(next.column.row)
+    }
+    for (const cell of this.cells.get(id)?.values() ?? []) {
+      if (next.column !== null) {
+        cell.content = next.column.content
+        cell.parsed = next.column.parsed
+      }
+      mark(cell.id)
+    }
+  }
+
+  /** The cells found orphaned in a pass, let go: `drop` takes their reads away. */
+  dropOrphans(drop: (f: KeptF) => void): void {
+    for (const key of this.orphans) {
+      const f = this.cell(key)
+      const parts = cellKeyParts(key)
+      if (f === undefined || parts === null) continue
+      drop(f)
+      const byHolder = this.cells.get(parts.def)
+      byHolder?.delete(parts.holder)
+      if (byHolder?.size === 0) this.cells.delete(parts.def)
+    }
+    this.orphans.clear()
+  }
+}

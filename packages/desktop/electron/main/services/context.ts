@@ -233,6 +233,8 @@ interface FormulasPort {
   keptLength(node: string): number | null
   /** The workspace's decimal mark, as the keeper reads numbers. */
   decimalMark(): '.' | ','
+  /** A node's property as a formula reads it, worked out without keeping where no cell is kept (FX4). */
+  fieldNow(ctx: Ctx, holder: string, def: string): KeptFormula
 }
 
 /** The long sorted lists and the Library's orphans kept (`list-kept.ts`). */

@@ -3,9 +3,20 @@
 // (FX3, docs/plans/fx3-picking-and-pointing.md 2.4). `formula-kept.ts` holds
 // the keeper these read through `KeeperReads`.
 
-import { FORMULA_ERRORS, type FormulaRow, type FormulaValue, type FormulaWorld, type KeptFormula } from '@aleph/shared'
+import {
+  FORMULA_ERRORS,
+  cellKeyParts,
+  evaluateFormula,
+  type FormulaOptions,
+  type FormulaRow,
+  type FormulaValue,
+  type FormulaWorld,
+  type KeptFormula,
+  type ParsedFormula,
+} from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
 import { KeptList, type RowHash } from './formula-columns.js'
+import type { FieldWorld } from './formula-fields.js'
 import { firstPlace, readListColumns, readNodes, readSearchColumns, type NodeRead } from './formula-world.js'
 import type { Ctx } from './context.js'
 
@@ -31,11 +42,22 @@ export interface KeeperReads {
   keptCell(node: string): Cell | null | undefined
   /** The list of a node's rows the keeper keeps, read nowhere. */
   keptList(node: string): KeptList | undefined
+  /** A node's property as a formula reads it (FX4 2.9), recorded on `world`. */
+  fieldOf(ctx: Ctx, owner: string, def: string, world: FieldWorld): FormulaValue
+  /** A cell's result for a world reading it, kept: pending travels by `world.pending`. */
+  cellResult(ctx: Ctx, key: string, world: { pending: boolean }): FormulaValue
+  /** The formula a cell's key works out, parsed; null for a definition with none. */
+  columnOf(ctx: Ctx, key: string): ParsedFormula | null
+  /** The block of a kept list's row, by its index; null for one gone. */
+  rowBlock(ctx: Ctx, list: KeptList, i: number): string | null
 }
 
 /** One evaluation's world: FX1's door to the keeper's lists and cells, recording what it read beyond the evaluator's own. */
-export class Evaluating implements FormulaWorld {
+export class Evaluating implements FormulaWorld, FieldWorld {
   readonly values = new Set<string>()
+  /** The nodes whose properties it read, and the definitions (FX4). */
+  readonly holders = new Set<string>()
+  readonly defs = new Set<string>()
   readonly lists = new Set<string>()
   /** The lists read whole: the others were read up to the formula's place (ABOVE). */
   readonly whole = new Set<string>()
@@ -142,14 +164,22 @@ export class Evaluating implements FormulaWorld {
     return list.refs(upTo)
   }
 
-  field(): FormulaValue {
-    return FORMULA_ERRORS.name
+  /** A node's property: a row of the list just read by its index, any other node by its id (FX4 2.9). */
+  field(node: FormulaRow, def: string): FormulaValue {
+    const owner = typeof node === 'string' ? node : this.listed === null ? null : this.keeper.rowBlock(this.ctx, this.listed, node)
+    return owner === null ? TRASHED : this.keeper.fieldOf(this.ctx, owner, def, this)
+  }
+
+  /** A property's cell, read as a formula's result is: its key is recorded among the values read. */
+  cellValue(key: string): FormulaValue {
+    this.values.add(key)
+    return this.keeper.cellResult(this.ctx, key, this)
   }
 }
 
 /** What one preview read, for it alone (FX3, docs/plans/fx3-picking-and-pointing.md 2.4). */
 export interface Transient {
-  readonly mark: '.' | ','
+  readonly options: FormulaOptions
   readonly hash: RowHash
   /** The nodes read, null for one gone. */
   readonly nodes: Map<string, NodeRead | null>
@@ -158,6 +188,8 @@ export interface Transient {
   readonly searched: Map<string, readonly string[]>
   /** The formula previewed and every formula reading it: read by the body, a cycle. */
   readonly loops: ReadonlySet<string>
+  /** The cells being worked out for the preview, innermost last: met again, a cycle (FX4). */
+  readonly cells: Set<string>
 }
 
 /**
@@ -182,7 +214,7 @@ export class Previewing extends Evaluating {
   }
 
   private node(id: string): NodeRead | null {
-    if (!this.t.nodes.has(id)) for (const [read, node] of readNodes(this.ctx.db, [id], this.t.mark)) this.t.nodes.set(read, node)
+    if (!this.t.nodes.has(id)) for (const [read, node] of readNodes(this.ctx.db, [id], this.t.options.decimalMark)) this.t.nodes.set(read, node)
     return this.t.nodes.get(id) ?? null
   }
 
@@ -213,11 +245,32 @@ export class Previewing extends Evaluating {
       const ids = this.t.searched.get(id)
       if (ids === undefined) this.wanted.add(id)
       else if (ids.length > PREVIEW_READ) return this.refuse()
-      else list.set(readSearchColumns(this.ctx.db, ids, this.t.mark, this.t.hash))
+      else list.set(readSearchColumns(this.ctx.db, ids, this.t.options.decimalMark, this.t.hash))
     } else if (node !== null && node.rows > PREVIEW_READ) return this.refuse()
-    else list.set(node === null ? null : readListColumns(this.ctx.db, id, this.t.mark, this.t.hash))
+    else list.set(node === null ? null : readListColumns(this.ctx.db, id, this.t.options.decimalMark, this.t.hash))
     this.t.lists.set(id, list)
     return list
+  }
+
+  /** A cell: the kept one's value, or worked out for the preview alone, a cell met again on its way a cycle. */
+  override cellValue(key: string): FormulaValue {
+    if (this.t.loops.has(key) || this.t.cells.has(key)) return CYCLE
+    const fact = this.keeper.fact(key)
+    if (fact !== undefined && !('pending' in fact)) return fact.value
+    const parsed = this.keeper.columnOf(this.ctx, key)
+    const holder = cellKeyParts(key)?.holder
+    if (parsed === null || holder === undefined) return EMPTY
+    this.t.cells.add(key)
+    try {
+      const inner = new Previewing(this.keeper, this.ctx, holder, this.today, this.t)
+      const { value } = evaluateFormula(parsed, inner, this.t.options)
+      this.pending ||= inner.pending
+      this.tooLong ||= inner.tooLong
+      for (const node of inner.wanted) this.wanted.add(node)
+      return value
+    } finally {
+      this.t.cells.delete(key)
+    }
   }
 
   private refuse(): null {

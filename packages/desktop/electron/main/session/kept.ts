@@ -101,10 +101,11 @@ export function installKept(s: SessionOpen): void {
       delete body.renamed
       // The holders a node's name settled names are the kept searches'
       // to leave out (EA15b part 2); a window reads them as any.
-      const { followers, daysIn, formulaRows } = body
+      const { followers, daysIn, formulaRows, formulaDefs } = body
       delete body.followers
       delete body.daysIn
       delete body.formulaRows
+      delete body.formulaDefs
       if (s.current === null) return body
       if (s.taking) {
         // A large take lands in ticks (part 8c): the kept searches and
@@ -122,7 +123,13 @@ export function installKept(s: SessionOpen): void {
       body.results = named.now
       // The formulas, once the search nodes' results are known (FX2).
       // A search node named later is read again now, its query run whole where no re-test keeps it.
-      const taken = { ...body, results: [...named.now, ...named.later], ...(formulaRows === undefined ? {} : { formulaRows }) }
+      // The properties a formula reads come with it: the definitions named, and the nodes whose values or tags changed (FX4).
+      const taken = {
+        ...body,
+        results: [...named.now, ...named.later],
+        ...(formulaRows === undefined ? {} : { formulaRows }),
+        ...(formulaDefs === undefined ? {} : { formulaDefs }),
+      }
       const formulas = s.formulas.take(s.current.ctx, taken)
       if (formulas.length > 0) body.formulas = formulas
       s.snapshots.searchesChanged([...named.now, ...named.later])

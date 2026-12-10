@@ -55,6 +55,8 @@ export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
    * before the windows hear the rest.
    */
   formulaRows?: string[]
+  /** Definitions whose settings changed, came or went: the formulas' keeper reads them again (FX4); the main process's alone, as `formulaRows`. */
+  formulaDefs?: string[]
 }
 
 /**
@@ -533,10 +535,19 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     // The semantic index's passes name theirs (`ipc/graph-changed.ts`, `sendMeaning`).
     related: [],
     globals: [...globals],
-    ...(get('label').size > 0 ? { renamed: [...get('label')] } : {}),
     ...(daysIn === null ? {} : { daysIn }),
-    ...(get('formula').size > 0 ? { formulaRows: [...get('formula')] } : {}),
+    ...mainOwn(get),
   }
+}
+
+/** What the main process alone hears of a change set, taken off before the windows hear the rest: renames, formula rows, definitions (FX4). */
+function mainOwn(get: (kind: RawKind) => ReadonlySet<string>): Pick<ChangeSetBody, 'renamed' | 'formulaRows' | 'formulaDefs'> {
+  const out: Pick<ChangeSetBody, 'renamed' | 'formulaRows' | 'formulaDefs'> = {}
+  if (get('label').size > 0) out.renamed = [...get('label')]
+  if (get('formula').size > 0) out.formulaRows = [...get('formula')]
+  // A definition's settings: the formulas' keeper reads it again.
+  if (get('definition').size > 0) out.formulaDefs = [...get('definition')]
+  return out
 }
 
 /** A change set that names nothing but what `drain` adds to it. */
