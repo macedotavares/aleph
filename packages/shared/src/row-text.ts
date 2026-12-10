@@ -13,7 +13,7 @@
 import { codeTitle } from './code-block.js'
 import { dateBlockLabel } from './date-value.js'
 import { splitFormula } from './formula/parse.js'
-import type { Emphasis, InlinePiece, OrgCodeMark } from './org-code.js'
+import { ZWSP_RE, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
 import { readStyled, type InlineSegment } from './org-inline.js'
 import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
@@ -187,14 +187,19 @@ export function contentToPlainText(content: string): string {
  * The label a node goes by, the one rule for every place that names one
  * (FX2, docs/plans/fx2-formula-rows.md 2.1): a code block by its first line
  * with text (`codeTitle`); a formula by its name, `Rent` for `Rent =800`, or
- * by its text when it has none; anything else by its text. `plain` turns a
- * text into the caller's plain form, each caller keeping its own.
+ * by its text after the `=` when it has none, `SUM(12;12)` for `=SUM(12;12)`
+ * (backlog #1509: a link labelled `=SUM(12;12)` read `==SUM(12;12)` in a
+ * formula); anything else by its text. `plain` turns a text into the
+ * caller's plain form, each caller keeping its own.
  */
 export function labelOf(content: string, kind: string | null | undefined, plain: (text: string) => string): string {
   if (kind === CODE_KIND) return codeTitle(content)
   if (kind === FORMULA_KIND) {
-    const name = splitFormula(content)?.name
-    if (name !== undefined && name !== null) return plain(name)
+    const split = splitFormula(content)
+    if (split?.name !== undefined && split.name !== null) return plain(split.name)
+    // The stored form's escape after the `=` is no part of the label.
+    const body = split === null ? '' : content.slice(split.bodyFrom).replace(ZWSP_RE, '').trimStart()
+    if (body !== '') return plain(body)
   }
   return plain(content)
 }

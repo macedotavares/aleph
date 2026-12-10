@@ -47,14 +47,20 @@ describe('a row’s text, read', () => {
     expect(blockTitleText({ content: `With *[[id:${ANA}][Ana]]*`, kind: null })).toBe('With Ana')
   })
 
-  it('as a label: a formula by its name, or by its text when it has none', () => {
+  it('as a label: a formula by its name, or by its text after the = when it has none', () => {
     const upper = (t: string) => t.toUpperCase()
     expect(labelOf('Rent =800', 'formula', upper)).toBe('RENT')
     expect(labelOf(`*Total* =${ZWSP}SUM(ABOVE)`, 'formula', (t) => t)).toBe('*Total*')
-    expect(labelOf('=sum(above)', 'formula', upper)).toBe('=SUM(ABOVE)')
+    expect(labelOf('=sum(above)', 'formula', upper)).toBe('SUM(ABOVE)')
+    expect(labelOf('=SUM(12;12)', 'formula', (t) => t)).toBe('SUM(12;12)')
+    expect(labelOf('= 1+2', 'formula', (t) => t)).toBe('1+2')
+    // A formula with nothing after its = yet keeps its text.
+    expect(labelOf('=', 'formula', (t) => t)).toBe('=')
     expect(labelOf('Rent =800', null, upper)).toBe('RENT =800')
+    expect(labelOf('=800', null, (t) => t)).toBe('=800')
     expect(labelOf('echo one\necho two', 'code', upper)).toBe('echo one')
     expect(blockTitleText({ content: `Yearly =[[id:${ANA}][Monthly]]*12`, kind: 'formula' })).toBe('Yearly')
-    expect(blockTitleText({ content: `=${ZWSP}IF([[id:${ANA}][Status]]="done";1;0)`, kind: 'formula' })).toBe('=IF(Status="done";1;0)')
+    expect(blockTitleText({ content: `=${ZWSP}IF([[id:${ANA}][Status]]="done";1;0)`, kind: 'formula' })).toBe('IF(Status="done";1;0)')
+    expect(blockTitleText({ content: `=SUM([[id:${ANA}][Groceries]])`, kind: 'formula' })).toBe('SUM(Groceries)')
   })
 })

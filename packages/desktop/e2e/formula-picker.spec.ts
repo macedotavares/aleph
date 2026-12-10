@@ -163,6 +163,21 @@ test('while editing, a link to a list shows its name once; a link to a number sh
   })
 })
 
+test('a formula with no name is offered and linked by its text after the =, never ==12*3 (backlog #1509)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('12*3')
+    // Enter makes a plain row below the formula; = makes it a formula.
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('')
+    await page.keyboard.type('=@')
+    await highlight(page, '12*3')
+    await page.keyboard.press('Enter')
+    await expect(focused(page).locator('.inline-link')).toHaveText('12*3')
+    await expect.poll(() => focusedText(page)).toBe('=12*3')
+  })
+})
+
 test('Tab puts the highlighted one in', async () => {
   await withTree(async (page) => {
     await newFormula(page)

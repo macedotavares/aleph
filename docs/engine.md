@@ -936,8 +936,8 @@ records the Mac's region, as `timeZone` is) is kept in `.aleph/settings.json`, t
 document's leaves. A change rebuilds the keeper and writes the snapshot again. `;` is always read.
 
 **A node's label.** `labelOf(content, kind, plain)` (`row-text.ts`) is the one place a node's label is
-computed: a code block by its first line, a formula by its name (`Rent` for `Rent =800`, its text when
-unnamed), anything else by its text. The serializer's and the trash file's link lines, the document's
+computed: a code block by its first line, a formula by its name (`Rent` for `Rent =800`, its text after the
+`=` when unnamed, `SUM(12;12)` for `=SUM(12;12)`), anything else by its text. The serializer's and the trash file's link lines, the document's
 reader and applier, value labels, the clipboard, the Graph and a clone's wrapper all go through it, so
 a label follows its node and is never rewritten at a recalculation. A new place that names a node
 calls `labelOf`.
