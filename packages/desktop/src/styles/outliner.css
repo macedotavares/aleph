@@ -7279,8 +7279,11 @@ button.day-heading-label:hover {
   /* The titlebar buttons' height (`.titlebar-btn`, 32px in primitives.css),
      so the row's controls line up top and bottom. */
   height: 32px;
-  padding: 0 var(--space-1) 0 var(--space-3);
-  border-radius: var(--radius-md);
+  /* The close button is 20px in the 32px tab: its inset is 6px above, below
+     and to the right. The title starts 12px in. */
+  padding: 0 var(--space-3) 0 var(--space-5);
+  /* The chrome buttons' corner (primitives.css), so the + beside it matches. */
+  border-radius: var(--radius-sm);
   color: var(--ink-muted);
   flex: 0 1 auto;
   /* Its fill and ink as it turns active or comes under the pointer (motion rule 6). */

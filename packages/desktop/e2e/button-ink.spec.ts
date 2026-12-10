@@ -86,6 +86,18 @@ test('the small buttons stand on the centre of their neighbour, both themes', as
       expect(Math.abs(dy), `the tab's × against its title's "${cap}", ${theme}: ${dy.toFixed(2)}px`).toBeLessThanOrEqual(0.75)
     }
 
+    // The close button's inset is one measure: above, below and to the right.
+    {
+      const box = present(await tab.boundingBox())
+      const close = present(await tab.locator('.titlebar-tab-close').boundingBox())
+      const top = close.y - box.y
+      const bottom = box.y + box.height - (close.y + close.height)
+      const right = box.x + box.width - (close.x + close.width)
+      console.log(`the tab's × inset: top ${top.toFixed(2)}, bottom ${bottom.toFixed(2)}, right ${right.toFixed(2)}`)
+      expect(Math.abs(top - right), `top ${top} against right ${right}`).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(bottom - right), `bottom ${bottom} against right ${right}`).toBeLessThanOrEqual(0.5)
+    }
+
     // The date picker's month steps beside the month's capital.
     await gotoSection(page, 'Calendar')
     await page.locator('.calendar-nav-pick').first().click()
