@@ -91,9 +91,7 @@ import type {
 // Typed wrappers over the preload bridge, whose shape is `bridge.d.ts`.
 //
 // Components and hooks never call `invoke` directly — only this module does,
-// and they reach it through `LocalDataService` (rule §1). Every signature here
-// is unchanged from the Tauri build on purpose: that is what let all 40
-// components and 26 hooks come across untouched.
+// and they reach it through `LocalDataService` (rule §1).
 /**
  * Calls answered in this window, before the main process: quick capture's
  * draft (services/capture-draft.ts). Returns undefined for a call that isn't

@@ -48,7 +48,7 @@ import type {
   DuplicateRowsRequest,
   DateRepeatChange,
 } from '@aleph/shared'
-import type * as tauri from '../../lib/ipc.js'
+import type * as ipc from '../../lib/ipc.js'
 import type { UpdateBlockOpts } from '../../lib/ipc.js'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
@@ -188,7 +188,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getDayRows(year: number, month: number) { return this.raw.getDayRows(year, month) }
   isCalendarBlock(blockId: string) { return this.raw.isCalendarBlock(blockId) }
   getBlockAncestors(blockId: string) { return this.raw.getBlockAncestors(blockId) }
-  getBlockBreadcrumbs(blockId: string): Promise<tauri.BlockBreadcrumbs> {
+  getBlockBreadcrumbs(blockId: string): Promise<ipc.BlockBreadcrumbs> {
     return this.raw.getBlockBreadcrumbs(blockId)
   }
   openGraph(): Promise<GraphOpen> { return this.raw.openGraph() }
