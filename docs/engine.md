@@ -1148,6 +1148,14 @@ The rules this area keeps, and the tests that hold them:
   list held in memory ranks by `rankByWords`; a change to how a row's text is
   cut goes through `db/search-words.ts`. A short search reads the newest rows
   it lists (`services/newest-walk.ts`), never every match.
+- **A formula's place reads the rarer side** (`services/picker-hits.test.ts`):
+  in a formula's place, a word held by more rows than a walk reads is looked
+  for among the rows that may fit, when the indexes name fewer of them
+  (`formulaFitSourcesSql` in `services/formula-fit-sql.ts`, FX3 step 5). Those
+  rows are tested by the rule in code, as the walk tests its rows; the test
+  holds the rarer side, the list and the walk to the same rows in the same
+  order. A new way for a row to fit a place joins `formulaFitSourcesSql` with
+  its index.
 
 ## Row gestures at the key
 

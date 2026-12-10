@@ -31,6 +31,18 @@ const PAGE = 200
 
 const words = (column: string): string[] => (column === '' ? [] : column.split(' '))
 
+/** A row's columns as the index holds its words: what the walk and the pickers' rarer side test. */
+export function walkedRow(r: { id: string; content: string; kind: string | null; aliases: string | null; note: string }): WalkedRow {
+  return {
+    id: r.id,
+    content: r.content,
+    kind: r.kind,
+    text: words(searchText(r.content, r.kind)),
+    names: words(searchNames(r.aliases)),
+    note: words(searchNote(r.note)),
+  }
+}
+
 /**
  * Up to `want` rows `test` takes, newest first, none in the trash or in
  * `skip`, read in the order the rows changed. `listable` leaves out, of the
@@ -60,14 +72,7 @@ export function walkNewest(
     const taken: WalkedRow[] = []
     for (const r of rows) {
       if (skip.has(r.id)) continue
-      const row: WalkedRow = {
-        id: r.id,
-        content: r.content,
-        kind: r.kind,
-        text: words(searchText(r.content, r.kind)),
-        names: words(searchNames(r.aliases)),
-        note: words(searchNote(r.note)),
-      }
+      const row = walkedRow(r)
       if (test(row)) taken.push(row)
     }
     const kept = listable === undefined || taken.length === 0 ? null : listable(taken.map((r) => r.id))

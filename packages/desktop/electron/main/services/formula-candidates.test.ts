@@ -202,14 +202,45 @@ describe('the formula picker’s nodes', () => {
     expect(cellar.result[0]).toMatchObject({ as: 'sum', rows: 10_000 })
     expect(cellar.runs).toBe(pantry.runs)
   })
+
+  // A word half the rows hold, in a place where none of them fits: the rows
+  // that may fit are read, and the word's half is never walked or listed
+  // (2.14's miss at a million blocks, FX3 step 5).
+  it('read as many statements for a word half of 2,000 rows hold as of 20,000, where none of them fits', async () => {
+    const long = row(ctx0(), HOME, 'Long', 'z1')
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    const runs: number[] = []
+    // 2,000 rows, then 18,000 more.
+    for (const [k, n] of [2_000, 18_000].entries()) {
+      grow(long, `c${String(k)}`, n, ORDER_ROW)
+      const ctx = await opened()
+      const order = counted(db, () => formulaCandidates(ctx, self, 'order', NUMBER))
+      const either = counted(db, () => formulaCandidates(ctx, self, 'order', { shape: 'either', takes: 'number' }))
+      expect(ids(order.result)).toEqual([])
+      expect(ids(either.result)).toEqual([])
+      expect(order.sources.filter((src) => src.includes(WALK_PAGE))).toEqual([])
+      expect(either.sources.filter((src) => src.includes(WALK_PAGE))).toEqual([])
+      expect(either.runs).toBe(order.runs)
+      runs.push(order.runs)
+    }
+    expect(runs[1]).toBe(runs[0])
+    expect(runs[0]).toBeLessThanOrEqual(20)
+  })
 })
 
-/** `n` number rows under `parent`, written straight into the index. */
-function grow(parent: string, prefix: string, n: number): void {
+/** A page of the picker search's walk of the newest rows. */
+const WALK_PAGE = 'ORDER BY b.updated_at DESC, b.rowid DESC LIMIT 200'
+
+/** The number a grown row holds. */
+const NUMBER_ROW = 'CAST(i % 97 AS TEXT)'
+/** Every other row the word "Order" and a number, the rest a number. */
+const ORDER_ROW = "CASE WHEN i % 2 = 0 THEN 'Order ' || (i % 97) ELSE CAST(i % 97 AS TEXT) END"
+
+/** `n` rows under `parent`, each holding `content`, written straight into the index. */
+function grow(parent: string, prefix: string, n: number, content: typeof NUMBER_ROW | typeof ORDER_ROW = NUMBER_ROW): void {
   const rows = `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(n - 1)})`
-  db.exec(
-    `${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT printf('${prefix}000000-0000-4000-a000-%012d', i), CAST(i % 97 AS TEXT), 0, 0 FROM n`,
-  )
+  db.exec(`${rows} INSERT INTO blocks (id, content, created_at, updated_at) SELECT printf('${prefix}000000-0000-4000-a000-%012d', i), ${content}, 0, 0 FROM n`)
   db.exec(
     `${rows} INSERT INTO placements (id, block_id, parent_id, position, created_at) ` +
       `SELECT printf('${prefix}100000-0000-4000-a000-%012d', i), printf('${prefix}000000-0000-4000-a000-%012d', i), '${parent}', printf('a%08d', i), 0 FROM n`,

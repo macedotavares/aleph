@@ -29,14 +29,14 @@ import {
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { readNames } from './names.js'
 import { matchQuery, PICKER_SCOPE, startsQuery, nearQuery, insideQuery } from './search-match.js'
-import { denser, walkNewest } from './newest-walk.js'
+import { denser, walkNewest, walkedRow, type WalkedRow } from './newest-walk.js'
 import { blockLabel } from './code-blocks.js'
 import type { Ctx } from './context.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './calendar-blocks.js'
-import { planning } from './candidates.js'
+import { countUpTo, planning } from './candidates.js'
 import { inFieldSql } from './node-places.js'
-import { formulaSearchSql } from './formula-fit-sql.js'
+import { formulaFitNamed, formulaFitSourcesSql, formulaSearchSql } from './formula-fit-sql.js'
 
 /**
  * `alias` is no Date or Number field's value with no place in the outline:
@@ -189,7 +189,9 @@ const PICKER_LISTS_SQL = (b: string, fit?: FormulaSlotShape) =>
  * fewer rows than a walk would read (EA5's `lookupCap`), and else by
  * walking the rows newest first, each tested by the rule, until the 40 are
  * found: one letter matched half the workspace, which the list read and
- * sorted at each keystroke (E19, docs/plans/s5-one-search.md).
+ * sorted at each keystroke (E19, docs/plans/s5-one-search.md). In a
+ * formula's place, where the words are that common, the rows that may fit
+ * are read when they are the fewer (`fittingRows`).
  */
 function pickerHits(
   ctx: Ctx,
@@ -199,6 +201,13 @@ function pickerHits(
 ): string[] {
   const { db } = ctx
   const cap = planning.lookupCap(db, PICKER_HITS)
+  const startsDense = denser(db, starts, cap)
+  let matchDense: boolean | undefined
+  const isMatchDense = () => (matchDense ??= denser(db, match, cap))
+  if (fit !== undefined && (startsDense || isMatchDense())) {
+    const side = fittingRows(db, typed, fit, cap)
+    if (side !== null) return hitsAmong(db, typed, side, { tags, fit })
+  }
   const listed = (query: string, skip: readonly string[]) =>
     db
       .prepare(
@@ -220,13 +229,13 @@ function pickerHits(
       ).all(JSON.stringify(ids)) as string[],
     )
 
-  const first = denser(db, starts, cap) ? walkNewest(db, (r) => startsWithWords(r.text, typed.words), PICKER_HITS, cap, { listable }) : null
+  const first = startsDense ? walkNewest(db, (r) => startsWithWords(r.text, typed.words), PICKER_HITS, cap, { listable }) : null
   const startsFirst = first?.map((r) => r.id) ?? listed(starts, [])
   if (startsFirst.length >= PICKER_HITS) return startsFirst
   const held = new Set(startsFirst)
   const want = PICKER_HITS - held.size
 
-  if (denser(db, match, cap)) {
+  if (isMatchDense()) {
     const carried = new Set(carriersOf(db, tags))
     const rest = walkNewest(db, (r) => carried.has(r.id) || matchesWords([...r.text, ...r.names], typed), want, cap, {
       skip: held,
@@ -235,32 +244,74 @@ function pickerHits(
     if (rest !== null) return [...startsFirst, ...rest.map((r) => r.id)]
   }
   // The words' rows and the tags' carriers, newest first, as one list.
-  const byWords = listed(match, [...held])
-  const byTags =
-    tags.length === 0
-      ? []
-      : (db
-          .prepare(
-            `SELECT b.id FROM (SELECT DISTINCT block_id AS id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))) c
+  return [...startsFirst, ...newestOf(db, [...listed(match, [...held]), ...carriersListed(db, tags, held, fit)], want)]
+}
+
+/**
+ * The rows that may fit `fit` and that a picker lists, newest first, each
+ * as the index holds its words, when the indexes name no more than `cap`
+ * of them (`formulaFitSourcesSql`); null when they name more, or can't name
+ * them. Read when the typed words are held by more rows than a walk reads:
+ * a word half the workspace holds, in a place where none of those rows fits,
+ * walked twice and then read whole from the index's list (FX3 step 5).
+ */
+function fittingRows(db: Database, typed: Typed, fit: FormulaSlotShape, cap: number): WalkedRow[] | null {
+  if (!formulaFitNamed(fit, typed) || countUpTo(db, formulaFitSourcesSql(fit), [], cap) > cap) return null
+  const rows = statement(
+    db,
+    `SELECT b.id, b.content, b.kind, b.aliases, b.note FROM blocks b
+      WHERE b.rowid IN (${formulaFitSourcesSql(fit)}) AND ${PICKER_LISTS_SQL('b', fit)}
+      ORDER BY b.updated_at DESC, b.rowid DESC`,
+  ).all() as Array<{ id: string; content: string; kind: string | null; aliases: string | null; note: string }>
+  return rows.map(walkedRow)
+}
+
+/** A picker's 40 among the rows that may fit (`fittingRows`), as the list reads them from the index: the same rule, the same order. */
+function hitsAmong(db: Database, typed: Typed, side: readonly WalkedRow[], { tags, fit }: { tags: readonly string[]; fit: FormulaSlotShape }): string[] {
+  const startsFirst = side
+    .filter((r) => startsWithWords(r.text, typed.words))
+    .slice(0, PICKER_HITS)
+    .map((r) => r.id)
+  if (startsFirst.length >= PICKER_HITS) return startsFirst
+  const held = new Set(startsFirst)
+  const byWords = side
+    .filter((r) => !held.has(r.id) && matchesWords([...r.text, ...r.names], typed))
+    .slice(0, PICKER_HITS)
+    .map((r) => r.id)
+  return [...startsFirst, ...newestOf(db, [...byWords, ...carriersListed(db, tags, held, fit)], PICKER_HITS - held.size)]
+}
+
+/** The newest 40 carriers of `tags` a picker lists, but those in `held`. */
+function carriersListed(db: Database, tags: readonly string[], held: ReadonlySet<string>, fit?: FormulaSlotShape): string[] {
+  if (tags.length === 0) return []
+  return db
+    .prepare(
+      `SELECT b.id FROM (SELECT DISTINCT block_id AS id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))) c
             CROSS JOIN blocks b ON b.id = c.id
             WHERE ${PICKER_LISTS_SQL('b', fit)} AND b.id NOT IN (SELECT value FROM json_each(?))
             ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
-          )
-          .pluck()
-          .all(JSON.stringify(tags), JSON.stringify([...held])) as string[])
+    )
+    .pluck()
+    .all(JSON.stringify(tags), JSON.stringify([...held])) as string[]
+}
+
+/** The newest `want` of `ids`, once each, by when they changed. */
+function newestOf(db: Database, ids: readonly string[], want: number): string[] {
   const order = new Map(
     (
-      db
-        .prepare('SELECT id, updated_at AS at, rowid FROM blocks WHERE id IN (SELECT value FROM json_each(?))')
-        .all(JSON.stringify([...byWords, ...byTags])) as Array<{ id: string; at: number; rowid: number }>
+      db.prepare('SELECT id, updated_at AS at, rowid FROM blocks WHERE id IN (SELECT value FROM json_each(?))').all(JSON.stringify(ids)) as Array<{
+        id: string
+        at: number
+        rowid: number
+      }>
     ).map((r) => [r.id, r]),
   )
-  const rest = [...new Set([...byWords, ...byTags])].sort((a, b) => {
+  const rest = [...new Set(ids)].sort((a, b) => {
     const x = present(order.get(a))
     const y = present(order.get(b))
     return y.at - x.at || y.rowid - x.rowid
   })
-  return [...startsFirst, ...rest.slice(0, want)]
+  return rest.slice(0, want)
 }
 
 /** The blocks carrying one of `tags`, for the walk's test. */
