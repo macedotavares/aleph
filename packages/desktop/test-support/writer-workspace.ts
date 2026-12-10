@@ -23,6 +23,7 @@ import {
   getBlock,
 } from '../electron/main/services/block-reads.js'
 import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
+import { placeOnDay } from '../electron/main/services/place-on-day.js'
 import { addTag, deleteTag, removeTag, renameTag } from '../electron/main/services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from '../electron/main/services/block-edits.js'
 import { addTagProperty, removeTagProperty, updateTagPropertyRequired } from '../electron/main/services/tag-schema.js'
@@ -276,6 +277,14 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('the day emptied')
       deleteRendering(ctx, placementOf(ctx.db, DAY_ROW, DAY))
       check('the old day emptied')
+      // Bring back on… (backlog #128): the node placed last on a day, the day
+      // made when it has no page; a day it stands on already takes nothing.
+      placeOnDay(ctx, STEP, 2026, 10, 4)
+      check('a node brought back on a new day')
+      placeOnDay(ctx, STEP, 2026, 9, 30)
+      check('a node brought back on the old day')
+      if (placeOnDay(ctx, STEP, 2026, 10, 4) !== null) throw new Error('a node placed twice on one day')
+      check('a node brought back on a day it stands on')
     },
   ],
   [
