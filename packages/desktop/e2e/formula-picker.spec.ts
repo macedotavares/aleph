@@ -1,0 +1,327 @@
+// The formula picker and the signature (FX3 step 7,
+// docs/plans/fx3-picking-and-pointing.md 2.5 to 2.7 and 2.11), in the
+// packaged app, on an invented page.
+//
+// A word typed in a formula opens a list under it: the functions and words
+// that fit the place, then the nodes, each node with the value it would bring.
+// ↓ and ↑ move the highlight, Enter and Tab put it in, Esc closes the list and
+// keeps the word. `@` opens it for nodes alone, with a search that spans
+// words. The formula being edited, and every formula that reads it, is never
+// offered. While the caret is inside a function's parentheses, a label above
+// the line shows its signature, the argument under the caret in bold. The
+// editor's ARIA follows both. The values stand on their titles' capitals
+// within 0.75 px, and the signature's inks stand off the glass and off each
+// other, from the pixels, in both themes.
+
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from 'playwright'
+import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { colourDistance, mainColour, pixelsIn, textInk, type Ink, type Rgb } from './ink.js'
+import { drawer } from '../test-support/org-headings.js'
+import { present } from '@aleph/shared'
+
+const GROCERIES = 'f3000000-0000-4000-a000-000000000001'
+const TOTAL = 'f3000000-0000-4000-a000-000000000008'
+const DOUBLE = 'f3000000-0000-4000-a000-000000000009'
+const FORMULA = ':KIND: formula\n'
+
+const TREE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Groceries
+${drawer(GROCERIES)}**** 12.40
+${drawer('f3000000-0000-4000-a000-000000000002')}**** 8.15
+${drawer('f3000000-0000-4000-a000-000000000003')}**** 23.00
+${drawer('f3000000-0000-4000-a000-000000000004')}*** Groceries for the weekend
+${drawer('f3000000-0000-4000-a000-000000000005')}*** Summer trip
+${drawer('f3000000-0000-4000-a000-000000000006')}*** Rent =800
+${drawer('f3000000-0000-4000-a000-000000000007', FORMULA)}*** Total =SUM(ABOVE)
+${drawer(TOTAL, FORMULA)}*** Double =[[id:${TOTAL}][Total]]*2
+${drawer(DOUBLE, FORMULA)}*** a plain line
+${drawer('f3000000-0000-4000-a000-000000000010')}`
+
+const exactly = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\u200B?$`)
+const picker = (page: Page) => page.locator('.formula-picker')
+const options = (page: Page) => page.locator('.formula-picker [role="option"]')
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** The picker's row whose title is `title`: a function's title is followed by its signature, in the same line. */
+const option = (page: Page, title: string) =>
+  options(page).filter({ has: page.locator('.suggestion-row-title', { hasText: new RegExp(`^${escaped(title)}\u200B?(${escaped(title)}\\(.*)?$`) }) })
+const signature = (page: Page) => page.locator('.formula-signature')
+const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).textContent.replace(/\u200B/g, ''))
+const focused = (page: Page) => page.locator('.app-main .block-editor-input:focus')
+const row = (page: Page, id: string) => page.locator(`.app-main .outline-item-row[data-row-block-id="${id}"]`).first()
+const rest = (page: Page, id: string) => row(page, id).locator('.formula-rest')
+
+async function withTree(fn: (page: Page, ws: Workspace) => Promise<void>) {
+  const ws = await launchWith(TREE)
+  try {
+    await gotoSection(ws.page, 'Notebook')
+    await fn(ws.page, ws)
+  } finally {
+    await ws.close()
+  }
+}
+
+/** A new formula row under the last line, its `=` typed, the caret after it. */
+async function newFormula(page: Page): Promise<void> {
+  await page
+    .locator('.app-main .block-editor-input', { hasText: exactly('a plain line') })
+    .first()
+    .click()
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => focusedText(page)).toBe('')
+  await page.keyboard.type('=')
+  await expect(page.locator('.app-main .outline-item-row:has(.block-editor-input:focus) [data-glyph]')).toHaveAttribute('data-glyph', 'formula')
+}
+
+/** Moves the highlight down onto the row titled `title`. */
+async function highlight(page: Page, title: string): Promise<void> {
+  await expect(option(page, title)).toBeVisible()
+  // Each row's title alone, without a function's signature beside it.
+  const titles = await options(page).evaluateAll((els) => els.map((el) => el.querySelector('.suggestion-row-title')?.firstChild?.textContent ?? ''))
+  const at = titles.findIndex((t) => t.replace(/\u200B/g, '') === title)
+  expect(at, `"${title}" among ${titles.join(', ')}`).toBeGreaterThanOrEqual(0)
+  const now = await options(page).evaluateAll((els) => els.findIndex((el) => el.getAttribute('aria-selected') === 'true'))
+  for (let i = now; i < at; i++) await page.keyboard.press('ArrowDown')
+  await expect(option(page, title)).toHaveAttribute('aria-selected', 'true')
+}
+
+test('=SU lists SUM and SUMIF under Functions with their descriptions; Enter types SUM( and the signature marks number', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SU')
+    await expect(option(page, 'SUM')).toContainText('Adds up numbers and lists')
+    await expect(option(page, 'SUMIF')).toContainText('Adds up the nodes in a list that meet a criterion')
+    // The node found for the word comes after the pause, under its own label.
+    await expect(option(page, 'Summer trip')).toBeVisible()
+    await expect(picker(page).locator('.global-search-group-label')).toHaveText(['Functions', 'Nodes'])
+    await expect(options(page).first()).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=SUM(')
+    await expect(picker(page)).toHaveCount(0)
+    await expect(signature(page)).toHaveText('SUM(number, …)')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('number')
+    await page.keyboard.type('1)')
+    await expect(signature(page)).toHaveCount(0)
+  })
+})
+
+test('a number place lists SUM(Groceries) and the numbers under it with their values, never the prose row; an any place lists it', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('1+Gro')
+    await expect(option(page, 'SUM(Groceries)')).toBeVisible()
+    await expect(option(page, '12.40').locator('.suggestion-row-value')).toHaveText('12.4')
+    await expect(option(page, '23.00').locator('.suggestion-row-value')).toHaveText('23')
+    // A value that repeats the title is left out.
+    await expect(option(page, '8.15')).toBeVisible()
+    await expect(option(page, '8.15').locator('.suggestion-row-value')).toHaveCount(0)
+    await expect(option(page, 'Groceries for the weekend')).toHaveCount(0)
+    // The list's count, and its sum once highlighted.
+    await expect(option(page, 'SUM(Groceries)').locator('.suggestion-row-value')).toHaveText(/^3 nodes/)
+    await highlight(page, 'SUM(Groceries)')
+    await expect(option(page, 'SUM(Groceries)').locator('.suggestion-row-value')).toHaveText('3 nodes · 43.55')
+
+    // ↓ onto a number, then Enter: its link goes in, and at rest the formula shows its value.
+    await highlight(page, '23.00')
+    await page.keyboard.press('Enter')
+    await expect(focused(page).locator('.inline-link')).toHaveText('23.00')
+    await expect.poll(() => focusedText(page)).toBe('=1+23.00')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('24') })).toHaveCount(1)
+
+    await newFormula(page)
+    await page.keyboard.type('Gro')
+    await expect(option(page, 'Groceries for the weekend')).toBeVisible()
+  })
+})
+
+test('Tab puts the highlighted one in', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SU')
+    await expect(option(page, 'SUM')).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(option(page, 'SUMIF')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Tab')
+    await expect.poll(() => focusedText(page)).toBe('=SUMIF(')
+    // The row stayed where it was: Tab didn't indent it.
+    await expect(page.locator('.app-main .outline-item-row:has(.block-editor-input:focus)')).toHaveCount(1)
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('list')
+  })
+})
+
+test('@ opens the formula picker for nodes alone, its search spanning words; no mention menu opens in a formula', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('@')
+    // The rows nearest the formula, at once.
+    await expect(option(page, 'a plain line')).toBeVisible()
+    await expect(picker(page).locator('.global-search-group-label')).toHaveCount(0)
+    await page.keyboard.type('Groceries for')
+    await expect(option(page, 'Groceries for the weekend')).toBeVisible()
+    await expect(page.locator('.mention-autocomplete:not(.formula-picker)')).toHaveCount(0)
+    await highlight(page, 'Groceries for the weekend')
+    await page.keyboard.press('Enter')
+    await expect(focused(page).locator('.inline-link')).toHaveText('Groceries for the weekend')
+    await expect.poll(() => focusedText(page)).toBe('=Groceries for the weekend')
+  })
+})
+
+test('Esc closes the picker and keeps the word; a second Esc shows the rest view', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SU')
+    await expect(picker(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(picker(page)).toHaveCount(0)
+    expect(await focusedText(page)).toBe('=SU')
+    // Shut until the next input: Enter is the row's again.
+    await page.keyboard.press('Escape')
+    await expect(focused(page)).toHaveCount(0)
+    await expect(page.locator('.app-main .formula-rest')).toHaveCount(4)
+  })
+})
+
+test('editing Total, a formula that reads it is never offered', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('Dou')
+    await expect(option(page, 'Double')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await rest(page, TOTAL).click()
+    await expect.poll(() => focusedText(page)).toBe('Total =SUM(ABOVE)')
+    await page.keyboard.type('+Dou')
+    // Past the pause the nodes have been asked for and answered.
+    await page.waitForTimeout(800)
+    await expect(option(page, 'Double')).toHaveCount(0)
+    await expect(option(page, 'Total')).toHaveCount(0)
+  })
+})
+
+test('the signature marks the argument under the caret, and goes after the closing parenthesis', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('IF(1,')
+    await expect(signature(page)).toHaveText('IF(test, then, [else])')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('then')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('test')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type('2,3')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('[else]')
+    await page.keyboard.type(')')
+    await expect(signature(page)).toHaveCount(0)
+  })
+})
+
+test('the editor’s ARIA follows the picker and the signature', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    const editor = focused(page)
+    await page.keyboard.type('IF(1,Su')
+    await expect(option(page, 'Summer trip')).toBeVisible()
+    await expect(editor).toHaveAttribute('aria-expanded', 'true')
+    await expect(editor).toHaveAttribute('aria-autocomplete', 'list')
+    const listbox = present(await picker(page).locator('[role="listbox"]').getAttribute('id'))
+    await expect(picker(page).locator('[role="listbox"]')).toHaveAttribute('aria-label', 'Formula suggestions')
+    await expect(editor).toHaveAttribute('aria-controls', listbox)
+    const selected = present(await options(page).first().getAttribute('id'))
+    await expect(editor).toHaveAttribute('aria-activedescendant', selected)
+    const tip = present(await signature(page).locator('[role="tooltip"]').getAttribute('id'))
+    await expect(editor).toHaveAttribute('aria-describedby', new RegExp(`(^| )${tip.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`))
+    await page.keyboard.press('Escape')
+    await expect(editor).not.toHaveAttribute('aria-expanded', /.*/)
+    await expect(editor).not.toHaveAttribute('aria-activedescendant', /.*/)
+    await page.keyboard.type(')')
+    await expect(signature(page)).toHaveCount(0)
+    await expect(editor).not.toHaveAttribute('aria-describedby', new RegExp(tip.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  })
+})
+
+const THEMES = ['light', 'dark'] as const
+const centre = (ink: Ink) => (ink.top + ink.bottom) / 2
+
+async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((t) => {
+    document.documentElement.setAttribute('data-theme', t)
+  }, theme)
+  await page.waitForTimeout(500)
+}
+
+/** The pixel of `el` farthest from `ground`, in OKLab, and its colour: the ink at its core. */
+async function farthestInk(page: Page, el: Locator, ground: Rgb): Promise<{ distance: number; colour: Rgb }> {
+  const box = present(await el.boundingBox())
+  const px = await pixelsIn(page, box)
+  let far = 0
+  let colour: Rgb = ground
+  for (let y = box.y; y < box.y + box.height; y += 1 / px.scale) {
+    for (let x = box.x; x < box.x + box.width; x += 1 / px.scale) {
+      const c = px.at(x, y)
+      const d = colourDistance(c, ground)
+      if (d > far) [far, colour] = [d, c]
+    }
+  }
+  return { distance: far, colour }
+}
+
+test('the values stand on their titles’ capitals within 0.75 px; the value column and the signature’s inks stand off their grounds and each other, in both themes', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SUM(1)+Gro')
+    await highlight(page, 'SUM(Groceries)')
+    const sum = option(page, 'SUM(Groceries)')
+    await expect(sum.locator('.suggestion-row-value')).toHaveText('3 nodes · 43.55')
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const offsets = {
+        'a list’s sum against its title':
+          centre(await textInk(page, sum.locator('.suggestion-row-value'), '43')) - centre(await textInk(page, sum.locator('.suggestion-row-title'), 'SUM')),
+        'a number’s value against its title':
+          centre(await textInk(page, option(page, '12.40').locator('.suggestion-row-value'), '12')) -
+          centre(await textInk(page, option(page, '12.40').locator('.suggestion-row-title'), '12')),
+      }
+      for (const [what, dy] of Object.entries(offsets)) {
+        console.log(`${what}, ${theme}: ${dy.toFixed(2)} px`)
+        expect(Math.abs(dy), `${what}, ${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      }
+      // The value column against the picker's ground, on a row that isn't highlighted.
+      const plain = option(page, '12.40')
+      const plainBox = present(await plain.boundingBox())
+      const pickerGround = await mainColour(page, plainBox)
+      const value = await farthestInk(page, plain.locator('.suggestion-row-value'), pickerGround)
+      // The signature: its current argument and its other text against the glass, and against each other.
+      // Into SUM(1|): five steps back from the word's end.
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft')
+      await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('number')
+      const glass = await mainColour(page, present(await signature(page).boundingBox()))
+      const current = await farthestInk(page, signature(page).locator('.formula-signature-arg.is-current'), glass)
+      const other = await farthestInk(
+        page,
+        signature(page)
+          .locator('span', { hasText: exactly('SUM') })
+          .last(),
+        glass,
+      )
+      const colours = {
+        'the value column off the picker’s ground': value.distance,
+        'the signature’s current argument off the glass': current.distance,
+        'the signature’s other text off the glass': other.distance,
+        'the current argument off the other text': colourDistance(current.colour, other.colour),
+      }
+      for (const [what, d] of Object.entries(colours)) {
+        console.log(`${what}, ${theme}: ${d.toFixed(3)} OKLab`)
+        expect(d, `${what}, ${theme}`).toBeGreaterThanOrEqual(0.07)
+      }
+      // Back to the word's end, the picker open again for the next theme.
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type('o')
+      await highlight(page, 'SUM(Groceries)')
+      await expect(sum.locator('.suggestion-row-value')).toHaveText('3 nodes · 43.55')
+    }
+  })
+})

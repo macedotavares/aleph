@@ -189,6 +189,20 @@ describe('what the picker lists', () => {
     await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
     expect(previewed).toHaveLength(1)
   })
+
+  it('asks for no sum while a word is typed at 60 ms a key, the highlight on the same row', async () => {
+    // `=SUM(ABOVE)` as the catalogue types it: ABOVE alone fits from `ABO`, and typing it on is no rest.
+    for (const text of ['=SUM(A', '=SUM(AB', '=SUM(ABO', '=SUM(ABOV', '=SUM(ABOVE', '=SUM(ABOVE)']) {
+      type(text)
+      await vi.advanceTimersByTimeAsync(60)
+    }
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed).toHaveLength(0)
+    // Typing rests on the word: its sum is worked out.
+    type('=SUM(ABOVE')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed.map((p) => p.body)).toEqual(['SUM(ABOVE)'])
+  })
 })
 
 describe('the keys', () => {

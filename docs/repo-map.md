@@ -41,13 +41,13 @@ Showing 50 of 673, most imported first.
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 14 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 13 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 13 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 13 files
 - `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 12 files
@@ -198,7 +198,7 @@ Showing 60 of 1511, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1698, most imported first.
+Showing 60 of 1706, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
@@ -215,8 +215,8 @@ Showing 60 of 1698, most imported first.
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
+- `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 15 files
-- `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 14 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files

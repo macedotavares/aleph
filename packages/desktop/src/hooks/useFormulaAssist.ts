@@ -1,0 +1,167 @@
+// The formula picker's and the signature's life with one formula editor (FX3,
+// docs/plans/fx3-picking-and-pointing.md 2.5, 2.7 and 2.11): one store
+// (`lib/formula-assist.ts`) while the row is a formula that can be edited, fed
+// by the editor's input, caret moves, focus and blur; the picker's ARIA set on
+// the editor by the store's changes; and the keys the picker takes, for the
+// row's `onKeyDown` to ask first. The row never draws again for any of it: the
+// popups read the store through `useSyncExternalStore`, by a handle that
+// stays the same while the store comes and goes.
+
+import { useCallback, useEffect, useId, useState, type KeyboardEvent, type RefObject } from 'react'
+import { FormulaAssist, type FormulaAssistSnapshot } from '../lib/formula-assist.js'
+
+const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
+
+/** The ids the picker and the signature take, and the editor's ARIA names. */
+export interface FormulaAssistIds {
+  readonly listbox: string
+  readonly signature: string
+  /** A row's id in the listbox, from its key. */
+  readonly option: (key: string) => string
+}
+
+/**
+ * What the popups read: the store's snapshot through a handle that stays the
+ * same while the store comes and goes, the store itself for a pick or a
+ * hover, and the editor the popups anchor in.
+ */
+export class FormulaAssistHandle {
+  private store: FormulaAssist | null = null
+  private el: HTMLElement | null = null
+  private unsubscribe: (() => void) | null = null
+  /** Told when the store comes, goes or changes. */
+  private readonly changes = new EventTarget()
+
+  constructor(readonly ids: FormulaAssistIds) {}
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.changes.addEventListener('change', listener)
+    return () => {
+      this.changes.removeEventListener('change', listener)
+    }
+  }
+
+  readonly getSnapshot = (): FormulaAssistSnapshot => this.store?.getSnapshot() ?? CLOSED
+
+  /** The store, while the editor has one. */
+  assist(): FormulaAssist | null {
+    return this.store
+  }
+
+  /** The editor the store reads. */
+  editor(): HTMLElement | null {
+    return this.el
+  }
+
+  attach(store: FormulaAssist, el: HTMLElement): void {
+    this.store = store
+    this.el = el
+    this.unsubscribe = store.subscribe(this.notify)
+    this.notify()
+  }
+
+  detach(): void {
+    this.unsubscribe?.()
+    this.unsubscribe = null
+    this.store = null
+    this.el = null
+    this.notify()
+  }
+
+  private readonly notify = (): void => {
+    this.changes.dispatchEvent(new Event('change'))
+  }
+}
+
+/**
+ * The store for the formula editor in `divRef`, while `on`. Returns the
+ * handle the popups read, null while off, and the keys the picker takes:
+ * true when it took one, its default prevented.
+ */
+export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self: string, on: boolean) {
+  const base = useId()
+  const [handle] = useState(
+    () =>
+      new FormulaAssistHandle({
+        listbox: `${base}-formula-picker`,
+        signature: `${base}-formula-signature`,
+        option: (key) => `${base}-formula-option-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`,
+      }),
+  )
+
+  useEffect(() => {
+    const el = divRef.current
+    if (!on || el === null) return
+    const store = new FormulaAssist(el, self)
+    handle.attach(store, el)
+    // Read after the editor's own input handler (React's, at the root), so
+    // the text read is the text it left.
+    const onInput = (e: Event) => {
+      if (e.target instanceof Node && el.contains(e.target)) store.read(true)
+    }
+    const onSelection = () => {
+      if (document.activeElement === el) store.read(false)
+    }
+    const onFocus = () => {
+      store.read(false)
+    }
+    const onBlur = () => {
+      store.blur()
+    }
+    const stopAria = store.subscribe(() => {
+      editorAria(el, store.getSnapshot(), handle.ids)
+    })
+    window.addEventListener('input', onInput)
+    document.addEventListener('selectionchange', onSelection)
+    el.addEventListener('focus', onFocus)
+    el.addEventListener('blur', onBlur)
+    if (document.activeElement === el) store.read(false)
+    return () => {
+      window.removeEventListener('input', onInput)
+      document.removeEventListener('selectionchange', onSelection)
+      el.removeEventListener('focus', onFocus)
+      el.removeEventListener('blur', onBlur)
+      stopAria()
+      editorAria(el, CLOSED, handle.ids)
+      store.dispose()
+      handle.detach()
+    }
+  }, [divRef, self, on, handle])
+
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>): boolean => {
+      const store = handle.assist()
+      if (store === null || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return false
+      if (!store.key(e.key, e.shiftKey)) return false
+      e.preventDefault()
+      e.stopPropagation()
+      return true
+    },
+    [handle],
+  )
+
+  return { formulaAssist: on ? handle : null, onFormulaKeyDown: onKeyDown }
+}
+
+/**
+ * The editor's ARIA (2.11): a combobox's while the picker is open, its
+ * highlighted row the active one; the signature named among the ids that
+ * describe it while it shows, any other kept.
+ */
+function editorAria(el: HTMLElement, snapshot: FormulaAssistSnapshot, ids: FormulaAssistIds): void {
+  const picker = snapshot.picker
+  if (picker === null) {
+    for (const name of ['aria-autocomplete', 'aria-expanded', 'aria-controls', 'aria-activedescendant']) el.removeAttribute(name)
+  } else {
+    el.setAttribute('aria-autocomplete', 'list')
+    el.setAttribute('aria-expanded', 'true')
+    el.setAttribute('aria-controls', ids.listbox)
+    const row = picker.rows[picker.highlight]
+    if (row === undefined) el.removeAttribute('aria-activedescendant')
+    else el.setAttribute('aria-activedescendant', ids.option(row.key))
+  }
+  const described = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((id) => id !== '' && id !== ids.signature)
+  if (snapshot.signature !== null) described.push(ids.signature)
+  if (described.length === 0) el.removeAttribute('aria-describedby')
+  else el.setAttribute('aria-describedby', described.join(' '))
+}

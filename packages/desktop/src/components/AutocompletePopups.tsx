@@ -6,7 +6,7 @@ import type { ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
-import { float, type FloatBoundary } from '../lib/floating.js'
+import { float, type FloatBoundary, type FloatOptions, type PlacedBox } from '../lib/floating.js'
 import { useSelectedInView } from '../hooks/useSelectedInView.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useDismiss } from '../hooks/useDismiss.js'
@@ -93,6 +93,10 @@ export function PortaledAutocomplete({
   anchorOffset,
   surfaceRef,
   boundary,
+  caretIn,
+  gap,
+  placement,
+  onPlaced,
 }: {
   children: ReactNode
   /** Appended to the `overlay-surface` base; never replaces it. */
@@ -113,12 +117,22 @@ export function PortaledAutocomplete({
   surfaceRef?: RefObject<HTMLDivElement>
   /** What the popup stays inside, besides the window, read at each placement (`float`'s `boundary`). */
   boundary?: FloatBoundary | undefined
+  /** The editor `anchorOffset` counts in, for a popup drawn beside its editor (a formula's picker, FX3). */
+  caretIn?: HTMLElement | null | undefined
+  /** Space between the anchor and the popup (`float`'s `gap`). */
+  gap?: number | undefined
+  /** Where the popup opens against its anchor (`float`'s `placement`): below by default. */
+  placement?: FloatOptions['placement'] | undefined
+  /** After each placement, with the box as placed. */
+  onPlaced?: ((box: PlacedBox) => void) | undefined
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
   const ownRef = useRef<HTMLDivElement>(null)
   const popupRef = surfaceRef ?? ownRef
   useOverlayLeave(popupRef)
   const updateRef = useRef<(() => void) | null>(null)
+  const onPlacedRef = useRef(onPlaced)
+  onPlacedRef.current = onPlaced
 
   useLayoutEffect(() => {
     const popup = popupRef.current
@@ -126,6 +140,7 @@ export function PortaledAutocomplete({
 
     const findTarget = (): Element | null => {
       if (anchorEl) return anchorEl
+      if (caretIn) return caretIn
       const el = anchorRef.current
       if (!el) return null
       // Prefer the field being typed into for alignment with the typed text:
@@ -147,13 +162,19 @@ export function PortaledAutocomplete({
     // Watches scroll ancestors, resizes of *both* elements, and layout
     // shifts — which is what makes the async-results case correct without
     // any measurement of our own.
-    const { update, stop } = float(reference, popup, { boundary })
+    const placedRef = onPlacedRef
+    const { update, stop } = float(reference, popup, {
+      boundary,
+      ...(gap === undefined ? {} : { gap }),
+      ...(placement === undefined ? {} : { placement }),
+      onPlaced: (box) => placedRef.current?.(box),
+    })
     updateRef.current = update
     return () => {
       updateRef.current = null
       stop()
     }
-  }, [anchorEl, anchorOffset, boundary, popupRef])
+  }, [anchorEl, anchorOffset, boundary, popupRef, caretIn, gap, placement])
 
   // The caret moves on every keystroke, but that's a parent re-render rather
   // than a scroll or a resize, so autoUpdate never hears about it. Re-position
@@ -201,14 +222,32 @@ export function PortaledAutocomplete({
 
 /**
  * A row of a typing menu: picked on the press, which keeps the caret in the
- * editor, and kept in view by its menu while selected.
+ * editor, and kept in view by its menu while selected. A listbox's row says
+ * so with `optionId` (its `role="option"`, its id, `aria-selected`); `onHover`
+ * hears the pointer move over it.
  */
-function PopupRow({ selected, rowRef, onPick, children }: { selected: boolean; rowRef: (el: HTMLButtonElement | null) => void; onPick: () => void; children: ReactNode }) {
+export function PopupRow({
+  selected,
+  rowRef,
+  onPick,
+  children,
+  optionId,
+  onHover,
+}: {
+  selected: boolean
+  rowRef: (el: HTMLButtonElement | null) => void
+  onPick: () => void
+  children: ReactNode
+  optionId?: string | undefined
+  onHover?: (() => void) | undefined
+}) {
   return (
     <button
       ref={rowRef}
       className={`mention-autocomplete-item${selected ? SELECTED : ''}`}
       onMouseDown={(e) => { e.preventDefault(); onPick() }}
+      {...(optionId === undefined ? {} : { id: optionId, role: 'option', 'aria-selected': selected, tabIndex: -1 })}
+      {...(onHover === undefined ? {} : { onMouseMove: onHover })}
     >
       {children}
     </button>

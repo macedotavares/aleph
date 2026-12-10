@@ -8,6 +8,7 @@ import { historyStore, flushTextEdit, attachToTextEdit } from '../../services/hi
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
+import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
 import { shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
@@ -223,6 +224,8 @@ export function useRowEditor(
   })
 
   useAutoRenamePills(divRef, item.block.id)
+  // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.
+  const { formulaAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
 
   // Selection-mention: separate search filter from the locked label so the
   // user can refine the suggestion list without changing what the pill says.
@@ -400,13 +403,14 @@ export function useRowEditor(
       // The mention and tag popups first, then the surface's own, then the
       // editor. A property value's saved-value suggestions sat exactly here
       // before the fold: behind an open mention list, ahead of plain typing.
+      if (onFormulaKeyDown(e)) return
       if (fieldPickerEnabled && e.key === 'Escape') fieldPicker.dismiss()
       if (handlePopupKeys(e)) return
       if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return
       if (fieldPickerEnabled && fieldPicker.onKeyDown(e, rowContextRef.current)) return
       void handleKeyDown(e)
     },
-    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef],
+    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef, onFormulaKeyDown],
   )
 
   return {
@@ -418,6 +422,7 @@ export function useRowEditor(
     createAndSelectionMention,
     createTagFromQuery,
     editedSinceFocusRef,
+    formulaAssist,
     giveCaretBackFromTagInput,
     handleBeforeInput,
     handleCopy,

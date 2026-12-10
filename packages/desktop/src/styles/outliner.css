@@ -3800,6 +3800,60 @@ span.file-chip-thumb {
   min-width: 0;
 }
 
+/* A formula picker's row (FX3, design-system D150): the title, then at the
+   line's end what the row would bring, a value or a list's count and sum, in
+   figures of one width, muted. The line is set on the text's baseline, so
+   the figures stand on the title's capitals. */
+.suggestion-row-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.suggestion-row-line > .suggestion-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.suggestion-row-value {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The formula picker (FX3, D150): the @ menu's surface and rows, wide
+   enough for a value beside a title. */
+.formula-picker {
+  min-width: 260px;
+}
+
+/* The signature above the caret's line while it is inside a function's
+   parentheses (FX3, D150): one line on the overlays' glass, the caption
+   size in the UI font, the argument under the caret in the ink at
+   semibold, the rest muted. It comes and goes with the keystroke, at once
+   (motion rule 1), so it has no pop and no leave, and takes no pointer. */
+.overlay-surface.formula-signature {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-ui);
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: none;
+}
+
+.overlay-surface.formula-signature[data-leaving] {
+  animation: none;
+}
+
+.formula-signature-arg.is-current {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
 /* Inline block properties — shown below block text, above children */
 .outliner-block-properties {
   padding-left: 48px; /* align with block text (28px actions + 20px toggle) */

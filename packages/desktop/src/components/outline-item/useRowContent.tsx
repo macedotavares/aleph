@@ -124,7 +124,7 @@ export function useRowContent(
     toggleCollapsedKey,
   } = fromStructure
   const { onDeleteRow, onEnterRow, rowContextRef } = fromGestures
-  const { handleKeyDownWithMention, isFormula, mentionQuery, tagQuery } = fromEditor
+  const { formulaAssist, handleKeyDownWithMention, isFormula, mentionQuery, tagQuery } = fromEditor
 
   // Empty block auto-trash on blur. Inline-link pills are already in the DOM
   // (useBlockEditor mounted them and they survive focus/blur), so there's no
@@ -834,7 +834,7 @@ export function useRowContent(
   // tags after it.
   const pillInCell = isPill && !isEditingPill
   // A formula's rest or its faint result, after the editor (FX2), and the cell's classes with it.
-  const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef })
+  const formula = useRowFormula({ item, isFormula, editing: editingFrom !== null, readOnly, content: liveBlockContent, divRef, assist: formulaAssist })
   const cellClass = ['block-title-cell', inlineTags && 'has-inline-tags', isFormula && 'is-formula', formula.rest && 'is-formula-rest']
     .filter(Boolean)
     .join(' ')

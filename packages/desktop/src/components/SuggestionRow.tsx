@@ -42,6 +42,12 @@ interface SuggestionRowProps {
   highlight?: string | undefined
   /** The words a result found by a typo holds for the typed ones, marked whole. */
   near?: readonly string[] | undefined
+  /** At the line's end in figures of one width: what a formula picker's row would bring (FX3). Left out when it repeats the title. */
+  value?: string | undefined
+  /** On the meta line in place of the path: what a formula picker's function or word does (FX3). */
+  detail?: string | undefined
+  /** What a screen reader says for `value`, when its text alone says too little (`…` while pending). */
+  valueName?: string | undefined
 }
 
 /**
@@ -66,16 +72,28 @@ function marked(title: string, query: string, near: readonly string[]): ReactNod
   return out
 }
 
-export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight, near = [] }: SuggestionRowProps) {
-  const breadcrumb = buildBreadcrumb(ancestors, heldIn)
+export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
+  const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
+  const titleLine = (
+    <span className="suggestion-row-title">
+      {title ? (highlight ? marked(title, highlight, near) : title) : <em>Untitled</em>}
+      {aside !== undefined && <span className="suggestion-row-aside">{aside}</span>}
+    </span>
+  )
 
   return (
     <span className="suggestion-row">
-      <span className="suggestion-row-title">
-        {title ? (highlight ? marked(title, highlight, near) : title) : <em>Untitled</em>}
-        {aside !== undefined && <span className="suggestion-row-aside">{aside}</span>}
-      </span>
+      {value === undefined || value === '' || value === title ? (
+        titleLine
+      ) : (
+        <span className="suggestion-row-line">
+          {titleLine}
+          <span className="suggestion-row-value" {...(valueName === undefined ? {} : { role: 'img', 'aria-label': valueName })}>
+            {value}
+          </span>
+        </span>
+      )}
       {hasMeta && (
         <span className="suggestion-row-meta">
           {tags.length > 0 && (
@@ -86,7 +104,7 @@ export function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn,
             </span>
           )}
           {breadcrumb && (
-            <span className="suggestion-row-crumbs" title={breadcrumb}>
+            <span className="suggestion-row-crumbs" title={detail === undefined ? breadcrumb : undefined}>
               {breadcrumb}
             </span>
           )}

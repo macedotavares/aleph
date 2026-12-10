@@ -156,6 +156,9 @@ export class FormulaAssist {
           : { parts: signatureParts(signature, call.arg, options.separator), anchor: this.toShown(call.from, caret) },
       slot: collapsed() ? (at !== null ? atSlot : place.slot) : null,
     })
+    // Typing is no rest: a sum still waiting for the highlight to rest waits again from this key.
+    const picker = this.snapshot.picker
+    if (typed && this.previewTimer !== null && picker !== null) this.askPreview(picker)
   }
 
   /** ↓ or ↑: the highlight moves, held at the first and the last row. */

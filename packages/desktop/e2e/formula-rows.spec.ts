@@ -147,7 +147,7 @@ test('Enter in a formula makes a plain row below and leaves it whole; Backspace 
   })
 })
 
-test('in a formula / and # are characters, and @ after an operator opens the mention list', async () => {
+test('in a formula / and # are characters, and @ after an operator opens the formula picker', async () => {
   await withTree(async (page) => {
     await rest(page, TOTAL).click()
     await page.keyboard.type(' /2 #')
@@ -156,7 +156,8 @@ test('in a formula / and # are characters, and @ after an operator opens the men
     expect(await focusedText(page)).toBe('Total =SUM(ABOVE) /2 #')
     await page.keyboard.press('Backspace')
     await page.keyboard.type('*@8.1')
-    await expect(page.locator('.mention-autocomplete').first()).toBeVisible()
+    await expect(page.locator('.formula-picker')).toBeVisible()
+    await expect(page.locator('.mention-autocomplete:not(.formula-picker)')).toHaveCount(0)
   })
 })
 
@@ -270,7 +271,7 @@ test('an @ link to a number row: its value faint after the link while editing, a
     await page.keyboard.press('Enter')
     await page.keyboard.type('=')
     await page.keyboard.type('@8.15')
-    await expect(page.locator('.mention-autocomplete-item').first()).toContainText('8.15')
+    await expect(page.locator('.formula-picker [role="option"]').first()).toContainText('8.15')
     await page.keyboard.press('Enter')
     await page.keyboard.type('*2')
     const made = page.locator('.app-main .outline-item-row:has(.block-editor-input:focus)')
