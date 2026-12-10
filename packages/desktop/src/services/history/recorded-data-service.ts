@@ -485,6 +485,15 @@ export class RecordedLocalDataService implements LocalDataService {
     return result
   }
 
+  /** One step: the placement made; its undo takes it away and leaves the day. */
+  async placeOnDay(blockId: string, year: number, month: number, day: number): Promise<Placement | null> {
+    const placed = await this.raw.placeOnDay(blockId, year, month, day)
+    if (placed !== null) {
+      push({ kind: 'createPlacement', placementId: placed.id, blockId, parentId: placed.parentId, position: placed.position }, blockId)
+    }
+    return placed
+  }
+
   async linkUnlinkedMention(sourceBlockId: string, targetBlockId: string): Promise<Block> {
     let beforeContent = ''
     try {

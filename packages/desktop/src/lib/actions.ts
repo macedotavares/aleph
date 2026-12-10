@@ -26,8 +26,8 @@ export interface PaletteAction {
 }
 
 const GLYPHS: Record<string, string> = IS_MAC
-  ? { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃', Enter: '↩', Backspace: '⌫', Tab: '⇥', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: '⎋', Space: 'Space' }
-  : { Mod: 'Ctrl+', Shift: '⇧', Alt: 'Alt+', Ctrl: 'Ctrl+', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space' }
+  ? { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃', Enter: '↩', Backspace: '⌫', Tab: '⇥', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: '⎋', Space: 'Space', Home: '↖', End: '↘' }
+  : { Mod: 'Ctrl+', Shift: '⇧', Alt: 'Alt+', Ctrl: 'Ctrl+', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space', Home: 'Home', End: 'End' }
 
 /**
  * `Mod+Shift+ArrowUp` as the Mac writes it: `⇧⌘↑`, modifiers in Apple's

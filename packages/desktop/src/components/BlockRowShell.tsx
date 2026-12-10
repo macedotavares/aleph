@@ -11,6 +11,7 @@ import { DataVersionContext, useRowTravel } from '../contexts/DataVersion.js'
 import { SPRING, tween } from '../lib/motion.js'
 import { leaveAsSpace } from '../lib/row-leave.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
+import { useNewResultMark } from '../hooks/useNewResultsLook.js'
 
 /** A travel's progress, of motion's 1000, past which its row reads as landed: the thread to it comes back. */
 const LANDED = 990
@@ -282,10 +283,13 @@ export function BlockRowShell({
   // A node's history in view (H2): what the version added, changed or
   // removed, marked on the row itself, and no row moves.
   const historyMark = useHistoryMark(parentBlockId, blockId)
+  // A search's result that joined it since its last look (#132).
+  const newResult = useNewResultMark(parentBlockId, blockId)
   const inHistory = useHistoryInView()
   const rowClasses = ['outline-item-row']
   if (rowClassName) rowClasses.push(rowClassName)
   if (historyMark !== null) rowClasses.push(`is-history-${historyMark}`)
+  if (newResult) rowClasses.push('is-new-result')
   if (selected) rowClasses.push('is-selected')
   if (pillMode) rowClasses.push('is-pill-mode')
 

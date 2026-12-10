@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { figureKindOf, type NoterPlace } from '@aleph/shared'
 import { useZoomPan } from '../hooks/useZoomPan.js'
+import { isQuickLookSpace } from '../lib/quick-look.js'
 import { assetUrl } from '../lib/render-links.js'
 import { Icon } from './Icon.js'
 import { PdfViewer } from './PdfViewer.js'
@@ -15,7 +16,8 @@ import { Button } from './buttons/Button.js'
 // a double-click goes to 100% and back; a drag or the wheel pans. A plain
 // portal, no focus machinery. A PDF opens whole in Aleph's own viewer in its
 // place (MD2, docs/plans/media-figures.md), which takes its own keys and
-// clicks.
+// clicks. Opened by Space on a selected row (`useQuickLook`), Space closes
+// either as Esc does.
 interface AttachmentLightboxProps {
   path: string
   label: string
@@ -26,10 +28,12 @@ interface AttachmentLightboxProps {
   passage?: string | undefined
   /** A passage was clipped under the host: its row shows its children. */
   onClipped?: (() => void) | undefined
+  /** Opened by Space on a selected row (Quick Look, #146): Space closes it too. */
+  spaceCloses?: boolean | undefined
   onClose: () => void
 }
 
-export function AttachmentLightbox({ path, label, hostId, place, passage, onClipped, onClose }: AttachmentLightboxProps) {
+export function AttachmentLightbox({ path, label, hostId, place, passage, onClipped, spaceCloses = false, onClose }: AttachmentLightboxProps) {
   const isPdf = figureKindOf(path) === 'pdf'
   useEffect(() => {
     if (isPdf) return
@@ -37,16 +41,22 @@ export function AttachmentLightbox({ path, label, hostId, place, passage, onClip
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose()
+      } else if (spaceCloses && isQuickLookSpace(e)) {
+        e.stopPropagation()
+        e.preventDefault()
+        onClose()
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [onClose, isPdf])
+  }, [onClose, isPdf, spaceCloses])
 
   if (isPdf) {
-    return <PdfViewer path={path} label={label} hostId={hostId} place={place} passage={passage} onClipped={onClipped} onClose={onClose} />
+    return (
+      <PdfViewer path={path} label={label} hostId={hostId} place={place} passage={passage} onClipped={onClipped} spaceCloses={spaceCloses} onClose={onClose} />
+    )
   }
   return <ImageViewer path={path} label={label} onClose={onClose} />
 }

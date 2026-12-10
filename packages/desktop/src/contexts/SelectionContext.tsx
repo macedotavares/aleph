@@ -10,8 +10,20 @@ export interface SelectionActions {
   moveSelectedTo: (destinationId: string) => Promise<void>
   /** Copies of the selected rows, each run's after it (docs/plans/rows-on-the-clipboard.md). */
   duplicateSelected: () => Promise<void>
+  /** Tab and Shift+Tab on the selection: what the rows' toolbar runs (backlog #112). */
+  indentSelected: () => Promise<void>
+  outdentSelected: () => Promise<void>
   /** Block ids of the rows a batch acts on (top-most selected). */
   selectedBlockIds: () => string[]
+  /** Those rows' places, in the order shown: what Put under a new row takes (backlog #143). */
+  selectedRows: () => PlacedRow[]
+}
+
+/** A row of the outline by its place: the placement it stands for, its node and the list it is in. */
+export interface PlacedRow {
+  placementId: string
+  blockId: string
+  parentId: string
 }
 
 // IDs in this context are per-row keys (placementId or `value:<valueId>`),

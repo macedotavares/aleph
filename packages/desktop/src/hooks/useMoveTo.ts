@@ -25,3 +25,22 @@ export function useMoveTo(): (placement: Placement, destinationId: string) => Pr
     bump()
   }, [bump])
 }
+
+/**
+ * Bring back on… (backlog #128): the block placed last on a day, the day made
+ * if it has no page yet, as one undoable step. Nothing changes where the
+ * block stands on that day already.
+ */
+export function useBringBackOn(): (blockId: string, year: number, month: number, day: number) => Promise<void> {
+  const { bump } = useDataVersion()
+  return useCallback(async (blockId, year, month, day) => {
+    const placed = await localDataService.placeOnDay(blockId, year, month, day)
+    if (placed !== null) bump()
+  }, [bump])
+}
+
+/** The days Bring back on… offers: today and every day after it, on this computer's clock. */
+export function fromToday(year: number, month: number, day: number): boolean {
+  const now = new Date()
+  return new Date(year, month - 1, day) >= new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}

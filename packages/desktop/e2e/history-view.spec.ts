@@ -51,8 +51,9 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     await page.waitForTimeout(1_500)
     page = await ws.relaunch()
 
-    await gotoSection(page, 'Notebook')
-    await rowWithText(page, 'Project').click({ button: 'right' })
+    // The relaunch opens on the page left (backlog #141): History from its title's menu.
+    await expect(page.locator('.hoist-title')).toContainText('Project')
+    await page.locator('.hoist-title').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()
     await expect(page.locator('.hoist-title')).toContainText('Project')

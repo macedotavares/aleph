@@ -12,6 +12,9 @@ import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND, 
 import type { MenuExtra } from '../BlockContextMenu.js'
 import { showToast } from '../../lib/toast.js'
 import { useEditLinkLabel } from '../../hooks/useEditLinkLabel.js'
+import { useWrapRows } from '../../hooks/useWrapRows.js'
+import { removableLink, useRemoveLink } from '../../hooks/useRemoveLink.js'
+import { ringRowBell } from '../../lib/row-bell.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
@@ -27,7 +30,7 @@ export function useRowMenu(
   fromGestures: ReturnType<typeof useRowGestures>,
   fromContent: ReturnType<typeof useRowContent>,
 ) {
-  const { ancestorIds, item, menuExtras, onHoist, rowGestures } = props
+  const { ancestorIds, item, menuExtras, onHoist, parentBlockId, rowGestures } = props
   const {
     decoration,
     divRef,
@@ -40,6 +43,7 @@ export function useRowMenu(
     pillSlotRef,
     readOnly,
     rowKey,
+    atLibraryTop,
     selectedIds,
     selectionActionsRef,
     setLanguagePickerOpen,
@@ -50,8 +54,8 @@ export function useRowMenu(
     taskable,
   } = fromShape
   const ctx = useOutlinerContext()
-  const { bump, ensureExpanded, portalLinkId, togglePortal } = fromStructure
-  const { onDeleteRow } = fromGestures
+  const { bump, ensureExpanded, portalLinkId, togglePortal, hasChildren, isCalendarBlock, livePlaceCount } = fromStructure
+  const { onDeleteRow, listingOnly } = fromGestures
   const {
     attachFiles,
     blockNote,
@@ -181,6 +185,9 @@ export function useRowMenu(
   }
   const rowPill = () => divRef.current?.querySelector<HTMLElement>('.web-link[data-href], .auto-link[data-href]') ?? null
   const menuLink = menuWeb !== null && (menuWeb.pill !== null || menuWeb.url === rowLink) ? menuWeb : null
+  const removeLink = useRemoveLink()
+  // Read only while the menu is open on a web link.
+  const unlinkable = menuLink === null ? null : (menuLink.pill ?? rowPill())
   const previewExtras: MenuExtra[] =
     menuLink === null
       ? []
@@ -240,9 +247,39 @@ export function useRowMenu(
               if (link !== null) setWebLabelAnchor(link)
             },
           },
+          // A link with a label, back to plain text (#113), as the toolbar's Remove link.
+          ...(removableLink(unlinkable) ? [{ label: 'Remove link', onSelect: () => void removeLink(unlinkable) }] : []),
         ]
   // The same edit a link pill's Edit label makes (`useEditLinkLabel`), on the row's web link.
   const editLinkLabel = useEditLinkLabel(divRef, item.block.id)
+  // Put under a new row (#143) and Unwrap (#150), on a row of the tree where
+  // Duplicate is offered: one list's rows under a row made in their place,
+  // the caret in it; a row's own rows lifted into its place, the row deleted.
+  const { wrap, unwrap } = useWrapRows()
+  const treeRow = !(readOnly || atLibraryTop || listingOnly || isTagBlock || isPropertyDefinition || isCalendarBlock)
+  const placed = movablePlacement !== null && treeRow ? { placementId: movablePlacement.id, blockId: item.block.id, parentId: parentBlockId } : null
+  const onWrap =
+    placed === null
+      ? undefined
+      : () => {
+          void wrap(menuBatch !== null ? (selectionActionsRef.current?.selectedRows() ?? []) : [placed]).then((made) => {
+            if (made === null) {
+              ringRowBell(menuRowRef.current)
+              return
+            }
+            ensureExpanded(made.placement.id)
+            ctx.requestFocus(made.block.id)
+          })
+        }
+  // A node in one place with no tag: its rows are its own to lift, and nothing else holds it.
+  const unwraps = placed !== null && menuBatch === null && hasChildren && livePlaceCount <= 1 && (item.tags?.length ?? 0) === 0
+  const onUnwrap = unwraps
+    ? () => {
+        void unwrap(placed).then((done) => {
+          if (!done) ringRowBell(menuRowRef.current)
+        })
+      }
+    : undefined
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,
@@ -268,6 +305,8 @@ export function useRowMenu(
     },
     canDelete,
     onDelete: onDeleteRow,
+    onWrap,
+    onUnwrap,
     deleteLabel: rowGestures?.deleteLabel,
     offers: isPinRow ? offersOnAPin : rowGestures?.menuOffers,
     editorRef: divRef,

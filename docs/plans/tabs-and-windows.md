@@ -39,7 +39,7 @@ split panes follow on the tab model.
   made it; a window that didn't reads its lists and rows again once the
   writes pause. Undo stays each window's own.
 - **Choices made overnight**, yours to change: a new tab opens on today's
-  page (revised 2026-10-16: the search box, below); tabs last the session (each launch opens on Today, one tab); the
+  page (revised 2026-10-16: the search box, below); tabs last the session (each launch opens on Today, one tab; since 2026-12-09, backlog #141, the first window opens on the tabs it had); the
   tab bar hides with one tab.
 
 ## As built (2026-10-09)

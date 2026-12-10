@@ -218,6 +218,9 @@
       ]
     },
     "folder_arrow_right": {
+      "16": [
+        "regular"
+      ],
       "24": [
         "regular"
       ]
@@ -288,6 +291,11 @@
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "link_dismiss": {
+      "16": [
+        "regular"
       ]
     },
     "location": {
@@ -396,6 +404,11 @@
         "filled"
       ]
     },
+    "square_multiple": {
+      "16": [
+        "regular"
+      ]
+    },
     "subtract": {
       "16": [
         "regular",
@@ -428,6 +441,16 @@
       "16": [
         "regular",
         "filled"
+      ]
+    },
+    "text_indent_decrease_ltr": {
+      "16": [
+        "regular"
+      ]
+    },
+    "text_indent_increase_ltr": {
+      "16": [
+        "regular"
       ]
     },
     "text_italic": {

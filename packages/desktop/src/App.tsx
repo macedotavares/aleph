@@ -77,7 +77,7 @@ import { nameWithKeys, type PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
-import { effectiveKeys, eventMatches, historyStep, tabStep, useKeymap } from './lib/keymap.js'
+import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import { RowLayoutScope, SIDE_MAP_ROW_LAYOUT_GROUP, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
@@ -88,6 +88,8 @@ import './styles/pdf-viewer.css'
 import './styles/primitives.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
+import { useKeptTabs } from './hooks/useKeptTabs.js'
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, keepSidebarWidth, readSidebarWidth } from './lib/sidebar-width.js'
 import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from './lib/open-settings.js'
 import { Button } from './components/buttons/Button.js'
 import { EmptyState } from './components/EmptyState.js'
@@ -109,7 +111,7 @@ function MainTitlebar({
   onToggleSidebar: () => void
   scrolled: boolean
 }) {
-  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab } =
+  const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab, reopenTab, hasClosedTab } =
     useNavigationContext()
   const sidePane = useSidePane()
   // Back's and Forward's tooltips name the keys they answer to now.
@@ -131,11 +133,12 @@ function MainTitlebar({
       else {
         const step = tabStep(e)
         if (step !== 0) { e.preventDefault(); cycleTab(step) }
+        else if (reopensTab(e)) { e.preventDefault(); reopenTab() }
       }
     }
     document.addEventListener('keydown', onKeyDown, true)
     return () => { document.removeEventListener('keydown', onKeyDown, true) }
-  }, [navigateBack, navigateForward, cycleTab, sidePane])
+  }, [navigateBack, navigateForward, cycleTab, reopenTab, sidePane])
 
   // The File menu's New Tab and Close Tab (W1), whose keys the OS gives the
   // menu before the window sees them. Close Tab with the focus in the helper
@@ -157,6 +160,7 @@ function MainTitlebar({
     { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', run: () => { closeTab() } },
     { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab', run: () => { cycleTab(1) } },
     { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
+    ...(hasClosedTab() ? [{ id: 'app.reopen-tab', name: 'Reopen closed tab', group: 'App' as const, keys: 'Mod+Alt+T', run: reopenTab }] : []),
   ])
 
   // The graph fills the window with a fixed layer, so nothing ever scrolls
@@ -1181,8 +1185,9 @@ function SideTool({ tool, onClose }: { tool: Extract<SideTab, { kind: 'tool' }>[
  */
 function SideView({ id }: { id: SideViewId }) {
   const { view, canGoBack, canGoForward, navigateBack, navigateForward, jumpToBlock } = useNavigationContext()
-  const { register, report } = useSidePane()
+  const { register, report, noteView } = useSidePane()
   const scroller = useRef<HTMLElement | null>(null)
+  useEffect(() => { noteView(id, view) }, [noteView, id, view])
   useHistoryScroll(scroller)
   const title = useViewTitle(view)
   const scope = useHistory().state?.opened?.scope ?? 'today'
@@ -1205,23 +1210,6 @@ function SideView({ id }: { id: SideViewId }) {
       </div>
     </main>
   )
-}
-
-const SIDEBAR_WIDTH_KEY = 'aleph.sidebarWidth'
-const SIDEBAR_MIN_WIDTH = 180
-const SIDEBAR_MAX_WIDTH = 420
-const SIDEBAR_DEFAULT_WIDTH = 220
-
-function readStoredWidth(): number {
-  try {
-    const raw = localStorage.getItem(SIDEBAR_WIDTH_KEY)
-    if (!raw) return SIDEBAR_DEFAULT_WIDTH
-    const n = parseInt(raw, 10)
-    if (!Number.isFinite(n)) return SIDEBAR_DEFAULT_WIDTH
-    return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, n))
-  } catch { // why: unreadable storage opens at the default width.
-    return SIDEBAR_DEFAULT_WIDTH
-  }
 }
 
 export default function App() {
@@ -1275,6 +1263,7 @@ export default function App() {
 }
 
 function AppShell({ workspacePath }: { workspacePath: string | null }) {
+  const kept = useKeptTabs(workspacePath)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   // The Settings pane, opened by Cmd+, (the platform's own shortcut) and
   // from the gear at the sidebar's foot. It floats over the live app with no scrim: what
@@ -1377,7 +1366,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [])
-  const [sidebarWidth, setSidebarWidth] = useState<number>(readStoredWidth)
+  const [sidebarWidth, setSidebarWidth] = useState<number>(readSidebarWidth)
   // Everything positioned off `--sidebar-width` animates, for the open/close
   // slide. While the edge is being DRAGGED that same animation is a lag — see
   // `.app-layout--resizing` in outliner.css — so the drag turns it off.
@@ -1438,12 +1427,12 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // Persist the final width on every settled change. We capture it in
   // the mouseup handler too, but this also covers programmatic changes.
   useEffect(() => {
-    try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth)) } catch { /* why: a width that can't be kept falls back to the default at the next launch. */ }
+    keepSidebarWidth(sidebarWidth)
   }, [sidebarWidth])
 
   return (
-    <NavigationProvider>
-      <SidePaneProvider>
+    <NavigationProvider initialTabs={kept.initialTabs} onTabsChange={kept.onTabsChange}>
+      <SidePaneProvider keepAs={kept.keepAs}>
       <HistoryProvider>
       <PropertyDefinitionsProvider>
       <TagColorsProvider>

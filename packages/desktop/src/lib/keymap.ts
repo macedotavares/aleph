@@ -208,6 +208,12 @@ export function tabStep(e: KeyboardEvent): 1 | -1 | 0 {
   return 0
 }
 
+/** Whether a press is the keys `app.reopen-tab` answers to now (backlog #141). */
+export function reopensTab(e: KeyboardEvent): boolean {
+  const keys = effectiveKeys('app.reopen-tab')
+  return keys !== undefined && eventMatches(keys, e)
+}
+
 /**
  * The step through history a press makes by the keys `go.back` and
  * `go.forward` answer to now: -1 for Back, 1 for Forward, 0 for neither. A

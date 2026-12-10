@@ -146,11 +146,27 @@ test('the gestures', async () => {
     await step('close a row', () => s.page.keyboard.press('Meta+ArrowUp'))
     await step('Cmd+Opt+→', () => s.page.keyboard.press('Meta+Alt+ArrowRight'))
     await step('Cmd+Opt+←', () => s.page.keyboard.press('Meta+Alt+ArrowLeft'))
+    // The page's last row and back to its first (backlog #151): on a long page the window brings it in.
+    await step('Cmd+End', () => s.page.keyboard.press('Meta+End'), { prepare: onPage })
+    await step('Cmd+Home', () => s.page.keyboard.press('Meta+Home'))
     await step('Collapse all', async () => {
       await s.page.keyboard.press('Meta+k')
       await s.page.keyboard.type('Collapse all')
       await pause(s.page, 300)
       await s.page.keyboard.press('Enter')
+    })
+    // The page's levels opened, then every row but the caret's branch folded (backlog #149).
+    await step('Collapse all but this branch', async () => {
+      await s.page.keyboard.press('Meta+k')
+      await s.page.keyboard.type('Collapse all but this branch')
+      await pause(s.page, 300)
+      await s.page.keyboard.press('Enter')
+    }, {
+      prepare: async () => {
+        await onPage()
+        await s.page.keyboard.press('Meta+Alt+ArrowRight')
+        await s.page.keyboard.press('Meta+Alt+ArrowRight')
+      },
     })
 
     // Writing, on the day.
@@ -191,7 +207,9 @@ test('the gestures', async () => {
     })
     // The last row pasted joins the one above it (P4).
     await step('a merge', () => s.page.keyboard.press('Backspace'), { prepare: () => s.page.keyboard.press('Meta+ArrowLeft') })
-    await step('drag a row', async () => {
+    // The last row on screen by its bullet, dragged to the fourth from last: above it, or,
+    // `nest` px to the right, under the row above that one.
+    const dragLastRow = async (nest: number) => {
       const box = await s.page.evaluate(() => {
         const bullets = [...document.querySelectorAll<HTMLElement>('.outline-item-row[data-placement-id] .outline-item-bullet')].filter(e => {
           const r = e.getBoundingClientRect()
@@ -204,9 +222,16 @@ test('the gestures', async () => {
       if (box === null) throw new Error('not enough rows to drag')
       await s.page.mouse.move(box.x, box.y)
       await s.page.mouse.down()
-      await s.page.mouse.move(box.x, box.toY, { steps: 10 })
+      await s.page.mouse.move(box.x + nest, box.toY, { steps: 10 })
       await pause(s.page, 150)
       await s.page.mouse.up()
+    }
+    await step('drag a row', () => dragLastRow(0))
+    // Option held at the drop (backlog #142): the node placed again under the row above, its row left.
+    await step('Option-drag a row', async () => {
+      await s.page.keyboard.down('Alt')
+      await dragLastRow(40)
+      await s.page.keyboard.up('Alt')
     })
     await step('delete a row', () => s.page.keyboard.press('Meta+Shift+Backspace'), { prepare: () => clickRow(s.page, -1) })
     await step('restore it', async () => {
@@ -314,21 +339,68 @@ test('the gestures', async () => {
       await s.page.locator('.global-search-input').pressSequentially(t.word, { delay: 80 })
     }, { prepare: onPage })
     await s.page.keyboard.press('Escape')
+    // The menu of the page's row that holds the caret.
+    const openRowMenu = async () => {
+      await onPage()
+      const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
+      await row.click({ button: 'right' })
+    }
     await step('Move to…, typing', async () => {
       await s.page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
       // Typed into the picker's field, focused first: it shows a frame before
       // it takes the focus, and a key sent in between reached the page's row,
       // which saved (2026-11-28, two runs in three).
       await s.page.locator('.picker-search').pressSequentially(t.word, { delay: 80, timeout: 60_000 })
-    }, {
+    }, { prepare: openRowMenu })
+    await s.page.keyboard.press('Escape')
+    await s.page.keyboard.press('Escape')
+    // The page's row placed on a day, made if it has none (backlog #128): the
+    // month's last day, which is today or after it.
+    await step('Bring back on…, a day picked', async () => {
+      await s.page.locator('.block-context-menu-item', { hasText: 'Bring back on…' }).click()
+      await s.page.locator('.calendar-date-picker-cell:not(.is-empty)').last().click()
+    }, { prepare: openRowMenu })
+    // The page's row under a new row, then that row, which takes the caret,
+    // unwrapped: the page as it was (backlog #143 and #150).
+    await step('Put under a new row', () => s.page.locator('.block-context-menu-item', { hasText: 'Put under a new row' }).click(), { prepare: openRowMenu })
+    await step('Unwrap', () => s.page.locator('.block-context-menu-item', { hasText: 'Unwrap' }).click(), {
       prepare: async () => {
-        await onPage()
         const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
         await row.click({ button: 'right' })
       },
     })
-    await s.page.keyboard.press('Escape')
-    await s.page.keyboard.press('Escape')
+    // A word of the page's row made a link by an address pasted over it,
+    // then the link taken off from the row's menu (backlog #113).
+    await step('Remove link', () => s.page.locator('.block-context-menu-item', { hasText: 'Remove link' }).click(), {
+      prepare: async () => {
+        await onPage()
+        await s.page.keyboard.press('End')
+        await s.page.keyboard.type(' ferry')
+        await s.page.keyboard.press('Shift+Alt+ArrowLeft')
+        await s.app.evaluate(({ clipboard }) => clipboard.writeText('https://example.com/ferry'))
+        await s.page.keyboard.press('Meta+v')
+        await s.page.locator('.outline-item-row .web-link', { hasText: 'ferry' }).first().click({ button: 'right' })
+      },
+    })
+
+    // Two new rows of the day, each an open task, selected by Shift+↑ and
+    // ticked from the rows' toolbar (backlog #112).
+    const openTask = async (words: string) => {
+      await s.page.keyboard.press('Enter')
+      await s.page.keyboard.type(words)
+      const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
+      for (let i = 0; i < 3 && (await row.locator(':scope > .task-checkbox[aria-checked="false"]').count()) === 0; i++) await s.page.keyboard.press('Meta+Enter')
+    }
+    await step('Tick done, a selection', () => s.page.locator('[data-action="selection.tick-done"]').click(), {
+      prepare: async () => {
+        await onDay()
+        await openTask('audit task one')
+        await openTask('audit task two')
+        await s.page.keyboard.press('Meta+ArrowLeft')
+        await s.page.keyboard.press('Shift+ArrowUp')
+        await s.page.keyboard.press('Shift+ArrowUp')
+      },
+    })
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.

@@ -160,6 +160,8 @@ export interface LocalDataService {
     isReference?: boolean,
     placementId?: string,
   ): Promise<Placement>
+  /** Bring back on… (backlog #128): the node placed last on that day, the day made if need be; null when it stands there already. */
+  placeOnDay(blockId: string, year: number, month: number, day: number): Promise<Placement | null>
   movePlacement(
     placementId: string,
     newParentId: string | null,
@@ -416,11 +418,7 @@ export interface LocalDataService {
   getPropertyValueCounts(propertyId: string): Promise<PropertyValueCount[]>
   /** One block as a row, on its canonical placement; null when gone. */
   getBlockRow(blockId: string): Promise<BlockWithPlacement | null>
-  getPropertyValueSuggestions(
-    propertyDefId: string,
-    query: string,
-    excludeBlockId: string | null,
-  ): Promise<Block[]>
+  getPropertyValueSuggestions(propertyDefId: string, query: string, excludeBlockId: string | null): Promise<Block[]>
   createPropertyDefinition(name: string, propType: string, multi: boolean): Promise<PropertyDefinition>
   updatePropertyDefinition(id: string, patch: PropertyDefinitionPatch): Promise<PropertyDefinition>
   /** A field's heading and part-of switch for one tag; answers what it set before. */
@@ -541,6 +539,7 @@ class ElectronLocalDataService implements LocalDataService {
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean, placementId?: string) {
     return ipc.createPlacement(blockId, parentId, position, isReference, placementId)
   }
+  placeOnDay(blockId: string, year: number, month: number, day: number) { return ipc.placeOnDay(blockId, year, month, day) }
   movePlacement(
     placementId: string,
     newParentId: string | null,

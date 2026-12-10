@@ -697,7 +697,11 @@ that holds pills or chips puts their canonical syntax on the clipboard
   round the pointer, the bar's Zoom out, percentage (fit) and Zoom in,
   Cmd+= and Cmd+-, Cmd+0 to fit, a double-click to 100% and back, a drag or
   the wheel to pan; a picture of a long page opens fitted to the width, its
-  top first — and on hover, Show in
+  top first. Space on the one selected row opens the first image or PDF its
+  text holds in the lightbox or the PDF viewer, as Quick Look does in the
+  Finder, and Space again closes it, the row still selected (#146, since
+  2026-12-09); with no such file, or more than one row selected, Space
+  does what it did — and on hover, Show in
   Finder, Delete (the link; the bytes stay — and a row holding nothing
   else, no text, children or note, goes with it, one undoable step) and a
   right-edge thumb that
@@ -800,7 +804,8 @@ that holds pills or chips puts their canonical syntax on the clipboard
   group, as its toolbar holds it: Open link; Copy address; Keep page…, or once the
   address has a kept page, Show page, Open page and Keep today's version…,
   which keeps it again beside the first, its title dated; the preview's
-  switch; and Edit link…. Keep page's panel opens under the row. A field's
+  switch; Edit link…; and on a link with a label, Remove link (#113, since
+  2026-12-09), as the toolbar's. Keep page's panel opens under the row. A field's
   value (a kept page's Address) keeps its address: the page's title labels
   rows of the outline alone; a value holding a labelled web link writes it
   whole as its line in its holder's Properties outline. A link just pasted
@@ -1025,7 +1030,10 @@ A block's text is Org heading text: plain text, with links inside it.
   2026-11-18; Copy link, in a row's menu, copies the node's own `aleph://`
   link); Keep page, or Show
   page once the address has a kept page, which opens it in place under the
-  row; Show or Remove preview; Edit link. An arrow against it
+  row; Show or Remove preview; Edit link; and on a link with a label,
+  Remove link (#113, since 2026-12-09), which leaves the label as plain
+  text, its styles kept, as the picker's Remove link does, one undo step;
+  an address written bare is a link again as text, so it has none. An arrow against it
   selects it, the next steps past; Backspace or Delete takes it in two
   steps; Enter or a double press opens Edit link, its label and its
   address in one panel, an empty label going back to the address. A web
@@ -1987,6 +1995,15 @@ it, a result that stops matching stays where it was, and leaves at the next
 click or focus outside, so a row doesn't vanish under the hand working on
 it. A task ticked in a result list stays there, struck through, until then.
 
+**New since you last looked** (backlog #132, the desktop built 2026-12-09,
+`docs/plans/new-since-you-looked.md`): a result that wasn't among the
+node's results when its last look ended has History's "added" wash, in its
+place. A look is the time the results are on screen, on the node's page or
+under its open row; the first look marks nothing, and the next look clears
+the mark. Each computer keeps the ids at the end of each look in its local
+storage, out of the files; past 5,000 results nothing is kept or marked.
+The phone's half is not built.
+
 A search node can be an option source for a field, a property value, and a
 pinned item in the sidebar.
 
@@ -2772,7 +2789,11 @@ no keys of its own (Settings › Shortcuts can give it some), folds every row
 of the page in front, a hoisted row's, a day's or the continuous
 calendar's, mounted or not, so a row opened after shows its rows closed;
 the continuous calendar's days stay open, and another page's rows keep
-their state (2026-10-18). Moving a collapsed row moves its
+their state (2026-10-18). Collapse all but this branch, beside it on the
+palette with no keys of its own either, does the same but for the caret's
+branch: the rows over the caret's row stay open, its own rows stay as they
+were, and the caret stays (#149, since 2026-12-09); with no caret in a row
+it folds every row. Moving a collapsed row moves its
 hidden children. Deleting one removes them too, with no prompt; undo brings
 them back whole.
 
@@ -2830,7 +2851,7 @@ One row, in order:
 | Row an edit adds | fades in while the rows below make room |
 | Row an edit removes | its space closes and pushes the rows below up, while it fades; at once under reduced motion |
 | Undone or redone | the rows the step touched take the accent wash and lose it over 600 ms |
-| Being dragged | the source rows dim to 40% |
+| Being dragged | the source rows dim to 40%; with Option held, they keep their ink and the cursor is a copy |
 
 ### 11.3 Focus and Cursor Management
 
@@ -3048,7 +3069,12 @@ keys live in app data, the person's wherever they work. A key named by a
 symbol matches the character the layout types, with Option or not, so
 Cmd+[ and Cmd+] work on a Portuguese layout (Cmd+Option+8 and 9).
 
-Not built: Cmd+Home and Cmd+End.
+Cmd+Home and Cmd+End (#151, since 2026-12-09) put the caret at the start
+of the page's first row or the end of its last, the last row under an open
+row too, from a row's text or with nothing focused; on a long page the
+window brings the row in. In a row's text they were its start and end. The
+palette lists them as First row and Last row, and Settings › Shortcuts
+gives them other keys.
 
 #### A key with nothing focused
 
@@ -3282,6 +3308,15 @@ over a table takes its values only.
   selected row.
 - **Duplicate**: Cmd+D, or "Duplicate N blocks" in the row menu.
 - **Dragging** a selected row's bullet drags them all.
+- **The rows' toolbar** (backlog #112, part 1 built 2026-12-09,
+  `docs/plans/rows-toolbar.md`): over two or more selected rows, however
+  they were selected, on the floating toolbar's surface above the first one
+  shown: Move to… (the menu's picker, in the toolbar's place), Duplicate,
+  Indent, Outdent, Tick done while a selected row is an open task (every
+  open task ticked, the rest left as they were), and Delete, each the same
+  write as its keys or the menu, one undo step. It stays away while a sweep
+  or a drag runs, and its buttons never take the focus. Tags and the fields
+  the rows share are its parts 2 and 3, not built.
 
 ### 11.9 Drag and Drop
 
@@ -3307,6 +3342,14 @@ A row drags by its bullet, after 4 px; a press without a move is a click.
 - **Across panes** (W3): a row dragged from the side pane into the page, or
   back, drops as within one; it appears in place, with no flight from the
   other pane.
+- **Option held at the drop** (backlog #142, 2026-12-09) places the node
+  again where it drops, as the Finder copies, and the row stays where it
+  was: one node in two places, each the node's own, `[[id:…]]` (the Library
+  files it, §7.2). While Option is held the cursor is a copy and the source
+  rows keep their ink, at once, with no motion. A node the list holds
+  already, or a list that refuses it there, takes no clone; dropped under a
+  clone, the rows go under the wrapper it becomes, as a move's do. One undo
+  step; it never goes at the key, as Paste as Clones doesn't.
 
 Not draggable: value rows, rows on listing surfaces (References entries,
 Properties keys, search-clause targets), and anything in the sidebar. Search
@@ -3494,12 +3537,36 @@ Next day and the date picker.
 
 Right-click on a row (Ctrl+click on the Mac), with the entries its role
 allows: Edit label · Add tag / Add tag to N blocks · Add note / Edit note ·
-Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · View… · Pin to
+Other names… · Add checkbox / Remove checkbox · Move to… / Move N blocks to… · Bring back on… · View… · Pin to
 sidebar / Unpin from sidebar · Turn into search node / Turn into plain
 block · Show in graph · Duplicate /
-Duplicate N blocks · Delete block
+Duplicate N blocks · Put under a new row / Put N blocks under a new row ·
+Unwrap · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
+
+**Bring back on…** (backlog #128, 2026-12-09) opens the date picker on
+today, the days before it closed. The day picked gets the row as its last
+row, its page made if it has none, and the row stays where it was: one node
+in two places, so a tick on the day is the row's tick everywhere, and the
+Library files it as any node with two places (§7.2). The day's line is the
+node's own link, `[[id:…]]`, which Emacs follows. A day the row is on
+already takes nothing. One undo step takes it off the day and leaves the
+day. Offered on one row with a place of its own, not on a selection, a
+value, a day or an anchor.
+
+**Put under a new row** (backlog #143, 2026-12-09) makes an empty row where
+the row stands, or the first of a selection's rows, and puts the row, or
+every top-most selected row, under it in their order, the new row open and
+holding the caret. A selection's rows must share one list; rows of several
+lists ring. **Unwrap** (backlog #150) lifts a row's own rows into its place,
+in their order, and deletes the row, as its Delete would (an empty one for
+good, any other to the Trash). It is offered on a row with rows of its own
+that stands in one place and carries no tag: a clone's rows are every
+place's, and a tag's Template rows are the tag's. Each is one undo step,
+offered where Duplicate is (a row of the tree, not a tag, a field, a day or
+the Library's top), and neither is in the window's rules at the key: both go
+the main process's way.
 
 On a pill, the menu opens with Edit label and, after it, "Set as <field>"
 for each of the row's fields that accept the pill's node (FD1, 2026-10-09,
@@ -4121,6 +4188,10 @@ remembers in each section (§11.12).
   bullet, opens that node there.
   File › Close Tab (Cmd+W) closes the tab, and the window with its last;
   Ctrl+Tab and Ctrl+Shift+Tab step to the next tab and the one before.
+  Cmd+Opt+T brings back the tab closed last, where it stood, with its page
+  and its Back and Forward, and again the one closed before it, as far as
+  twenty; the command palette offers "Reopen closed tab" while one waits
+  (backlog #141, 2026-12-09). Settings › Shortcuts lists it, rebindable.
   Switching tabs cross-fades, as a section switch does.
 - **A second window**: File › New Window (Cmd+Shift+N) opens one beside
   the focused one, with its own tabs; only the first keeps its size and
@@ -4128,7 +4199,14 @@ remembers in each section (§11.12).
   rows again once the writes pause, the rows and titles not being typed in
   taking their text from the index. The theme is the app's: set in either window,
   both take it at once, sidebar and page (2026-10-09).
-- Tabs last the session: each launch opens on Today, in one tab.
+- **Kept across launches** (backlog #141, 2026-12-09; until then tabs
+  lasted the session): the first window opens on the tabs it had, each on
+  the page it showed, the same one in front, and the side pane on its tabs
+  and pages, or closed. Back and Forward start empty. A page whose node is
+  gone meanwhile (deleted on another computer, or in an edit outside Aleph)
+  opens on the nearest node above it, as a reload moves it. They are kept
+  per workspace on this computer, out of the workspace's files, as the
+  collapsed rows are. A second window opens on Today and keeps nothing.
 
 **Split view** (W3, 2026-10-09). "Open to the side" on a row's menu, a
 Shift+click on a pill, or a Shift+double-click on a bullet, opens a side pane on the right of the window: a view

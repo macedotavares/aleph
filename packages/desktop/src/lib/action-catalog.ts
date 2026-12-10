@@ -30,6 +30,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'outline.collapse-level', name: 'Collapse a level', group: 'Row', keys: 'Mod+Alt+ArrowLeft' },
   // The whole view at once, no keys of its own (your answers, 2026-10-18).
   { id: 'outline.collapse-all', name: 'Collapse all', group: 'Row' },
+  // Everything but the caret's branch (#149), no keys of its own as Collapse all.
+  { id: 'outline.collapse-others', name: 'Collapse all but this branch', group: 'Row' },
   { id: 'row.delete-instance', name: 'Delete this row', group: 'Row', keys: 'Mod+Shift+Backspace' },
   { id: 'row.note', name: 'Add or edit note', group: 'Row', keys: 'Alt+Enter' },
   { id: 'row.checkbox', name: 'Add or remove checkbox', group: 'Row', keys: 'Mod+Enter' },
@@ -39,6 +41,9 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.other-names', name: 'Other names…', group: 'Row' },
   { id: 'row.attach-file', name: 'Attach file…', group: 'Row' },
   { id: 'row.move-to', name: 'Move to…', group: 'Row' },
+  { id: 'row.bring-back', name: 'Bring back on…', group: 'Row' },
+  { id: 'row.wrap', name: 'Put under a new row', group: 'Row' },
+  { id: 'row.unwrap', name: 'Unwrap', group: 'Row' },
   { id: 'row.view', name: 'View…', group: 'Row' },
   { id: 'row.open-in-new-tab', name: 'Open in new tab', group: 'Row' },
   { id: 'row.open-to-side', name: 'Open to the side', group: 'Row' },
@@ -77,6 +82,9 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]' },
   { id: 'go.search', name: 'Search', group: 'Go to', keys: 'Mod+F' },
   { id: 'go.up-level', name: 'Up a level', group: 'Go to', keys: 'Mod+Shift+.' },
+  // The page's first and last row (#151); in a row's text they were its start and end.
+  { id: 'go.first-row', name: 'First row', group: 'Go to', keys: 'Mod+Home' },
+  { id: 'go.last-row', name: 'Last row', group: 'Go to', keys: 'Mod+End' },
   { id: 'app.palette', name: 'Command palette', group: 'App', keys: 'Mod+K' },
   { id: 'app.settings', name: 'Settings', group: 'App', keys: 'Mod+,', fixed: true },
   { id: 'app.sidebar', name: 'Show or hide the sidebar', group: 'App' },
@@ -87,6 +95,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'app.close-tab', name: 'Close tab', group: 'App', keys: 'Mod+W', fixed: true },
   { id: 'app.next-tab', name: 'Next tab', group: 'App', keys: 'Ctrl+Tab' },
   { id: 'app.previous-tab', name: 'Previous tab', group: 'App', keys: 'Ctrl+Shift+Tab' },
+  // Cmd+Opt+T, since Cmd+Shift+T is Add tag (your answer, 2026-12-02, backlog #141).
+  { id: 'app.reopen-tab', name: 'Reopen closed tab', group: 'App', keys: 'Mod+Alt+T' },
   { id: QUICK_CAPTURE_ACTION, name: 'Quick capture', group: 'App', keys: QUICK_CAPTURE_KEYS },
   { id: 'app.undo', name: 'Undo', group: 'App', keys: 'Mod+Z' },
   { id: 'app.redo', name: 'Redo', group: 'App', keys: 'Mod+Shift+Z' },

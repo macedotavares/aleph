@@ -58,6 +58,8 @@ test("a day's drawer holds its id alone, and a property heading is one link line
 
     // 3. A relaunch: the row and the value are there.
     const again = await ws.relaunch()
+    // It opens on the Library, left in front (backlog #141); today's page is the Calendar's.
+    await gotoSection(again, 'Calendar')
     await expect(again.locator('.block-editor-input', { hasText: /^a row on today$/ }).first()).toBeVisible()
     await gotoSection(again, 'Library')
     await row(again, /X/).locator('.outline-item-bullet').first().click()

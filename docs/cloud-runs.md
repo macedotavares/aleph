@@ -20,6 +20,69 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-10, the rows' toolbar (#112) and new since you last looked (#132)
+
+Branch `claude/ecstatic-hamilton-n6gj8c`. The machine: the cloud's
+container, Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux
+packages of the working tree as committed at dc3d66f and at 05e8204. What
+ran: the two new spec files and the specs beside what they touch, 51 tests
+in 18 files, about 6 min, with the unit test `lib/new-results.test.ts`
+(7 passed).
+
+- **At dc3d66f** (the rows' toolbar): `rows-toolbar.spec.ts` (3),
+  `selection.spec.ts` (10), `selection-toolbar.spec.ts` (3),
+  `rows-clipboard.spec.ts` (8), `quick-look.spec.ts` (2),
+  `selection-indent-frames.spec.ts` (1), `collapse-others.spec.ts` (1):
+  27 passed, 1 failed.
+- **At 05e8204** (new since you last looked):
+  - `new-since-you-looked.spec.ts` (2), `live-search.spec.ts` (5),
+    `search-task-rows.spec.ts` (1), `history-view.spec.ts` (4),
+    `rows-toolbar.spec.ts` (3), `search-result-gestures.spec.ts` (1):
+    16 passed;
+  - `history.spec.ts` (2), `search-node-open.spec.ts` (1),
+    `search-page-motion.spec.ts` (2), `search-node-title.spec.ts` (2):
+    7 passed.
+
+Sorted:
+
+- **On the whole suite's list already:** `selection-toolbar.spec.ts`, "a
+  mouse selection brings the toolbar, its buttons style it, and highlight
+  splits around a pill". It fails the same way on a package of the
+  branch's base, before this branch's work.
+- **Any machine:** none.
+
+## 2026-12-09, the window's tabs kept (#141): the specs that relaunch or navigate
+
+Branch `claude/ecstatic-hamilton-n6gj8c`, at cdc2b01 (macedotavares/aleph-backlog#141,
+the window's tabs and the side pane back at launch). The machine: the
+cloud's container, Linux, Node 24 first on the `PATH`, Electron 44.12.1, a
+Linux package of cdc2b01. What ran: the 61 spec files that relaunch, open a
+tab or walk a section, 357 tests, in 47.0 min: 322 passed, 35 failed. Each
+failure not on the whole suite's list (2026-11-24, below) ran again on a
+package of 6cd13ed, the commit before, and on one of 501cf4f.
+
+Sorted:
+
+- **Any machine, #141's, fixed in the specs here:** `history-view.spec.ts`,
+  "a page as it was"; `leaner-files.spec.ts`, "a day's drawer holds its id
+  alone"; `spellcheck.spec.ts`, "the editors check spelling only once the
+  switch is on"; `undo-gestures.spec.ts`, "a tag typed into a hoisted title
+  comes off". Each relaunched on a hoisted page or another section and then
+  read the section's top: the window's tab now comes back on the page it
+  showed, so each goes to the page it reads first. All four pass with the
+  fix, on a package of 501cf4f with #146's change beside it.
+- **On the whole suite's list already:** 26 of the 35.
+- **Fail at 6cd13ed too, before #141:** `graph-drag.spec.ts`, "a
+  middle-button drag pans the graph", and `tag-colours.spec.ts`, "the graph
+  fills a tagged disc with the tint". Both draw the Graph in software WebGL:
+  to check on the Mac.
+- **The cloud's:** `attachments.spec.ts`, "Settings › Storage counts the
+  attachments" (Linux names the trash otherwise than "Finder's Trash"), and
+  `workspace-settings.spec.ts`, "Settings › Workspace names the zone" (Linux
+  says "your computer" where the spec reads "your Mac").
+- **Passed when run again:** `graph-drag.spec.ts`, "a press moves nothing,
+  a drag moves its node alone".
+
 ## 2026-12-09, the test audit's EB11 and EC12: parts 2 and 3's specs build with the harness
 
 Branch `claude/dazzling-lovelace-ms6ju3` (hand-off

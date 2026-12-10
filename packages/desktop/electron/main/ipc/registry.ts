@@ -32,6 +32,7 @@ import * as devices from '../services/devices.js'
 import * as clones from '../services/clones.js'
 import { restoreRemovedRow } from '../services/removed-rows.js'
 import * as placementEdits from '../services/placement-edits.js'
+import { placeOnDay } from '../services/place-on-day.js'
 import * as favorites from '../services/favorites.js'
 import * as unlinkedMentions from '../services/unlinked-mentions.js'
 import * as childRows from '../services/child-rows.js'
@@ -275,6 +276,7 @@ const UNCHECKED: Record<string, Handler> = {
   count_rows_under: (c, x) => childRows.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
     placementEdits.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), { isReference: a(x, 'isReference'), placementId: a(x, 'placementId') }),
+  place_on_day: (c, x) => placeOnDay(c, a(x, 'blockId'), a(x, 'year'), a(x, 'month'), a(x, 'day')),
   // A gesture's move fills a field from the row above, and its undo takes
   // the fill away (docs/plans/field-from-parent.md).
   move_placement: (c, x) =>

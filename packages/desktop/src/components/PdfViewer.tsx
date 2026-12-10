@@ -5,6 +5,7 @@ import { EventBus, PDFFindController, PDFLinkService, PDFViewer as PdfJsViewer }
 import '../assets/pdfjs/pdf-viewer-vendor.css'
 import { formatNoterPage, passageText, type Clipping, type NoterPlace, present } from '@aleph/shared'
 import { effectiveKeys, eventMatches } from '../lib/keymap.js'
+import { isQuickLookSpace } from '../lib/quick-look.js'
 import { TextInput } from './buttons/TextInput.js'
 import { drawPage, loadPdf } from '../lib/pdf.js'
 import { findPassage } from '../lib/pdf-passage.js'
@@ -66,6 +67,8 @@ interface PdfViewerProps {
   passage?: string | undefined
   /** A passage was clipped under the host: the host's row shows its children. */
   onClipped?: (() => void) | undefined
+  /** Opened by Space on a selected row (Quick Look, #146): Space closes it too. */
+  spaceCloses?: boolean | undefined
   onClose: () => void
 }
 
@@ -198,7 +201,7 @@ function Thumb({ url, page, current, onClick }: { url: string; page: number; cur
   )
 }
 
-export function PdfViewer({ path, label, hostId, place, passage, onClipped, onClose }: PdfViewerProps) {
+export function PdfViewer({ path, label, hostId, place, passage, onClipped, spaceCloses, onClose }: PdfViewerProps) {
   const url = assetUrl(path)
   const containerRef = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<PdfJsViewer | null>(null)
@@ -487,6 +490,12 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
         onClose()
         return
       }
+      if (spaceCloses === true && isQuickLookSpace(e)) {
+        e.stopPropagation()
+        e.preventDefault()
+        onClose()
+        return
+      }
       if (eventMatches(effectiveKeys('go.search') ?? 'Mod+F', e)) {
         e.stopPropagation()
         e.preventDefault()
@@ -512,7 +521,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     }
     window.addEventListener('keydown', onKey, true)
     return () => { window.removeEventListener('keydown', onKey, true) }
-  }, [onClose, clearFind])
+  }, [onClose, clearFind, spaceCloses])
 
   const clip = useCallback(async () => {
     if (selected === null) return

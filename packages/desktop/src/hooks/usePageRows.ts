@@ -9,6 +9,7 @@ import { useBlock } from './useBlock.js'
 import { useChildren } from './useChildren.js'
 import { useSearchQuery } from './useSearchQuery.js'
 import { useSearchResults } from './useSearchResults.js'
+import { useNewResultsLook } from './useNewResultsLook.js'
 import { useInheritedTagFields } from './useTagExtends.js'
 
 interface PageRowsArgs {
@@ -56,7 +57,8 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
   const ctx = useOutlinerContext()
   // A hoisted search node is the whole page: its results hold while the
   // user works anywhere on it.
-  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
+  const { items: searchItems, loading: searchLoading } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
+  useNewResultsLook(isSearchKind ? hoistedBlockId : null, searchItems, searchLoading)
   // A tag's page ends its rows in its Template, drawn while it has none
   // (docs/plans/tag-page-config-only.md), once its rows have loaded.
   const onTagPage = hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID

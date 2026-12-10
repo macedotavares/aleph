@@ -20,6 +20,7 @@ import { useChildren } from '../../hooks/useChildren.js'
 import { useSearchQuery } from '../../hooks/useSearchQuery.js'
 import type { SearchQuery } from '@aleph/shared'
 import { useSearchResults } from '../../hooks/useSearchResults.js'
+import { useNewResultsLook } from '../../hooks/useNewResultsLook.js'
 import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
 import { definitionRows } from '../../lib/definition-rows.js'
 import { useAddTagSlotRow } from '../../hooks/useAddTagSlotRow.js'
@@ -217,7 +218,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // The row and everything under it: while the user works in there, a
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
-  const { items: searchChildren } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef })
+  const { items: searchChildren, loading: searchLoading } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef })
   // A surface that leaves `children` out of its slots shows none, and the
   // row has nothing to open: a date value links to its day
   // (docs/plans/clones-pills-links.md, decision 6).
@@ -262,6 +263,8 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     isDrawnTemplate(item.block.id) ||
     (slotKind !== null && !childrenLoading && inheritedLoaded && !hasChildren && !hasInheritedFields)
   const collapsed = openWhatever ? false : stateCollapsed
+  // Its results on screen are a look at them (#132).
+  useNewResultsLook(isSearchKind && !collapsed && decoration.belowSlots.includes('children') ? item.block.id : null, searchChildren, searchLoading)
   // The fields its list's read brought (EA6), or read here, for a row built
   // elsewhere: its open table reads its own.
   const { properties } = useBlockProperties(item.block.id, item.facts === undefined)

@@ -110,7 +110,7 @@ ${drawer('kp000000-0000-4000-a000-000000000012')}`)
     await page.keyboard.press('ControlOrMeta+k')
     for (const [name, keys] of [
       ['Expand a level', '⌥⌘→'], ['Collapse a level', '⌥⌘←'], ['Up a level', '⇧⌘.'],
-      ['New window', '⇧⌘N'], ['Select all', '⌘A'], ['Paste as clones', '⇧⌘V'],
+      ['New window', '⇧⌘N'], ['Select all', '⌘A'], ['Paste as clones', '⇧⌘V'], ['First row', '⌘↖'], ['Last row', '⌘↘'],
     ] as const) {
       await expect(palette(ws).locator('.palette-item', { hasText: name }).locator('.palette-item-keys')).toHaveText(keys)
     }

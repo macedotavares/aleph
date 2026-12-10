@@ -270,7 +270,9 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
     })
   }
 
-  loadRenderer(win)
+  // Another window loads at `#window`: it opens on Today and keeps no tabs,
+  // as it keeps no size (`lib/kept-tabs.ts`, backlog #141).
+  loadRenderer(win, opts.primary ? undefined : 'window')
 
   return win
 }
@@ -284,7 +286,7 @@ const WEB_PREFERENCES = {
   backgroundThrottling: !BACKGROUND,
 }
 
-/** The renderer, at `hash` when given: `capture` is the quick-capture window (W2). */
+/** The renderer, at `hash` when given: `capture` is the quick-capture window (W2), `window` a second window (W1). */
 function loadRenderer(win: BrowserWindow, hash?: string): void {
   if (RENDERER_DEV_URL) void win.loadURL(hash === undefined ? RENDERER_DEV_URL : `${RENDERER_DEV_URL}#${hash}`)
   else void win.loadFile(RENDERER_FILE, hash === undefined ? {} : { hash })

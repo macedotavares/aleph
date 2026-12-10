@@ -31,7 +31,7 @@ test('the day\'s title and the month\'s take the row\'s menu, with the entries a
     const day = await labels(page)
     expect(day).toEqual(expect.arrayContaining(['Pin to sidebar', 'History', 'View…']))
     // No link reaches today, so the graph has no node for it (2026-10-16).
-    for (const gone of ['Move to…', 'Turn into search node', 'Turn into code block', 'Add tag', 'Duplicate', 'Show in graph']) {
+    for (const gone of ['Move to…', 'Bring back on…', 'Turn into search node', 'Turn into code block', 'Add tag', 'Duplicate', 'Show in graph']) {
       expect(day, JSON.stringify(day)).not.toContain(gone)
     }
     await expect(page.locator('.block-context-menu-item', { hasText: 'Delete block' })).toBeDisabled()
