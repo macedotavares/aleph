@@ -197,6 +197,13 @@ export interface Decoration {
    * colour, as in the outline. Absent everywhere else.
    */
   sidebar?: boolean
+  /**
+   * The row is a value of a property whose values can be formulas (FX4,
+   * docs/plans/fx4-formulas-in-fields.md 2.7, `takesFormula`): `=` typed
+   * alone in it while empty makes it a formula row, as on a row of the tree.
+   * Absent everywhere else.
+   */
+  formulaValue?: boolean
 }
 
 /**
@@ -296,14 +303,18 @@ export function unwrittenRow(): Partial<Decoration> {
  * - `mentions` in a field that keeps only a pick: the field's own list is
  *   the picker, and it offers only what the field keeps.
  *
+ * And it gives one: `formula`, a Free or Number property's freeform value,
+ * where `=` makes the value a formula (`formulaValue`, FX4).
+ *
  * `editors` stays TRUE. A value row shows its subtree — children, its own
  * fields (2026-10-13; filled ones give its bullet the disc) and the
  * references panel — so by `listingRow`'s own rule it is a place where the
  * block is configured, and a definition that turns up as a value should show
  * what it shows everywhere else.
  */
-export function propertyValueRow(opts: { pillable: boolean; mentions: boolean }): Partial<Decoration> {
+export function propertyValueRow(opts: { pillable: boolean; mentions: boolean; formula?: boolean }): Partial<Decoration> {
   return {
+    ...(opts.formula === true ? { formulaValue: true } : {}),
     motion: false,
     structural: false,
     draggable: false,

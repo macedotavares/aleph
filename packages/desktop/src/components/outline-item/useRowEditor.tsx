@@ -9,7 +9,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
-import { shownFormula } from '../../lib/formula-text.js'
+import { equalsMakesFormula, shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
 import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
@@ -19,6 +19,7 @@ import { useRequiredFieldPrompt } from '../../hooks/useRequiredFieldPrompt.js'
 import { selectedPlacementRows } from '../../lib/selected-tag-targets.js'
 import { useMentionTagPopups } from '../../hooks/useMentionTagPopups.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
+import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
@@ -89,11 +90,20 @@ export function useRowEditor(
     !PROTECTED_IDS.has(item.block.id) &&
     !isTagBlock &&
     !isPropertyDefinition
-  // And by typing `=`, one with no box (FX2); a formula row edits its formula.
+  // And by typing `=`, one with no box (FX2), and a value of a property that
+  // takes formulas (FX4); a formula row edits its formula. Never a row right
+  // under a definition: Set by · Formula alone makes the property's formula.
+  const underDefinition = usePropertyDefinitionMode(props.parentBlockId === '' ? null : props.parentBlockId) !== null
   const { isFormula, onFormulaPrefix, formula } = useFormulaRow({
     item,
     atKey: atKeyRow && liveBlock === null,
-    canBecome: canBecomeCode && taskState === null,
+    canBecome: equalsMakesFormula({
+      plainTreeRow: canBecomeCode,
+      underDefinition,
+      formulaValue: decoration.formulaValue === true,
+      kind: item.block.kind ?? null,
+      isTask: taskState !== null,
+    }),
     divRef,
     bump,
   })

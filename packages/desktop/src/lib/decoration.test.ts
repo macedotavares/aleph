@@ -148,4 +148,13 @@ describe('the decorations of the rows that are no ordinary row', () => {
     expect(propertyValueRow({ pillable: false, mentions: true })).toMatchObject({ pillable: false, mentions: true })
     expect(propertyValueRow({ pillable: true, mentions: false })).toMatchObject({ pillable: true, mentions: false })
   })
+
+  it('a value row takes a formula where its property takes one, and only there (FX4)', () => {
+    expect(propertyValueRow({ pillable: true, mentions: true, formula: true }).formulaValue).toBe(true)
+    expect(propertyValueRow({ pillable: true, mentions: true, formula: false }).formulaValue).toBeUndefined()
+    expect(propertyValueRow({ pillable: true, mentions: true }).formulaValue).toBeUndefined()
+    // No other surface's row takes one.
+    expect(listingRow({ editors: true }).formulaValue).toBeUndefined()
+    expect(sidebarRow().formulaValue).toBeUndefined()
+  })
 })

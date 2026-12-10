@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 679, most imported first.
+Showing 50 of 680, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 264 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -22,7 +22,7 @@ Showing 50 of 679, most imported first.
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 25 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
@@ -31,10 +31,10 @@ Showing 50 of 679, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 22 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 16 files
@@ -198,7 +198,7 @@ Showing 60 of 1579, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1712, most imported first.
+Showing 60 of 1714, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 137 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

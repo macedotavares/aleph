@@ -6,6 +6,7 @@ import {
   TAGS_BLOCK_ID,
   generateKeyBetween,
   keepsOnlyAPick,
+  takesFormula,
   picksNodes,
   suggestionsApply,
   displayTagName,
@@ -29,6 +30,7 @@ import {
 import { contentToPlainText, parseSoleLink, reifiedPillContent } from '../lib/render-links.js'
 import { getCursorOffset, insertContentAtCursor } from '../lib/editor-dom.js'
 import { propertyValueRow } from '../lib/decoration.js'
+import { typeMismatchLabel } from '../lib/value-mismatch.js'
 import type { RowContext, RowGestures } from '../lib/row-gestures.js'
 import {
   addOptionAndPick,
@@ -991,9 +993,9 @@ function PropertyValueRow({
     optionsConstrained, blockId, onToName, opensOnPress, pressPill, handlePillKeyDown, renaming,
   ])
 
-  const mismatchLabel = typeMismatchLabel(propertyType, block.content)
+  const mismatchLabel = typeMismatchLabel(propertyType, block.content, block.kind)
   const decorationOverrides = {
-    ...propertyValueRow({ pillable: !typedCell, mentions: !optionsConstrained }),
+    ...propertyValueRow({ pillable: !typedCell, mentions: !optionsConstrained, formula: takesFormula(propertyType, propertyValuesMode) }),
     // A date value stands for its day: a pill, the diamond, and a double
     // press on it opens the day; the row has nothing to expand
     // (docs/plans/datetime.md, the fifth look, which took decision 6 of
@@ -1134,26 +1136,4 @@ function BooleanValueEditor({ blockId, initialValue }: { blockId: string; initia
       />
     </label>
   )
-}
-
-// A value is accepted whatever the declared type, and a mismatch is reported
-// as a chip. The alternative — gating the input — fought rule §10's intent
-// that a value field behaves like any other block content.
-
-function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: string): string | null {
-  if (!propertyType) return null
-  const trimmed = content.trim()
-  if (trimmed.length === 0) return null
-  switch (propertyType) {
-    case 'number':
-      // Number() coerces empty strings to 0 — guarded above. Locale
-      // separators ("1,5") register as NaN, which matches the search
-      // compiler's CAST(value AS REAL).
-      return Number.isFinite(Number(trimmed)) ? null : 'Not a number'
-    case 'boolean':
-      return trimmed === 'true' || trimmed === 'false' ? null : 'Not true or false'
-    case 'date':
-    case 'free':
-      return null
-  }
 }
