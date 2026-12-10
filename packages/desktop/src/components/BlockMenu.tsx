@@ -175,7 +175,16 @@ export function BlockMenu({
   }, [at, blockId])
   const menuAt = at !== null && readFor === at ? at : null
 
-  const openMoveTo = movablePlacement ? () => { setMoveToAnchor(anchorRef.current) } : undefined
+  // What a picker opens under: where the menu was opened, or, for an entry
+  // run from Cmd+K or `/` with no right-click before it, the row holding the
+  // editor (backlog #1518: Move to… from the palette opened nothing).
+  const pickerAnchor = (): HTMLElement | null => {
+    const opened = anchorRef.current
+    if (opened?.isConnected === true) return opened
+    const editor = editorRef.current
+    return editor?.closest<HTMLElement>('[data-row-block-id]') ?? editor
+  }
+  const openMoveTo = movablePlacement ? () => { setMoveToAnchor(pickerAnchor()) } : undefined
   // A pill's node, into one of the row's fields (FD1).
   const setFieldEntries = useFieldMentionEntries(blockId, pill, at !== null && !batch)
   const { openInNewTab } = useNavigationContext()
@@ -197,8 +206,8 @@ export function BlockMenu({
     // One block's checkbox: a selection takes Cmd+Enter instead.
     onToggleCheckbox: batch ? undefined : onToggleCheckbox,
     // A node's names belong to one block too.
-    onOtherNames: batch || !otherNamesAllowed ? undefined : () => { setNamesAnchor(anchorRef.current) },
-    onView: batch || listView !== true ? undefined : (openView ?? (() => { setViewAnchor(anchorRef.current) })),
+    onOtherNames: batch || !otherNamesAllowed ? undefined : () => { setNamesAnchor(pickerAnchor()) },
+    onView: batch || listView !== true ? undefined : (openView ?? (() => { setViewAnchor(pickerAnchor()) })),
     onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
     // Inside the side pane, the other pane: the main view (your answer, 2026-11-18).
@@ -218,8 +227,8 @@ export function BlockMenu({
       : () => { sidePane.showTool({ kind: 'connect', from: blockId }) },
     extraItems,
     linkItems,
-    onMoveTo: batch ? () => { setBatchMove({ anchor: anchorRef.current, batch }) } : openMoveTo,
-    onBringBack: batch || !movablePlacement ? undefined : () => { setBringBackAt(anchorRef.current?.getBoundingClientRect() ?? null) },
+    onMoveTo: batch ? () => { setBatchMove({ anchor: pickerAnchor(), batch }) } : openMoveTo,
+    onBringBack: batch || !movablePlacement ? undefined : () => { setBringBackAt(pickerAnchor()?.getBoundingClientRect() ?? null) },
     batchCount: batch?.blockIds.length,
     onDuplicate: batch ? batch.duplicate : onDuplicate,
     onWrap,
