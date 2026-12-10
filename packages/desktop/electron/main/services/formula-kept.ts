@@ -644,7 +644,11 @@ export class FormulaKeeper implements KeeperReads {
       if (!this.stack.includes(key)) this.workOut(ctx, list, column, d)
       else if (column.stale > 0) cycle = this.cycleThrough(key) === CYCLE
     } else this.columns.refresh(ctx.db, list, column, d.setBy, this.kept.storedReads(ctx))
-    if (column.out) world.pending = true
+    // Rows still out: the formula is pending, and its value is let go, so none is made a row.
+    if (!cycle && (column.out || column.stale > 0)) {
+      world.pending = true
+      return sameEverywhere(upTo, EMPTY)
+    }
     return new ColumnView(list, column, upTo, world.self, {
       byId: (id) => world.field(id, def),
       cell: (got) => world.columnValue(got),

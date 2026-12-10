@@ -160,8 +160,9 @@ const priceOf = (node: string) =>
     .pluck()
     .get(node, PRICE) as string
 
-/** The heap and the buffers outside it, collected first. */
+/** The heap and the buffers outside it, collected first: twice, since one collection leaves garbage of the reads just made (a list read and dropped measured 150 bytes a row after one, none after two). */
 async function memory(): Promise<number> {
+  await letGo()
   await letGo()
   const { heapUsed, arrayBuffers } = process.memoryUsage()
   return heapUsed + arrayBuffers

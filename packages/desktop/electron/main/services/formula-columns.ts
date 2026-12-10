@@ -162,6 +162,8 @@ export class FieldColumn {
   /** A read or a build is out: its readers are pending. */
   out = false
   private sorted = true
+  /** No row before this one is stale: where `staleRows` starts looking. */
+  private firstStale = 0
 
   constructor(
     readonly def: string,
@@ -171,8 +173,10 @@ export class FieldColumn {
     this.kinds = new Uint8Array(n).fill(CELL_STALE)
     this.nums = new Float64Array(n)
     this.hashes = new Int32Array(computed ? 0 : n)
-    this.order = computed ? new Int32Array(0) : Int32Array.from({ length: n }, (_, i) => i)
+    this.order = new Int32Array(computed ? 0 : n)
+    for (let i = 0; i < this.order.length; i++) this.order[i] = i
     this.stale = n
+    this.firstStale = 0
   }
 
   get length(): number {
@@ -229,6 +233,7 @@ export class FieldColumn {
     if (i < 0 || i >= this.length || this.kinds[i] === CELL_STALE) return
     this.kinds[i] = CELL_STALE
     this.stale++
+    if (i < this.firstStale) this.firstStale = i
   }
 
   /** Every row to read or work out again. */
@@ -239,7 +244,10 @@ export class FieldColumn {
   /** The stale rows, in order, up to `limit`. */
   staleRows(limit = Infinity): number[] {
     const out: number[] = []
-    for (let i = 0; i < this.length && out.length < limit; i++) if (this.kinds[i] === CELL_STALE) out.push(i)
+    let i = this.firstStale
+    while (i < this.length && this.kinds[i] !== CELL_STALE) i++
+    this.firstStale = i
+    for (; i < this.length && out.length < limit; i++) if (this.kinds[i] === CELL_STALE) out.push(i)
     return out
   }
 
@@ -279,6 +287,7 @@ export class FieldColumn {
     this.nums = nums
     this.hashes = hashes
     this.stale = n - kept
+    this.firstStale = 0
     this.sorted = false
     if (this.computed) this.order = new Int32Array(0)
   }
