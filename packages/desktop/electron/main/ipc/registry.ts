@@ -381,7 +381,7 @@ const UNCHECKED: Record<string, Handler> = {
   clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place'), a(x, 'path')),
   list_clippings: (c, x) => clippings.listClippings(c, a(x, 'path'), a<string | null>(x, 'hostId')),
   list_clipping_ids: c => clippings.listClippingIds(c),
-  get_search_query: (c, x) => searchQueries.getSearchQuery(c, a(x, 'blockId')),
+  get_search_query: (c, x) => searchQueries.readSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     { searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')) },
   // --- Cmd+F (S3): Matches, then By meaning ----------------------------------

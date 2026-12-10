@@ -1879,7 +1879,10 @@ children, live.
 after it is dropped), or use the row menu's "Turn into search node"; "Turn
 into plain block" reverses it. An untitled one reads "Untitled search". In
 the file it is `:KIND: search` with a one-line `:QUERY:` holding JSON; a
-property clause names its property by name.
+property clause names its property by name. A line Aleph can't read, no JSON
+or a clause missing what it needs (an edit outside Aleph), runs as no search:
+the panel says so in place of its empty state, and the line stays as written
+until a clause is added, which replaces it (#1477, 2026-12-10).
 
 A search node takes its tags' fields as any node does: its Properties show
 under its title, on its row and its page, and their values sit in its drawer

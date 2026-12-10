@@ -4,24 +4,35 @@
 // query stays out of search.ts's import loops
 // (docs/plans/open-services-loop.md, Cut D).
 
-import { meaningUnderNot, type SearchQuery } from '@aleph/shared'
+import { meaningUnderNot, searchQueryProblem, type SearchQuery } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 
-export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
+/** What a node's stored search reads as when it can't run. */
+const UNREADABLE: SearchQuery = { filter: null, unreadable: true }
+
+/**
+ * A node's stored search as its panel reads it: null when it has none, and
+ * `UNREADABLE` when its line is no JSON or a clause of it can't run, an edit
+ * outside Aleph's doing (#1477). The row stays as it was, and so does the
+ * line in the file, until the search is edited.
+ */
+export function readSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
   const json = ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(blockId) as string | undefined
-  if (json === undefined) {
-    return null
-  }
+  if (json === undefined) return null
+  let query: unknown
   try {
-    // PORT NOTE: the Rust deserializes into a typed struct, so JSON that
-    // parses but does not match the SearchQuery shape yields None there and
-    // a loosely-shaped object here. Ported as-is.
-    return JSON.parse(json) as SearchQuery
+    query = JSON.parse(json)
   } catch {
-    // why: treat unparseable JSON as no query rather than failing — a
-    // future schema change shouldn't soft-brick existing search nodes.
-    return null
+    // why: a line that is no JSON is a search that can't run; the check below says so.
+    return UNREADABLE
   }
+  return searchQueryProblem(query) === null ? (query as SearchQuery) : UNREADABLE
+}
+
+/** A node's stored search, to run: null when it has none or can't run (`readSearchQuery`). */
+export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
+  const query = readSearchQuery(ctx, blockId)
+  return query?.unreadable === true ? null : query
 }
 
 export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): void {
@@ -32,7 +43,8 @@ export function setSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery): v
   const now = nowMs()
   let json: string
   try {
-    json = JSON.stringify(query)
+    // The reader's mark of a search it couldn't read is never written.
+    json = JSON.stringify({ ...query, unreadable: undefined })
   } catch (e) {
     throw AppError.invalidInput(`invalid search query: ${String(e)}`)
   }

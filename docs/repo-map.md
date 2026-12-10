@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 674, most imported first.
+Showing 50 of 675, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 263 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -56,11 +56,11 @@ Showing 50 of 674, most imported first.
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
+- `FilterNode` (type) packages/shared/src/types/search.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `readDayHeading` (function) packages/shared/src/calendar-names.ts, 10 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 9 files
 - `DocumentEntry` (interface) packages/shared/src/document.ts, 9 files
-- `FilterNode` (type) packages/shared/src/types/search.ts, 9 files
 
 ## packages/org
 
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1512, most imported first.
+Showing 60 of 1513, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 128 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 108 files
@@ -161,7 +161,6 @@ Showing 60 of 1512, most imported first.
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 9 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 9 files
-- `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 9 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
@@ -171,6 +170,7 @@ Showing 60 of 1512, most imported first.
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
+- `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 8 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 8 files
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
