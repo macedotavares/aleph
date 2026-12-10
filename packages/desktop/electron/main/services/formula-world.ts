@@ -14,7 +14,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, FORMULA_KIND, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
-import { calendarDayDate, dayIso } from './calendar-blocks.js'
+import { calendarBlockSql, calendarDayDate, dayIso } from './calendar-blocks.js'
 import { cellOf, type Cell } from './formula-cells.js'
 import { ColumnsBuilder, rowHash, type ListColumns, type RowHash } from './formula-columns.js'
 
@@ -105,19 +105,31 @@ export interface ListNode {
   readonly node: NodeRead
 }
 
-/** Where a read of a list's rows starts: past a placement's place, forwards or back. */
+/** Where a read of a list's rows starts: past a placement's place, forwards or back; the Calendar's years, months and days left out with `calendar: false`. */
 export interface ListFrom {
   readonly position: string
   readonly rowid: number
   readonly back: boolean
+  readonly calendar?: false
 }
 
 const NODE_ROWS = (where: string, order: string) =>
   'SELECT p.block_id, b.content, b.kind, (SELECT rows FROM list_rows WHERE parent_id = p.block_id) FROM placements p JOIN blocks b ON b.id = p.block_id ' +
   `WHERE p.parent_id = ? AND p.block_id NOT IN (SELECT block_id FROM trash)${where} ORDER BY ${order} LIMIT ?`
 const NODE_ROWS_FIRST = NODE_ROWS('', 'p.position, p.rowid')
-const NODE_ROWS_AFTER = NODE_ROWS(' AND (p.position > ? OR (p.position = ? AND p.rowid > ?))', 'p.position, p.rowid')
-const NODE_ROWS_BEFORE = NODE_ROWS(' AND (p.position < ? OR (p.position = ? AND p.rowid < ?))', 'p.position DESC, p.rowid DESC')
+const AFTER = ' AND (p.position > ? OR (p.position = ? AND p.rowid > ?))'
+const BEFORE = ' AND (p.position < ? OR (p.position = ? AND p.rowid < ?))'
+const NOT_CALENDAR = ` AND NOT ${calendarBlockSql('p.block_id')}`
+const NODE_ROWS_AFTER = NODE_ROWS(AFTER, 'p.position, p.rowid')
+const NODE_ROWS_BEFORE = NODE_ROWS(BEFORE, 'p.position DESC, p.rowid DESC')
+const NODE_ROWS_AFTER_UNDATED = NODE_ROWS(AFTER + NOT_CALENDAR, 'p.position, p.rowid')
+const NODE_ROWS_BEFORE_UNDATED = NODE_ROWS(BEFORE + NOT_CALENDAR, 'p.position DESC, p.rowid DESC')
+
+/** The read of the rows on one side of a place, the Calendar's left out or not. */
+function nodeRowsFrom(from: ListFrom): string {
+  if (from.calendar === false) return from.back ? NODE_ROWS_BEFORE_UNDATED : NODE_ROWS_AFTER_UNDATED
+  return from.back ? NODE_ROWS_BEFORE : NODE_ROWS_AFTER
+}
 
 /**
  * Up to `limit` live rows of `parentId`, each read as a node is (`NodeRead`),
@@ -129,7 +141,7 @@ export function readListNodes(db: Database, parentId: string, mark: '.' | ',', l
   const rows = (
     from === undefined
       ? statement(db, NODE_ROWS_FIRST, { raw: true }).all(parentId, limit)
-      : statement(db, from.back ? NODE_ROWS_BEFORE : NODE_ROWS_AFTER, { raw: true }).all(parentId, from.position, from.position, from.rowid, limit)
+      : statement(db, nodeRowsFrom(from), { raw: true }).all(parentId, from.position, from.position, from.rowid, limit)
   ) as Array<[string, string, string | null, number | null]>
   return rows.map(([id, content, kind, count]) => ({ id, content, node: { cell: liveCell(db, id, content, kind, mark), kind, rows: count ?? 0 } }))
 }

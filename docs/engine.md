@@ -1008,7 +1008,8 @@ to a file or kept in the index: no migration, no `LOAD_VERSION`.
     prefilter (`formula-fit-sql.ts`) applied inside every one of its reads, so hits that don't fit never crowd
     out ones that do; `fitAs` confirms each from its cell. A number row is found by its parent's words: the
     first 10 hits are read as parents, each by one statement over its first 200 rows, keeping 5. `@` with
-    nothing typed lists the nearest 200 rows on each side of the formula that fit, then its parent's siblings.
+    nothing typed lists the nearest 200 rows on each side of the formula that fit, then its parent's siblings,
+    the Calendar's years, months and days left out (a formula in a day never lists the days beside it).
     Ranking is an exact name, then tree distance from the formula, then the search's order. One statement reads
     every candidate's cell, kind and row count (`readNodes`). A list the formula is a row of counts its rows
     without it, as its sum adds them (`rowsOfIn`).

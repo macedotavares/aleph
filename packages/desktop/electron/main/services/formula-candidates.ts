@@ -177,13 +177,21 @@ function decimalMark(ctx: Ctx): '.' | ',' {
  * The rows nearest the formula that fit, for `@` with nothing typed: of its
  * first place's parent, up to 200 rows read on each side and the nearest 10
  * before it and 5 after that fit; then the parent's own rows beside it, the
- * nearest 5. Nearest first, a row before ahead of one after at the same
+ * nearest 5, the Calendar's years, months and days left out (a formula in a
+ * day lists that day's rows and stops, never the days beside it: backlog
+ * #1510). Nearest first, a row before ahead of one after at the same
  * distance.
  */
 function beside(ctx: Ctx, at: ReturnType<typeof home>, { slot, skip, own }: Reading): Found[] {
   if (at === null) return []
   const mark = decimalMark(ctx)
-  const near = (parent: string, from: { position: string; rowid: number }, before: number, after: number, ancestors: AncestorEntry[]): Found[] => {
+  const near = (
+    parent: string,
+    from: { position: string; rowid: number; calendar?: false },
+    before: number,
+    after: number,
+    ancestors: AncestorEntry[],
+  ): Found[] => {
     const side = (back: boolean, keep: number) => {
       const rows: ListNode[] = []
       for (const row of readListNodes(ctx.db, parent, mark, BESIDE_ROWS, { ...from, back })) {
@@ -202,7 +210,8 @@ function beside(ctx: Ctx, at: ReturnType<typeof home>, { slot, skip, own }: Read
   }
   const rows = near(at.place.parent, at.place, BEFORE, AFTER, at.path)
   const up = firstPlace(ctx.db, at.place.parent)
-  const siblings = up === null ? [] : near(up.parent, up, SIBLINGS, SIBLINGS, at.path.slice(0, -1)).filter((f) => f.id !== at.place.parent)
+  const siblings =
+    up === null ? [] : near(up.parent, { ...up, calendar: false }, SIBLINGS, SIBLINGS, at.path.slice(0, -1)).filter((f) => f.id !== at.place.parent)
   return [...rows, ...siblings.slice(0, SIBLINGS)]
 }
 

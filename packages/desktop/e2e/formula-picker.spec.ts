@@ -19,6 +19,12 @@ import { gotoSection, launchWith, type Workspace } from './workspace.js'
 import { colourDistance, mainColour, pixelsIn, textInk, type Ink, type Rgb } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
 import { present } from '@aleph/shared'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the Calendar's case waits out the minutes around midnight
+// first (test-support/away-from-midnight.ts).
+await awayFromMidnight()
 
 const GROCERIES = 'f3000000-0000-4000-a000-000000000001'
 const TOTAL = 'f3000000-0000-4000-a000-000000000008'
@@ -176,6 +182,50 @@ test('a formula with no name is offered and linked by its text after the =, neve
     await expect(focused(page).locator('.inline-link')).toHaveText('12*3')
     await expect.poll(() => focusedText(page)).toBe('=12*3')
   })
+})
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** Today and another day of this month in the Calendar, today holding Groceries with its rows and a plain line. */
+function calendarTree(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = now.getMonth() + 1
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const heading = (d: number) => `***** ${y}-${pad(m)}-${pad(d)} ${present(WEEKDAYS[new Date(y, m - 1, d).getDay()])}\n`
+  const today = now.getDate()
+  const other = today === 1 ? 2 : 1
+  const days = [
+    { d: other, rows: '****** a row of another day\n' },
+    { d: today, rows: '****** Groceries\n******* 12.40\n******* 8.15\n****** a plain line\n' },
+  ].sort((a, b) => a.d - b.d)
+  return `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** a home row
+** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** ${y}
+**** ${y}-${pad(m)} ${present(MONTH_NAMES[m - 1])}
+${days.map((x) => heading(x.d) + x.rows).join('')}`
+}
+
+test('in a day, @ with nothing typed lists the day’s rows and stops, never the days beside it (backlog #1510)', async () => {
+  const ws = await launchWith(calendarTree())
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Calendar')
+    await newFormula(page)
+    await page.keyboard.type('@')
+    await expect(option(page, 'Groceries')).toBeVisible()
+    // Past the pause every row has been asked for and answered.
+    await page.waitForTimeout(800)
+    const titles = await options(page).evaluateAll((els) =>
+      els.map((el) => (el.querySelector('.suggestion-row-title')?.firstChild?.textContent ?? '').replace(/\u200B/g, '')),
+    )
+    expect(titles).toEqual(['a plain line', 'Groceries'])
+  } finally {
+    await ws.close()
+  }
 })
 
 test('Tab puts the highlighted one in', async () => {

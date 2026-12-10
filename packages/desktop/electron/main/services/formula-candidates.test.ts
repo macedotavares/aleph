@@ -10,11 +10,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { FORMULA_KIND, fitAs, type FormulaCandidate, type FormulaSlotShape } from '@aleph/shared'
-import { HOME, PERSON, PROJECT, SEARCH, SOURCE, STEP, storedFormula } from '../../../test-support/writer-workspace.js'
+import { DAY, DAY_ROW, HOME, PERSON, PROJECT, SEARCH, SOURCE, STEP, storedFormula } from '../../../test-support/writer-workspace.js'
 import { counted } from '../../../test-support/counted.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock, updateBlock } from './block-edits.js'
+import { getOrCreateDate } from './calendar-dates.js'
 import type { Ctx } from './context.js'
 import { formulaCandidates, formulaFits } from './formula-candidates.js'
 import { formulaFitSql } from './formula-fit-sql.js'
@@ -164,6 +165,20 @@ describe('the formula picker’s nodes', () => {
     expect(got[2]?.value).toEqual({ value: { kind: 'number', value: 800 } })
     // The rows beside Home come after, a list among them taken as its sum.
     expect(ids(got)).not.toContain(HOME)
+  })
+
+  it('with nothing typed in a day list that day’s rows and stop, never the days beside it (backlog #1510)', async () => {
+    const before = getOrCreateDate(ctx0(), 2026, 9, 29).dayId
+    const after = getOrCreateDate(ctx0(), 2026, 9, 28).dayId
+    const groceries = row(ctx0(), DAY, 'Groceries', 'z1')
+    for (const [i, n] of ['12.40', '8.15'].entries()) row(ctx0(), groceries, n, `a${String(i)}`)
+    const self = row(ctx0(), DAY, '', 'z2')
+    asFormula(ctx0(), self, '=')
+    const ctx = await opened()
+    const got = ids(formulaCandidates(ctx, self, '', ANY))
+    expect(got).toEqual([groceries, DAY_ROW])
+    expect(got).not.toContain(before)
+    expect(got).not.toContain(after)
   })
 
   it('count a list the formula is a row of without it, as its sum adds the rows (backlog #1507)', async () => {
