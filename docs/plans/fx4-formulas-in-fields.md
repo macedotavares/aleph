@@ -1,0 +1,832 @@
+# FX4: formulas in fields
+
+The plan for the fourth formula stage. Backlog item macedotavares/aleph-backlog#1499. Roadmap: [roadmap.md](/Users/migueltavares/Documents/claude/aleph/docs/roadmap.md), FX. The design comes from [programmability.md](/Users/migueltavares/Documents/claude/aleph/docs/plans/programmability.md). The format follows [fx3-picking-and-pointing.md](/Users/migueltavares/Documents/claude/aleph/docs/plans/fx3-picking-and-pointing.md). Written 2026-12-10, on `main` after FX3 shipped (version 0.1.72). It ships as version 0.1.73.
+
+Every example below is invented: an `#invoice` tag with the properties Price and Qty, and Total set by a formula.
+
+## 0. Goal and non-goals
+
+**Goal.** A property's value can be worked out by a formula, the way a spreadsheet's calculated column works out each row. Three things ship together.
+
+1. **A value that is a formula.** In an empty value of a Free or Number property, `=` typed alone makes the value a formula row. That row sits in the holder's Properties outline. THIS is the holder. Example: an invoice's Note value `=[@Price]*1.23`.
+2. **A property set by a formula.** On a property, Set by · Formula writes one formula on the definition, for example Total `=[@Price]*[@Qty]`. Aleph works out its value for every node that has the property. Nothing is written to those nodes. It behaves the way Set by · Created behaves today: the value shows, read only.
+3. **Property references.**
+   - `[@Price]` reads THIS node's own Price.
+   - `list[Price]` reads Price across a list's rows: a node's rows, a search node's results, or a tag's nodes. Example: `=SUM([[#invoice]][Total])` on a day.
+
+**Non-goals** (each is left for later, under "Left for later" in step 12):
+- Search, sort, group and filter by a property set by a formula. Show on a list does display it. This is Open question 1.
+- A formula value in a Date, Yes/No, Fixed options or Nodes property. This is Open question 2.
+- A formula on one tag's binding of a property. FX4 leaves room for it, in 2.1.
+- Reading every value of a Multi property. A reference reads the first value.
+- A faint value on a property pill inside a formula.
+- `{=…}` inside a sentence. That is FX5.
+- The functions the roadmap's "Later, not in FX" lists.
+
+## 1. What was read and measured
+
+- **The language already knows references.**
+  - FX1 lexes `[` and `[@`, and parses `of[link]` and `[@link]` into a `field` node.
+  - The evaluator reads fields in `value()`, `list()` and `either()` through `FormulaWorld.field(node, defId)`. It records `fields` and `fieldsAcross` among the reads.
+  - `FormulaWorld.self` is documented as "the row, or the block whose field holds it", in [types/formula.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/types/formula.ts).
+  - `parse.ts`'s `thisField` and `fieldAfter` take a link token only, so a typed bare name in the brackets is a syntax error today.
+  - Inside a field's brackets, `slot.ts` gives no slot.
+- **FX2 says fields can't be read yet.** On the main process, `Evaluating.field()` answers `#NAME?`. [words.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/words.ts) shows "Properties can’t be read in a formula yet." through `readsField`.
+- **Tests today.**
+  - The shared formula tests: 547 passed in 14 files.
+  - The desktop guard over `formula-kept`, `formula-world` and `formula-candidates`: 31 passed in 3 files, 4.65 s.
+- **The evaluator's speed with references**, on a scratch bench with a test world:
+  - `=[@Price]*[@Qty]` once a row: 2.4 ms for 1,000 rows, 29 ms for 100,000 (0.29 µs a row), 223 ms for 1,000,000 (0.22 µs a row).
+  - Parsing it 10,000 times: 19 ms.
+- **Reading properties from the index**, on a scratch index at 100,000 carriers built through the real migrations (`openDatabase`):
+  - Two property columns across every carrier: 262 to 303 ms reading property first (`block_properties WHERE property_id = ?`, joined to each row's first value). 356 to 368 ms joining from `block_tags` with a MIN subquery. 431 to 443 ms with a correlated `LIMIT 1`. The first shape costs about 1.3 to 1.8 µs a row a property.
+  - One property read for one holder: 15 µs (1,000 reads in 15.4 ms).
+  - `COUNT(DISTINCT block_id)` over `block_tags` for one tag: 3.5 ms.
+  - `tag_carriers` holds a count per tag: `(tag TEXT PRIMARY KEY, count INTEGER)`, migration v17. Membership comes from `block_tags`, through `tag-lineage.ts` (`blocksAtOrBelow`, `tagsAtOrBelow`).
+- **Emacs reads the stored form.** Emacs 31.1 with `org-element` parsed headings holding `=[@[[id:aaaa][Price]]]*[@[[id:bbbb][Qty]]]` and `=SUM([[id:cccc][invoice]][[[id:dddd][Total]]])`. Each read as text with links to the right ids, so every link in a formula can be followed in plain Emacs.
+- **Set by today.**
+  - It is stored as `:SET_BY:` on the definition and in `property_definitions.set_by TEXT`.
+  - The loader stores the raw text, and the writer writes `def.setBy` raw. So `:SET_BY: formula` round-trips with no change to [load.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/org-sync/load.ts) (1,436 lines, at its ceiling) or `serialize-data.ts` (1,256, at its ceiling).
+  - It is read through `liveVariable(raw, type)` in [property-definitions.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/property-definitions.ts). Its callers are `valueRowSource`, `definitionOfRow` and `updatePropertyDefinition` (traced with Codebase-Memory).
+  - The window draws it with `SystemFieldValue` ([PropertyField.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertyField.tsx)). [BlockPropertiesSection.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/BlockPropertiesSection.tsx) hides the value rows when `propertySetBy !== null`.
+  - Search's property clause leaves Set-by properties out (`SearchClauseRow`). So do `field-defaults`, `field-from-parent` and `row-facts`.
+  - Setting Set by turns Multi off, and its undo puts Multi back (`inversePatch` in [usePropertyDefinitions.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/hooks/usePropertyDefinitions.ts)).
+  - The Set by row shows only on Date today (`liveVariablesFor`). Its choices are You, Created and Updated.
+- **A definition's own rows.**
+  - In the file they are the definition's children. The Options container and the Nodes search are drawn under the Values row (`definitionRows` in [definition-rows.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/definition-rows.ts), and `OwnRows` in [PropertySettingsRows.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertySettingsRows.tsx)). Each is kept hidden under the other choices.
+  - `createSourceSearch` in [node-sources.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/node-sources.ts) is the model for making such a row. `setValuesMode` makes it and the setting change in one undo step.
+- **Value rows.**
+  - A value row is an `OutlineItem` with `placement: null`, from [PropertyValueOutlineItem.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertyValueOutlineItem.tsx) (1,159 lines, at its ceiling). Its decoration comes from `propertyValueRow` in [decoration.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/decoration.ts).
+  - `canBecomeCode` in [useRowEditor.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/outline-item/useRowEditor.tsx) needs a placement, so `=` does nothing in a value today.
+  - The `+` row makes an empty value block and types the held key into it (`handleTypeOnAddRow`, `typeHeldKeysInto`).
+  - The main process's `=` is `formulaFromPrefix` ([formula-row.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/services/formula-row.ts)). It goes through `applyText`, which works by block id and needs no placement.
+  - `typeMismatchLabel` would flag a value whose text starts with `=` in a Number property.
+- **The window's values.** [formula-values.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/formula-values.ts) holds one value per id, heard through `formula:<id>` for the window's life. [land-changes.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/land-changes.ts)'s `landFormulas` re-reads the named formula rows in the lists on screen.
+- **The snapshot.**
+  - The jobs process builds it and returns `formulaNodes`. The main process's keeper answers them (`snapshot-builds.ts`, `withFormulas` in `snapshot.ts`).
+  - `SnapshotNode.fields` holds node ids or text. `SnapshotFormula` is `{ name?, value?, error? }`.
+  - The phone's `FieldsView` ([RowView.swift](/Users/migueltavares/Documents/claude/aleph/packages/mobile/Aleph/RowView.swift)) shows a node value's title.
+- **Channels.** The registry ([registry.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/ipc/registry.ts)) has `read_formula_values`, `formula_candidates`, `formula_fits`, `formula_preview`, `create_property_definition`, `update_property_definition`, `add_tag_property`, `add_property_value`, `add_tag`, `create_block`, `apply_outline_edit` and `create_source_search`.
+- **File sizes.** The limit is 1,000 lines unless [file-size-ceilings.json](/Users/migueltavares/Documents/claude/aleph/docs/quality/file-size-ceilings.json) holds a ceiling.
+
+  | File | Lines | Ceiling |
+  |---|---|---|
+  | `formula-kept.ts` | 887 | 1,000 |
+  | `OutlineItem.tsx` | 1,000 | 1,000 |
+  | `PropertyValueOutlineItem.tsx` | 1,159 | 1,159 |
+  | `useBlockEditor.ts` | 1,615 | 1,625 |
+  | `src/lib/ipc.ts` | 1,820 | 1,827 |
+  | `search.ts` | 1,604 | 1,604 |
+  | `load.ts` | 1,436 | 1,436 |
+  | `serialize-data.ts` | 1,256 | 1,256 |
+  | `connection-tools.ts` | 931 | 1,000 |
+  | `snapshot.ts` | 901 | 1,000 |
+  | `change-sets.ts` | 651 | 1,000 |
+  | `PropertySettingsRows.tsx` | 656 | 1,000 |
+  | `views.ts` | 586 | 1,000 |
+  | `gestures.spec.ts` | 631 | 1,000 |
+  | `formula-kept.test.ts` | 472 | 1,000 |
+  | `formula-perf.test.ts` | 389 | 1,000 |
+  | `formula-columns.ts` | 302 | 1,000 |
+  | `useRowEditor.tsx` | 465 | 1,000 |
+  | `decoration.ts` | 407 | 1,000 |
+  | `definition-rows.ts` | 71 | 1,000 |
+  | `useRowFormula.tsx` | 109 | 1,000 |
+- **The latest migration is v51. `LOAD_VERSION` is 37.** The load corpus (`org-sync/corpus/workspace/`) holds no `:SET_BY:` yet. The load-version test records a digest per version, and its comments show the digest moving with no raise when only the corpus grew.
+- **The catalogue.**
+  - Set-up runs through `aleph.invoke(channel, args)` in `page.evaluate`, as "a note beside the Map" does.
+  - Nodes open with `openUrl(s, 'aleph://id/…')`.
+  - FX2's and FX3's steps sit at lines 269 to 396 of [gestures.spec.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/audit/gestures.spec.ts).
+  - The LibreOffice oracle (`pnpm oracle`) runs where LibreOffice is installed. It is not installed on this Mac.
+
+## 2. Decisions
+
+### 2.1 The formula sits on the definition
+
+A property set by a formula carries one formula, on its definition. It applies to every node that has the property, under every tag that binds it.
+
+**Reason.** In Aleph, a property is one thing shared by every tag that binds it, with one type, one name and one Set by. A spreadsheet's calculated column belongs to its Table because the column itself belongs to the Table. Aleph's equivalent of the column is the definition.
+
+**The seam for a per-binding formula later.**
+- The keeper finds a node's formula through one function, `columnFor(holder, def)`. In FX4 it returns the definition's formula.
+- A later stage can add a formula row under one tag's `Fields` binding and have `columnFor` read it first, for nodes that carry that tag.
+- Nothing else in the keeper, the window or the file names where the formula came from. Adding the override touches `columnFor`, the binding's own rows, and the settings drawn on the binding.
+
+### 2.2 Who has a property
+
+A node has a property when its Properties list it. That is the case when either holds:
+- a tag it carries binds the property, including through Extends (`isBoundOn(db, node, def)`);
+- it holds a row of the property in `block_properties`.
+
+A node that doesn't have the property reads it as empty.
+
+**Reason.** These are the nodes whose Properties outline already shows the property. A computed value then appears exactly where the property's row already appears.
+
+### 2.3 The file
+
+A property set by a formula writes `:SET_BY: formula` in its drawer. Its formula is the definition's first child of kind `formula`. For example, in `properties.org`:
+
+```
+* Total
+:PROPERTIES:
+:ID: <uuid>
+:TYPE: number
+:SET_BY: formula
+:END:
+** =[@[[id:<price id>][Price]]]*[@[[id:<qty id>][Qty]]]
+:PROPERTIES:
+:ID: <uuid>
+:KIND: formula
+:CREATED: …
+:END:
+```
+
+A formula value is a value block of kind `formula`. It writes as any value heading does in the holder's Properties outline, with its `:KIND: formula`.
+
+- **No migration.** `set_by` is free text, and `kind` already holds `formula`.
+- **No `LOAD_VERSION` raise.** The loader already stores both raw, so a load of any file builds the same index as before.
+- **No change to `load.ts` or the serializers.**
+- **The load corpus gains these headings** so every file walk carries them (step 3). The load-version digest for version 37 is recorded again, with a comment line saying only the corpus grew.
+
+**Reason.** The file holds the formula and never its result, which is the roadmap's FX rule. A formula is a row, as FX2 made it. A definition's own rows are its children, as the Options and the Nodes search are. Emacs follows every link in it (section 1), so rule 4 holds with no written exception.
+
+### 2.4 The types
+
+In `@aleph/shared`, add `FieldSetBy = SystemVariableId | 'formula'`. Every type that holds a definition's Set by (`PropertyDefinition.setBy`, `propertySetBy` and their patch types) takes `FieldSetBy | null`.
+
+On the main process, `fieldSetBy(raw, type): FieldSetBy | null` replaces `liveVariable` at its three callers:
+- `'formula'` holds on every type;
+- a system variable holds only on its types;
+- anything else is null.
+
+`resolveSystemVariable` is reached only with a system variable. Each site that reads `setBy` or `propertySetBy` is checked and listed in step 3's As built: Codebase-Memory `search_code` for `setBy` and `propertySetBy`, then grep the test files.
+
+**Reason.** One Set by with three kinds of answer keeps every "set by something" rule already in place for formulas: no Default, no Fill from the parent, left out of search's property clause, Multi off.
+
+### 2.5 The settings
+
+- **The Set by row.**
+  - It shows on every type.
+  - On Date its choices are You, Created, Updated and Formula.
+  - On Free, Number and Yes/No they are You and Formula.
+- **Picking Formula** is one undo step, named as `setValuesMode`'s batch is (`property-set-by-<id>`):
+  - it sets `setBy: 'formula'`, which turns Multi off by the existing rule;
+  - when the definition has no formula child yet, it makes one with the text `=`, last among the definition's children, through a new main-process service `createFieldFormula(ctx, defId)`. That service is modelled on `createSourceSearch` and sits in a new file, `services/field-formula.ts`;
+  - the window opens and focuses the new row with the caret after `=`, so the picker shows the functions.
+- **Undo, then redo.** Undo takes back both the setting and the row. Redo makes a formula row again. If the `createBlock` history command can't carry a kind, the step records the creation followed by FX2's `updateBlock` with `beforeKind: null, afterKind: 'formula'`.
+- **Leaving Formula** (picking You, Created or Updated) keeps the formula row in the file, hidden. Picking Formula again shows it as it was.
+- **While Set by is Formula**, the settings show Type, Set by and the formula row only. Multi, Values, Suggest saved, Fill from the parent, Default, and the relation rows hide.
+- **The formula row** is drawn one level in under the Set by row, through `OwnRows`, as the Nodes search sits under Values. It is the ordinary `OutlineItem` of a formula row, with FX3's picker and signature (rule 10).
+- **Which child is the formula.**
+  - `=` typed on a row directly under a definition makes no formula: `canBecome` is false there. The formula is made by Set by · Formula alone.
+  - A formula row dragged or pasted under a definition becomes its formula only when it is the first formula child.
+  - The keeper uses the first formula child by position. Any other formula child is an ordinary formula row.
+- **The Type stays the user's choice.** A computed value shows as `formulaShown` gives it, whatever the type: a text result in a Number property shows its text.
+
+**Reason.** This is the Options and Nodes pattern the user already knows: one choice, its own rows under it, and nothing lost on the way back. The type says what the property is meant to hold. That matters for the sorting and filtering of Open question 1, and it doesn't rewrite a result.
+
+### 2.6 A computed value is a cell
+
+A value worked out by a property's formula is never a block and never written.
+
+**Where it shows:**
+- in the holder's Properties outline: a new read-only `ComputedFieldValue`, beside `SystemFieldValue` in `PropertyField.tsx`, drawn on an inert `BlockRowShell` as that one is;
+- in Show on a list;
+- in formulas, through `[@Total]` and `list[Total]`;
+- in the MCP's `read_node`;
+- in the phone's snapshot.
+
+**Where it doesn't show:** search's property clause, sort, group and filter. They leave it out, as they leave Set-by properties out today.
+
+Values the holder held before Set by became Formula stay in the file, hidden and unread. They show again when Set by goes back to You.
+
+**Reason.** A calculated column is worked out from its formula, and the file holds formulas and never results. Writing a value to each node would write a million headings for one keystroke in the formula.
+
+### 2.7 A formula value
+
+- **What it is.** `=` typed alone in an empty value makes that value block a formula, through `formulaFromPrefix`, with the undo step named "Make formula". Backspace on its lone `=` makes it plain again, as FX2 does.
+- **Where it works.** In a Free or Number property whose Values is Freeform and whose Set by is You. A new shared helper, `takesFormula(type, valuesMode)`, beside `keepsOnlyAPick`, says where.
+  - `propertyValueRow` gains the option `formula: boolean`, which sets a new decoration field, `formulaValue`.
+  - In `useRowEditor.tsx`, a row becomes a formula when `(canBecomeCode || (decoration.formulaValue && kind is null)) && taskState === null`.
+- **The `+` row** needs no path of its own. `=` typed there makes the empty value and the key lands in it, where the value's `=` works as in any empty value. That is two undo steps, "Add value" and "Make formula", the same as Enter then `=` in FX2.
+  - Fallback, only if step 8's e2e shows the held key skipping the gesture: in `handleTypeOnAddRow`, when `char === '='` and the property takes a formula, call `formulaFromPrefix(newBlockId)` once the value is made, and type nothing.
+- **The mismatch chip.** `typeMismatchLabel` returns null for a block of kind `formula`.
+- **How it shows.** The row draws FX2's rest view, as any formula row does (rule 10).
+
+**Reason.** A value is a block (fields as rows), so a formula value is the same formula row in a new place. Date, Yes/No, Fixed options and Nodes cells have no text row to type `=` into. That is Open question 2.
+
+### 2.8 THIS, CHILDREN and ABOVE in a property's formula
+
+For a formula value and for a computed cell, the formula's `self` is the holder:
+- `[@Price]` reads the holder's Price;
+- `CHILDREN` is the holder's rows;
+- `ABOVE` is the rows before the holder in its first place.
+
+THIS for a formula value is resolved this way:
+- when the formula block has a live placement of its own, it is itself, as in FX2;
+- otherwise, it is the holder made first among the live holders of that value (`firstLiveFieldHolder` in `node-places.ts`);
+- otherwise, it is itself.
+
+For a computed cell, THIS is the node the cell is for.
+
+**Reason.** `FormulaWorld.self` already reads "the row, or the block whose field holds it". On an invoice, `=SUM(CHILDREN)` in Total then adds up the invoice's line rows, which is what such a formula is for. A value shared by two holders has one value, as the design says.
+
+### 2.9 Reading a property
+
+`field(owner, def)` on the main process answers, in this order:
+
+1. **Definition gone** (trashed, or no definition): `#REF!` with the new why `field-gone`.
+2. **Owner doesn't have the property** (2.2): empty.
+3. **Set by · Formula**: the computed cell `(owner, def)` (2.12).
+4. **Set by · Created or Updated**: that variable's date, as the window shows it.
+5. **Otherwise**: the first value block's value, through `world.value(valueBlockId)`. That records the value block id in `values`, so a text edit marks its readers through `byValue` with no new statement. A number reads as a number, a date as a date, text as text, a node value as that node's value, and Yes/No as TRUE or FALSE.
+6. **No value**: empty, which counts as 0 in arithmetic (FX1's rules).
+
+A Multi property gives its first value, in every place.
+
+The owner goes into a new reverse map, `byHolder`, and the definition into `byDef`.
+
+**Reason.** One door for every kind of property keeps the evaluator unaware of storage. The first value is what Aleph shows first, and a spreadsheet's reference gives one cell a row.
+
+### 2.10 The grammar
+
+- **The stored form** is FX1's:
+  - `[@[[id:<def>][Price]]]` for THIS;
+  - `[[id:<list>][Invoices]][[[id:<def>][Total]]]` for a list.
+- **A link to a tag** in a list place (`list`, or `either` where the tag stands for rows) yields the tag's nodes (2.13).
+- **A bare name in the brackets**, `[@Price]` typed with no link, parses to a new node kind, `field-name` (`{ kind: 'field-name', of, name }`). It evaluates to `#NAME?` with the new why `unknown-field`. The name is everything up to `]`, trimmed, and may hold spaces.
+- **`]` picks.** Typed inside a field's brackets while the property picker's highlighted entry matches the typed word exactly (case aside), `]` picks it. The text becomes the link and the closing bracket.
+- **No LibreOffice oracle entries.** Structured references have no equivalent in the oracle's flat sheet. The arithmetic over the values read uses functions the oracle already holds. The evaluator's tests on the test world hold the references.
+
+**Reason.** Links keep a formula right through renames, which is rule 12's spirit for the user's own properties. The name form and the `]` pick let a formula be typed from the keyboard alone.
+
+### 2.11 Errors and cycles
+
+The new whys, joining `FormulaWhy`:
+- `field-gone` (`#REF!`): the property is in the Trash.
+- `unknown-field` (`#NAME?`): a name in brackets that links no property.
+- `per-node` (`#VALUE!`): a property's own formula linked from elsewhere, or read for a value. It has no value of its own.
+
+FX2's "Properties can’t be read in a formula yet." and `readsField` go.
+
+These give `#REF!` through the keeper's stack, with cycle as their why:
+- `[@Total]` inside Total's own formula;
+- a property formula that sums its own property across a list holding its node;
+- a formula value that reads its own property.
+
+A list column under construction has its own key on the stack (`list:<listId> <def>`). Coming back to it is a cycle.
+
+**Reason.** These are the spreadsheet's tokens, each with the plain words FX2 gave every error.
+
+### 2.12 The keeper
+
+New code goes into new modules beside [formula-kept.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-kept.ts), which only gains the calls:
+- `services/formula-fields.ts`: cells, field reads, `columnFor`;
+- `services/formula-field-columns.ts`: field columns on kept lists;
+- `services/formula-tag-lists.ts`: tag lists.
+
+**Keys.**
+- A cell's key is `holder + ' ' + def`, from a new shared helper, `formulaCellKey(holder, def)`, with `cellKeyParts(key)` beside it.
+- A list column's stack key is `'list:' + listId + ' ' + def`.
+- A key holds a space and an id never does.
+
+**Column formulas.**
+- A map from definition id to its formula row's id. It holds every definition whose Set by is `formula` and whose first formula child exists.
+- The column formula's tree is parsed once and evaluated per node. It is never kept as a value of its own.
+
+**Cells.**
+- `Map<def, Map<holder, KeptCell>>`, where `KeptCell` holds the value and the ids of the value blocks it read.
+- A cell is made when something reads it: a window (`read_formula_values` with keys), a formula's `[@Total]` or `X[Total]` on a single node, or Show on a list.
+- It is kept until a rebuild, or until its holder stops having the property.
+- `read_node` and the snapshot evaluate without keeping.
+
+**Formula values** are formula blocks, so FX2's `formulas` map keeps them, with THIS from 2.8. When a formula value's result changes, the keeper also names its holder's key (`holder def`) in the change set (2.14).
+
+**What the take hears.** `FormulaChanges` gains `fields`, `tags` and `tagNames` from the change set, plus a main-only `formulaDefs`: the raw `definition` kind from the `property_definitions` trigger, dropped in the drain as `formulaRows` is.
+
+| What changed | What the keeper does |
+|---|---|
+| A value block's text (`blocks`) | `byValue`: the cells and formulas that read it, evaluated again |
+| A holder's values or properties (`fields`) | `byHolder`: that holder's cells and readers, evaluated again; a cell whose holder no longer has the property is dropped |
+| A node's tags (`tags`) | as `fields`, for that node; and the tag lists (2.13) |
+| A definition named in `formulaDefs`, `blocks`, `places` or `lists` that `byDef` holds | that definition read again (Set by, live, first formula child): one statement for the named definitions it reads, none otherwise. A trashed definition drops its cells and gives its readers `#REF!`. A restored one comes back. A new Set by makes or drops cells |
+| The column formula's own text (`formulaRows`) | parsed again; the kept cells of that definition evaluated again; its list columns built again in 8 ms slices |
+| A link the column formula reads | every kept cell of that definition evaluated again, and its list columns built again in slices |
+| Nothing a formula reads | no statement |
+
+**Cycles.** The existing `stack` and `inCycle` hold keys as well as ids.
+
+**Reason.** Keeping only what is read bounds memory by what the user looks at. A cross-list read goes through the compact columns of 2.13 and keeps no cells.
+
+### 2.13 Lists, tags and the thread
+
+**Field columns.** A kept list (`formula-columns.ts`) gains one column for each property read across it.
+- **A stored property:** a kind byte, a number, the value block's hash, and its place in the hash order. 17 bytes a row. A formula value keeps its id.
+- **A computed property:** worked out per row and kept as a kind byte and a number, with the value text only when it isn't a number. 9 bytes a row.
+  - A column formula that reads only THIS's properties, constants and functions (a plain column) is worked out from the stored columns it names, at about 0.3 µs a row.
+  - A column formula that reads positional words or links is worked out per row through the main world, at about one statement a row.
+- **On the thread.** Lists over 5,000 rows (`THREAD_LIST`) read their field columns on the search thread, with the property-first shape of section 1. The working out runs on the main process in 8 ms slices. The column and its readers are pending meanwhile, with FX2's pending rules.
+- **Per-row changes.** A row named in a change set is worked out again alone:
+  - a holder in `fields`, `tags` or `blocks`;
+  - a holder in `lists` when the column reads `CHILDREN`;
+  - for `ABOVE`, the rows of each parent named in `lists`. That is one statement a parent, the keeper's existing above-rows rule applied to the holder, and past `MOVED_ROWS` (2,000) the column is built again in slices.
+
+**A tag's nodes.** A link to a tag block, where a list is taken, yields its carriers:
+- the live nodes that carry the tag or a tag at or below it (`blocksAtOrBelow`);
+- in `blocks.rowid` order;
+- each node once.
+
+How the list follows changes:
+- A node named in `tags` is checked and placed by binary search on rowid, with no whole read.
+- A tag named in `tagNames`, or in `fields` as a tag whose properties or lineage changed, reads its list again: on the thread past 5,000 rows.
+- `FormulaWorld.rows(tagId)` answers the carriers. The world's comment already lists "a tag's blocks".
+
+**Search nodes.** A search node's results are already its rows (FX2), so `[[Results]][Total]` works once field columns exist.
+
+**Reason.** Rowid order is stable and costs no sort, since a tag has no order of its own. The columns keep FX2's no-id-strings rule, so a million rows fit in memory.
+
+### 2.14 Change sets and the window
+
+- **Keys travel with ids.** The keys of cells whose values changed go out in the change set's existing `formulas` array, with the formula ids.
+- **`landFormulas`.** For an entry holding a space, it adds the topic `formula:<key>` and adds the key's holder to the rows it re-reads. That refreshes Show on a list and the holder's `properties:<id>` topic.
+- **`read_formula_values`** takes keys as well as ids. `formula-values.ts` holds a key as it holds an id, with no change.
+- **Formula values** appear in `formulas` by their own id (their row's rest view) and by their holder's key (Show).
+
+**Reason.** One array and one store already reach every window. A new array would need a new landing and a new store for the same job.
+
+### 2.15 The picker
+
+- **The caret.** `FormulaCaret` gains `field: { of: 'this' | { link: string } | 'children' | 'above'; word: string } | null`. It is set when the caret is inside a property's brackets.
+- **A new channel, `formula_fields({ self, of, query })`,** answers up to 20 properties, `FormulaFieldCandidate { id, name, type, value? }`, matched by name as FX3 matches words:
+  - for THIS in a formula value: the holder's properties in the order its Properties list them, the value's own property left out;
+  - for THIS in a column formula: the properties of the tags that bind the definition, in binding order, the definition itself left out;
+  - for a link to a tag: the tag's properties in binding order;
+  - for a link to a search node or a node with rows: the properties of its first 200 rows, the most common first;
+  - for a link to a single node: its own properties.
+- **Values in the list.** THIS and single-node entries show the value the property holds there, in the faint value style FX3 gave picked rows.
+- **Picking** inserts `formatOrgLink(def, name)` followed by `]`. The group label is "Properties". There is no pointing in property brackets, since the slot is null there.
+- **Tags in the picker.** Tags join the candidates for list and either places, in a "Tags" group, matched by name. A small read over the tag blocks under the Tags anchor, at most 20, with the count from `tag_carriers`. `FormulaFitNode` gains `tag`. The block search leaves tags out as schema blocks, so this read is separate.
+- **Property pills.** A property pill inside a formula shows the property's name and no faint value, as Excel's structured references show none. `useLinkValues` in [useRowFormula.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/outline-item/useRowFormula.tsx) skips links that sit in a property's brackets. Today it would show the definition's text.
+- **A column formula** shows its text at rest, with no value and no rest view.
+
+**Reason.** A property picked from the list is always linked, and the name never needs remembering. The values show what the formula is about to read.
+
+### 2.16 Show, the MCP, the snapshot and the phone, search's Kind
+
+- **Show on a list** (`viewDetails` and `shownValues` in [views.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/views.ts)):
+  - a formula value shows its result;
+  - a computed property shows its cell, kept;
+  - pending shows `…`;
+  - an error shows its token.
+  - The Show choices list computed properties. The sort and group choices leave them out.
+- **The MCP** ([connection-tools.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/connection-tools.ts)):
+  - `read_node`'s properties show a formula value's result and a computed property's value, or `{ error: { token, words } }` or `{ calculating: true }`. They come through `fieldValueForConnection(ctx, holder, def)`, exported from `formula-fields.ts`;
+  - `tags_and_properties` names a property's formula as its shown text (`formulaShownText`);
+  - `set_property` on a computed property is refused with words (2.19);
+  - the guide gains one line.
+- **The snapshot.**
+  - The build returns `computedFields: Array<{ def; holders }>` for the snapshot's nodes that have a computed property, bounded by `snapshotLimit`.
+  - The main process works out each value without keeping, from the field columns in 8 ms slices, and writes `{ field, values: [shown text or error token] }` into the node's `fields`. `field` is the same identifier the node's other properties use.
+  - A formula value's node already carries `formula`.
+  - `SNAPSHOT_VERSION` stays 1.
+- **The phone.** `FieldsView` draws a value node that has `formula` as `formula.value`, or `formula.error.token`, in the style `FormulaRest` uses.
+- **Search's Kind · Formula** is unchanged. It finds the formula blocks it finds today. A column formula is a row under a definition and is found as the rows under a definition are.
+
+**Reason.** Each surface reads the keeper once, through one function. Search is at its size ceiling, and leaving configuration rows out of search is one rule for every row under a definition, a follow-up filed at ship.
+
+### 2.17 Trash, restore, rename, reload, devices, rule 12
+
+- **Trash and restore.** A definition in the Trash takes its formula row with it (its subtree). Its cells drop and its readers show `#REF!`. Restore brings both back and the values return.
+- **Rename.** Renaming Price rewrites the labels in formula texts through the existing label upkeep. The ids stay, so the values stay. Step 3's test holds it.
+- **Reload.** A reload names the formula rows it changes (FX2), so an outside edit to a column formula lands.
+- **Devices.** Each device works out its own values. The document carries the text and the Set by.
+- **Rule 12.** FX4 makes no tag, property or value of its own, so it needs no role.
+
+### 2.18 States, motion, accessibility, themes (design system D151)
+
+**States and motion:**
+- **Set by · Formula picked:** the formula row arrives (motion rule 4, as Values' own rows do, through `useOwnRowsArrive`), with the caret after `=`.
+- **Set by changed away:** the row leaves as space (`leaveAsSpace`).
+- **A computed value:** shows at once, with no motion. While pending it shows `…`. An error shows its token, with its words on hover and to assistive tech, as FX2's errors do.
+- **`=` in a value:** the bullet becomes `=` at once (FX2).
+- **The property picker:** uses FX3's pop and leave.
+
+**Accessibility:**
+- `ComputedFieldValue` has `aria-readonly="true"` and an `aria-label` that reads the property, its value and "set by a formula".
+- The picker keeps FX3's listbox roles and `aria-activedescendant`.
+
+**Themes and pixels:**
+- The computed value uses the ink token `SystemFieldValue` uses.
+- Its text baseline matches the stored values in the same outline within 0.75 px, checked with [ink.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/e2e/ink.ts) in both themes.
+
+### 2.19 Copy
+
+Drafts, written for the ux-writing skill. Step 8 or 9 passes each through the skill and [voice-and-words.md](/Users/migueltavares/Documents/claude/aleph/docs/voice-and-words.md). The user-facing word for a field is "property".
+
+- Set by choice: "Formula".
+- A computed value's hover title: "Set by a formula".
+- Pending: `…`, read aloud as "Calculating".
+- `field-gone`: "This property is in the Trash."
+- `unknown-field`: "“{name}” isn’t linked to a property. Type [@ and pick it from the list."
+- `per-node`: "This formula works out a value for each node with the property, so it has no value of its own."
+- Picker group labels: "Properties", "Tags".
+- Picker empty states: "No properties match “{typed}”." and "This node has no properties."
+- MCP refusal: "{Property} is set by a formula, so it can’t be written. Change the formula on the property."
+- MCP guide line: "A property set by a formula works out its value for each node that has it. read_node shows the value. set_property can’t write it."
+- Removed: "Properties can’t be read in a formula yet."
+
+### 2.20 Efficiency targets
+
+All lines are held at 100,000 and 1,000,000 blocks, measured in step 7. The statement counts outside the thread's reads must be equal at both sizes.
+
+| Line | Target |
+|---|---|
+| A digit typed in a stored value a kept computed cell reads | ≤ 4 statements in the keeper, ≤ 3 ms |
+| The same, with a day's `SUM([[#invoice]][Total])` over 100,000 carriers kept | the SUM's new value in the same take, ≤ 16 ms at 100,000, ≤ 150 ms at 1,000,000 |
+| A write that names nothing a formula reads | 0 statements in the keeper |
+| A key in a property's formula with 1,000 cells kept | ≤ 16 ms for the cells; its 100,000-row list column built again in 8 ms slices, landing ≤ 1 s (plain) or ≤ 3 s (a statement a row) |
+| The first `[[#invoice]][Total]` over 100,000 carriers | read on the thread; the main process's longest task ≤ 16 ms; lands ≤ 1 s at 100,000 and ≤ 8 s at 1,000,000 |
+| A tag added to one node while a 100,000-row tag list is kept | ≤ 3 statements, no whole read |
+| The heap | 25 bytes a row, plus 17 for each stored column and 9 for each computed column; ≤ 100 MB at 1,000,000 rows with two stored columns and one computed |
+| 10,000 cells kept | ≤ 5 MB |
+| `formula_fields` | ≤ 3 statements for THIS; ≤ 10 ms for a list's first 200 rows |
+| The snapshot with one computed property on 100,000 nodes | ≤ 3 µs a node added, no task over 16 ms on the main process |
+
+### 2.21 Files and gates
+
+- No file passes its size limit or its ceiling. New code goes into the new files named in each step.
+- `PropertyValueOutlineItem.tsx` and `OutlineItem.tsx` gain no line. Step 8 first moves `typeMismatchLabel` (lines 1143 to 1159) out of `PropertyValueOutlineItem.tsx` into `src/lib/value-mismatch.ts`, which makes room.
+- `src/lib/ipc.ts` has 7 lines of headroom. When the new channels don't fit, the step moves every formula channel wrapper (`readFormulaValues`, `formula_*`) into [formula-ipc.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/formula-ipc.ts), where they already belong.
+- No `ratchet:` commit, no new suppression, no `as unknown as`, no `--no-verify`.
+- Before each helper, run `pnpm find-similar <words>`.
+- Before changing a shared function, run Codebase-Memory `detect_changes` on the diff, then grep the tests.
+- Every new file is checked against its folder's `README.md` (`pnpm check:readmes`).
+
+## 3. Steps
+
+The main session announces the item (`in-progress` and a `working` note) before the first spawn. Each step is one commit, with its tests, run with `pnpm test:guarded <files>` in `packages/desktop`. Shared tests run with `pnpm exec vitest run src/formula` in `packages/shared`. Each step ends with an "As built" paragraph in this plan, written by its executor: what differs from the plan and why, and the sites listed.
+
+### Step 1. Shared types, keys and words
+**Opus 5.5, medium.**
+
+**Files:**
+- [types/formula.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/types/formula.ts): the whys `field-gone`, `unknown-field`, `per-node`; the node `field-name`; `FormulaCaret.field`; `FormulaFitNode.tag`; `FormulaFieldCandidate`.
+- `packages/shared/src/types/block.ts` (1,163 lines, ceiling 1,225): `FieldSetBy`, and the Set by types that take it.
+- New `packages/shared/src/formula/cell-key.ts`: `formulaCellKey` and `cellKeyParts`.
+- `takesFormula(type, valuesMode)` beside `keepsOnlyAPick`.
+- [words.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/words.ts): the new words; `readsField` and the FX2 sentence removed.
+- `values.ts`'s `ERRORS`: `fieldGone`, `unknownField`, `perNode`.
+
+**Tests:**
+- `words.test.ts`: each new why's words; the removed sentence is gone.
+- A new `cell-key.test.ts`: round trip, and an id gives null.
+- `takesFormula` cases next to `keepsOnlyAPick`'s tests.
+
+**Checks:**
+- `pnpm exec vitest run src/formula` in `packages/shared` passes.
+- `pnpm -w typecheck` (the root's typecheck script) shows only the errors the new union causes in desktop, each listed for step 3.
+
+### Step 2. Parser, evaluator and slot
+**Opus 5.5, high.**
+
+**Files:**
+- [parse.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/parse.ts): `field-name` for a bare name in brackets, in both `thisField` and `fieldAfter`.
+- [evaluate.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/evaluate.ts): `field-name` gives `unknownField`. The rest of the field reads stay as they are.
+- [slot.ts](/Users/migueltavares/Documents/claude/aleph/packages/shared/src/formula/slot.ts): `caret.field` set inside brackets, with `of` and the typed word.
+- `stored.ts`, `shown.ts`, `signature-parts.ts`: `field-name` shown as typed.
+- `test-world.ts`: a node's fields, a tag node whose rows are carriers.
+
+**Tests:**
+- `parse.test.ts`: `[@Price]`, `[@Unit price]`, `X[Price]` as `field-name`, and the link forms unchanged.
+- `evaluate.test.ts`, on the test world:
+  - `=[@Price]*[@Qty]`;
+  - an empty value counts 0;
+  - a node without the property reads empty;
+  - `SUM(L[Total])` over rows, with one row lacking it;
+  - a tag node's carriers;
+  - `field-name` gives `#NAME?`.
+- `slot.test.ts`: the caret in `[@Pr|` and in `L[To|`.
+- `stored.test.ts`: the escape round trip with `field-name`.
+
+**Checks:**
+- The shared formula tests pass, 547 plus the new ones.
+- `pnpm oracle` is not needed, since the corpus is unchanged.
+
+### Step 3. Definitions set by a formula
+**Opus 5.5, medium.**
+
+**Files:**
+- [property-definitions.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/property-definitions.ts): `fieldSetBy` replaces `liveVariable` at its three callers. `updatePropertyDefinition` takes `'formula'` on every type.
+- New `services/field-formula.ts`: `createFieldFormula(ctx, defId)`, returning null when a formula child exists; and `firstFormulaChild(db, defId)`.
+- Registry: `create_field_formula`.
+- `src/lib/formula-ipc.ts`, the local data service and the recorded data service: the method and its history record (2.5).
+- Every `setBy` and `propertySetBy` site from step 1's typecheck: `SystemFieldValue` is reached only with a system variable.
+- The required-binding check skips set-by properties (grep `required` in `block-properties.ts` and its window hook).
+- The load corpus (`org-sync/corpus/workspace/properties.org`, `tags.org`, `home.org`): Price, Qty and Total with its formula; an `#invoice` tag binding them; a carrier with values; a formula value.
+- `load-version.test.ts`: the version 37 digest recorded again, with its comment line.
+
+**Tests:**
+- `property-definitions.test.ts`: Set by formula on all four types; Multi off; system variables still refused on the wrong type.
+- A new `field-formula.test.ts`: made once; made again gives null; it writes `:SET_BY: formula` and `** =…` with `:KIND: formula` under the definition; load, save and load again are equal; a rename of Price rewrites the formula's label.
+- The history tests: undo removes the setting and the row; redo gives a formula row.
+- `org-writer.test.ts`, `kept-index.test.ts`, `reload.test.ts`, `document.test.ts` and `devices.test.ts` run over the grown corpus.
+
+**Checks:**
+- Each test above passes.
+- Any assertion besides the digest that the corpus moved is named in the commit. One that FX4's headings don't explain is a stop (section 5).
+
+### Step 4. The keeper's cells and field reads
+**Opus 5.5, high.**
+
+**Files:**
+- New `services/formula-fields.ts`: cells, `columnFor`, `field()` per 2.9, `byHolder`, `byDef`, `fieldValueForConnection`.
+- [formula-evaluating.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-evaluating.ts): `field()` through it; `self` per 2.8.
+- [formula-world.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-world.ts): a node's first value block per property; the Set by and live state of definitions.
+- [formula-kept.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-kept.ts): calls only (it stays under 1,000 lines); `readFormulaValues` takes keys.
+- [session/kept.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/session/kept.ts) and [change-sets.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/change-sets.ts): `formulaDefs` from the raw `definition` kind, main-only, dropped in the drain; `fields`, `tags` and `tagNames` passed to the take.
+
+**Before the shared change,** run Codebase-Memory `detect_changes`, and confirm `landFormulas` is the only reader of `formulas` on the window. Another reader that treats the entries as ids is a stop.
+
+**Tests:**
+- A new `formula-fields.test.ts`, a walk in the shape of `formula-kept.test.ts`'s. After each write, every kept cell and formula must equal a keeper built from scratch reading the same keys. The writes:
+  - values typed;
+  - a value added and removed;
+  - a tag added and removed;
+  - the column formula edited;
+  - Set by toggled;
+  - the definition trashed and restored;
+  - a formula value made and unmade;
+  - a cycle made and broken;
+  - a shared value with two holders.
+- The same file asserts that a write naming nothing read runs no statement in the keeper.
+
+**Checks:** the guard passes on `formula-fields`, `formula-kept`, `formula-world`, `change-sets` and `formula-candidates`.
+
+### Step 5. Field columns, tag lists and the thread
+**Opus 5.5, high.**
+
+**Files:**
+- New `services/formula-field-columns.ts` and `services/formula-tag-lists.ts`.
+- [formula-columns.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-columns.ts): a place for the per-property columns.
+- `formula-world.ts`: `rows(tagId)` gives carriers.
+- [search-worker.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/search-worker.ts) and the long-list read: the property columns for lists past 5,000 rows, as typed arrays.
+
+**Tests:** `formula-fields.test.ts`'s walk gains:
+- `SUM([[#invoice]][Total])` and `SUM([[Results]][Price])`;
+- carriers tagged and untagged;
+- the tag's lineage changed;
+- rows moved under a carrier with `CHILDREN`, and siblings moved with `ABOVE`;
+- a list past 5,000 rows read on the thread;
+- ids sharing hashes (the existing helper).
+- A heap line asserting the bytes a row of 2.20.
+
+**Checks:** the guard over the walk files passes.
+
+### Step 6. The window's landing
+**Opus 5.5, medium.**
+
+**Files:**
+- [land-changes.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/land-changes.ts): keys add `formula:<key>`, and their holder joins the rows re-read.
+- [formula-values.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/formula-values.ts): keys pass through unchanged (a comment line saying so).
+
+**Tests:** `land-changes.test.ts`: a key re-reads its holder's row and topic.
+
+**Checks:** the guard passes.
+
+### Step 7. Measured on the Mac
+**Opus 5.5, medium.**
+
+**Files:** a new `services/formula-perf-fields.test.ts`. Its name holds `formula-perf`, so `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf` runs it with FX2's and FX3's files. It has one line per row of 2.20, at 100,000 and 1,000,000 blocks.
+
+**Checks:** each line within its target, run under the measuring lock as FX3's step 5 was. The numbers go into the As built and, at ship, into the efficiency ledger.
+
+### Step 8. The window: settings, computed values, formula values
+**Opus 5.5, high.**
+
+**Files:**
+- First, move `typeMismatchLabel` into `src/lib/value-mismatch.ts`.
+- [PropertySettingsRows.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertySettingsRows.tsx): the Set by row on every type, its choices, the rows that hide, the formula row under Set by.
+- [definition-rows.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/definition-rows.ts): `definitionRows(mode, setBy, rows, nested)` returns `formula` as well; the first formula child is hidden unless Set by is Formula.
+- `usePropertyDefinitions.ts`: `setSetBy`.
+- `PropertyField.tsx` or a new `ComputedFieldValue.tsx`: the computed value.
+- `BlockPropertiesSection.tsx`: the formula branch.
+- `decoration.ts`: `formulaValue`.
+- `PropertyValueOutlineItem.tsx`: the `formula` option, in place, on the existing line; the mismatch skip.
+- `useRowEditor.tsx`: the `canBecome` rule, and no `=` under a definition.
+- `PropertyField.tsx`: the `+` row fallback, only if needed.
+- [useRowFormula.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/outline-item/useRowFormula.tsx): property pills skipped.
+- The copy through the ux-writing skill.
+
+**Tests:**
+- A new `e2e/formula-fields.spec.ts`, set up from org source as [field-defaults.spec.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/e2e/field-defaults.spec.ts) is:
+  - Set by · Formula makes the row with the caret after `=`;
+  - typing the formula shows Total on a carrier;
+  - a typed Qty updates Total;
+  - `=` in an empty Note value and in the `+` row makes a formula, whose result shows;
+  - `=` in a Date value types `=`;
+  - undo and redo;
+  - Set by back to You hides the row, and Formula brings it back;
+  - `#REF!` for `[@Total]` in Total;
+  - ARIA;
+  - the ink baseline in both themes (2.18).
+- Unit: `definition-rows.test.ts`, `decoration` and `useRowEditor` cases.
+
+**Checks:** the spec passes on a scratch build (section 4).
+
+### Step 9. The property picker and tags in the picker
+**Opus 5.5, high.**
+
+**Files:**
+- New `services/formula-field-candidates.ts`: `formula_fields`.
+- [formula-candidates.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-candidates.ts): tags for list and either places.
+- Registry and `formula-ipc.ts`.
+- `useFormulaAssist.ts` and [FormulaPicker.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/FormulaPicker.tsx): the Properties and Tags groups, `]` picks.
+
+**Tests:**
+- A new `formula-field-candidates.test.ts`: each of 2.15's five cases on an invented invoice page, with statements equal at two sizes.
+- `formula-candidates.test.ts`: tag candidates fit list places only.
+- `formula-assist.test.ts`: `]` picks.
+- `e2e/formula-fields.spec.ts` gains:
+  - `[@` lists Price and Qty with their values;
+  - Enter and `]` pick;
+  - `SUM(` lists the `#invoice` tag;
+  - `[` after it lists Total;
+  - ARIA;
+  - D151's pixels in both themes.
+
+**Checks:** the guard and the spec pass.
+
+### Step 10. Show, the MCP, the snapshot and the phone
+**Opus 5.5, medium.**
+
+**Files:**
+- [views.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/views.ts) and `view-fields.ts`.
+- [connection-tools.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/connection-tools.ts).
+- `org-sync/snapshot.ts`, `org-sync/snapshot-builds.ts`, `snapshot-format.ts`.
+- [RowView.swift](/Users/migueltavares/Documents/claude/aleph/packages/mobile/Aleph/RowView.swift).
+
+**Tests:**
+- `views.test.ts`: Show displays a computed value and a formula value's result.
+- `connection-tools.test.ts`: `read_node`, `tags_and_properties` and the refusal.
+- `snapshot-format.test.ts`: a computed property's values.
+- A Swift test in `packages/mobile/AlephTests/`, beside FX2's formula test: a value node with `formula` draws its value.
+
+**Checks:**
+- The guard passes.
+- `xcodebuild … test` as section 4 gives the "✔ Test run with N tests" line, all passing.
+
+### Step 11. The catalogue and the budgets
+**Opus 5.5, medium.**
+
+**Files:** [gestures.spec.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/audit/gestures.spec.ts), after FX3's steps, and [budgets.json](/Users/migueltavares/Documents/claude/aleph/packages/desktop/audit/budgets.json).
+
+**Set-up** runs through `aleph.invoke`:
+- `create_property_definition` for Audit price and Audit qty (number), Audit note (free) and Audit total (number);
+- `update_property_definition` with `{ setBy: 'formula' }`;
+- `create_field_formula`;
+- `apply_outline_edit` writing its text `=[@…Audit price]*[@…Audit qty]` with the links;
+- `add_tag_property` for all four on `t.tag`;
+- a row on the day made with `create_block` and `add_tag` `t.tag`, with values 12 and 3 through `add_property_value`;
+- a row on the day made a formula by `apply_outline_edit` with `rowKind`, holding `=SUM([[t.tag]][[Audit total]])`.
+
+**Gestures**, with no comma in any name:
+1. "open a node with a property set by a formula" (`openUrl` to the row).
+2. "type a digit in a value a property's formula reads".
+3. "type = in an empty value" (the Audit note `+` row).
+4. "type a formula in a value" (`[@Audit qty]*2`, 60 ms a key).
+5. "edit a property's formula" (`+1` at the end of Audit total's formula, on the definition's page).
+6. "a number a SUM over a tag's property reads typed".
+
+**Checks:**
+- Run the six steps on both workspaces as FX3's step 9 ran them.
+- `pnpm test:budgets --read --set --only "<each name>"` writes their ceilings.
+- `pnpm test:budgets --read --only "<each name>"` passes.
+- The other entries stay as they are (#1491's reds aren't FX4's).
+
+### Step 12. Ship
+**Sonnet, medium.** It follows FX3's step 10.
+
+**Files:**
+- [engine.md](/Users/migueltavares/Documents/claude/aleph/docs/engine.md), Formulas: properties, keys, cells, columns, tags, with their rules and tests.
+- [spec.md](/Users/migueltavares/Documents/claude/aleph/docs/spec.md) 6.8: the heading says formulas in properties are built (FX4), and line 2082's "Not built" is updated.
+- [roadmap.md](/Users/migueltavares/Documents/claude/aleph/docs/roadmap.md): FX4 marked shipped, with its write-up moved to the archive.
+- The root `package.json` at 0.1.73 and the local tag `v0.1.73`.
+- [copy-audit.md](/Users/migueltavares/Documents/claude/aleph/docs/copy-audit.md): a section for FX4.
+- [voice-and-words.md](/Users/migueltavares/Documents/claude/aleph/docs/voice-and-words.md): the new words.
+- [efficiency-audit.md](/Users/migueltavares/Documents/claude/aleph/docs/efficiency-audit.md): "Formulas in properties (FX4), measured", from steps 7 and 11.
+- [design-system.md](/Users/migueltavares/Documents/claude/aleph/docs/design-system.md): D151.
+- This plan's As built, and its "Left for later":
+  - search, sort, group and filter by a computed property (Open question 1);
+  - formula values in Date and Yes/No properties (Open question 2);
+  - the per-binding formula;
+  - every value of a Multi property;
+  - releasing cells no window shows;
+  - leaving rows under a definition out of search;
+  - a faint value on property pills.
+- The main session files each as an issue.
+
+**The commit** says `Closes macedotavares/aleph-backlog#1499`.
+
+**Checks:**
+- A ux-writing pass over every new string.
+- `pnpm check:ratchet` shows no rise.
+- The main session asks the user, then runs the full unit suite.
+
+## 4. Verification
+
+**Tests written with the change.** Each step names its own. These hold the whole item:
+- `formula-fields.test.ts`'s walk against a fresh keeper;
+- the corpus walks;
+- `e2e/formula-fields.spec.ts`;
+- the perf file;
+- the catalogue's six gestures.
+
+There is no bug, so no test needs to fail before the fix. The walk does fail with the `byHolder` lookup taken out: step 4 checks this once and says so in its As built.
+
+**Commands, run the project's way** ([testing.md](/Users/migueltavares/Documents/claude/aleph/docs/testing.md)):
+
+1. **Shared tests.** `cd packages/shared && pnpm exec vitest run src/formula`. Expect every file to pass, 547 tests plus the new ones.
+2. **Desktop unit tests.** `cd packages/desktop && pnpm test:guarded electron/main/services/formula-fields.test.ts electron/main/services/formula-kept.test.ts electron/main/services/formula-world.test.ts electron/main/services/formula-candidates.test.ts electron/main/services/formula-field-candidates.test.ts electron/main/services/field-formula.test.ts electron/main/services/property-definitions.test.ts electron/main/change-sets.test.ts electron/main/org-sync/load-version.test.ts electron/main/org-sync/reload.test.ts src/lib/land-changes.test.ts src/lib/definition-rows.test.ts`. Expect all to pass.
+3. **Perf, on the Mac under the measuring lock.** `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf`. Expect every line within 2.20, with FX2's and FX3's lines unchanged.
+4. **E2E against a scratch build**, never `release/` while the user's Aleph runs:
+   ```
+   cd packages/desktop
+   node_modules/.bin/electron-vite build && \
+   node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) \
+     --config.directories.output=$SCRATCH/release
+   env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph \
+     node_modules/.bin/playwright test e2e/formula-fields.spec.ts e2e/formula-rows.spec.ts e2e/formula-picker.spec.ts e2e/formula-pointing.spec.ts e2e/field-defaults.spec.ts e2e/packaged-app.spec.ts --workers=1
+   ```
+   Expect all to pass. Stop each test app by its pid.
+5. **The phone.**
+   ```
+   xcodebuild -project packages/mobile/Aleph.xcodeproj -scheme Aleph \
+     -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath $SCRATCH/dd \
+     -parallel-testing-enabled NO test
+   ```
+   Expect "✔ Test run with N tests" to pass.
+6. **Budgets.** `pnpm test:budgets --read --only "<each of the six>"`. Expect exit 0 for them. Do not run the whole `--read`, which is red on #1491's counts.
+7. **Gates.** `pnpm check:ratchet` shows no number above its ceiling. `pnpm check:readmes`, knip, dependency-cruiser and jscpd run through the commit hook and must pass.
+8. **The full unit suite**, `pnpm test:guarded --full`, runs once at the end, by the main session, after asking the user.
+
+## 5. Risks and stop conditions
+
+Stop and report to the main session when any of these happens:
+- **A target of 2.20** is missed by more than half: more than 1.5 times its number.
+- **A ceiling would rise:** a file size, a budget already set, or a gate's count. Split the file in the way 2.21 names. Any other rise is a stop.
+- **Another reader of `formulas`** treats its entries as ids, besides `landFormulas` (step 4's check).
+- **A trashed definition** is named in no field of the change set the keeper hears (step 4's walk shows it).
+- **The corpus** moves an assertion that FX4's headings don't explain, or the digest moves on a load with no FX4 headings. Either means the loader changed and `LOAD_VERSION` would need a raise.
+- **The `+` row**'s held `=` fails in both the plain path and the fallback of 2.7.
+- **The thread's long-list read** can't carry the property columns without changing its message for every other list.
+- **A design fork** this plan doesn't settle.
+
+**Known risks, held by the steps:**
+- Cells kept for windows aren't released before a rebuild, since `formula-values.ts` hears an id for the window's life. The cost grows with what the user scrolls past in one launch, about 500 bytes a cell. It is measured in step 7 and filed at ship.
+- A column formula with positional words costs a statement a row the first time it is built. At 1,000,000 carriers that takes several seconds, with `…` showing meanwhile.
+
+## 6. Open questions
+
+Each has a default already taken. The plan builds the default.
+
+**Q1. Search, sort, group and filter by a property set by a formula.**
+- *What's decided:* whether a computed Total can be searched, sorted, grouped and filtered in FX4, or waits for a stage of its own.
+- *What changes for you:* with the default, Total shows in a node's Properties and in Show on a list, but "Total is over 100" can't be asked for, and a list can't be sorted by Total.
+- *Scenario:* a search for `#invoice` nodes with Total over 100.
+- *Cost to build:* search would need each computed column worked out whole and kept current, inside the kept searches. Reading the columns costs about 1.4 µs a node a property, around 3 seconds on first use at a million nodes. It would touch `search.ts`, which is at its size ceiling. That is roughly a stage of its own (M).
+- *From scratch:* a computed column is searchable, as in a spreadsheet. FX4's columns are the parts that stage would use, so the default leads toward it.
+- *Default and reason:* later, as its own item. It keeps FX4 to its outcome, and the search work is its own size.
+
+**Q2. A formula value in a Date or Yes/No property.**
+- *What's decided:* whether `=TODAY()+7` can be typed into a Date value.
+- *What changes for you:* with the default, a Date or Yes/No property can be set by a formula on the property, but a single value can't be a formula.
+- *Cost to build:* those values have a picker and a switch, with no text row. A formula there would need a text mode in each.
+- *Default and reason:* not in FX4. Set by · Formula already covers a computed date for every node.
+
+## 7. Try it
+
+In your Aleph, once the main session rebuilds it:
+
+1. In Properties, make Price (Number), Qty (Number) and Total (Number).
+2. On Total, set Set by to Formula. Expect a row with `=` to appear under Set by, with the caret after it.
+3. Type `[@`. Expect Price and Qty in the list. Pick Price, type `*`, type `[@`, then pick Qty. Leave the row.
+4. In Tags, make `#invoice` and give it Price, Qty and Total.
+5. Make a row "Invoice 1", tag it `#invoice`, and set Price 12 and Qty 3. Expect Total to show 36, read only.
+6. Change Qty to 4. Expect Total to show 48 at once.
+7. On today, type `=SUM(`. Expect `#invoice` under Tags. Pick it, type `[`, pick Total, then type `])`. Expect 48. Add a second invoice with Price 10 and Qty 1. Expect 58.
+8. On an invoice, give a Free property Note the value `=[@Price]*2`. Expect 24.
+9. In Total's formula, add `+[@Total]`. Expect `#REF!` with words on hover. Undo.
+10. Rename Price to Unit price. Expect the formula to read Unit price and the totals to stay.
+11. Put Total in the Trash. Expect today's SUM to show `#REF!`. Undo. Expect 58.
+12. On a list of invoices, choose Show · Total. Expect each total beside its row.
+13. On the phone, after its rebuild, expect an invoice to show its Total.
+
+## Relevant paths
+
+- [programmability.md](/Users/migueltavares/Documents/claude/aleph/docs/plans/programmability.md), [fx3-picking-and-pointing.md](/Users/migueltavares/Documents/claude/aleph/docs/plans/fx3-picking-and-pointing.md), [fx2-formula-rows.md](/Users/migueltavares/Documents/claude/aleph/docs/plans/fx2-formula-rows.md)
+- [formula-kept.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-kept.ts), [formula-evaluating.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-evaluating.ts), [formula-world.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-world.ts), [formula-columns.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/formula-columns.ts)
+- [property-definitions.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/property-definitions.ts), [node-sources.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/electron/main/services/node-sources.ts), [PropertySettingsRows.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertySettingsRows.tsx), [definition-rows.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/lib/definition-rows.ts)
+- [PropertyValueOutlineItem.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertyValueOutlineItem.tsx), [PropertyField.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/PropertyField.tsx), [useRowEditor.tsx](/Users/migueltavares/Documents/claude/aleph/packages/desktop/src/components/outline-item/useRowEditor.tsx)
+- [gestures.spec.ts](/Users/migueltavares/Documents/claude/aleph/packages/desktop/audit/gestures.spec.ts), [testing.md](/Users/migueltavares/Documents/claude/aleph/docs/testing.md)
+
+The scratch bench folder `/tmp/fx4-bench` was removed. No project file was changed.
