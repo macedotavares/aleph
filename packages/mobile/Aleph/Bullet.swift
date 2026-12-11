@@ -44,15 +44,10 @@ struct Bullet: View {
             case .search:
                 line("magnifyingglass")
             case .formula:
-                // The desktop's `=`: two 1 pt strokes from x 4.5 to 11.5, at y 6.5 and 9.5 of a 16 pt box.
-                Path { p in
-                    for y in [6.5, 9.5] as [CGFloat] {
-                        p.move(to: CGPoint(x: 4.5 / 16 * disc, y: y / 16 * disc))
-                        p.addLine(to: CGPoint(x: 11.5 / 16 * disc, y: y / 16 * disc))
-                    }
-                }
-                .stroke(tint ?? Ink.faint, lineWidth: 1)
-                .frame(width: disc, height: disc)
+                // The desktop's f(x) (`FormulaGlyph`), one ink step up as the line glyphs are.
+                FormulaGlyph()
+                    .fill(tint ?? Ink.faint)
+                    .frame(width: disc, height: disc)
             case .tag:
                 line("tag")
             case .cycle:

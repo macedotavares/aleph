@@ -142,3 +142,16 @@ private func markedText(_ a: AttributedString) -> [String] {
     let cut = MatchLine.cut(node, query: "harbour", ranges: ranges, line: 60, before: 16)
     #expect(cut <= from || cut >= to)
 }
+
+// The bullet is the Mac's f(x) at 12/20 in the 16 pt box (D144): its ink stays
+// inside the halo's disc and scales with the box.
+@Test func theFormulaBulletsInkSitsInsideTheHalosDisc() {
+    for side in [16.0, 20.0, 32.0] as [CGFloat] {
+        let ink = FormulaGlyph().path(in: CGRect(x: 0, y: 0, width: side, height: side)).boundingRect
+        let unit = side / 16
+        #expect(ink.minX >= 2 * unit && ink.minY >= 2 * unit)
+        #expect(ink.maxX <= 14 * unit && ink.maxY <= 14 * unit)
+        // The glyph is 12 units tall in the 16 box, less its drawing's own margin.
+        #expect(ink.height > 9 * unit)
+    }
+}

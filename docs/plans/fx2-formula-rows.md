@@ -260,7 +260,7 @@ Other strings:
   Its `kind` is `formula` and its `title` is its display text (`formulaShownText`), so the phone's search finds it by what you typed. `'formula'` joins `snapshotProblems`' `KINDS`, which also checks the field's shape. `SNAPSHOT_VERSION` stays 1: an older phone ignores the field and shows the title.
 - **How it reaches the snapshot** (step 9): the thread's build names its formula nodes, as it names its search nodes; the main process answers each from the keeper; the thread's write puts `formula` on each node, with the search results. A formula still pending at the write gets no `formula`, and the phone shows its title until the next write. A midnight change set naming formulas, and a change of the numbers settings, write the snapshot again, as a search's midnight does (`snapshots.searchesChanged`).
 - **What the phone shows**, then, is as current as the snapshot: a formula reading `TODAY` shows the Mac's last result, as the rest of the snapshot does.
-- **`RowView` draws a formula row**: name, then value, or the error's token and words, with the same spacing words as the Mac. `Bullet.swift` draws the `=` glyph as a `Path`, the two strokes at the Mac's proportions (the Mac's bullet became Fluent's f(x) on 2026-12-11; the phone's `=` waits for a redraw).
+- **`RowView` draws a formula row**: name, then value, or the error's token and words, with the same spacing words as the Mac. `Bullet.swift` draws the Mac's f(x) glyph, `FormulaGlyph` (since 2026-12-11, backlog #1561): the Fluent `math-formula-20-regular` path at `translate(2 2) scale(.6)` in the 16 pt box, filled with the line glyphs' ink. It replaced an `=` of two strokes, as the Mac's bullet did.
 
 ### 2.11 The MCP, the API and search
 
@@ -347,6 +347,21 @@ Each commit message ends with the attribution line. Unit tests run through the g
   Every `=` sits 0.17 pt (half a device pixel) above its capitals' centre, and the dot beside it in the same list sits at the same offset, so the `=` and the dot agree to the pixel. All are inside 0.75 pt, so the Swift code is unchanged. The phone's tests have no pixel-reading pattern (no snapshot or ink test in `AlephTests`), so this check holds as the measure above and is not a test.
 
   Colour against the row ground, in OKLab distance (a colour under about 0.07 does not read): the error mark `#b4283c` on white 0.521 (light) and `#f2788a` on black 0.733 (dark); the shown value `#15161e` on white 0.797 and `#e8e9f2` on black 0.936; for the record the error's words (`Ink.muted`) 0.538 and 0.711 and the `=` bullet (`Ink.faint`) 0.353 and 0.541. The simulator's dark ground is black (#000000) as the app draws it, so the dark figures hold for that ground.
+
+- **Phone check of the f(x) bullet, 2026-12-11 (backlog #1561).** The `=` figures above are the old glyph's. `FormulaGlyph.swift` holds the Mac's path with its arcs written as cubics (converted once by a script that checked the result against the SVG in Chromium: 4 of 19,035 pixels differ at 20x). The same Budget page, scratch copy, 3x, built and launched as above, light and dark, ink as above. Both themes gave the same figures, to the pixel. The bullet's ink is 30 x 32 px (10.0 x 10.7 pt); the reference is the first glyph's ink, 41 px tall (42 for the Y of Yearly, which touches the e).
+
+  | Row | f(x) or dot ink centre (pt from the top) | First glyph's ink centre | Bullet minus glyph |
+  |---|---|---|---|
+  | Monthly 965 | 194.17 | 194.33 | -0.17 pt |
+  | Rent 800 | 232.50 | 232.67 | -0.17 pt |
+  | Food 120 | 270.83 | 271.00 | -0.17 pt |
+  | 45 (the row's own dot) | 309.17 | 309.33 | -0.17 pt |
+  | Yearly 11 580 | 347.50 | 347.83 | -0.33 pt |
+  | Loop A, #REF! | 385.83 | 386.00 | -0.17 pt |
+  | Loop B, #REF! | 473.50 | 473.67 | -0.17 pt |
+  | #DIV/0! (the D) | 561.17 | 561.33 | -0.17 pt |
+
+  Every f(x) sits within 0.33 pt of its capitals' centre and level with the dot beside it (-0.17 pt), inside 0.75 pt. On a closed row the halo's disc is 16 pt across (radius 8 pt); the glyph's farthest ink from the disc's centre is 6.84 pt (Monthly) and 7.07 pt (Rent), measured with the faint antialiased edge counted as ink, against 6.73 pt on the Mac. `FormulaTests.swift` holds the box (ink inside 2 to 14 pt of the 16 pt box, at three sizes); the centring is the measure above and not a test, as before.
 
 **5. The gesture's rule** (beside EA15; Opus 5.5, medium).
 - Files: `types/outline-edit.ts` (`TextOp.rowKind`) and `outline-edits.ts` (`formulaEdit`, `unformulaEdit`, `applyText` setting `block.kind` in the lists it lands in, `splitEdit` and `mergeEdit` for formula rows per 2.5).
