@@ -4,7 +4,6 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
-  applyCodeEdit,
   caretInInlineCode,
   charInInlineCode,
   deleteVisibleRange,
@@ -15,8 +14,6 @@ import {
   insertContentAtCursor,
   insertPillAtCursor,
   linkifyAfterInput,
-  codeSelection,
-  normalizeCode,
   elementEndOffsets,
   repairInlineCode,
   serializeEditorDOM,
@@ -35,6 +32,7 @@ import {
   selectWebLinkAround,
   unlinkSelection,
 } from '../lib/editor-dom.js'
+import { applyCodeEdit, codeSelection, normalizeCode } from '../lib/code-editor-dom.js'
 import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'

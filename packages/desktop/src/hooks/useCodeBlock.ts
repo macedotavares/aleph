@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CODE_LANGUAGES, codeLanguageByName, headerLanguage } from '@aleph/shared'
 import { clearCode, codeTokens, detectLanguage, paintCode } from '../lib/code-highlight.js'
-import { normalizeCode, serializeEditorDOM, setCursorAtEnd, setEditorContent } from '../lib/editor-dom.js'
+import { normalizeCode } from '../lib/code-editor-dom.js'
+import { serializeEditorDOM, setCursorAtEnd, setEditorContent } from '../lib/editor-dom.js'
 import { restartTextEdit } from '../services/history/index.js'
 
 /** How long typing rests before the language is guessed again. */

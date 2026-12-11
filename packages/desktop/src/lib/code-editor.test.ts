@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  applyCodeEdit,
-  codeSelection,
-  normalizeCode,
-  renderEditorHtml,
-  serializeEditorDOM,
-  setCursorAtEnd,
-  setEditorContent,
-} from './editor-dom.js'
+import { applyCodeEdit, codeSelection, normalizeCode } from './code-editor-dom.js'
+import { renderEditorHtml, serializeEditorDOM, setCursorAtEnd, setEditorContent } from './editor-dom.js'
 import { present } from '@aleph/shared'
 
 // A code block's editor (C3, docs/plans/code-and-type.md): one text node

@@ -369,6 +369,13 @@ Move, unchanged, the section "A code block's editor" (`isCodeEditor`, `readCode`
 
 Check: `pnpm test:guarded src/lib/editor-dom.test.ts src/lib/code-editor.test.ts` green; `pnpm depcruise` and `pnpm knip` green; `wc -l src/lib/editor-dom.ts` is 1,895 or less.
 
+**As built (2026-12-11).**
+
+- **Moved**: the section, `escapeText` and `rangeIn` to `src/lib/code-editor-dom.ts` (96 lines). `editor-dom.ts` imports `codeHtml`, `isCodeEditor`, `normalizeCode`, `rangeIn`, `readCode`, `setCode` and `setCodeSelection` from it, and stands at 1,874 lines (1,972 before; its ceiling is left as it is). Nothing in the new file imports `editor-dom.ts`.
+- **Repointed**: `useBlockEditor.ts` (1,613 lines, 2 fewer), `useCodeBlock.ts` and `code-editor.test.ts`. Codebase-Memory's callers and grep named the same three.
+- **Two lines written otherwise, same behaviour**: in a new file the lint's frozen violations of `editor-dom.ts` don't follow, and two moved lines broke `prefer-optional-chain`. `rangeIn` returns null first when there is no range; `setCodeSelection` reads `text?.nodeType`. The new file is in Prettier's form.
+- **Tests**: `editor-dom.test.ts`, `code-editor.test.ts` and every test under `src/hooks`, 22 files, 169 tests; `pnpm depcruise`, `knip`, `check:readmes` and the typecheck green.
+
 ### Step 8. The chip at rest. opus/high, L
 
 Files: `src/lib/render-links.ts` (+ test); `src/lib/editor-dom.ts` (+ test); new `src/lib/inline-formula-dom.ts` (+ test), `src/hooks/useInlineFormulas.ts`; `src/components/outline-item/useRowEditor.tsx` (the hook's call); `src/styles/outliner.css`; new `e2e/formula-in-a-sentence.spec.ts`.
