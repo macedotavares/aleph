@@ -984,4 +984,17 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.trash).toEqual([])
     expect(kept.children).toContain(`${PROJECT} > ${copy}`)
   })
+
+  // Backlog #64: a node only values name, in the Trash, is made again at the open from their labels, stored empty.
+  it('after a node two values name, with no row of its own, goes to the Trash: made again with its name', () => {
+    let made = ''
+    const { path, kept, rebuilt } = session(ctx => {
+      const crew = createPropertyDefinition(ctx, 'crew', 'free', true).id
+      made = createBlock(ctx, 'Mercury', null, null, 'a0').block.id
+      for (const blockId of [STEP, PROJECT]) addPropertyValue(ctx, { id: `n-${blockId}`, blockId, propertyId: crew }, 'Mercury', made)
+      trashBlock(ctx, made)
+    })
+    expect([path, kept.blocks.find(b => b.id === made)?.content, kept.trash]).toEqual(['kept', 'Mercury', []])
+    expectSame(kept, rebuilt)
+  })
 })

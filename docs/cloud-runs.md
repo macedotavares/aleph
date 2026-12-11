@@ -20,6 +20,24 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a value's node the open makes again keeps its name (#64)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #64 commit:** `kept-index.test.ts`'s new case (a node two
+  values name, with no row of its own, sent to the Trash) fails without the
+  change, the kept index naming the node "" where a rebuild names it, and
+  passes with it. The 18 files that reach the open's compaction or Delete
+  for good: 440 passed, 1 expected to fail (#1323's case).
+  `document/devices.test.ts`: 62 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, Search's Descendant of passes through a field to a node with no row of its own (#97)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
