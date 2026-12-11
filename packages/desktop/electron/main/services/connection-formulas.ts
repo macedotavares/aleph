@@ -1,14 +1,17 @@
 // Formulas as an app reads them through the connection (FX2 2.11, FX4
 // docs/plans/fx4-formulas-in-fields.md 2.16): a formula node's result, a
 // property's value worked out by its formula, a value that is a formula, and a
-// property's formula as text. A result reads as Aleph shows it at rest; an
-// error as its token and words; a value still being worked out says so. The
-// keeper answers them all and keeps nothing for an app's read.
+// property's formula as text; and the formulas in a sentence (FX5
+// docs/plans/fx5-formulas-in-a-sentence.md 2.18). A result reads as Aleph
+// shows it at rest; an error as its token and words; a value still being
+// worked out says so. The keeper answers them all; for a sentence it keeps
+// the cells its read makes, as it does for a window.
 
-import { formulaOptionsOfNumbers, formulaShown, formulaShownText, type KeptFormula } from '@aleph/shared'
+import { CODE_KIND, FORMULA_KIND, formulaOptionsOfNumbers, formulaShown, formulaShownText, shownInlineBody, type KeptFormula } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { firstFormulaChild } from './field-formula.js'
 import { fieldValueForConnection } from './formula-fields.js'
+import { bodiesOf } from './formula-inline.js'
 import { numbersFromIndex } from '../workspace-settings.js'
 
 /** A formula node's result as an app reads it: its value as Aleph shows it, its error with the token and words Aleph shows, or that it is still being worked out. Nothing for any other node. */
@@ -19,6 +22,27 @@ export function formulaOf(ctx: Ctx, id: string): Record<string, unknown> {
   if (shown === undefined) return { calculating: true }
   if (shown.error !== undefined) return { error: shown.error }
   return { value: shown.value }
+}
+
+/**
+ * The formulas in a node's text as read_node lists them (FX5 2.18), in the
+ * text's order: each formula as Aleph shows it, at the workspace's marks,
+ * with its value as text, its error, or that it is still being worked out.
+ * None for a text that holds none, for a formula node or a code block, whose
+ * braces are their own, or with no keeper.
+ */
+export function inlineFormulasOf(ctx: Ctx, block: { id: string; content: string; kind?: string | null }): Array<Record<string, unknown>> {
+  const keeper = ctx.formulas
+  if (keeper === undefined || !block.content.includes('{=') || block.kind === FORMULA_KIND || block.kind === CODE_KIND) return []
+  const bodies = bodiesOf(block.content)
+  if (bodies.length === 0) return []
+  const worked = keeper.inlineSnapshotOf(ctx, [block.id]).get(block.id) ?? []
+  const options = formulaOptionsOfNumbers(numbersFromIndex(ctx.db))
+  return bodies.map((body, i) => {
+    const { value, error } = worked[i]?.formula ?? {}
+    const result = error !== undefined ? { error } : value !== undefined ? { value } : { calculating: true }
+    return { formula: shownInlineBody(body, options), ...result }
+  })
 }
 
 /** A value that is a formula, as read_node lists it among a property's values: its result as text, else its error or that it is being worked out; undefined for a value that is no formula. */

@@ -50,6 +50,7 @@ import {
   type KeptFormula,
   type ParsedFormula,
   type SnapshotFormula,
+  type SnapshotInline,
 } from '@aleph/shared'
 import { numbersFromIndex, settingsFromIndex } from '../workspace-settings.js'
 import { CELL_FORMULA, CELL_LINK, cellKind, type Cell } from './formula-cells.js'
@@ -527,6 +528,9 @@ export class FormulaKeeper implements KeeperReads {
     const list = this.kept.all.get(node)
     return list?.state === 'ready' ? list.length : null
   }
+
+  /** The formulas in the named rows' texts as the snapshot carries them, each row's in its text's order (FX5 2.17). */
+  readonly inlineSnapshotOf = (ctx: Ctx, ids: readonly string[]): Map<string, SnapshotInline[]> => this.inline.snapshotOf(ctx, ids, this.options)
 
   /** The named formulas' results as the snapshot carries them (2.10): those still pending are left out. */
   snapshotOf(ids: readonly string[]): Map<string, SnapshotFormula> {

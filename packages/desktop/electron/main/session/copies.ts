@@ -48,5 +48,7 @@ export function installCopies(s: SessionOpen): void {
     siteIcons: () => keptSiteIcons(s.appDataDir, workspaceSettings(s.folder).previews),
     // Each formula's result as the keeper holds it (FX2): one still pending is written without.
     formulas: (ids) => s.formulas.snapshotOf(ids),
+    // And each formula in a sentence, worked out when the snapshot asks (FX5).
+    inline: (ctx, ids) => s.formulas.inlineSnapshotOf(ctx, ids),
   })
 }

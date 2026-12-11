@@ -98,11 +98,34 @@ function filterProblems(n: SnapshotNode, at: string, known: Known, out: string[]
   }
 }
 
+/** A run's `formula` (a formula in a sentence): on a `text` run alone, a value or an error or neither, never both. */
+function runFormulaProblems(r: Record<string, unknown>, at: string, out: string[]): void {
+  const f = r['formula']
+  if (f === undefined) return
+  if (r['t'] !== 'text') {
+    out.push(`${at} holds a formula and is no text`)
+    return
+  }
+  if (!isObj(f)) {
+    out.push(`${at}.formula is not an object`)
+    return
+  }
+  if (f['value'] !== undefined && typeof f['value'] !== 'string') out.push(`${at}.formula.value is not a string`)
+  const e = f['error']
+  if (e !== undefined && (!isObj(e) || typeof e['token'] !== 'string' || typeof e['words'] !== 'string')) {
+    out.push(`${at}.formula.error has no token and words`)
+  }
+  if (f['value'] !== undefined && e !== undefined) out.push(`${at}.formula has both a value and an error`)
+}
+
 function nodeListsProblems(n: SnapshotNode, at: string, known: Known, out: string[]): void {
   if (n.runs !== undefined) {
     eachItem(n.runs, `${at}.runs`, out, (r, i) => {
       if (!isObj(r) || typeof r['s'] !== 'string' || !RUNS.has(String(r['t']))) out.push(`${at}.runs[${i}] is not a run`)
-      else if (r['t'] === 'link') known(r['id'], `${at}.runs[${i}]`)
+      else {
+        if (r['t'] === 'link') known(r['id'], `${at}.runs[${i}]`)
+        runFormulaProblems(r, `${at}.runs[${i}]`, out)
+      }
     })
   }
   if (n.rows !== undefined)

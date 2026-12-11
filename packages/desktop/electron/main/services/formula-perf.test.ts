@@ -42,6 +42,9 @@
 // - 600 bytes a cell or less, 6 MB for the 10,000;
 // - as many statements at both sizes.
 //
+// The snapshot's read of all 10,000 at once (step 6) is printed beside them;
+// the plan sets it no target.
+//
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
 // on the Mac, never while EA15's measuring lock is held. `ALEPH_PERF_FORMULA_SIZES`
 // sets the sizes, by default 100000,1000000; the larger takes about a minute to grow.
@@ -414,6 +417,9 @@ interface Sentenced {
   digit: { runs: number; ms: number }
   quiet: { runs: number; ms: number }
   own: { runs: number; ms: number }
+  /** The snapshot's read of every sentence (step 6): by a keeper that holds no cell yet, and by this one. */
+  snapshotFirst: { runs: number; ms: number }
+  snapshotAgain: { runs: number; ms: number }
   cells: number
   bytesPerCell: number
   heapMb: number
@@ -494,7 +500,20 @@ async function sentenced(blocks: number): Promise<Sentenced> {
   }
   const digits = [0, 1, 2, 3, 4].map((n) => take(() => updateBlock(ctx, rowId('d1', CELLS / 2), String(13 + n), null)))
   expect(digits.map((d) => d.named)).toEqual([1, 1, 1, 1, 1])
+  // The snapshot asks for every sentence at once, on the main process (2.17).
+  const every = Array.from({ length: CELLS }, (_, i) => rowId('d2', i))
+  const snapshotRead = (of: FormulaKeeper) => {
+    const t0 = performance.now()
+    const got = counted(db, () => of.inlineSnapshotOf({ ...ctx, formulas: of }, every))
+    expect(got.result.size).toBe(CELLS)
+    return { runs: got.runs, ms: performance.now() - t0 }
+  }
+  const unread = new FormulaKeeper()
+  unread.open({ ...ctx, formulas: unread })
+  await unread.settled()
   const measured: Sentenced = {
+    snapshotFirst: snapshotRead(unread),
+    snapshotAgain: bestOf([0, 1, 2].map(() => snapshotRead(keeper))),
     first: bestOf(firsts),
     again,
     twenty,
@@ -524,6 +543,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the sentences’ cells meet their t
       line(`a digit typed in a number one sentence reads, among ${m.cells.toLocaleString('en')} kept cells`, m.digit, '1 ms')
       line('a write naming nothing a formula reads', m.quiet, '0')
       line('a write to a row with kept cells', m.own, '1')
+      line(`the snapshot’s read of ${CELLS.toLocaleString('en')} sentences, by a keeper holding none of their cells`, m.snapshotFirst, 'none set, one task')
+      line('the same, their cells kept', m.snapshotAgain, 'none set, one task')
       process.stdout.write(
         `${blocks.toLocaleString('en')} blocks, the keeper’s heap for ${CELLS.toLocaleString('en')} cells: ${m.bytesPerCell.toFixed(0)} bytes a cell, ${m.heapMb.toFixed(1)} MB (target 600 bytes, 6 MB)\n`,
       )

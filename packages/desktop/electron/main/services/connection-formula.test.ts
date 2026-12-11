@@ -2,14 +2,17 @@
 // (FX2 step 11, docs/plans/fx2-formula-rows.md 2.11): `read_node` gives a
 // formula's value next to its text, in the marks Aleph shows it in; the
 // guide says what a formula is; a search for the Formula kind lists formula
-// nodes and no other.
+// nodes and no other. And a sentence that holds formulas (FX5 2.18):
+// `read_node` lists each with its value, and a text an app writes is stored
+// as Aleph stores it.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { FILE_FORMULA_OPTIONS, FORMULA_KIND, formulaStoredText } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FILE_FORMULA_OPTIONS, FORMULA_KIND, formulaStoredText, numbersFor } from '@aleph/shared'
+import { writeSettingsToIndex } from '../workspace-settings.js'
 import { DETAIL, PROJECT, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -111,7 +114,70 @@ describe('the Formula kind', () => {
   })
 })
 
+describe('read_node on a sentence that holds formulas (FX5)', () => {
+  interface Sentence extends Page {
+    formulas?: Array<{ formula: string; value?: string; error?: { token: string; words: string }; calculating?: true }>
+  }
+  const read = async (ctx: Ctx, id: string) => JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id })).text) as Sentence
+
+  it('lists each formula as Aleph shows it, with its value or its error, in the text’s order', async () => {
+    const plain: Ctx = { db, requestOrgSync: () => {} }
+    updateBlock(plain, DETAIL, '1240.5', null)
+    updateBlock(plain, STEP, `We have {=[[id:${DETAIL}][Left]]*2} left, or {=1/0}`, null)
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { ...plain, formulas: keeper }
+    keeper.open(ctx)
+    await keeper.settled()
+    const page = await read(ctx, STEP)
+    expect(page.text).toBe('We have {=Left*2} left, or {=1/0}')
+    expect(page.formulas).toEqual([
+      { formula: `[[id:${DETAIL}][Left]]*2`, value: '2\u202f481' },
+      { formula: '1/0', error: { token: '#DIV/0!', words: 'This formula divides by zero.' } },
+    ])
+    // A node whose text holds none lists none, and a formula node gives its own value alone.
+    expect((await read(ctx, DETAIL)).formulas).toBeUndefined()
+    makeFormula(DETAIL, 'Rent =800')
+    keeper.take(ctx, { blocks: [DETAIL], places: [], lists: [], results: [], formulaRows: [DETAIL] })
+    await keeper.settled()
+    const formula = await read(ctx, DETAIL)
+    expect(formula.value).toBe('800')
+    expect(formula.formulas).toBeUndefined()
+  })
+
+  it('shows a formula at the workspace’s marks, says one is still being worked out, and lists none with no keeper', async () => {
+    const plain: Ctx = { db, requestOrgSync: () => {} }
+    writeSettingsToIndex(db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor(',') }, 1)
+    updateBlock(plain, STEP, 'Tax of {=round(0,23*100; 1)} due', null)
+    expect((await read(plain, STEP)).formulas).toBeUndefined()
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { ...plain, formulas: keeper }
+    // Not open yet: the formula is listed, its value on its way.
+    expect((await read(ctx, STEP)).formulas).toEqual([{ formula: 'ROUND(0,23*100; 1)', calculating: true }])
+    keeper.open(ctx)
+    await keeper.settled()
+    expect((await read(ctx, STEP)).formulas).toEqual([{ formula: 'ROUND(0,23*100; 1)', value: '23' }])
+  })
+
+  it('a text written through edit_node is stored as Aleph stores it, a lower-case function in capitals', async () => {
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, formulas: keeper }
+    keeper.open(ctx)
+    await keeper.settled()
+    // Typed at the workspace's marks, a comma between arguments; stored with FX2's `;`, and shown back as typed.
+    await runTool(ctx, 'Claude', 'edit_node', { id: STEP, text: 'In all {=sum(1, 2)} of them' })
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(STEP)).toBe('In all {=SUM(1; 2)} of them')
+    keeper.take(ctx, { blocks: [STEP], places: [], lists: [], results: [] })
+    expect((await read(ctx, STEP)).formulas).toEqual([{ formula: 'SUM(1, 2)', value: '3' }])
+  })
+})
+
 describe('the guide', () => {
+  it('says a sentence can hold a formula, and that read_node lists each with its value (FX5)', () => {
+    expect(GUIDE).toContain(
+      'A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone.',
+    )
+  })
+
   it('says what a formula is and that the file holds the formula alone', () => {
     expect(GUIDE).toContain(
       'A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone.',

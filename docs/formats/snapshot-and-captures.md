@@ -61,7 +61,8 @@ A node:
 A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 (`bold`, `italic`, `underline`, `strike`, `highlight`), and `t` one of:
 `text`; `code`; `link` with `id`, a node; `web` with `href`; `file` with
-`path`, relative to the folder.
+`path`, relative to the folder. A `text` run may hold `formula?`, a formula in a
+sentence (below).
 
 A formula, `formula?` on a node of `kind` `formula` (FX2, `docs/plans/fx2-formula-rows.md`):
 `{ name?, value?, error? }`. `name` is the formula's name when it has one (`Rent` for `Rent =800`).
@@ -72,6 +73,22 @@ the workspace's decimal mark, dates as the Calendar writes them, booleans as `TR
 The desktop works every value out and the phone only draws it, as it draws a search node's results,
 so a value is as current as the snapshot (a formula reading today's date shows the desktop's last result).
 A reader that doesn't know the field shows the `title`, so the version stays 1.
+
+A formula in a sentence (FX5, `docs/plans/fx5-formulas-in-a-sentence.md`) is a `text` run with one more
+key, `formula?`: `{ value?, error? }`, written as a node's `formula` writes them, with no `name`. The
+run's `s` is the formula as plain text, between `{=` and `}`, its links by their labels, so the node's
+`title` is still its runs joined, and search finds the sentence by what was typed. A reader draws
+`value`, or the error's `token`, where it would draw `s`. `formula` is `{}` while the desktop is still
+working the value out: a reader draws `s` then, as does one that doesn't know the key, so the version
+stays 1. Only a `text` run holds it. A node whose text is "We have {=Left*2} left", with Left at 620:
+
+```json
+"runs": [
+  { "t": "text", "s": "We have " },
+  { "t": "text", "s": "{=Left*2}", "formula": { "value": "1 240" } },
+  { "t": "text", "s": " left" }
+]
+```
 
 A property set by a formula (FX4, `docs/plans/fx4-formulas-in-fields.md`) is worked out by the desktop
 for each node of the snapshot that has it, and comes in the node's `fields` as any other: one value,

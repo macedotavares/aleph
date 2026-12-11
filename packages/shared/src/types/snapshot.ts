@@ -140,9 +140,31 @@ export interface SnapshotFilter {
   ownRows?: true
 }
 
-/** A stretch of a row's text: plain, inline code, or a link, with its emphasis (E1). */
+/**
+ * A formula in a sentence as the Mac worked it out (FX5,
+ * docs/plans/fx5-formulas-in-a-sentence.md 2.17): its `value` as the Mac
+ * shows it, or its `error` as a token and the words saying why; neither
+ * while it is still being worked out. Never both.
+ */
+export type SnapshotRunFormula = Pick<SnapshotFormula, 'value' | 'error'>
+
+/**
+ * One formula of a row's text as the keeper answers the snapshot's build:
+ * its plain text, which is its run's `s`, and what the run takes. A run
+ * takes it only while its text is still that one.
+ */
+export interface SnapshotInline {
+  s: string
+  formula: SnapshotRunFormula
+}
+
+/**
+ * A stretch of a row's text: plain, inline code, or a link, with its emphasis
+ * (E1). A formula in a sentence is a `text` run holding `formula`: its `s` is
+ * the formula as plain text, which a reader that draws no value shows.
+ */
 export type SnapshotRun = { s: string; em?: Emphasis[] } & (
-  | { t: 'text' }
+  | { t: 'text'; formula?: SnapshotRunFormula }
   | { t: 'code' }
   | { t: 'link'; id: string }
   | { t: 'web'; href: string }

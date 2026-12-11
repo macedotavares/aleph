@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import type { GraphSnapshot, SnapshotFormula } from '@aleph/shared'
+import type { GraphSnapshot, SnapshotFormula, SnapshotInline } from '@aleph/shared'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -219,7 +219,7 @@ describe('a property set by a formula in the snapshot', () => {
       expect(built.computedFields.map((f) => [f.def, f.rowids.length])).toEqual([[TOTAL, 3]])
       const computed = present(await new ComputedReads().values(opened.ctx, built.computedFields))
       expect(computed.map((c) => [...c.texts].sort())).toEqual([['0', '0', '36']])
-      const worked = { formulas: new Map<string, SnapshotFormula>(), computed }
+      const worked = { formulas: new Map<string, SnapshotFormula>(), inline: new Map<string, SnapshotInline[]>(), computed }
       await here.write(new Map(), built.orgSha256, {}, new Map(), worked)
       const fromHere = read()
       await thread.write(new Map(), built.orgSha256, {}, new Map(), worked)
@@ -228,7 +228,7 @@ describe('a property set by a formula in the snapshot', () => {
       // A write takes the snapshot its build left: values asked of an earlier build are found by their nodes' rowids.
       const turned = computed.map((c) => ({ def: c.def, rowids: c.rowids.slice().reverse(), texts: [...c.texts].reverse() }))
       await thread.build()
-      await thread.write(new Map(), built.orgSha256, {}, new Map(), { formulas: worked.formulas, computed: turned })
+      await thread.write(new Map(), built.orgSha256, {}, new Map(), { ...worked, computed: turned })
       expect(read()).toEqual(fromHere)
     } finally {
       thread.stop()

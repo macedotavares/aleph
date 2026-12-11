@@ -49,7 +49,7 @@ import { getSearchQuery } from './search-queries.js'
 import { getTagExtends } from './tag-extends.js'
 import { getTagTask } from './tag-tasks.js'
 import { applyOp, placementOf } from './workspace-ops.js'
-import { computedForApp, formulaOf, formulaValueForApp, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
+import { computedForApp, formulaOf, formulaValueForApp, inlineFormulasOf, propertyFormulaText, setByFormulaWords } from './connection-formulas.js'
 
 /** A tool as the MCP lists it: its name, its title, what it does, its arguments' schema, and what it touches. */
 export interface ToolDef {
@@ -72,6 +72,7 @@ How a workspace is organised:
 - A task is a node with a checkbox, open or done. tick marks it done; untick opens it again. add_nodes makes one with "task": "open". A tag can make every node carrying it a task.
 - A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
 - A formula is a node whose text starts with =, as in Total =SUM(ABOVE). read_node gives its value; the file holds the formula alone.
+- A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone.
 - A property set by a formula works out its value for each node that has it. read_node shows the value; set_property and clear_property can’t write it.
 
 How to work:
@@ -157,7 +158,7 @@ export const TOOLS: ToolDef[] = [
     name: 'read_node',
     title: 'Read a node',
     description:
-      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out.",
+      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty. For a search node, its search and how many nodes it lists: read_search_node reads them. For a formula, its value next to its text, or its error, or that it is still being worked out. For a sentence that holds formulas, each with its value.",
     inputSchema: object({ id: ID, depth: { type: 'number', description: 'Levels of child nodes, 1 to 4; 2 by default.' } }, ['id']),
     annotations: READ,
   },
@@ -707,12 +708,14 @@ async function readNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
   const date = dayDate(ctx, id)
   const tags = getBlockTags(ctx, id).map((t) => t.tag)
   const search = isSearchNode(ctx, id) ? (getSearchQuery(ctx, id) ?? { filter: null }) : null
+  const formulas = inlineFormulasOf(ctx, block)
   return {
     text: json({
       id,
       ...(date !== null ? { date } : {}),
       text: date !== null ? dayText(date) : stripOrgLinks(block.content),
       ...formulaOf(ctx, id),
+      ...(formulas.length > 0 ? { formulas } : {}),
       ...(block.note ? { note: block.note } : {}),
       ...(tags.length > 0 ? { tags } : {}),
       ...(block.task ? { task: block.task === 'todo' ? 'open' : block.task } : {}),

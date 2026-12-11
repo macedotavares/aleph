@@ -27,13 +27,17 @@ import {
   FILE_FORMULA_OPTIONS,
   FORMULA_KIND,
   inlineCellKey,
+  formulaShown,
   inlineFormulaSpans,
+  inlineFormulaText,
   inlineKeyParts,
   parseFormula,
   withoutEscapes,
+  type FormulaOptions,
   type FormulaValue,
   type KeptFormula,
   type ParsedFormula,
+  type SnapshotInline,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
@@ -41,10 +45,12 @@ import type { Cell } from './formula-cells.js'
 import type { KeeperReads } from './formula-evaluating.js'
 import { firstHolderOf, type KeptF, type Reads } from './formula-fields.js'
 import type { Readers } from './formula-readers.js'
+import { snapshotFormula } from './formula-snapshot-reads.js'
 import { readCells } from './formula-world.js'
 
 const NONE: readonly string[] = []
 const NO_SET: ReadonlySet<string> = new Set()
+const PENDING: KeptFormula = { pending: true }
 
 /** A row as a read brings it: its text, and whether it has a place of its own where the read knows. */
 export interface InlineRow {
@@ -119,7 +125,7 @@ export interface InlineHost {
 }
 
 /** The bodies of the formulas a text holds, in order, without Org's escapes (2.6): parsed and keyed only so. */
-function bodiesOf(content: string): string[] {
+export function bodiesOf(content: string): string[] {
   return inlineFormulaSpans(content).map(([start, end]) => withoutEscapes(content.slice(start + 2, end - 1)))
 }
 
@@ -132,6 +138,17 @@ const holds = (cell: InlineCell, body: string): boolean => cell.content.length =
  * cell lives. A join writes its characters out.
  */
 const textOf = (body: string): string => ['=', body].join('')
+
+/**
+ * A value as a run of the snapshot holds it (2.17): as a row shows it at
+ * rest, or an error's token and words. The words name what the formula's
+ * text names, so an error alone has its formula read again.
+ */
+function atRest(body: string, value: FormulaValue, options: FormulaOptions): SnapshotInline['formula'] {
+  if (value.kind !== 'error') return { value: formulaShown(value, options).text }
+  const { error } = snapshotFormula(textOf(body), value, options)
+  return error === undefined ? {} : { error }
+}
 
 /** A row's cells: one as itself, an array from the second. Most rows hold one formula, and an array for it is 56 bytes. */
 type RowCells = InlineCell | readonly InlineCell[]
@@ -314,6 +331,37 @@ export class KeptInline {
       now.flatMap(([, cells]) => cells),
       () => {
         for (const [row, cells] of now) out.set(row.id, Object.fromEntries(cells.map((c) => [c.id, this.valueOf(ctx, c)])))
+      },
+    )
+    return out
+  }
+
+  /**
+   * The formulas in the named rows' texts as the snapshot carries them
+   * (2.17), each row's in its text's order, `options` the workspace's marks:
+   * one statement reads the texts, cells are made for the formulas new to
+   * it, and one still being worked out comes with neither value nor error.
+   * None before an open.
+   */
+  snapshotOf(ctx: Ctx, ids: readonly string[], options: FormulaOptions): Map<string, SnapshotInline[]> {
+    const out = new Map<string, SnapshotInline[]>()
+    if (!this.host.opened() || ids.length === 0) return out
+    const now = this.ensure(ctx.db, readRows(ctx.db, ids))
+    const shown = (row: string, cells: readonly InlineCell[], body: string): SnapshotInline => {
+      // Two bodies that differ by a label alone share a cell, which holds the text of one: that one is found by its key.
+      const cell = cells.find((c) => holds(c, body)) ?? this.cell(inlineCellKey(row, body))
+      const kept = cell === undefined ? PENDING : this.valueOf(ctx, cell)
+      return { s: inlineFormulaText(body), formula: 'value' in kept ? atRest(body, kept.value, options) : {} }
+    }
+    this.holding(
+      ctx,
+      now.flatMap(([, cells]) => cells),
+      () => {
+        for (const [row, cells] of now)
+          out.set(
+            row.id,
+            bodiesOf(row.content).map((body) => shown(row.id, cells, body)),
+          )
       },
     )
     return out

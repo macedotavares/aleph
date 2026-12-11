@@ -24,6 +24,7 @@ import type {
   SemanticHit,
   SemanticStatus,
   SnapshotFormula,
+  SnapshotInline,
   ViewGroup,
   WorkspaceDevices,
 } from '@aleph/shared'
@@ -229,6 +230,8 @@ interface FormulasPort {
   dependentsOf(id: string): ReadonlySet<string>
   /** A formula body worked out as the node's, keeping nothing (FX3); `inline` for a formula in the node's text (FX5). */
   preview(ctx: Ctx, self: string, body: string, inline?: boolean): Promise<FormulaPreview>
+  /** The formulas in the named rows' texts as shown at rest, each row's in its text's order; one still pending holds neither value nor error (FX5). */
+  inlineSnapshotOf(ctx: Ctx, ids: readonly string[]): Map<string, SnapshotInline[]>
   /** The values of the formulas in rows' texts, by row and key, their cells kept (FX5). */
   inlineFacts(ctx: Ctx, rows: ReadonlyArray<{ readonly id: string; readonly content: string }>): Map<string, Record<string, KeptFormula>>
   /** How many rows a kept list holds, when it is read; null otherwise. */

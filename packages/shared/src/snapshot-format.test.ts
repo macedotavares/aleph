@@ -127,6 +127,27 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter((s) => void (node(s, 'home')['results'] = ['gone']))).toEqual(['nodes.home.results[0] names no node: gone'])
   })
 
+  it('takes a formula on a text run, with a value, an error or neither, and names one that is wrong (FX5)', () => {
+    const runs =
+      (formula: unknown, t = 'text') =>
+      (s: Json) =>
+        void (node(s, 'page')['runs'] = [
+          { t: 'text', s: 'We have ' },
+          { t, s: '{=Left*2}', formula, ...(t === 'link' ? { id: 'home' } : {}) },
+        ])
+    expect(problemsAfter(runs({ value: '1 240' }))).toEqual([])
+    expect(problemsAfter(runs({ error: { token: '#REF!', words: 'A node this formula reads is gone.' } }))).toEqual([])
+    // Still being worked out when the snapshot was written.
+    expect(problemsAfter(runs({}))).toEqual([])
+    const at = 'nodes.page.runs[1]'
+    expect(problemsAfter(runs({ value: '80' }, 'link'))).toEqual([`${at} holds a formula and is no text`])
+    expect(problemsAfter(runs({ value: '80' }, 'code'))).toEqual([`${at} holds a formula and is no text`])
+    expect(problemsAfter(runs('80'))).toEqual([`${at}.formula is not an object`])
+    expect(problemsAfter(runs({ value: 80 }))).toEqual([`${at}.formula.value is not a string`])
+    expect(problemsAfter(runs({ error: { token: '#REF!' } }))).toEqual([`${at}.formula.error has no token and words`])
+    expect(problemsAfter(runs({ value: '80', error: { token: '#REF!', words: 'x' } }))).toEqual([`${at}.formula has both a value and an error`])
+  })
+
   it('names a filter, and the rows it shows, that are wrong', () => {
     expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1 }))).toEqual(['nodes.home.filter is not a filter'])
     expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1, total: 2, shown: { gone: [] } }))).toEqual([
