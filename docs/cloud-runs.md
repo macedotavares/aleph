@@ -20,6 +20,30 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, Search's Descendant of passes through a field to a node with no row of its own (#97)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #97 commit:** the three new cases (`value-parity.test.ts`'s
+  Search group, `search-kept.test.ts`'s value typed under the project) fail
+  on the old walks and pass with the change. `statement-scans.test.ts`'s
+  re-test of Ancestor of failed with the field arm's lookups until the check
+  counted them as a walk up, and still fails with a table scan planted in
+  the walk. The 51 files that reach `search.ts` or `search-kept.ts`, with
+  `statement-scans`: 1,371 passed and 2 failed, `search-kept`'s "follow the
+  writes" scenarios past vitest's 5 s.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `search-kept.test.ts`'s "follow the writes" scenarios
+  (after tags added…, audit W5, audit W6, a view set…) pass 5 s on this
+  machine, two or three a run, at HEAD as with the change: the tag
+  scenario took 5.8 and 6.5 s at HEAD, 5.5 and 6.0 s with it.
+- **To check on the Mac:** `pnpm efficiency`, Descendant of X at the four
+  sizes, after the merge.
+
 ## 2026-12-11, a cancelled undo or redo puts back all of its step or none (#1243)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

@@ -311,7 +311,7 @@ section is read once per field when no tag sets one.
 
 What reads a field's own values by its holder keeps its SQL: the Graph, trails, kept
 lists, filters, kept searches, `list_rows`, the semantic index, the phone's snapshot and
-the document. Search's "Descendant of" still walks rows alone, and History's Restore lists a node's children by its rows, so it counts
+the document. Search's "Descendant of" and "Ancestor of" walk through a field to a node with no row of its own, as the arms above do, and a kept search's re-test reaches the rows under a value moved with the rows under a row (`BELOW_SQL`, `ABOVE_SQL`, `ABOVE_ROW_SQL`, `rowsBelow`; backlog #97, `docs/plans/descendant-through-fields.md`); a search lists rows, so the value itself is no result, and "Child of" and "Parent of" stay with rows. History's Restore lists a node's children by its rows, so it counts
 an edit to a value under its holder and leaves the value's text as it is.
 
 The rules this area keeps, and the tests that hold them:

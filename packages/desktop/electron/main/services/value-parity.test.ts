@@ -30,6 +30,7 @@ import { restoreBlock, trashBlock } from './trash.js'
 import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
 import { deleteForGood, emptyTrash } from './trash-view.js'
 import { removeValue } from './value-removal.js'
+import { executeSearchQuery } from './search.js'
 
 const STAMP = '[2026-11-25 Wed 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -101,15 +102,29 @@ const SOURCE =
   h(3, 'director', D, ':TYPE: free\n') +
   h(3, 'motto', T, ':TYPE: free\n')
 
-function withDb(fn: (ctx: Ctx, db: Database) => void, source = SOURCE): void {
+/** The workspace loaded in a folder of its own, and its closing. */
+function opened(source: string): { ctx: Ctx; db: Database; close: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-value-parity-'))
   const db = openDatabase(dir)
-  try {
-    loadWorkspace(db, source)
-    fn({ db, requestOrgSync: () => {} }, db)
-  } finally {
+  const close = () => {
     db.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+  try {
+    loadWorkspace(db, source)
+  } catch (err) {
+    close()
+    throw err
+  }
+  return { ctx: { db, requestOrgSync: () => {} }, db, close }
+}
+
+function withDb(fn: (ctx: Ctx, db: Database) => void, source = SOURCE): void {
+  const { ctx, db, close } = opened(source)
+  try {
+    fn(ctx, db)
+  } finally {
+    close()
   }
 }
 
@@ -620,6 +635,40 @@ describe('History and Related', () => {
       expect([F, G].map(block => tied.has(block))).toEqual([true, true])
       expect(tiedTo(ctx, P).has(F)).toBe(true)
     }) })
+})
+
+// Backlog #97 (docs/plans/descendant-through-fields.md): Search's walks pass
+// through a field to a node with no row of its own, as every walk above does.
+// A search lists rows, so the value itself is no result; the row under it is.
+describe('Search', () => {
+  /** What a search node under Mona Reis finds for the relation, by id, sorted. */
+  const found = async (ctx: Ctx, relation: 'descendant-of' | 'ancestor-of', target: string): Promise<string[]> =>
+    (await executeSearchQuery(ctx, M, { filter: { kind: 'relation', relation, target } })).map((r) => r.block.id).sort()
+  const withOpen = async (fn: (ctx: Ctx) => Promise<void>): Promise<void> => {
+    const { ctx, close } = opened(SOURCE)
+    try {
+      await fn(ctx)
+    } finally {
+      close()
+    }
+  }
+
+  it('Descendant of a holder lists the row under its value, as it lists the row under its row', async () => {
+    await withOpen(async (ctx) => {
+      const below = await found(ctx, 'descendant-of', F)
+      expect([R, RR, VR].every((block) => below.includes(block))).toBe(true)
+      // A picked node has its row: no walk passes through the field to it.
+      expect(below.includes(PR)).toBe(false)
+    })
+  })
+
+  it('Ancestor of the row under a value lists the holder, as Ancestor of its twin does, the value standing for the row', async () => {
+    await withOpen(async (ctx) => {
+      const twin = await found(ctx, 'ancestor-of', RR)
+      expect(twin).toContain(F)
+      expect(await found(ctx, 'ancestor-of', VR)).toEqual(twin.filter((block) => block !== R))
+    })
+  })
 })
 
 describe('the semantic index pages above a row', () => {
