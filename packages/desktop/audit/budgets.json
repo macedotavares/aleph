@@ -1005,6 +1005,86 @@
         "renders": 0
       }
     },
+    "open a page of sentences with formulas": {
+      "ceiling": {
+        "calls": 97,
+        "trips": 69,
+        "statements": 327,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1603
+      }
+    },
+    "type {= in a sentence": {
+      "ceiling": {
+        "calls": 14,
+        "trips": 11,
+        "statements": 480,
+        "files": 2,
+        "bytes": 73880,
+        "renders": 149
+      }
+    },
+    "type {= in a sentence, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 1,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "type a formula in a sentence": {
+      "ceiling": {
+        "calls": 13,
+        "trips": 11,
+        "statements": 477,
+        "files": 2,
+        "bytes": 73884,
+        "renders": 213
+      }
+    },
+    "type a formula in a sentence, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "leave a formula in a sentence": {
+      "ceiling": {
+        "calls": 2,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a number a sentence's formula reads typed": {
+      "ceiling": {
+        "calls": 21,
+        "trips": 16,
+        "statements": 603,
+        "files": 2,
+        "bytes": 73999,
+        "renders": 377
+      }
+    },
+    "a number a sentence's formula reads typed, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Cmd+F, typing": {
       "ceiling": {
         "calls": 4,

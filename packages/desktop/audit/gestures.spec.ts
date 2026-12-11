@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { test } from '@playwright/test'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { invokeIn, openSession, saveRun, type Session } from './harness.js'
 import { findTargets } from './targets.js'
@@ -525,6 +526,107 @@ test('the gestures', async () => {
       for (const id of [price, qty, note, total]) await call('delete_property_definition', { id })
       await s.quiet()
       console.log("FX4's properties taken off the tag, its rows in the trash")
+    }
+
+    // Formulas in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md,
+    // step 13). The set-up, through the channels, makes a row on the day,
+    // "Audit sentences", holding 200 number rows, each followed by a sentence
+    // reading it: "Audit line N {=[[…]]*2}". The page is that row, so a number
+    // and the sentence reading it stand on one screen. The steps open it,
+    // make a formula at the end of the first sentence, type it and leave it,
+    // then type a digit in the first number. After them the row goes to the
+    // trash with its rows, so the steps below find the day as it was.
+    const fx5 = [
+      'open a page of sentences with formulas',
+      'type {= in a sentence',
+      'type a formula in a sentence',
+      'leave a formula in a sentence',
+      "a number a sentence's formula reads typed",
+    ]
+    interface Fx5 { page: string; first: string; number: string }
+    const setUpFx5 = async (): Promise<Fx5> => {
+      const make = async (content: string, parentId: string, position: string) =>
+        (await call<{ block: { id: string } }>('create_block', { content, blockType: null, parentId, position })).block.id
+      const page = await make('Audit sentences', t.day.id, 'zzzx')
+      const lines: string[] = []
+      const numbers: string[] = []
+      for (let i = 0; i < 200; i++) {
+        const value = String(10 + i)
+        const number = await make(value, page, `a${String(2 * i).padStart(4, '0')}`)
+        numbers.push(number)
+        lines.push(await make(`Audit line ${String(i + 1)} {=[[id:${number}][${value}]]*2}`, page, `a${String(2 * i + 1).padStart(4, '0')}`))
+      }
+      return { page, first: present(lines[0]), number: present(numbers[0]) }
+    }
+    let sentences: Fx5 | null = null
+    if (ONLY === null || fx5.some(name => ONLY.has(name))) {
+      try {
+        sentences = await setUpFx5()
+        await s.quiet()
+      } catch (err) {
+        console.log(`FX5's set-up: FAILED ${String(err instanceof Error ? err.message.split('\n')[0] : String(err))}`)
+      }
+    }
+    const fx5Made = (): Fx5 => {
+      if (sentences === null) throw new Error("FX5's set-up made nothing")
+      return sentences
+    }
+    const editorOf = (block: string) => s.page.locator(`.app-main .outline-item-row[data-row-block-id="${block}"] .block-editor-input`).first()
+    const openChip = s.page.locator('.app-main .block-editor-input:focus .inline-formula.is-open')
+    await step('open a page of sentences with formulas', async () => {
+      await openUrl(s, `aleph://id/${fx5Made().page}`)
+      await editorOf(fx5Made().first).locator('.inline-formula[data-formula-state="value"]').first().waitFor({ timeout: 60_000 })
+    }, { prepare: onDay })
+    await step('type {= in a sentence', async () => {
+      await s.page.keyboard.type('{=')
+      await openChip.waitFor({ timeout: 60_000 })
+    }, {
+      prepare: async () => {
+        await s.page.keyboard.press('Escape')
+        await openUrl(s, `aleph://id/${fx5Made().page}`)
+        // On the sentence's first word, clear of its formula, which a press would open; then its end, past the formula.
+        const first = editorOf(fx5Made().first)
+        await first.locator('.inline-formula[data-formula-state="value"]').first().waitFor({ timeout: 60_000 })
+        await first.click({ position: { x: 3, y: 8 } })
+        await s.page.keyboard.press('Meta+ArrowRight')
+        await s.page.keyboard.type(' and ')
+        await s.quiet()
+      },
+    })
+    await step('type a formula in a sentence', async () => {
+      await s.page.keyboard.type('12+30', { delay: 60 })
+      // The live result, 300 ms after the last key.
+      await s.page.locator('.app-main .block-editor-input:focus .inline-formula.is-open[data-formula-value="42"]').waitFor({ timeout: 60_000 })
+    }, {
+      prepare: async () => {
+        if ((await openChip.count()) === 0) throw new Error('no open formula holds the caret')
+      },
+    })
+    await step('leave a formula in a sentence', async () => {
+      await s.page.keyboard.press('ArrowRight')
+      await openChip.waitFor({ state: 'detached', timeout: 60_000 })
+    }, {
+      prepare: async () => {
+        if ((await openChip.count()) === 0) throw new Error('no open formula holds the caret')
+      },
+    })
+    if (sentences !== null && (ONLY === null || ONLY.has('leave a formula in a sentence'))) {
+      console.log(`the sentence left: ${s.text().includes(`Audit line 1 {=[[id:${sentences.number}][10]]*2} and {=12+30}`) ? 'both formulas in the file' : 'not in the file as typed'}`)
+    }
+    await step("a number a sentence's formula reads typed", () => s.page.keyboard.type('5'), {
+      prepare: async () => {
+        await s.page.keyboard.press('Escape')
+        await openUrl(s, `aleph://id/${fx5Made().page}`)
+        await editorOf(fx5Made().first).locator('.inline-formula[data-formula-state="value"]').first().waitFor({ timeout: 60_000 })
+        await editorOf(fx5Made().number).click()
+        await s.page.keyboard.press('Meta+ArrowRight')
+      },
+    })
+    if (sentences !== null) {
+      await s.page.keyboard.press('Escape')
+      await call('trash_blocks', { blockIds: [sentences.page] })
+      await s.quiet()
+      console.log(`FX5's sentences ${s.text().includes('Audit line 1 ') ? 'still in the files' : 'in the trash'}`)
     }
 
     // Finding.

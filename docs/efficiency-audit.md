@@ -4205,6 +4205,71 @@ FX's rows on the busiest day, did not run; they are no measure of #1526. The und
 answer, 559 ms (741 ms before), is not timed: its entry's wait names E83, the undo
 showing nothing until its slices land.
 
+## Formulas in a sentence (FX5), measured (2026-12-11)
+
+[FX5](plans/fx5-formulas-in-a-sentence.md) lets a row's text hold `{=…}`, shown as
+its value at rest and as its formula under the caret. Each formula is a cell in the
+main process's keeper (`services/formula-inline.ts`), made the first time a window's
+list, a window's read of its key or the phone's snapshot asks for it; nothing scans
+the workspace at an open. Its targets (the plan's 2.14) hold at 100,000 blocks and at
+a million alike.
+
+**The keeper alone** (`services/formula-perf.test.ts`, the sentences' `describe`,
+`ALEPH_PERF=1`, on the Mac under the measuring lock, three runs on 2026-12-11 after
+step 13's slices; each line the fastest of a run's tries, the three runs' range): a
+workspace holding 10,000 sentences, each with one formula reading a number row of its
+own, and five rows of 20 formulas.
+
+| Line | 100,000 blocks | 1,000,000 blocks | Target |
+|---|---|---|---|
+| Facts for 1,000 rows, first read | 2 statements, 6.3 to 6.7 ms | 2 statements, 5.5 to 7.1 ms | 2, 30 ms |
+| The same, read again | 0 statements, 0.82 to 0.90 ms | 0 statements, 0.71 to 0.75 ms | 0, 3 ms |
+| One row holding 20 formulas, first values | 2 statements, 0.17 to 0.24 ms | 2 statements, 0.13 to 0.17 ms | 2 ms |
+| A digit in a number one sentence reads, among 10,100 cells | 1 statement, 0.04 to 0.05 ms | 1 statement, 0.03 to 0.06 ms | 1 ms, as many statements |
+| A write naming nothing a formula reads | 0 statements | 0 statements | 0 |
+| A write to a row with kept cells | 1 statement | 1 statement | 1 |
+| Memory a cell | 572 to 582 bytes, 5.5 MB | 528 to 571 bytes, 5.0 to 5.4 MB | 600 bytes, 6 MB |
+| The snapshot's read of the 10,000 sentences, a keeper holding none of their cells | 158 statements, 90 to 112 ms; the longest turn 9.3 to 9.4 ms | 158 statements, 84 to 116 ms; the longest turn 9.2 to 10.1 ms | 16 ms a turn |
+| The same, their cells kept | 79 statements, 35 to 38 ms; the longest turn 8.8 to 9.0 ms | 79 statements, 34 to 37 ms; the longest turn 8.7 to 9.2 ms | 16 ms a turn |
+
+**The snapshot's read is sliced** (step 13, `org-sync/snapshot-inline.ts`,
+`inlineValues`). Step 6 built it as one task on the main process: 10,000 sentences
+held it 92 ms the first time and 31 ms after, past a frame from about 5,000. It now
+reads the sentences 128 at a time and gives the loop a turn once a slice has run
+8 ms, as FX4's `ComputedReads` does for the properties set by a formula; a stop ends
+it, and a write with no time to wait reads for a quarter second at most
+(`inlineValuesNow`). The cost is the statements: one or two a batch, 158 and 79 where
+the whole read ran 2 and 1. The total time is the same.
+
+**The gestures in the catalogue** (step 13, `audit/gestures.spec.ts`, after FX4's
+steps; a scratch build of `52160186` with the search model set aside, under the
+measuring lock, the five steps alone on each budget workspace, 2026-12-11 12:33 to
+12:48). The set-up makes a row on the busiest day holding 200 number rows, each
+followed by a sentence reading it, "Audit line N {=[[…]]*2}"; the row is the page the
+steps open. Counts are calls / trips / statements / files / bytes / renders; answer and
+hold for the smaller workspace, in ms.
+
+| Gesture | 9,847 blocks | 28,397 blocks | Answer, hold |
+|---|---|---|---|
+| open a page of sentences with formulas | 97 / 69 / 327 / 0 / 0 / 1,603 | 97 / 69 / 327 / 0 / 0 / 1,637 | 72, 18 |
+| type {= in a sentence | 14 / 11 / 480 / 2 / 73,880 / 149 | 14 / 11 / 494 / 2 / 73,880 / 163 | 11, 31 |
+| type a formula in a sentence (`12+30`, 60 ms a key, until `→ 42` shows) | 13 / 11 / 477 / 2 / 73,884 / 213 | 13 / 11 / 491 / 2 / 73,884 / 213 | 10, 35 |
+| leave a formula in a sentence (→) | 2 / 1 / 3 / 0 / 0 / 0 | 2 / 1 / 3 / 0 / 0 / 0 | 11, 12 |
+| a number a sentence's formula reads typed | 21 / 16 / 603 / 2 / 73,999 / 377 | 21 / 16 / 617 / 2 / 73,999 / 377 | 9, 26 |
+
+Every answer and hold is under the 250 ms line, and no statement reads a large table
+whole. No count differs between the sizes by more than its slack, so each ceiling is
+the small size's count and none needs a reason. The keys typed inside the open formula
+ask the main process for one save of the row (`update_block`) and one
+`formula_preview` after the pause, with the save's usual landing (the search nodes on
+screen, the row's list): no call a key, as 2.14 asks. The digit's two saves are the
+number's row and the sentence, whose link's label follows the number (2.19). Each
+gesture that saved is followed by its later work, `, after`: 0 or 1 statement. The
+entries were written by `pnpm test:budgets --read --set --only <gesture>` from the five
+steps' results put into the last whole runs; no other entry of `audit/budgets.json`
+moved, and `--read` names the same 93 failures as before them (#1491), none of them
+FX5's.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

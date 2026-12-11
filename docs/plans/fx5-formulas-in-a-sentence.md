@@ -499,6 +499,46 @@ Add 2.24's five gestures after FX4's, with a set-up through the channels (as `se
 
 Check: each `--read --only` exits 0; the whole `--read` is red only on what item 1491 already names.
 
+**As built (2026-12-11).** Two commits: part 1 slices the snapshot's read of the sentences (`52160186`), part 2 is the catalogue, the budgets and the ledger.
+
+- **Part 1, the snapshot's read in slices** (the main session's call on step 6's flagged line). `inlineValues` in `org-sync/snapshot-inline.ts` reads the sentences 128 at a time through the session's read (`SnapshotSession.inline`, now the type `InlineRead`), looks at the clock between batches and gives the loop a turn once a slice has run 8 ms, as FX4's `ComputedReads` does; a stop or a closed index ends it with null, and the run puts its searches back as for any other stop. The run reads the sentences after the properties, and `workedOf` takes what was read. A write with no time to wait (a flush, a quit past its wait) reads for a quarter second at most (`inlineValuesNow`), the sentences left carrying no value until the next snapshot. `nextTurn` is exported from `snapshot-computed.ts` for it. A batch of 128 sentences of one formula is about 1.2 ms of the keeper's work the first time; one of 128 rows holding 20 formulas each would be about 4 ms.
+- **Measured** (`formula-perf.test.ts`, the sentences' describe, which now times the sliced read with the loop's longest turn and holds it to 16 ms; `ALEPH_PERF=1 pnpm exec vitest run --project main electron/main/services/formula-perf.test.ts -t sentences`, under the measuring lock, three runs, one of them beside `formula-perf-fields.test.ts`):
+
+| Line of 2.14, or the read | 100,000 blocks | 1,000,000 blocks | Target | Held |
+|---|---|---|---|---|
+| Facts for 1,000 rows, first read | 2 statements, 6.3 to 6.7 ms | 2 statements, 5.5 to 7.1 ms | 2, 30 ms | met |
+| The same, read again | 0 statements, 0.82 to 0.90 ms | 0 statements, 0.71 to 0.75 ms | 0, 3 ms | met |
+| One row holding 20 formulas, first values | 0.17 to 0.24 ms | 0.13 to 0.17 ms | 2 ms | met |
+| A digit typed in a number one sentence reads, among 10,100 cells | 1 statement, 0.04 to 0.05 ms | 1 statement, 0.03 to 0.06 ms | 1 ms, as many statements | met |
+| A write naming nothing a formula reads | 0 statements | 0 statements | 0 | met |
+| A write to a row with kept cells | 1 statement | 1 statement | 1 | met |
+| Memory a cell | 572 to 582 bytes | 528 to 571 bytes | 600 bytes | met |
+| The snapshot's read of 10,000 sentences, first | 158 statements, 90 to 112 ms; the longest turn 9.3 to 9.4 ms | 158 statements, 84 to 116 ms; the longest turn 9.2 to 10.1 ms | 16 ms a turn (no target in 2.14) | met |
+| The same, their cells kept | 79 statements, 35 to 38 ms; the longest turn 8.8 to 9.0 ms | 79 statements, 34 to 37 ms; the longest turn 8.7 to 9.2 ms | 16 ms a turn | met |
+
+- **Part 2, the catalogue.** The five gestures of 2.24 joined `audit/gestures.spec.ts` after FX4's, with a set-up through the channels and the trash after, as the plan lists. What differs from it:
+  - **Taken default, 2026-12-11: the rows sit under one row of the day, "Audit sentences", a number row followed by the sentence reading it, 200 of each.** That row is the page "open a page of sentences" opens, so the page holds the 400 rows alone, and a number and the sentence reading it stand on one screen for the digit's step. After the steps the row goes to the trash with its rows, one entry.
+  - **Taken default, 2026-12-11: the last gesture is "a number a sentence's formula reads typed", with no comma.** `AUDIT_ONLY` splits its names at commas, so the plan's name could not run alone; FX4's "a number a SUM over a tag's property reads typed" is named the same way.
+  - The steps: the page opened until the first sentence's value is painted; "type {= in a sentence" at the end of the first sentence, after ` and ` typed in the set-up, until a chip is open; "type a formula in a sentence" types `12+30` at 60 ms a key until the open chip shows `→ 42`; "leave a formula in a sentence" presses →; the digit's step types `5` at the end of the first number. The file then holds `Audit line 1 {=[[id:…][10]]*2} and {=12+30}`, which the run checks and prints.
+- **The budgets.** The five steps ran alone (`AUDIT_ONLY`, `AUDIT_PEER=0`, `AUDIT_INDEX_MINUTES=0`) on each budget workspace against a scratch build of part 1 (`52160186`, a worktree under `.claude/worktrees`, the search model moved out), under the measuring lock, 2026-12-11 12:33 to 12:48. Their results went into the last whole runs (FX3's of 2026-12-10, with FX4's merged in), after FX4's, and `pnpm test:budgets --read --set --only` wrote the eight entries (the five and three waits after; "leave a formula in a sentence" saves nothing). Counts are calls / trips / statements / files / bytes / renders; answer and hold in ms:
+
+| Gesture | 9,847 blocks | 28,397 blocks | Answer, hold (small; grown) | Ceiling |
+|---|---|---|---|---|
+| open a page of sentences with formulas | 97 / 69 / 327 / 0 / 0 / 1,603 | 97 / 69 / 327 / 0 / 0 / 1,637 | 72, 18; 74, 21 | the small size's |
+| type {= in a sentence | 14 / 11 / 480 / 2 / 73,880 / 149 | 14 / 11 / 494 / 2 / 73,880 / 163 | 11, 31; 9, 36 | the small size's |
+| type {= in a sentence, after | 0 / 0 / 1 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | –, 20; –, 18 | the small size's |
+| type a formula in a sentence | 13 / 11 / 477 / 2 / 73,884 / 213 | 13 / 11 / 491 / 2 / 73,884 / 213 | 10, 35; 5, 28 | the small size's |
+| type a formula in a sentence, after | 0 / 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 / 0 | –, 110; –, 22 | the small size's |
+| leave a formula in a sentence | 2 / 1 / 3 / 0 / 0 / 0 | 2 / 1 / 3 / 0 / 0 / 0 | 11, 12; 10, 13 | the small size's |
+| a number a sentence's formula reads typed | 21 / 16 / 603 / 2 / 73,999 / 377 | 21 / 16 / 617 / 2 / 73,999 / 377 | 9, 26; 11, 39 | the small size's |
+| a number a sentence's formula reads typed, after | 0 / 1 / 0 / 0 / 0 / 0 | 0 / 1 / 0 / 0 / 0 / 0 | –, 18; –, 20 | the small size's |
+
+  Every answer and hold is under the 250 ms line (2.14's last line), no statement reads a large table whole, and no count differs between the sizes by more than its slack, so no entry has a ceiling of its own at the grown size. `type a formula in a sentence` asks one `update_block` and one `formula_preview` for its five keys, with the save's landing (two search nodes on screen run again, the row's list, its unlinked mentions): no call a key. The digit's step saves two rows, the number and the sentence whose link's label follows it (2.19). No other entry of `audit/budgets.json` moved.
+- **Checked.** The five FX5 entries alone, checked by `budget-check.ts`'s `check` against the merged runs: 0 failures, 0 notes (`--read --only` is refused by the runner without `--set`, so the check ran from a script in the scratchpad). `pnpm test:budgets --read`: 93 failures, the same 93 lines as before the merge, compared line by line (#1491); none names an FX5 gesture.
+- **The older red lines**, which belong to another item, measured beside it: the picker's candidates at 1,000,000 blocks where a number is taken read 34.1 and 39.9 ms (40 ms), and the first snapshot's node 2.63 and 2.68 µs (3 µs), both met in this run. In the run of both perf files in one process, FX4's "a key in Total's formula, a formula reading each node's rows" at 1,000,000 invoices read 19.6 ms against 16; its describe alone read 13.7 ms right after. Neither path runs code this step changed.
+- **The ledger** (`docs/efficiency-audit.md`) has an FX5 section: the keeper's lines, the snapshot's slices, the gestures.
+- **No new string.**
+
 ### Step 14. Ship. opus/high, M
 
 1. Ask the user before the full unit suite; then run it once, and the FX2, FX3, FX4 and FX5 e2e specs against one scratch build.
