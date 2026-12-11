@@ -596,12 +596,20 @@ function write(ctx: Ctx, app: string, label: string, ops: { redo: WorkspaceOp[];
   return { text: done.join('\n'), step: { app, label: `${app}: ${label}`, undo, redo } }
 }
 
-/** Runs a step's ops, an undo's as you, a redo's as its app (`apply_connection_ops`). */
+/**
+ * Runs a step's ops, an undo's as you, a redo's as its app
+ * (`apply_connection_ops`). A node one adds back whose whole text is one
+ * link to a node in another place, with nothing under it, is made a place
+ * of that node, as the step's first write made it and a load makes it: the
+ * redo of a place `add_nodes` made (#83, docs/plans/redo-of-a-place.md).
+ */
 export function applyStepOps(ctx: Ctx, ops: WorkspaceOp[], app: string | null): string[] {
   const as: Ctx = app === null ? ctx : { ...ctx, actor: app }
   return ctx.db.transaction(() => {
     const named = new Map<string, string>()
-    return ops.map((op) => applyOp(as, op, named))
+    const done = ops.map((op) => applyOp(as, op, named))
+    for (const op of ops) if (op.op === 'add' && op.id !== undefined && !op.parent.startsWith('$')) asPlaceOf(as, op.id, op.parent)
+    return done
   })()
 }
 
@@ -748,7 +756,8 @@ function addNodesStep(ctx: Ctx, top: string[], ops: WorkspaceOp[], placed: Map<s
   })
   // Its undo takes each new place inside away first, so each new node at
   // the top goes whole, then each node and each new place at the top; its
-  // redo makes them again, a place as the link it was made from.
+  // redo makes them again, a place as the link it was made from, which
+  // `applyStepOps` makes a place again (#83).
   const undo: WorkspaceOp[] = [
     ...[...inner].reverse().map((c): WorkspaceOp => ({ op: 'remove', id: present(placed.get(c.id)), from: c.parent })),
     ...[...top].reverse().map((id): WorkspaceOp => (placed.has(id) ? { op: 'remove', id: present(placed.get(id)), from: parent } : { op: 'take-away', id })),

@@ -67,6 +67,20 @@ const call = async <T = Record<string, unknown>>(name: string, args: Record<stri
 const undo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.undo ?? [], null)
 const redo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.redo ?? [], 'Claude')
 
+/** The index is what a load of the files it writes builds. */
+const loadsAlike = () => {
+  const written = serializeWorkspace(db)
+  const againDir = mkdtempSync(join(tmpdir(), 'aleph-connection-tools-again-'))
+  const again = openDatabase(againDir)
+  try {
+    loadWorkspace(again, written)
+    expect(serializeWorkspace(again)).toBe(written)
+  } finally {
+    again.close()
+    rmSync(againDir, { recursive: true, force: true })
+  }
+}
+
 /** The words a model reads, with the spans it quotes (“…” and "…") left out. */
 const prose = (s: string) => s.replace(/“[^”]*”/g, '').replace(/"[^"]*"/g, '')
 const LEFT_OUT = /\b(blocks?|rows?|fields?|todo|entry|just|really|actually|simply|basically)\b/i
@@ -252,19 +266,21 @@ describe('a connection', () => {
     expect(db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(PERSON, PROJECT)).toBe(1)
     expect(blocks()).toBe(before)
     // The index after the write is what a load of its files builds.
-    const written = serializeWorkspace(db)
-    const againDir = mkdtempSync(join(tmpdir(), 'aleph-connection-tools-again-'))
-    const again = openDatabase(againDir)
-    try {
-      loadWorkspace(again, written)
-      expect(serializeWorkspace(again)).toBe(written)
-    } finally {
-      again.close()
-      rmSync(againDir, { recursive: true, force: true })
-    }
+    loadsAlike()
     applyStepOps(ctx(), present(answer.step).undo, null)
     expect(parents(PERSON)).not.toContain(PROJECT)
     expect(blocks()).toBe(before)
+    // Its redo makes the place again, and no node holding the link (#83);
+    // undone and redone again, the same.
+    for (let round = 0; round < 2; round++) {
+      redo(answer)
+      expect(db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(PERSON, PROJECT)).toBe(1)
+      expect(blocks()).toBe(before)
+      loadsAlike()
+      undo(answer)
+      expect(parents(PERSON)).not.toContain(PROJECT)
+      expect(blocks()).toBe(before)
+    }
   })
 
   it('makes a child node whose whole text is one link to a node in another place a place of that node at once, as at the top (#82)', async () => {
@@ -280,18 +296,6 @@ describe('a connection', () => {
     expect(db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(PERSON, meeting)).toBe(1)
     // The meeting and its note: no node holding the link.
     expect(blocks()).toBe(before + 2)
-    const loadsAlike = () => {
-      const written = serializeWorkspace(db)
-      const againDir = mkdtempSync(join(tmpdir(), 'aleph-connection-tools-again-'))
-      const again = openDatabase(againDir)
-      try {
-        loadWorkspace(again, written)
-        expect(serializeWorkspace(again)).toBe(written)
-      } finally {
-        again.close()
-        rmSync(againDir, { recursive: true, force: true })
-      }
-    }
     // The index after the write is what a load of its files builds.
     loadsAlike()
     // Its undo takes the meeting away whole: its place of Ana first, and nothing left in the Trash.
@@ -300,14 +304,16 @@ describe('a connection', () => {
     expect(db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(meeting)).toBeUndefined()
     expect(parents(PERSON)).not.toContain(meeting)
     expect(blocks()).toBe(before)
-    // Its redo brings the meeting back with Ana first under it. Whether as a
-    // place or as a node holding the link is the redo's of a place, #83.
+    // Its redo brings the meeting back with its place of Ana first under it (#83).
     redo(answer)
     expect(live(meeting)).toBe(true)
-    const under = db
-      .prepare('SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
-      .all(meeting) as Array<{ id: string; content: string }>
-    expect(under.map((row) => (row.id === PERSON || row.content === `[[id:${PERSON}][Ana]]` ? 'Ana' : row.content))).toEqual(['Ana', 'Notes from it'])
+    const under = db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(meeting)
+    expect(under).toEqual([PERSON, present(read.made[2]).id])
+    expect(blocks()).toBe(before + 2)
+    loadsAlike()
+    undo(answer)
+    expect(blocks()).toBe(before)
+    expect(parents(PERSON)).not.toContain(meeting)
   })
 
   it('keeps a node whose whole text is one link to a node in no other place a node holding the link', async () => {
