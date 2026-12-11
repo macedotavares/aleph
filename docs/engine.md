@@ -706,7 +706,10 @@ The rules this area keeps, and the tests that hold them:
   window shows): a table a window shows joins `WATCHED` in `change-sets.ts`
   and `TABLES` in `change-set-check.ts`. A row carries what it shows from
   another table (its view), so a write there names the row's block as well
-  as its list, whether or not the block's own row moves. A hook that shows something new
+  as its list, whether or not the block's own row moves. A reload writes a
+  row again by deleting and inserting it: a task row inserted names its
+  parents' lists, as a tick does, so a task ticked in a file redraws their
+  counts (backlog #1327). A hook that shows something new
   subscribes to the topics `src/lib/land-changes.ts` notifies, says what it
   shows (`useShowBlocks`) and registers with `useShownCheck`. A row reads
   nothing as it mounts (`row-facts.test.ts`): a new read that lists blocks
