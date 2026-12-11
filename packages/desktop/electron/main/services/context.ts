@@ -227,8 +227,10 @@ interface FormulasPort {
   cellsOf(ctx: Ctx, ids: readonly string[], options?: { values?: boolean }): Map<string, { readonly fit: FormulaFitNode; readonly value: KeptFormula } | null>
   /** Every formula that reads the node, directly or through others (FX3). */
   dependentsOf(id: string): ReadonlySet<string>
-  /** A formula body worked out as the node's, keeping nothing (FX3). */
-  preview(ctx: Ctx, self: string, body: string): Promise<FormulaPreview>
+  /** A formula body worked out as the node's, keeping nothing (FX3); `inline` for a formula in the node's text (FX5). */
+  preview(ctx: Ctx, self: string, body: string, inline?: boolean): Promise<FormulaPreview>
+  /** The values of the formulas in rows' texts, by row and key, their cells kept (FX5). */
+  inlineFacts(ctx: Ctx, rows: ReadonlyArray<{ readonly id: string; readonly content: string }>): Map<string, Record<string, KeptFormula>>
   /** How many rows a kept list holds, when it is read; null otherwise. */
   keptLength(node: string): number | null
   /** The workspace's decimal mark, as the keeper reads numbers. */

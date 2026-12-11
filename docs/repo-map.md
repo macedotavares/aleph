@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 692, most imported first.
+Showing 50 of 696, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 265 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -19,28 +19,28 @@ Showing 50 of 692, most imported first.
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 27 files
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 24 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 22 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 19 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 16 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 16 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1617, most imported first.
+Showing 60 of 1621, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 139 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 118 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 140 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 119 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -178,6 +178,7 @@ Showing 60 of 1617, most imported first.
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
+- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 7 files
 - `OrgFileRecord` (interface) packages/desktop/electron/main/org-file-state.ts, 7 files
 - `RowHash` (type) packages/desktop/electron/main/services/formula-columns.ts, 7 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 7 files
@@ -190,7 +191,6 @@ Showing 60 of 1617, most imported first.
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
-- `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 6 files
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
 - `WriteHold` (class) packages/desktop/electron/main/services/write-hold.ts, 6 files
 - `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files

@@ -58,7 +58,9 @@ import { readCells, readFormulas, readFormulasAmong, readNodes, readRowBlock, ty
 import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient } from './formula-evaluating.js'
 import { KeptFields, sameValue, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
+import { KeptInline, type InlineRow } from './formula-inline.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
+import { Pass } from './formula-pass.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
@@ -82,23 +84,6 @@ export type { FieldRows, SearchRows, TagRows, WholeRows }
 /** Formulas whose values changed outside a change set (a read that landed, the first build's end), or all of them. */
 export type ValuesHeard = (ids: readonly string[] | 'all') => void
 
-/** One pass's work: the formulas and cells marked stale, each with its value before. */
-class Pass {
-  readonly stale = new Set<string>()
-  readonly before = new Map<string, FormulaValue | null>()
-
-  constructor(private readonly entry: (id: string) => KeptF | undefined) {}
-
-  /** `id` marked stale, when it is a formula or a cell; whether it was new to the pass. */
-  mark(id: string): boolean {
-    const f = this.entry(id)
-    if (f === undefined || this.stale.has(id)) return false
-    this.stale.add(id)
-    this.before.set(id, f.value)
-    return true
-  }
-}
-
 /** A node as the formula picker reads it (FX3 2.3): what the fit rule reads, and its value as a link yields it. */
 export interface NodeFit {
   readonly fit: FormulaFitNode
@@ -118,9 +103,11 @@ export class FormulaKeeper implements KeeperReads {
   /** The lists' computed property columns (FX4 2.13). */
   private readonly columns = new ColumnWork()
   /** A formula by its id, a cell by its key, or a list's computed column by its. */
-  private readonly entry = (id: string): KeptF | undefined => this.formulas.get(id) ?? this.fields.cell(id) ?? this.columns.entry(id)
+  private readonly entry = (id: string): KeptF | undefined => this.formulas.get(id) ?? this.fields.cell(id) ?? this.columns.entry(id) ?? this.inline.cell(id)
   /** The cells of the nodes read by link, by id; null for one gone. */
   private readonly direct = new Map<string, Cell | null>()
+  /** The cells of the formulas in sentences (FX5, `formula-inline.ts`). */
+  private readonly inline = new KeptInline({ keeper: this, direct: this.direct, byValue: this.byValue, opened: () => this.opened })
   /** The formulas being evaluated, innermost last, and those found in a cycle among them. */
   private readonly stack: string[] = []
   private readonly inCycle = new Set<string>()
@@ -250,7 +237,7 @@ export class FormulaKeeper implements KeeperReads {
   }
 
   /** What the keeper holds, counted: for tests and the perf run, which hold a preview to keeping nothing. */
-  sizes(): { formulas: number; lists: number; cells: number; byValue: number; byList: number; fieldCells: number; columns: number } {
+  sizes(): { formulas: number; lists: number; cells: number; byValue: number; byList: number; fieldCells: number; columns: number; inlineCells: number } {
     return {
       formulas: this.formulas.size,
       lists: this.kept.all.size,
@@ -259,6 +246,7 @@ export class FormulaKeeper implements KeeperReads {
       byList: this.byList.size,
       fieldCells: this.fields.count(),
       columns: this.columns.count(),
+      inlineCells: this.inline.size(),
     }
   }
 
@@ -270,11 +258,12 @@ export class FormulaKeeper implements KeeperReads {
     }
     if (!this.opened) return []
     const rows = changes.formulaRows ?? []
-    if (this.formulas.size === 0 && rows.length === 0 && this.fields.idle() && (changes.formulaDefs ?? []).length === 0) return []
+    if (this.formulas.size === 0 && rows.length === 0 && this.fields.idle() && (changes.formulaDefs ?? []).length === 0 && this.inline.idle()) return []
     const pass = new Pass(this.entry)
     const now = rows.length > 0 ? this.takeFormulaRows(ctx, rows, pass) : new Map<string, FormulaRead>()
     const named = [...new Set([...changes.blocks, ...changes.places])]
     const { cells, again } = this.takeNamed(changes, named, pass)
+    for (const f of this.inline.take(ctx.db, named, new Set(changes.places), (id) => pass.mark(id))) this.setReads(f, null)
     const defs = this.fields.take(ctx.db, changes, rows, now, (id) => pass.mark(id))
     this.columns.dropDefs(this.kept.all.values(), defs, (f) => {
       this.setReads(f, null)
@@ -372,14 +361,14 @@ export class FormulaKeeper implements KeeperReads {
     return f.value === null ? { pending: true } : { value: f.value }
   }
 
-  /** Each id's value as a link to it yields it: a formula's kept result, or pending; any other node's own value. */
+  /** Each id's value as a link to it yields it: a formula's kept result, or pending; any other node's own value. A formula in a sentence's by its key, its cell made when none is kept (FX5 2.15). */
   valuesOf(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula> {
-    const out: Record<string, KeptFormula> = {}
-    const asked = this.opened ? ids.filter((id) => this.entry(id) === undefined) : []
+    const { out, rest } = this.inline.valuesOf(ctx, ids)
+    const asked = this.opened ? rest.filter((id) => this.entry(id) === undefined) : []
     // The keys' nodes' slots read together, a statement for each definition, and kept nowhere (FX4 step 7).
     this.fields.prefetch(ctx.db, asked, this.options.decimalMark, true)
     try {
-      for (const id of ids) {
+      for (const id of rest) {
         const fact = this.fact(id)
         if (fact !== undefined || !this.opened) {
           out[id] = fact ?? { pending: true }
@@ -398,6 +387,11 @@ export class FormulaKeeper implements KeeperReads {
       this.fields.endBatch()
     }
     return out
+  }
+
+  /** The values of the formulas in rows' texts, by row and key, as a list's read gives them (FX5 2.15): none before an open. */
+  inlineFacts(ctx: Ctx, rows: readonly InlineRow[]): Map<string, Record<string, KeptFormula>> {
+    return this.inline.facts(ctx, rows)
   }
 
   /**
@@ -488,12 +482,12 @@ export class FormulaKeeper implements KeeperReads {
    * 2.4): no list, no cell, no reader. A list it doesn't keep is read when
    * it has 5,000 rows or fewer, a kept one summed up to 100,000; past them,
    * too long. A search node's results it doesn't keep are asked of the kept
-   * searches, then the body worked out again.
+   * searches, then the body worked out again. `inline`: a formula in a sentence, which nothing reads, so no read of it is a cycle (FX5 2.16).
    */
-  async preview(ctx: Ctx, self: string, body: string): Promise<FormulaPreview> {
+  async preview(ctx: Ctx, self: string, body: string, inline = false): Promise<FormulaPreview> {
     const parsed = parseFormula(`=${body}`, FILE_FORMULA_OPTIONS)
     if (parsed === null || !this.opened) return { pending: true }
-    const t = this.transient(new Set([self, ...this.dependentsOf(self)]))
+    const t = this.transient(new Set(inline ? [] : [self, ...this.dependentsOf(self)]))
     for (let round = 0; ; round++) {
       const world = new Previewing(this, ctx, self, this.todayIs, t)
       const { value } = evaluateFormula(parsed, world, this.options)
@@ -826,6 +820,7 @@ export class FormulaKeeper implements KeeperReads {
     this.direct.clear()
     this.fields.reset()
     this.columns.reset()
+    this.inline.reset()
     this.inCycle.clear()
     this.stack.length = 0
   }

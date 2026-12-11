@@ -300,7 +300,12 @@ export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids:
   return out
 }
 
-/** A formula body worked out as `self`'s, kept nowhere: the sum the highlighted candidate shows (FX3 2.3). */
-export async function formulaPreview(ctx: Ctx, self: string, body: string): Promise<FormulaPreview> {
-  return (await ctx.formulas?.preview(ctx, self, body)) ?? { pending: true }
+/**
+ * A formula body worked out as `self`'s, kept nowhere: the sum the highlighted
+ * candidate shows (FX3 2.3). `inline`: the body of a formula in `self`'s text
+ * (FX5 2.16), the result an open one shows; nothing reads it, so a read of a
+ * formula that reads `self` is no cycle.
+ */
+export async function formulaPreview(ctx: Ctx, self: string, body: string, inline = false): Promise<FormulaPreview> {
+  return (await ctx.formulas?.preview(ctx, self, body, inline)) ?? { pending: true }
 }

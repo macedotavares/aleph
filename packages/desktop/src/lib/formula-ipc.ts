@@ -30,8 +30,8 @@ export async function formulaFits(args: { self: string; slot: FormulaSlotShape; 
   return invoke<Record<string, FormulaFitAs>>('formula_fits', args)
 }
 
-/** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. */
-export async function formulaPreview(args: { self: string; body: string }): Promise<FormulaPreview> {
+/** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. `inline`: the body of a formula in `self`'s text, the result an open one shows (FX5 2.16). */
+export async function formulaPreview(args: { self: string; body: string; inline?: boolean }): Promise<FormulaPreview> {
   return invoke<FormulaPreview>('formula_preview', args)
 }
 

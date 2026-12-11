@@ -27,6 +27,21 @@
 // - who reads a formula, along a chain of 1,000, no statement, 2 ms or less;
 // - the keeper unchanged after 1,000 previews.
 //
+// And the cells of the formulas in sentences against FX5's 2.14
+// (docs/plans/fx5-formulas-in-a-sentence.md, `formula-inline.ts`), in a
+// workspace of the same sizes holding 10,000 sentences, each with one formula
+// reading a number row of its own:
+//
+// - the facts of 1,000 such rows, first read: 2 statements, 30 ms or less;
+//   read again, no statement, 3 ms or less;
+// - one row holding 20 formulas, its first values: 2 ms or less;
+// - a digit typed in a number one sentence reads, among the 10,000 cells
+//   kept: 1 ms or less in the keeper;
+// - a write that names nothing a formula reads: no statement; a write to a
+//   row with cells: one, its text;
+// - 600 bytes a cell or less, 6 MB for the 10,000;
+// - as many statements at both sizes.
+//
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
 // on the Mac, never while EA15's measuring lock is held. `ALEPH_PERF_FORMULA_SIZES`
 // sets the sizes, by default 100000,1000000; the larger takes about a minute to grow.
@@ -37,7 +52,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import type { Database } from 'better-sqlite3'
-import { FORMULA_KIND, type FormulaSlotShape } from '@aleph/shared'
+import { FORMULA_KIND, inlineCellKey, type FormulaSlotShape } from '@aleph/shared'
 import { HOME, PROJECT, SOURCE, storedFormula } from '../../../test-support/writer-workspace.js'
 import { counted } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
@@ -76,7 +91,7 @@ const NUMBER_ROW = 'CAST(i % 97 AS TEXT)'
 const ORDER_ROW = "CASE WHEN i % 2 = 0 THEN 'Order ' || (i % 97) ELSE CAST(i % 97 AS TEXT) END"
 
 /** `n` rows under `parent`, each `prefix`'s, holding `content`, written straight into the index in one statement each table. */
-function grow(parent: string, prefix: string, n: number, content: typeof NUMBER_ROW | typeof ORDER_ROW = NUMBER_ROW): void {
+function grow(parent: string, prefix: string, n: number, content: string = NUMBER_ROW): void {
   const rows = `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(n - 1)})`
   db.transaction(() => {
     db.exec(
@@ -383,6 +398,150 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the formula picker meets its target
 
   it('runs as many statements outside the search’s walk at every size', () => {
     const counts = [...results.values()].map((m) => [m.anyWord, m.numberWord, m.eitherWord, m.parentWord, m.fits, m.preview, m.tooLong].map((t) => t.outside))
+    expect(counts.length).toBe(SIZES.length)
+    for (const count of counts) expect(count).toEqual(counts[0])
+  })
+})
+
+const CELLS = 10_000
+const BATCH = 1_000
+const TWENTY = 20
+
+interface Sentenced {
+  first: { runs: number; ms: number }
+  again: { runs: number; ms: number }
+  twenty: { runs: number; ms: number }
+  digit: { runs: number; ms: number }
+  quiet: { runs: number; ms: number }
+  own: { runs: number; ms: number }
+  cells: number
+  bytesPerCell: number
+  heapMb: number
+}
+
+/**
+ * The workspace grown to `blocks`: Numbers with a number row for each
+ * sentence and for each formula of the rows of 20, Lines with 10,000
+ * sentences, each reading its own number, five rows of 20 formulas, and Long
+ * with the rest. Each target measured.
+ */
+async function sentenced(blocks: number): Promise<Sentenced> {
+  const ctx: Ctx = { db, requestOrgSync: () => {} }
+  const numbers = createBlock(ctx, 'Numbers', null, HOME, 'zx').block.id
+  const lines = createBlock(ctx, 'Lines', null, HOME, 'zy').block.id
+  const long = createBlock(ctx, 'Long', null, HOME, 'zz').block.id
+  grow(numbers, 'd1', CELLS + 5 * TWENTY)
+  grow(lines, 'd2', CELLS, "'Line ' || i || ' holds {=[[id:' || printf('d1000000-0000-4000-a000-%012d', i) || '][n]]*2} of it'")
+  grow(long, 'd3', blocks - 2 * CELLS)
+  // Written straight into the index, as a load writes a heading.
+  const twenties = [0, 1, 2, 3, 4].map((k) => {
+    const row = createBlock(ctx, '', null, HOME, `zw${String(k)}`).block.id
+    const formulas = Array.from({ length: TWENTY }, (_, j) => `{=[[id:${rowId('d1', CELLS + k * TWENTY + j)}][n]]+${String(j)}}`)
+    db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(`Twenty: ${formulas.join(' and ')}`, row)
+    return row
+  })
+  const changes = new ChangeSets(db)
+  changes.install()
+  const keeper = new FormulaKeeper()
+  const kept: Ctx = { ...ctx, formulas: keeper }
+  keeper.open(kept)
+  await keeper.settled()
+  /** Rows as a list's read brings them. */
+  const rowsOf = (ids: readonly string[]) =>
+    db.prepare('SELECT id, content FROM blocks WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid').all(JSON.stringify(ids)) as Array<{
+      id: string
+      content: string
+    }>
+  const facts = (ids: readonly string[]) => {
+    const rows = rowsOf(ids)
+    const t0 = performance.now()
+    const got = counted(db, () => keeper.inlineFacts(kept, rows))
+    return { runs: got.runs, ms: performance.now() - t0, values: got.result }
+  }
+  const bestOf = (runs: ReadonlyArray<{ runs: number; ms: number }>) => ({ runs: Math.max(...runs.map((r) => r.runs)), ms: Math.min(...runs.map((r) => r.ms)) })
+  const batch = (n: number) => Array.from({ length: BATCH }, (_, i) => rowId('d2', n * BATCH + i))
+  const twenty = bestOf(twenties.map((row) => facts([row])))
+  // The code the reads run is compiled by a keeper of its own first, on rows read again below: compiled while the
+  // cells are counted, it is 30 bytes a cell of heap that no cell holds.
+  await (async () => {
+    const warm = new FormulaKeeper()
+    warm.open({ ...ctx, formulas: warm })
+    await warm.settled()
+    for (let n = 0; n < 3; n++) warm.inlineFacts({ ...ctx, formulas: warm }, rowsOf(batch(n)))
+  })()
+  // Collected twice at each end: one collection leaves garbage of the reads just made (`formula-perf-fields.test.ts`).
+  await letGo()
+  const before = await memory()
+  // Each batch read for the first time, the fastest of ten taken.
+  const firsts: Array<{ runs: number; ms: number }> = []
+  for (let n = 0; n < CELLS / BATCH; n++) {
+    const got = facts(batch(n))
+    firsts.push({ runs: got.runs, ms: got.ms })
+    const sample = rowId('d2', n * BATCH + 5)
+    expect(got.values.get(sample)).toEqual({
+      [inlineCellKey(sample, `[[id:${rowId('d1', n * BATCH + 5)}][n]]*2`)]: { value: { kind: 'number', value: ((n * BATCH + 5) % 97) * 2 } },
+    })
+  }
+  await letGo()
+  const heap = (await memory()) - before
+  const again = bestOf([0, 1, 2, 3, 4].map(() => facts(batch(3))))
+  const take = (write: () => void) => {
+    write()
+    const body = changes.drain() ?? { blocks: [], places: [], lists: [] }
+    const t0 = performance.now()
+    const taken = counted(db, () => keeper.take(kept, { ...body, results: [] }))
+    return { runs: taken.runs, ms: performance.now() - t0, named: taken.result.length }
+  }
+  const digits = [0, 1, 2, 3, 4].map((n) => take(() => updateBlock(ctx, rowId('d1', CELLS / 2), String(13 + n), null)))
+  expect(digits.map((d) => d.named)).toEqual([1, 1, 1, 1, 1])
+  const measured: Sentenced = {
+    first: bestOf(firsts),
+    again,
+    twenty,
+    digit: bestOf(digits),
+    quiet: bestOf([0, 1, 2, 3, 4].map((n) => take(() => setBlockNote(ctx, PROJECT, `A note ${String(n)}`)))),
+    own: bestOf([0, 1, 2, 3, 4].map((n) => take(() => setBlockNote(ctx, rowId('d2', 7), `A note ${String(n)}`)))),
+    cells: keeper.sizes().inlineCells,
+    bytesPerCell: heap / CELLS,
+    heapMb: heap / 1024 / 1024,
+  }
+  changes.uninstall()
+  return measured
+}
+
+describe.skipIf(!process.env['ALEPH_PERF'])('the sentences’ cells meet their targets (pnpm test:perf formula-perf)', () => {
+  const results = new Map<number, Sentenced>()
+  for (const blocks of SIZES) {
+    it(`at ${blocks.toLocaleString('en')} blocks`, async () => {
+      const m = await sentenced(blocks)
+      results.set(blocks, m)
+      const line = (what: string, t: { runs: number; ms: number }, target: string) => {
+        process.stdout.write(`${blocks.toLocaleString('en')} blocks, ${what}: ${String(t.runs)} statements, ${t.ms.toFixed(3)} ms (target ${target})\n`)
+      }
+      line(`the facts of ${BATCH.toLocaleString('en')} sentences, one formula each reading one linked number, first read`, m.first, '2, 30 ms')
+      line('the same, read again', m.again, '0, 3 ms')
+      line(`one row holding ${String(TWENTY)} formulas, first values`, m.twenty, '2 ms')
+      line(`a digit typed in a number one sentence reads, among ${m.cells.toLocaleString('en')} kept cells`, m.digit, '1 ms')
+      line('a write naming nothing a formula reads', m.quiet, '0')
+      line('a write to a row with kept cells', m.own, '1')
+      process.stdout.write(
+        `${blocks.toLocaleString('en')} blocks, the keeper’s heap for ${CELLS.toLocaleString('en')} cells: ${m.bytesPerCell.toFixed(0)} bytes a cell, ${m.heapMb.toFixed(1)} MB (target 600 bytes, 6 MB)\n`,
+      )
+      expect(m.cells).toBe(CELLS + 5 * TWENTY)
+      expect(m.first.runs).toBe(2)
+      expect(m.first.ms).toBeLessThanOrEqual(30)
+      expect(m.again.runs).toBe(0)
+      expect(m.again.ms).toBeLessThanOrEqual(3)
+      expect(m.twenty.ms).toBeLessThanOrEqual(2)
+      expect(m.digit.ms).toBeLessThanOrEqual(1)
+      expect(m.quiet.runs).toBe(0)
+      expect(m.own.runs).toBe(1)
+      expect(m.bytesPerCell).toBeLessThanOrEqual(600)
+    }, 600_000)
+  }
+
+  it('runs as many statements at every size', () => {
+    const counts = [...results.values()].map((m) => [m.first.runs, m.again.runs, m.twenty.runs, m.digit.runs, m.quiet.runs, m.own.runs])
     expect(counts.length).toBe(SIZES.length)
     for (const count of counts) expect(count).toEqual(counts[0])
   })

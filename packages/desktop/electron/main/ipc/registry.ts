@@ -169,7 +169,7 @@ const UNCHECKED: Record<string, Handler> = {
   // The formula picker's nodes, pointing's fits, a highlighted candidate's sum (FX3).
   formula_candidates: (c, x) => formulaCandidates.formulaCandidates(c, a(x, 'self'), a(x, 'query'), a<FormulaSlotShape>(x, 'slot')),
   formula_fits: (c, x) => formulaCandidates.formulaFits(c, a(x, 'self'), a<FormulaSlotShape>(x, 'slot'), a<string[]>(x, 'ids')),
-  formula_preview: (c, x) => formulaCandidates.formulaPreview(c, a(x, 'self'), a(x, 'body')),
+  formula_preview: (c, x) => formulaCandidates.formulaPreview(c, a(x, 'self'), a(x, 'body'), a<boolean | undefined>(x, 'inline') === true),
   // The properties a field's brackets offer (FX4).
   formula_fields: (c, x) => formulaFieldCandidates(c, a(x, 'self'), a<FormulaFieldOf>(x, 'of'), a(x, 'query')),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),

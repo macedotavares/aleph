@@ -15,6 +15,6 @@ export { errorDetail, formulaErrorWords, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WO
 export { formulaShown, groupedNumber, keptShownText, type FormulaShown } from './shown.js'
 export { formulaRowShown, type FormulaRowShown } from './row-shown.js'
 export { formulaSlotAt } from './slot.js'
-export { cellKeyParts, formulaCellKey } from './cell-key.js'
+export { cellKeyParts, fnv1a32, formulaCellKey, inlineCellKey, inlineKeyParts } from './cell-key.js'
 export { signatureParts } from './signature-parts.js'
 export { fitAs, wordCandidates } from './fit.js'

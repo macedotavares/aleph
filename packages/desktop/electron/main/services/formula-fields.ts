@@ -304,6 +304,19 @@ const HOLDERS_OF_VALUE =
   'SELECT bp.block_id, bp.property_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
   'WHERE v.ref_block_id = @id AND bp.block_id NOT IN (SELECT block_id FROM trash) ORDER BY v.created_at, v.rowid) h'
 
+/**
+ * THIS for a block read as a formula reads from it (2.8; FX5 2.13 for a row
+ * holding formulas in its text): the block itself while it has a place; a
+ * value, placed nowhere, its first live holder, and itself with none. With
+ * it, whether it has a place and, for a value, its holders' cell keys.
+ */
+export function firstHolderOf(db: Database, id: string): { placed: boolean; holders: string[]; self: string } {
+  const [has, held] = statement(db, HOLDERS_OF_VALUE, { raw: true }).get({ id }) as [number | null, string]
+  const pairs = (JSON.parse(held) as Array<[string | null, string | null]>).filter((p): p is [string, string] => p[0] !== null && p[1] !== null)
+  const placed = has === 1
+  return { placed, holders: placed ? [] : pairs.map(([holder, def]) => formulaCellKey(holder, def)), self: placed ? id : (pairs[0]?.[0] ?? id) }
+}
+
 /** The keeper's properties: definitions, nodes' slots, cells and who read them. */
 export class KeptFields {
   private readonly defs = new Map<string, DefState>()
@@ -545,12 +558,11 @@ export class KeptFields {
       f.holders = []
       return f.id
     }
-    const [placed, holders] = statement(db, HOLDERS_OF_VALUE, { raw: true }).get({ id: f.id }) as [number | null, string]
-    const pairs = (JSON.parse(holders) as Array<[string | null, string | null]>).filter((p): p is [string, string] => p[0] !== null && p[1] !== null)
-    f.placed = placed === 1
-    f.holders = f.placed ? [] : pairs.map(([holder, def]) => formulaCellKey(holder, def))
-    f.self = f.placed ? f.id : (pairs[0]?.[0] ?? f.id)
-    return f.self
+    const { placed, holders, self } = firstHolderOf(db, f.id)
+    f.placed = placed
+    f.holders = holders
+    f.self = self
+    return self
   }
 
   /** `id`'s reads of nodes and definitions indexed, or let go with `add` false. */

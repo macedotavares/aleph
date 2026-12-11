@@ -22,18 +22,13 @@
 // row, since no block holds those. A row stale is read or worked out again
 // when a formula next reads it (`formula-field-columns.ts`).
 
-import { approxAdd, type FormulaNumbers, type FormulaRow, type FormulaValue } from '@aleph/shared'
+import { approxAdd, fnv1a32, type FormulaNumbers, type FormulaRow, type FormulaValue } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_TEXT, CELL_VALUE, packCell, unpackCell, type Cell } from './formula-cells.js'
 import { adopt, orderWith, orderWithout, roomFrom, rowIn, rowOut, shiftRows, withRoom } from './formula-row-arrays.js'
 
-/** A block id's 32-bit hash (FNV-1a over its UTF-16 code units). */
+/** A block id's 32-bit hash (FNV-1a over its UTF-16 code units, `fnv1a32`). */
 export function rowHash(id: string): number {
-  let h = 0x811c9dc5
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return h | 0
+  return fnv1a32(id)
 }
 
 /** How the keeper hashes a block's id: `rowHash`, or a weaker one a test sets to make collisions. */
