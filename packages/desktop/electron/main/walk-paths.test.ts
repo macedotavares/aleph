@@ -51,6 +51,7 @@ const EXCUSED: Readonly<Record<string, string>> = {
   get_or_create_tag_block: 'upkeep: a tag made to open it, held by tag-children.test.ts and clippings.test.ts',
   remove_schema_property: 'nothing in the window calls it (W8): the cleanup removes the channel',
   get_or_create_today: 'upkeep, a read of the clock: the day node made to open it (calendar-today.test.ts); the walk makes days by date',
+  tips_text: 'upkeep, a read that makes today’s day to link the tips to: the walk makes days by date; the tips put back are held by tips-again.spec.ts (#72)',
   delete_renderings: "a selection's Delete in one call: write-line.test.ts, removed-rows.test.ts (W26); the walk deletes a rendering at a time",
   restore_block: 'a row taken away brought back, else restoreBlock: the walk calls restoreBlock, and the case with the connection runs the bring-back op',
   take_away_made:
