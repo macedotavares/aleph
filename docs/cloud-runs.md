@@ -20,6 +20,28 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a save that lands at once asks again before it writes (#90)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #90 commit:** `save-at-once.test.ts`, 4 passed; three of its
+  cases fail without the change (the debounced save, a quit and History
+  opening each write over a file saved outside during their render), and
+  the History case fails too without `settleVersion`'s second run. With
+  `save-pool`, `save-away`, `save-job`, `found-reload`, `live-reload`,
+  `long-reload-save`, `labels-catch-up`, `rebuild-behind`, `writer-role`,
+  `workspace-files`, `session/asset-hold`, `history/session-history`,
+  `history/restore` and `org-sync/org-writer`: 15 files, 304 passed.
+- **For the Mac:** `pnpm test:budgets` after the merge; the ask is held to
+  saves of 100 ms or more, so no gesture's count of files should move.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, a large save that meets an outside edit while a take lands (#88)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

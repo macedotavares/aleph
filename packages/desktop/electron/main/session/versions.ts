@@ -33,7 +33,9 @@ export function installVersions(s: SessionOpen): void {
     // A save that waits for changed files being read in the jobs process
     // goes now too: the read stops, and the save's own reload reads them here (EA15b part 4).
     if (s.saveOwed) s.stopReading()
-    if (s.timer !== null) {
+    // One that meets a file changed outside Aleph as it lands writes nothing
+    // and arms the save again (#90): the reload takes the edit in, once more.
+    for (let tries = 0; tries < 2 && s.timer !== null; tries++) {
       clearTimeout(s.timer)
       s.timer = null
       s.saveOrMerge()
