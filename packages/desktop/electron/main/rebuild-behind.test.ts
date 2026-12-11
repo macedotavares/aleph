@@ -177,6 +177,42 @@ describe('the rebuild behind the window', () => {
   })
 })
 
+describe('a file edited outside Aleph during the swap (#89)', () => {
+  it('is read in before the save after the swap, which writes the new load\'s change beside it', async () => {
+    builtByAnotherLoad()
+    const other = 'aa000000-0000-4000-a000-000000000002'
+    // The new load changes a row the files hold as the old one wrote it, and
+    // the file is edited outside Aleph as the swap begins.
+    const start = (job: RebuildJob): RebuildBehind => {
+      const run = rebuildHere(job)
+      return {
+        done: run.done.then(result => {
+          const built = openDatabase(job.dir, job.name)
+          built.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Another note, as the new load reads it', other)
+          built.close()
+          writeFileSync(home, readFileSync(home, 'utf8').replace('A note worth keeping', 'Edited outside during the swap'))
+          return result
+        }),
+        stop: run.stop,
+      }
+    }
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, start)
+    session = s
+    s.open(status())
+    const ctx = () => present(s.getCtx())
+    for (let i = 0; i < 200 && readOrgFileState(ctx().db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
+    expect(readOrgFileState(ctx().db)?.loadVersion).toBe(LOAD_STAMP)
+    const content = (id: string) => ctx().db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+    for (let i = 0; i < 300 && content(NOTE) !== 'Edited outside during the swap'; i++) await sleep(10)
+    expect(content(NOTE)).toBe('Edited outside during the swap')
+    expect(content(other)).toBe('Another note, as the new load reads it')
+    await sleep(1300)
+    const file = readFileSync(home, 'utf8')
+    expect(file).toContain('Edited outside during the swap')
+    expect(file).toContain('Another note, as the new load reads it')
+  })
+})
+
 /** The folder's org files, by their paths in it. */
 function orgFiles(dir: string, under = ''): string[] {
   return readdirSync(join(dir, under), { withFileTypes: true }).flatMap(e =>

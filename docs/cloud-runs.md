@@ -20,6 +20,24 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a file edited outside during the swap behind the window (#89)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #89 commit:** `rebuild-behind.test.ts`, 5 passed; its new case
+  fails without the change (the swap's save writes the new load's change
+  over the file edited outside, and the edit is lost). With `live-reload`,
+  `found-reload`, `long-reload-save`, `snapshot-reopen`, `save-away` and
+  `labels-catch-up`: 7 files, 66 passed. `labels-catch-up.test.ts`'s two
+  quit-path cases that #1529 names passed here.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, what the open drops reaches the shared record (#114)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

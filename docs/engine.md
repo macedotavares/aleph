@@ -1517,7 +1517,11 @@ records of the folder's files with what a load can't rebuild (`carryLocalState`)
 org files' (`org_files`) as well as the `.aleph` copies', so its first save, a render of
 the whole folder, writes only the files whose text it changed (backlog #100,
 `docs/plans/rebuild-keeps-file-records.md`, `rebuild-behind.test.ts`); with none, it wrote
-every file, and iCloud uploaded the workspace again at each `LOAD_VERSION` raise. A commit that changes
+every file, and iCloud uploaded the workspace again at each `LOAD_VERSION` raise. That
+save asks the folder first, as a flying save's landing does (`outsideAmong`): a file
+changed outside Aleph since the swap's last read is read in by heading before it is
+written (`saveOrMerge`, backlog #89, `rebuild-behind.test.ts`); a save that lands at once
+asks nothing, and the swap's synchronous stretch, as long as its catch-up, wrote over it. A commit that changes
 what a load builds from a given file raises `LOAD_VERSION`, and `load-version.test.ts`
 fails until it does, for what its corpus (`org-sync/corpus/`, a workspace folder) holds:
 a heading shape a load gains joins the corpus. Files changed while Aleph was closed open

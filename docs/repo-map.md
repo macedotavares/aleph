@@ -144,8 +144,8 @@ Showing 60 of 1519, most imported first.
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files
 - `positionAfterLast` (function) packages/desktop/electron/main/services/positions.ts, 16 files
 - `isCalendarBlock` (function) packages/desktop/electron/main/services/calendar-blocks.ts, 14 files
+- `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 12 files
-- `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 12 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 11 files
