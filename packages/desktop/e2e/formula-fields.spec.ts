@@ -10,6 +10,9 @@
 // it reads changes it. `=` in an empty value of a Free or Number property
 // makes the value a formula, from the + row too; a Date's takes `=` as text.
 // A property's formula reading itself is `#REF!`, its words on hover.
+// The property's formula stays its formula whatever its text (backlog
+// #1555): Backspace on its `=` alone rings and keeps it, and emptied it
+// takes its `=` back, neither a plain row nor put in the Trash.
 //
 // The picker inside a field's brackets (step 9, 2.15): `[@` lists the node's
 // properties with their values, under Properties; Enter puts the highlighted
@@ -196,6 +199,46 @@ test('undo takes Set by · Formula and its formula back in one step, and redo ma
     await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':SET_BY: formula')
     await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':KIND: formula')
     await expect.poll(() => settingsLabels(page)).toEqual(['Type', 'Set by'])
+  })
+})
+
+test('Backspace on the = of a property’s formula keeps it a formula, and so does emptying it: never a plain row, never in the Trash', async () => {
+  await withSource(async (page, ws) => {
+    await openDefinition(page, 'amount')
+    await pickSetBy(page, 'Formula')
+    await expect.poll(() => focusedText(page)).toBe('=')
+    const formulaRows = page.locator('.app-main .settings-row-children .outline-item-row:has([data-glyph="formula"])')
+    await expect(formulaRows).toHaveCount(1)
+    await expect.poll(() => definitionText(ws, AMOUNT)).toMatch(/\*\*\*\* =\n[^*]*:KIND: formula/u)
+
+    // Backspace on the `=` alone, the caret after it: the bell, and nothing changes.
+    await page.keyboard.press('Backspace')
+    await page.waitForTimeout(400)
+    await expect.poll(() => focusedText(page)).toBe('=')
+    await expect(formulaRows).toHaveCount(1)
+    await page.keyboard.type('x')
+    await page.waitForTimeout(600)
+    await expect.poll(() => definitionText(ws, AMOUNT)).toMatch(/\*\*\*\* =x\n[^*]*:KIND: formula/u)
+
+    // Its whole text deleted, and the caret taken away: still the formula, its `=` back.
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => focusedText(page)).toBe('')
+    await settingRow(page, 'Type').locator('.settings-row-label').click()
+    await expect(formulaRows.locator('.block-editor-input')).toHaveText('=')
+    await expect.poll(() => definitionText(ws, AMOUNT)).toMatch(/\*\*\*\* =\n[^*]*:KIND: formula/u)
+    await expect.poll(() => definitionText(ws, AMOUNT)).toContain(':SET_BY: formula')
+    expect((definitionText(ws, AMOUNT).match(/^\*\*\*\* /gmu) ?? []).length).toBe(1)
+    await expect.poll(() => settingsLabels(page)).toEqual(['Type', 'Set by'])
+
+    // Typed again, it works out for a node as ever.
+    await formulaRows.locator('.block-editor-input').click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type('2*3')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => file(ws.dir)).toContain('**** =2*3\n:KIND: formula\n')
+    await openInvoice(page)
+    await expect(computed(page, AMOUNT)).toHaveText('6')
   })
 })
 

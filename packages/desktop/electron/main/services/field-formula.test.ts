@@ -13,6 +13,7 @@ import { addPropertyValue } from './block-properties.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { createFieldFormula, firstFormulaChild } from './field-formula.js'
+import { applyOutlineEdit } from './outline-edit.js'
 import { getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import { setBlockKind } from './search.js'
 import { fieldRowId } from './tag-fields.js'
@@ -110,6 +111,33 @@ describe('createFieldFormula (FX4)', () => {
       updatePropertyDefinition(ctx, TOTAL, { setBy: 'formula' })
       expect(createFieldFormula(ctx, TOTAL)).toBeNull()
       expect(contentOf(ctx, id)?.content).toBe(FORMULA)
+    })
+  })
+
+  it('stays the property’s formula whatever its text: Backspace’s write on its `=` is refused whole, and an emptied one keeps its kind (backlog #1555)', () => {
+    withIndex(SOURCE, (ctx) => {
+      updatePropertyDefinition(ctx, TOTAL, { setBy: 'formula' })
+      const id = present(createFieldFormula(ctx, TOTAL)).block.id
+      // The write Backspace on a formula's lone `=` makes of an ordinary row: its text gone and its kind with it.
+      const unmake = () =>
+        applyOutlineEdit(ctx, { ops: [{ kind: 'text', blockId: id, content: '', before: '=', at: 7, rowKind: { before: FORMULA_KIND, after: null } }] })
+      expect(unmake).toThrow(/keeps its kind/u)
+      expect(contentOf(ctx, id)).toEqual({ content: '=', kind: FORMULA_KIND })
+      expect(() => {
+        setBlockKind(ctx, id, null)
+      }).toThrow(/keeps its kind/u)
+      // Its text emptied, or made words: still the formula Set by names.
+      for (const text of ['', 'words']) {
+        updateBlock(ctx, id, text, null)
+        expect(contentOf(ctx, id)).toEqual({ content: text, kind: FORMULA_KIND })
+        expect(firstFormulaChild(ctx.db, TOTAL)).toBe(id)
+      }
+      expect(getPropertyDefinition(ctx, TOTAL).setBy).toBe('formula')
+      // A formula row elsewhere is unmade as ever, and so is a second one under the definition.
+      const other = createBlock(ctx, '=', null, TOTAL, 'zz').block.id
+      setBlockKind(ctx, other, FORMULA_KIND)
+      setBlockKind(ctx, other, null)
+      expect(contentOf(ctx, other)?.kind).toBeNull()
     })
   })
 

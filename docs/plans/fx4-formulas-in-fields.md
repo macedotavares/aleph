@@ -809,6 +809,13 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
   4. Press Cmd+Z: Set by goes back with its row in one step.
   5. On a node with a free field, say Note, type `=1+1` in its empty value. It becomes a formula and shows 2. In a Date field, `=` types as text.
 
+**Corrected (2026-12-11, backlog #1555).** Backspace on the `=` of a property's formula made the row a plain note, as FX2's rule for a formula row does, and left Set by on Formula with no formula.
+- The property's formula keeps its kind: `setBlockKind` refuses to change a definition's first formula row (`assertKindChangeAllowed`, `block-kind-change.ts`), so no write unmakes it, whoever sends it.
+- In the window a formula right under a definition has no unmake gesture: Backspace on its lone `=` rings and changes nothing (`useFormulaRow`'s `keepsKind`).
+- Its text emptied another way (select all, cut), it takes its `=` back when the caret leaves, where an empty row is put in the Trash (`useRowPointer.tsx`). An empty formula has no width to click, so the empty state is the `=` Set by · Formula makes.
+- Tests: `field-formula.test.ts` (the unmake write and `setBlockKind` refused, the kind kept with no text and with words; it fails with the check taken out), `e2e/formula-fields.spec.ts` (Backspace, the text emptied, typed again, a node's value).
+- Seen and left: while a property's formula is `=` alone, its nodes show `#ERROR!` ("This formula can’t be read."). Not checked: what the row's own delete (Cmd+Shift+Backspace) leaves of Set by.
+
 ### Step 9. The property picker and tags in the picker
 **Opus 5.5, high.**
 

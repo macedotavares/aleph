@@ -44,7 +44,7 @@ export function useRowPointer(
     from.structure
   const { applyPendingCut } = from.enter
   const { deleteEmptyRow, rowContextRef } = from.gestures
-  const { editedSinceFocusRef, handleEditorBlur, handleFocus, handleInput, nameAtFocusRef } = from.editor
+  const { editedSinceFocusRef, handleEditorBlur, handleFocus, handleInput, keepsEmptied, nameAtFocusRef } = from.editor
   const {
     armCloneWarning,
     chipClickPending,
@@ -260,6 +260,14 @@ export function useRowPointer(
       // were just deleted (in the references panel, marquee, …) is
       // correctly recognized as a singleton on the very next blur.
       if (liveRenderingCount > 1 || hasChildren || noteRef.current !== '') return
+      // A property's own formula stays, and emptied it is the `=` Set by ·
+      // Formula made: an editor with no text has no width to click (FX4,
+      // backlog #1555).
+      if (keepsEmptied) {
+        if (el) setEditorContent(el, '=')
+        await localDataService.updateBlock(item.block.id, '=', null)
+        return
+      }
       // A done task its view hides is a row too, which its count leaves out.
       if (item.block.view?.hideDone === true && (await localDataService.childPlaces(item.block.id)).length > 0) return
       // With a redo waiting, a blank is a step of an undo, not the user emptying it:
@@ -336,6 +344,7 @@ export function useRowPointer(
     readOnly,
     editedSinceFocusRef,
     isProcessing,
+    keepsEmptied,
     nameAtFocusRef,
     noteRef,
     rowContextRef,

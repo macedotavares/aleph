@@ -1,10 +1,11 @@
 // What a block's kind change checks and carries along (`setBlockKind` in
 // `search.ts`): the changes a kind refuses, and the template copies that
 // follow it. A leaf of `search.ts`.
-import { CODE_KIND, CONTAINER_KINDS, QUOTE_KIND, TAGS_BLOCK_ID } from '@aleph/shared'
+import { CODE_KIND, CONTAINER_KINDS, FORMULA_KIND, QUOTE_KIND, TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
+import { firstFormulaChild } from './field-formula.js'
 
 /** Throws where a block's kind may not change from `current` to `normalized`. */
 export function assertKindChangeAllowed(ctx: Ctx, blockId: string, current: string | null, normalized: string | null): void {
@@ -14,6 +15,12 @@ export function assertKindChangeAllowed(ctx: Ctx, blockId: string, current: stri
   // kind given to one would be lost on the next save.
   if (current !== null && current !== normalized && (CONTAINER_KINDS as readonly string[]).includes(current)) {
     throw AppError.invalidInput('A Fields, Template or Options container keeps its kind.')
+  }
+  // A property's own formula (FX4, `field-formula.ts`) is the row Set by ·
+  // Formula made: made a plain row, the property is set by a formula it no
+  // longer has, and every node shows nothing for it (backlog #1555).
+  if (current === FORMULA_KIND && normalized !== FORMULA_KIND && isFieldFormula(ctx, blockId)) {
+    throw AppError.invalidInput('A property’s formula keeps its kind.')
   }
   if (normalized !== null && ctx.db.prepare('SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)').pluck().get(blockId) === 1) {
     throw AppError.invalidInput('A property cannot be turned into a search node.')
@@ -33,6 +40,15 @@ export function assertKindChangeAllowed(ctx: Ctx, blockId: string, current: stri
   ) {
     throw AppError.invalidInput('A tag cannot be turned into a code block.')
   }
+}
+
+/** The definition a block sits right under, when it sits under one. */
+const DEFINITION_ABOVE = 'SELECT p.parent_id FROM placements p JOIN property_definitions pd ON pd.id = p.parent_id WHERE p.block_id = ? LIMIT 1'
+
+/** Whether the block is a property's own formula: the first formula row under its definition. */
+function isFieldFormula(ctx: Ctx, blockId: string): boolean {
+  const def = statement(ctx.db, DEFINITION_ABOVE, { pluck: true }).get(blockId) as string | undefined
+  return def !== undefined && firstFormulaChild(ctx.db, def) === blockId
 }
 
 /** The template copies that follow a kind change, changed with it; their ids. */

@@ -1073,7 +1073,10 @@ property set by a formula for every node that has it, and references to properti
   link followable in plain Emacs. Set by · Formula makes that row when there is none (`createFieldFormula`,
   the channel `create_field_formula`, written last under the definition by `writeDefinitionRow` in
   `services/definition-rows.ts`), in one undo step with the setting (`property-set-by-<id>`); Set by turned
-  back keeps the row, hidden, and the values the nodes held before stay in the file, unread. A value that is
+  back keeps the row, hidden, and the values the nodes held before stay in the file, unread. That row stays
+  a formula whatever its text (backlog #1555): `setBlockKind` refuses to make a definition's first formula
+  row anything else (`assertKindChangeAllowed`), Backspace on its lone `=` rings, and emptied it takes its
+  `=` back when the caret leaves, never put in the Trash as an empty row is. A value that is
   a formula is a value block of kind `formula` in its holder's Properties outline, `:KIND: formula` in its
   drawer beside the value marker; a load keeps that kind (`OrgBlock.valueKind`, `writeTreeSteps`;
   `LOAD_VERSION` 38). No migration: `set_by` is free text. The file never holds a value a formula works out.
