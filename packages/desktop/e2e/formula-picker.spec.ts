@@ -231,6 +231,18 @@ test('in a day, @ with nothing typed lists the day’s rows and stops, never the
   }
 })
 
+test('a pick made in the middle of a word replaces the whole word, never keeping the letters after the caret (backlog #1506)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SUM')
+    await expect(option(page, 'SUM')).toBeVisible()
+    await page.keyboard.press('ArrowLeft')
+    await expect(option(page, 'SUM')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=SUM(')
+  })
+})
+
 test('Tab puts the highlighted one in', async () => {
   await withTree(async (page) => {
     await newFormula(page)

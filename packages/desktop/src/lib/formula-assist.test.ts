@@ -280,6 +280,20 @@ describe('what a pick puts in', () => {
     expect(getCursorOffset(el)).toBe(5)
   })
 
+  it('replaces the whole word under the caret, the letters after it too (backlog #1506)', () => {
+    type('=1+SUM', 5)
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('=1+SUM(')
+    type('=SUM(ABOVE', 8)
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('=SUM(ABOVE')
+    // A ( already after the word stays, and the caret goes past it.
+    type('=SUMXYZ(1)', 4)
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('=SUM(1)')
+    expect(getCursorOffset(el)).toBe(5)
+  })
+
   it('puts a word in, in capitals', () => {
     type('=SUM(abo')
     assist.key('Enter', false)
@@ -541,6 +555,14 @@ describe('a formula in a sentence (FX5 2.24)', () => {
   })
   afterEach(() => {
     inline.dispose()
+  })
+
+  it('replaces the whole word under the caret in a sentence’s formula (backlog #1506)', () => {
+    sentence('we have {=SUM} left')
+    setCursorAt(el, 12)
+    inline.read(false)
+    inline.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe('we have {=SUM(} left')
   })
 
   it('lists the functions for a word at the body’s start, anchored at the row’s offset, and a pick goes in there', () => {

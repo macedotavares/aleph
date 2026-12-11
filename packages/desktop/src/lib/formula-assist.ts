@@ -113,7 +113,7 @@ export interface FormulaAssistCalls {
 const CALLS: FormulaAssistCalls = { candidates: formulaCandidates, fields: formulaFields, preview: formulaPreview }
 
 /** What is open at the caret: the word or the `@query` a pick replaces, in canonical offsets, at a place or inside a field's brackets. */
-type Open = { readonly at: boolean; readonly from: number; readonly caret: number; readonly query: string } & (
+type Open = { readonly at: boolean; readonly from: number; readonly caret: number; readonly end: number; readonly query: string } & (
   | { readonly slot: FormulaSlotShape; readonly field: null }
   | { readonly slot: null; readonly field: FieldOf }
 )
@@ -276,8 +276,9 @@ export class FormulaAssist {
     const open = this.open
     if (row === undefined || open === null) return false
     const from = this.toShown(open.from, open.caret)
-    const content = pickContent(row, this.text.slice(open.caret))
-    insertInto(this.host, { content: content.text, from, to: this.caretShown })
+    const content = pickContent(row, this.text.slice(open.end))
+    // The word's letters past the caret go with it: visible and canonical lengths agree for a word.
+    insertInto(this.host, { content: content.text, from, to: this.caretShown + open.end - open.caret })
     if (content.caret !== undefined) setCursorAt(this.host, from + content.caret)
     this.dismiss()
     return true
@@ -491,15 +492,15 @@ function samePicker(was: FormulaAssistPicker, now: FormulaAssistPicker): boolean
 
 /** What is open at the caret: an `@query` at an open place, else a word typed at one. */
 function openAt(
-  word: { readonly from: number; readonly text: string } | null,
+  word: { readonly from: number; readonly end: number; readonly text: string } | null,
   slot: FormulaSlotShape | null,
   at: FormulaAtQuery | null,
   atSlot: FormulaSlotShape | null,
   caret: number,
 ): Open | null {
-  if (at !== null) return atSlot === null ? null : { at: true, from: at.index, caret, query: at.query, slot: atSlot, field: null }
+  if (at !== null) return atSlot === null ? null : { at: true, from: at.index, caret, end: caret, query: at.query, slot: atSlot, field: null }
   if (word === null || slot === null) return null
-  return { at: false, from: word.from, caret, query: word.text, slot, field: null }
+  return { at: false, from: word.from, caret, end: word.end, query: word.text, slot, field: null }
 }
 
 /** Inside a field's brackets: the name typed since `[` or `[@`, past any spaces, which a pick replaces. */
@@ -507,7 +508,7 @@ function fieldOpen(text: string, field: NonNullable<FormulaCaret['field']>, care
   let from = text.lastIndexOf('[', caret - 1) + 1
   if (text[from] === '@') from++
   while (from < caret && /\s/u.test(text[from] ?? '')) from++
-  return { at: false, from, caret, query: field.word, slot: null, field: field.of }
+  return { at: false, from, caret, end: caret, query: field.word, slot: null, field: field.of }
 }
 
 function collapsed(): boolean {

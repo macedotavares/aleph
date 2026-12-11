@@ -227,8 +227,8 @@ export interface FormulaSlotShape {
 export interface FormulaCaret {
   /** What the place under the caret takes; null where an operator or the end is due, inside a string, a link or a field's brackets, or in the name before `=`. */
   readonly slot: FormulaSlotShape | null
-  /** The bare word the caret ends, as typed so far: its span in the text. */
-  readonly word: { readonly from: number; readonly to: number; readonly text: string } | null
+  /** The bare word the caret ends, as typed so far: its span in the text up to the caret, `end` where the whole word ends past the caret. */
+  readonly word: { readonly from: number; readonly to: number; readonly end: number; readonly text: string } | null
   /** The innermost call around the caret whose name is a function's: where its name starts, where its `(` is, and the argument the caret is in (0-based). */
   readonly call: { readonly name: string; readonly from: number; readonly open: number; readonly arg: number } | null
   /**

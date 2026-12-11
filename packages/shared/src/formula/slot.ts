@@ -194,6 +194,12 @@ function tokensUpTo(text: string, from: number, to: number, options: FormulaOpti
   }
 }
 
+/** Where the word the caret ends finishes: past the caret when its letters go on there. */
+function wordEnd(text: string, caret: number, options: FormulaOptions): number {
+  const next = tokenAt(text, caret, options)
+  return next?.t === 'ident' && next.from === caret ? next.to : caret
+}
+
 /** Whether the first token after the caret, past the rest of the word it is in, is a binary operator. */
 function operatorFollows(text: string, caret: number, options: FormulaOptions): boolean {
   let next = tokenAt(text, caret, options)
@@ -224,7 +230,7 @@ export function formulaSlotAt(text: string, caret: number, options: FormulaOptio
   if (slot?.shape === 'either' && operatorFollows(text, caret, options)) slot = { shape: 'value', takes: slot.takes }
   return {
     slot,
-    word: slot !== null && word !== null ? { from: word.from, to: word.to, text: word.name } : null,
+    word: slot !== null && word !== null ? { from: word.from, to: word.to, end: wordEnd(text, caret, options), text: word.name } : null,
     call: walk.call(),
     field: walk.field(),
   }

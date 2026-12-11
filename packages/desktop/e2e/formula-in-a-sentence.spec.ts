@@ -501,6 +501,18 @@ test('{=su offers SUM; Enter puts it in and the signature shows; Esc closes the 
   }, ASSIST)
 })
 
+test('a pick made in the middle of a word in a chip replaces the whole word (backlog #1506)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('SUM')
+    await expect(option(page, 'SUM')).toBeVisible()
+    await page.keyboard.press('ArrowLeft')
+    await expect(option(page, 'SUM')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => bodyText(page, LINE)).toBe('SUM(')
+  }, ASSIST)
+})
+
 test('a node picked stands in the body as a pill with its value faint after it; the result follows', async () => {
   await withTree(async (page, ws) => {
     await newFormula(page)
