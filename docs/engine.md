@@ -301,7 +301,10 @@ section is read once per field when no tag sets one.
   Temporary triggers on `block_property_values` mark the held rows stale on four kinds of
   write: a value naming a node in the Trash, a value on a holder in the Trash, a value
   naming a node with a row there, and a value taken from a node with no row that a
-  trashed node's field holds too (`services/trash-held.ts`).
+  trashed node's field holds too (`services/trash-held.ts`). One on `placements` marks
+  them stale when a node's last row goes while a trashed node's field holds it, as a
+  merge's or a reload's delete leaves it (backlog #98, `value-parity.test.ts`); a gesture's
+  delete files such a node in the Library.
 - **No SQL view joins the two tables.** SQLite reads a view over both whole whenever it
   is joined, counted per row or walked: 3.6 s for a page's 200 counts at a million blocks,
   where two counts take 0.1 ms.

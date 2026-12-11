@@ -20,6 +20,28 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a node whose last row a merge deletes goes with the trashed holder (#98)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #98 commit:** `services/value-parity.test.ts`, 38 passed; its new
+  case fails without the change (the node stays out of the Trash until the
+  next settle). With `services/trash`, `services/trash-view`,
+  `workspace-trash`, `services/tag-deletion`, `services/library-filing`,
+  `services/outline-edit`, `services/write-line`, `services/kept-counts` and
+  `live-reload`: 10 files, 257 passed.
+- **The cost, a measure of the cloud's alone:** a delete of 100,000
+  placements in one statement, the watch installed, five runs each: 1,383 to
+  1,520 ms with the new clause, 1,380 to 1,664 ms without it. The clause is
+  inside the run's noise here; the Mac's `pnpm efficiency` holds the timing.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, the redo of an app's place brings the place back (#83)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
