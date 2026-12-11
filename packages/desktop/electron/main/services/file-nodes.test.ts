@@ -15,6 +15,7 @@ import { escapeOrgLabel, unescapeOrgLabel } from '@aleph/shared'
 import { HOME, SOURCE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { openDatabase } from '../db/index.js'
+import { v50 } from '../db/migrations/v50.js'
 import { SOLE_FILE_LINK } from '../db/links.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -211,9 +212,13 @@ describe('the file nodes kept', () => {
     put.run('file-a', fileLink('assets/a.png', 'a [[one]]'))
     put.run('file-b', fileLink('assets/b.pdf', 'b'))
     put.run('words', `Not alone: ${fileLink('assets/c.png', 'c')}`)
-    db.pragma('user_version = 49')
-    db.close()
-    db = openDatabase(dir)
+    // v50 run on the index, as the open that finds version 49 runs it. Rewinding
+    // `user_version` would run every later migration again, and a migration runs once
+    // (v52 turns two views into tables), so the migration is run alone, as
+    // `db/kept-fills.test.ts` runs the other fills.
+    db.transaction(() => {
+      v50(db)
+    })()
     expect(kept(db)).toEqual([
       ['file-a', 'assets/a.png', 'a [[one]]'],
       ['file-b', 'assets/b.pdf', 'b'],
