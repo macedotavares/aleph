@@ -5,13 +5,13 @@
 // open to try again.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'
 import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
-import { readOrgFileState } from './org-file-state.js'
+import { readOrgFileRecords, readOrgFileState } from './org-file-state.js'
 import { loadFiles } from './org-sync/load-files.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
 import { watchArmed } from '../../test-support/session-waits.js'
@@ -159,4 +159,27 @@ describe('the rebuild behind the window', () => {
     }
     expect(readFolderText(folder)).toContain('Typed before the quit')
   })
+
+  it('leaves alone the files whose text the swap didn\'t change, and records each (#100)', async () => {
+    builtByAnotherLoad()
+    // Every file a day old: a write since sets its time to now.
+    const day = new Date(Date.now() - 86_400_000)
+    const files = orgFiles(folder)
+    for (const path of files) utimesSync(join(folder, path), day, day)
+    const s = createWorkspaceSession(join(root, 'app'), 'build-2', undefined, undefined, undefined, null, undefined, rebuildHere)
+    session = s
+    s.open(status())
+    for (let i = 0; i < 200 && readOrgFileState(present(s.getCtx()).db)?.loadVersion !== LOAD_STAMP; i++) await sleep(10)
+    expect(readOrgFileState(present(s.getCtx()).db)?.loadVersion).toBe(LOAD_STAMP)
+    await sleep(1300)
+    expect(files.filter(path => statSync(join(folder, path)).mtimeMs > day.getTime() + 1000)).toEqual([])
+    expect([...readOrgFileRecords(present(s.getCtx()).db).keys()].sort()).toEqual([...files].sort())
+  })
 })
+
+/** The folder's org files, by their paths in it. */
+function orgFiles(dir: string, under = ''): string[] {
+  return readdirSync(join(dir, under), { withFileTypes: true }).flatMap(e =>
+    e.isDirectory() ? (e.name.startsWith('.') ? [] : orgFiles(dir, join(under, e.name))) : e.name.endsWith('.org') ? [join(under, e.name)] : [],
+  )
+}

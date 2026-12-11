@@ -20,6 +20,24 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a rebuild behind the window leaves unchanged files alone (#100)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #100 commit:** `rebuild-behind.test.ts`, 4 passed; its new case
+  fails without the change (the swap's first save wrote all four files of
+  the folder, their text unchanged). With `snapshot-reopen.test.ts` and
+  `open-workspace.test.ts`, 46 passed. The save tests (`org-writer`,
+  `save-away`, `asset-hold`, `workspace-files`), 129 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** at the next `LOAD_VERSION` raise, the log's
+  swap line, and no org file's time moving but those the new load changes.
+
 ## 2026-12-11, a text typed again while a take lands (#110)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

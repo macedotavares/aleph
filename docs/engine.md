@@ -1512,7 +1512,12 @@ size or time moved is read, and is no change while its blob is the recorded one)
 another version of the load built
 (`org-sync/load-version.ts`, EA11, `docs/plans/ea11-a-reload-that-takes-what-changed.md`)
 serves while a worker builds a fresh one behind the window (`rebuild-behind.ts`), which
-takes what the session wrote meanwhile by heading and swaps in. A commit that changes
+takes what the session wrote meanwhile by heading and swaps in. The swap carries the
+records of the folder's files with what a load can't rebuild (`carryLocalState`): the
+org files' (`org_files`) as well as the `.aleph` copies', so its first save, a render of
+the whole folder, writes only the files whose text it changed (backlog #100,
+`docs/plans/rebuild-keeps-file-records.md`, `rebuild-behind.test.ts`); with none, it wrote
+every file, and iCloud uploaded the workspace again at each `LOAD_VERSION` raise. A commit that changes
 what a load builds from a given file raises `LOAD_VERSION`, and `load-version.test.ts`
 fails until it does, for what its corpus (`org-sync/corpus/`, a workspace folder) holds:
 a heading shape a load gains joins the corpus. Files changed while Aleph was closed open
