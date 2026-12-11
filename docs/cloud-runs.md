@@ -20,6 +20,27 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a cancelled undo or redo puts back all of its step or none (#1243)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #1243 commit:** `src/services/history/history-cancel.test.ts`'s
+  four new cases fail on the old `replay` and pass with the change: an undo
+  cancelled at its third unit, a redo at its last, a cancel while putting
+  back, a skipped unit left alone. With every test file under
+  `src/services/history` and every test that undoes or redoes through the
+  history store: 11 files, 167 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** an e2e of a tag's delete undone and cancelled
+  after its first call, on a build, with `ALEPH_SLICE_PAUSE_MS` (the plan's
+  Left for the Mac). The waiting screen shows the putting back's own large
+  writes with their Cancel.
+
 ## 2026-12-11, the reload's walks by file at 150 seeds: a row that is one link, and two fields of one name (#1512)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

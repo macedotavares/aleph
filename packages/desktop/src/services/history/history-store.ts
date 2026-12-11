@@ -526,7 +526,6 @@ class HistoryStore {
   private async replay(commands: Command[], dir: 'undo' | 'redo'): Promise<void> {
     const svc = this.rawService
     if (!svc) return
-    const ordered = dir === 'undo' ? [...commands].reverse() : commands
     this.replayCaret = null
     // Suppress the typing coalescer while we mutate the DOM. Replay dispatches
     // a synthetic `input` event from `setBlockDomContent` to reset each
@@ -535,66 +534,86 @@ class HistoryStore {
     // each subsequent undo.
     this.coalescerSuspend?.()
     try {
-      for (let i = 0; i < ordered.length; i++) {
-        const cmd = present(ordered[i])
-        // A run of rows trashed together (a selection's Delete) goes back,
-        // or again, in one call: 1,200 calls took ten seconds.
-        if (cmd.kind === 'trashBlock' && ordered[i + 1]?.kind === 'trashBlock') {
-          let end = i
-          while (ordered[end + 1]?.kind === 'trashBlock') end++
-          const ids = ordered.slice(i, end + 1).map((c) => (c as Extract<Command, { kind: 'trashBlock' }>).blockId)
-          try {
-            if (dir === 'undo') await svc.restoreBlocks(ids)
-            else await svc.trashBlocks(ids)
-          } catch (err) {
-            skippedOnReplay('a run of trashed rows', ids.length, err) // why: a cancel stops the replay, a stale row is skipped
-          }
-          i = end
-          continue
-        }
-        // A tag taken off a run of rows (a tag's delete) goes back, or off
-        // again, in one call: 5,112 calls took 39.6 s at 100,000 nodes
-        // (EA15b part 3, docs/plans/ea15-the-budgets.md).
-        if (cmd.kind === 'removeTag') {
-          const sameTag = (c: Command | undefined): c is Extract<Command, { kind: 'removeTag' }> => c?.kind === 'removeTag' && c.tag === cmd.tag
-          let end = i
-          while (sameTag(ordered[end + 1])) end++
-          if (end > i) {
-            const run = ordered.slice(i, end + 1) as Array<Extract<Command, { kind: 'removeTag' }>>
-            try {
-              if (dir === 'undo') {
-                await svc.putTagBackOnBlocks(cmd.tag, run.map((c) => ({ blockId: c.blockId, ...(c.boxes === undefined ? {} : { boxes: c.boxes }) })))
-              } else {
-                // The box each took, for the next undo to give back as it was.
-                const boxes = await svc.removeTagFromBlocks(cmd.tag, run.map((c) => c.blockId))
-                run.forEach((c, k) => {
-                  const taken = boxes?.[k]
-                  if (taken !== undefined) c.boxes = taken
-                })
-              }
-            } catch (err) {
-              skippedOnReplay('a run of rows untagged', run.length, err) // why: a cancel stops the replay, a stale row is skipped
-            }
-            i = end
-            continue
-          }
-        }
-        try {
-          await applyCommand(svc, cmd, dir, (id, content) => { this.rebaseTextEditFn(id, content) })
-          const text = replayedText(cmd, dir)
-          if (text) {
-            this.rebaseTextEditFn(text.blockId, text.to)
-            this.replayCaret = { blockId: text.blockId, offset: changeEnd(text.from, text.to) }
-          }
-        } catch (err) {
-          // Stale target (block trashed permanently, placement gone, etc.).
-          // Skip and continue — the batch still travels between stacks so redo
-          // remains symmetric.
-          skippedOnReplay('a command', cmd, err) // why: a cancel stops the replay, a stale target is skipped
-        }
-      }
+      await this.replayUnits(svc, commands, dir, false)
     } finally {
       this.coalescerResume?.()
+    }
+  }
+
+  /**
+   * A step's commands replayed a unit at a time (`replayUnitEnd`). A large
+   * write cancelled stops the replay, and the units already applied are put
+   * back, replayed the other way, before the cancel goes on: the step undoes
+   * all of itself or none (backlog #1243, docs/plans/undo-cancel-whole-step.md).
+   * While putting back, `puttingBack`, a cancelled unit runs again.
+   */
+  private async replayUnits(svc: LocalDataService, commands: Command[], dir: 'undo' | 'redo', puttingBack: boolean): Promise<void> {
+    const ordered = dir === 'undo' ? [...commands].reverse() : commands
+    const applied: Command[] = []
+    try {
+      for (let i = 0; i < ordered.length; ) {
+        const end = replayUnitEnd(ordered, i)
+        const unit = ordered.slice(i, end + 1)
+        if (await this.replayUnit(svc, unit, dir, puttingBack)) applied.push(...unit)
+        i = end + 1
+      }
+    } catch (err) {
+      if (!isLongWriteCancelled(err)) throw err
+      // In the step's own order, as the other way replays it.
+      await this.replayUnits(svc, dir === 'undo' ? applied.reverse() : applied, dir === 'undo' ? 'redo' : 'undo', true)
+      throw err
+    }
+  }
+
+  /**
+   * One unit replayed: whether it applied. A stale target is skipped. A
+   * cancel stops the replay, or, while putting back, runs the unit again.
+   */
+  private async replayUnit(svc: LocalDataService, unit: Command[], dir: 'undo' | 'redo', puttingBack: boolean): Promise<boolean> {
+    for (;;) {
+      try {
+        await this.applyUnit(svc, unit, dir)
+        return true
+      } catch (err) {
+        if (puttingBack && isLongWriteCancelled(err)) continue
+        skippedOnReplay(unit.length > 1 ? 'a run of commands' : 'a command', unit.length > 1 ? unit.length : unit[0], err) // why: a cancel stops the replay, a stale target is skipped
+        return false
+      }
+    }
+  }
+
+  private async applyUnit(svc: LocalDataService, unit: Command[], dir: 'undo' | 'redo'): Promise<void> {
+    const cmd = present(unit[0])
+    // A run of rows trashed together (a selection's Delete) goes back,
+    // or again, in one call: 1,200 calls took ten seconds.
+    if (unit.length > 1 && cmd.kind === 'trashBlock') {
+      const ids = unit.map((c) => (c as Extract<Command, { kind: 'trashBlock' }>).blockId)
+      if (dir === 'undo') await svc.restoreBlocks(ids)
+      else await svc.trashBlocks(ids)
+      return
+    }
+    // A tag taken off a run of rows (a tag's delete) goes back, or off
+    // again, in one call: 5,112 calls took 39.6 s at 100,000 nodes
+    // (EA15b part 3, docs/plans/ea15-the-budgets.md).
+    if (unit.length > 1 && cmd.kind === 'removeTag') {
+      const run = unit as Array<Extract<Command, { kind: 'removeTag' }>>
+      if (dir === 'undo') {
+        await svc.putTagBackOnBlocks(cmd.tag, run.map((c) => ({ blockId: c.blockId, ...(c.boxes === undefined ? {} : { boxes: c.boxes }) })))
+      } else {
+        // The box each took, for the next undo to give back as it was.
+        const boxes = await svc.removeTagFromBlocks(cmd.tag, run.map((c) => c.blockId))
+        run.forEach((c, k) => {
+          const taken = boxes?.[k]
+          if (taken !== undefined) c.boxes = taken
+        })
+      }
+      return
+    }
+    await applyCommand(svc, cmd, dir, (id, content) => { this.rebaseTextEditFn(id, content) })
+    const text = replayedText(cmd, dir)
+    if (text) {
+      this.rebaseTextEditFn(text.blockId, text.to)
+      this.replayCaret = { blockId: text.blockId, offset: changeEnd(text.from, text.to) }
     }
   }
 
@@ -738,6 +757,19 @@ function madeOnly(batch: Batch, blockId: string): boolean {
       (c.kind === 'reifyPlacementToWrapper' && collapsed.has(c.wrapperBlockId)) ||
       (c.kind === 'convertToClone' && collapsed.has(c.containerBlockId)),
   )
+}
+
+/**
+ * The last index of the unit a replay applies from `i`: a run of rows trashed
+ * together, a run of rows a tag was taken off, each one call, or the command alone.
+ */
+function replayUnitEnd(ordered: readonly Command[], i: number): number {
+  const cmd = present(ordered[i])
+  const joins = (next: Command | undefined): boolean =>
+    cmd.kind === 'trashBlock' ? next?.kind === 'trashBlock' : cmd.kind === 'removeTag' && next?.kind === 'removeTag' && next.tag === cmd.tag
+  let end = i
+  while (joins(ordered[end + 1])) end++
+  return end
 }
 
 /** The text a replayed command wrote to a block, and what it replaced. */
