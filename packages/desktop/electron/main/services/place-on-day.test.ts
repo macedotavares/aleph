@@ -28,7 +28,9 @@ ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 ${drawer(OTHER)}`
 
 const placesOf = (ctx: Parameters<typeof placeOnDay>[0], blockId: string) =>
-  ctx.db.prepare('SELECT parent_id AS parentId, is_reference AS isReference FROM placements WHERE block_id = ? ORDER BY created_at').all(blockId) as Array<{
+  ctx.db
+    .prepare('SELECT parent_id AS parentId, is_reference AS isReference FROM placements WHERE block_id = ? ORDER BY created_at, rowid')
+    .all(blockId) as Array<{
     parentId: string
     isReference: number
   }>
