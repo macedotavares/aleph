@@ -15,7 +15,7 @@ import { dateBlockLabel } from './date-value.js'
 import { plainInlineFormula, storedInlineBody } from './formula/inline.js'
 import { splitFormula } from './formula/parse.js'
 import { withoutEscapes } from './formula/stored.js'
-import { inlineFormulaSpans } from './link-spans.js'
+import { inlineFormulaSpans, linkEndAt } from './link-spans.js'
 import { ZWSP_RE, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
 import { readStyled, writeInline, type InlineSegment } from './org-inline.js'
 import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
@@ -211,6 +211,34 @@ export function linkPieces(content: string, options?: RowTextOptions): LinkPiece
     if (t.type === 'formula') return { kind: 'formula', body: t.body, em: t.em }
     return { kind: 'link', id: t.id, label: t.label, em: t.em }
   })
+}
+
+/** A piece of a text read as typed: text, or one link whole. */
+export type TypedPiece = Extract<LinkPiece, { kind: 'text' | 'link' | 'file' | 'web' }>
+
+/**
+ * `text` as typed, each link one whole piece: no emphasis, no inline code and
+ * no bare address read in it, so `=2 *3* 4` keeps its stars. How a formula's
+ * text is drawn (FX5 2.20): a chip's body in the window, and a formula's title
+ * on the phone (backlog #1569). A `[[` that opens no link stays text.
+ */
+export function typedPieces(text: string): TypedPiece[] {
+  const out: TypedPiece[] = []
+  let at = 0
+  for (let i = text.indexOf('[['); i >= 0; ) {
+    const end = linkEndAt(text, i)
+    const [link, ...more] = end === null ? [] : linkPieces(text.slice(i, end), { formulas: false })
+    if (end === null || link === undefined || link.kind === 'text' || link.kind === 'code' || link.kind === 'formula' || more.length > 0) {
+      i = text.indexOf('[[', i + 1)
+      continue
+    }
+    if (i > at) out.push({ kind: 'text', text: text.slice(at, i), em: [] })
+    out.push(link)
+    at = end
+    i = text.indexOf('[[', end)
+  }
+  if (at < text.length) out.push({ kind: 'text', text: text.slice(at), em: [] })
+  return out
 }
 
 /** The pieces a writer needs: text, code, each link as written and each formula in a sentence, with their emphasis. */

@@ -999,7 +999,10 @@ again in one walk.
   `src/lib/formula-values.ts`, read by `useFormulaValue(id)`.
 - **The phone's snapshot** carries each formula node's `formula` (`name`, and `value` or `error` with its
   token and words), taken from the keeper at the thread's write; a formula still pending writes none.
-  `formulaRowShown` (`formula/row-shown.ts`) shows a formula the same on the Mac and in the snapshot.
+  `formulaRowShown` (`formula/row-shown.ts`) shows a formula the same on the Mac and in the snapshot. A
+  formula's title there is its text as typed, its links by their labels (`formulaTitle`, through
+  `typedPieces`, which a chip's body reads too): no emphasis is read in it, so `=2 *3* 4` keeps its stars
+  (`snapshot-title.test.ts`, backlog #1569).
 - **Efficiency.** A write that names nothing a formula reads runs no statement, a digit in a `SUM` over 1,000
   rows runs one, and the keeper's heap is 24 bytes a row, equal statement counts at 100,000 and 1,000,000
   blocks (`docs/efficiency-audit.md`, Formulas (FX2)).

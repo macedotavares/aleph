@@ -61,7 +61,7 @@ import { CODE_KIND,
   type SnapshotNode,
   type SnapshotRun,
   type SnapshotStopped,
-  type TagColorValue, present } from '@aleph/shared'
+  type TagColorValue, present, typedPieces } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import type { SnapshotBuilds, SnapshotWorked } from './snapshot-builds.js'
@@ -159,11 +159,14 @@ function readRowText(content: string, kind: BlockKind | undefined, options: Form
   return { title, runs: pieces.map(runOf) }
 }
 
-/** A formula's text as the phone shows it with no value: its links by their labels, `Yearly =[[Monthly]]*12`. */
-function formulaTitle(shown: string): string {
-  // A formula row's braces are its own (FX5 2.7).
-  return linkPieces(shown, { formulas: false })
-    .map(p => (p.kind === 'link' ? `[[${p.label}]]` : p.kind === 'text' || p.kind === 'code' ? p.text : p.kind === 'formula' ? inlineFormulaText(p.body) : p.label))
+/**
+ * A formula's text as the phone shows it with no value: as typed, its links by
+ * their labels, `Yearly =[[Monthly]]*12`. Its braces are its own (FX5 2.7), and
+ * Org's emphasis is no part of it: `=2 *3* 4` keeps its stars (backlog #1569).
+ */
+export function formulaTitle(shown: string): string {
+  return typedPieces(shown)
+    .map(p => (p.kind === 'link' ? `[[${p.label}]]` : p.kind === 'text' ? p.text : p.label))
     .join('')
 }
 

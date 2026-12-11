@@ -3,7 +3,7 @@ import { formulaOptionsFor } from './formula/canonical.js'
 import { inlineFormulaSamples } from './formula/inline-samples.js'
 import { ZWSP } from './org-code.js'
 import { writeInline } from './org-inline.js'
-import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces, storedInlineText } from './row-text.js'
+import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces, storedInlineText, typedPieces } from './row-text.js'
 
 // A row's text as every surface reads it (E1), the phone's snapshot among
 // them (M2): the desktop reads it once, and the phone draws the pieces.
@@ -32,6 +32,18 @@ describe('a row’s text, read', () => {
       { kind: 'link', id: 'fd000000-0000-4000-a000-000000000005', label: 'Lunch with Ana', em: [] },
     ])
     expect(contentToPlainText(`Lunch with ${inner}`)).toBe('Lunch with Ana')
+  })
+
+  // A formula's text (FX5 2.20; backlog #1569): `=2 *3* 4` keeps the stars of its multiplication.
+  it('as typed, each link whole, with no emphasis, code or bare address read', () => {
+    expect(typedPieces(`=2 *3* 4 /[[id:${ANA}][Ana]]/ ~b~ [[https://example.com][site]] www.example.com [[nope`)).toEqual([
+      { kind: 'text', text: '=2 *3* 4 /', em: [] },
+      { kind: 'link', id: ANA, label: 'Ana', em: [] },
+      { kind: 'text', text: '/ ~b~ ', em: [] },
+      { kind: 'web', href: 'https://example.com', label: 'site', em: [] },
+      { kind: 'text', text: ' www.example.com [[nope', em: [] },
+    ])
+    expect(typedPieces('')).toEqual([])
   })
 
   it('as the pieces a writer puts back, each link as written', () => {

@@ -23,13 +23,12 @@ import {
   formatOrgWebLink,
   formulaShown,
   inlineCellKey,
-  linkEndAt,
-  linkPieces,
   parseFormula,
   readInlineFormulaAt,
+  typedPieces,
   type Emphasis,
   type KeptFormula,
-  type LinkPiece,
+  type TypedPiece,
 } from '@aleph/shared'
 import { keptInlineBody, shownInlineBody, workspaceFormulaOptions } from './formula-text.js'
 
@@ -41,7 +40,7 @@ export const FORMULA_CHIP_CLASS = 'inline-formula'
 const PENDING_NAME = 'Calculating…'
 
 /** A piece a chip's body draws: text, or one link whole. */
-export type BodyPiece = Extract<LinkPiece, { kind: 'text' | 'link' | 'file' | 'web' }>
+export type BodyPiece = TypedPiece
 
 /** A chip read whole, as the editor's read keeps it: its body in the stored form, its text as counted. */
 export interface FormulaReadPiece {
@@ -55,23 +54,7 @@ export interface FormulaReadPiece {
 
 /** A stored body as its chip draws it: at the workspace's marks, its text as typed and each link whole. */
 function formulaBodyPieces(stored: string): BodyPiece[] {
-  const shown = shownInlineBody(stored)
-  const out: BodyPiece[] = []
-  let at = 0
-  for (let i = shown.indexOf('[['); i >= 0; ) {
-    const end = linkEndAt(shown, i)
-    const [link, ...more] = end === null ? [] : linkPieces(shown.slice(i, end), { formulas: false })
-    if (end === null || link === undefined || link.kind === 'text' || link.kind === 'code' || link.kind === 'formula' || more.length > 0) {
-      i = shown.indexOf('[[', i + 1)
-      continue
-    }
-    if (i > at) out.push({ kind: 'text', text: shown.slice(at, i), em: [] })
-    out.push(link)
-    at = end
-    i = shown.indexOf('[[', end)
-  }
-  if (at < shown.length) out.push({ kind: 'text', text: shown.slice(at), em: [] })
-  return out
+  return typedPieces(shownInlineBody(stored))
 }
 
 /** Whether the body holds a zero-width space at its start and at its end (2.20): beside a link, or alone when empty. */
