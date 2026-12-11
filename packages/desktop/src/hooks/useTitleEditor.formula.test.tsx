@@ -178,6 +178,23 @@ describe('a formula in a title’s sentence (FX5 step 11)', () => {
     expect(title.el.textContent).toBe('="a {=1} b"')
   })
 
+  it('makes `{=}` open from `{` then `=` typed, as a row does, and saves it as a formula (backlog #1565)', async () => {
+    workspace(POINT)
+    const title = mount('Budget {', null)
+    title.el.focus()
+    // The caret after the `{` typed, in its text, where the browser leaves it.
+    window.getSelection()?.collapse(title.el.firstChild, 'Budget {'.length)
+    await act(async () => {
+      title.el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: '=', bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+    const chip = title.el.querySelector('.inline-formula')
+    expect(chip?.classList.contains('is-open')).toBe(true)
+    expect(window.getSelection()?.anchorNode?.parentElement?.closest('.formula-body')).not.toBeNull()
+    expect(serializeEditorDOM(title.el)).toBe('Budget {=}')
+    expect(updateBlock).toHaveBeenLastCalledWith('title-block', 'Budget {=}', null, { labelsLater: true })
+  })
+
   it('draws a `{=` in a tag’s name as text', () => {
     workspace(POINT)
     const title = mount('budget {=1}', null, true)

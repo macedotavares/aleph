@@ -45,7 +45,7 @@ import { ROWS_CLIPBOARD_MIME, TEXT_CLIPBOARD_MIME, emptyRowText, formatOrgLink, 
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
-import { INSERT_EVENT, type InsertDetail } from '../lib/insert-link.js'
+import { takeInserts } from '../lib/insert-link.js'
 import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
 import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
@@ -624,19 +624,14 @@ export function useBlockEditor({
     const el = divRef.current
     if (!el) return
     el.setAttribute('data-accepts-links', '')
-    const onInsert = (e: Event) => {
-      const { content: inserted, from, to } = (e as CustomEvent<InsertDetail>).detail
-      el.focus()
-      selectOffsets(el, from, to)
-      insertContentAtCursor(el, inserted)
+    const stop = takeInserts(el, () => {
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
       const content = serializeEditorDOM(el)
       updateTextEdit(blockId, content, null)
       void saveContent(content)
-    }
-    el.addEventListener(INSERT_EVENT, onInsert)
+    })
     return () => {
-      el.removeEventListener(INSERT_EVENT, onInsert)
+      stop()
       el.removeAttribute('data-accepts-links')
     }
   }, [divRef, blockId, saveContent])

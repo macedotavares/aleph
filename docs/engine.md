@@ -1247,7 +1247,8 @@ holds the formula and never its value.
   end it is a character of the formula. An open chip carries FX3's picker, signature and pointing through
   `FormulaAssist`'s `place` (`host`, `lead`), on the row's handle (`useAssistHandle`). A copy writes the
   plain text with each chip as its value and `application/x-aleph-text` with the formula (`copiedSelection`).
-  The page title takes the same hook with no picker.
+  The page title takes the same hook with no picker, and the row's one listener for text put in from
+  outside (`takeInserts` in `insert-link.ts`), which the `{=` gesture writes through.
 - **Efficiency** (`docs/efficiency-audit.md`, Formulas in a sentence (FX5)): a list of 1,000 sentences' facts,
   2 statements and about 7 ms the first time, none after; a digit in a number one sentence reads, 1 statement;
   a write naming nothing a formula reads, none; equal counts at 100,000 and 1,000,000 blocks; the snapshot's

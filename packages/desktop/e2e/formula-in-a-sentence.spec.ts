@@ -721,3 +721,37 @@ test('a page whose title holds a formula shows its value there, opens on a press
     await expect.poll(() => workspaceText(ws.dir)).toContain(`*** we have {=[[id:${NUMBER}][1240]]*2} left of 5000\n`)
   })
 })
+
+test('in a page’s title, `{` then `=` opens a formula as in a row: its result shows as it is typed, and the file never holds it half-typed (backlog #1565)', async () => {
+  await withTree(async (page, ws) => {
+    await row(page, OTHER).locator('.outline-item-bullet').dblclick()
+    const title = page.locator('.app-main .hoist-title')
+    await expect(title).toHaveCount(1)
+    await title.click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type(', budget {')
+    await page.keyboard.type('=')
+    const chip = title.locator('.inline-formula')
+    await expect(chip).toHaveClass(/is-open/u)
+    await expect(title).toBeFocused()
+    expect(await page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('.inline-formula.is-open > .formula-body') != null)).toBe(true)
+    await page.keyboard.type('1200*2')
+    await expect
+      .poll(() =>
+        chip
+          .locator('.formula-mark')
+          .last()
+          .evaluate((el) => (el.getAttribute('data-formula-value') ?? '').replace(/\s/gu, ' ')),
+      )
+      .toBe('2 400')
+    // Saved as a formula while open: the file never holds `{=1200*2` as text.
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** a plain line, budget {=1200*2}\n')
+    await page.keyboard.type('}')
+    await expect(chip).not.toHaveClass(/is-open/u)
+    await expect.poll(() => drawn(chip)).toBe('2 400')
+    await expect(title.locator('.inline-formula')).toHaveCount(1)
+    expect(await page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest('.inline-formula') == null)).toBe(true)
+    await page.waitForTimeout(800)
+    expect(workspaceText(ws.dir)).toContain('*** a plain line, budget {=1200*2}\n')
+  }, EDITING)
+})

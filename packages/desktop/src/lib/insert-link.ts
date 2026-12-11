@@ -2,15 +2,17 @@
 // "insert a link" (docs/plans/s3-search-box.md), the formula picker's pick
 // and pointing (FX3, docs/plans/fx3-picking-and-pointing.md 2.8). Each sends
 // `INSERT_EVENT` to the row's editor with canonical text and the range of
-// visible text it replaces; the editor's one listener puts it in and saves
-// it as typing. A row that can take a link says so with `data-accepts-links`.
+// visible text it replaces; the editor's one listener (`takeInserts`) puts it
+// in and saves it as typing. A row that can take a link says so with
+// `data-accepts-links`. A page's title listens too, for the `{=` gesture of
+// FX5 (`removeChip` and `wrapTypedFormula`), and takes no link from Cmd+F.
 //
 // Cmd+F's box, opened while a row was being edited, remembers the row and its
 // caret, and hands a result back to be linked there. While the box is open it
 // holds the row (`lib/row-hold.ts`): what the row's blur does waits for the box.
 
 import { formatOrgLink } from '@aleph/shared'
-import { getCursorOffset, setCursorAt } from './editor-dom.js'
+import { getCursorOffset, insertContentAtCursor, selectOffsets, setCursorAt } from './editor-dom.js'
 import { holdRow, releaseRow } from './row-hold.js'
 
 export const INSERT_EVENT = 'aleph:insert'
@@ -26,6 +28,26 @@ export interface InsertDetail {
 /** Put `detail.content` into `el`, the editor of the row being edited, over `detail.from` to `detail.to`. */
 export function insertInto(el: HTMLElement, detail: InsertDetail): void {
   el.dispatchEvent(new CustomEvent(INSERT_EVENT, { detail }))
+}
+
+/**
+ * The one listener for `INSERT_EVENT` in an editor, a row's or a page's
+ * title: each puts its text in over its range, live pills and chips, the
+ * caret after it, then `inserted` saves it as typing. The function that
+ * stops listening.
+ */
+export function takeInserts(el: HTMLElement, inserted: () => void): () => void {
+  const onInsert = (e: Event) => {
+    const { content, from, to } = (e as CustomEvent<InsertDetail>).detail
+    el.focus()
+    selectOffsets(el, from, to)
+    insertContentAtCursor(el, content)
+    inserted()
+  }
+  el.addEventListener(INSERT_EVENT, onInsert)
+  return () => {
+    el.removeEventListener(INSERT_EVENT, onInsert)
+  }
 }
 
 export interface InsertTarget {
