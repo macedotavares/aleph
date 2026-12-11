@@ -16,6 +16,8 @@ type Frame =
    * A field's brackets, `ABOVE[…]` or `[@…]`: no place inside them until the
    * `]`. Whose properties they read, null after anything but a link or a
    * positional word; whether a link is in them; the name typed (FX4 2.15).
+   * A `[` typed where a value is due opens THIS's, as `[@` does (backlog
+   * #1556): the pick writes the `@`.
    */
   | { readonly kind: 'field'; readonly of: FieldOf | null; linked: boolean; word: string }
 
@@ -95,7 +97,7 @@ class Walk {
         return
       case '[':
       case '[@':
-        this.frames.push({ kind: 'field', of: fieldOf(token, before), linked: false, word: '' })
+        this.frames.push({ kind: 'field', of: fieldOf(token, before) ?? (this.operand && !this.broken ? 'this' : null), linked: false, word: '' })
         return
       case ']':
         this.broken = true

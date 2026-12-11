@@ -12,11 +12,15 @@
 // A property's formula reading itself is `#REF!`, its words on hover.
 // The property's formula stays its formula whatever its text (backlog
 // #1555): Backspace on its `=` alone rings and keeps it, and emptied it
-// takes its `=` back, neither a plain row nor put in the Trash.
+// takes its `=` back, neither a plain row nor put in the Trash. A node
+// shows its value again after Set by · You and Formula again (backlog
+// #1556).
 //
 // The picker inside a field's brackets (step 9, 2.15): `[@` lists the node's
 // properties with their values, under Properties; Enter puts the highlighted
-// one in with its `]`, and a `]` typed on a name puts that one in. `SUM(`
+// one in with its `]`, and a `]` typed on a name puts that one in. In a
+// property's own formula `[` alone lists the properties of the tags that
+// have it, and the pick writes `[@…]` (backlog #1556). `SUM(`
 // and a word offer the tags it names, with their counts, and `[` after a
 // tag lists the tag's properties. Each value stands on its title's capitals
 // within 0.75 px in both themes.
@@ -239,6 +243,45 @@ test('Backspace on the = of a property’s formula keeps it a formula, and so do
     await expect.poll(() => file(ws.dir)).toContain('**** =2*3\n:KIND: formula\n')
     await openInvoice(page)
     await expect(computed(page, AMOUNT)).toHaveText('6')
+  })
+})
+
+test('a node shows its value again after Set by · You and Formula again', async () => {
+  await withSource(async (page) => {
+    await openInvoice(page)
+    await expect(computed(page, TOTAL)).toHaveText('36')
+    await openDefinition(page, 'total')
+    await pickSetBy(page, 'You')
+    await expect.poll(() => settingsLabels(page)).toEqual(YOU_SET)
+    await pickSetBy(page, 'Formula')
+    await expect.poll(() => settingsLabels(page)).toEqual(['Type', 'Set by'])
+    await openInvoice(page)
+    await expect(computed(page, TOTAL)).toHaveText('36')
+  })
+})
+
+test('[ in a property’s own formula lists the properties of the tags that have it; Enter and ] put them in as [@…], and a node’s value works out', async () => {
+  await withSource(async (page, ws) => {
+    await openDefinition(page, 'amount')
+    await pickSetBy(page, 'Formula')
+    await expect.poll(() => focusedText(page)).toBe('=')
+    await page.keyboard.type('[')
+    // The properties #invoice has, the property itself left out, under Properties, with no value: the formula is every node's.
+    await expect(option(page, 'Price')).toHaveCount(1)
+    await expect(option(page, 'Qty')).toHaveCount(1)
+    await expect(option(page, 'Amount')).toHaveCount(0)
+    await expect(option(page, 'Price').locator('.suggestion-row-value')).toHaveCount(0)
+    await expect(page.locator('.formula-picker .formula-picker-label')).toHaveText(['Properties'])
+    await page.keyboard.press('Enter')
+    await expect.poll(() => typedText(page)).toBe('=[@price]')
+    await page.keyboard.type('*[qty')
+    await expect(options(page)).toHaveCount(1)
+    await page.keyboard.type(']')
+    await expect.poll(() => typedText(page)).toBe('=[@price]*[@qty]')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => file(ws.dir)).toContain(`**** =[@[[id:${PRICE}][price]]]*[@[[id:${QTY}][qty]]]\n:KIND: formula\n`)
+    await openInvoice(page)
+    await expect(computed(page, AMOUNT)).toHaveText('36')
   })
 })
 

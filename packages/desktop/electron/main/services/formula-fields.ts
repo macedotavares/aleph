@@ -336,6 +336,15 @@ export class KeptFields {
   readonly byDef = new Map<string, Set<string>>()
   /** Cells whose node no longer has the property: let go once the pass settles. */
   private readonly orphans = new Set<string>()
+  /**
+   * The keys with no cell that a window may still show, by definition, their
+   * nodes: a cell let go, and a key a window read that kept none (its
+   * definition set by a formula with no row, its node without the property).
+   * A window reads a key once and then only as a change set names it, so a
+   * change that could give one a value makes its cell again, which names it
+   * (backlog #1556).
+   */
+  private readonly lapsed = new Map<string, Set<string>>()
 
   /** At an open: every definition set by a formula read, so its formula row is known for what it is. */
   open(db: Database): void {
@@ -355,6 +364,7 @@ export class KeptFields {
     this.byHolder.clear()
     this.byDef.clear()
     this.orphans.clear()
+    this.lapsed.clear()
   }
 
   /** How many cells are kept. */
@@ -364,7 +374,7 @@ export class KeptFields {
 
   /** Whether a change set needs nothing of these: no cell, no one reading a property. */
   idle(): boolean {
-    return this.cells.size === 0 && this.byHolder.size === 0 && this.byDef.size === 0
+    return this.cells.size === 0 && this.byHolder.size === 0 && this.byDef.size === 0 && this.lapsed.size === 0
   }
 
   /** Whether the block is a property's formula row, which has no value of its own (2.11, `per-node`). */
@@ -394,6 +404,37 @@ export class KeptFields {
     this.cells.set(key, made)
     this.cellDefs.set(parts.def, (this.cellDefs.get(parts.def) ?? 0) + 1)
     return made
+  }
+
+  /** A window's read of a key, `value` what it gave: a key of a property set by a formula that kept no cell is remembered (`lapsed`). */
+  asked(db: Database, parts: { holder: string; def: string }, value: FormulaValue): FormulaValue {
+    if (this.def(db, parts.def).setBy === 'formula' && !this.cells.has(formulaCellKey(parts.holder, parts.def))) this.lapse(parts.holder, parts.def)
+    return value
+  }
+
+  private lapse(holder: string, def: string): void {
+    let holders = this.lapsed.get(def)
+    if (holders === undefined) this.lapsed.set(def, (holders = new Set()))
+    holders.add(holder)
+  }
+
+  /** The lapsed keys of the definitions and the nodes a change set names, their cells made again where their definition has a formula, and marked. */
+  private revive(db: Database, defs: readonly string[], nodes: ReadonlySet<string>, mark: (id: string) => boolean): void {
+    for (const def of defs) for (const holder of [...(this.lapsed.get(def) ?? [])]) this.again(db, def, holder, mark)
+    for (const [def, holders] of [...this.lapsed]) {
+      // The fewer of the two walked: a change set names few nodes, a definition may hold many keys.
+      for (const holder of nodes.size < holders.size ? nodes : [...holders]) if (nodes.has(holder) && holders.has(holder)) this.again(db, def, holder, mark)
+    }
+  }
+
+  /** A lapsed key's cell made again and marked, so the pass works it out and names it; it stays lapsed while its definition has no formula. */
+  private again(db: Database, def: string, holder: string, mark: (id: string) => boolean): void {
+    const key = formulaCellKey(holder, def)
+    if (this.ensureCell(db, key) === undefined) return
+    const holders = this.lapsed.get(def)
+    holders?.delete(holder)
+    if (holders?.size === 0) this.lapsed.delete(def)
+    mark(key)
   }
 
   /** A definition, read once and kept until a change set names it. */
@@ -614,11 +655,13 @@ export class KeptFields {
     const named = this.defsNamed(changes, rows, now)
     const changed: string[] = []
     if (named.size > 0) for (const [id, next] of readDefs(db, [...named])) if (this.defChanged(id, next, mark)) changed.push(id)
-    for (const id of new Set([...(changes.fields ?? []), ...(changes.tags ?? []), ...changes.blocks])) {
+    const nodes = new Set([...(changes.fields ?? []), ...(changes.tags ?? []), ...changes.blocks])
+    for (const id of nodes) {
       this.slots.delete(id)
       for (const r of this.byHolder.get(id) ?? []) mark(r)
       for (const key of this.cellsOfHolder(id)) mark(key)
     }
+    if (this.lapsed.size > 0) this.revive(db, changed, nodes, mark)
     return changed
   }
 
@@ -668,6 +711,7 @@ export class KeptFields {
       if (f === undefined || parts === null) continue
       drop(f)
       this.cells.delete(key)
+      this.lapse(parts.holder, parts.def)
       const left = (this.cellDefs.get(parts.def) ?? 1) - 1
       if (left > 0) this.cellDefs.set(parts.def, left)
       else this.cellDefs.delete(parts.def)

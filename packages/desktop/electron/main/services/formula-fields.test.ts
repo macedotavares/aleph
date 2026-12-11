@@ -72,6 +72,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { addPropertyValue } from './block-properties.js'
 import { createBlock, setBlockNote, updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
+import { createFieldFormula } from './field-formula.js'
 import { FormulaKeeper, type FormulaChanges } from './formula-kept.js'
 import { readFormulas } from './formula-world.js'
 import { updatePropertyDefinition } from './property-definitions.js'
@@ -341,6 +342,53 @@ describe('a property set by a formula', () => {
     expect(keeper.fact(TOTAL_FORMULA)).toEqual(num(0))
     // Invoice 1 holds no Total of its own.
     expect(keeper.fact(ONE)).toEqual(num(0))
+  })
+
+  it('names a cell a window read once it has a value again: Set by back to Formula, a formula row made anew, its node tagged again, its property restored (backlog #1556)', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    const key = formulaCellKey(INV2, TOTAL)
+    // Invoice 2 has a Price of 10 and no Qty, and no formula reads its Total: the window alone does.
+    // The window reads the key once, and from then on only what a change set names.
+    expect(keeper.valuesOf(ctx, [key])[key]).toEqual(num(0))
+    const landed = () => keeper.valuesOf(ctx, [key])[key]
+
+    updatePropertyDefinition(ctx, TOTAL, { setBy: null })
+    expect(step()).toContain(key)
+    landed()
+    updatePropertyDefinition(ctx, TOTAL, { setBy: 'formula' })
+    expect(step()).toContain(key)
+    expect(landed()).toEqual(num(0))
+
+    // The property's formula row gone, and another made by Set by · Formula.
+    trashBlock(ctx, TOTAL_FORMULA)
+    expect(step()).toContain(key)
+    expect(landed()).toEqual({ value: { kind: 'empty' } })
+    const made = createFieldFormula(ctx, TOTAL)
+    step()
+    updateBlock(ctx, made?.block.id ?? '', formula(`=${P}+1`), null)
+    expect(step()).toContain(key)
+    expect(landed()).toEqual(num(11))
+
+    removeTag(ctx, INV2, 'invoice')
+    expect(step()).toContain(key)
+    landed()
+    addTag(ctx, INV2, 'invoice')
+    expect(step()).toContain(key)
+    expect(landed()).toEqual(num(11))
+
+    trashBlock(ctx, TOTAL)
+    expect(step()).toContain(key)
+    landed()
+    restoreBlock(ctx, TOTAL)
+    expect(step()).toContain(key)
+    expect(landed()).toEqual(num(11))
+    // A key read while its node has no such property is named once it has.
+    const other = formulaCellKey(LOOSE, TOTAL)
+    expect(keeper.valuesOf(ctx, [other])[other]).toEqual({ value: { kind: 'empty' } })
+    addTag(ctx, LOOSE, 'invoice')
+    expect(step()).toContain(other)
   })
 
   it('is let go when its node stops having the property', async () => {

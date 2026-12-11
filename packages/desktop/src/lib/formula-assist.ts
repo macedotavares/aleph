@@ -19,7 +19,9 @@
 // Inside a field's brackets (`[@`, `[[Invoices]][`, FX4 2.15) the picker
 // lists the properties whose name the typed word starts, from the main
 // process with no pause: a pick puts in the property's link and the `]`,
-// and a `]` typed on a name the list holds exactly picks it. A `]` typed
+// and a `]` typed on a name the list holds exactly picks it. A `[` typed
+// where a value is due lists THIS's properties as `[@` does, and the pick
+// writes the `@` with the link (backlog #1556). A `]` typed
 // before the list has answered for the name is held until it does, then
 // picks or goes in as typed; the next key, an input or the list closing
 // puts it in as typed first.
@@ -115,7 +117,8 @@ const CALLS: FormulaAssistCalls = { candidates: formulaCandidates, fields: formu
 /** What is open at the caret: the word or the `@query` a pick replaces, in canonical offsets, at a place or inside a field's brackets. */
 type Open = { readonly at: boolean; readonly from: number; readonly caret: number; readonly end: number; readonly query: string } & (
   | { readonly slot: FormulaSlotShape; readonly field: null }
-  | { readonly slot: null; readonly field: FieldOf }
+  /** `lead`: the `@` a pick writes before the link, in THIS's brackets opened by a `[` alone. */
+  | { readonly slot: null; readonly field: FieldOf; readonly lead: '' | '@' }
 )
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
@@ -276,7 +279,7 @@ export class FormulaAssist {
     const open = this.open
     if (row === undefined || open === null) return false
     const from = this.toShown(open.from, open.caret)
-    const content = pickContent(row, this.text.slice(open.end))
+    const content = pickContent(row, this.text.slice(open.end), open.field === null ? '' : open.lead)
     // The word's letters past the caret go with it: visible and canonical lengths agree for a word.
     insertInto(this.host, { content: content.text, from, to: this.caretShown + open.end - open.caret })
     if (content.caret !== undefined) setCursorAt(this.host, from + content.caret)
@@ -506,9 +509,24 @@ function openAt(
 /** Inside a field's brackets: the name typed since `[` or `[@`, past any spaces, which a pick replaces. */
 function fieldOpen(text: string, field: NonNullable<FormulaCaret['field']>, caret: number): Open {
   let from = text.lastIndexOf('[', caret - 1) + 1
-  if (text[from] === '@') from++
+  const marked = text[from] === '@'
+  if (marked) from++
   while (from < caret && /\s/u.test(text[from] ?? '')) from++
-  return { at: false, from, caret, end: caret, query: field.word, slot: null, field: field.of }
+  return {
+    at: false,
+    from,
+    caret,
+    end: caret,
+    query: field.word,
+    slot: null,
+    field: field.of,
+    lead: field.of === 'this' && !marked && !afterThis(text, from) ? '@' : '',
+  }
+}
+
+/** Whether the brackets ending before `from` follow the word THIS, which names whose they are itself. */
+function afterThis(text: string, from: number): boolean {
+  return /THIS\s*\[\s*$/iu.test(text.slice(0, from))
 }
 
 function collapsed(): boolean {
@@ -612,14 +630,14 @@ function nodeContent(id: string, label: string, as: FormulaFitAs): string {
  * already there, the caret after that `(`; a word in capitals; a link; a sum
  * of a link; a property's link and `]`, or its link alone before a `]`
  * already there, the caret after that `]` (a visible offset: the link
- * counts as its label).
+ * counts as its label), with `lead`, the `@` its brackets lack, before it.
  */
-function pickContent(row: FormulaAssistRow, after: string): { text: string; caret?: number } {
+function pickContent(row: FormulaAssistRow, after: string, lead: '' | '@'): { text: string; caret?: number } {
   if (row.kind === 'function') return after.startsWith('(') ? { text: row.name, caret: row.name.length + 1 } : { text: `${row.name}(` }
   if (row.kind === 'word') return { text: row.name }
   if (row.kind === 'field') {
     // A property's link and the `]` that closes its brackets, or the caret past the one already there.
-    const link = formatOrgLink(row.candidate.id, row.candidate.name)
+    const link = lead + formatOrgLink(row.candidate.id, row.candidate.name)
     return after.trimStart().startsWith(']') ? { text: link, caret: visibleLength(link) + 1 + after.length - after.trimStart().length } : { text: `${link}]` }
   }
   return { text: nodeContent(row.candidate.id, row.candidate.label, row.candidate.as) }

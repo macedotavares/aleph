@@ -853,6 +853,13 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
   3. Type `*[@qty]`. The `]` puts Qty in. Press Esc: the value works out.
   4. In a new row type `=SUM(` and part of a tag's name. The tag shows as `#name` with how many nodes carry it. Press Enter, type `[`, and the tag's properties show.
 
+**Corrected (2026-12-11, backlog #1556).** Section 7's steps were written from this plan and never walked in the app. Walked on a scratch build, in a node's Properties with Total, Price and Qty bound by its tag, they showed four things.
+- **A node kept showing nothing for a property whose formula came back.** A window reads a cell's key once and then only when a change set names it (`formula-values.ts`), and the keeper let a cell go when its definition lost its formula or its node the property (2.12), so nothing named the key once it had a value again: Set by · You and Formula again, a formula row made anew, a node untagged and tagged, a property put in the Trash and restored. `KeptFields` now remembers such keys (`lapsed`: a cell let go, and a window's read of a key that kept no cell while its definition is set by a formula), and a change set that names the node or changes the definition makes the cell again and marks it, so its value goes out by name. A write naming none of them still runs no statement.
+- **`[` alone opened nothing.** The grammar reads a property of THIS as `[@Price]`, and a `[` after `=` or an operator was a syntax error with no list. **Taken default (2026-12-11):** a `[` typed where a value is due opens THIS's properties as `[@` does (`formulaSlotAt`), and a pick, by Enter or by a `]` typed on a name the list holds, writes the `@` with the link, so the file holds the one spelling. A spreadsheet's table takes `[Price]` the same way. A name typed in `[…]` that the list doesn't hold stays a syntax error, as before.
+- **Step 9's `+[@Total]` gives `#NAME?`.** The list in a property's own formula leaves the property itself out, so the name links nothing. `#REF!` for a property reading itself is reached by a paste or a file edit, and `e2e/formula-fields.spec.ts` holds it from a file.
+- **A property picked as a node.** Left open, for the user (backlog #1556's brief): `@` in a property's own formula lists the other properties as nodes, and a click on a property's row links its definition. Such a link reads the definition's name as text, the same for every node, and fits no number place, so after `*` neither offers it and nothing says why.
+- Tests: `formula-fields.test.ts` (a window's key named at each of the four returns, and a key first read on a node without the property; it fails without `lapsed`), `slot.test.ts` (a `[` where a value is due, and none after a number), `formula-assist.test.ts` (the list at `[`, the `@` written by Enter and by `]`, none after `THIS`), `e2e/formula-fields.spec.ts` (a node's value after You and Formula again; `[` in a property's own formula, its picks and the value worked out).
+
 ### Step 10. Show, the MCP, the snapshot and the phone
 **Opus 5.5, medium.**
 
@@ -1126,22 +1133,23 @@ Each has a default already taken. The plan builds the default.
 
 ## 7. Try it
 
-In your Aleph, once the main session rebuilds it:
+In your Aleph, once the main session rebuilds it. Steps 3 to 6, 8 and 9 were walked on a scratch build on 2026-12-11 (backlog #1556); `e2e/formula-fields.spec.ts` holds 3, 7, 12 and 15; unit tests hold 10, 11 and 13; 14 waits for the phone.
 
 1. In Properties, make Price (Number), Qty (Number), Total (Number) and Note (Free).
-2. In Tags, make `#invoice` and give it Price, Qty and Total.
-3. On Total, set Set by to Formula. *Expected:* Values and Default go, and a row with `=` appears under Set by, with the caret after it.
-4. Type `[@`. *Expected:* a list headed Properties holds Price and Qty. Pick Price, type `*`, then type `[@qty]`: the `]` puts Qty in. Press Esc.
+2. In Tags, make `#invoice` and give it Price, Qty, Total and Note.
+3. In Properties, click Total's bullet to open its settings, and set Set by to Formula. *Expected:* Multi, Values, Suggest saved, Fill from the parent and Default go, and a row with `=` appears under Set by, with the caret after it. Press Backspace. *Expected:* the bell, and the `=` stays: the row is the property's formula whatever it holds. The same settings open from Total's row in a node's Properties.
+4. Type `[`. *Expected:* a list headed Properties holds Price, Qty and Note. Press Enter: Price goes in, and the formula reads `=[@Price]`. Type `*[qty]`: the `]` puts Qty in, and the formula reads `=[@Price]*[@Qty]`. Press Esc. Typing `[@` opens the same list.
 5. Make a node "Invoices" with a row "Invoice 1" under it, tag the row `#invoice`, and set Price 12 and Qty 3. *Expected:* Total shows 36, faint while it works out, read only; hovering it says "Set by a formula".
 6. Change Qty to 4. *Expected:* Total shows 48 at once.
 7. On today, type `=SUM(invo`. *Expected:* `#invoice` under Tags, with "1 node". Pick it, type `[`, pick Total, then type `)` and press Esc. *Expected:* 48. Add a second row under Invoices, tagged `#invoice`, with Price 10 and Qty 1. *Expected:* 58.
 8. On Invoice 1, add Note and type `=[@Price]*2` in its empty value. *Expected:* the value becomes a formula and shows 24. In a Date property, `=` types as a character.
-9. In Total's formula, add `+[@Total]`. *Expected:* `#REF!`, with its words on hover. Press Cmd+Z.
+9. In Total's formula, add `+[@Total]`. *Expected:* the list says no properties match “Total”, since a property's formula can't pick itself, and Total shows `#NAME?`, with its words on hover. Press Cmd+Z. *Expected:* 48 again.
 10. Rename Price to Unit price. *Expected:* the formula reads Unit price and the totals stay.
 11. Put Total in the Trash. *Expected:* today's SUM shows `#REF!`. Press Cmd+Z. *Expected:* 58.
 12. Open Invoices, open its View options by the button beside its title, and under Show turn on Total. *Expected:* 48 and 10 beside the rows. Sort by and Group by don't offer Total.
 13. With Claude connected to Aleph (Settings › Connections), ask it to read Invoice 1, then to set its Total to 5. *Expected:* Total reads 48; the write is refused, saying Total is set by a formula, and nothing changes.
 14. On the phone, once it holds this build and the snapshot is written again, open Invoice 1. *Expected:* Total reads 48 and Note 24.
+15. Set Total's Set by to You, then to Formula again. *Expected:* the formula comes back as it was, and Invoice 1 shows 48.
 
 ## Relevant paths
 

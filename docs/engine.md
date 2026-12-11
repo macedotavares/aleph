@@ -1104,7 +1104,11 @@ property set by a formula for every node that has it, and references to properti
   first two value blocks it read; any other read (a list, the clock, another node) keeps a `Reads` of its
   own: about 440 bytes a cell. A cell is made when something reads it (a window's `read_formula_values`
   with keys, `[@Total]` or `X[Total]` on one node, Show on a list) and kept until a rebuild or until its
-  node stops having the property. Its node's slots (whether it has each property its formula links, and
+  node stops having the property. A window reads a key once and then only as a change set names it, so a
+  key with no cell that a window may still show is remembered (`lapsed`: a cell let go, and a key read that
+  kept none while its definition is set by a formula), and a change set naming its node or changing its
+  definition makes its cell again, which names it (backlog #1556): Set by back to Formula, a formula row
+  made anew, a node tagged again, a property restored. Its node's slots (whether it has each property its formula links, and
   the first value's block) come with its evaluation, one statement for every cell of one definition a pass
   works out (`prefetch`), and are kept nowhere. `fieldNow` and `fieldsNow` work values out keeping
   nothing, for the connection and the snapshot. The keeper's reverse maps keep a lone reader as itself and
@@ -1137,8 +1141,11 @@ property set by a formula for every node that has it, and references to properti
 - **The property picker** (`formula_fields`, `services/formula-field-candidates.ts`) opens inside a
   property's brackets: THIS's properties in three statements, in the order its Properties show them
   (`SOURCE`, `OWN_DEFS`, the slots), with their values; a list's properties from its first 200 rows, the
-  most common first; a tag's in binding order. `]` typed on a name the list holds exactly picks it. Tags
-  join the node picker where a list is taken, with their carriers' count.
+  most common first; a tag's in binding order. `]` typed on a name the list holds exactly picks it. A `[`
+  typed where a value is due opens THIS's brackets as `[@` does (`formulaSlotAt`), and the pick writes the
+  `@` with the link, so the file holds the one spelling (backlog #1556). In a property's own formula THIS
+  is every node with the property, and the list holds the properties of the tags that have it, with no
+  value. Tags join the node picker where a list is taken, with their carriers' count.
 - **Show, the connection and the snapshot.** Show on a list reads each row's cell through the keeper's
   `valuesOf`, keeping it, and a formula value's result (`view-formulas.ts`). `read_node` gives a computed
   value and a formula value's result through `computedForApp` (`connection-formulas.ts`), keeping nothing;

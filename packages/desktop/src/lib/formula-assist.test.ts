@@ -462,6 +462,30 @@ describe('inside a field’s brackets (FX4)', () => {
     expect(picker()).toBeNull()
   })
 
+  it('lists THIS’s properties at a [ typed where a value is due, and the pick writes the @ with the link (backlog #1556)', async () => {
+    type('=[')
+    expect(fieldsAsked.map((a) => [a.of, a.query])).toEqual([['this', '']])
+    fieldsAsked[0]?.answer.resolve([price, qty])
+    await settle()
+    expect(keys()).toEqual([`p:${PRICE}`, `p:${QTY}`])
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'Price')}]`)
+    // After an operator too, and a ] typed on a name the list holds picks it the same way.
+    type(`=[@${formatOrgLink(PRICE, 'Price')}]*[qty`)
+    fieldsAsked[1]?.answer.resolve([qty])
+    await settle()
+    expect(assist.key(']', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'Price')}]*[@${formatOrgLink(QTY, 'Qty')}]`)
+  })
+
+  it('writes no @ in the brackets after THIS', async () => {
+    type('=THIS[Pr')
+    fieldsAsked[0]?.answer.resolve([price])
+    await settle()
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=THIS[${formatOrgLink(PRICE, 'Price')}]`)
+  })
+
   it('puts the link alone before a ] already there, the caret after that ]', async () => {
     setEditorContent(el, '=[@Pr]*2')
     setCursorAt(el, '=[@Pr'.length)

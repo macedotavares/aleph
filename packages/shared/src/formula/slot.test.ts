@@ -99,6 +99,11 @@ describe('formulaSlotAt', () => {
       ['=[@|', 'this', ''],
       ['=[@Unit pr|', 'this', 'Unit pr'],
       ['=[@Pr|ice]*2', 'this', 'Pr'],
+      // A `[` where a value is due reads THIS's, as `[@` (backlog #1556).
+      ['=[|', 'this', ''],
+      ['=[Pr|', 'this', 'Pr'],
+      ['=[@[[id:p][Price]]]*[Qu|', 'this', 'Qu'],
+      ['=SUM(1;[|', 'this', ''],
       ['=1+THIS[Q|', 'this', 'Q'],
       ['=SUM(CHILDREN[To|', 'children', 'To'],
       ['=SUM(ABOVE[|', 'above', ''],
@@ -126,6 +131,7 @@ describe('formulaSlotAt', () => {
     it('is null for brackets after anything but a link or a positional word', () => {
       expect(at('=SUM(1)[To|').field).toBeNull()
       expect(at('=FOO[To|').field).toBeNull()
+      expect(at('=2[To|').field).toBeNull()
     })
   })
 

@@ -379,7 +379,7 @@ export class FormulaKeeper implements KeeperReads {
         // A key reads the node's property, as `[@…]` would (FX4 2.14): a cell is kept from then on.
         const world = new Evaluating(this, ctx, parts?.holder ?? id, this.todayIs)
         if (parts !== null) world.slots = this.fields.batchOf(parts.holder)
-        const value = parts === null ? world.value(id) : world.field(parts.holder, parts.def)
+        const value = parts === null ? world.value(id) : this.fields.asked(ctx.db, parts, world.field(parts.holder, parts.def))
         out[id] = world.pending ? { pending: true } : { value }
         // A cell no formula reads isn't kept.
         for (const read of world.values) if (!this.byValue.has(read)) this.direct.delete(read)
