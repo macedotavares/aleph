@@ -249,8 +249,19 @@ export interface FormulaSignaturePart {
   readonly current?: true
 }
 
-/** How a node fits a place: as a link to it, or summed, `SUM(link)` (FX3 2.2). */
-export type FormulaFitAs = 'link' | 'sum'
+/**
+ * How a node fits a place: as a link to it, or summed, `SUM(link)` (FX3 2.2);
+ * or, in a property's own formula, a property read on each node, `[@link]`
+ * (backlog #1556).
+ */
+export type FormulaFitAs = 'link' | 'sum' | 'field'
+
+/**
+ * How a node pointed at fits (FX3 2.9): for a property read on each node, the
+ * property whose link goes in, since the node pointed at may be one node's
+ * value of it.
+ */
+export type FormulaPointFit = { readonly as: 'link' | 'sum' } | { readonly as: 'field'; readonly id: string; readonly name: string }
 
 /** What a node's own cell holds, as the keeper reads it: a link to it yields this (FX3 2.2). `link` is a row that is one link. */
 export type FormulaCellKind = 'number' | 'date' | 'boolean' | 'text' | 'empty' | 'formula' | 'link'
@@ -262,6 +273,8 @@ export interface FormulaFitNode {
   readonly search: boolean
   /** A tag, which stands for the nodes that carry it where a list is taken (FX4 2.13). */
   readonly tag?: true
+  /** A property read on each node, `[@link]`, in a property's own formula: `cell` is what its type yields (backlog #1556). */
+  readonly field?: true
 }
 
 /** A function or a word the picker offers for a place, by name in capitals (FX3 2.2). */

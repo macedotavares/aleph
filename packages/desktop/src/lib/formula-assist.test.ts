@@ -555,6 +555,34 @@ describe('tags in the list (FX4)', () => {
   })
 })
 
+describe('a property in a property’s own formula (backlog #1556)', () => {
+  const PRICE = 'def-price'
+  const QTY = 'def-qty'
+
+  it('lists the properties the main process offers first, and a pick writes [@…] over the @ and its query, with no sum asked', async () => {
+    type('=[@price]*@qu')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([node('row', 'Quarterly'), node(QTY, 'quantity', { as: 'field' })])
+    await settle()
+    expect(keys()).toEqual([`n:field:${QTY}`, 'n:link:row'])
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(previewed).toEqual([])
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=[@price]*[@${formatOrgLink(QTY, 'quantity')}]`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+  })
+
+  it('puts a property pointed at in as [@…], over a word typed at the caret', () => {
+    type('=')
+    assist.point(PRICE, 'price', 'field')
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'price')}]`)
+    type(`=[@${formatOrgLink(PRICE, 'price')}]*qu`)
+    assist.point(QTY, 'quantity', 'field')
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'price')}]*[@${formatOrgLink(QTY, 'quantity')}]`)
+    expect(assist.getSnapshot().slot).toBeNull()
+  })
+})
+
 describe('a formula in a sentence (FX5 2.24)', () => {
   // The store reads the open chip's body after the `=` it lacks, and writes into the row's editor, `el`, at its offsets.
   let inline: FormulaAssist

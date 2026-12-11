@@ -181,7 +181,7 @@ function ownDefs(ctx: Ctx, node: string): Def[] {
 }
 
 /** The properties of the tags binding `def`, each tag's in binding order. */
-function tagsBinding(ctx: Ctx, def: string): string[] {
+export function tagsBinding(ctx: Ctx, def: string): string[] {
   const tags = statement(ctx.db, `SELECT tag FROM (${BINDING_TAGS}) ORDER BY tag`, { pluck: true }).all({ def }) as string[]
   return [...new Set(tags.flatMap((tag) => effectiveFieldIds(ctx.db, tag)))]
 }

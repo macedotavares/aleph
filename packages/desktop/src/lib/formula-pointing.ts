@@ -15,9 +15,13 @@
 // for the place's shape and takes. Only a move of the pointer asks: typing
 // with the pointer at rest makes no call, whatever moves under it. The node that fits under the pointer is framed
 // (`.is-pointing-target`), set on the element: no React state.
+//
+// In a property's own formula a press on a property's row, or on one node's
+// value of it, puts in the property read on each node, `[@link]`, named by
+// the main process's answer (backlog #1556).
 
 import { flattenOrgLabel } from '@aleph/org'
-import { labelOf, type FormulaFitAs, type FormulaSlotShape } from '@aleph/shared'
+import { labelOf, type FormulaPointFit, type FormulaSlotShape } from '@aleph/shared'
 import type { FormulaAssist } from './formula-assist.js'
 import { formulaFits } from './formula-ipc.js'
 import { getBlock } from './ipc.js'
@@ -92,7 +96,7 @@ const slotKey = (slot: FormulaSlotShape): string => `${slot.shape}:${slot.takes}
 /** Pointing for one formula editor, while it has the focus. */
 export class FormulaPointing {
   /** How each node asked fits the place `fitsFor` names; null when it doesn't. */
-  private readonly fits = new Map<string, FormulaFitAs | null>()
+  private readonly fits = new Map<string, FormulaPointFit | null>()
   private readonly asking = new Set<string>()
   private fitsFor: string | null = null
   /** The node under the pointer, and the element framed. */
@@ -133,7 +137,7 @@ export class FormulaPointing {
   }
 
   /** How `id` fits the place under the caret: undefined while not answered (asked when `ask`), null when it doesn't or nothing can go there. */
-  private fitOf(id: string, ask = false): FormulaFitAs | null | undefined {
+  private fitOf(id: string, ask = false): FormulaPointFit | null | undefined {
     const slot = this.assist.getSnapshot().slot
     if (slot === null) return null
     const key = slotKey(slot)
@@ -187,13 +191,13 @@ export class FormulaPointing {
     if (!plain(e)) return
     const at = pointedAt(e.target, this.editor)
     if (at === null || at === 'bullet') return
-    const as = this.fitOf(at.id)
+    const fit = this.fitOf(at.id)
     // A node whose answer hasn't come is pressed as ever.
-    if (as == null) return
+    if (fit == null) return
     e.preventDefault()
     e.stopPropagation()
     this.pressed = true
-    void this.link(at.id, as)
+    void this.link(at.id, fit)
   }
 
   private readonly onMouseDown = (e: MouseEvent): void => {
@@ -213,13 +217,18 @@ export class FormulaPointing {
     e.stopPropagation()
   }
 
-  private async link(id: string, as: FormulaFitAs): Promise<void> {
+  private async link(id: string, fit: FormulaPointFit): Promise<void> {
+    // A property goes in by its own link, named by the answer: the node pressed may be one node's value of it.
+    if (fit.as === 'field') {
+      this.assist.point(fit.id, fit.name, 'field')
+      return
+    }
     const label = await this.calls.label(id).catch(() => {
       // why: a node that can't be read is linked by nothing; the press is spent.
       return null
     })
     // The focus left while the label was read: the press is spent.
     if (label === null || this.stopStore === null || document.activeElement !== this.editor) return
-    this.assist.point(id, label, as)
+    this.assist.point(id, label, fit.as)
   }
 }

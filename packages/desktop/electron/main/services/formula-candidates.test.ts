@@ -261,7 +261,7 @@ describe('the formula picker’s nodes', () => {
     asFormula(ctx0(), lone, '=1+')
     const again = await opened()
     expect(ids(formulaCandidates(again, lone, 'Spare', NUMBER))).not.toContain(alone)
-    expect(formulaFits(again, lone, NUMBER, [alone, b.groceries])).toEqual({ [b.groceries]: 'sum' })
+    expect(formulaFits(again, lone, NUMBER, [alone, b.groceries])).toEqual({ [b.groceries]: { as: 'sum' } })
   })
 
   it('agree with pointing’s fits for every node of the page, in every place', async () => {
@@ -276,7 +276,7 @@ describe('the formula picker’s nodes', () => {
       const listed = ['Gro', 'Rent', 'Total', 'Double'].flatMap((q) => formulaCandidates(ctx, self, q, slot)).filter((c) => page.includes(c.id))
       // Each node the picker lists is taken by pointing the same way, and what the picker lists of the page is what pointing takes.
       expect(
-        listed.filter((c) => fits[c.id] !== c.as).map((c) => c.label),
+        listed.filter((c) => fits[c.id]?.as !== c.as).map((c) => c.label),
         JSON.stringify(slot),
       ).toEqual([])
       expect(Object.keys(fits).sort(), JSON.stringify(slot)).toEqual([...new Set(ids(listed))].sort())

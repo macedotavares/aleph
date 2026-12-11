@@ -26,6 +26,11 @@
 // picks or goes in as typed; the next key, an input or the list closing
 // puts it in as typed first.
 //
+// In a property's own formula the main process offers the properties the
+// formula reads on each node among the nodes, first (`as: 'field'`), and a
+// pick of one, or a property pointed at, writes `[@link]`, as `[` does
+// (backlog #1556).
+//
 // A formula in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md
 // 2.24) has a store of its own on its open chip's body (`place`): the text
 // read is the `=` the body lacks and the body, and the inserts, the focus
@@ -581,8 +586,9 @@ function fieldRow(candidate: FormulaFieldCandidate): FormulaAssistRow {
   return { kind: 'field', key: `p:${candidate.id}`, candidate }
 }
 
-/** A node row's group, in the list's order: nodes, then tags, then the near rows. */
+/** A node row's group, in the list's order: a property's own formula's properties, nodes, then tags, then the near rows. */
 function nodeGroup(c: FormulaCandidate): number {
+  if (c.as === 'field') return -1
   return c.near === true ? 2 : c.tag === true ? 1 : 0
 }
 
@@ -618,9 +624,10 @@ function linkOf(candidate: FormulaCandidate): string {
   return formatOrgLink(candidate.id, candidate.label)
 }
 
-/** What a node puts in, picked or pointed at: its link, or the sum of it. */
+/** What a node puts in, picked or pointed at: its link, the sum of it, or, a property, its value on each node. */
 function nodeContent(id: string, label: string, as: FormulaFitAs): string {
   const link = formatOrgLink(id, label)
+  if (as === 'field') return `[@${link}]`
   return as === 'sum' ? `SUM(${link})` : link
 }
 
@@ -648,5 +655,6 @@ function previewBody(row: FormulaAssistRow, slot: FormulaSlotShape): string | nu
   if (row.kind === 'word') return row.name === 'CHILDREN' || row.name === 'ABOVE' ? `SUM(${row.name})` : null
   if (row.kind === 'function' || row.kind === 'field') return null
   const c = row.candidate
+  if (c.as === 'field') return null
   return c.as === 'sum' || (c.value === undefined && slot.shape !== 'value') ? `SUM(${linkOf(c)})` : null
 }

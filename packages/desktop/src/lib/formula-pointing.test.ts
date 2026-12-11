@@ -1,10 +1,11 @@
 // Pointing (FX3, docs/plans/fx3-picking-and-pointing.md 2.9): what a press
 // points at, when it links and when it stays ordinary, the frame under the
-// pointer, and that only a move of the pointer asks what fits. Every example
-// is invented.
+// pointer, and that only a move of the pointer asks what fits; in a
+// property's own formula, a property pointed at goes in as `[@…]` (backlog
+// #1556). Every example is invented.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FormulaFitAs, FormulaSlotShape } from '@aleph/shared'
+import type { FormulaFitAs, FormulaPointFit, FormulaSlotShape } from '@aleph/shared'
 import type { FormulaAssistSnapshot } from './formula-assist.js'
 import { FormulaPointing, POINTING_TARGET_CLASS, pointedAt, type FormulaPointingCalls } from './formula-pointing.js'
 
@@ -71,7 +72,8 @@ let slot: FormulaSlotShape | null
 let listeners: Set<() => void>
 let points: Array<{ id: string; label: string; as: FormulaFitAs }>
 let asked: string[][]
-let answers: Record<string, FormulaFitAs>
+let answers: Record<string, FormulaPointFit>
+let labelled: string[]
 let pointing: FormulaPointing
 
 const store = {
@@ -88,14 +90,17 @@ const store = {
 const calls: FormulaPointingCalls = {
   fits: (args) => {
     asked.push(args.ids)
-    const out: Record<string, FormulaFitAs> = {}
+    const out: Record<string, FormulaPointFit> = {}
     for (const id of args.ids) {
       const as = answers[id]
       if (as !== undefined) out[id] = as
     }
     return Promise.resolve(out)
   },
-  label: (id) => Promise.resolve(`label of ${id}`),
+  label: (id) => {
+    labelled.push(id)
+    return Promise.resolve(`label of ${id}`)
+  },
 }
 
 /** The pointer moves onto `el`, and the answer to what fits comes back. */
@@ -115,7 +120,8 @@ beforeEach(() => {
   listeners = new Set()
   points = []
   asked = []
-  answers = { n1: 'link', n8: 'sum', n9: 'link', 'page-1': 'link' }
+  answers = { n1: { as: 'link' }, n8: { as: 'sum' }, n9: { as: 'link' }, 'page-1': { as: 'link' } }
+  labelled = []
   pointing = new FormulaPointing(editor, SELF, store, calls)
   pointing.attach()
 })
@@ -153,6 +159,17 @@ describe('a press while armed', () => {
       expect(points).toEqual([{ id: 'n1', label: 'label of n1', as: 'link' }])
     })
     expect(document.activeElement).toBe(editor)
+  })
+
+  it('puts a property in as [@…] where the main process says a node stands for it, named by its answer: one node’s value of it, in a property’s own formula', async () => {
+    answers.n1 = { as: 'field', id: 'def-price', name: 'price' }
+    const value = $(root, '[data-block-id="n1"]')
+    await moveOnto(value)
+    expect(press(value).prevented).toEqual([true, true, true])
+    await vi.waitFor(() => {
+      expect(points).toEqual([{ id: 'def-price', label: 'price', as: 'field' }])
+    })
+    expect(labelled).toEqual([])
   })
 
   it('puts a list in as its sum where the place takes a number', async () => {

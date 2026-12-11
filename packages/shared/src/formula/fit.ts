@@ -2,6 +2,7 @@
 // 2.2): one rule for the picker's list and for pointing's click, so the two
 // agree. The main process asks it of nodes, the window of functions and words.
 
+import type { FieldSetBy, PrimitiveType } from '../types/block.js'
 import type { FormulaCellKind, FormulaFitAs, FormulaFitNode, FormulaSignature, FormulaSlotShape, FormulaTakes, FormulaWordCandidate } from '../types/formula.js'
 import { FORMULA_SIGNATURES } from './functions.js'
 
@@ -36,10 +37,21 @@ function linkFits(node: FormulaFitNode, takes: FormulaTakes): boolean {
  * A formula fits every number and test place whatever its value now; a row
  * that is one link fits only where any value is taken, since its node is
  * offered by its own name. A tag fits every list and either place, with its
- * carriers or none.
+ * carriers or none. A property read on each node (`field`) fits where a
+ * value is taken, by what its type yields, as `[@link]`.
  */
 export function fitAs(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | null {
   if (node.tag === true) return tagFit(slot)
+  return node.field === true ? fieldFit(node, slot) : rowFit(node, slot)
+}
+
+/** A property read on each node, `[@link]`: where a value is taken, by what its type yields (backlog #1556). */
+function fieldFit(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | null {
+  return slot.shape !== 'list' && linkFits(node, slot.takes) ? 'field' : null
+}
+
+/** A row's node: a link to it, or its sum. */
+function rowFit(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitAs | null {
   const listed = node.rows > 0 || node.search
   if (node.cell === 'link') return slot.takes === 'any' && slot.shape !== 'list' ? 'link' : null
   switch (slot.shape) {
@@ -51,6 +63,17 @@ export function fitAs(node: FormulaFitNode, slot: FormulaSlotShape): FormulaFitA
       if (linkFits(node, slot.takes)) return 'link'
       return slot.takes === 'number' && listed && node.cell !== 'number' ? 'sum' : null
   }
+}
+
+/**
+ * What a property yields when a formula reads it on a node (FX4 2.9), as the
+ * fit rule reads a cell: a formula's value when a formula sets it, a date when
+ * a time Aleph keeps does, else its type's (backlog #1556).
+ */
+export function fieldCellKind(type: PrimitiveType, setBy: FieldSetBy | null): FormulaCellKind {
+  if (setBy === 'formula') return 'formula'
+  if (setBy !== null) return 'date'
+  return type === 'free' ? 'text' : type
 }
 
 /** A tag stands for the nodes that carry it, where a list is taken (FX4 2.13, 2.15). */

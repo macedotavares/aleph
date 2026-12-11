@@ -8,7 +8,7 @@ import type {
   FormulaCandidate,
   FormulaCaret,
   FormulaFieldCandidate,
-  FormulaFitAs,
+  FormulaPointFit,
   FormulaPreview,
   FormulaSlotShape,
   KeptFormula,
@@ -25,9 +25,9 @@ export async function formulaCandidates(args: { self: string; query: string; slo
   return invoke<FormulaCandidate[]>('formula_candidates', args)
 }
 
-/** How each of `ids` fits `slot`, by the picker's rule: an id that doesn't fit, `self` and a formula reading it are left out. Pointing asks it for the node under the pointer. */
-export async function formulaFits(args: { self: string; slot: FormulaSlotShape; ids: string[] }): Promise<Record<string, FormulaFitAs>> {
-  return invoke<Record<string, FormulaFitAs>>('formula_fits', args)
+/** How each of `ids` fits `slot`, by the picker's rule, with the property a node stands for in a property's own formula: an id that doesn't fit, `self` and a formula reading it are left out. Pointing asks it for the node under the pointer. */
+export async function formulaFits(args: { self: string; slot: FormulaSlotShape; ids: string[] }): Promise<Record<string, FormulaPointFit>> {
+  return invoke<Record<string, FormulaPointFit>>('formula_fits', args)
 }
 
 /** `body` worked out as if it were `self`'s formula, kept nowhere: a highlighted list's sum. `inline`: the body of a formula in `self`'s text, the result an open one shows (FX5 2.16). */

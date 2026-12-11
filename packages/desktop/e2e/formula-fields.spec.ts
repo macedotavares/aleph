@@ -20,13 +20,15 @@
 // properties with their values, under Properties; Enter puts the highlighted
 // one in with its `]`, and a `]` typed on a name puts that one in. In a
 // property's own formula `[` alone lists the properties of the tags that
-// have it, and the pick writes `[@…]` (backlog #1556). `SUM(`
+// have it, and the pick writes `[@…]` (backlog #1556); a click on a
+// property's row, on one node's value of it, or `@` and its name, write
+// `[@…]` there too, so each node works out its own value. `SUM(`
 // and a word offer the tags it names, with their counts, and `[` after a
 // tag lists the tag's properties. Each value stands on its title's capitals
 // within 0.75 px in both themes.
 
 import { expect, test } from '@playwright/test'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, workspaceText, type Workspace } from './workspace.js'
 import { textInk } from './ink.js'
 import { heading } from '../test-support/org-headings.js'
@@ -138,12 +140,24 @@ async function pickSetBy(page: Page, choice: string): Promise<void> {
   await page.locator('.settings-popover .settings-popover-item', { hasText: new RegExp(`^${choice}$`) }).click()
 }
 
+/** A node on Home open, its Properties showing. */
+async function openOnHome(page: Page, nodeId: string): Promise<void> {
+  await gotoSection(page, 'Notebook')
+  const row = page.locator(`.app-main .outline-item-row[data-row-block-id="${nodeId}"]`).first()
+  await row.locator('.outline-item-bullet').first().click()
+  await expect(page.locator(`.app-main .property-field-values[data-field-block-id="${nodeId}"]`).first()).toBeVisible()
+}
+
 /** The invoice open on Home, its Properties showing. */
 async function openInvoice(page: Page): Promise<void> {
-  await gotoSection(page, 'Notebook')
-  const row = page.locator(`.app-main .outline-item-row[data-row-block-id="${INVOICE}"]`).first()
-  await row.locator('.outline-item-bullet').first().click()
+  await openOnHome(page, INVOICE)
   await expect(values(page, PRICE)).toContainText('12')
+}
+
+/** The pointer moves onto `el` and rests there until it is framed, as a hand passes over a row before pressing it (`formula-pointing.spec.ts`). */
+async function pointAt(el: Locator, framed: Locator = el): Promise<void> {
+  await el.hover()
+  await expect(framed).toHaveClass(/(^| )is-pointing-target( |$)/)
 }
 
 test('Set by · Formula writes the formula with the caret after =, a node shows its value, and You hides it, kept', async () => {
@@ -283,6 +297,101 @@ test('[ in a property’s own formula lists the properties of the tags that have
     await openInvoice(page)
     await expect(computed(page, AMOUNT)).toHaveText('36')
   })
+})
+
+// The shape of backlog #1556: #invoice binding Total, Price and Quantity,
+// Total set by You until a test sets it, and two invoices.
+const SALE_TAG = id(50)
+const SALE_TOTAL = id(51)
+const SALE_PRICE = id(52)
+const SALE_QTY = id(53)
+const SALE_A = id(54)
+const SALE_B = id(55)
+const SALES =
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'Invoice A  :invoice:', SALE_A, ':price: 10\n:quantity: 2\n') +
+  heading(3, 'Invoice B  :invoice:', SALE_B, ':price: 12\n:quantity: 3\n') +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'invoice', SALE_TAG) +
+  heading(4, 'Fields', id(56), ':KIND: fields\n') +
+  `***** [[ref:${SALE_TOTAL}][total]]\n***** [[ref:${SALE_PRICE}][price]]\n***** [[ref:${SALE_QTY}][quantity]]\n` +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'total', SALE_TOTAL, ':TYPE: number\n:MULTI: false\n') +
+  heading(3, 'price', SALE_PRICE, ':TYPE: number\n:MULTI: false\n') +
+  heading(3, 'quantity', SALE_QTY, ':TYPE: number\n:MULTI: false\n')
+/** A property's value worked out by its formula on one node open on Home. */
+const computedOn = (page: Page, nodeId: string, defId: string) =>
+  page
+    .locator(
+      `.app-main .outline-item:has(> .outline-item-row[data-row-block-id="${nodeId}"]) .property-field-computed[data-field-property-id="${defId}"] .property-field-computed-value`,
+    )
+    .first()
+const SALE_FORMULA = `=[@[[id:${SALE_PRICE}][price]]]*[@[[id:${SALE_QTY}][quantity]]]\n:KIND: formula\n`
+
+test('in a property’s own formula a click on a property’s row, and @ then a property’s name, write [@…]: each invoice works out its own Total', async () => {
+  const ws = await launchWith(SALES)
+  try {
+    const { page } = ws
+    await openDefinition(page, 'total')
+    await pickSetBy(page, 'Formula')
+    await expect.poll(() => focusedText(page)).toBe('=')
+    // A click on Price's row in the Properties: the price of each node.
+    const price = page.locator(`.app-main .outline-item-row[data-row-block-id="${SALE_PRICE}"]`).first()
+    await pointAt(price.locator('.block-editor-input'), price.locator('.block-title-cell'))
+    await price.locator('.block-editor-input').click()
+    await expect.poll(() => typedText(page)).toBe('=[@price]')
+    // After `*` a number: `@` lists the tag's properties that hold one, first, under Properties, Total itself left out.
+    await page.keyboard.type('*@')
+    await expect(option(page, 'Quantity')).toHaveCount(1)
+    await expect(option(page, 'Price')).toHaveCount(1)
+    await expect(option(page, 'Total')).toHaveCount(0)
+    await expect(page.locator('.formula-picker .formula-picker-label').first()).toHaveText('Properties')
+    await page.keyboard.type('qua')
+    await expect(options(page).first()).toContainText('Quantity')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => typedText(page)).toBe('=[@price]*[@quantity]')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => file(ws.dir)).toContain(`**** ${SALE_FORMULA}`)
+    await openOnHome(page, SALE_A)
+    await expect(computedOn(page, SALE_A, SALE_TOTAL)).toHaveText('20')
+    await openOnHome(page, SALE_B)
+    await expect(computedOn(page, SALE_B, SALE_TOTAL)).toHaveText('36')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('in a property’s own formula opened on a node, a click on that node’s value of a property writes [@…], so every node reads its own', async () => {
+  // Invoice A holds a Total of its own, so Total has a row in its Properties.
+  const ws = await launchWith(SALES.replace(':quantity: 2\n', ':quantity: 2\n:total: 0\n'))
+  try {
+    const { page } = ws
+    await openOnHome(page, SALE_A)
+    // Total's settings, from its row in the invoice's Properties.
+    await page.locator(`.app-main .property-table-key .outline-item-row[data-row-block-id="${SALE_TOTAL}"] .outline-item-bullet`).first().click()
+    await expect(settingRow(page, 'Type')).toBeVisible()
+    await pickSetBy(page, 'Formula')
+    await expect.poll(() => focusedText(page)).toBe('=')
+    // Invoice A's 10, then its 2: the price and the quantity of each node.
+    for (const [def, typed] of [
+      [SALE_PRICE, '=[@price]'],
+      [SALE_QTY, '=[@price]*[@quantity]'],
+    ] as const) {
+      const value = values(page, def).locator('.block-editor-input').first()
+      await pointAt(value, values(page, def).locator('.block-title-cell').first())
+      await value.click()
+      await expect.poll(() => typedText(page)).toBe(typed)
+      if (def === SALE_PRICE) await page.keyboard.type('*')
+    }
+    await page.keyboard.press('Escape')
+    await expect.poll(() => file(ws.dir)).toContain(SALE_FORMULA)
+    await expect(computedOn(page, SALE_A, SALE_TOTAL)).toHaveText('20')
+    await openOnHome(page, SALE_B)
+    await expect(computedOn(page, SALE_B, SALE_TOTAL)).toHaveText('36')
+  } finally {
+    await ws.close()
+  }
 })
 
 test('a value a formula reads, typed, changes the value worked out; a formula reading itself is #REF!; both read only', async () => {

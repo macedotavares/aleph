@@ -1146,6 +1146,17 @@ property set by a formula for every node that has it, and references to properti
   `@` with the link, so the file holds the one spelling (backlog #1556). In a property's own formula THIS
   is every node with the property, and the list holds the properties of the tags that have it, with no
   value. Tags join the node picker where a list is taken, with their carriers' count.
+- **A property picked in a property's own formula** (backlog #1556, `services/formula-own-fields.ts`) means
+  each node's own value: `@` and a property's name, a click on a property's row, and a click on one node's
+  value of it all write `[@link]`, as `[` does. The formula knows it is a property's own from its first
+  place, under a definition (`placesOf`'s `column`, in the statement it already ran). The node picker then
+  offers the properties of the tags that have it first, under Properties, the property itself left out, and
+  a node found that is a definition or a value (`standingFields`, one statement) goes in as its property;
+  `formula_fits` answers such a node `{ as: 'field', id, name }`, the property's id and name, so pointing
+  writes the property's link whatever was pressed. Each fits by what its type yields (`fieldCellKind`, the fit
+  rule's `field` case): a Number after `*`, never a Free property there, a date where a number is taken, any
+  where a value is taken, none where a list is. A property's name as text is typed in quotes. Anywhere else
+  (a formula row, a formula value, a sentence) a property's row and a value are rows like any other.
 - **Show, the connection and the snapshot.** Show on a list reads each row's cell through the keeper's
   `valuesOf`, keeping it, and a formula value's result (`view-formulas.ts`). `read_node` gives a computed
   value and a formula value's result through `computedForApp` (`connection-formulas.ts`), keeping nothing;

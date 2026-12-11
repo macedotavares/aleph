@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { FieldSetBy, PrimitiveType } from '../types/block.js'
 import type { FormulaCellKind, FormulaFitNode, FormulaSlotShape } from '../types/formula.js'
-import { fitAs, wordCandidates } from './fit.js'
+import { fieldCellKind, fitAs, wordCandidates } from './fit.js'
 
 // The plan's node table (docs/plans/fx3-picking-and-pointing.md 2.2), one
 // row a cell kind. Each place holds three marks: a node with no rows, a node
@@ -62,6 +63,24 @@ describe('fitAs', () => {
         expect(fitAs(tag, { shape: 'value', takes })).toBeNull()
       }
     }
+  })
+
+  it('gives a property read on each node, [@…], where a value is taken, by what its type yields, and never where a list is (backlog #1556)', () => {
+    const field = (type: PrimitiveType, setBy: FieldSetBy | null = null): FormulaFitNode => ({
+      cell: fieldCellKind(type, setBy),
+      rows: 0,
+      search: false,
+      field: true,
+    })
+    const fits = (node: FormulaFitNode) => PLACES.map(([, slot]) => fitAs(node, slot) ?? '-').join(' ')
+    // Places, in order: value number, value test, value any, list any, either number, either test, either any.
+    expect(fits(field('number'))).toBe('field field field - field field field')
+    expect(fits(field('free'))).toBe('- - field - - - field')
+    expect(fits(field('date'))).toBe('field - field - field - field')
+    expect(fits(field('boolean'))).toBe('- field field - - field field')
+    // Set by a formula, it fits every number and test place, as a formula does; set by Created, it is a date.
+    expect(fits(field('free', 'formula'))).toBe('field field field - field field field')
+    expect(fits(field('free', 'created'))).toBe(fits(field('date')))
   })
 })
 

@@ -8,13 +8,17 @@
 // its Properties list them (`getBlockProperties`) on a parcel carrying two
 // tags, one extending two that share a tag above, and to three statements
 // however many properties it has.
+//
+// In a property's own formula a property picked with `@`, or a click on its
+// row or on one node's value of it, is read on each node, `[@…]`, by what
+// its type yields; anywhere else it is linked as any row (backlog #1556).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { formatOrgLink, type FormulaFieldCandidate } from '@aleph/shared'
+import { formatOrgLink, type FormulaCandidate, type FormulaFieldCandidate, type FormulaSlotShape } from '@aleph/shared'
 import { storedFormula } from '../../../test-support/writer-workspace.js'
 import { counted, countedAsync } from '../../../test-support/counted.js'
 import { openDatabase } from '../db/index.js'
@@ -23,6 +27,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, hideBlockField } from './block-properties.js'
 import type { Ctx } from './context.js'
+import { formulaCandidates, formulaFits } from './formula-candidates.js'
 import { formulaFieldCandidates, type FormulaFieldOf } from './formula-field-candidates.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { searchResultIds } from './search.js'
@@ -272,6 +277,81 @@ describe('the properties a field’s brackets offer', () => {
         out.push(c.runs)
       }
       return out
+    }
+    const small = await runs()
+    moreInvoices({ db, requestOrgSync: () => {} }, 598)
+    expect(await runs()).toEqual(small)
+  })
+})
+
+describe('a property picked in a property’s own formula is read on each node (backlog #1556)', () => {
+  const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
+  const NUMBER: FormulaSlotShape = { shape: 'value', takes: 'number' }
+  const LIST: FormulaSlotShape = { shape: 'list', takes: 'any' }
+  /** The properties the list offers as `[@…]`, by name. */
+  const fields = (list: readonly FormulaCandidate[]) => list.flatMap((c) => (c.as === 'field' ? [c.label] : []))
+  const PRICE_1 = id(30)
+
+  it('@ offers the properties of the tags that have it, first and in binding order, as [@…], by what the place takes, itself left out', async () => {
+    const ctx = await opened()
+    // After `=` any value: every one but Total itself, with no value, since the formula is every node's.
+    const any = formulaCandidates(ctx, TOTAL_FORMULA, '', ANY)
+    expect(fields(any)).toEqual(['Price', 'Qty', 'Note', 'Made'])
+    expect(any.slice(0, 4).every((c) => c.as === 'field' && c.value === undefined && c.rows === undefined)).toBe(true)
+    expect(any.find((c) => c.label === 'Price')).toMatchObject({ id: PRICE, as: 'field' })
+    // The rows beside it under Properties are those same properties: never listed again as rows linked.
+    expect(any.filter((c) => c.as !== 'field').map((c) => c.id)).not.toContain(PRICE)
+    // After `*` a number: Note, a Free property, doesn't fit; Made, a date, does.
+    expect(fields(formulaCandidates(ctx, TOTAL_FORMULA, '', NUMBER))).toEqual(['Price', 'Qty', 'Made'])
+    expect(fields(formulaCandidates(ctx, TOTAL_FORMULA, 'q', NUMBER))).toEqual(['Qty'])
+    expect(fields(formulaCandidates(ctx, TOTAL_FORMULA, 'tot', ANY))).toEqual([])
+    // A list place takes no one value.
+    expect(fields(formulaCandidates(ctx, TOTAL_FORMULA, '', LIST))).toEqual([])
+  })
+
+  it('a click on a property’s row, or on one node’s value of it, fits as [@…] by the property’s type', async () => {
+    const ctx = await opened()
+    const price = { as: 'field', id: PRICE, name: 'Price' }
+    expect(formulaFits(ctx, TOTAL_FORMULA, NUMBER, [PRICE, PRICE_1, NOTE, TOTAL])).toEqual({ [PRICE]: price, [PRICE_1]: price })
+    expect(formulaFits(ctx, TOTAL_FORMULA, ANY, [NOTE])).toEqual({ [NOTE]: { as: 'field', id: NOTE, name: 'Note' } })
+    // A node that is no property is pointed at as ever.
+    expect(formulaFits(ctx, TOTAL_FORMULA, ANY, [LOOSE])).toEqual({ [LOOSE]: { as: 'link' } })
+  })
+
+  it('anywhere else a property’s row and a value are linked as any row: a formula row, a formula value', async () => {
+    const ctx = await opened()
+    expect(formulaFits(ctx, ROW, ANY, [PRICE])).toEqual({ [PRICE]: { as: 'link' } })
+    expect(formulaFits(ctx, ROW, NUMBER, [PRICE])).toEqual({})
+    expect(formulaFits(ctx, NOTE1, NUMBER, [PRICE_1])).toEqual({ [PRICE_1]: { as: 'link' } })
+    expect(fields(formulaCandidates(ctx, ROW, '', ANY))).toEqual([])
+  })
+
+  it('@ and a click in a property’s own formula read as many statements with 2 invoices as with 600, none reading a large table whole', async () => {
+    const runs = async (): Promise<number[]> => {
+      const ctx = await opened()
+      const asked = [
+        counted(db, () => formulaCandidates(ctx, TOTAL_FORMULA, '', NUMBER)),
+        counted(db, () => formulaFits(ctx, TOTAL_FORMULA, NUMBER, [PRICE, PRICE_1])),
+      ]
+      const partial = partialIndexes(db)
+      // The formula's places, the properties the nodes stand for, the tags' properties.
+      const named = [...new Set(asked.flatMap((c) => c.sources))].filter((sql) => sql.includes('property_definitions'))
+      expect(named).toHaveLength(3)
+      for (const sql of named) {
+        expect(
+          wholeScans(
+            sql,
+            planOf(
+              db,
+              sql,
+              [...sql.matchAll(/\?/gu)].map(() => '[]'),
+            ),
+            partial,
+          ),
+          sql,
+        ).toEqual([])
+      }
+      return asked.map((c) => c.runs)
     }
     const small = await runs()
     moreInvoices({ db, requestOrgSync: () => {} }, 598)

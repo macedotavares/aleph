@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 700, most imported first.
+Showing 50 of 702, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 265 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -21,8 +21,8 @@ Showing 50 of 700, most imported first.
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `PrimitiveType` (type) packages/shared/src/types/block.ts, 29 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 27 files
-- `PrimitiveType` (type) packages/shared/src/types/block.ts, 27 files
 - `Block` (interface) packages/shared/src/types/block.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
@@ -53,14 +53,14 @@ Showing 50 of 700, most imported first.
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
+- `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
-- `rankByWords` (function) packages/shared/src/search-words.ts, 11 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 10 files
+- `FormulaSlotShape` (interface) packages/shared/src/types/formula.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
-- `formulaOptionsOfNumbers` (function) packages/shared/src/formula/canonical.ts, 10 files
 
 ## packages/org
 
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1631, most imported first.
+Showing 60 of 1635, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 141 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 119 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 142 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 120 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files

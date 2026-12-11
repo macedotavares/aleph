@@ -11,6 +11,12 @@
 // Tags join where a list is taken, after the nodes, named by what is typed
 // (FX4, docs/plans/fx4-formulas-in-fields.md 2.15).
 //
+// In a property's own formula a property is read on each node, `[@link]`
+// (backlog #1556, `formula-own-fields.ts`): the list offers the properties of
+// the tags that have it first, and a node found or pointed at that stands
+// for a property, its row or one node's value of it, goes in as that
+// property, by what its type yields.
+//
 // Never offered: the formula itself, and every formula that reads it
 // (the keeper's `dependentsOf`). A list the formula is a row of counts its
 // rows without it, as its sum adds them (`rowsOf` in the evaluator leaves the
@@ -30,6 +36,7 @@ import {
   type FormulaCandidate,
   type FormulaFitAs,
   type FormulaFitNode,
+  type FormulaPointFit,
   type FormulaPreview,
   type FormulaSlotShape,
   type KeptFormula,
@@ -41,6 +48,7 @@ import { blockLabel } from './code-blocks.js'
 import { cellKind } from './formula-cells.js'
 import { settleCounts } from './kept-counts.js'
 import { firstPlace, placesOf, readListNodes, type ListNode, type NodeRead } from './formula-world.js'
+import { ownFieldCandidates, standingFields, type OwnField } from './formula-own-fields.js'
 import { tagsOf } from './result-rows.js'
 import type { Ctx } from './context.js'
 
@@ -104,7 +112,8 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   const own = places.rows
   const at = home(ctx, places.first)
   const typed = query.trim()
-  const found = typed === '' ? besideThenNamed(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
+  const read = typed === '' ? besideThenNamed(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
+  const { found, fields } = fieldsAmong(ctx, places.column, read, { typed, slot })
   const nodes = keeper.cellsOf(
     ctx,
     found.map((f) => f.id),
@@ -122,7 +131,26 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
   // With nothing typed both parts hold their own bounds: up to 20 rows beside the formula, then up to 20 named formulas.
   const listed = typed === '' ? fitting : fitting.slice(0, CANDIDATES)
-  return [...listed.map((f) => f.candidate), ...tagCandidates(ctx, typed, slot)]
+  return [...fields, ...listed.map((f) => f.candidate), ...tagCandidates(ctx, typed, slot)]
+}
+
+/**
+ * In a property's own formula (`column`), the nodes found that stand for a
+ * property leave the nodes, and the properties go first, as `[@…]` (backlog
+ * #1556); anywhere else the nodes are as found.
+ */
+function fieldsAmong(
+  ctx: Ctx,
+  column: string | null,
+  read: Found[],
+  { typed, slot }: { typed: string; slot: FormulaSlotShape },
+): { found: Found[]; fields: FormulaCandidate[] } {
+  if (column === null) return { found: read, fields: [] }
+  const standing = standingFields(
+    ctx,
+    read.map((f) => f.id),
+  )
+  return { found: read.filter((f) => !standing.has(f.id)), fields: ownFieldCandidates(ctx, column, typed, slot, standing) }
 }
 
 /** The live tags under the Tags anchor, with how many nodes carry each. */
@@ -316,22 +344,28 @@ function distanceOf(node: readonly string[], chain: readonly string[] | null): n
 
 /**
  * How each of `ids` fits `slot` for the formula `self` (pointing, FX3 2.9),
- * by the rule the picker's list reads: two statements for them all. A node
- * that doesn't fit, the formula, and a formula reading it are left out.
+ * by the rule the picker's list reads: two statements for them all, three in
+ * a property's own formula, where a node standing for a property fits as it
+ * (backlog #1556). A node that doesn't fit, the formula, a formula reading
+ * it, and the property whose formula it is are left out.
  */
-export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaFitAs> {
+export function formulaFits(ctx: Ctx, self: string, slot: FormulaSlotShape, ids: readonly string[]): Record<string, FormulaPointFit> {
   const keeper = ctx.formulas
   if (keeper === undefined) return {}
   const skip = new Set([self, ...keeper.dependentsOf(self)])
-  const own = placesOf(ctx.db, self).rows
-  const out: Record<string, FormulaFitAs> = {}
+  const { rows: own, column } = placesOf(ctx.db, self)
+  const out: Record<string, FormulaPointFit> = {}
+  const standing = column === null ? new Map<string, OwnField>() : standingFields(ctx, ids)
+  for (const [id, field] of standing) {
+    if (field.id !== column && fitAs(field.fit, slot) !== null) out[id] = { as: 'field', id: field.id, name: field.name }
+  }
   for (const [id, node] of keeper.cellsOf(
     ctx,
-    ids.filter((id) => !skip.has(id)),
+    ids.filter((id) => !skip.has(id) && !standing.has(id)),
     { values: false },
   )) {
     const as = node === null ? null : fitAs(lessSelf(id, node.fit, own), slot)
-    if (as !== null) out[id] = as
+    if (as === 'link' || as === 'sum') out[id] = { as }
   }
   return out
 }

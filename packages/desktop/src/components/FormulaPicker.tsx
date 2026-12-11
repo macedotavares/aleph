@@ -33,7 +33,8 @@ type Row = FormulaAssistPicker['rows'][number]
 type Group = 'Functions' | 'Nodes' | 'Tags' | 'Properties' | 'near'
 
 function groupOf(row: Row): Group {
-  if (row.kind === 'field') return 'Properties'
+  // A property's own formula offers the properties it reads on each node among the nodes (backlog #1556).
+  if (row.kind === 'field' || (row.kind === 'node' && row.candidate.as === 'field')) return 'Properties'
   if (row.kind !== 'node') return 'Functions'
   if (row.candidate.near === true) return 'near'
   return row.candidate.tag === true ? 'Tags' : 'Nodes'
@@ -41,12 +42,13 @@ function groupOf(row: Row): Group {
 
 /**
  * The label over each row that starts a group, by the row's index: the near
- * rows' always; Functions, Nodes and Tags only when the list holds two of
- * them; Properties always, since the brackets list nothing else (FX4 2.15).
+ * rows' always; Functions, Nodes and Tags only when the list holds two
+ * groups; Properties always, the brackets' list or a property's own
+ * formula's properties above its nodes (FX4 2.15, backlog #1556).
  */
 function groupLabels(rows: readonly Row[]): Map<number, string> {
   const groups = rows.map(groupOf)
-  const named = new Set(groups.filter((g) => g !== 'near' && g !== 'Properties'))
+  const named = new Set(groups.filter((g) => g !== 'near'))
   const labels = new Map<number, string>()
   groups.forEach((group, i) => {
     if (group === groups[i - 1]) return
@@ -69,6 +71,7 @@ function RowText({ row, value }: { row: Row; value: { text?: string; name?: stri
     return <SuggestionRow title={row.name} aside={row.kind === 'function' ? row.signature : undefined} detail={row.description} value={value.text} />
   }
   const c = row.candidate
+  if (c.as === 'field') return <SuggestionRow title={formatPropertyName(c.label)} />
   const title = c.tag === true ? `#${c.label}` : c.as === 'sum' ? `SUM(${c.label})` : c.label
   return <SuggestionRow title={title} tags={c.tags} ancestors={c.ancestors} value={value.text} valueName={value.name} />
 }

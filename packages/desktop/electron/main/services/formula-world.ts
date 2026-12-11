@@ -89,22 +89,28 @@ export function listLength(db: Database, parentId: string): number {
 /**
  * A formula's places in one statement: its first place as `firstPlace` finds
  * it, and the lists it is a row of, each with how many of its rows it is (a
- * list counts its rows without the formula, as its sum adds them).
+ * list counts its rows without the formula, as its sum adds them); and
+ * `column`, the property definition its first place is under, when it is a
+ * property's own formula (FX4 2.3), which reads each node with the property.
  */
-export function placesOf(db: Database, block: string): { first: ReturnType<typeof firstPlace>; rows: Map<string, number> } {
+export function placesOf(db: Database, block: string): { first: ReturnType<typeof firstPlace>; rows: Map<string, number>; column: string | null } {
   const rows = statement(
     db,
-    'SELECT parent_id, rowid, position, parent_id NOT IN (?, ?) AND parent_id NOT IN (SELECT block_id FROM trash) FROM placements ' +
+    'SELECT parent_id, rowid, position, parent_id NOT IN (?, ?) AND parent_id NOT IN (SELECT block_id FROM trash), ' +
+      'EXISTS (SELECT 1 FROM property_definitions WHERE id = parent_id) FROM placements ' +
       'WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY created_at, rowid',
     { raw: true },
-  ).all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, block) as Array<[string, number, string, number]>
+  ).all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, block) as Array<[string, number, string, number, number]>
   const counts = new Map<string, number>()
   let first: ReturnType<typeof firstPlace> = null
-  for (const [parent, rowid, position, home] of rows) {
+  let column: string | null = null
+  for (const [parent, rowid, position, home, definition] of rows) {
     counts.set(parent, (counts.get(parent) ?? 0) + 1)
-    if (first === null && home === 1) first = { parent, rowid, position }
+    if (first !== null || home !== 1) continue
+    first = { parent, rowid, position }
+    if (definition === 1) column = parent
   }
-  return { first, rows: counts }
+  return { first, rows: counts, column }
 }
 
 /** The rows of `blocks` under `parentId`, live, in their order, as columns with each one's position: the rows a change set names in a long list. */
