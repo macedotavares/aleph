@@ -149,13 +149,17 @@ you move it to the Inbox.
   Mac is on. This holds for a sub-agent's work too: the session that briefs it
   adds the label and the note before the spawn.
 - The commit that ships an item ends its message with one line per item:
-  `Closes macedotavares/aleph-backlog#12`. When that commit reaches `main`,
-  GitHub closes the item and links the commit. The Mac merges with merge
-  commits, which keep a branch's commits as they are, so a cloud branch's
-  commit closes its items when the Mac merges it.
+  `Closes macedotavares/aleph-backlog#12`, its record of what it ships. The
+  line closes nothing: the backlog is another repository, and no commit has
+  ever closed an item here (every item closed by 2026-12-07 was closed by
+  hand, board #1425).
 - Right after the push, the session that made the commit posts
   `Status: <what shipped>, in <short id> on <branch>.` and removes
   `in-progress`.
+- Once the commit is in `main`, the item is closed by hand, as completed
+  (the user's word, 2026-12-07). The Mac's session closes its own right after
+  its Status. A cloud branch's items are closed by the session that merges the
+  branch, or by the cloud session once it sees the merge.
 - An item finished with no commit (an answer, a decision) is closed by hand,
   with its `Status:` comment.
 
