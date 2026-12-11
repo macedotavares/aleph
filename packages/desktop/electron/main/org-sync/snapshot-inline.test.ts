@@ -18,7 +18,7 @@ import { DB_FILENAME } from '../db/index.js'
 import { loadWorkspace } from './load.js'
 import { buildSnapshot, SnapshotWriter } from './snapshot.js'
 import { snapshotsHere, startSnapshotThread } from './snapshot-builds.js'
-import { inlineNodesOf, withInline } from './snapshot-inline.js'
+import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead } from './snapshot-inline.js'
 import { loadSerializeData } from './serialize-data.js'
 import { writeFolderText } from './test-support.js'
 import { updateBlock } from '../services/block-edits.js'
@@ -165,6 +165,48 @@ describe('a formula in a sentence in the snapshot', () => {
         ),
       ).not.toThrow()
       expect(runsOf(built, SAYS)).toEqual(SAYS_RUNS)
+    } finally {
+      opened.db.close()
+    }
+  })
+
+  it('is read in slices, each a turn of the main process’s loop, and a stop ends it', async () => {
+    const opened = await sentences()
+    try {
+      // Sliced or read now, the keeper's answer is the one a whole read gives.
+      const whole = opened.keeper.inlineSnapshotOf(opened.ctx, [SAYS, BOTH, PLAIN])
+      const read: InlineRead = (c, ids) => opened.keeper.inlineSnapshotOf(c, ids)
+      expect(await inlineValues(opened.ctx, [SAYS, BOTH, PLAIN], read)).toEqual(whole)
+      expect(inlineValuesNow(opened.ctx, [SAYS, BOTH, PLAIN], read)).toEqual(whole)
+      expect(inlineValuesNow(opened.ctx, [SAYS, BOTH, PLAIN], read, 0)).toEqual(new Map())
+      expect(await inlineValues(opened.ctx, [SAYS], undefined)).toEqual(new Map())
+      // A read of 3 ms a batch, over 20 batches: the turns of the loop are counted beside it.
+      let turn = 0
+      let counting = true
+      const count = () => {
+        turn++
+        if (counting) setImmediate(count)
+      }
+      setImmediate(count)
+      const turns: number[] = []
+      const slow: InlineRead = (_c, ids) => {
+        turns.push(turn)
+        const until = performance.now() + 3
+        while (performance.now() < until) turn += 0
+        return new Map(ids.map((id) => [id, [{ s: '{=1}', formula: { value: '1' } }]]))
+      }
+      const ids = Array.from({ length: 128 * 20 }, (_, i) => `row ${String(i)}`)
+      const all = await inlineValues(opened.ctx, ids, slow)
+      expect(all?.size).toBe(ids.length)
+      const perTurn = [...new Set(turns)].map((t) => turns.filter((u) => u === t).length)
+      // 8 ms a slice: three reads of 3 ms, the third past the clock, and the next in a turn of its own.
+      expect(Math.max(...perTurn)).toBeLessThanOrEqual(3)
+      expect(perTurn.length).toBeGreaterThanOrEqual(7)
+      // Stopped after the fourth read: nothing more is read, and the run gives nothing.
+      turns.length = 0
+      expect(await inlineValues(opened.ctx, ids, slow, () => turns.length >= 4)).toBeNull()
+      expect(turns.length).toBe(4)
+      counting = false
     } finally {
       opened.db.close()
     }

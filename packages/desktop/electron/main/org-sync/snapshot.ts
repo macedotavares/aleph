@@ -40,7 +40,6 @@ import { CODE_KIND,
   formulaShownText,
   type FormulaOptions,
   type SnapshotFormula,
-  type SnapshotInline,
   FAVORITES_BLOCK_ID,
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
@@ -81,7 +80,7 @@ import { executeSearchQuery } from '../services/search.js'
 import { getSearchQuery } from '../services/search-queries.js'
 import { getBlockView, placeInView } from '../services/views.js'
 import { ComputedReads, computedFieldsOf, withComputed, type ComputedValues } from './snapshot-computed.js'
-import { inlineNodesOf, withInline } from './snapshot-inline.js'
+import { inlineNodesOf, inlineValues, inlineValuesNow, withInline, type InlineRead, type InlineValues } from './snapshot-inline.js'
 
 /** How long after the last save the snapshot waits for quiet. */
 const SNAPSHOT_QUIET_MS = 10_000
@@ -641,8 +640,8 @@ export interface SnapshotSession {
   siteIcons(): Readonly<Record<string, string>>
   /** The named formulas' results as the keeper holds them, those pending left out (FX2, 2.10); none without a keeper. */
   formulas?(ids: readonly string[]): ReadonlyMap<string, SnapshotFormula>
-  /** The formulas in the named nodes' texts as the keeper works them out, each node's in its text's order (FX5 2.17); none without a keeper. */
-  inline?(ctx: Ctx, ids: readonly string[]): ReadonlyMap<string, readonly SnapshotInline[]>
+  /** The formulas in the named nodes' texts as the keeper works them out, each node's in its text's order (FX5 2.17), read in slices (`inlineValues`); none without a keeper. */
+  inline?: InlineRead
 }
 
 /**
@@ -719,9 +718,9 @@ export class SnapshotWriter {
     this.saved()
   }
 
-  /** The named formulas' results and the values of the formulas in the named sentences, from the session's keeper, with the properties' values worked out. */
-  private workedOf(ctx: Ctx, nodes: { formulaNodes: readonly string[]; inlineNodes: readonly string[] }, computed: ComputedValues): SnapshotWorked {
-    return { formulas: this.session.formulas?.(nodes.formulaNodes) ?? new Map(), inline: this.session.inline?.(ctx, nodes.inlineNodes) ?? new Map(), computed }
+  /** The named formulas' results from the session's keeper, with the properties' values and the sentences' formulas worked out. */
+  private workedOf(formulaNodes: readonly string[], computed: ComputedValues, inline: InlineValues): SnapshotWorked {
+    return { formulas: this.session.formulas?.(formulaNodes) ?? new Map(), inline, computed }
   }
 
   /** A save landed, or a reload: the snapshot follows within its quiet, and its wait. */
@@ -780,7 +779,7 @@ export class SnapshotWriter {
       this.keptResults()
       const filters = this.filters ?? new Map<string, SnapshotFilter>()
       const fields = computedFieldsOf(ctx.db, snapshot)
-      const worked = this.workedOf(ctx, { formulaNodes: formulaNodesOf(snapshot), inlineNodes: inlineNodesOf(snapshot) }, this.computed.valuesNow(ctx, fields))
+      const worked = this.workedOf(formulaNodesOf(snapshot), this.computed.valuesNow(ctx, fields), inlineValuesNow(ctx, inlineNodesOf(snapshot), this.session.inline))
       const listed = withResults(snapshot, this.results ?? new Map(), this.resultsSha, filters, new Set(filteredListsOf(ctx.db, snapshot)))
       writeSnapshot(this.session.folder, withComputed(withInline(withFormulas(listed, worked.formulas), worked.inline), fields, worked.computed))
     } catch (err) {
@@ -819,7 +818,8 @@ export class SnapshotWriter {
         const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
         const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
         const computed = filters === null ? null : await this.computed.values(ctx, snapshot.computedFields, stop)
-        return results === null || filters === null || computed === null ? null : { results, filters, computed }
+        const inline = computed === null ? null : await inlineValues(ctx, snapshot.inlineNodes, this.session.inline, stop)
+        return results === null || filters === null || computed === null || inline === null ? null : { results, filters, computed, inline }
       }
       const run = await Promise.race([ran(), waited])
       if (run === null) putBack()
@@ -832,9 +832,10 @@ export class SnapshotWriter {
         this.resultsSha = snapshot.orgSha256
       }
       this.keptResults()
-      // Late: the properties' values as the keeper's columns hold them now.
+      // Late: the properties' values as the keeper's columns hold them now, and the sentences read for a quarter second at most.
       const computed = run?.computed ?? this.computed.valuesNow(ctx, snapshot.computedFields)
-      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.workedOf(ctx, snapshot, computed))
+      const inline = run?.inline ?? inlineValuesNow(ctx, snapshot.inlineNodes, this.session.inline)
+      await builds.write(this.results ?? new Map(), this.resultsSha, this.session.siteIcons(), this.filters ?? new Map(), this.workedOf(snapshot.formulaNodes, computed, inline))
     } catch (err) {
       console.error('[snapshot] the last snapshot could not be written:', err)
     } finally {
@@ -893,7 +894,8 @@ export class SnapshotWriter {
       const results = await searchResults(ctx, snapshot.searchNodes, stop, kept)
       const filters = results === null ? null : await filterResults(ctx, snapshot.filteredLists, stop)
       const computed = filters === null ? null : await this.computed.values(ctx, snapshot.computedFields, stop)
-      if (results === null || filters === null || computed === null) {
+      const inline = computed === null ? null : await inlineValues(ctx, snapshot.inlineNodes, this.session.inline, stop)
+      if (results === null || filters === null || computed === null || inline === null) {
         putBack()
         return
       }
@@ -901,7 +903,7 @@ export class SnapshotWriter {
       this.filters = filters
       this.resultsSha = snapshot.orgSha256
       const written = performance.now()
-      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.workedOf(ctx, snapshot, computed))
+      await builds.write(results, snapshot.orgSha256, this.session.siteIcons(), filters, this.workedOf(snapshot.formulaNodes, computed, inline))
       console.log(
         `[snapshot] written: built in ${Math.round(built)} ms, ${results.size} searches and ${filters.size} filters in ` +
           `${Math.round(written - searched)} ms, written in ${Math.round(performance.now() - written)} ms`,

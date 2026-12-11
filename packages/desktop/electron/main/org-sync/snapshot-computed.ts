@@ -79,7 +79,8 @@ const SLICE_MS = 8
 const BATCH = 256
 /** How long a write with no time to wait works nodes out alone (`valuesNow`); those left carry no value until the next run's snapshot. */
 const NOW_MS = 250
-const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve))
+/** The next turn of the main process's loop, after what waits for it. */
+export const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 const BLOCKS_OF = 'SELECT r.key, b.id FROM json_each(?) r JOIN blocks b ON b.rowid = r.value'
 

@@ -42,8 +42,9 @@
 // - 600 bytes a cell or less, 6 MB for the 10,000;
 // - as many statements at both sizes.
 //
-// The snapshot's read of all 10,000 at once (step 6) is printed beside them;
-// the plan sets it no target.
+// And the snapshot's read of all 10,000 (step 6, sliced in step 13): its
+// statements and its time printed, each turn of the main process's loop 16 ms
+// or less.
 //
 // On demand, with the perf suite: ALEPH_PERF=1 (pnpm test:perf formula-perf),
 // on the Mac, never while EA15's measuring lock is held. `ALEPH_PERF_FORMULA_SIZES`
@@ -57,7 +58,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks'
 import type { Database } from 'better-sqlite3'
 import { FORMULA_KIND, inlineCellKey, type FormulaSlotShape } from '@aleph/shared'
 import { HOME, PROJECT, SOURCE, storedFormula } from '../../../test-support/writer-workspace.js'
-import { counted } from '../../../test-support/counted.js'
+import { counted, countedAsync } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
@@ -69,6 +70,7 @@ import { formulaCandidates, formulaFits } from './formula-candidates.js'
 import { FormulaKeeper } from './formula-kept.js'
 import type { ListColumns } from './formula-columns.js'
 import { readListColumns } from './formula-world.js'
+import { inlineValues } from '../org-sync/snapshot-inline.js'
 import { setBlockKind } from './search.js'
 
 const SIZES = (process.env['ALEPH_PERF_FORMULA_SIZES'] ?? '100000,1000000').split(',').map(Number)
@@ -417,9 +419,9 @@ interface Sentenced {
   digit: { runs: number; ms: number }
   quiet: { runs: number; ms: number }
   own: { runs: number; ms: number }
-  /** The snapshot's read of every sentence (step 6): by a keeper that holds no cell yet, and by this one. */
-  snapshotFirst: { runs: number; ms: number }
-  snapshotAgain: { runs: number; ms: number }
+  /** The snapshot's read of every sentence in slices (steps 6 and 13): by a keeper that holds no cell yet, and by this one; the longest turn of the loop. */
+  snapshotFirst: { runs: number; ms: number; longest: number }
+  snapshotAgain: { runs: number; ms: number; longest: number }
   cells: number
   bytesPerCell: number
   heapMb: number
@@ -500,20 +502,29 @@ async function sentenced(blocks: number): Promise<Sentenced> {
   }
   const digits = [0, 1, 2, 3, 4].map((n) => take(() => updateBlock(ctx, rowId('d1', CELLS / 2), String(13 + n), null)))
   expect(digits.map((d) => d.named)).toEqual([1, 1, 1, 1, 1])
-  // The snapshot asks for every sentence at once, on the main process (2.17).
+  // The snapshot asks for every sentence, on the main process, in slices (2.17, step 13); the longest turn of the loop watched.
   const every = Array.from({ length: CELLS }, (_, i) => rowId('d2', i))
-  const snapshotRead = (of: FormulaKeeper) => {
+  const snapshotRead = async (of: FormulaKeeper) => {
+    await letGo()
+    const delay = monitorEventLoopDelay({ resolution: 1 })
+    delay.enable()
     const t0 = performance.now()
-    const got = counted(db, () => of.inlineSnapshotOf({ ...ctx, formulas: of }, every))
-    expect(got.result.size).toBe(CELLS)
-    return { runs: got.runs, ms: performance.now() - t0 }
+    const got = await countedAsync(db, () => inlineValues({ ...ctx, formulas: of }, every, (c, ids) => of.inlineSnapshotOf(c, ids)))
+    const ms = performance.now() - t0
+    delay.disable()
+    expect(got.result?.size).toBe(CELLS)
+    return { runs: got.runs, ms, longest: delay.max / 1e6 }
   }
+  const slicedBest = (runs: ReadonlyArray<{ runs: number; ms: number; longest: number }>) => ({
+    ...bestOf(runs),
+    longest: Math.max(...runs.map((r) => r.longest)),
+  })
   const unread = new FormulaKeeper()
   unread.open({ ...ctx, formulas: unread })
   await unread.settled()
   const measured: Sentenced = {
-    snapshotFirst: snapshotRead(unread),
-    snapshotAgain: bestOf([0, 1, 2].map(() => snapshotRead(keeper))),
+    snapshotFirst: await snapshotRead(unread),
+    snapshotAgain: slicedBest([await snapshotRead(keeper), await snapshotRead(keeper), await snapshotRead(keeper)]),
     first: bestOf(firsts),
     again,
     twenty,
@@ -543,8 +554,12 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the sentences’ cells meet their t
       line(`a digit typed in a number one sentence reads, among ${m.cells.toLocaleString('en')} kept cells`, m.digit, '1 ms')
       line('a write naming nothing a formula reads', m.quiet, '0')
       line('a write to a row with kept cells', m.own, '1')
-      line(`the snapshot’s read of ${CELLS.toLocaleString('en')} sentences, by a keeper holding none of their cells`, m.snapshotFirst, 'none set, one task')
-      line('the same, their cells kept', m.snapshotAgain, 'none set, one task')
+      line(
+        `the snapshot’s read of ${CELLS.toLocaleString('en')} sentences, by a keeper holding none of their cells`,
+        m.snapshotFirst,
+        `16 ms a turn; the longest ${m.snapshotFirst.longest.toFixed(1)} ms`,
+      )
+      line('the same, their cells kept', m.snapshotAgain, `16 ms a turn; the longest ${m.snapshotAgain.longest.toFixed(1)} ms`)
       process.stdout.write(
         `${blocks.toLocaleString('en')} blocks, the keeper’s heap for ${CELLS.toLocaleString('en')} cells: ${m.bytesPerCell.toFixed(0)} bytes a cell, ${m.heapMb.toFixed(1)} MB (target 600 bytes, 6 MB)\n`,
       )
@@ -558,6 +573,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the sentences’ cells meet their t
       expect(m.quiet.runs).toBe(0)
       expect(m.own.runs).toBe(1)
       expect(m.bytesPerCell).toBeLessThanOrEqual(600)
+      expect(m.snapshotFirst.longest).toBeLessThanOrEqual(16)
+      expect(m.snapshotAgain.longest).toBeLessThanOrEqual(16)
     }, 600_000)
   }
 
