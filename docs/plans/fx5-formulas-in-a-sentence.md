@@ -229,6 +229,18 @@ Files: `packages/org/src/links.ts`, `links.test.ts`, new `packages/org/src/inlin
 
 Check: `cd packages/org && pnpm exec vitest run src` green; `cd packages/desktop && pnpm test:guarded electron/main/org-sync/load-version.test.ts` green.
 
+**As built (2026-12-11).**
+
+- **`links.ts`**: `inlineFormulaAt` reads a formula at the bytes `{=` with shared `readInlineFormulaAt` and gives `plainInlineFormula(body, flattenOrgLabel)`, escaped again as a web link's text is, since `flattenOrgLabel` unescapes the whole at its end. `flattenBytes` tries a link first, then a formula, at each byte, which is 2.3.
+- **The crosscheck** (`inline-formula-crosscheck.test.ts`, 3 tests). uniorg gives a place only for an object's contents, so the test works each object's own place out from its siblings' and throws when a walk ends anywhere but at its parent's end. The 15 measured rows hold no markup starting or ending inside a formula once escaped, and the 8 that needed an escape do hold some as typed. Of the 200 generated headings, 138 are compared, holding 155 formulas; the labels of all 200 and of the measured rows are the same in `flattenOrgLabel` and `contentToPlainText`.
+- **Two places where uniorg reads otherwise than Emacs, both outside section 1's table.**
+  - A marker beside another `=` or `~`: uniorg reads one Emacs does not, the difference `inline-code-crosscheck.test.ts` already skips by the same rule. 62 of the 200 headings are left to the measure in Emacs for it.
+  - An underlined formula, `_{=1}_`: uniorg tries a subscript first at a `_` and takes the formula's braces for its own; Emacs 31.1 tries the underline first (step 1's measure). The test lets through a subscript that is exactly the `_` and the formula after it, when Aleph reads that formula as underlined. No ZWSP could satisfy both: one after the `_` would end the underline in Emacs.
+- **The org package holds no round-trip fixture of its own** (`packages/org/fixtures/` is empty). Its tests read the load version's corpus (`parse.test.ts`, `part.test.ts`, `uniorg-crosscheck.test.ts`), which gained the three headings, and `links.test.ts` gained a case that writes them with `serialize`, reads them with `parse` and writes the same bytes again. The desktop's `folder.test.ts` loads and saves the corpus both ways.
+- **The corpus**: three rows under Budget in `home.org`, written as `writeInline` writes them: one formula with a link, two in one heading (each with its ZWSP after `{=`), one inside bold (a ZWSP before its `*`). Emacs reads the three as text and links, the third bold whole.
+- **`LOAD_VERSION` is 39**, digest `5f7d76371fbeb25d`, with its reason in `load-version.test.ts`. The test was green after step 1 with the corpus as it was, and red only once the headings were in.
+- **Tests**: `packages/org`, 36 files, 422 tests (35 and 416 before); the desktop's 11 test files that read the corpus (`change-sets`, `clone-repairs`, `folder`, `kept-index`, `load-version`, `properties-outline`, `reload-drawer-keys`, `reload-files`, `reload-parts`, `reload-plan`, `snapshot-format`), 435 passed and 1 expected failure, as before.
+
 ### Step 3. One stored form. fable/high, S
 
 Files: `packages/shared/src/formula/inline.ts` (+ test); `packages/desktop/electron/main/services/formula-text.ts`, `block-edits.ts`; `packages/desktop/src/lib/formula-text.ts`.

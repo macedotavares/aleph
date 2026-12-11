@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatOrgLink } from '@aleph/shared'
+import { formatOrgLink, hostTimeZone } from '@aleph/shared'
 import { flattenOrgLabel, parseOrgLink, parsePlacementLine, parseSolePlacementHeading } from './links.js'
+import { parse } from './parse.js'
+import { serialize } from './serialize.js'
+import { emptySerializeData } from './serialize-types.js'
+import { ROOT_BLOCK_ID } from './types.js'
 
 // docs/plans/link-label-escaping.md: a label holding `]` is written the way
 // Org writes one, and every reader here gives back the label whole.
@@ -111,5 +115,56 @@ describe('a placement line with no label', () => {
 
   it('leaves a row’s text alone: parseSolePlacementHeading still needs the label', () => {
     expect(parseSolePlacementHeading(`[[id:${X}]]`)).toBeNull()
+  })
+})
+
+// A formula in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md 2.3
+// and 2.8): the file's reader of a label finds it with the windows' scanner.
+describe('a formula in a sentence', () => {
+  const RENT = '[[id:01a1f600-0000-7a00-a000-000000000051][Rent]]'
+  const Z = '\u200b'
+  // The corpus's three headings, as the writer writes them: one formula with
+  // a link, two in one heading, one inside bold.
+  const HEADINGS = [
+    `Left after rent: {=1200-${RENT}} this month`,
+    `Twice {=${Z}${RENT}*2} and half {=${Z}${RENT}/2}, about=.`,
+    `*Negated for the ledger: {=${RENT}${Z}*-1} as booked*`,
+  ]
+
+  it('flattens to its text with each link by its label, whatever markers it holds', () => {
+    expect(HEADINGS.map(flattenOrgLabel)).toEqual([
+      'Left after rent: {=1200-Rent} this month',
+      'Twice {=Rent*2} and half {=Rent/2}, about=.',
+      'Negated for the ledger: {=Rent*-1} as booked',
+    ])
+    // Its markers open no span: without the formula the same text reads a bold.
+    expect(flattenOrgLabel('{=2 *3* 4}')).toBe('{=2 *3* 4}')
+    expect(flattenOrgLabel('2 *3* 4')).toBe('2 3 4')
+    // A label that holds brackets comes out whole.
+    expect(flattenOrgLabel(`{=${formatOrgLink('W', 'Q1 [draft]')}+1}`)).toBe('{=Q1 [draft]+1}')
+    // No `}` closes it, or a zero-width space parts its `{` and `=`: plain text.
+    expect(flattenOrgLabel('{=2 *3* 4')).toBe('{=2 3 4')
+    expect(flattenOrgLabel(`{${Z}=2 *3* 4}`)).toBe('{=2 3 4}')
+  })
+
+  it('stays one link when a link starts first, and keeps its links when it does', () => {
+    expect(parseOrgLink(`[[id:W][we have {=${RENT}*2} left]]`)).toEqual({ uuid: 'W', label: 'we have {=Rent*2} left' })
+    expect(flattenOrgLabel(`{=[[id:W][odd {=x} name]]+1}`)).toBe('{=odd {=x} name+1}')
+  })
+
+  it('goes through a save and a load byte for byte', () => {
+    const zone = hostTimeZone()
+    const write = (contents: readonly string[]): string => {
+      const data = emptySerializeData(zone)
+      data.blocks.set(ROOT_BLOCK_ID, ['Root', 0])
+      contents.forEach((content, k) => data.blocks.set(`h${String(k)}`, [content, 0]))
+      data.children.set(ROOT_BLOCK_ID, contents.map((_, k) => `h${String(k)}`))
+      return serialize(data)
+    }
+    const text = write(HEADINGS)
+    for (const heading of HEADINGS) expect(text).toContain(`\n** ${heading}\n`)
+    const read = parse(text, zone).filter(b => b.id?.startsWith('h') === true).map(b => b.content)
+    expect(read).toEqual(HEADINGS)
+    expect(write(read)).toBe(text)
   })
 })

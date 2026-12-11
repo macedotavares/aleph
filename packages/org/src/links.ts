@@ -9,7 +9,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { codeTitle, escapeOrgLabel, present, readStyled, readWebLinkAt, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
+import { codeTitle, escapeOrgLabel, plainInlineFormula, present, readInlineFormulaAt, readStyled, readWebLinkAt, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -34,6 +34,7 @@ const ID_PREFIX = enc.encode('[[id:')
 const REF_PREFIX = enc.encode('[[ref:')
 const FILE_PREFIX = enc.encode('[[file:')
 const WEB_PREFIX = enc.encode('[[http')
+const FORMULA_PREFIX = enc.encode('{=')
 const BRACKET = 0x5d // ']'
 const OPEN_BRACKET = 0x5b // '['
 
@@ -168,15 +169,31 @@ function inlineLinkAt(b: Uint8Array, i: number): { end: number; label: string } 
   return web === null ? null : { end: web.end, label: escapeOrgLabel(web.text) }
 }
 
+/**
+ * The formula in a sentence at `i` (FX5, docs/plans/fx5-formulas-in-a-sentence.md
+ * 2.8), as the byte offset past it and the text it reads as: `{=`, its body
+ * with each link by its label and no zero-width space, and `}`. Found by the
+ * scanner the windows use, the way `walkWebLink` finds a web link, and
+ * escaped again as a web link's text is.
+ */
+function inlineFormulaAt(b: Uint8Array, i: number): { end: number; label: string } | null {
+  if (!startsWithAt(b, i, FORMULA_PREFIX)) return null
+  const rest = fromBytes(b.subarray(i))
+  const hit = readInlineFormulaAt(rest, 0)
+  if (hit === null) return null
+  return { end: i + enc.encode(rest.slice(0, hit.end)).length, label: escapeOrgLabel(plainInlineFormula(hit.body, flattenOrgLabel)) }
+}
+
 // The text between links, and each link as written, kept whole: emphasis
-// can hold a link (E1), so the stretches are read together.
+// can hold a link (E1), so the stretches are read together. A formula in a
+// sentence is kept whole as a link is, and the one that starts first wins.
 function flattenBytes(b: Uint8Array): string {
   const segments: InlineSegment[] = []
   const labels: string[] = []
   let i = 0
   let textStart = 0
   while (i < b.length) {
-    const link = inlineLinkAt(b, i)
+    const link = inlineLinkAt(b, i) ?? inlineFormulaAt(b, i)
     if (link === null) {
       i += 1
       continue

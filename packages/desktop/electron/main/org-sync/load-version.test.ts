@@ -136,7 +136,11 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise with migration v52 (backlog #1526): `tag_lineage` and `effective_tag_properties`,
 // the tags' lineage kept as tables, filled by the migration at the upgrade and kept by its triggers, which a load rests
 // and fills, so a kept index holds what a load builds. With the two tables left out the digest is the one before.
-const RECORDED = { version: 38, digest: '5d8ba426503b268e' }
+// Version 39 reads a formula in a sentence, `{=…}`, whole (FX5, docs/plans/fx5-formulas-in-a-sentence.md, 2.11): a
+// marker inside one opens and closes no span, and its plain text is `{=` + its body with each link by its label + `}`,
+// where 38 read the heading's markers as Org does, so a label and the search words of such a heading differ. The
+// corpus's Budget holds three: one with a link, two in one heading, one inside bold.
+const RECORDED = { version: 39, digest: '5f7d76371fbeb25d' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

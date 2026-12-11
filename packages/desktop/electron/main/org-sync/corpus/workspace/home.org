@@ -170,6 +170,21 @@ With its body, written by hand.
 :CREATED: [2026-10-29 Thu 09:00]
 :KIND: formula
 :END:
+** Left after rent: {=1200-[[id:01a1f600-0000-7a00-a000-000000000051][Rent]]} this month
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-00000000006c
+:CREATED: [2026-12-11 Fri 09:00]
+:END:
+** Twice {=​[[id:01a1f600-0000-7a00-a000-000000000051][Rent]]*2} and half {=​[[id:01a1f600-0000-7a00-a000-000000000051][Rent]]/2}, about=.
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-00000000006d
+:CREATED: [2026-12-11 Fri 09:00]
+:END:
+** *Negated for the ledger: {=[[id:01a1f600-0000-7a00-a000-000000000051][Rent]]​*-1} as booked*
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-00000000006e
+:CREATED: [2026-12-11 Fri 09:00]
+:END:
 * Invoice 1  :invoice:
 :PROPERTIES:
 :ID: 01a1f600-0000-7a00-a000-000000000067
