@@ -4008,13 +4008,15 @@ fastest of five, warm):
 | "order", a SUM's argument | 16 statements, 6.19 ms (11, 5.95 ms) | 16 statements, 33.76 ms (11, 32.95 ms) | the same |
 | "groceries", a list's name, a number place | 28 statements, 2.48 ms (20, 2.16 ms) | 28 statements, 19.46 ms (20, 18.92 ms) | 25 ms; the search's statements plus 16 |
 | `formula_fits` for one node (pointing) | 1 statement, 0.01 ms | 1 statement, 0.01 ms | 3; 1 ms |
+| `@` with nothing typed: the rows beside, then 20 of 50 named formulas among 1,000 with no name (backlog #1513, 2026-12-11) | 19 statements, 0.43 ms | 19 statements, 0.40 ms | 25 ms; as many statements at both sizes |
 | `formula_preview` over 5,000 rows not kept | 4 statements, 7.03 ms | 4 statements, 7.45 ms | 10 ms; nothing kept |
 | `formula_preview` over a longer list | 1 statement, 0.02 ms | 1 statement, 0.01 ms | 1; under 1 ms; `tooLong` |
 | `dependentsOf`, a chain of 1,000 formulas | 0 statements, 0.08 ms | 0 statements, 0.05 ms | 0; 2 ms |
 | The keeper's heap after 1,000 previews | unchanged | unchanged | unchanged |
 
 The statements outside the search's own walk are the same at both sizes on every
-line. A word half the blocks hold, where a number is taken, read the walk's two
+line. The named formulas (#1513) are one read on `idx_blocks_kind`, the formula rows
+alone, and their paths a level of the tree a statement. A word half the blocks hold, where a number is taken, read the walk's two
 pages of 25,000 rows and then the word's whole list before step 5 (515 statements,
 759.84 ms at a million); the search now reads from the rarer side, the rows that may
 fit (`fittingRows` in `block-search.ts`). Of the 33.57 ms left at a million, 18.6 ms

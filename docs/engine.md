@@ -1029,7 +1029,12 @@ to a file or kept in the index: no migration, no `LOAD_VERSION`.
     out ones that do; `fitAs` confirms each from its cell. A number row is found by its parent's words: the
     first 10 hits are read as parents, each by one statement over its first 200 rows, keeping 5. `@` with
     nothing typed lists the nearest 200 rows on each side of the formula that fit, then its parent's siblings,
-    the Calendar's years, months and days left out (a formula in a day never lists the days beside it).
+    the Calendar's years, months and days left out (a formula in a day never lists the days beside it), then
+    the workspace's named formulas, its variables (backlog #1513): a formula row whose text has a name before
+    its `=`, live and placed, last changed first, up to 20 not listed already, each with its value and path.
+    They are one read on `idx_blocks_kind`, the formula rows alone, never the workspace's other rows; their
+    paths a level of the tree a statement. A typed word finds a named formula anywhere by its search, as any
+    node, nearest first.
     Ranking is an exact name, then tree distance from the formula, then the search's order. One statement reads
     every candidate's cell, kind and row count (`readNodes`). A list the formula is a row of counts its rows
     without it, as its sum adds them (`placesOf`, the read that finds its first place).

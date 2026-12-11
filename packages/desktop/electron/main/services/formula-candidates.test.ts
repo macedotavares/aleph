@@ -25,6 +25,7 @@ import { executeSearchQuery, setBlockKind } from './search.js'
 import { getSearchQuery } from './search-queries.js'
 import { settleCounts } from './kept-counts.js'
 import { addTag } from './tag-edits.js'
+import { trashBlock } from './trash.js'
 
 let dir: string
 let db: Database
@@ -182,6 +183,67 @@ describe('the formula picker’s nodes', () => {
     expect(got).toEqual([groceries, DAY_ROW])
     expect(got).not.toContain(before)
     expect(got).not.toContain(after)
+  })
+
+  it('find a named formula on another page by part of its name, the nearer one first (backlog #1513)', async () => {
+    // Rent on a project's step, the formula on Home: two pages apart.
+    const rent = row(ctx0(), STEP, 'Rent =800', 'zz')
+    const near = row(ctx0(), HOME, 'Renovation =120', 'z1')
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, 'Ren', NUMBER)
+    expect(ids(got)).toEqual([near, rent])
+    expect(got[1]).toMatchObject({ label: 'Rent', as: 'link', value: { value: { kind: 'number', value: 800 } } })
+  })
+
+  it('with nothing typed list the rows beside the formula, then every named formula in the workspace, last changed first (backlog #1513)', async () => {
+    const b = budget(ctx0())
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    // Named formulas on other pages, in a day among them; a formula with no name and a trashed one are no variables.
+    const fuel = row(ctx0(), DAY, 'Fuel =40', 'z1')
+    const savings = row(ctx0(), STEP, 'Savings =1000', 'zz')
+    const unnamed = row(ctx0(), STEP, '=1+2', 'zy')
+    const gone = row(ctx0(), STEP, 'Gone =5', 'zx')
+    trashBlock(ctx0(), gone)
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(9_000_000_000_000, savings)
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(8_000_000_000_000, fuel)
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, '', NUMBER)
+    // The rows beside the formula first, as before.
+    expect(ids(got).slice(0, 4)).toEqual([b.double, b.total, b.rent, b.groceries])
+    // Then the named formulas, last changed first; Rent, Total and Double, beside it, listed once.
+    expect(ids(got).slice(-2)).toEqual([savings, fuel])
+    expect(ids(got)).not.toContain(unnamed)
+    expect(ids(got)).not.toContain(gone)
+    expect(ids(got)).not.toContain(self)
+    expect(new Set(ids(got)).size).toBe(got.length)
+    expect(got.find((c) => c.id === savings)).toMatchObject({
+      label: 'Savings',
+      as: 'link',
+      value: { value: { kind: 'number', value: 1000 } },
+      ancestors: [{ blockId: HOME }, { blockId: PROJECT }, { blockId: STEP }],
+    })
+  })
+
+  it('with nothing typed list at most 20 named formulas past the rows beside it, read in as many statements for 25 as for 3 (backlog #1513)', async () => {
+    const self = row(ctx0(), HOME, '', 'z6')
+    asFormula(ctx0(), self, '=1+')
+    const variables = new Set<string>()
+    const named = (from: number, to: number) => {
+      for (let i = from; i < to; i++) variables.add(row(ctx0(), STEP, `Var${String(i)} =${String(i)}`, `y${String(i).padStart(3, '0')}`))
+    }
+    const listed = (got: readonly FormulaCandidate[]) => ids(got).filter((id) => variables.has(id))
+    named(0, 3)
+    const first = await opened()
+    const few = counted(db, () => formulaCandidates(first, self, '', NUMBER))
+    expect(listed(few.result)).toHaveLength(3)
+    named(3, 25)
+    const ctx = await opened()
+    const many = counted(db, () => formulaCandidates(ctx, self, '', NUMBER))
+    expect(listed(many.result)).toHaveLength(20)
+    expect(many.runs).toBe(few.runs)
   })
 
   it('count a list the formula is a row of without it, as its sum adds the rows (backlog #1507)', async () => {

@@ -231,6 +231,48 @@ test('in a day, @ with nothing typed lists the day’s rows and stops, never the
   }
 })
 
+/** Rent and Fuel, named formulas, two levels down a folded Budget; a plain line beside it. */
+const FAR_TREE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Budget
+${drawer('f3100000-0000-4000-a000-000000000001')}**** Housing
+${drawer('f3100000-0000-4000-a000-000000000002')}***** Rent =800
+${drawer('f3100000-0000-4000-a000-000000000003', FORMULA)}***** Fuel =40
+${drawer('f3100000-0000-4000-a000-000000000004', FORMULA)}*** a plain line
+${drawer('f3100000-0000-4000-a000-000000000005')}`
+
+test('a named formula out of sight is found by part of its name, and listed by @ with nothing typed after the rows beside (backlog #1513)', async () => {
+  const ws = await launchWith(FAR_TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await expect(page.locator('.app-main .block-editor-input', { hasText: exactly('Rent =800') })).toHaveCount(0)
+    await newFormula(page)
+    await page.keyboard.type('@')
+    await expect(option(page, 'Rent')).toBeVisible()
+    await expect(option(page, 'Fuel')).toBeVisible()
+    await expect(option(page, 'Rent').locator('.suggestion-row-value')).toHaveText('800')
+    const titles = await options(page).evaluateAll((els) =>
+      els.map((el) => (el.querySelector('.suggestion-row-title')?.firstChild?.textContent ?? '').replace(/\u200B/g, '')),
+    )
+    // The rows beside the formula first, then the named formulas.
+    expect(titles.indexOf('a plain line')).toBe(0)
+    expect(titles.indexOf('Rent')).toBeGreaterThan(titles.indexOf('Budget'))
+    expect(titles.indexOf('Fuel')).toBeGreaterThan(titles.indexOf('Budget'))
+    // Part of the name finds it too, and its link goes in.
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type('1+Ren')
+    await expect(option(page, 'Rent').locator('.suggestion-row-value')).toHaveText('800')
+    await highlight(page, 'Rent')
+    await page.keyboard.press('Enter')
+    await expect(focused(page).locator('.inline-link')).toHaveText('Rent')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('801') })).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a pick made in the middle of a word replaces the whole word, never keeping the letters after the caret (backlog #1506)', async () => {
   await withTree(async (page) => {
     await newFormula(page)

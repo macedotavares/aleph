@@ -4,7 +4,8 @@
 // the list and the click both read. The list draws on the pickers' search
 // with a prefilter in its reads (`formula-fit-sql.ts`), the number rows
 // under its first hits, and, for an `@` with nothing typed, the rows beside
-// the formula. Every candidate comes with its value or its count of rows,
+// the formula, then every named formula in the workspace, its variables
+// (backlog #1513). Every candidate comes with its value or its count of rows,
 // read for all of them at once: no read runs per row.
 //
 // Tags join where a list is taken, after the nodes, named by what is typed
@@ -17,10 +18,12 @@
 
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import {
+  FORMULA_KIND,
   WordMatch,
   fitAs,
   rankByWords,
   searchWords,
+  splitFormula,
   typedWords,
   wordMatchOf,
   type AncestorEntry,
@@ -52,6 +55,8 @@ const BESIDE_ROWS = 200
 const BEFORE = 10
 const AFTER = 5
 const SIBLINGS = 5
+/** The named formulas listed after the rows beside the formula, with nothing typed. */
+const NAMED = 20
 
 const SEARCH_KIND = 'search'
 
@@ -99,7 +104,7 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   const own = places.rows
   const at = home(ctx, places.first)
   const typed = query.trim()
-  const found = typed === '' ? beside(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
+  const found = typed === '' ? besideThenNamed(ctx, at, { slot, skip, own }) : byWords(ctx, typed, { slot, skip, own })
   const nodes = keeper.cellsOf(
     ctx,
     found.map((f) => f.id),
@@ -115,7 +120,9 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
     fitting.push({ found: f, candidate: candidateOf(ctx, { ...f, tags: f.tags ?? tags.get(f.id) ?? [] }, node, as, slot) })
   }
   if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
-  return [...fitting.slice(0, CANDIDATES).map((f) => f.candidate), ...tagCandidates(ctx, typed, slot)]
+  // With nothing typed both parts hold their own bounds: up to 20 rows beside the formula, then up to 20 named formulas.
+  const listed = typed === '' ? fitting : fitting.slice(0, CANDIDATES)
+  return [...listed.map((f) => f.candidate), ...tagCandidates(ctx, typed, slot)]
 }
 
 /** The live tags under the Tags anchor, with how many nodes carry each. */
@@ -203,6 +210,35 @@ function foundOf(row: ListNode, ancestors: AncestorEntry[]): Found {
 /** The workspace's decimal mark, as the keeper reads numbers. */
 function decimalMark(ctx: Ctx): '.' | ',' {
   return ctx.formulas?.decimalMark() ?? '.'
+}
+
+/**
+ * The live named formulas with a place of their own, last changed first: an
+ * index read on `kind` (`idx_blocks_kind`) over the formula rows alone, the
+ * workspace's other rows never read. A text that starts with `=` has no name;
+ * `splitFormula` confirms the rest.
+ */
+const NAMED_FORMULAS =
+  `SELECT id, content FROM blocks WHERE kind = '${FORMULA_KIND}' AND content NOT GLOB '=*' ` +
+  'AND EXISTS (SELECT 1 FROM placements WHERE block_id = blocks.id) AND id NOT IN (SELECT block_id FROM trash) ' +
+  'ORDER BY updated_at DESC, rowid DESC LIMIT ?'
+
+/**
+ * For `@` with nothing typed: the rows beside the formula, then the
+ * workspace's named formulas, its variables, up to 20 not listed already,
+ * last changed first, each with its path (backlog #1513). One statement names
+ * them, and their paths take a statement a level of the tree, at any size.
+ */
+function besideThenNamed(ctx: Ctx, at: ReturnType<typeof home>, reading: Reading): Found[] {
+  const rows = beside(ctx, at, reading)
+  const listed = new Set([...reading.skip, ...rows.map((f) => f.id)])
+  const read = statement(ctx.db, NAMED_FORMULAS, { raw: true }).all(NAMED + listed.size) as Array<[string, string]>
+  const named = read.filter(([id, content]) => !listed.has(id) && splitFormula(content)?.name != null).slice(0, NAMED)
+  const paths = buildAncestorPaths(
+    ctx,
+    named.map(([id]) => id),
+  )
+  return [...rows, ...named.map(([id, content]) => ({ id, content, kind: FORMULA_KIND, ancestors: (paths.get(id) ?? []).slice(0, -1) }))]
 }
 
 /**

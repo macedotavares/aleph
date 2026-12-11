@@ -21,6 +21,9 @@
 //   statements plus 16 or fewer, as many outside the search's walk at both
 //   sizes; where a number is taken at a million blocks, 40 ms or less until
 //   S5's near rows stop reading the whole dictionary (#1504);
+// - with nothing typed, the rows beside the formula and then the workspace's
+//   named formulas, 20 of 50, among 1,000 formulas with no name (backlog
+//   #1513): 25 ms or less, as many statements at both sizes;
 // - pointing's fits for one node, 3 statements or fewer, 1 ms or less;
 // - the preview of a sum over 5,000 rows the keeper doesn't keep, 10 ms or
 //   less; over a longer list, 1 statement, under 1 ms, refused;
@@ -277,12 +280,17 @@ const EITHER: FormulaSlotShape = { shape: 'either', takes: 'number' }
 const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
 const MID = 5_000
 const CHAIN = 1_000
+const NAMED = 50
 
 interface Picked {
   anyWord: Timed
   numberWord: Timed
   eitherWord: Timed
   parentWord: Timed
+  /** With nothing typed: the rows beside the formula, then the named formulas (backlog #1513). */
+  empty: Timed
+  /** How many named formulas the list with nothing typed holds. */
+  named: number
   /** The picker search alone, for the same words in the same places. */
   search: { anyWord: Timed; numberWord: Timed; eitherWord: Timed; parentWord: Timed }
   fits: Timed
@@ -296,7 +304,8 @@ interface Picked {
 /**
  * The workspace grown to `blocks`: Groceries with 1,000 number rows, Mid with
  * 5,000, and Long with the rest, every other one "Order" and a number; a chain
- * of 1,000 formulas each reading the one before; a formula being edited.
+ * of 1,000 formulas with no name, each reading the one before; 50 named
+ * formulas; a formula being edited.
  */
 async function pick(blocks: number): Promise<Picked> {
   const ctx: Ctx = { db, requestOrgSync: () => {} }
@@ -314,6 +323,13 @@ async function pick(blocks: number): Promise<Picked> {
     updateBlock(ctx, id, storedFormula(before === '' ? '=1' : `=[[id:${before}][Step]]+1`), null)
     links.push(id)
     before = id
+  }
+  const named = new Set<string>()
+  for (let n = 0; n < NAMED; n++) {
+    const id = createBlock(ctx, '', null, PROJECT, `v${String(n).padStart(5, '0')}`).block.id
+    setBlockKind(ctx, id, FORMULA_KIND)
+    updateBlock(ctx, id, storedFormula(`Var${String(n)} =${String(n)}`), null)
+    named.add(id)
   }
   const self = createBlock(ctx, '', null, HOME, 'zzz').block.id
   setBlockKind(ctx, self, FORMULA_KIND)
@@ -335,6 +351,8 @@ async function pick(blocks: number): Promise<Picked> {
     numberWord: timed(() => formulaCandidates(kept, self, 'order', NUMBER)),
     eitherWord: timed(() => formulaCandidates(kept, self, 'order', EITHER)),
     parentWord: timed(() => formulaCandidates(kept, self, 'groceries', NUMBER)),
+    empty: timed(() => formulaCandidates(kept, self, '', NUMBER)),
+    named: formulaCandidates(kept, self, '', NUMBER).filter((c) => named.has(c.id)).length,
     search: {
       anyWord: timed(() => searchBlocks(kept, 'order', ANY)),
       numberWord: timed(() => searchBlocks(kept, 'order', NUMBER)),
@@ -377,6 +395,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the formula picker meets its target
         line(what, m[key], `${String(ceilingMs(key))} ms, the search's ${String(m.search[key].runs)} statements plus 16`)
         line(`${what}: the search alone`, m.search[key], 'its own')
       }
+      line('the candidates with nothing typed: the rows beside, then the named formulas', m.empty, '25 ms')
       line('pointing’s fits for one node', m.fits, '3, 1 ms')
       line(`a preview of a sum over ${MID.toLocaleString('en')} rows not kept`, m.preview, '10 ms')
       line(`a preview of a sum over ${(blocks - SHORT - MID).toLocaleString('en')} rows not kept`, m.tooLong, '1, 1 ms')
@@ -389,6 +408,8 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the formula picker meets its target
         expect(m[key].ms).toBeLessThanOrEqual(ceilingMs(key))
         expect(m[key].runs - m.search[key].runs).toBeLessThanOrEqual(16)
       }
+      expect(m.named).toBe(20)
+      expect(m.empty.ms).toBeLessThanOrEqual(25)
       expect(m.fits.runs).toBeLessThanOrEqual(3)
       expect(m.fits.ms).toBeLessThanOrEqual(1)
       expect(m.preview.ms).toBeLessThanOrEqual(10)
@@ -402,7 +423,9 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the formula picker meets its target
   }
 
   it('runs as many statements outside the search’s walk at every size', () => {
-    const counts = [...results.values()].map((m) => [m.anyWord, m.numberWord, m.eitherWord, m.parentWord, m.fits, m.preview, m.tooLong].map((t) => t.outside))
+    const counts = [...results.values()].map((m) =>
+      [m.anyWord, m.numberWord, m.eitherWord, m.parentWord, m.empty, m.fits, m.preview, m.tooLong].map((t) => t.outside),
+    )
     expect(counts.length).toBe(SIZES.length)
     for (const count of counts) expect(count).toEqual(counts[0])
   })
