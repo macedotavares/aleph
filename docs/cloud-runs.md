@@ -20,6 +20,29 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a value's node the reload makes again takes the label a load takes (#103)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #103 commit:** `org-sync/reload-files.test.ts`'s new case fails
+  without the change (the reload names the node with the old name its other
+  holder's empty label stood for, a load with the label of the line it reads
+  first) and passes with it, in two tries, the other holder's heading asked
+  of the month in part. With the rest of `reload-files` (its walks by file
+  included), `reload-plan`, `reload-parts`, `reload-drawer-keys`,
+  `live-reload`, `found-reload`, `labels-catch-up`, `rebuild-behind` and
+  `reload-rebuild`: 9 files, 182 passed. `load-version`: passed.
+  `long-reload`: 8 passed and 1 failed, the case the #105 entry below
+  records, which fails the same without either change.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`'s million-character case,
+  as below.
+
 ## 2026-12-11, Trash entries of one minute keep the file's order through a reload (#105)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

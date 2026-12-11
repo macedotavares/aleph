@@ -335,6 +335,21 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     ).toBe('')
   })
 
+  // Backlog #103. A value's node whose heading is gone, named by two holders'
+  // lines that hold different labels for it, as only an edit outside Aleph
+  // leaves them: a rename's catch-up writes every holder. A load makes the
+  // node again from the line it reads first, in the file's order; the reload
+  // took the first label the index stored, which the holder read anew had
+  // moved to the end.
+  it('a value’s heading made a line with another label than its other holder’s, the node named as the file’s first line names it', () => {
+    const asLine = atHeading(LENA, (lines, h) => void lines.splice(h.at, h.end - h.at, `${'*'.repeat(h.level)} [[id:${LENA}][Lena V.]]`))
+    expect(compareByFiles(asLine)).toBe('')
+    // The other holder's heading, which the part read leaves out, is asked of the month: no file is read whole.
+    expect(reads.tries).toBeGreaterThan(1)
+    expect([...reads.parts]).toEqual([LIBRARY_OCTOBER])
+    expect(reads.whole).toBe(0)
+  })
+
   // The deeper walk's seed 317 of 2026-11-26. Tense lives in a field of
   // Meeting, its heading in Meeting's outline, which a read in part leaves
   // out. A link line places it under a row further down the file, so the
