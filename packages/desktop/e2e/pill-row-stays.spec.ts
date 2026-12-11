@@ -38,8 +38,9 @@ function sample(page: Page, ms: number) {
       const t = performance.now() - start
       const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const row = [...document.querySelectorAll<HTMLElement>('.outline-item-row')]
-        // A clone's row reads its count after the name.
-        .find((r) => /^Gaspar\d*$/.test(r.textContent.trim()))
+        // A clone's row reads its count after the name; the caret's zero-width
+        // space after a pill at a row's end is no text (backlog #1564).
+        .find((r) => /^Gaspar\d*$/.test(r.textContent.replace(/\u200B/gu, '').trim()))
       const pill = row
         ? {
             top: Math.round(row.getBoundingClientRect().top * 10) / 10,
