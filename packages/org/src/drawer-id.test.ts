@@ -42,6 +42,10 @@ describe('drawerId', () => {
     expect(drawerId(lines('* a'), 1)).toBeNull()
   })
 
+  it('reads no id from a line past the drawer’s end', () => {
+    expect(drawerId(lines('* a\n:PROPERTIES:\n:END:\n:ID: stray'), 1)).toBeNull()
+  })
+
   it('stops a drawer left open at the next heading, so the id under that heading is its own', () => {
     expect(drawerId(lines('* a\n:PROPERTIES:\n* b\n:PROPERTIES:\n:ID: b1\n:END:'), 1)).toBeNull()
   })
