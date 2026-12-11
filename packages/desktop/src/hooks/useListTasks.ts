@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTopicVersion, childrenTopic } from '../contexts/DataVersion.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { countTasks } from '../lib/task.js'
 import { useBlock } from './useBlock.js'
@@ -26,11 +27,13 @@ export function useListTasks(blockId: string): { done: number; total: number } {
     return () => { current = false }
   }, [blockId, version])
   // A search node's list is its results, which its row counts, so its hoisted title counts them too (#1404).
-  // The results share the read the page's own list makes.
+  // The results share the read the page's own list makes, held within the page as the page holds them:
+  // a result ticked there counts while it stays on screen.
   const { block } = useBlock(blockId)
+  const { containerRef } = useOutlinerContext()
   const isSearch = block?.kind === 'search'
   const { query } = useSearchQuery(isSearch ? blockId : '')
-  const { items } = useSearchResults(blockId, isSearch ? query : null)
+  const { items } = useSearchResults(blockId, isSearch ? query : null, { holdWithin: containerRef })
   if (isSearch) return countTasks(items)
   return read?.blockId === blockId ? read.tasks : NO_TASKS
 }
