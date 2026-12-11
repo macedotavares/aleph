@@ -134,6 +134,19 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(compareByFiles(retitleDoneOutside)).toBe('')
   })
 
+  // Backlog #105. The trash file writes no time finer than the minute, so
+  // two entries trashed in the same one stand in the file's order, which a
+  // load keeps. One another writer trashed, gained in the file after an entry
+  // of its minute, stands after it once reloaded too, though the read in part
+  // places only some of that minute's entries (a field's definition is in a
+  // file it leaves out).
+  it('a Trash entry gained outside, after one trashed in the same minute, stands in the file’s order', () => {
+    const gained =
+      '* A row another writer trashed\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000051\n:CREATED: [2026-10-20 Tue 09:00]\n' +
+      `:TRASHED: [2026-10-20 Tue 10:00]\n:TRASHED_FROM: [[id:${LIBRARY}][Library]]\n:END:\n`
+    expect(compareByFiles((before) => ({ ...before, trash: `${before.trash.replace(/\n*$/u, '\n')}${gained}` }))).toBe('')
+  })
+
   // Found by the walks once FX2 step 6's corpus held a page made after every other (Budget's Rent). A day's drawer
   // taken off in Emacs leaves its old id named by a Library line, so the reload makes it a stub, which `makeStub`
   // files last; a load's sort puts it before the pages made after it, and the reload refiles it there too.

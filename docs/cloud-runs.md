@@ -20,6 +20,31 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, Trash entries of one minute keep the file's order through a reload (#105)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #105 commit:** `org-sync/reload-files.test.ts`'s new case fails
+  without the change (the entry gained outside stands first in its minute in
+  the reloaded index's trash file, last in a load's) and passes with it. With
+  the rest of `reload-files` (its walks by file included), `reload-plan`,
+  `reload-parts`, `reload-drawer-keys`, `trash-render`, `workspace-trash`,
+  `long-reload`, `live-reload`, `found-reload` and `reload-rebuild`: 10
+  files, 198 passed and 1 failed, the one below.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`, "a try whose texts pass a
+  million characters reads its files in one task and compares in the next",
+  fails here with and without the change, three runs: the large write's log
+  line counts 0 at line 385, though the run logs it ("a large write
+  (outside, 31) ran in 80 slices over 400 ms"). Run it on the Mac at this
+  branch; it may be the cloud's timing, or vitest 4's fake timers
+  (e1faf0d8).
+
 ## 2026-12-11, a node whose last row a merge deletes goes with the trashed holder (#98)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
