@@ -10,7 +10,7 @@
 // `/` and `#` are characters in a formula.
 //
 // How the row looks (FX2 step 10, 2.6): at rest a formula shows its name and
-// its value, or an error's token and its words, its bullet an `=`; a click
+// its value, or an error's token and its words, its bullet Fluent's f(x); a click
 // shows the formula with its faint result, and each link's value faint after
 // it; a number it reads, typed, changes the value; a relaunch keeps it; a comma
 // mark reads `12,40` and shows its results and an open editor's text in it.

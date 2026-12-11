@@ -22,7 +22,7 @@ describe('bulletGlyphFor', () => {
     expect(bulletGlyphFor({ ...plain, fieldType: 'free', isClone: true })).toBe('field-free')
   })
 
-  it('draws a formula as its = mark, with no clone form', () => {
+  it('draws a formula as its f(x) mark, with no clone form', () => {
     expect(bulletGlyphFor({ ...plain, isFormula: true })).toBe('formula')
     expect(bulletGlyphFor({ ...plain, isFormula: true, isClone: true })).toBe('formula')
   })

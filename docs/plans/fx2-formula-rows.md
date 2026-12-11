@@ -6,7 +6,7 @@ Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programma
 
 ## 0. Goal and non-goals
 
-**FX2 delivers formula rows, in plain words.** You type `=` alone on an empty line, and the line becomes a formula. Its bullet changes to an `=` mark. You type the formula, spreadsheet style: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`, `=IF([[Left]]<0;"Over";"On track")`. You make the links with the @ menu. The words `THIS`, `CHILDREN` and `ABOVE` read the tree around the formula.
+**FX2 delivers formula rows, in plain words.** You type `=` alone on an empty line, and the line becomes a formula. Its bullet changes to Fluent's f(x) mark (an `=` until 2026-12-11, replaced because it clashed with the `=` in the row's own text). You type the formula, spreadsheet style: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`, `=IF([[Left]]<0;"Over";"On track")`. You make the links with the @ menu. The words `THIS`, `CHILDREN` and `ABOVE` read the tree around the formula.
 
 - **At rest** the line shows its name and its value (`Yearly  11 580`), or the value alone when it has no name.
 - **While the caret is in it**, the line shows the formula, a faint `→ 11 580` after it, and each link's value faint after the link.
@@ -169,7 +169,7 @@ The world is FX1's `FormulaWorld`. It is implemented over the index in `services
   - **while editing**, the row's own editable, with the faint result after it inside `BlockTitleText`.
 
   A single click enters editing, with the caret at the end. A formula's rest view opens nothing, where the pill needs a double click. The caret arriving by an arrow key enters it too. Leaving focus returns to rest.
-- **The bullet** is a new line glyph in `BulletShape`, `formula` (`bulletGlyphFor` returns it when the role is formula). In the 16 px box, two 1 px strokes from x 4.5 to x 11.5, at y 6.5 and y 9.5. It draws one ink step up (`isLineGlyph`), takes the tag tints like every glyph, and has no clone form, as the search node has none. It is a first drawing you may redraw, as D57's was. It is logged as **D144** in `docs/design-system.md` with the rest of this section.
+- **The bullet** is a new line glyph in `BulletShape`, `formula` (`bulletGlyphFor` returns it when the role is formula). In the 16 px box, Fluent's `math-formula-16-regular` (an f beside an x, filled outlines at Fluent's 1 px weight, no offset; since 2026-12-11, replacing the `=` of two strokes at y 6.5 and 9.5). It draws one ink step up (`isLineGlyph`), takes the tag tints like every glyph, and has no clone form, as the search node has none. It is a first drawing you may redraw, as D57's was. It is logged as **D144** in `docs/design-system.md` with the rest of this section.
 - **At rest**:
   - the name in the row's ink; `--space-3`; the value in the row's ink with tabular figures;
   - or the value alone when the formula has no name;
@@ -184,7 +184,7 @@ The world is FX1's `FormulaWorld`. It is implemented over the index in `services
 
 | State | What changes | Motion |
 |---|---|---|
-| `=` typed: the row becomes a formula | the bullet's glyph, dot to `=` | at once (rule 1: typing is still) |
+| `=` typed: the row becomes a formula | the bullet's glyph, dot to f(x) | at once (rule 1: typing is still) |
 | Rest ↔ editing | the content cell | at once (rule 6: focus) |
 | A value worked out again | the value's text | at once (rule 2; no tween on text that changes in place, as D128) |
 | Pending → value, value → error, error → value | the value's text | at once (rule 2) |
@@ -260,7 +260,7 @@ Other strings:
   Its `kind` is `formula` and its `title` is its display text (`formulaShownText`), so the phone's search finds it by what you typed. `'formula'` joins `snapshotProblems`' `KINDS`, which also checks the field's shape. `SNAPSHOT_VERSION` stays 1: an older phone ignores the field and shows the title.
 - **How it reaches the snapshot** (step 9): the thread's build names its formula nodes, as it names its search nodes; the main process answers each from the keeper; the thread's write puts `formula` on each node, with the search results. A formula still pending at the write gets no `formula`, and the phone shows its title until the next write. A midnight change set naming formulas, and a change of the numbers settings, write the snapshot again, as a search's midnight does (`snapshots.searchesChanged`).
 - **What the phone shows**, then, is as current as the snapshot: a formula reading `TODAY` shows the Mac's last result, as the rest of the snapshot does.
-- **`RowView` draws a formula row**: name, then value, or the error's token and words, with the same spacing words as the Mac. `Bullet.swift` draws the `=` glyph as a `Path`, the two strokes at the Mac's proportions.
+- **`RowView` draws a formula row**: name, then value, or the error's token and words, with the same spacing words as the Mac. `Bullet.swift` draws the `=` glyph as a `Path`, the two strokes at the Mac's proportions (the Mac's bullet became Fluent's f(x) on 2026-12-11; the phone's `=` waits for a redraw).
 
 ### 2.11 The MCP, the API and search
 
