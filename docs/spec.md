@@ -2025,7 +2025,7 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4)
+### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4; formulas in a sentence built, FX5)
 
 A formula is a node of kind `formula` whose text works out a value from numbers and other nodes, written with
 `=` first, as a spreadsheet writes it: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`,
@@ -2125,10 +2125,41 @@ formula, as a spreadsheet's calculated column works out each row.
   the property's formula, and `set_property` and `clear_property` refuse to write it. The phone shows each
   computed value and each formula value's result, worked out by the Mac and carried in the snapshot.
 
+**In a sentence.** (FX5, `docs/plans/fx5-formulas-in-a-sentence.md`.) A row's text can hold a formula between
+`{=` and `}`: "we have {=[[Left]]} left" reads "we have 1 240 left".
+
+- *Making one.* `=` typed right after `{` opens a pair of braces with the caret inside; the formula is typed
+  there with FX3's picker, signature and pointing, its value faint after it as `→ 1 240`, worked out
+  300 ms after the last key. A paste of `{=…}` as text makes one, and a `{=` with no closing `}` stays text.
+  Plain rows, tasks, quotes, a value that is a plain row and a page's title take formulas; a formula row, a
+  code block, a tag's name and a search node's query keep `{=` as text, and so does a zero-width space
+  between `{` and `=`.
+- *At rest.* The formula shows its value in place, in the row's ink with figures of one width and a faint
+  dotted line under it, `…` while it is worked out, an error's token in red. An empty result shows the
+  formula's text, faint. It reads like every formula (above): a link's value, `THIS` (the row), `CHILDREN`
+  (its rows) and `ABOVE` (the rows above its first place); a value with no place of its own reads from its
+  first holder.
+- *Under the caret.* → or Delete just before it, ← or Backspace just after it, or a click opens it, showing
+  its formula, `→ value` and, for an error, its words. ← at its start and → at its end close it, as do Enter
+  and Esc (after the picker), Tab, ↑, ↓ and leaving the row. Backspace or Delete on an empty one removes it;
+  on one that isn't empty, at its edge, they ring the bell. A selection takes a closed formula whole.
+- *Copy.* Text selected in a row and copied holds each formula as its value for other apps, and as its
+  formula for Aleph, so a paste in another row brings the formula. Rows copied whole hold the formula in
+  both.
+- *The file.* The heading holds the formula in the stored form (above) and no result, with a zero-width space
+  wherever Org would read a marker as markup, so plain Emacs reads the heading as text and links, each link
+  followable. A label, a crumb, a pill, the Graph and search read the formula's text: `{=Left*2}`. Search
+  finds the row by its words and the formula's, never by its value.
+- *Elsewhere.* `read_node` lists each formula in a node's text with its value or error; a text written with
+  `{=…}` through the MCP is stored in the stored form. The phone draws each formula as its value or error's
+  token, worked out by the Mac and carried in the snapshot.
+
 **Not built.** The picker, the signature and pointing in a hoisted formula's title. Search, sort, group and
 filter by a property set by a formula; a formula value in a Date or Yes/No property; a formula on one tag's
-binding of a property; every value of a property with several values; pointing at a tag. FX5: a formula
-inside a sentence, `{=…}`. Later, outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
+binding of a property; every value of a property with several values; pointing at a tag. In a sentence:
+finding a row by its formula's value; a value on labels away from the row (a link pill to it, a crumb, a
+tab's title); a link to the row yielding its values; following a formula's links on the phone. Later,
+outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
 `UNIQUE`, `XLOOKUP`, the text and date functions, `PARENT`, `SIBLINGS`, number formats per formula, keeping a value
 as a plain row, the MCP making formulas, and scripts (a sandboxed JavaScript function called from formulas,
 decided once formulas ship). The instance never evaluates a formula: evaluation is the client's.

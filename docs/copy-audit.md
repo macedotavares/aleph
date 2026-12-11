@@ -648,3 +648,12 @@ Added 2026-12-11 with FX4 (`docs/plans/fx4-formulas-in-fields.md`, 2.19), writte
 | FF12 | Formula picker · a tag’s count | status | 1 node · {n} nodes | formula/formula-picker-values | [formula-picker-values.ts](../packages/desktop/src/lib/formula-picker-values.ts) | How many nodes carry the tag, written as FP5. |
 | FF13 | AI apps · set_property or clear_property on a property set by a formula | API error | {Property} is set by a formula, so it can’t be written. The person changes its formula in Aleph. | connection-formulas | [connection-formulas.ts](../packages/desktop/electron/main/services/connection-formulas.ts) | Says who changes the formula, since no tool lets an app change one. |
 | FF14 | AI apps · the guide | helper | A property set by a formula works out its value for each node that has it. read_node shows the value; set_property and clear_property can’t write it. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Read by an app, not shown in the window. |
+
+## Formulas in a sentence (FX5)
+
+Added 2026-12-11 with FX5 (`docs/plans/fx5-formulas-in-a-sentence.md`, step 6), written with the UX copy skill against the guide; no rule asked for a change to the plan’s words. FX5 writes two new strings, both read by an app. A formula in a sentence shows FX2’s strings everywhere else: its accessible name while pending is “Calculating…” (F1), its open result `→ {value}` (F2), and its error’s token and words (F12 to F26, FF5 to FF7); a value shows as itself. The phone draws the values the Mac works out and holds no string of its own.
+
+| # | Where in the app | Kind | String | Component | Source | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| FS1 | AI apps · the guide | helper | A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Read by an app, not shown in the window. Follows F10, the line on formula nodes. |
+| FS2 | AI apps · read_node’s description | helper | For a sentence that holds formulas, each with its value. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Follows F11’s sentence in the same description. |

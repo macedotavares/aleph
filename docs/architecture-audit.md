@@ -532,6 +532,11 @@ the principle. Don't accidentally regress these.
 - **Property values** route through `PropertyValueOutlineItem` →
   `OutlineItem` → `BlockRowShell` since 2026-09-24. The wrapper supplies
   the field's gestures and a decoration; everything else is the primitive.
+- **A formula in a sentence** (FX5, 2026-12-11) is a chip of the row's own
+  text (`.inline-formula`, `lib/inline-formula-dom.ts`), drawn and read by
+  the editor's own walk as a link pill is: a decoration of the row's text,
+  with no renderer of its own. Every surface that draws a row's editor, a
+  page's title among them, shows it through `useInlineFormulas`.
 
 ---
 

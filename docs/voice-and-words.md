@@ -85,6 +85,7 @@ One word per idea, and one idea per word.
 | **search by meaning** | Finding nodes by what they're about. | "Search by meaning is getting ready" | semantic, embedding, vector, index |
 | **search node** | A node that lists every node matching its search, and keeps the list current. | "Type ? to make a search node" | query, saved search, smart list |
 | **formula** | A node whose text works out a value from numbers and other nodes, written with = first: Total =SUM(ABOVE). | "Type = on an empty line to make a formula" | expression, calculation, function (for the node) |
+| **formula in a sentence** | A formula inside a node's text, between {= and }. The text shows its value; the file holds the formula. | "A sentence can hold a formula between {= and }" | inline formula, embedded formula, field |
 | **set by a formula** | A property whose value one formula on the property works out for each node that has it. Shown read only, never written to the node. | "Set by a formula", "Total is set by a formula, so it can’t be written." | computed, calculated field, derived |
 | **Graph** | The Graph view only. | "Show in Graph" | graph (for your notes as a whole) |
 

@@ -550,6 +550,40 @@ Check: each `--read --only` exits 0; the whole `--read` is red only on what item
 
 Check: `git tag -l v0.1.74` prints it; `pnpm check:ratchet` shows no number above its ceiling.
 
+**As built (2026-12-11).** One docs commit, with the version; no fix commit was needed, since the full unit suite found no regression from FX5.
+
+- **The docs.** `docs/engine.md`, Formulas, gains "Formulas in a sentence" (the form, the escapes, the stored form, the plain text, the cells and their keys, the three ways a value travels, the snapshot and the MCP, the editor, efficiency) and three rules with the tests that hold them; steps 3 to 13 had written nothing there. `docs/spec.md` §6.8: the heading names FX5, a part "In a sentence", and "Not built" says what a sentence still lacks. `docs/copy-audit.md`: a section "Formulas in a sentence (FX5)" with the MCP's two strings (FS1, FS2); every other string a sentence shows is FX2's. `docs/voice-and-words.md`: the row "formula in a sentence". `docs/design-system.md`: D153, the chip at rest and under the caret, with 2.25's states, ARIA, motion and the measures of steps 8 to 11. `docs/architecture-audit.md`: the chip under "What's healthy", a decoration of the row's text. `docs/roadmap.md`: FX5 marked shipped in the table, the queue and phase 1's summary, with FX complete (FX1 to FX5, item 25); FX5's row and the queue's rationale for FX's place moved to the archive's write-up. `docs/efficiency-audit.md` holds FX5's section since step 13. `pnpm repo-map` left `docs/repo-map.md` unchanged; `pnpm check:readmes` and `pnpm check:ratchet` pass.
+- **No new string** in this step. Step 6's two are the only words FX5 adds.
+- **The version is 0.1.74**, with the local tag `v0.1.74` on this commit.
+- **The reminder "no build goes to the user between step 1 and step 9" is satisfied.** No build went to the user during the stage: steps 1 to 8 drew a formula as text in the editor, and step 9 made it a chip. The main session rebuilds the user's Aleph and phone after this commit.
+- **The summary.** FX5 built, in fourteen steps: the scanner, the piece and the writer with its escapes (1); the org package's reading and `LOAD_VERSION` 39 (2); one stored form (3); the keeper's cells for a sentence (4); values with a list's read and by key (5); the snapshot's runs and the MCP (6); room in `editor-dom.ts` (7); the chip at rest (8); under the caret (9); the picker, the signature, pointing and the live result (10); the page title (11); the phone (12); the snapshot read in slices, and the catalogue's five gestures with their budgets (13); and this release (14). Every line of 2.14 is met at 100,000 and 1,000,000 blocks, and no ceiling rose.
+- **Left for later** (the main session files each that has no item yet):
+  - finding a sentence by its formula's value (section 6, the taken default of 2026-12-11: Search finds no sentence by its value), one item for every kind of formula;
+  - a value on labels away from the row: a link pill to it, a crumb, the sidebar, a tab's title (section 0);
+  - a link to a sentence yielding its values to another formula (section 0);
+  - the picker, the signature and pointing in a hoisted formula's title (section 0), and in a page title's formula in a sentence (step 11: the title opens with no picker);
+  - the copy flavours of a formula in a page's title (step 11 holds the title's chip; the two flavours of 2.23 are tested on a row only);
+  - formula links on the phone: a formula's run is text there, so a node it links gets no backlink and its links can't be pressed (step 12);
+  - `role="img"` stays on a chip while it is open (step 8 sets it while a value is drawn in its place; an open chip shows its text and should drop it);
+  - rows copied whole (`ROWS_CLIPBOARD_MIME`) carry the formula in their `text/plain` too (step 9: only a text selection gives other apps the value);
+  - a key beside a chip inside emphasis does not open it (`chipBesideCursor` reads the editor's own children, step 9);
+  - an open body that no longer scans (a string left open) is saved as text, which the writer escapes (step 9, as 2.22 accepts), and a `{=` typed as text before a pill and closed after it stays text;
+  - find-in-page marks inside a closed chip are hidden (section 5);
+  - cells kept until a rebuild, about 580 bytes each (FX4's open item covers them);
+  - one FNV-1a for `document.ts` too (`fnv1a32` in `cell-key.ts`);
+  - macedotavares/aleph-backlog#1549: a formula row's or title's string holding `{=` is saved with a zero-width space between `{` and `=`, which the string's value then holds (step 11's finding);
+  - macedotavares/aleph-backlog#1550: `title-row`'s "the title's menu is the row's menu" red at `714de731`, and step 9's band test flaky in the dark theme (step 11's finding);
+  - macedotavares/aleph-backlog#1551: FX3's picker line at 1,000,000 blocks and the first snapshot's cost a node, red at `fdebdcda` (step 4's finding);
+  - FX2's formula rows read `2^3` as a superscript in plain Emacs (step 1's taken default covers sentences only).
+- **Release checks.**
+  - *The full unit suite* (`pnpm test:guarded --full`, at `1810c3f3`, the tree as step 13 left it, under the measuring lock, 31 minutes): 484 files, 6,575 tests: 6,536 passed, 5 failed, 1 expected fail, 33 skipped. None is FX5's:
+    - `long-reload.test.ts`' "a try whose texts pass a million characters reads its files in one task and compares in the next" and `scripts/quality/depcruise-gate.test.ts`' "lists no more violations of a rule than the baseline counts", red at FX3's ship already (FX4's Left for later).
+    - `activity-channels.test.ts`' two cases: the channel `tips_text`, which `339e0d3b` (backlog #72, a cloud session, 2026-12-10) routes, has no entry in the activity log's channel map. Red alone too.
+    - `place-on-day.test.ts`' "places the node last on a day it makes": the test orders a node's places by `created_at` alone, and the day's placement and the Library's, made in one write, can tie, so their order is the database's (`6892d86c`, backlog #128, a cloud session). It passed run alone right after.
+  - *`e2e/packaged-app.spec.ts`* against a scratch build of this release's code (a worktree under `.claude/worktrees`, packaged to the scratchpad, version 0.1.74, under the measuring lock): 4 passed (the windows' settings, the page's reach, the CSP, the fuses).
+  - *The FX e2e specs* on the same build, `formula-rows`, `formula-picker`, `formula-pointing`, `formula-fields` and `formula-in-a-sentence`: 54 passed, 1 failed. The failure is step 9's band test in the dark theme, the band 20 px on a 22.5 px line, which is #1550's flaky case: run alone four more times, 2 passed and 2 failed with the same measure.
+  - *Not run here*: the measure in plain Emacs of a file the e2e saved (section 4's last line; steps 1 and 2 measured the writer's headings in Emacs 31.1), and the phone's tests (step 12 ran them).
+
 ## 4. Verification for the whole item
 
 | Command (from) | Expect |
@@ -598,12 +632,19 @@ Known risks, accepted and written down: cells are kept until a rebuild (600 byte
 - **Recommendation.** "No" for FX5, with "find by a formula's value" filed as one later item covering all three kinds of formula. The reason that decides it: the cost lands on every edit of a number, for a search few rows need.
 - **From scratch.** Built today from nothing, values would still live outside the file-derived index, in a kept table of their own that search reads beside it. "No" leads toward that: it adds nothing that table would have to undo.
 
-## 7. Try it (for the Ship report)
+## 7. Try it
 
-1. In any row, type `we have {=` : a pair of braces opens with the caret inside.
-2. Type `1200+40`, then press →. The row reads "we have 1 240", the figure with a faint dotted line under it.
-3. Press ← once: the formula shows again, with `→ 1 240` faint after it.
-4. Inside it, type a node's name and pick it from the list: a pill joins the formula, its value faint beside it.
-5. Change that node's number in another row: the sentence follows.
-6. Copy the row and paste it in Mail: the value. Paste it in Aleph: the formula.
-7. Open the file in Emacs: the heading holds `{=…}` with its link followable, and no result.
+In your Aleph, once the main session rebuilds it (as shipped in 0.1.74; every name below is invented):
+
+1. In any row, type `we have {` and then `=`. *Expected:* `{=}` opens with the caret between its braces.
+2. Type `1200+40`. *Expected:* `→ 1 240` appears faint after the formula a moment after you stop typing. Press →. *Expected:* the row reads "we have 1 240", the figure with a faint dotted line under it. Type ` left`.
+3. Put the caret just after the figure and press ←. *Expected:* the formula shows again, `{=1200+40}`, with `→ 1 240` faint after it. Press ← until the caret is at the formula's start, then once more. *Expected:* it closes, with the caret before it.
+4. Click the figure (it opens with the caret at its end), delete `1200+40`, and type the first letters of a node that holds a number. *Expected:* a list offers it with its value. Press Enter. *Expected:* a pill for it stands in the formula with its value faint after it. Type `*2` and press Esc. *Expected:* the sentence shows twice that value.
+5. Change that node's number in its own row. *Expected:* the sentence follows at once.
+6. In a formula, type `su`. *Expected:* SUM is offered; Enter puts it in, and `SUM(number; …)` shows above the line. Press Esc twice: the list closes, then the formula.
+7. In an empty row type `{` and `=`, then press Backspace. *Expected:* the braces go. In one that holds a formula, Backspace at its start rings the bell and changes nothing.
+8. Select the sentence's words with the mouse, copy, and paste in Mail or TextEdit. *Expected:* the words with the value. Paste in another row in Aleph. *Expected:* the formula, showing its value.
+9. Open a row as a page and type a formula in its title, such as `Budget {=1200*2}`. *Expected:* the title reads "Budget 2 400"; a click opens the formula.
+10. Open the day's file in Emacs. *Expected:* the heading holds `{=…}`, with any link in it followable, and no result.
+11. With Claude connected to Aleph (Settings › Connections), ask it to read the sentence's row. *Expected:* its answer lists the formula with its value.
+12. On the phone, once it holds this build and the snapshot is written again, open the day. *Expected:* the sentence shows the value.

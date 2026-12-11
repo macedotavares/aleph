@@ -2479,3 +2479,36 @@ lists. The tags' lineage became tables kept by triggers on the way (macedotavare
 v52), since every reader of the views paid for every live tag. Six gestures joined the efficiency catalogue
 with budgets, and no ceiling rose. What is left for later is in the plan's "Left for later". The version rises
 to 0.1.73.
+
+## Phase 1, FX5 — formulas in a sentence (✅ shipped 2026-12-11)
+
+From the roadmap's FX table:
+
+| FX5 | Formulas inside a sentence, `{=…}`, showing their value | M |
+
+FX5 was the last stage of FX, so the queue's rationale for FX's place moved with it:
+
+- **FX after EA15, FX1 beside it, ahead of N1 to N3** (added 2026-12-01,
+  at the author's word): formulas are local, single-player work, wanted
+  before the server, sharing and collaboration. FX1 is pure and touches
+  nothing EA15 changes; FX2 to FX5 write to the file, the index and the
+  document between devices, which wait for EA15. Phase 4's shared node
+  then meets formulas already built, and its planning pass answers what a
+  formula reading outside a shared node shows.
+
+What shipped (`docs/plans/fx5-formulas-in-a-sentence.md`, As built; the engine's description is `docs/engine.md`,
+Formulas, Formulas in a sentence; the spec's is §6.8, In a sentence). A row's text can hold `{=…}`: "we have
+{=[[Left]]} left" reads "we have 1 240 left" at rest, the value in the row's ink over a faint dotted line, and
+shows its formula under the caret, with FX3's picker, signature and pointing and a live `→ value`. `=` typed
+after `{` makes one; the arrows, Backspace and Delete open and close it beside the caret; a copy gives other apps
+the value and Aleph the formula; a page's title takes one too. The file holds the formula in FX2's stored form
+and no result, with a zero-width space wherever Org would read a marker as markup, so plain Emacs reads each
+heading as text and followable links, measured on Emacs 31.1 and held against uniorg (`LOAD_VERSION` 39). A
+label, a crumb, the Graph and search read the formula's text; search never finds a value (the taken default of
+2026-12-11). The keeper holds a cell for each formula a reader asks for, keyed by its row and a hash of its body,
+under 600 bytes a cell; values reach a window with its list, by a change set's key, or by a read as a chip
+closes. `read_node` lists each formula with its value, and the phone draws each as its value, carried in the
+snapshot's text runs, which the snapshot reads in 8 ms slices. Every line of the plan's 2.14 is met at 100,000
+and 1,000,000 blocks. Five gestures joined the efficiency catalogue with budgets, and no ceiling rose. With FX5,
+FX is complete (macedotavares/aleph-backlog#25). What is left for later is in the plan's "Left for later". The
+version rises to 0.1.74.

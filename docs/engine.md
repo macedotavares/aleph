@@ -1144,6 +1144,87 @@ property set by a formula for every node that has it, and references to properti
   and 1.4 ms; the keeper's heap is about 60 bytes a row with two stored columns and one computed; statement
   counts are equal at 100,000 and 1,000,000 blocks.
 
+**Formulas in a sentence** (FX5, `docs/plans/fx5-formulas-in-a-sentence.md`). A row's text can hold `{=…}`:
+"we have {=[[Left]]} left" reads "we have 1 240 left" at rest and shows its formula under the caret. The file
+holds the formula and never its value.
+
+- **The form.** `{=`, the body in FX2's stored form with no `=` of its own (capitals, `;`, a point, links as
+  `[[id:…][label]]`), then `}`. A formula ends at the first `}` at brace depth 0 outside a link and outside a
+  string; braces nest; a `{=` with no such `}` is text. Reading left to right, the leftmost wins: a link that
+  starts first holds a `{=` in its label as label text, a formula that starts first holds its links
+  (`readInlineFormulaAt` and `inlineFormulaSpans` in `link-spans.ts`, beside `linkEndAt`). A zero-width space
+  between `{` and `=` makes a literal `{=`, and `escapeCodeBody` writes one inside inline code. A formula
+  lives in the text of a row whose editor takes mentions: plain rows, tasks, quotes, a value that is a plain
+  row, a page's title. A formula row, a code block, a tag's name and a search node's query hold none
+  (`tokenize(content, { formulas: false })`, `takesInlineFormulas` in the window).
+- **The escapes.** `writeInline` writes a formula piece whole, then `escapeInlineFormulas`
+  (`formula/inline.ts`) compares two readings of the heading by Org's span rule, Emacs's (links whole) and
+  Aleph's (links and formulas whole), and adds one zero-width space at a time until they agree: after a marker
+  that opens inside a formula, after an outside marker whose span would close on a formula's `=`, before a
+  closing marker inside one, after a `^` or `_` that would make a superscript or a subscript reach into one,
+  and before a `{` that follows `^` or `_`. A piece's body never holds an escape: `tokenize` drops them
+  (`withoutEscapes`), so the editor never shows one, and the writer puts them in again at each write. A body is
+  parsed only after `withoutEscapes`, since an escape can sit inside a name. `packages/org`'s `flattenBytes`
+  reads a formula as `flattenLabel` does, and uniorg's parse of every escaped heading holds no markup that
+  starts or ends inside a formula but links (`inline-formula-crosscheck.test.ts`).
+- **One stored form.** `storedInlineText(content, options)` (`row-text.ts`) reads the text as pieces, puts each
+  body through `storedInlineBody` and writes the whole with `writeInline`; a text with no formula comes back
+  as the same string. The window's serialiser stores each chip's body by `keptInlineBody`, and `updateBlock`
+  stores every row that is no formula, no code and no tag's name by `storedRowText` (`services/formula-text.ts`,
+  marks read only when the text holds `{=`), so the MCP and a paste write what the editor writes. Applied
+  twice it equals once at both decimal marks. The rest of a row that holds a formula is written as its next
+  edit would write it. `LOAD_VERSION` is 39, with three corpus headings holding formulas.
+- **Its plain text** is `{=` + the body with links flattened to their labels + `}` (`inlineFormulaText`,
+  `flattenLabel`, `contentToPlainText`). Labels, crumbs, pills, the Graph, the semantic documents and the search
+  words read this, so none of them is rewritten at a recalculation. Search finds the row by its words and the
+  formula's own words, never by its value.
+- **The cells.** `KeptInline` (`services/formula-inline.ts`, behind the keeper's `entry`, `take`, `valuesOf`,
+  `reset` and `sizes`) holds a cell for each formula a reader asks for, made at the first read of a window's
+  list or of the snapshot and kept until its row's text drops it or the keeper is rebuilt; no scan of the
+  workspace at open. The key is `<row id>=<hash>` (`inlineCellKey` in `formula/cell-key.ts`): two FNV-1a 32-bit
+  passes (`fnv1a32`, which `rowHash` now calls) over the body with labels and escapes dropped
+  (`bareInlineBody`), each seven base-36 digits, so a key stays the same when a formula is typed before it or a
+  linked node is renamed, and two equal bodies in one row share a cell. `inlineKeyParts` reads it back; a key
+  holds no space, so `cellKeyParts` answers null. A row's cells are one cell or an array; a cell holds its key,
+  text, THIS, value and what it read (the linked ids alone when it read nothing else), about 580 bytes, and its
+  parse is made again at each evaluation. THIS is the row, or the first live holder of a value with no place
+  (`firstHolderOf`, `formula-fields.ts`); a link to the row itself yields the row's text and is no cycle.
+  `take` reads the rows named that have cells or keys waiting in one statement, drops a cell whose body the
+  text no longer holds, makes a waiting key's cell, and reads THIS again for a row named in `places`. `Pass`
+  moved to `formula-pass.ts`.
+- **Three ways a value travels.** With the row's list: `RowFacts.inline`, a record of key to value on each row
+  whose text holds a formula (`batchInlineFacts` in `attachRowFacts`, the keeper's `inlineFacts`, one call for
+  the list). By `read_formula_values` when a change set's `formulas` names a key: `landFormulas` raises
+  `formula:<key>` and reads no list. By the same call when a chip closes on a body with no value held. A key the
+  main process can't find in the row's text yet (the save hasn't landed) answers pending and waits; the row's
+  next change set makes the cell and names it. While a chip is open its result is a preview,
+  `formula_preview({ self, body, inline: true })` with an empty cycle set, as it opens and 300 ms after the last
+  key (`lib/inline-formula-live.ts`); no cell is made until it closes.
+- **The snapshot and the MCP.** A formula is a `text` run whose `s` is its plain text and whose `formula` holds
+  the value or the error worked out (`{}` while none), so a row's runs joined still equal its title and an
+  older phone draws the text; the version stays 1. The snapshot reads the sentences after the properties,
+  128 at a time, giving the loop a turn once a slice has run 8 ms (`inlineValues` in
+  `org-sync/snapshot-inline.ts`), and `withInline` fills each run only while its `s` is the formula's. A write
+  with no time to wait reads for a quarter second at most (`inlineValuesNow`). `read_node` adds `formulas`, one
+  entry per formula with its body at the workspace's marks and its value, its error or `calculating`
+  (`inlineFormulasOf`, `connection-formulas.ts`).
+- **The editor.** A formula is a chip of the row's own text (`inline-formula-dom.ts`), a decoration as a link
+  pill is: `<span class="inline-formula">` holding two marks, `{=` and `}`, closed to typing, and a body of
+  text and pills in the shown form. Closed, it is `contenteditable="false"`, its children hide and CSS draws
+  `data-formula-value` in their place; with no value its text shows faint. Opening and closing change
+  attributes and one class (`is-open`, `data-formula-open`) and replace no node. Visible offsets count the whole
+  formula in both states, with a zero-width space at an edge that holds a pill. `useInlineFormulas` paints the
+  chips after each draw, at each change of the value store and when the editor's nodes change, and runs the
+  keys of the plan's 2.21, the press, the selection's rules and the `{=` gesture (`inline-formula-edit.ts`); `repairInlineFormulas`
+  runs where `repairInlineCode` runs. An open chip carries FX3's picker, signature and pointing through
+  `FormulaAssist`'s `place` (`host`, `lead`), on the row's handle (`useAssistHandle`). A copy writes the
+  plain text with each chip as its value and `application/x-aleph-text` with the formula (`copiedSelection`).
+  The page title takes the same hook with no picker.
+- **Efficiency** (`docs/efficiency-audit.md`, Formulas in a sentence (FX5)): a list of 1,000 sentences' facts,
+  2 statements and about 7 ms the first time, none after; a digit in a number one sentence reads, 1 statement;
+  a write naming nothing a formula reads, none; equal counts at 100,000 and 1,000,000 blocks; the snapshot's
+  read of 10,000 sentences in slices whose longest turn is under 11 ms.
+
 The rules this area keeps, and the tests that hold them:
 
 - **A new thing a formula reads joins the world and the keeper's take**: a kind of row, a place, a list or a
@@ -1194,6 +1275,25 @@ The rules this area keeps, and the tests that hold them:
   side is `e2e/formula-fields.spec.ts` (Set by · Formula, a computed value, `=` in a value, the property
   picker, Show, ARIA and D152's pixels in both themes) and `land-changes.test.ts`; the numbers are
   `formula-perf-fields.test.ts` (`ALEPH_PERF=1`) and the catalogue's six gestures.
+- **A formula in a sentence reads the same in Emacs and in Aleph**: every heading `writeInline` writes holds
+  no bold, code, verbatim, superscript or subscript that starts or ends inside a formula
+  (`formula/inline.test.ts`, section 1's measured table in `inline-samples.ts` and 200 seeded headings;
+  `inline-formula-crosscheck.test.ts` in `packages/org`, uniorg's parse and the two flatteners); write then
+  read gives the same pieces, and `escapeInlineFormulas` and `storedInlineText` applied twice equal once
+  (`row-text.test.ts`, `org-inline.test.ts`, at both decimal marks). A new piece kind or marker the writer
+  learns joins the samples. The corpus's three headings and `LOAD_VERSION` 39 hold the load.
+- **Every sentence's value equals a keeper opened after each write** (`formula-inline.test.ts`: the plan's
+  cases, statements counted, and two walks of 300 steps over the writer's operations, one with the lists past
+  the keeper's lengths and read late). A text with no formula is stored byte for byte
+  (`formula-text.test.ts`, `connection-formula.test.ts`). The keys' landing is `land-changes.test.ts` and
+  `row-facts.test.ts`; the snapshot's runs `snapshot-inline.test.ts` and `snapshot-format.test.ts`, the phone's
+  drawing `FormulaTests.swift` and `ContractTests.swift`.
+- **The chip is the row's text** (`inline-formula-dom.test.ts`: content to DOM to content byte for byte, the
+  visible count equal to `contentToVisibleText`'s; `inline-formula-edit.test.ts`: each key of 2.21, wrap,
+  repair, unwrap, copy; `inline-formula-live.test.ts`; `useTitleEditor.formula.test.tsx`;
+  `e2e/formula-in-a-sentence.spec.ts`: the value at rest, every key with the caret read back, the picker in a
+  body, the live result, copy both ways, the title, and D153's pixels in both themes). The numbers are
+  `formula-perf.test.ts`'s sentences' describe (`ALEPH_PERF=1`) and the catalogue's five gestures.
 - **The words an error shows** live in `@aleph/shared`'s `formula/words.ts` and are written to
   `docs/voice-and-words.md`; the snapshot's `formula` field is checked by `snapshotProblems`
   (`snapshot-format.test.ts`).
