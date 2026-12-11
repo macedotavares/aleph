@@ -20,6 +20,104 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a value's node the open makes again keeps its name (#64)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #64 commit:** `kept-index.test.ts`'s new case (a node two
+  values name, with no row of its own, sent to the Trash) fails without the
+  change, the kept index naming the node "" where a rebuild names it, and
+  passes with it. The 18 files that reach the open's compaction or Delete
+  for good: 440 passed, 1 expected to fail (#1323's case).
+  `document/devices.test.ts`: 62 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-11, Search's Descendant of passes through a field to a node with no row of its own (#97)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #97 commit:** the three new cases (`value-parity.test.ts`'s
+  Search group, `search-kept.test.ts`'s value typed under the project) fail
+  on the old walks and pass with the change. `statement-scans.test.ts`'s
+  re-test of Ancestor of failed with the field arm's lookups until the check
+  counted them as a walk up, and still fails with a table scan planted in
+  the walk. The 51 files that reach `search.ts` or `search-kept.ts`, with
+  `statement-scans`: 1,371 passed and 2 failed, `search-kept`'s "follow the
+  writes" scenarios past vitest's 5 s.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `search-kept.test.ts`'s "follow the writes" scenarios
+  (after tags added…, audit W5, audit W6, a view set…) pass 5 s on this
+  machine, two or three a run, at HEAD as with the change: the tag
+  scenario took 5.8 and 6.5 s at HEAD, 5.5 and 6.0 s with it.
+- **To check on the Mac:** `pnpm efficiency`, Descendant of X at the four
+  sizes, after the merge.
+
+## 2026-12-11, a cancelled undo or redo puts back all of its step or none (#1243)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #1243 commit:** `src/services/history/history-cancel.test.ts`'s
+  four new cases fail on the old `replay` and pass with the change: an undo
+  cancelled at its third unit, a redo at its last, a cancel while putting
+  back, a skipped unit left alone. With every test file under
+  `src/services/history` and every test that undoes or redoes through the
+  history store: 11 files, 167 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** an e2e of a tag's delete undone and cancelled
+  after its first call, on a build, with `ALEPH_SLICE_PAUSE_MS` (the plan's
+  Left for the Mac). The waiting screen shows the putting back's own large
+  writes with their Cancel.
+
+## 2026-12-11, the reload's walks by file at 150 seeds: a row that is one link, and two fields of one name (#1512)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **The walk by file, every edit at 150 seeds** (scratch files, deleted, two
+  at once, 885 s): 26 of the 28 edits clean. `retitle` fails at seeds 19 and
+  114 (a calendar heading retitled outside Aleph), left to the FX session,
+  whose FX4 fixes are on no branch the cloud reads (#1543). `copyElsewhere`
+  failed at seeds 29, 70, 79 and 148, the corpus's row that is one link
+  copied into another file; fixed here. Seed 114's two Venue fields were the
+  comparison's; fixed here. The formula edit's seed 66 passes on this
+  branch.
+- **At the #1512 commit:** `org-sync/reload-files.test.ts`'s two new cases
+  each fail without their change and pass with it. With the rest of
+  `reload-files`, `reload-plan`, `reload-parts`, `reload-drawer-keys`,
+  `clone-repairs`, `long-reload`, `live-reload`, `found-reload`,
+  `labels-catch-up`, `rebuild-behind` and `reload-rebuild`: 11 files, 202
+  passed and 1 failed, `long-reload`'s million-character case, as the #105
+  entry below records.
+- **reload-plan's walk of each edit at 40 seeds** (a scratch edit of
+  `oneEditAtSixSeeds`, reverted, 494 s): 27 of the 28 edits clean, `copy`
+  (the item's seed 19) among them; `retitle` fails at seed 19, the same
+  calendar heading as by file.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`'s million-character case,
+  as below. `retitle` at seeds 19 and 114 by file once FX4's fixes are
+  merged, and with it the device record's `inDateOrder` (#1512's last part).
+  `pnpm efficiency` after the merge: the reload's sole-link pass now also
+  looks at the rows that are one link to what the rows read link to.
+
 ## 2026-12-11, a page the reload files with no heading in the read stands where a load files it (#102)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

@@ -166,19 +166,25 @@ function listWalks(sql: string, db: Database, args: unknown[], parentId: string)
  * index asked one row at a time expands each word's prefix again for every
  * row, and a whole run of a common word took 6.7 s at 100k blocks. So does a
  * walk up from one block, its places sought by its id at each step, as long
- * as the block is deep: Ancestor of's chain.
+ * as the block is deep: Ancestor of's chain, its rows' parents and, for a
+ * node with no row of its own, the holders of the fields that hold it, each
+ * value sought by the node and its field by its key (backlog #97).
  */
 function builtLists(sql: string, db: Database, args: unknown[]): string[] {
   const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ id: number; parent: number; detail: string }>
   const children = new Map<number, typeof plan>()
   for (const row of plan) children.set(row.parent, [...(children.get(row.parent) ?? []), row])
   const below = (id: number): typeof plan => (children.get(id) ?? []).flatMap((row) => [row, ...below(row.id)])
-  const walksUp = (detail: string) => detail.includes('INDEX uq_placements_block_parent (block_id=?')
-  // A recursive walk reads the rows it found so far, under its own name.
-  const walks = new Set([...sql.matchAll(/WITH RECURSIVE (\w+)\s*\(/gi)].map((m) => present(m[1])))
+  const walksUp = (detail: string) =>
+    detail.includes('INDEX uq_placements_block_parent (block_id=?') ||
+    detail.includes('INDEX idx_block_property_values_ref_block_id (ref_block_id=?)') ||
+    detail.includes('INDEX sqlite_autoindex_block_properties_1 (id=?)')
+  // A recursive walk reads the rows it found so far, under its own name, and
+  // the walk's start, a table of its own in the same WITH, reads none.
+  const walks = new Set([...sql.matchAll(/(?:WITH RECURSIVE|,)\s*(\w+)\s*\(\w+(?:\s*,\s*\w+)*\)\s*AS\s*\(/gi)].map((m) => present(m[1])))
   const fromTables = (detail: string) => {
     const read = /^(?:SCAN|SEARCH) (\w+)/.exec(detail)
-    if (read === null || walks.has(present(read[1]))) return false
+    if (read === null || detail === 'SCAN CONSTANT ROW' || walks.has(present(read[1]))) return false
     return !detail.includes('json_each') && !detail.includes('search_words VIRTUAL TABLE') && !walksUp(detail)
   }
   // A list inside a correlated subquery is one row's: the walk up from it.

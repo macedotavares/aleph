@@ -42,6 +42,7 @@ import { TRAIL_KIND, withShowSettled } from '@aleph/shared'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
 import { fieldsOfGoneDefinitions, settleOwedFields } from '../services/tag-fields.js'
 import { readShowFields } from '../services/views.js'
+import { nodeValueLabel } from '../services/value-labels.js'
 import { settleUnheadedBlocks } from './load.js'
 import { statement } from '../db/statements.js'
 
@@ -138,6 +139,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
       // A definition's holders first, as a load of the files reads them: fields of their own.
       const definitions = db.prepare(`SELECT id FROM property_definitions WHERE id ${IN}`).pluck().all() as string[]
       fieldsOfGoneDefinitions(db, definitions)
+      const followed = followedNames(db)
       for (const sql of [
         `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
         `DELETE FROM block_properties WHERE block_id ${IN}`,
@@ -169,6 +171,8 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
       // A view's sort or group on a field gone goes, in this session, so the record hears it.
       if (definitions.length > 0) settleViews(db)
       db.exec('DELETE FROM compact_ids')
+      const nameEmpty = db.prepare("UPDATE block_property_values SET value = ? WHERE ref_block_id = ? AND value = ''")
+      for (const [id, name] of followed) nameEmpty.run(name, id)
 
       const filed = settleUnheadedBlocks(db, now, trashedSet)
       if (filed.length > 0) reconcileLibraryFiling({ db, requestOrgSync: () => {} }, ...filed)
@@ -177,6 +181,23 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
   } finally {
     db.pragma('foreign_keys = ON')
   }
+}
+
+/**
+ * The name each node going (`compact_ids`) shows in the values that follow
+ * it, their labels stored empty (EA15b part 2a). The holders' lines write
+ * that name, and a load makes the node again from the first one, so the
+ * compaction writes it into those labels once the node is gone: pass 5 makes
+ * the node again with its name, and its row empties the labels again
+ * (migration v40's trigger), as a load stores them (backlog #64).
+ */
+function followedNames(db: Database): Map<string, string> {
+  const rows = db
+    .prepare(
+      "SELECT DISTINCT b.id, b.content, b.kind FROM blocks b JOIN block_property_values v ON v.ref_block_id = b.id WHERE b.id IN (SELECT id FROM compact_ids) AND v.value = ''",
+    )
+    .all() as Array<{ id: string; content: string; kind: string | null }>
+  return new Map(rows.map(r => [r.id, nodeValueLabel(r.content, r.kind)]))
 }
 
 /**

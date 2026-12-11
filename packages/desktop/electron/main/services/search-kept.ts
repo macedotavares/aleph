@@ -49,6 +49,7 @@ import {
   searchLimit,
   searchNodeAndAbove,
   thisNodesOf,
+  walkSql,
   type CompiledQuery,
   type MeaningResolution,
   type SearchMatch,
@@ -774,14 +775,15 @@ function aboveMoved(ctx: Ctx, above: readonly string[], moved: ReadonlySet<strin
   return false
 }
 
-/** The rows under `ids`, through every placement, or null past `cap` of them. */
+/**
+ * The rows under `ids`, through every placement and the fields a node with
+ * no row of its own lives in, as Descendant of walks (backlog #97), or null
+ * past `cap` of them.
+ */
 function rowsBelow(ctx: Ctx, ids: readonly string[], cap: number): string[] | null {
   const rows = statement(
     ctx.db,
-    `WITH RECURSIVE below(id) AS (
-       SELECT block_id FROM placements WHERE parent_id ${IN}
-       UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id
-     ) SELECT id FROM below LIMIT ?`,
+    `${walkSql('below', 'SELECT value FROM json_each(?)', true)} SELECT id FROM below LIMIT ?`,
     { pluck: true },
   ).all(JSON.stringify(ids), cap + 1) as string[]
   return rows.length > cap ? null : rows

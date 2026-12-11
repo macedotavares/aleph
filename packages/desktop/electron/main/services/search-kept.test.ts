@@ -365,6 +365,25 @@ describe('a search node\'s kept results', () => {
     expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get(large)).toBe(PROJECT)
   })
 
+  // Backlog #97 (docs/plans/descendant-through-fields.md): a value typed in a
+  // field of a row under the project lives in that field, and the row under it
+  // is under the project, as Descendant of walks it.
+  it('follow a value typed in a field under the project, a row under it, and the value taken away (#97)', async () => {
+    const { ctx, nodes, check } = session()
+    await check('asked')
+    const value = addPropertyValue(ctx, { id: fieldRowId(STEP, DIRECTOR), blockId: STEP, propertyId: DIRECTOR }, 'A typed director', null)
+    const node = present(value.refBlockId)
+    await check('a value typed in the step’s field')
+    const row = createBlock(ctx, 'A row under the value', null, node, positionAfterLast(db, node)).block.id
+    await check('a row made under the value')
+    const under = nodes.find(([name]) => name === 'under the project')
+    const [, id, query] = present(under)
+    expect((await executeSearchQuery(ctx, id, query)).map((r) => r.block.id)).toContain(row)
+    removePropertyValue(ctx, value.id)
+    await check('the value taken away')
+    expect((await executeSearchQuery(ctx, id, query)).map((r) => r.block.id)).not.toContain(row)
+  })
+
   it('names at midnight the nodes whose query reads the clock, and runs them again', async () => {
     const { ctx, nodes } = session()
     for (const [, id, query] of nodes) await executeSearchQuery(ctx, id, query)

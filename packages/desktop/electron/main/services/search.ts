@@ -21,7 +21,7 @@ import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, fieldCountSql } from './node-places.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, fieldAboveArm, fieldCountSql, ownFieldsBelowArm, rowsAboveArm, rowsBelowArm } from './node-places.js'
 import { statement } from '../db/statements.js'
 import { getSearchQuery } from './search-queries.js'
 import { assertKindChangeAllowed, followKindChange } from './block-kind-change.js'
@@ -513,32 +513,28 @@ function linksToSql(target: string, params: string[]): string {
 /** A placement of the bound block sits under `b`. Binds one `?`. */
 const PARENT_OF_SQL = 'EXISTS (SELECT 1 FROM placements rp WHERE rp.parent_id = b.id AND rp.block_id = ?)'
 
-/** Every block under the bound one, through any placement. Binds one `?`. */
-const BELOW_SQL =
-  'WITH RECURSIVE below(id) AS (' +
-  'SELECT block_id FROM placements WHERE parent_id = ? ' +
-  'UNION SELECT p.block_id FROM placements p JOIN below ON p.parent_id = below.id' +
-  ') SELECT id FROM below'
+/**
+ * A walk from the blocks `root` selects, through rows and the fields a node with no row of its own lives in
+ * (backlog #97, docs/plans/descendant-through-fields.md), down or up; the caller selects from `name`.
+ */
+export function walkSql(name: string, root: string, down: boolean): string {
+  const arms = (from: string): string => (down ? `${rowsBelowArm(from)} UNION ${ownFieldsBelowArm(from)}` : `${rowsAboveArm(from)} UNION ${fieldAboveArm(from)}`)
+  return `WITH RECURSIVE root(id) AS (${root}), ${name}(id) AS (${arms('root')} UNION ${arms(name)})`
+}
 
-/** Every block above the bound one, through any placement. Binds one `?`. */
-export const ABOVE_SQL =
-  'WITH RECURSIVE above(id) AS (' +
-  'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ' +
-  'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
-  'WHERE p.parent_id IS NOT NULL' +
-  ') SELECT id FROM above'
+/** Every block under the bound one: its rows, the values that live in its fields, and the same under each. Binds one `?`. */
+const BELOW_SQL = `${walkSql('below', 'SELECT ?', true)} SELECT id FROM below`
+
+/** Every block above the bound one: its rows' parents, a node's holders where it has no row, and so on up. Binds one `?`. */
+export const ABOVE_SQL = `${walkSql('above', 'SELECT ?', false)} SELECT id FROM above`
 
 /**
- * Every block above the row `b`, through any placement, as deep as the row
+ * Every block above the row `b`, as `ABOVE_SQL` climbs, as deep as the row
  * sits: a re-test's Descendant of (P5, docs/plans/p5-every-search-node-kept.md,
  * §2), where `BELOW_SQL` lists every row under the block for each re-test.
  * Binds nothing; the caller selects from `above`.
  */
-const ABOVE_ROW_SQL =
-  'WITH RECURSIVE above(id) AS (' +
-  'SELECT parent_id FROM placements WHERE block_id = b.id AND parent_id IS NOT NULL ' +
-  'UNION SELECT p.parent_id FROM placements p JOIN above ON p.block_id = above.id ' +
-  'WHERE p.parent_id IS NOT NULL)'
+const ABOVE_ROW_SQL = walkSql('above', 'SELECT b.id', false)
 
 /**
  * Every placement counts, clones included — a clone is the block itself
