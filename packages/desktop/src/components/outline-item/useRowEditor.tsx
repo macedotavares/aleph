@@ -236,7 +236,7 @@ export function useRowEditor(
 
   useAutoRenamePills(divRef, item.block.id)
   // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code or tag's name.
-  const { onInlineFormulaKeyDown } = useInlineFormulas({
+  const { onInlineFormulaKeyDown, inlineAssist } = useInlineFormulas({
     divRef,
     blockId: item.block.id,
     content: item.block.content,
@@ -245,7 +245,9 @@ export function useRowEditor(
     editable: decoration.editors && !ctx.readOnly,
   })
   // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.
-  const { formulaAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
+  const { formulaAssist: rowAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
+  // A sentence's open formula has the popups a formula row has: one row holds one or the other.
+  const formulaAssist = rowAssist ?? inlineAssist
 
   // Selection-mention: separate search filter from the locked label so the
   // user can refine the suggestion list without changing what the pill says.

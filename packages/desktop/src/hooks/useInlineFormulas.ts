@@ -10,13 +10,21 @@
 // (`onInlineFormulaKeyDown`), a press on a closed chip, `=` typed after `{`,
 // and, while the editor has the focus, each change of the selection; a chip
 // open as the editor loses the focus closes.
+//
+// While a chip is open (2.16, 2.24): the picker, the signature and pointing on
+// its body (`assistOpenFormula`), on a handle the row's popups read, its keys
+// asked before the chip's own; its live result and its links' values
+// (`liveFormula`). The row draws once, as its first chip opens, to put the
+// popups in; a row whose text holds a formula has them from its first draw.
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { KeptFormula } from '@aleph/shared'
 import { DataVersionContext } from '../contexts/DataVersion.js'
 import { formulaValueOf, holdFormulaValue, subscribeFormulaValues } from '../lib/formula-values.js'
 import { chipKey, FORMULA_CHIP_CLASS, paintChip } from '../lib/inline-formula-dom.js'
 import { closeChip, followSelection, formulaKeyDown, openChipAtPress, openChipIn, wrapTypedFormula } from '../lib/inline-formula-edit.js'
+import { liveFormula } from '../lib/inline-formula-live.js'
+import { assistOpenFormula, pickerKeyDown, useAssistHandle, type FormulaAssistHandle } from './useFormulaAssist.js'
 
 type Subscribe = (topic: string, callback: () => void) => () => void
 
@@ -44,8 +52,14 @@ interface PaintWith {
 
 export function useInlineFormulas({ divRef, blockId, content, facts, on, editable }: InlineFormulasInput): {
   onInlineFormulaKeyDown: (e: KeyboardEvent) => boolean
+  /** The popups' handle, while the row can hold an open formula: null otherwise. */
+  inlineAssist: FormulaAssistHandle | null
 } {
   const { subscribe } = useContext(DataVersionContext)
+  const handle = useAssistHandle()
+  // A chip has opened in this row: its popups are drawn from then on.
+  const [opened, setOpened] = useState(false)
+  const openedRef = useRef(false)
   const paintWith = useRef<PaintWith>({ blockId, facts, subscribe, held: { through: null, keys: new Set() } })
   paintWith.current = { ...paintWith.current, blockId, facts, subscribe }
   const holds = on && content.includes('{=')
@@ -72,32 +86,80 @@ export function useInlineFormulas({ divRef, blockId, content, facts, on, editabl
   useEffect(() => {
     const el = divRef.current
     if (!takes || el === null) return
-    return underTheCaret(el)
-  }, [divRef, takes])
+    const opening = () => {
+      if (openedRef.current) return
+      openedRef.current = true
+      setOpened(true)
+    }
+    return underTheCaret(
+      el,
+      openChipWatch(el, () => paintWith.current.blockId, handle, opening),
+    )
+  }, [divRef, takes, handle])
   const onInlineFormulaKeyDown = useCallback(
     (e: KeyboardEvent): boolean => {
       const el = divRef.current
-      if (!takes || el === null || e.nativeEvent.isComposing || !formulaKeyDown(el, e)) return false
+      if (!takes || el === null || e.nativeEvent.isComposing) return false
+      // The picker first: Enter, Tab, Esc and the arrows are its while it shows.
+      if (pickerKeyDown(handle, e)) return true
+      if (!formulaKeyDown(el, e)) return false
       e.preventDefault()
       return true
     },
-    [divRef, takes],
+    [divRef, takes, handle],
   )
-  return { onInlineFormulaKeyDown }
+  return { onInlineFormulaKeyDown, inlineAssist: takes && (holds || opened) ? handle : null }
+}
+
+/** What follows the chip open in an editor: `sync` as it may have changed, `end` as the editor loses the focus. */
+interface OpenChipWatch {
+  sync: () => void
+  end: () => void
+}
+
+/** The open chip's assist and live result, started as a chip opens and ended as it closes or goes; `opening` told at each open. */
+function openChipWatch(el: HTMLElement, blockId: () => string, handle: FormulaAssistHandle, opening: () => void): OpenChipWatch {
+  let open: { chip: HTMLElement; stop: () => void } | null = null
+  const end = () => {
+    open?.stop()
+    open = null
+  }
+  const sync = () => {
+    const chip = openChipIn(el)
+    if (chip === open?.chip) return
+    end()
+    if (chip === null) return
+    const stopAssist = assistOpenFormula(chip, el, blockId(), handle)
+    const stopLive = liveFormula(el, chip, blockId())
+    open = {
+      chip,
+      stop: () => {
+        stopAssist()
+        stopLive()
+      },
+    }
+    opening()
+  }
+  return { sync, end }
 }
 
 /** The editor's listeners for its chips under the caret; the function that takes them away. */
-function underTheCaret(el: HTMLElement): () => void {
+function underTheCaret(el: HTMLElement, watch: OpenChipWatch): () => void {
   const follow = () => {
     followSelection(el)
   }
+  // A chip opens and closes by its attribute; an undo or a redraw can take it away whole.
+  const opens = new MutationObserver(watch.sync)
   const onFocus = () => {
     document.addEventListener('selectionchange', follow)
+    opens.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-formula-open'] })
   }
   const onBlur = () => {
     document.removeEventListener('selectionchange', follow)
     const open = openChipIn(el)
     if (open !== null) closeChip(open, null)
+    opens.disconnect()
+    watch.end()
   }
   const onPress = (e: MouseEvent) => {
     if (e.button === 0 && e.detail === 1 && !e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && openChipAtPress(el, e.target)) e.preventDefault()
@@ -112,6 +174,8 @@ function underTheCaret(el: HTMLElement): () => void {
   el.addEventListener('beforeinput', onBeforeInput)
   return () => {
     document.removeEventListener('selectionchange', follow)
+    opens.disconnect()
+    watch.end()
     el.removeEventListener('focus', onFocus)
     el.removeEventListener('blur', onBlur)
     el.removeEventListener('mousedown', onPress)

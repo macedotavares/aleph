@@ -8,6 +8,10 @@
 // again for any of it: the popups read the store through
 // `useSyncExternalStore`, by a handle that stays the same while the store
 // comes and goes, each popup its own part of the snapshot.
+//
+// A formula in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md
+// 2.24) has its store and its pointing while its chip is open
+// (`assistOpenFormula`, from `useInlineFormulas`), on a handle of its own.
 
 import { useCallback, useEffect, useId, useState, type KeyboardEvent, type RefObject } from 'react'
 import { FormulaAssist, type FormulaAssistSnapshot } from '../lib/formula-assist.js'
@@ -96,12 +100,8 @@ export class FormulaAssistHandle {
   }
 }
 
-/**
- * The store for the formula editor in `divRef`, while `on`. Returns the
- * handle the popups read, null while off, and the keys the picker takes:
- * true when it took one, its default prevented.
- */
-export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self: string, on: boolean) {
+/** A handle for one row's popups, its ids the row's own. */
+export function useAssistHandle(): FormulaAssistHandle {
   const base = useId()
   const [handle] = useState(
     () =>
@@ -111,6 +111,26 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
         option: (key) => `${base}-formula-option-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`,
       }),
   )
+  return handle
+}
+
+/** The picker's keys, asked before the row's (2.7): true when it took one, its default prevented. */
+export function pickerKeyDown(handle: FormulaAssistHandle, e: KeyboardEvent): boolean {
+  const store = handle.assist()
+  if (store === null || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return false
+  if (!store.key(e.key, e.shiftKey)) return false
+  e.preventDefault()
+  e.stopPropagation()
+  return true
+}
+
+/**
+ * The store for the formula editor in `divRef`, while `on`. Returns the
+ * handle the popups read, null while off, and the keys the picker takes:
+ * true when it took one, its default prevented.
+ */
+export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self: string, on: boolean) {
+  const handle = useAssistHandle()
 
   useEffect(() => {
     const el = divRef.current
@@ -155,19 +175,53 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
     }
   }, [divRef, self, on, handle])
 
-  const onKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>): boolean => {
-      const store = handle.assist()
-      if (store === null || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return false
-      if (!store.key(e.key, e.shiftKey)) return false
-      e.preventDefault()
-      e.stopPropagation()
-      return true
-    },
-    [handle],
-  )
+  const onKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>): boolean => pickerKeyDown(handle, e), [handle])
 
   return { formulaAssist: on ? handle : null, onFormulaKeyDown: onKeyDown }
+}
+
+/**
+ * The picker, the signature and pointing for `chip`, a formula in a sentence,
+ * while it is open (FX5 2.24): a store on its body, its text read after the
+ * `=` the body lacks, its inserts, focus and popups in `host`, the row's
+ * editor, attached to `handle` so the row never draws again for it. Read as
+ * it opens, then at each input and caret move inside its body. Returns the
+ * function that ends it, as the chip closes.
+ */
+export function assistOpenFormula(chip: HTMLElement, host: HTMLElement, self: string, handle: FormulaAssistHandle): () => void {
+  const body = chip.querySelector<HTMLElement>(':scope > .formula-body')
+  if (body === null) return () => {}
+  const store = new FormulaAssist(body, self, undefined, undefined, { host, lead: '=' })
+  const pointing = new FormulaPointing(host, self, store)
+  handle.attach(store, host)
+  // Only with the caret in the body: a caret that left it is closing the chip.
+  const read = (typed: boolean) => {
+    const at = window.getSelection()?.anchorNode
+    if (at != null && body.contains(at)) store.read(typed)
+  }
+  // After the editor's own input handler, as a formula row's store reads.
+  const onInput = (e: Event) => {
+    if (e.target instanceof Node && host.contains(e.target)) read(true)
+  }
+  const onSelection = () => {
+    if (document.activeElement === host) read(false)
+  }
+  const stopAria = store.subscribe(() => {
+    editorAria(host, store.getSnapshot(), handle.ids)
+  })
+  window.addEventListener('input', onInput)
+  document.addEventListener('selectionchange', onSelection)
+  pointing.attach()
+  read(false)
+  return () => {
+    pointing.detach()
+    window.removeEventListener('input', onInput)
+    document.removeEventListener('selectionchange', onSelection)
+    stopAria()
+    editorAria(host, CLOSED, handle.ids)
+    store.dispose()
+    handle.detach()
+  }
 }
 
 /**

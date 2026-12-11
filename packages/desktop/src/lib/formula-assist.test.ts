@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatOrgLink, type FormulaCandidate, type FormulaCaret, type FormulaFieldCandidate, type FormulaPreview, type FormulaSlotShape } from '@aleph/shared'
 import { getCursorOffset, insertContentAtCursor, selectOffsets, serializeEditorDOM, setCursorAt, setEditorContent } from './editor-dom.js'
 import { FORMULA_ASSIST_PAUSE_MS, FormulaAssist, type FormulaAssistCalls } from './formula-assist.js'
+import { openChip } from './inline-formula-edit.js'
 import { INSERT_EVENT, type InsertDetail } from './insert-link.js'
 
 const SELF = 'self-0000'
@@ -513,5 +514,79 @@ describe('tags in the list (FX4)', () => {
     assist.key('ArrowDown', false)
     assist.key('Enter', false)
     expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('tag', 'invoice')}`)
+  })
+})
+
+describe('a formula in a sentence (FX5 2.24)', () => {
+  // The store reads the open chip's body after the `=` it lacks, and writes into the row's editor, `el`, at its offsets.
+  let inline: FormulaAssist
+
+  /** The row's editor showing `content` (canonical) with its last chip open, the caret at its body's end, read as typed. */
+  function sentence(content: string): HTMLElement {
+    inline.dispose()
+    setEditorContent(el, content)
+    const chips = el.querySelectorAll<HTMLElement>('.inline-formula')
+    const chip = chips[chips.length - 1]
+    const body = chip?.querySelector<HTMLElement>('.formula-body')
+    if (chip === undefined || body == null) throw new Error('no chip')
+    openChip(el, chip, 'end')
+    inline = new FormulaAssist(body, SELF, calls, OPTIONS, { host: el, lead: '=' })
+    inline.read(true)
+    return body
+  }
+  const shown = () => inline.getSnapshot()
+
+  beforeEach(() => {
+    inline = new FormulaAssist(el, SELF, calls, OPTIONS)
+  })
+  afterEach(() => {
+    inline.dispose()
+  })
+
+  it('lists the functions for a word at the body’s start, anchored at the row’s offset, and a pick goes in there', () => {
+    sentence('we have {=S} left')
+    expect(shown().picker?.rows.map((r) => r.key)).toEqual(['f:SUM', 'f:SUMIF'])
+    // "we have " and `{=` stand before the body.
+    expect(shown().picker?.anchor).toBe(10)
+    expect(inline.key('Enter', false)).toBe(true)
+    expect(inserts).toEqual([{ content: 'SUM(', from: 10, to: 11 }])
+    expect(serializeEditorDOM(el)).toBe('we have {=SUM(} left')
+    expect(getCursorOffset(el)).toBe(14)
+    inline.read(false)
+    expect(shown().signature?.anchor).toBe(10)
+    expect(
+      shown()
+        .signature?.parts.map((p) => p.text)
+        .join(''),
+    ).toBe('SUM(number; …)')
+    expect(shown().slot).toEqual({ shape: 'either', takes: 'number' })
+  })
+
+  it('maps a word past a pill in the row and a closed formula before it, and past a pill in its own body', async () => {
+    const pear = formatOrgLink('p', 'Pear')
+    sentence(`${pear} costs {=2} and {=${formatOrgLink('a', 'Apples')}*Gro} so`)
+    // The row's text: the pill, the closed chip's text, then the open body, its zero-width space before its pill.
+    const word = el.textContent.lastIndexOf('Gro')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.map((a) => [a.query, a.slot])).toEqual([['Gro', { shape: 'value', takes: 'number' }]])
+    asked[0]?.answer.resolve([node(GROCERIES, 'Groceries', { as: 'sum', rows: 3 })])
+    await settle()
+    expect(shown().picker?.anchor).toBe(word)
+    inline.key('Enter', false)
+    expect(inserts.at(-1)).toEqual({ content: `SUM(${formatOrgLink(GROCERIES, 'Groceries')})`, from: word, to: word + 3 })
+    // The writer's escapes aside (a zero-width space after the first `{=`, FX5 2.5).
+    expect(serializeEditorDOM(el).replaceAll('\u200B', '')).toBe(
+      `${pear} costs {=2} and {=${formatOrgLink('a', 'Apples')}*SUM(${formatOrgLink(GROCERIES, 'Groceries')})} so`,
+    )
+  })
+
+  it('opens on @ for nodes alone, and a pointed node goes in at the caret, in the body', async () => {
+    sentence('a {=1+@Gro} b')
+    expect(shown().picker).toMatchObject({ at: true, anchor: 6 })
+    inline.point('n3', '23.00', 'link')
+    expect(inserts.at(-1)).toEqual({ content: formatOrgLink('n3', '23.00'), from: 6, to: 10 })
+    expect(serializeEditorDOM(el)).toBe(`a {=1+${formatOrgLink('n3', '23.00')}} b`)
+    expect(shown().slot).toBeNull()
+    await settle()
   })
 })

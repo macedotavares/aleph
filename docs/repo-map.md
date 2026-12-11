@@ -34,10 +34,10 @@ Showing 50 of 700, most imported first.
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 20 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 16 files
@@ -198,7 +198,7 @@ Showing 60 of 1625, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1755, most imported first.
+Showing 60 of 1761, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 138 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

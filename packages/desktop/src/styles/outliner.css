@@ -557,7 +557,8 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   color: var(--ink-muted);
 }
 /* While editing: the result faint after the formula, and each link's value
-   faint after the link, drawn here so nothing enters the text. The link
+   faint after the link, drawn here so nothing enters the text; in a formula
+   row, and in a sentence's formula while it is open (FX5 2.24). The link
    keeps its line as an underline, which an inline-block's text doesn't take,
    so the value stands outside it. */
 .formula-result {
@@ -566,17 +567,20 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.block-title-cell.is-formula .inline-link[data-formula-value] {
+.block-title-cell.is-formula .inline-link[data-formula-value],
+.inline-formula.is-open .inline-link[data-formula-value] {
   border-bottom-color: transparent;
   text-decoration-line: underline;
   text-decoration-color: var(--link-edge, var(--accent-edge));
   text-underline-position: under;
   text-underline-offset: var(--link-pad);
 }
-.block-title-cell.is-formula .inline-link[data-formula-value]:hover {
+.block-title-cell.is-formula .inline-link[data-formula-value]:hover,
+.inline-formula.is-open .inline-link[data-formula-value]:hover {
   text-decoration-color: var(--link-tint, var(--accent));
 }
-.block-title-cell.is-formula .inline-link[data-formula-value]::after {
+.block-title-cell.is-formula .inline-link[data-formula-value]::after,
+.inline-formula.is-open .inline-link[data-formula-value]::after {
   content: attr(data-formula-value);
   display: inline-block;
   margin-inline-start: var(--space-1);

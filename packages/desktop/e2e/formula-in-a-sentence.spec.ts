@@ -15,12 +15,21 @@
 // the formula into another row; undo and redo cross the making and the
 // editing; Enter beside a closed chip splits the row with the chip whole;
 // typing beside one lands outside it; a range selection lays its band over it.
+//
+// The picker, the signature, pointing and the live result (step 10, 2.16 and
+// 2.24): a word typed in an open formula lists what fits, Enter puts it in
+// and the signature shows; a node picked stands as a pill with its value
+// faint after it; a press on another row links it; the result after the
+// formula follows the typing once it pauses; Esc closes the picker, then the
+// chip. The live result and a pill's value stand on the body's line within
+// 0.75 px, in both themes.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { colourDistance, elementInk, inkIn, mainColour, pixelsIn, textInk, type Ink } from './ink.js'
 import { drawer } from '../test-support/org-headings.js'
+import { present } from '@aleph/shared'
 
 const NUMBER = 'f5000000-0000-4000-a000-000000000001'
 const SENTENCE = 'f5000000-0000-4000-a000-000000000002'
@@ -413,4 +422,175 @@ test('an open chip shows its formula, then its value after it on the line, withi
     }
     await page.locator('.app-main').screenshot({ path: test.info().outputPath('open-chip.png') })
   }, EDITING)
+})
+
+const RENT = 'f5000000-0000-4000-a000-000000000021'
+const COUNT = 'f5000000-0000-4000-a000-000000000022'
+const LINE = 'f5000000-0000-4000-a000-000000000023'
+
+/** Invented rows: a formula row with a name, a number, and a plain line to type a formula into. */
+const ASSIST = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Rent =800
+${drawer(RENT, ':KIND: formula\n')}*** 1240
+${drawer(COUNT)}*** a plain line
+${drawer(LINE)}`
+
+const picker = (page: Page) => page.locator('.formula-picker')
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** The picker's row whose title is `title`, a function's signature beside it or not. */
+const option = (page: Page, title: string) =>
+  page
+    .locator('.formula-picker [role="option"]')
+    .filter({ has: page.locator('.suggestion-row-title', { hasText: new RegExp(`^${escaped(title)}\u200B?(${escaped(title)}\\(.*)?$`) }) })
+const signature = (page: Page) => page.locator('.formula-signature')
+/** What an open chip draws after `→`, its spaces plain. */
+const openValue = (page: Page, id: string) =>
+  chipOf(page, id)
+    .locator('.formula-mark')
+    .last()
+    .evaluate((el) => (el.getAttribute('data-formula-value') ?? '').replace(/\s/gu, ' '))
+/** The open body's text, zero-width spaces aside. */
+const bodyText = async (page: Page, id: string) => ((await chipOf(page, id).locator('.formula-body').textContent()) ?? '').replace(/\u200B/gu, '')
+
+/** A new formula at the end of the plain line: ` {` then `=`, the chip open. */
+async function newFormula(page: Page): Promise<void> {
+  await editorOf(page, LINE).click()
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
+  await page.keyboard.type(' {')
+  await page.keyboard.type('=')
+  await expect(chipOf(page, LINE)).toHaveClass(/is-open/u)
+}
+
+test('{=su offers SUM; Enter puts it in and the signature shows; Esc closes the picker, then the chip', async () => {
+  await withTree(async (page, ws) => {
+    await newFormula(page)
+    await page.keyboard.type('su')
+    await expect(option(page, 'SUM')).toBeVisible()
+    // The picker stands under the word, in the row's editor.
+    const word = present(await chipOf(page, LINE).locator('.formula-body').boundingBox())
+    const list = present(await picker(page).boundingBox())
+    expect(Math.abs(list.x - word.x), 'the picker at the word').toBeLessThanOrEqual(24)
+    expect(list.y).toBeGreaterThan(word.y)
+    await expect(editorOf(page, LINE)).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => bodyText(page, LINE)).toBe('SUM(')
+    await expect(chipOf(page, LINE)).toHaveClass(/is-open/u)
+    await expect(signature(page)).toHaveText('SUM(number, …)')
+    await expect(signature(page).locator('.formula-signature-arg.is-current')).toHaveText('number')
+    await page.keyboard.type('1,2)')
+    await expect(signature(page)).toHaveCount(0)
+    await expect.poll(() => openValue(page, LINE)).toBe('3')
+    await page.keyboard.type('+su')
+    await expect(picker(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(picker(page)).toHaveCount(0)
+    await expect(chipOf(page, LINE)).toHaveClass(/is-open/u)
+    await expect(editorOf(page, LINE)).not.toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+    await expect(chipOf(page, LINE)).not.toHaveClass(/is-open/u)
+    await expect.poll(() => drawn(chipOf(page, LINE))).toBe('3')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** a plain line {=SUM(1;2)}\n')
+  }, ASSIST)
+})
+
+test('a node picked stands in the body as a pill with its value faint after it; the result follows', async () => {
+  await withTree(async (page, ws) => {
+    await newFormula(page)
+    await page.keyboard.type('Ren')
+    await expect(option(page, 'Rent')).toBeVisible()
+    await page.keyboard.press('Enter')
+    const pill = chipOf(page, LINE).locator('.formula-body .inline-link')
+    await expect(pill).toHaveText('Rent')
+    await expect(pill).toHaveAttribute('data-link-id', RENT)
+    await expect(pill).toHaveAttribute('data-formula-value', '800')
+    await page.keyboard.type('*2')
+    await expect.poll(() => bodyText(page, LINE)).toBe('Rent*2')
+    await expect.poll(() => openValue(page, LINE)).toBe('1 600')
+    await page.keyboard.press('ArrowRight')
+    await expect(chipOf(page, LINE)).not.toHaveClass(/is-open/u)
+    // Closed, the pill keeps no value of its own.
+    await expect(pill).not.toHaveAttribute('data-formula-value')
+    await expect.poll(() => drawn(chipOf(page, LINE))).toBe('1 600')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** a plain line {=[[id:${RENT}][Rent]]*2}\n`)
+  }, ASSIST)
+})
+
+test('a press on another row links it in the open formula, which keeps the caret', async () => {
+  await withTree(async (page, ws) => {
+    await newFormula(page)
+    await page.keyboard.type('1+')
+    const target = row(page, COUNT).locator('.block-title-cell')
+    await editorOf(page, COUNT).hover()
+    await expect(target).toHaveClass(/(^| )is-pointing-target( |$)/u)
+    await editorOf(page, COUNT).click()
+    await expect(chipOf(page, LINE).locator('.formula-body .inline-link')).toHaveAttribute('data-link-id', COUNT)
+    await expect(editorOf(page, LINE)).toBeFocused()
+    await expect(chipOf(page, LINE)).toHaveClass(/is-open/u)
+    await expect.poll(() => openValue(page, LINE)).toBe('1 241')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** a plain line {=1+[[id:${COUNT}][1240]]}\n`)
+  }, ASSIST)
+})
+
+test('the result follows the typing once it pauses, and stands on the body’s line with a pill’s value within 0.75 px, in both themes', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('Ren')
+    await expect(option(page, 'Rent')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('+1+2')
+    const typed = Date.now()
+    // Asked once the typing has paused for 300 ms: not at the last key.
+    expect(await openValue(page, LINE)).not.toBe('803')
+    await expect.poll(() => openValue(page, LINE)).toBe('803')
+    const waited = Date.now() - typed
+    console.log(`the result after the last key: ${waited} ms`)
+    expect(waited).toBeGreaterThanOrEqual(250)
+    // The pill's value moved the words after it: the drawn caret follows, after the `2` typed last.
+    const caretGap = () =>
+      page.evaluate(() => {
+        const caret = document.querySelector('.drawn-caret')?.getBoundingClientRect()
+        const sel = getSelection()
+        if (caret === undefined || sel === null || sel.rangeCount === 0) return null
+        const r = sel.getRangeAt(0).cloneRange()
+        r.setStart(r.startContainer, Math.max(0, r.startOffset - 1))
+        return caret.x - r.getBoundingClientRect().right
+      })
+    await expect.poll(async () => Math.abs((await caretGap()) ?? 99)).toBeLessThanOrEqual(2)
+    // Each faint value set on no line of digits but its own: the arrow is a symbol, left out.
+    await page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = '.inline-formula.is-open > .formula-mark:last-child::after { content: attr(data-formula-value) !important }'
+      document.head.appendChild(style)
+    })
+    const close = chipOf(page, LINE).locator('.formula-mark').last()
+    const pill = chipOf(page, LINE).locator('.formula-body .inline-link')
+    await expect(pill).toHaveAttribute('data-formula-value', '800')
+    /** The box a CSS value drawn after `el`'s own text takes. */
+    const after = (el: Locator) =>
+      el.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        const r = document.createRange()
+        r.selectNodeContents(node)
+        const own = r.getBoundingClientRect()
+        return { x: own.right + 1, y: box.y - 2, width: box.right - own.right - 1, height: box.height + 4 }
+      })
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const digits = await textInk(page, chipOf(page, LINE).locator('.formula-body'), '1')
+      const result = await inkIn(page, await after(close))
+      const value = await inkIn(page, await after(pill))
+      if (result === null || value === null) throw new Error('a value draws nothing')
+      const dyResult = centre(result) - centre(digits)
+      const dyValue = centre(value) - centre(digits)
+      console.log(`the live result against the body's digits, ${theme}: ${dyResult.toFixed(2)} px; the pill's value: ${dyValue.toFixed(2)} px`)
+      expect(Math.abs(dyResult), `${theme}: ${dyResult.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(dyValue), `${theme}: ${dyValue.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      await page.locator('.app-main').screenshot({ path: test.info().outputPath(`live-${theme}.png`) })
+    }
+  }, ASSIST)
 })

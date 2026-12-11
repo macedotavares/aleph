@@ -23,6 +23,12 @@
 // before the list has answered for the name is held until it does, then
 // picks or goes in as typed; the next key, an input or the list closing
 // puts it in as typed first.
+//
+// A formula in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md
+// 2.24) has a store of its own on its open chip's body (`place`): the text
+// read is the `=` the body lacks and the body, and the inserts, the focus
+// check and the popups' anchors go to the row's editor, `host`, whose visible
+// offsets the body's own run inside.
 
 import {
   FORMULA_FUNCTION_WORDS,
@@ -114,6 +120,12 @@ type Open = { readonly at: boolean; readonly from: number; readonly caret: numbe
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
 
+/** Where a store reads and writes: its editor alone by default; a sentence's open formula reads its body and writes into the row's editor, `host`, with `lead` (`=`) before the body's text. */
+export interface FormulaAssistPlace {
+  readonly host?: HTMLElement
+  readonly lead?: string
+}
+
 export class FormulaAssist {
   private snapshot: FormulaAssistSnapshot = CLOSED
   private readonly listeners = new Set<() => void>()
@@ -137,13 +149,21 @@ export class FormulaAssist {
   /** Where a `]` typed before the list answered goes, a visible offset; null with none held. */
   private held: number | null = null
   private reading = false
+  /** The editor that takes the inserts and the focus, and whose visible offsets the snapshot gives. */
+  private readonly host: HTMLElement
+  /** What the text read starts with before the editor's own: a sentence's formula's `=`. */
+  private readonly lead: string
 
   constructor(
     private readonly el: HTMLElement,
     private readonly self: string,
     private readonly calls: FormulaAssistCalls = CALLS,
     private readonly options: () => FormulaOptions = workspaceFormulaOptions,
-  ) {}
+    place: FormulaAssistPlace = {},
+  ) {
+    this.host = place.host ?? el
+    this.lead = place.lead ?? ''
+  }
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
@@ -244,8 +264,8 @@ export class FormulaAssist {
     const picker = this.snapshot.picker
     const exact = pick && picker?.field === true ? exactField(picker.rows, picker.query) : -1
     if (exact >= 0 && this.pick(exact)) return
-    if (document.activeElement !== this.el) return
-    insertInto(this.el, { content: ']', from: at, to: at })
+    if (document.activeElement !== this.host) return
+    insertInto(this.host, { content: ']', from: at, to: at })
     // Read as it stands now, the brackets closed, unless a read is under way.
     if (reread && !this.reading) this.read(false)
   }
@@ -257,8 +277,8 @@ export class FormulaAssist {
     if (row === undefined || open === null) return false
     const from = this.toShown(open.from, open.caret)
     const content = pickContent(row, this.text.slice(open.caret))
-    insertInto(this.el, { content: content.text, from, to: this.caretShown })
-    if (content.caret !== undefined) setCursorAt(this.el, from + content.caret)
+    insertInto(this.host, { content: content.text, from, to: this.caretShown })
+    if (content.caret !== undefined) setCursorAt(this.host, from + content.caret)
     this.dismiss()
     return true
   }
@@ -271,7 +291,7 @@ export class FormulaAssist {
    */
   point(id: string, label: string, as: FormulaFitAs): void {
     const { caret, open } = this.readEditor()
-    insertInto(this.el, { content: nodeContent(id, label, as), from: this.toShown(open?.from ?? caret, caret), to: this.caretShown })
+    insertInto(this.host, { content: nodeContent(id, label, as), from: this.toShown(open?.from ?? caret, caret), to: this.caretShown })
     this.dismiss()
     this.read(false)
   }
@@ -298,10 +318,10 @@ export class FormulaAssist {
   /** The editor's text and caret as they stand, and what is open at the caret, whether or not the picker shows it. */
   private readEditor() {
     const { head, tail } = splitAtCursor(this.el)
-    this.text = head + tail
-    this.shown = this.el.textContent
-    this.caretShown = getCursorOffset(this.el)
-    const caret = head.length
+    this.text = this.lead + head + tail
+    this.shown = this.host.textContent
+    this.caretShown = getCursorOffset(this.host)
+    const caret = this.lead.length + head.length
     const options = this.options()
     const place = formulaSlotAt(this.text, caret, options)
     const at = formulaAtQuery(this.text, caret, options.separator)
@@ -310,9 +330,9 @@ export class FormulaAssist {
     return { caret, options, place, at, atSlot, open }
   }
 
-  /** The visible offset of `from`, a canonical offset at or before `caret`, counted back from the visible caret. */
+  /** The visible offset of `from`, a canonical offset at or before `caret`, counted back from the visible caret; never into the lead, which the editor doesn't hold. */
   private toShown(from: number, caret: number): number {
-    let need = visibleLength(this.text.slice(from, caret))
+    let need = visibleLength(this.text.slice(Math.max(from, this.lead.length), caret))
     let i = this.caretShown
     while (need > 0 && i > 0) {
       i--

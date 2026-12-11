@@ -141,12 +141,13 @@ export function useDrawnCaret(): void {
       resizes.observe(el)
       watchedParent = el.parentElement
       if (watchedParent) resizes.observe(watchedParent)
+      // A value drawn by CSS in the line (a formula's, FX5) moves the text after it with no node changed.
       mutations.observe(el, {
         childList: true,
         characterData: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-slot', 'data-selected', 'data-formula-open'],
+        attributeFilter: ['data-slot', 'data-selected', 'data-formula-open', 'data-formula-value'],
       })
     }
 
