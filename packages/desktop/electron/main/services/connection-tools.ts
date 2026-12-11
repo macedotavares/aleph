@@ -947,10 +947,28 @@ const HANDLERS: Record<string, Handler> = {
   edit_search_node: editSearchNode,
 }
 
+/** Tools renamed since an app may have read the list (docs/plans/mcp-guide.md, the renames, 6e1eda0c); each answers with its replacement, and none is an alias. */
+export const FORMER_TOOL_NAMES: Record<string, string> = {
+  add_rows: 'add_nodes',
+  edit_row: 'edit_node',
+  move_row: 'move_node',
+  trash_row: 'delete_node',
+  set_field: 'set_property',
+  clear_field: 'clear_property',
+  field_values: 'property_values',
+}
+
+/** The error for a name no tool has: the tools there are now, and for a former name the tool that replaced it. */
+function unknownToolError(name: string): AppError {
+  const replacement = Object.hasOwn(FORMER_TOOL_NAMES, name) ? FORMER_TOOL_NAMES[name] : undefined
+  const now = replacement === undefined ? '' : ` ${replacement} replaced it.`
+  return AppError.invalidInput(`no tool named “${name}”.${now} The tools are ${TOOLS.map((t) => t.name).join(', ')}.`)
+}
+
 /** Runs a tool for an app. */
 export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Promise<ToolAnswer> {
   const handler = Object.hasOwn(HANDLERS, name) ? HANDLERS[name] : undefined
-  if (handler === undefined) throw AppError.invalidInput(`no tool named ${name}`)
+  if (handler === undefined) throw unknownToolError(name)
   return handler(ctx, app, x)
 }
 

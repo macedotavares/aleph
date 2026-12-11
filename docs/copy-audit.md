@@ -535,6 +535,7 @@ Applied on 2026-11-25, with no review (the plan’s amendment of 2026-11-21), in
 | 443 | AI apps and scripts (Connections) | connection-tools · a write to a day not made yet | API error | nothing is on {date} yet. | [connection-tools](../packages/desktop/electron/main/services/connection-tools.ts) | outside section 3: for the author's review |
 | 444 | AI apps and scripts (Connections) | connection-tools · an edit with nothing to change | API error | text or note is needed. | [connection-tools](../packages/desktop/electron/main/services/connection-tools.ts) | outside section 3: for the author's review |
 | 445 | AI apps and scripts (Connections) | connection-tools · set_property with no value | API error | value or node is needed. | [connection-tools](../packages/desktop/electron/main/services/connection-tools.ts) | outside section 3: for the author's review |
+| 461 | AI apps and scripts (Connections) | connection-tools · a call for a tool Aleph does not have | API error | no tool named “{name}”. {replacement} replaced it. The tools are {every current tool name}. | [connection-tools](../packages/desktop/electron/main/services/connection-tools.ts) | the replacement sentence only for a former name (`FORMER_TOOL_NAMES`, the renames of docs/plans/mcp-guide.md); no alias; returned to the calling app, whose model reads it to recover; backlog #1515 |
 
 ## Phone
 

@@ -34,7 +34,7 @@ import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { updatePropertyDefinition } from './property-definitions.js'
 import { batchPlaceCounts } from './clone-rule.js'
-import { applyStepOps, GUIDE, runTool, TOOLS, type ToolAnswer } from './connection-tools.js'
+import { applyStepOps, FORMER_TOOL_NAMES, GUIDE, runTool, TOOLS, type ToolAnswer } from './connection-tools.js'
 import { getSearchQuery } from './search-queries.js'
 
 let dir: string
@@ -490,8 +490,18 @@ describe('a connection', () => {
     expect(outside()).toEqual([HOME, STEP].sort())
   })
 
+  it('answers an unknown tool with the current tools, and a former name with its replacement', async () => {
+    const names = TOOLS.map((t) => t.name)
+    await expect(call('drop_tables', {})).rejects.toThrow(`no tool named “drop_tables”. The tools are ${names.join(', ')}.`)
+    await expect(call('add_rows', {})).rejects.toThrow(`no tool named “add_rows”. add_nodes replaced it. The tools are ${names.join(', ')}.`)
+    for (const [old, now] of Object.entries(FORMER_TOOL_NAMES)) {
+      expect(names).toContain(now)
+      expect(names).not.toContain(old)
+    }
+  })
+
   it('refuses a tool it has not, and a write missing what it needs', async () => {
-    await expect(call('drop_tables', {})).rejects.toThrow('no tool named')
+    await expect(call('drop_tables', {})).rejects.toThrow('no tool named “drop_tables”.')
     await expect(call('add_nodes', { parent: HOME, nodes: [] })).rejects.toThrow('nodes is needed.')
     await expect(call('read_node', { id: 'fd0' })).rejects.toThrow('“fd0” is too short for an id: give 8 characters or more.')
     await expect(call('read_node', { id: 'fd000000' })).rejects.toThrow('more than one node has an id starting “fd000000”: give more of it.')
