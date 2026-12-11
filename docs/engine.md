@@ -951,8 +951,8 @@ calls `labelOf`.
 date, a boolean, a lone link's target, else its text), and `services/formula-cells.ts` gives each row's
 cell. A node's rows come in their order in the file, whatever a view hides, done tasks included; a search
 node's rows are its kept results; `ABOVE` reads the rows before the node in its oldest live placement
-outside the Library and Favorites; `today` is today in the workspace's home zone. A field read answers
-`#NAME?` until FX4.
+outside the Library and Favorites; `today` is today in the workspace's home zone. A property read is
+FX4's, below (Formulas in properties).
 
 **The keeper.** `services/formula-kept.ts`, `FormulaKeeper`, lives in the main process and holds each
 formula's parse, value (or pending), what it read and its parents, with reverse maps from a node's value,
@@ -1052,6 +1052,92 @@ to a file or kept in the index: no migration, no `LOAD_VERSION`.
   key makes no call; every statement count outside the search's own walk is equal at 100,000 and 1,000,000
   blocks; FX2's six formula gestures stay inside their ceilings.
 
+**Formulas in properties** (FX4, `docs/plans/fx4-formulas-in-fields.md`). A property's value can be worked
+out by a formula, as a spreadsheet's calculated column works out each row: a value that is a formula, a
+property set by a formula for every node that has it, and references to properties inside a formula.
+
+- **The file.** A property set by a formula writes `:SET_BY: formula` in its definition's drawer, and its
+  formula is the definition's first live child of kind `formula` (`firstFormulaChild`,
+  `services/field-formula.ts`), stored as every formula is: `=[@[[id:…][Price]]]*[@[[id:…][Qty]]]`, each
+  link followable in plain Emacs. Set by · Formula makes that row when there is none (`createFieldFormula`,
+  the channel `create_field_formula`, written last under the definition by `writeDefinitionRow` in
+  `services/definition-rows.ts`), in one undo step with the setting (`property-set-by-<id>`); Set by turned
+  back keeps the row, hidden, and the values the nodes held before stay in the file, unread. A value that is
+  a formula is a value block of kind `formula` in its holder's Properties outline, `:KIND: formula` in its
+  drawer beside the value marker; a load keeps that kind (`OrgBlock.valueKind`, `writeTreeSteps`;
+  `LOAD_VERSION` 38). No migration: `set_by` is free text. The file never holds a value a formula works out.
+- **Set by** is `FieldSetBy` (`@aleph/shared`): a system variable or `'formula'`, read by
+  `fieldSetBy(raw, type)` (`property-definitions.ts`), `'formula'` on every type. Every rule for a property
+  set by something holds for it: no Default, no Fill from the parent, Multi off, never required
+  (`getMissingRequiredProps`), left out of search's property clause, and out of Sort and Group (Show lists
+  it).
+- **Who has a property**: a node a tag it carries binds it on, through Extends, or a node holding a row of
+  it. A node without it reads it as empty.
+- **References.** `[@Price]` reads THIS's Price; `list[Price]` reads Price across a list's rows: a node's
+  rows, a search node's results, or a tag's nodes. A link to a tag where a list is taken stands for its
+  carriers, the live nodes carrying it or a tag at or below it, each once, in `blocks.rowid` order
+  (`formula-tag-lists.ts`). A name typed in brackets with no link is a `field-name` node, `#NAME?`
+  (`unknown-field`); a property in the Trash is `#REF!` (`field-gone`); a property's own formula read as a
+  value is `#VALUE!` (`per-node`). A Multi property gives its first value.
+- **THIS.** For a computed value, the node it is for. For a formula value, the formula's own place when it
+  has one, else the first live holder of the value (`selfOf`), else itself.
+- **Reading a property** (`KeptFields`, `formula-fields.ts`), in this order: the definition gone, `#REF!`;
+  the node without the property, empty; set by a formula, its cell; set by Created or Updated, that date
+  in the home zone; else its first value block's value through the world's `value`, so a text edit reaches
+  its readers through `byValue` with no new statement.
+- **Cells.** A value a property's formula works out is a cell, never a block, keyed `holder + ' ' + def`
+  (`formulaCellKey`, `cellKeyParts`; an id holds no space). A `KeptCell` holds its value and the ids of the
+  first two value blocks it read; any other read (a list, the clock, another node) keeps a `Reads` of its
+  own: about 440 bytes a cell. A cell is made when something reads it (a window's `read_formula_values`
+  with keys, `[@Total]` or `X[Total]` on one node, Show on a list) and kept until a rebuild or until its
+  node stops having the property. Its node's slots (whether it has each property its formula links, and
+  the first value's block) come with its evaluation, one statement for every cell of one definition a pass
+  works out (`prefetch`), and are kept nowhere. `fieldNow` and `fieldsNow` work values out keeping
+  nothing, for the connection and the snapshot. The keeper's reverse maps keep a lone reader as itself and
+  a set only from the second (`Readers`, `formula-readers.ts`).
+- **The take** hears `fields`, `tags` and `tagNames`, and two raw kinds of the main process's own, dropped
+  in the drain: `formulaDefs` (a definition changed) and `formulaTags` (a tag block placed, or its Extends
+  changed). A definition named is read again in one statement, and a changed one marks its readers
+  (`byDef`, `cellReads`), its cells and its columns stale; a node named finds its cells by their keys and
+  marks its readers (`byHolder`). A write that names nothing a formula reads runs no statement.
+- **Columns.** A property read across a kept list is a column of it (`FieldColumn`,
+  `formula-columns.ts`): a stored property keeps a kind byte, a number, its value block's hash and its place
+  in the hash order (17 bytes a row); a computed one a kind byte and a number (9), with the text or error of
+  a row that is no number. The evaluator reads a field across a list at once (`across`, `ColumnView` in
+  `formula-column-view.ts`), and `SUM`, `COUNT` and the other aggregates read the column's kept numbers
+  (the count, sum, least and greatest, kept by each change while every row is a whole number under 2^47).
+  A stored column past 5,000 stale rows is read on the search thread and lands whole (`FieldColumn.fill`).
+  A computed column is worked out a row at a time by one world moved from row to row
+  (`RowEvaluating.moveTo`), its rows' slots read 64 to a statement, in the keeper's 8 ms slices past 500
+  rows; it stands on the cycle stack as `list:<list> <def>`, so a row reading its own column is a cycle. A
+  change set stales the rows it names, found by their hashes with no statement, and they are read or worked
+  out again when next read. A tag's list places a node tagged by a binary search on rowid, with no whole
+  read, and a splice of four rows or fewer moves the columns with the list in place.
+- **The windows.** The keys of cells whose values changed go out in the change set's `formulas` array
+  beside the formula ids; `landFormulas` gives a key the topic `formula:<key>` and reads its node's row
+  again where it is on screen. Set by shows on every type, with Formula among its choices, and the
+  formula row is drawn under it (`definitionRows`' `under`); `ComputedFieldValue` (`PropertyField.tsx`)
+  draws a computed value read only, `…` while it is worked out. `=` typed in an empty value of a Free or
+  Number property whose Values are Freeform and whose Set by is You makes it a formula
+  (`equalsMakesFormula`, `takesFormula`).
+- **The property picker** (`formula_fields`, `services/formula-field-candidates.ts`) opens inside a
+  property's brackets: THIS's properties in three statements, in the order its Properties show them
+  (`SOURCE`, `OWN_DEFS`, the slots), with their values; a list's properties from its first 200 rows, the
+  most common first; a tag's in binding order. `]` typed on a name the list holds exactly picks it. Tags
+  join the node picker where a list is taken, with their carriers' count.
+- **Show, the connection and the snapshot.** Show on a list reads each row's cell through the keeper's
+  `valuesOf`, keeping it, and a formula value's result (`view-formulas.ts`). `read_node` gives a computed
+  value and a formula value's result through `computedForApp` (`connection-formulas.ts`), keeping nothing;
+  `set_property` and `clear_property` refuse a property set by a formula. The snapshot's computed values
+  come from columns the keeper holds across the lists of the tags binding each such property, from one
+  snapshot to the next (`formula-snapshot-reads.ts`, `org-sync/snapshot-computed.ts`), so a snapshot after
+  a typed digit works out the rows it changed; they cross to the snapshot's thread as columns,
+  `{ def, rowids, texts }`.
+- **Efficiency** (`docs/efficiency-audit.md`, Formulas in properties (FX4)): a digit in a value a kept cell
+  reads runs one statement; with a SUM over a tag's property kept on a million carriers, three statements
+  and 1.4 ms; the keeper's heap is about 60 bytes a row with two stored columns and one computed; statement
+  counts are equal at 100,000 and 1,000,000 blocks.
+
 The rules this area keeps, and the tests that hold them:
 
 - **A new thing a formula reads joins the world and the keeper's take**: a kind of row, a place, a list or a
@@ -1084,6 +1170,24 @@ The rules this area keeps, and the tests that hold them:
   `formula-assist.test.ts`, `formula-pointing.test.ts`, `formula-picker-values.test.ts`,
   `statement-scans.test.ts`, `formula-perf.test.ts` (`ALEPH_PERF=1`), `e2e/formula-picker.spec.ts` and
   `e2e/formula-pointing.spec.ts` (behaviour, ARIA and the pixels of D150 in both themes).
+- **Every kept cell and column equals a keeper built from scratch** after each write
+  (`formula-fields.test.ts`'s walk at four seeds: values typed, added and removed, tags added and removed,
+  Extends toggled, rows moved under a carrier and among a list's rows, the column formula edited, Set by
+  toggled, the definition trashed and restored, a formula value made and unmade, a cycle made and broken, a
+  shared value with two holders; with the keeper's lengths lowered and every read landing late through
+  stand-ins of the thread, and with ids that share hashes). It fails with `byHolder`'s lookup taken out. A
+  new thing a property's value depends on joins it. A column's kept numbers and its splices are held to its
+  rows after each of hundreds of changes (`formula-columns.test.ts`).
+- **A computed value is never written, and the file round-trips**: `field-formula.test.ts` (the drawer's
+  `:SET_BY: formula` and its formula heading, load, save and load again equal, a rename of a property it
+  reads relabels the formula, a formula value's kind through a load, undo and redo), with the corpus's
+  invoice headings walked by every file test.
+- **A surface that shows a computed value reads it through the keeper**: `valuesOf` where it is kept,
+  `fieldNow` and `fieldsNow` where it is not (`views.test.ts`, `connection-formula.test.ts`,
+  `snapshot-format.test.ts`, `formula-field-candidates.test.ts`, statements equal at two sizes). The window's
+  side is `e2e/formula-fields.spec.ts` (Set by · Formula, a computed value, `=` in a value, the property
+  picker, Show, ARIA and D151's pixels in both themes) and `land-changes.test.ts`; the numbers are
+  `formula-perf-fields.test.ts` (`ALEPH_PERF=1`) and the catalogue's six gestures.
 - **The words an error shows** live in `@aleph/shared`'s `formula/words.ts` and are written to
   `docs/voice-and-words.md`; the snapshot's `formula` field is checked by `snapshotProblems`
   (`snapshot-format.test.ts`).

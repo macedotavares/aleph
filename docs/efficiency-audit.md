@@ -4073,6 +4073,138 @@ and their `, after` entries were written by `pnpm test:budgets --read --set --on
   in that wait now that FX3's steps bring the catalogue's 30th minute there. Its entry
   names the reason under `grows`.
 
+## Formulas in properties (FX4), measured (2026-12-11)
+
+[FX4](plans/fx4-formulas-in-fields.md) works a property's value out by a formula
+for every node that has it, and reads properties inside formulas (`[@Price]`,
+`list[Total]`). Its targets (the plan's 2.20) hold at 100,000 blocks and at a
+million alike. A value worked out is a cell in the main process's keeper, never a
+block; a property read across a list is a column of the list's kept arrays.
+
+**The keeper alone** (step 7, `services/formula-perf-fields.test.ts`, `ALEPH_PERF=1`,
+on the Mac under the measuring lock, both sizes in one run, 2026-12-10): as many
+#invoice nodes as the size, each holding its Price and Qty in value blocks of their
+own, Total set by `[@Price]*[@Qty]`.
+
+| Line | 100,000 | 1,000,000 | Target |
+|---|---|---|---|
+| A digit in a Price a kept Total reads | 1 statement, 0.11 ms | 1 statement, 0.07 ms | 4, 3 ms |
+| The same, `SUM([[#invoice]][Total])` kept | 3 statements, 0.3 ms | 3 statements, 1.4 ms | 16 ms; 150 ms |
+| A write naming nothing a formula reads | 0 statements, 0.02 ms | 0 statements, 0.01 ms | 0 |
+| A key in Total's formula, 1,000 cells kept | 3 statements, 12.0 ms; the column landed in 201 ms | 3 statements, 12.0 ms; landed in 1,868 ms | 16 ms; 1 s at 100,000 |
+| The same, `COUNT(CHILDREN)` | 4 statements, 13.1 ms; landed in 661 ms | 4 statements, 14.0 ms; landed in 6,802 ms | 16 ms; 3 s at 100,000 |
+| The SUM made: the main process's longest hold | 8.5 ms | 10.5 ms | 16 ms |
+| The SUM made: landed | 181 ms | 2,289 ms | 1 s; 8 s |
+| A node tagged while the list is kept | 3 statements, 0.5 ms (the slowest of five 1.1 ms), no whole read | 3 statements, 2.0 ms (5.9 ms), no whole read | 3, 16 ms, none |
+| The keeper's heap, two stored columns and one computed | 55.5 bytes a row, 5.3 MB | 60.8 bytes a row, 58.0 MB | 68 bytes; 100 MB |
+| 10,000 cells kept | 4.40 MB | 4.38 MB | 5 MB |
+
+The SUM equals the index's own sum at both sizes. The first run missed five lines,
+each by more than half (the SUM read a row at a time, a cell 2.5 KB, a list holding
+every carrier's name); the plan's step 7 has the three runs and what each part
+changed: a field across a list read at once, a cell holding its value and two ids, a
+list holding kinds and numbers and reading a row's text from its block when a formula
+asks, a column landed whole, a row put in or taken out in place. FX2's and FX3's
+lines ran again on the last code, all met: a digit in a SUM over 999,000 rows takes
+35.5 ms against 150, and the keeper's heap is 25 bytes a row against 64.
+
+**The reads steps 9 and 10 added** (step 11, part 3, the same file's second
+`describe`, at 100,000 invoices, 300,000 blocks, under the snapshot's limit of
+400,000; three runs):
+
+| Line | Measured | Target |
+|---|---|---|
+| `formula_fields`, THIS in a formula value | 3 statements, 0.16 ms (the slowest of five 2.2 to 2.3 ms); at a million 3 statements, 0.10 ms | 3 statements |
+| `formula_fields`, a list's first 200 rows | 12 statements, 0.47 ms; at a million 0.42 ms | 10 ms |
+| `read_node` of an invoice (MCP) | 45 statements, 10.2 to 10.4 ms; at a million 45 statements, 128 ms | the same statements at every size |
+| The first snapshot since launch, the thread's reads | 684 to 700 ms | on the thread |
+| The first snapshot, the main process's slices | 1,566 statements, 210 to 215 ms; the longest turn 8.4 to 8.9 ms | 16 ms a turn |
+| The first snapshot, a node added | 2.82 to 2.85 µs | 3 µs |
+| The snapshot after a digit typed, the main process's slices | 3 statements, 40 to 42 ms; the longest turn 8.1 ms | 16 ms a turn |
+| The snapshot after a digit typed, a node added | 1.07 to 1.08 µs | 3 µs |
+
+The first measure of these reads missed two lines (THIS in 18 to 28 statements, a
+snapshot's node at 10.5 µs); part 3 built both again, THIS in three statements and
+the snapshot's values from the keeper's columns, crossing to the thread as columns. The
+first snapshot's margin is thin (18 runs of 19 read 2.79 to 2.95 µs); the next cut is
+a formula over two stored columns worked out from the columns alone. `read_node`'s
+128 ms at a million is one of its statements reading with the workspace's size, with
+no target holding it.
+
+**The tags' lineage, kept as tables** (macedotavares/aleph-backlog#1526, migration
+v52). Step 11 found that a statement reading `tag_lineage` or
+`effective_tag_properties`, then views, walked every live tag whatever it asked: 2.8
+ms with 100 live tags, 26 ms with 300, 109 ms with 600. Every reader paid it: the
+keeper's slots and row holders, the property picker, the snapshot's build, and
+outside formulas the tag counts, search, the tag schema and the tagged window. With
+300 tags at 20,000 invoices THIS took 35 ms and the first snapshot 10.7 s. As tables
+kept by triggers, a read costs the rows it returns: 0.001 to 0.009 ms at each of those
+sizes. What a write pays the triggers:
+
+| Write | Cost |
+|---|---|
+| A tag made that no link names | 0.15 to 0.35 ms, with its transaction |
+| An Extends link made | 0.10 ms |
+| A binding made, taken or changed | 0.08 ms at every size |
+| A link taken or given other ends, a linked tag made live or taken from the live ones (both tables made again) | 0.5 ms with 100 tags, 1.8 with 300, 3.8 with 600, 21 with 3,000 |
+
+The last row is the one cost that grows with the tags. With 300 tags beside #invoice
+at 100,000 invoices, THIS takes 3 statements and 0.19 ms, `read_node` 46 statements,
+and the first snapshot 1,566 statements in 190 ms with turns of 8.3 ms.
+
+**The gestures in the catalogue** (step 11, part 5, `audit/gestures.spec.ts`, after
+FX3's steps; a scratch build with the search model set aside, under the measuring
+lock, the six steps alone on each budget workspace, 2026-12-10 22:35 to 22:53).
+Counts are calls / trips / statements / files / bytes / renders; answer and hold for
+the smaller workspace, in ms.
+
+| Gesture | 9,847 blocks | 28,397 blocks | Answer, hold |
+|---|---|---|---|
+| open a node with a property set by a formula | 64 / 29 / 354 / 0 / 0 / 1,150 | 64 / 29 / 354 / 0 / 0 / 1,150 | 24, 14 |
+| type a digit in a value a property's formula reads | 12 / 8 / 481 / 3 / 876 / 145 | 12 / 8 / 497 / 3 / 876 / 129 | 8, 62 |
+| type = in an empty value | 55 / 27 / 1,541 / 3 / 1,605 / 1,793 | 56 / 28 / 1,615 / 3 / 1,606 / 1,793 | 10, 28 |
+| type a formula in a value | 45 / 32 / 1,945 / 3 / 1,382 / 925 | 45 / 32 / 1,961 / 3 / 1,382 / 925 | 6, 33 |
+| edit a property's formula | 21 / 17 / 1,349 / 3 / 13,393 / 487 | 22 / 18 / 1,405 / 3 / 13,393 / 474 | 6, 43 |
+| a number a SUM over a tag's property reads typed | 12 / 8 / 470 / 3 / 1,181 / 145 | 12 / 8 / 486 / 3 / 1,181 / 145 | 13, 35 |
+
+Every answer and hold is under the 250 ms line; no statement reads a large table
+whole. Each ceiling is the small size's count. Two gestures take a ceiling of their
+own at the grown size, each apart by more than the slack and by under the share that
+asks for a reason: "type = in an empty value" (the search nodes on screen run again
+after the write) and "edit a property's formula" (its column worked out again for the
+426 and the 1,276 nodes that have it, 1 statement and 20). No other entry of
+`audit/budgets.json` moved.
+
+**The tag gestures, measured again after #1526** (a scratch build of `dec5c158`, the
+search model set aside, under the measuring lock, 2026-12-11 00:28 to 00:59). The
+lineage's triggers run inside every write that moves a tag, so the catalogue's tag
+gestures ran alone on both budget workspaces: "a tag", "delete the tag on the most
+rows", "undo the tag deleted" and "cancel the tag deleted" by `AUDIT_ONLY`, and "tag
+a row" with the eight writing steps before it, which put the caret on the day.
+Their results went into the last whole runs' (FX3's of 2026-12-10) for
+`pnpm test:budgets --read`. Counts are calls / trips / statements / files / bytes /
+renders, then the same before #1526 (that whole run), answer and hold in ms:
+
+| Gesture | 9,847 blocks | 28,397 blocks | Before #1526, 9,847 / 28,397 | Answer, hold |
+|---|---|---|---|---|
+| a tag | 66 / 51 / 1,511 / 0 / 0 / 2,133 | 66 / 51 / 1,511 / 0 / 0 / 2,105 | statements 1,516 / 1,516 | 12, 21 |
+| tag a row | 26 / 25 / 1,799 / 3 / 20,987 / 1,466 | 26 / 25 / 1,844 / 3 / 20,987 / 1,536 | statements 1,856 / 1,903 | 2, 53 |
+| delete the tag on the most rows | 29 / 26 / 39,536 / 8 / 3,220,851 / 2,773 | 29 / 26 / 117,091 / 8 / 9,596,715 / 3,217 | statements 39,913 / 117,818 | 23, 107 |
+| undo the tag deleted | 38 / 34 / 72,427 / 8 / 3,310,447 / 2,796 | 37 / 34 / 205,754 / 8 / 9,867,674 / 3,281 | statements 71,826 / 206,658 | 559, 88 |
+| cancel the tag deleted | 168 / 46 / 4,814 / 0 / 0 / 3,430 | 168 / 46 / 4,840 / 0 / 0 / 3,430 | statements 4,851 / 4,876 | 4, 26 |
+
+No count rose past its ceiling, and no line is new among the failures: `--read`
+names 93 where FX3's runs named 105. "tag a row"'s statements came back under their
+ceilings (1,825 and 1,869). The tag gestures' lines still red are older ones, each
+equal or lower than before: Cancel's trips, statements and renders (#1491), and the
+one statement of the delete and its undo that `budget-check.ts` reads as a read of
+`blocks` whole (`kept-counts.ts`' walk of `tag_extends` from the tags named, whose
+plan names `b`: the same statement, plan and count before #1526). The delete's and
+the undo's files and bytes are lower here because the steps before them, which write
+FX's rows on the busiest day, did not run; they are no measure of #1526. The undo's
+answer, 559 ms (741 ms before), is not timed: its entry's wait names E83, the undo
+showing nothing until its slices land.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

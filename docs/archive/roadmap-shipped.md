@@ -2449,3 +2449,33 @@ cuts to the renders the picker's arrival had raised. Three gestures joined the e
 budgets. At a million blocks a word half the blocks hold, in a number place, takes 33 ms against a target of 25,
 the near rows' read of the dictionary every search shares (macedotavares/aleph-backlog#1504). What is left for
 later is in the plan's "Left for later". The version rises to 0.1.72.
+
+## Phase 1, FX4 — formulas in properties (✅ shipped 2026-12-11)
+
+From the roadmap's FX table:
+
+| FX4 | Formulas in fields: a value that is a formula, a field set by a formula for every block with it, `[@Field]` and `list[Field]` | L |
+
+**Decide first** (FX4): a field set by a formula on its definition, for every tag that binds it, or on one
+tag's binding, as a calculated column belongs to one Table. Answered in the plan (2.1): on the definition, for
+every tag that binds it, since a property is one thing shared by every tag that binds it; a per-binding formula
+can come later through one function (`columnFor`).
+
+What shipped (`docs/plans/fx4-formulas-in-fields.md`, As built; the engine's description is `docs/engine.md`,
+Formulas, Formulas in properties; the spec's is §6.8, Properties). On a property, Set by · Formula, on every
+type, puts a formula row under the setting; its formula, such as Total `=[@Price]*[@Qty]`, works out the value
+for every node that has the property, shown read only in the node's Properties and never written to the node;
+Set by turned back keeps the formula, hidden. `=` typed in an empty value of a Free or Number property makes
+that value a formula. `[@Price]` reads THIS node's property and `list[Total]` a property across a list's rows,
+a tag's nodes among them (`=SUM([[#invoice]][Total])`); a property is linked by its definition, so a rename
+keeps the formula. The file writes `:SET_BY: formula` and the formula as the definition's first formula row,
+and a formula value keeps its kind through a load (`LOAD_VERSION` 38). Inside a property's brackets the picker
+lists the properties with their values, and tags join it where a list is taken. Show on a list, `read_node`
+and the phone's snapshot show the values worked out; `set_property` and `clear_property` refuse them. The
+keeper holds a value as a cell of about 440 bytes and a property across a list as a column of 9 or 17 bytes a
+row, read at once by the aggregates: every line of the plan's 2.20 is met at 100,000 and 1,000,000 blocks, the
+heap at 61 bytes a row against 68, after three runs of step 7 that rebuilt the cells, the columns and the
+lists. The tags' lineage became tables kept by triggers on the way (macedotavares/aleph-backlog#1526, migration
+v52), since every reader of the views paid for every live tag. Six gestures joined the efficiency catalogue
+with budgets, and no ceiling rose. What is left for later is in the plan's "Left for later". The version rises
+to 0.1.73.

@@ -960,6 +960,7 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
     - The describe times the first snapshot with the thread's reads apart, as the first describe times a column's landing, and the snapshot after a typed digit.
   - **Found, and left** (for the main session to file):
     - **The lineage views cost the square of the tags.** A statement that reads `tag_lineage` or `effective_tag_properties` (V27) takes 3.1 ms in a workspace with 100 live tags, 28 ms with 300 and 114 ms with 600, whatever it asks. The fixture has one tag, so no line here shows it. Every reader pays it: the slots' and the row holders' reads (`SLOT`, `SLOTS` and the `ROW_HOLDERS` statements, through `BINDING_TAGS`), `OWN_DEFS`, the snapshot's build, and outside formulas `kept-counts.ts`, `search.ts`, `tag-schema.ts`, `tag-fields.ts`, `typed-field-rows.ts` and `tagged-window.ts`. With 300 tags added to the perf fixture at 20,000 invoices, THIS took 35 ms for its 3 statements, `read_node` 347 statements, and the first snapshot's 316 statements 10.7 s, with turns of 35 ms; with none, 0.16 ms, 45 and 47 ms. A probe with the view's live tags marked `MATERIALIZED` gave the same rows in 0.16, 0.5 and 1.0 ms at 100, 300 and 600 tags: one migration that makes both views again. It changes the index's schema and every reader's plan, so it is its own item, ahead of FX4's ship.
+      *Done with macedotavares/aleph-backlog#1526 (`42883467`, 2026-12-10):* migration v52 makes `tag_lineage` and `effective_tag_properties` tables under the same names, kept by triggers inside each write and filled by a load, so a read costs the rows it returns (0.001 to 0.009 ms at 100, 300 and 600 tags). With 300 tags beside #invoice at 100,000 invoices, THIS takes 3 statements and 0.19 ms, `read_node` 46 statements, and the first snapshot 1,566 statements in 190 ms with turns of 8.3 ms. The per-write costs are in `docs/efficiency-audit.md`, Formulas in properties (FX4).
     - `read_node` takes 128 ms at 1,000,000 invoices for the same 45 statements that take 10 ms at 100,000: one of its statements reads with the workspace's size. No target holds it.
 - **Part 4, a name in the property picker's read** (`557a3e78`). The catalogue's first run of "type a formula in a value" counted 9 statements reading a large table whole, one for each key typed inside the brackets. `OWN_DEFS` named one of its parts `b`, the alias its first part gives `blocks`, and the rule resolves a plan's names through the statement's aliases (`db/whole-scans.ts`), so the plan's scan of that part read as a scan of `blocks`. The part is `binds` now; the plan read no large table whole before or after. The test that holds THIS to three statements asks each one's plan and holds it to the budgets' rule, and fails on the old name. `statement-scans.test.ts` does not run the property picker's reads or the snapshot's: it stands at 989 lines, and the case belongs there once it has room.
 - **Part 5, the catalogue and the budgets.** The six steps joined `audit/gestures.spec.ts` after FX3's, with the set-up the plan lists, through the channels (`invokeIn`, new in `audit/harness.ts`, which the harness's own read of the semantic index's state now uses too). What differs from the list above:
@@ -1020,6 +1021,30 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
 - A ux-writing pass over every new string.
 - `pnpm check:ratchet` shows no rise.
 - The main session asks the user, then runs the full unit suite.
+
+**As built (2026-12-11)** (an Opus 5.5 executor). The docs in the list above are written: `docs/engine.md`'s "Formulas in properties" with its three rules, and its world's line on a property read; `docs/spec.md` §6.8's heading, "Properties" and "Not built", with §5's Set by paragraphs; `docs/copy-audit.md`'s section "Formulas in properties (FX4)" (FF1 to FF14) and F17 marked removed; `docs/voice-and-words.md`'s row "set by a formula"; `docs/efficiency-audit.md`'s "Formulas in properties (FX4), measured", from steps 7 and 11 and #1526; design-system D151; the roadmap's mark in the table, the queue line and phase 1's summary, with the stage's row and its Decide first note moved to the archive's write-up. The version is **0.1.73** with the local tag `v0.1.73`. The final `ux-writing` pass over the strings steps 1 and 8 to 10 wrote changed none; three differ from 2.19's drafts, as steps 1 and 10 say (`unknown-field`, `per-node` and the MCP's refusal).
+- **The summary.** FX4 built, in twelve steps: the types, keys and words (1); the bare name in brackets, the evaluator's field reads and the caret in brackets (2); Set by · Formula on every type with its formula row, and the corpus's invoice (3); the keeper's cells and property reads (4); a property's column on a kept list, a tag's nodes as a list, and the thread's reads (5); the window's landing of a cell's key (6); the targets measured, met after three runs that rebuilt the cells, the columns and the lists, and a formula value's kind kept through a load (`LOAD_VERSION` 38) (7); Set by, the computed value and `=` in a value in the window (8); the property picker and tags in the picker (9); Show, the MCP, the snapshot and the phone (10); the reads steps 9 and 10 added, rebuilt and measured, and the catalogue's six gestures with their budgets (11); and this release (12). Every line of 2.20 is met at 100,000 and 1,000,000 blocks. The tags' lineage became tables on the way (#1526). No ceiling rose.
+- **Left for later** (the main session files each):
+  - search, sort, group and filter by a property set by a formula (Open question 1);
+  - a formula value in a Date or Yes/No property (Open question 2);
+  - a formula on one tag's binding of a property (2.1's seam, `columnFor`);
+  - every value of a property with several values (a reference reads the first);
+  - releasing the cells no window shows (section 5's known risk: about 440 bytes a cell, kept until a rebuild);
+  - leaving rows under a definition out of search (2.16);
+  - a faint value on property pills (2.15);
+  - pointing at a tag, and `formulaFits`' tag fit (step 11);
+  - Set by · Formula in the settings, a tag and its property picked in the picker, and Show turned on for a property set by a formula as gestures of their own in the catalogue (step 11);
+  - `read_node` at a million invoices, 128 ms for the 45 statements that take 10 ms at 100,000 (step 11);
+  - the first snapshot's thin margin, 2.8 to 2.95 µs a node against 3: a formula over two stored columns worked out from the columns alone (2.13's plain column) is the next cut (step 11);
+  - `statement-scans.test.ts` running the property picker's and the snapshot's reads, once it has room (step 11, part 4);
+  - two unit tests red before FX4 began, at FX3's ship commit already: `long-reload.test.ts`' "a try whose texts pass a million characters reads its files in one task and compares in the next" (its large-try log line counted 0 for 1), and `scripts/quality/depcruise-gate.test.ts`' "lists no more violations of a rule than the baseline counts" (`components-not-services` 81 listed against 80 in the baseline of 2026-12-09, a gate's file this stage leaves alone).
+- **Fixed on the way, before this commit.**
+  - *A quit's last snapshot waited on a turn of the loop* (`ff28d0d7`). Step 11's part 3 gave `ComputedReads.values` a turn of the loop after the columns land, and took it with nothing asked too, in every workspace with no property set by a formula. The unit tests that quit under fake timers, which hold `setImmediate`, waited forever: the three of macedotavares/aleph-backlog#1529 (`long-write`'s "a quit in the middle", `labels-catch-up`'s two) and three more (`labels-steps`' two, `long-reload`'s "a quit in the middle"). Bisected from FX3's ship to `0e252c0e`. With nothing asked the run answers in its turn; `snapshot-format.test.ts` gains the case, which fails with the turn put back.
+  - *`file-nodes.test.ts`' upgrade case ran v52 twice* (`dec5c158`): it rewound `user_version` to 49 and opened the index again, and #1526's v52 can't make its tables over tables. The case runs v50 alone, as `db/kept-fills.test.ts` runs the other fills.
+- **Release checks.**
+  - *The full unit suite* (`pnpm test:guarded --full`, at `42883467`, under the measuring lock, 34 minutes): 473 files, 6,467 tests: 6,427 passed, 9 failed, 1 expected fail, 30 skipped. Seven of the nine were FX4's and #1526's, fixed in the two commits above and run again with the snapshot's, the keeper's and the quit tests' files: 10 files, 152 passed. The two left are older than FX4 (Left for later).
+  - *The tag gestures' budgets after #1526*, on a scratch build of `dec5c158`: no count past its ceiling and no new line among `--read`'s failures, 93 where FX3's runs named 105 (`docs/efficiency-audit.md`, Formulas in properties (FX4)).
+  - `e2e/packaged-app.spec.ts` against the stage's scratch build is the main session's, before it pushes the tag.
 
 ## 4. Verification
 
@@ -1096,19 +1121,20 @@ Each has a default already taken. The plan builds the default.
 
 In your Aleph, once the main session rebuilds it:
 
-1. In Properties, make Price (Number), Qty (Number) and Total (Number).
-2. On Total, set Set by to Formula. Expect a row with `=` to appear under Set by, with the caret after it.
-3. Type `[@`. Expect Price and Qty in the list. Pick Price, type `*`, type `[@`, then pick Qty. Leave the row.
-4. In Tags, make `#invoice` and give it Price, Qty and Total.
-5. Make a row "Invoice 1", tag it `#invoice`, and set Price 12 and Qty 3. Expect Total to show 36, read only.
-6. Change Qty to 4. Expect Total to show 48 at once.
-7. On today, type `=SUM(`. Expect `#invoice` under Tags. Pick it, type `[`, pick Total, then type `])`. Expect 48. Add a second invoice with Price 10 and Qty 1. Expect 58.
-8. On an invoice, give a Free property Note the value `=[@Price]*2`. Expect 24.
-9. In Total's formula, add `+[@Total]`. Expect `#REF!` with words on hover. Undo.
-10. Rename Price to Unit price. Expect the formula to read Unit price and the totals to stay.
-11. Put Total in the Trash. Expect today's SUM to show `#REF!`. Undo. Expect 58.
-12. On a list of invoices, choose Show · Total. Expect each total beside its row.
-13. On the phone, after its rebuild, expect an invoice to show its Total.
+1. In Properties, make Price (Number), Qty (Number), Total (Number) and Note (Free).
+2. In Tags, make `#invoice` and give it Price, Qty and Total.
+3. On Total, set Set by to Formula. *Expected:* Values and Default go, and a row with `=` appears under Set by, with the caret after it.
+4. Type `[@`. *Expected:* a list headed Properties holds Price and Qty. Pick Price, type `*`, then type `[@qty]`: the `]` puts Qty in. Press Esc.
+5. Make a node "Invoices" with a row "Invoice 1" under it, tag the row `#invoice`, and set Price 12 and Qty 3. *Expected:* Total shows 36, faint while it works out, read only; hovering it says "Set by a formula".
+6. Change Qty to 4. *Expected:* Total shows 48 at once.
+7. On today, type `=SUM(invo`. *Expected:* `#invoice` under Tags, with "1 node". Pick it, type `[`, pick Total, then type `)` and press Esc. *Expected:* 48. Add a second row under Invoices, tagged `#invoice`, with Price 10 and Qty 1. *Expected:* 58.
+8. On Invoice 1, add Note and type `=[@Price]*2` in its empty value. *Expected:* the value becomes a formula and shows 24. In a Date property, `=` types as a character.
+9. In Total's formula, add `+[@Total]`. *Expected:* `#REF!`, with its words on hover. Press Cmd+Z.
+10. Rename Price to Unit price. *Expected:* the formula reads Unit price and the totals stay.
+11. Put Total in the Trash. *Expected:* today's SUM shows `#REF!`. Press Cmd+Z. *Expected:* 58.
+12. Open Invoices, open its View options by the button beside its title, and under Show turn on Total. *Expected:* 48 and 10 beside the rows. Sort by and Group by don't offer Total.
+13. With Claude connected to Aleph (Settings › Connections), ask it to read Invoice 1, then to set its Total to 5. *Expected:* Total reads 48; the write is refused, saying Total is set by a formula, and nothing changes.
+14. On the phone, once it holds this build and the snapshot is written again, open Invoice 1. *Expected:* Total reads 48 and Note 24.
 
 ## Relevant paths
 

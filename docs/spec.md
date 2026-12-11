@@ -1173,7 +1173,10 @@ the task is open, 2026-10-19); it has no Multi or Default (setting Set by
 turns Multi off, so the file writes `:MULTI: false`, and the field turned
 back to You starts single, 2026-10-20), and the property clause leaves it
 out, as the Created, Edited and Done clauses read
-those times. A Date's Default copies a variable.
+those times. A Date's Default copies a variable. Since FX4 (2026-12-11) the
+Set by row shows on every type, with Formula among its choices: a
+property set by a formula works out its value for each node from one
+formula on the definition (§6.8, Properties).
 
 Blocks themselves have no type. What a block's text holds (a date, a link,
 a number) is read for search, in `blocks.type` (FD3, §6.7).
@@ -1438,8 +1441,11 @@ its settings, rows with a hollow `◦` bullet:
   included (2026-11-24).
 
 Values shows for Free and Number, Suggest saved for both while Values isn't
-Nodes; Set by for a Date; Multi and Default not for a field set by a
-variable, and Default not while Values is Nodes. Listed on the value as and
+Nodes; Set by for every type (a Date's choices the variables and Formula,
+the others' You and Formula, since FX4); Multi and Default not for a field
+set by a variable or a formula, and Default not while Values is Nodes.
+While Set by is Formula, Values, Suggest saved and the relation rows hide
+too, and the formula row shows under Set by. Listed on the value as and
 the part-of switch show for every Free field and for fixed options. A row
 under Properties is always a definition and can't be moved out; a duplicate
 name says "Another property has this name", and the row left on it goes back to the name it
@@ -2010,7 +2016,7 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3)
+### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4)
 
 A formula is a node of kind `formula` whose text works out a value from numbers and other nodes, written with
 `=` first, as a spreadsheet writes it: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`,
@@ -2021,7 +2027,8 @@ row's text, held to LibreOffice by FX1's tests. FX2 (2026-12-09) built formula r
 
 **Making one.** `=` typed alone on an empty plain row makes it a formula, at the key, as one undo step
 ("Make formula"); Backspace on `=` alone makes it plain again ("Make plain text"). The gesture works on a row
-only (a page's title keeps `=` as text), on a row with no task box and no value of a property. The row's
+and in an empty property value (below, Properties); a page's title keeps `=` as text, and so does a row
+with a task box or a row directly under a property's definition. The row's
 bullet becomes an `=` mark. A formula row can't be made a task. Enter anywhere in a formula starts a new plain
 row and leaves the formula whole, and a merge that would cut or join a formula rings the bell and changes nothing.
 Links are made by picking or pointing (below); `/` and `#` type as characters inside a formula, and the @ menu doesn't open there.
@@ -2034,8 +2041,8 @@ Links are made by picking or pointing (below); `/` and `#` type as characters in
   hides: a node's rows, its children, and the rows before the formula in its first place. A link to a node with
   rows stands for those rows where a list is taken, and a search node's rows are its results.
 - Sixteen functions: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `ABS`, `IF`, `AND`, `OR`, `NOT`,
-  `IFERROR`, `SUMIF`, `COUNTIF` and `TODAY`. Function names are English. A formula that reads a property shows
-  `#NAME?` until FX4.
+  `IFERROR`, `SUMIF`, `COUNTIF` and `TODAY`. Function names are English.
+- `[@Price]` reads THIS node's Price, and `list[Total]` a property across a list's rows (below, Properties).
 - A formula never sums itself. A formula that reads itself through other formulas is `#REF!` on each of them.
 
 **What it shows.** At rest, the row shows its name and its value (`Yearly  11 580`), or the value alone when it
@@ -2079,8 +2086,40 @@ under the pointer shows a dashed accent frame and the link cursor when it fits. 
 ever. With ⌘, ⇧, ⌥ or Ctrl held, or a touch, the click is ordinary. Once the place is filled a click is a
 click again.
 
-**Not built.** The picker, the signature and pointing in a hoisted formula's title. FX4: formulas in properties, a property set by a formula, `[@Property]` and `list[Property]`, a tag's
-nodes as a list. FX5: a formula inside a sentence, `{=…}`. Later, outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
+**Properties.** (FX4, `docs/plans/fx4-formulas-in-fields.md`.) A property's value can be worked out by a
+formula, as a spreadsheet's calculated column works out each row.
+
+- *A property set by a formula.* On a property, Set by · Formula (on every type) puts a row with `=` under
+  the setting with the caret after it; its formula, such as Total `=[@Price]*[@Qty]`, works out the value for
+  every node that has the property: each node a tag it carries binds it on, and each node holding a row of
+  it. The value shows in the node's Properties read only, as a time Aleph sets shows, `…` while it is worked
+  out, an error's token with its words on hover; nothing is written to the nodes. While Set by is Formula
+  the settings show Type, Set by and the formula; Multi, Values, Default and Fill from the parent hide. Set
+  by turned back keeps the formula, hidden, and the values the nodes held before come back. The file writes
+  `:SET_BY: formula` on the definition and the formula as its first formula row.
+- *A value that is a formula.* `=` typed alone in an empty value of a Free or Number property whose Values
+  are Freeform makes that value a formula row, with its result at rest; Backspace on `=` alone makes it
+  plain again. In a Date, Yes/No, fixed-options or Nodes property `=` types as a character. THIS is the
+  value's node, the first made when the value is shared.
+- *References.* `[@Price]` reads THIS node's Price; `list[Total]` reads Total across a list's rows (a node's
+  rows, a search node's results, or a tag's nodes: `=SUM([[#invoice]][Total])` on a day). A property is
+  linked by its definition, so a rename keeps the formula. A node without the property reads it as empty,
+  and a property with several values gives its first. A property in the Trash shows `#REF!`, a name typed
+  in brackets with no link `#NAME?`, a property's own formula read as a value `#VALUE!`, and `[@Total]` in
+  Total's own formula `#REF!` as a cycle.
+- *Picking.* Inside a property's brackets (`[@`, or `[` after a list) a list headed Properties offers the
+  node's properties, or the list's, each with its value where it has one; Enter, Tab or a `]` typed on a
+  name the list holds puts in its link. Where a list is taken the picker offers tags too, under Tags, each
+  with how many nodes carry it.
+- *Elsewhere.* Show on a list shows a computed value and a formula value's result beside each row; Sort and
+  Group leave a property set by a formula out. `read_node` gives the value worked out, `tags_and_properties`
+  the property's formula, and `set_property` and `clear_property` refuse to write it. The phone shows each
+  computed value and each formula value's result, worked out by the Mac and carried in the snapshot.
+
+**Not built.** The picker, the signature and pointing in a hoisted formula's title. Search, sort, group and
+filter by a property set by a formula; a formula value in a Date or Yes/No property; a formula on one tag's
+binding of a property; every value of a property with several values; pointing at a tag. FX5: a formula
+inside a sentence, `{=…}`. Later, outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
 `UNIQUE`, `XLOOKUP`, the text and date functions, `PARENT`, `SIBLINGS`, number formats per formula, keeping a value
 as a plain row, the MCP making formulas, and scripts (a sandboxed JavaScript function called from formulas,
 decided once formulas ship). The instance never evaluates a formula: evaluation is the client's.
