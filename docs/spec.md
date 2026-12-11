@@ -1577,7 +1577,9 @@ tag's inherited fields first, then the fields no tag binds. An empty
 required field shows a `+` row in the table. An empty optional field shows
 only as a "+ Name" chip in the tray above the table: a click opens it in the
 table with the caret on its `+` row, and it stays there, as does a field
-whose last value goes, until the section next mounts. × on a tag's field
+whose last value goes, until the section next mounts. A field Aleph sets
+shows once it has a value: Task done appears when the task is ticked, and
+shows nowhere while it is open (backlog #1558). × on a tag's field
 (Backspace on its name pill) takes its values and hides it on this block,
 whichever tag binds it, until its chip in the tray shows it again, empty;
 the tag's other blocks keep it. The block's drawer records it as

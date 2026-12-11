@@ -354,7 +354,9 @@ test('an undo takes a field’s Set by back', async () => {
 })
 
 // Task done (2026-10-19, the backlog in the workspace): a Date set by it
-// shows when the block's task was ticked, empty while it is open.
+// shows when the block's task was ticked. While the task is open it has no
+// value, and an optional field with none stays out of the table; once it
+// shows, it keeps its row while the section is mounted (backlog #1558).
 test('a Date set by Task done shows the tick, and goes empty on an untick', async () => {
   const SHIP = id(30)
   const DONE_AT = id(31)
@@ -375,7 +377,6 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
     const row = page.locator(`.outline-item-row[data-row-block-id="${SHIP}"]`).first()
     await row.locator('.outline-item-bullet').first().click()
     const cell = page.locator(`.property-field-system[data-field-property-id="${DONE_AT}"]`)
-    await expect(cell).toHaveText('')
     await row.locator('.task-checkbox').first().click()
     const d = new Date()
     const month = d.toLocaleString('en-GB', { month: 'long' })
@@ -383,6 +384,65 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
     await expect.poll(() => valuesOf(ws, SHIP)).not.toContain('feito:')
     await row.locator('.task-checkbox').first().click()
     await expect(cell).toHaveText('')
+  } finally {
+    await ws.close()
+  }
+})
+
+// Backlog #1558: a tag put on a fresh row brings its required field into
+// the row's Properties table, and its optional ones wait as chips in the
+// tray above it, a Boolean among them. An optional Date set by Task done
+// has no value while the task is open and nothing to type into, so it
+// shows nowhere until the tick sets it.
+test('a tag typed on a fresh row puts its required field in the table and leaves its optional ones out', async () => {
+  const ORDER = id(40)
+  const CLIENT = id(41)
+  const DETAIL = id(42)
+  const URGENT = id(43)
+  const DONE_AT = id(44)
+  const source =
+    heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+    heading(3, 'Order the paper', ORDER) +
+    heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+    heading(3, 'pedido', id(45), ':TASK: on\n') +
+    heading(4, 'Fields', id(46), ':KIND: fields\n:REQUIRED: cliente\n') +
+    `***** [[ref:${CLIENT}][cliente]]\n` +
+    `***** [[ref:${DETAIL}][detalhe]]\n` +
+    `***** [[ref:${URGENT}][urgente]]\n` +
+    `***** [[ref:${DONE_AT}][feito]]\n` +
+    heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+    heading(3, 'cliente', CLIENT, ':TYPE: free\n:MULTI: false\n') +
+    heading(3, 'detalhe', DETAIL, ':TYPE: free\n:MULTI: false\n') +
+    heading(3, 'urgente', URGENT, ':TYPE: boolean\n:MULTI: false\n') +
+    heading(3, 'feito', DONE_AT, ':TYPE: date\n:MULTI: false\n:SET_BY: done\n')
+  const ws = await launchWith(source)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await page.locator('.block-editor-input', { hasText: /^Order the paper$/ }).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' #pedi', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('pedido')
+    await page.keyboard.press('Enter')
+
+    // The table holds the required field alone; the tray, the optional
+    // fields the user can fill.
+    const table = page.locator('.property-table-row .property-table-key')
+    await expect(table).toHaveText([/^cliente$/i])
+    const tray = page.locator('.property-tray')
+    await expect(tray).toContainText('Detalhe')
+    await expect(tray).toContainText('Urgente')
+    await expect(tray).not.toContainText('Feito')
+    const cell = page.locator(`.property-field-system[data-field-property-id="${DONE_AT}"]`)
+    await expect(cell).toHaveCount(0)
+
+    // The tick gives Task done its value, and its row joins the table.
+    const row = page.locator(`.outline-item-row[data-row-block-id="${ORDER}"]`).first()
+    await row.locator('.task-checkbox').first().click()
+    const d = new Date()
+    await expect(cell).toContainText(`${d.getDate()} ${d.toLocaleString('en-GB', { month: 'long' })}`)
+    await expect(table).toHaveText([/^cliente$/i, /^feito$/i])
   } finally {
     await ws.close()
   }

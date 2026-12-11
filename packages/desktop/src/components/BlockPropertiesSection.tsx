@@ -7,6 +7,7 @@ import { PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useBlockProperties } from '../hooks/useBlockProperties.js'
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
+import { useBlock } from '../hooks/useBlock.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useTags } from '../hooks/useTags.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
@@ -22,6 +23,7 @@ import { useTagColors } from '../hooks/useTagColors.js'
 import { useCanTick } from '../hooks/useCanTick.js'
 import { tagTintVar } from '../lib/tag-tint.js'
 import { formatPropertyName } from '../lib/property-display.js'
+import { fieldHasValue, fieldPlace } from '../lib/property-tray.js'
 import { fieldFocusKey, fieldSettingsCollapseKey, propertiesCollapseKey } from '../lib/property-keys.js'
 import { Icon } from './Icon.js'
 
@@ -63,39 +65,36 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
 
   // A tag's optional field the block leaves empty waits in the tray above
   // the table, as a chip; a required one stays in the table, where it says
-  // "Required". A chip opens its field in the table with the caret on its
-  // + row, and a field that had a value keeps its row when the value goes,
-  // however it went, so the caret has its + row to land on and a selection
-  // deleted over the table leaves the names. Both last while the section
-  // is mounted.
+  // "Required". A field Aleph sets shows once it has a value: Task done
+  // once the task is ticked (backlog #1558). A chip opens its
+  // field in the table with the caret on its + row, and a field that had a
+  // value keeps its row when the value goes, however it went, so the caret
+  // has its + row to land on and a selection deleted over the table leaves
+  // the names. Both last while the section is mounted (`lib/property-tray.ts`).
+  // The node's times are read only for a field whose variable may yield
+  // nothing (Task done): Block created and Last edited always have a value.
+  const readsTimes = properties.some(p => p.propertySetBy !== null && !fieldHasValue(p, null))
+  const { block } = useBlock(blockId, readsTimes)
+  const holder = block === null ? null : { createdAt: block.createdAt, updatedAt: block.updatedAt, closedAt: block.closedAt ?? null }
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
   const open = useCallback((id: string) => {
     setOpened(prev => (prev.has(id) ? prev : new Set(prev).add(id)))
   }, [])
-  const newlyFilled = properties.filter(p => p.values.length > 0 && !opened.has(p.id))
+  const newlyFilled = properties.filter(p => fieldHasValue(p, holder) && !opened.has(p.id))
   if (newlyFilled.length > 0) setOpened(new Set([...opened, ...newlyFilled.map(p => p.id)]))
-  // A field set by a system variable is never empty: it shows the variable
-  // (docs/plans/system-variables.md).
-  const waitsInTray = useCallback((p: BlockProperty) => (
-    p.source === 'tag' && p.values.length === 0 && p.isRequired !== true && !opened.has(p.id) &&
-      p.propertySetBy === null
-  ), [opened])
+  const placeOf = (p: BlockProperty) => fieldPlace(p, fieldHasValue(p, holder), opened.has(p.id))
 
   // The tray also holds the tag fields × took off this block (P3). The read
   // hands them out marked `hidden`, inherited ones included, and their chip
   // shows one again, empty.
-  const trayFields = useMemo(
-    () => properties
-      .filter(p => p.hidden === true || waitsInTray(p))
-      .sort((a, b) => a.key.localeCompare(b.key)),
-    [properties, waitsInTray],
-  )
+  const trayFields = properties
+    .filter(p => placeOf(p) === 'tray')
+    .sort((a, b) => a.key.localeCompare(b.key))
 
   // A tag's field leaves the table when the user detaches its key pill
   // (`removeProperty`). A field no tag binds any more (`trashed`) leaves
   // once empty, since no tag gives it.
-  const visible = properties.filter(p =>
-    p.hidden !== true && !waitsInTray(p) && (p.source !== 'trashed' || p.values.length > 0))
+  const visible = properties.filter(p => placeOf(p) === 'table')
 
   // The table's rows for the visible-rows model (`lib/visible-rows.ts`):
   // each field's key cell (a hidden row), its values, and its add row while

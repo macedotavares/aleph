@@ -1085,7 +1085,10 @@ property set by a formula for every node that has it, and references to properti
   `fieldSetBy(raw, type)` (`property-definitions.ts`), `'formula'` on every type. Every rule for a property
   set by something holds for it: no Default, no Fill from the parent, Multi off, never required
   (`getMissingRequiredProps`), left out of search's property clause, and out of Sort and Group (Show lists
-  it).
+  it). In a node's Properties it shows once it has a value: a system variable that yields none for the
+  node (Task done while its task is open) leaves it out of the table and out of the tray, since it has
+  nothing to type, and the tick brings its row (`lib/property-tray.ts`, `property-tray.test.ts`, backlog
+  #1558).
 - **Who has a property**: a node a tag it carries binds it on, through Extends, or a node holding a row of
   it. A node without it reads it as empty.
 - **References.** `[@Price]` reads THIS's Price; `list[Price]` reads Price across a list's rows: a node's

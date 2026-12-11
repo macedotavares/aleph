@@ -58,9 +58,9 @@ Showing 50 of 702, most imported first.
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
+- `BlockProperty` (interface) packages/shared/src/types/block.ts, 10 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 10 files
 - `FormulaSlotShape` (interface) packages/shared/src/types/formula.ts, 10 files
-- `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 
 ## packages/org
 
@@ -198,7 +198,7 @@ Showing 60 of 1635, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1764, most imported first.
+Showing 60 of 1766, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 138 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
@@ -209,7 +209,7 @@ Showing 60 of 1764, most imported first.
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 27 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
-- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 20 files
+- `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 21 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 19 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files

@@ -85,5 +85,10 @@ clause.
 
 Checks: `system-variables.test.ts` (the value, and none while open),
 `field-defaults.test.ts` (`:SET_BY: done` read and written, `closedAt` on a
-tick and gone on an untick), `e2e/field-defaults.spec.ts` (the cell empty,
-then the day of the tick, then empty again).
+tick and gone on an untick), `e2e/field-defaults.spec.ts` (the day of the
+tick, then empty again while the section stays mounted).
+
+Since 2026-12-11 (backlog #1558) a field set by Task done shows
+nowhere while its task is open: no row in the table and no chip in the
+tray, since there is nothing to type. The tick brings its row
+(`lib/property-tray.ts`).
