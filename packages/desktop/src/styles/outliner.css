@@ -617,6 +617,30 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .inline-formula[data-formula-state='error']:not(.is-open)::after {
   color: var(--danger);
 }
+/* Open under the caret (2.21): the formula's text, its marks faint, then
+   its value after a small gap, faint, an error's token in --danger and its
+   words muted after it. The value is drawn after the closing mark, which
+   holds it too (paintChip), so the caret's end of the body stays the text's.
+   Opening and closing change at once (motion rules 1 and 6: a caret move). */
+.inline-formula.is-open > .formula-mark {
+  color: var(--ink-faint);
+}
+.inline-formula.is-open > .formula-mark:last-child[data-formula-value]::after {
+  content: '→ ' attr(data-formula-value);
+  margin-inline-start: var(--space-2);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.inline-formula.is-open[data-formula-state='error'] > .formula-mark:last-child::after {
+  color: var(--danger);
+}
+.inline-formula.is-open[data-formula-words]::after {
+  content: attr(data-formula-words);
+  margin-inline-start: var(--space-2);
+  color: var(--ink-muted);
+  user-select: none;
+}
 
 /* Each chip centred on its line: its margin box as tall as the line, from
    the line's top, so a chip never makes a line taller. 19px is the chip's
@@ -2467,11 +2491,15 @@ code.inline-code {
    text's beside it is, drawn under its text. The link's box is its text's
    height plus `--link-pad` below, so the line's top sits half the leading
    above it. */
-.inline-link[data-in-selection=''] {
+/* A closed formula's value is drawn by `::after`, no text a selection paints:
+   it takes the link's band (FX5 2.25). */
+.inline-link[data-in-selection=''],
+.inline-formula[data-in-selection]:not(.is-open) {
   position: relative;
   z-index: 0;
 }
-.inline-link[data-in-selection='']::before {
+.inline-link[data-in-selection='']::before,
+.inline-formula[data-in-selection]:not(.is-open)::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -2480,6 +2508,10 @@ code.inline-code {
   height: 1lh;
   background: var(--selection);
   pointer-events: none;
+}
+/* A formula's box is its text's alone, with no pad below. */
+.inline-formula[data-in-selection]:not(.is-open)::before {
+  top: calc((100% - 1lh) / 2);
 }
 /* A link that wraps takes the band line by line, over its own box: a
    positioned band would span every line it is on. */

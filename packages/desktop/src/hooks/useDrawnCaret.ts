@@ -146,7 +146,7 @@ export function useDrawnCaret(): void {
         characterData: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-slot', 'data-selected'],
+        attributeFilter: ['data-slot', 'data-selected', 'data-formula-open'],
       })
     }
 

@@ -3,9 +3,9 @@
 //
 //   <span class="inline-formula" contenteditable="false" data-formula-key="…"
 //       data-formula-state="value" data-formula-value="1 240"
-//   ><span class="formula-mark">{=</span
+//   ><span class="formula-mark" contenteditable="false">{=</span
 //   ><span class="formula-body">…text and link pills, in the shown form…</span
-//   ><span class="formula-mark">}</span></span>
+//   ><span class="formula-mark" contenteditable="false">}</span></span>
 //
 // Closed, it is an island, as a pill is, and its value is drawn by CSS from
 // `data-formula-value` (outliner.css), so the editor's text, and every caret
@@ -97,12 +97,14 @@ export function formulaChipHtml(stored: string, pieceHtml: (p: BodyPiece) => str
   const pieces = formulaBodyPieces(stored)
   const { lead, trail } = edges(pieces)
   const body = `${lead ? ZWSP : ''}${pieces.map(pieceHtml).join('')}${trail ? ZWSP : ''}`
-  return `<span class="${FORMULA_CHIP_CLASS}" contenteditable="false"><span class="formula-mark">{=</span><span class="formula-body">${body}</span><span class="formula-mark">}</span></span>`
+  return `<span class="${FORMULA_CHIP_CLASS}" contenteditable="false"><span class="formula-mark" contenteditable="false">{=</span><span class="formula-body">${body}</span><span class="formula-mark" contenteditable="false">}</span></span>`
 }
 
+/** A mark, closed to typing even in an open chip: a key typed at the body's start went into `{=` (Chromium puts it in the text node before). */
 function markNode(text: string): HTMLSpanElement {
   const mark = document.createElement('span')
   mark.className = 'formula-mark'
+  mark.setAttribute('contenteditable', 'false')
   mark.textContent = text
   return mark
 }
@@ -132,6 +134,12 @@ function isMark(node: Node | undefined, text: string): boolean {
   return node instanceof HTMLElement && node.classList.contains('formula-mark') && node.textContent === text
 }
 
+/** Whether `chip` stands whole: its two marks, as written, around its body. A chip with a mark cut is its text again (2.22). */
+export function marksWhole(chip: HTMLElement): boolean {
+  const [open, body, close, ...more] = Array.from(chip.childNodes)
+  return more.length === 0 && isMark(open, '{=') && isMark(close, '}') && body instanceof HTMLElement && body.classList.contains('formula-body')
+}
+
 /** The text of `node`'s children, each link written as the file writes it, zero-width spaces dropped. */
 function writtenText(node: Node): string {
   let out = ''
@@ -157,8 +165,8 @@ function writtenText(node: Node): string {
  * text and its links where they stand, as text of the row.
  */
 export function readFormulaChip(chip: HTMLElement, em: Emphasis[]): FormulaReadPiece | null {
-  const [open, body, close, ...more] = Array.from(chip.childNodes)
-  if (more.length > 0 || !isMark(open, '{=') || !isMark(close, '}') || !(body instanceof HTMLElement) || !body.classList.contains('formula-body')) return null
+  const body = chip.childNodes[1]
+  if (!marksWhole(chip) || body === undefined) return null
   const stored = keptInlineBody(writtenText(body))
   const whole = `{=${stored}}`
   if (readInlineFormulaAt(whole, 0)?.end !== whole.length) return null
@@ -193,18 +201,30 @@ function paintOf(stored: string, kept: KeptFormula | undefined): { state: string
 /**
  * Paint `chip` with its cell's key and `kept`, its value (2.25): the value in
  * its place, `…` while pending, an error's token; nothing drawn in its place
- * for an empty result, which leaves the formula's text showing, faint.
+ * for an empty result, which leaves the formula's text showing, faint. A chip
+ * that reads as no formula (a string left open) has its paint taken away. The
+ * closing mark holds the value too: an open chip draws it there, after `}`,
+ * and its error's words after that (outliner.css).
  */
-export function paintChip(chip: HTMLElement, key: string, kept: KeptFormula | undefined): void {
+export function paintChip(chip: HTMLElement, key: string | null, kept: KeptFormula | undefined): void {
   const read = readFormulaChip(chip, [])
-  if (read === null) return
-  const paint = paintOf(read.body, kept)
-  setAttr(chip, 'data-formula-key', key)
+  const paint = read === null || key === null ? { state: null, value: null, words: null, name: null } : paintOf(read.body, kept)
+  setAttr(chip, 'data-formula-key', read === null ? null : key)
   setAttr(chip, 'data-formula-state', paint.state)
   setAttr(chip, 'data-formula-value', paint.value)
   setAttr(chip, 'data-formula-words', paint.words)
   setAttr(chip, 'role', paint.name === null ? null : 'img')
   setAttr(chip, 'aria-label', paint.name)
+  if (chip.lastElementChild instanceof HTMLElement) setAttr(chip.lastElementChild, 'data-formula-value', paint.value)
+}
+
+/** Each whole chip in `holder`, a copy of a selection, as the plain text another app takes (2.23): its value or its error's token, its formula while it has neither. */
+export function chipsAsValues(holder: HTMLElement): void {
+  for (const chip of holder.querySelectorAll<HTMLElement>(`.${FORMULA_CHIP_CLASS}`)) {
+    const state = chip.getAttribute('data-formula-state')
+    const value = chip.getAttribute('data-formula-value')
+    if ((state === 'value' || state === 'error') && value !== null && marksWhole(chip)) chip.replaceWith(value)
+  }
 }
 
 /**

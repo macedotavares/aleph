@@ -13,6 +13,13 @@ export const ROWS_CLIPBOARD_MIME = 'application/x-aleph-rows'
 /** The flavour's version: a paste refuses a payload it can't read. */
 export const ROWS_CLIPBOARD_VERSION = 1
 
+/**
+ * Aleph's own flavour for text copied from inside a row's editor (FX5 2.23):
+ * the selection's links and formulas whole, written only when the
+ * `text/plain` beside it differs, each formula there as its value.
+ */
+export const TEXT_CLIPBOARD_MIME = 'application/x-aleph-text'
+
 /** A row the user copied, cut or duplicated, as the selection names it. */
 export interface ClipboardSourceRow {
   /** The row's placement; null for a row with none (a value row is never sent). */

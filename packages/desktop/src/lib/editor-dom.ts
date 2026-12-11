@@ -46,7 +46,7 @@ import {
   type OrgCodeMark,
 } from '@aleph/shared'
 import { autoLinkHtml, backtickPieces, fileChipHtml, piecesHtml, splitUrlSegments, webLinkHtml } from './render-links.js'
-import { appendFormulaChip, FORMULA_CHIP_CLASS, readFormulaChip, takesInlineFormulas, type BodyPiece, type FormulaReadPiece } from './inline-formula-dom.js'
+import { appendFormulaChip, chipsAsValues, FORMULA_CHIP_CLASS, readFormulaChip, takesInlineFormulas, type BodyPiece, type FormulaReadPiece } from './inline-formula-dom.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 import { codeHtml, isCodeEditor, normalizeCode, rangeIn, readCode, setCode, setCodeSelection } from './code-editor-dom.js'
@@ -80,7 +80,7 @@ function appendPieces(parent: Node, pieces: readonly LinkPiece[]): void {
 }
 
 /** A formula's body piece: its text as typed, no address linked in it; a link as its pill. */
-function appendBodyPiece(host: Node, p: BodyPiece): void {
+export function appendBodyPiece(host: Node, p: BodyPiece): void {
   if (p.kind === 'text') host.appendChild(document.createTextNode(p.text))
   else appendPieces(host, [p])
 }
@@ -694,7 +694,7 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
  * chip (docs/plans/web-link-pill.md). A pure-ZWSP gap counts as adjacent:
  * the editor pads a trailing chip with one for the caret's sake.
  */
-export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right'): HTMLElement | null {
+export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right', isChip = isFileOrWebChip): HTMLElement | null {
   const sel = window.getSelection()
   if (!sel || sel.rangeCount === 0 || !sel.getRangeAt(0).collapsed) return null
   if (!el.contains(sel.anchorNode)) return null
@@ -702,7 +702,7 @@ export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right'): HTMLE
   let offset = 0
   for (const node of el.childNodes) {
     const len = node.textContent?.length ?? 0
-    if (node instanceof HTMLElement && (node.classList.contains('file-chip') || isWebPill(node))) {
+    if (node instanceof HTMLElement && isChip(node)) {
       if (side === 'right' && atBoundary(el, cursor, offset, -1)) return node
       if (side === 'left' && atBoundary(el, cursor, offset + len, 1)) return node
     }
@@ -710,6 +710,8 @@ export function chipBesideCursor(el: HTMLElement, side: 'left' | 'right'): HTMLE
   }
   return null
 }
+
+const isFileOrWebChip = (node: HTMLElement): boolean => node.classList.contains('file-chip') || isWebPill(node)
 
 /** Whether `cursor` sits at `edge`, ZWSPs between them included. */
 function atBoundary(el: HTMLElement, cursor: number, edge: number, dir: -1 | 1): boolean {
@@ -743,8 +745,19 @@ export function setCursorBesideChip(chip: HTMLElement, side: 'left' | 'right'): 
  */
 export function serializeSelection(el: HTMLElement): string | null {
   const holder = selectionHolder(el)
-  if (holder === null || holder.querySelector('.inline-link, .file-chip, .web-link') === null) return null
+  if (holder === null || holder.querySelector(COPIED_WHOLE) === null) return null
   return serializeEditorDOM(holder)
+}
+
+const COPIED_WHOLE = '.inline-link, .file-chip, .web-link, .inline-formula'
+
+/** The selection in `el` for the clipboard (2.23 of FX5): Aleph's own text, its links and formulas whole, and the plain text, each formula there as its value; null as `serializeSelection`. */
+export function copiedSelection(el: HTMLElement): { aleph: string; plain: string } | null {
+  const holder = selectionHolder(el)
+  if (holder === null || holder.querySelector(COPIED_WHOLE) === null) return null
+  const aleph = serializeEditorDOM(holder)
+  chipsAsValues(holder)
+  return { aleph, plain: serializeEditorDOM(holder) }
 }
 
 /** A copy of what is selected in `el`, in a div; null when the selection is collapsed or lies outside `el`. */

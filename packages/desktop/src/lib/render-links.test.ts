@@ -324,7 +324,7 @@ describe('a formula in a sentence (FX5)', () => {
 
   it('draws as its chip and counts as the chip’s text, its links by their labels', () => {
     expect(renderLinksHTML(row)).toBe(
-      `we have <span class="inline-formula" contenteditable="false"><span class="formula-mark">{=</span><span class="formula-body">\u200b<span class="inline-link" contenteditable="false" data-link-id="${ID_LEFT}">Left</span>*2</span><span class="formula-mark">}</span></span> left`,
+      `we have <span class="inline-formula" contenteditable="false"><span class="formula-mark" contenteditable="false">{=</span><span class="formula-body">\u200b<span class="inline-link" contenteditable="false" data-link-id="${ID_LEFT}">Left</span>*2</span><span class="formula-mark" contenteditable="false">}</span></span> left`,
     )
     expect(contentToVisibleText(row)).toBe('we have {=\u200bLeft*2} left')
     expect(contentToPlainText(row)).toBe('we have {=Left*2} left')

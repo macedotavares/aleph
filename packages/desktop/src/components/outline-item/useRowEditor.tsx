@@ -236,12 +236,13 @@ export function useRowEditor(
 
   useAutoRenamePills(divRef, item.block.id)
   // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code or tag's name.
-  useInlineFormulas({
+  const { onInlineFormulaKeyDown } = useInlineFormulas({
     divRef,
     blockId: item.block.id,
     content: item.block.content,
     facts: item.facts?.inline,
     on: decoration.mentions && !isFormula && !isCodeKind && !isTagBlock,
+    editable: decoration.editors && !ctx.readOnly,
   })
   // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.
   const { formulaAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
@@ -422,14 +423,14 @@ export function useRowEditor(
       // The mention and tag popups first, then the surface's own, then the
       // editor. A property value's saved-value suggestions sat exactly here
       // before the fold: behind an open mention list, ahead of plain typing.
-      if (onFormulaKeyDown(e)) return
+      if (onFormulaKeyDown(e) || onInlineFormulaKeyDown(e)) return
       if (fieldPickerEnabled && e.key === 'Escape') fieldPicker.dismiss()
       if (handlePopupKeys(e)) return
       if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return
       if (fieldPickerEnabled && fieldPicker.onKeyDown(e, rowContextRef.current)) return
       void handleKeyDown(e)
     },
-    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef, onFormulaKeyDown],
+    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef, onFormulaKeyDown, onInlineFormulaKeyDown],
   )
 
   return {

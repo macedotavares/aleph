@@ -5,7 +5,7 @@
 // covers are marked `data-in-selection`, and the stylesheet lays the band
 // over them.
 
-const ATOMS = '.file-chip, .inline-link, .web-link, .auto-link'
+const ATOMS = '.file-chip, .inline-link, .web-link, .auto-link, .inline-formula'
 
 /**
  * The atoms `range` covers whole. One holding an end of the range is not

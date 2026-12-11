@@ -20,6 +20,7 @@ import {
   setCursorAt,
   setCursorAtEnd,
   serializeSelection,
+  copiedSelection,
   setEditorContent,
   splitAtCursor,
   stepOverCodeMark,
@@ -40,11 +41,12 @@ import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { isRowHeld } from '../lib/row-hold.js'
 import { takePasteAsClones } from '../lib/edit-menu.js'
-import { ROWS_CLIPBOARD_MIME, emptyRowText, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
+import { ROWS_CLIPBOARD_MIME, TEXT_CLIPBOARD_MIME, emptyRowText, formatOrgLink, formatOrgWebLink, parseBlockUrl, pasteHasStructure } from '@aleph/shared'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { INSERT_EVENT, type InsertDetail } from '../lib/insert-link.js'
+import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
 import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -1187,8 +1189,11 @@ export function useBlockEditor({
     // canonical content stays clean.
     ensureTrailingTextNode(el)
     // Code spans back in shape, and backticks just closed around text made
-    // code (C2), before anything reads the text. A formula holds no code (FX2).
-    if (formulaRef.current === undefined) repairInlineCode(el, { event: e.nativeEvent })
+    // code (C2), before anything reads the text. A formula holds no code (FX2),
+    // nor does a sentence's open formula, where no trigger opens (FX5 2.22).
+    const inFormula = caretInOpenChip(el)
+    if (formulaRef.current === undefined && !inFormula) repairInlineCode(el, { event: e.nativeEvent })
+    if (formulaRef.current === undefined) repairInlineFormulas(el)
     // Mention/tag trigger detection runs against visible text (what the user
     // sees and typed), not the canonical form with `[[id:uuid][...]]`.
     const visible = el.textContent
@@ -1234,7 +1239,7 @@ export function useBlockEditor({
     // menus open on typing alone, and only where a word starts
     // (`findTriggerQuery`).
     const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
-    let trigger = prefix > 0 || pasted ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el), formulaRef.current !== undefined)
+    let trigger = prefix > 0 || pasted || inFormula ? null : findTriggerQuery(visible, cursorOffset, elementEndOffsets(el), formulaRef.current !== undefined)
     // Inside code, typing stays text: no menu (C2).
     if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursorOffset))) trigger = null
     // Where mentions are off, `@` is a character like any other.
@@ -1276,7 +1281,7 @@ export function useBlockEditor({
     for (const br of el.querySelectorAll('br')) br.remove()
 
     // A URL becomes a link once its word is done (a space after it).
-    linkifyAfterInput(el, { event: e.nativeEvent })
+    if (!inFormula) linkifyAfterInput(el, { event: e.nativeEvent })
 
     // Update the active typing run with the latest serialized content. The
     // coalescer commits a single updateBlock command at flush time (idle /
@@ -1331,10 +1336,11 @@ export function useBlockEditor({
     (e: React.ClipboardEvent<HTMLDivElement>, cut: boolean) => {
       const el = divRef.current
       if (!el) return
-      const serialized = serializeSelection(el)
-      if (serialized === null) return
+      const copied = copiedSelection(el)
+      if (copied === null) return
       e.preventDefault()
-      e.clipboardData.setData('text/plain', serialized)
+      e.clipboardData.setData('text/plain', copied.plain)
+      if (copied.plain !== copied.aleph) e.clipboardData.setData(TEXT_CLIPBOARD_MIME, copied.aleph)
       if (cut) document.execCommand('delete')
     },
     [divRef],
@@ -1396,7 +1402,7 @@ export function useBlockEditor({
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       const el = divRef.current
       if (!el) return
-      const text = e.clipboardData.getData('text/plain')
+      const text = e.clipboardData.getData(TEXT_CLIPBOARD_MIME) || e.clipboardData.getData('text/plain')
       if (text == null) return
       // A code block takes a paste as typed, line breaks and all (C3). A
       // file has nowhere to go in code.
