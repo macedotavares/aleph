@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   AUTO_LINK_HINT,
   contentToPlainText,
+  contentToVisibleText,
+  joinContent,
   fileLinksIn,
   parseSoleFileLink,
   removeFileLink,
@@ -316,3 +318,19 @@ describe('a figure deleted where the file is a node', () => {
   })
 })
 
+describe('a formula in a sentence, before its chip (FX5 step 1)', () => {
+  const ID_LEFT = 'fd000000-0000-4000-a000-0000000000f5'
+  const row = `we have {=[[id:${ID_LEFT}][Left]]*2} left`
+
+  it('draws and counts as its text, its links by their labels', () => {
+    expect(renderLinksHTML(row)).toBe('we have {=Left*2} left')
+    expect(contentToVisibleText(row)).toBe('we have {=Left*2} left')
+    expect(contentToPlainText(row)).toBe('we have {=Left*2} left')
+    // Its link is the formula's: the row is no sole link, and holds no pill.
+    expect(parseSoleLink(`{=[[id:${ID_LEFT}][Left]]}`)).toBeNull()
+  })
+
+  it('stays whole when two rows are joined, with the escape the joined text needs', () => {
+    expect(joinContent('say =b ', `{=[[id:${ID_LEFT}][Left]]} more`)).toBe(`say =\u200bb {=[[id:${ID_LEFT}][Left]]} more`)
+  })
+})

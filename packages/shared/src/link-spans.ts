@@ -7,6 +7,12 @@
 // A span is a `[[id:…]]` or `[[file:…]]` link, a web link (`[[https://…][label]]`
 // or `[[https://…]]`), each whole with its label, or a bare address
 // (`https://…`, `http://…`, `www.…`) up to the next space.
+//
+// A formula in a sentence, `{=…}` (FX5, docs/plans/fx5-formulas-in-a-sentence.md
+// 2.2 and 2.3), is found here too, since its end depends on the links inside
+// it and a link's on the formulas after it: the scanner the reader, the
+// writer and the keeper share. `blankLinkSpans` blanks a formula whole, so
+// no name is offered as a mention from inside one.
 
 import { closingOfLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
@@ -24,7 +30,7 @@ export function linkSpans(content: string): Array<[number, number]> {
   let i = 0
   while (i < content.length) {
     if (content.startsWith('[[', i)) {
-      const end = org(content, i)
+      const end = linkEndAt(content, i)
       if (end !== null) {
         spans.push([i, end])
         i = end
@@ -54,7 +60,7 @@ function bareEnd(content: string, i: number): number | null {
 }
 
 /** The end of the id, file or web link starting at `i`, or null when none starts there. */
-function org(content: string, i: number): number | null {
+export function linkEndAt(content: string, i: number): number | null {
   const web = readWebLinkAt(content, i)
   if (web !== null) return web.end
   const head = content.startsWith('[[id:', i) ? 5 : content.startsWith('[[file:', i) ? 7 : 0
@@ -68,14 +74,84 @@ function org(content: string, i: number): number | null {
   return close < 0 ? null : close + 2
 }
 
-/** `content` with every span of `linkSpans` made spaces, so no word of it reads from inside one. */
+/** Past the string that opens at `i`, a `"` (a `""` inside it is a quote); -1 when it never closes. */
+function stringEnd(content: string, i: number): number {
+  let j = i + 1
+  for (;;) {
+    const quote = content.indexOf('"', j)
+    if (quote < 0) return -1
+    if (content[quote + 1] !== '"') return quote + 1
+    j = quote + 2
+  }
+}
+
+/** Past the link or the string that starts at `j`: -1 for a string that never closes, null when neither starts there. */
+function pastAtom(content: string, j: number): number | null {
+  const c = content[j]
+  if (c === '[' && content[j + 1] === '[') return linkEndAt(content, j)
+  return c === '"' ? stringEnd(content, j) : null
+}
+
+/**
+ * The formula in a sentence that starts at `i` (FX5 2.2): `{=`, its body as
+ * written, and the first `}` at brace depth 0 outside a link and outside a
+ * string. Braces nest. Null when `content` holds no `{=` at `i`, or no such
+ * `}` after it: the text is then plain text.
+ */
+export function readInlineFormulaAt(content: string, i: number): { end: number; body: string } | null {
+  if (content[i] !== '{' || content[i + 1] !== '=') return null
+  let depth = 0
+  let j = i + 2
+  while (j < content.length) {
+    const past = pastAtom(content, j)
+    if (past === -1) return null
+    if (past !== null) {
+      j = past
+      continue
+    }
+    const c = content[j]
+    if (c === '}' && depth === 0) return { end: j + 1, body: content.slice(i + 2, j) }
+    if (c === '{') depth++
+    else if (c === '}') depth--
+    j++
+  }
+  return null
+}
+
+/**
+ * `[start, end)` of each formula in a sentence `content` holds, in order
+ * (FX5 2.3). The leftmost wins: a link that starts first keeps a `{=` in its
+ * label as label text, and a formula that starts first holds its links.
+ */
+export function inlineFormulaSpans(content: string): Array<[number, number]> {
+  if (!content.includes('{=')) return []
+  const spans: Array<[number, number]> = []
+  let i = 0
+  while (i < content.length) {
+    const c = content[i]
+    const linkEnd = c === '[' && content[i + 1] === '[' ? linkEndAt(content, i) : null
+    const end = linkEnd ?? (c === '{' ? (readInlineFormulaAt(content, i)?.end ?? null) : null)
+    if (end === null) {
+      i++
+      continue
+    }
+    if (linkEnd === null) spans.push([i, end])
+    i = end
+  }
+  return spans
+}
+
+/** `content` with every span of `linkSpans`, and every formula in a sentence, made spaces, so no word of it reads from inside one. */
 export function blankLinkSpans(content: string): string {
-  const spans = linkSpans(content)
+  const spans = [...linkSpans(content), ...inlineFormulaSpans(content)].sort((a, b) => a[0] - b[0])
   if (spans.length === 0) return content
   let out = ''
   let at = 0
   for (const [start, end] of spans) {
-    out += content.slice(at, start) + ' '.repeat(end - start)
+    // A link inside a formula is blanked with it already.
+    if (end <= at) continue
+    const from = Math.max(start, at)
+    out += content.slice(at, from) + ' '.repeat(end - from)
     at = end
   }
   return out + content.slice(at)

@@ -12,7 +12,10 @@
 
 import { codeTitle } from './code-block.js'
 import { dateBlockLabel } from './date-value.js'
+import { plainInlineFormula } from './formula/inline.js'
 import { splitFormula } from './formula/parse.js'
+import { withoutEscapes } from './formula/stored.js'
+import { inlineFormulaSpans } from './link-spans.js'
 import { ZWSP_RE, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
 import { readStyled, type InlineSegment } from './org-inline.js'
 import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
@@ -62,18 +65,39 @@ interface CodeToken {
   em: Emphasis[]
 }
 
-type Token = LinkToken | FileToken | WebToken | TextToken | CodeToken
-type LinkLike = Omit<LinkToken, 'em'> | Omit<FileToken, 'em'> | Omit<WebToken, 'em'>
+/** `{=body}`, a formula in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md). */
+interface FormulaToken {
+  type: 'formula'
+  /** The body in its stored form, without the escapes Org needs. */
+  body: string
+  raw: string
+  em: Emphasis[]
+}
+
+type Token = LinkToken | FileToken | WebToken | TextToken | CodeToken | FormulaToken
+type LinkLike = Omit<LinkToken, 'em'> | Omit<FileToken, 'em'> | Omit<WebToken, 'em'> | Omit<FormulaToken, 'em'>
+
+/**
+ * How a text is read. `formulas`, on unless said: a `{=…}` is a formula in a
+ * sentence. A formula row, a code block, a tag's name and a search node's
+ * query pass `false`, their braces being their own (FX5 2.7).
+ */
+export interface RowTextOptions {
+  formulas?: boolean
+}
 
 // Walk content and split into a flat list of top-level tokens. A link's
 // label is recursively flattened to plain text — nested inner links lose
 // their styling, since the outer link already represents the reference.
 // The text around the links is read for inline code and emphasis, the links
 // kept whole, as Org reads it (`readStyled`): an emphasis can hold a link
-// (E1, docs/plans/inline-emphasis.md).
-function tokenize(content: string): Token[] {
+// (E1, docs/plans/inline-emphasis.md). A formula in a sentence is kept whole
+// as a link is, and the one that starts first wins (FX5 2.3): a `{=` in a
+// link's label is label text, and a formula's links are its own.
+function tokenize(content: string, { formulas = true }: RowTextOptions = {}): Token[] {
   const segments: InlineSegment[] = []
   const links: LinkLike[] = []
+  const formulaEnds = formulas && content.includes('{=') ? new Map(inlineFormulaSpans(content)) : null
   let i = 0
   let textStart = 0
   const pushText = (from: number, to: number) => {
@@ -81,47 +105,15 @@ function tokenize(content: string): Token[] {
   }
 
   while (i < content.length) {
-    const web = content.startsWith('[[http', i) ? readWebLinkAt(content, i) : null
-    if (web !== null) {
-      if (textStart < i) pushText(textStart, i)
-      const raw = content.slice(i, web.end)
-      links[segments.length] = { type: 'web', href: web.href, label: web.label ?? web.href, raw }
-      segments.push({ kind: 'atom', text: raw })
-      i = web.end
-      textStart = i
-      continue
-    }
-    const isId = content.startsWith('[[id:', i)
-    const isFile = !isId && content.startsWith('[[file:', i)
-    if (!isId && !isFile) {
-      i++
-      continue
-    }
-    const headLen = isId ? 5 : 7
-    // Find end of the target — the first single `]` after the scheme.
-    // Neither a UUID nor an assets path contains `]`, so this is unambiguous.
-    const idEnd = content.indexOf(']', i + headLen)
-    if (idEnd < 0 || content[idEnd + 1] !== '[') {
-      i++
-      continue
-    }
-    // Walk the label, counting nested links, so the closing `]]` taken is
-    // the outer link's.
-    const labelStart = idEnd + 2
-    const j = closingOfLabel(content, labelStart)
-    if (j < 0) {
-      // Unbalanced — give up and treat from `i` as plain text.
+    const atom = atomAt(content, i, formulaEnds)
+    if (atom === null) {
       i++
       continue
     }
     if (textStart < i) pushText(textStart, i)
-    const target = content.slice(i + headLen, idEnd)
-    const rawLabel = content.slice(labelStart, j)
-    const label = unescapeOrgLabel(flattenLabel(rawLabel))
-    const raw = content.slice(i, j + 2)
-    links[segments.length] = isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw }
-    segments.push({ kind: 'atom', text: raw })
-    i = j + 2
+    links[segments.length] = atom.link
+    segments.push({ kind: 'atom', text: atom.link.raw })
+    i = atom.end
     textStart = i
   }
 
@@ -133,11 +125,61 @@ function tokenize(content: string): Token[] {
   })
 }
 
+/** What starts at `i` and is kept whole: a formula in a sentence, a web link, an id or file link; null when none does. */
+function atomAt(content: string, i: number, formulaEnds: ReadonlyMap<number, number> | null): { end: number; link: LinkLike } | null {
+  const formulaEnd = formulaEnds?.get(i)
+  if (formulaEnd !== undefined) {
+    const raw = content.slice(i, formulaEnd)
+    return { end: formulaEnd, link: { type: 'formula', body: withoutEscapes(raw.slice(2, -1)), raw } }
+  }
+  const web = content.startsWith('[[http', i) ? readWebLinkAt(content, i) : null
+  if (web !== null) {
+    const raw = content.slice(i, web.end)
+    return { end: web.end, link: { type: 'web', href: web.href, label: web.label ?? web.href, raw } }
+  }
+  return idOrFileLinkAt(content, i)
+}
+
+/** The id or file link that starts at `i`, with its label; null when none does, or its label never closes. */
+function idOrFileLinkAt(content: string, i: number): { end: number; link: LinkLike } | null {
+  const isId = content.startsWith('[[id:', i)
+  if (!isId && !content.startsWith('[[file:', i)) return null
+  const headLen = isId ? 5 : 7
+  // Find end of the target — the first single `]` after the scheme.
+  // Neither a UUID nor an assets path contains `]`, so this is unambiguous.
+  const idEnd = content.indexOf(']', i + headLen)
+  if (idEnd < 0 || content[idEnd + 1] !== '[') return null
+  // Walk the label, counting nested links, so the closing `]]` taken is
+  // the outer link's. Unbalanced, the text from `i` is plain text.
+  const labelStart = idEnd + 2
+  const j = closingOfLabel(content, labelStart)
+  if (j < 0) return null
+  const target = content.slice(i + headLen, idEnd)
+  const label = unescapeOrgLabel(flattenLabel(content.slice(labelStart, j)))
+  const raw = content.slice(i, j + 2)
+  return { end: j + 2, link: isId ? { type: 'link', id: target, label, raw } : { type: 'file', path: target, label, raw } }
+}
+
 function flattenLabel(content: string): string {
   // Content with a line break is a code block's (C3): it goes by its first
   // line with text, as written, since code holds no links.
   if (content.includes('\n')) return codeTitle(content)
-  return tokenize(content).map((t) => (t.type === 'text' || t.type === 'code' ? t.value : t.label)).join('')
+  return tokenize(content).map(plainToken).join('')
+}
+
+/** A token as plain text: a link by its label, a formula in a sentence as its text (`inlineFormulaText`). */
+function plainToken(t: Token): string {
+  if (t.type === 'text' || t.type === 'code') return t.value
+  return t.type === 'formula' ? inlineFormulaText(t.body) : t.label
+}
+
+/**
+ * A formula piece as text (FX5 2.8): `{=`, its body with each link by its
+ * label, `}`. What a label, a crumb and the search words hold, and what a
+ * surface with no value to show draws.
+ */
+export function inlineFormulaText(body: string): string {
+  return plainInlineFormula(body, flattenLabel)
 }
 
 /**
@@ -150,6 +192,8 @@ export type LinkPiece =
   | { kind: 'link'; id: string; label: string; em: Emphasis[] }
   | { kind: 'file'; path: string; label: string; em: Emphasis[] }
   | { kind: 'web'; href: string; label: string; em: Emphasis[] }
+  /** A formula in a sentence, `{=body}` (FX5): the body in its stored form, without Org's escapes. */
+  | { kind: 'formula'; body: string; em: Emphasis[] }
 
 /**
  * `content` as pieces, read the one way every renderer reads a row's links:
@@ -157,25 +201,25 @@ export type LinkPiece =
  * text, and the phone's snapshot. A label holding a link reads flattened, so
  * the outer link is the one pill.
  */
-export function linkPieces(content: string): LinkPiece[] {
-  return tokenize(content).map((t): LinkPiece => {
+export function linkPieces(content: string, options?: RowTextOptions): LinkPiece[] {
+  return tokenize(content, options).map((t): LinkPiece => {
     if (t.type === 'text') return { kind: 'text', text: t.value, em: t.em }
     if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark, em: t.em }
     if (t.type === 'file') return { kind: 'file', path: t.path, label: t.label, em: t.em }
     if (t.type === 'web') return { kind: 'web', href: t.href, label: t.label, em: t.em }
+    if (t.type === 'formula') return { kind: 'formula', body: t.body, em: t.em }
     return { kind: 'link', id: t.id, label: t.label, em: t.em }
   })
 }
 
-/** The pieces a writer needs: text, code, and each link as written, with their emphasis. */
-export function contentPieces(content: string): InlinePiece[] {
-  return tokenize(content).map((t): InlinePiece =>
-    t.type === 'text'
-      ? { kind: 'text', text: t.value, em: t.em }
-      : t.type === 'code'
-        ? { kind: 'code', text: t.value, mark: t.mark, em: t.em }
-        : { kind: 'raw', text: t.raw, em: t.em },
-  )
+/** The pieces a writer needs: text, code, each link as written and each formula in a sentence, with their emphasis. */
+export function contentPieces(content: string, options?: RowTextOptions): InlinePiece[] {
+  return tokenize(content, options).map((t): InlinePiece => {
+    if (t.type === 'text') return { kind: 'text', text: t.value, em: t.em }
+    if (t.type === 'code') return { kind: 'code', text: t.value, mark: t.mark, em: t.em }
+    if (t.type === 'formula') return { kind: 'formula', body: t.body, em: t.em }
+    return { kind: 'raw', text: t.raw, em: t.em }
+  })
 }
 
 /** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */

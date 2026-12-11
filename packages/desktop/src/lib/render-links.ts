@@ -16,6 +16,7 @@ import { closingOfLabel,
   figureKindOf,
   formatOrgFileLink,
   hasFigure,
+  inlineFormulaText,
   linkPieces,
   previewSiteOf,
   readWebLinkAt,
@@ -143,7 +144,20 @@ export function hasLinks(content: string): boolean {
 
 // A row's text, read, lives in @aleph/shared, where the phone's snapshot
 // reads it in the main process too.
-export { blockTitleText, contentToPlainText, linkPieces, untitledLabel, type LinkPiece } from '@aleph/shared'
+export { blockTitleText, contentToPlainText, linkPieces, untitledLabel } from '@aleph/shared'
+
+/** A piece the window draws today: every kind but a formula in a sentence, which `drawnPieces` gives as text. */
+export type DrawnPiece = Exclude<LinkPiece, { kind: 'formula' }>
+
+/**
+ * `content` as the pieces the editor and the read-only rows draw. A formula
+ * in a sentence is its text, `{=Left*2}`, until its chip draws it (FX5 step
+ * 8, docs/plans/fx5-formulas-in-a-sentence.md): the one place that holds
+ * this stand-in for the window.
+ */
+export function drawnPieces(content: string): DrawnPiece[] {
+  return linkPieces(content).map((p): DrawnPiece => (p.kind === 'formula' ? { kind: 'text', text: inlineFormulaText(p.body), em: p.em } : p))
+}
 
 /**
  * Two rows' text as one, for a merge or a paste. Plain concatenation can
@@ -151,7 +165,7 @@ export { blockTitleText, contentToPlainText, linkPieces, untitledLabel, type Lin
  * pieces are written again together (`writeInline`).
  */
 export function joinContent(...contents: string[]): string {
-  return writeInline(contents.flatMap(contentPieces))
+  return writeInline(contents.flatMap((content) => contentPieces(content)))
 }
 
 // Typed or pasted text as a row's content lives in @aleph/shared, where a
@@ -223,7 +237,7 @@ export function parseSoleFileLink(content: string): { path: string; label: strin
  * (`inlineCodeHtml`), which `contentToPlainText` leaves out.
  */
 export function contentToVisibleText(content: string): string {
-  return linkPieces(content)
+  return drawnPieces(content)
     .map((p) => (p.kind === 'text' ? p.text : p.kind === 'code' ? `\`${p.text}\`` : p.label))
     .join('')
 }
@@ -241,11 +255,11 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
 /** Replace [[id:uuid][label]] with styled spans. Plain-text segments
  * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
-  return piecesHtml(linkPieces(content))
+  return piecesHtml(drawnPieces(content))
 }
 
 /** `pieces` as the HTML the editor and the read-only rows draw: text, code, chips and pills, in runs of one style. */
-export function piecesHtml(pieces: readonly LinkPiece[]): string {
+export function piecesHtml(pieces: readonly DrawnPiece[]): string {
   return emphasisRuns(pieces, (p) => {
     if (p.kind === 'text') return linkifyTextToHtml(p.text)
     if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)

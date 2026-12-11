@@ -18,7 +18,10 @@
 // read the text otherwise, and checks its output with the reader.
 //
 // Links are found by the callers, who hand them in as atoms: kept whole,
-// never read for markup, and seen from outside as their brackets.
+// never read for markup, and seen from outside as their brackets. A formula
+// in a sentence, `{=…}`, is an atom too (FX5,
+// docs/plans/fx5-formulas-in-a-sentence.md), and the writer ends with the
+// escapes that make Emacs read it as text (`formula/inline.ts`).
 
 import {
   ZWSP,
@@ -32,6 +35,9 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from './org-code.js'
+import { escapeInlineFormulas } from './formula/inline.js'
+import { withoutEscapes } from './formula/stored.js'
+import { inlineFormulaSpans, readInlineFormulaAt } from './link-spans.js'
 import { present } from './present'
 
 /**
@@ -270,7 +276,8 @@ export function plainInline(s: string, from = 0, to = s.length): string {
 type Unit =
   | { kind: 'char'; ch: string; em: Set<Emphasis> }
   | { kind: 'code'; text: string; mark: OrgCodeMark; em: Set<Emphasis> }
-  | { kind: 'raw'; text: string; em: Set<Emphasis> }
+  /** A link as written, or with `formula` a formula in a sentence. */
+  | { kind: 'raw'; text: string; em: Set<Emphasis>; formula?: true }
 
 const blank = (u: Unit) => u.kind === 'char' && isSpace(u.ch)
 
@@ -342,6 +349,8 @@ function unitsFromPieces(pieces: readonly InlinePiece[]): Unit[] {
       // and the reader joins the two sides again (`settleHighlight`).
       em.delete('highlight')
       if (p.text !== '') units.push({ kind: 'raw', text: p.text, em })
+    } else if (p.kind === 'formula') {
+      for (const u of formulaUnits(p.body, em)) units.push(u)
     } else {
       const t = p.text.replace(ZWSP_RE, '')
       const lead = t.slice(0, t.length - t.trimStart().length)
@@ -352,6 +361,19 @@ function unitsFromPieces(pieces: readonly InlinePiece[]): Unit[] {
     }
   }
   return units
+}
+
+/**
+ * A formula in a sentence as its unit, written fresh: the escapes its body
+ * came with go, and the ones the heading needs are put in at the end
+ * (`escapeInlineFormulas`). Highlight stops at it, as at a link. A body that
+ * would end early, or never, is no formula: its characters are text.
+ */
+function formulaUnits(body: string, em: Set<Emphasis>): Unit[] {
+  const text = `{=${withoutEscapes(body)}}`
+  if (readInlineFormulaAt(text, 0)?.end !== text.length) return Array.from(text, (ch): Unit => ({ kind: 'char', ch, em: new Set(em) }))
+  em.delete('highlight')
+  return [{ kind: 'raw', text, em, formula: true }]
 }
 
 /** Each run of units under style `e` drops the style from its edge spaces, and wholly when it is all spaces. */
@@ -389,6 +411,7 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
   let out = ''
   const intended: Span[] = []
   const raws: Atom[] = []
+  const formulas: Atom[] = []
   const stack: Array<{ e: Emphasis; start: number }> = []
   // What was written last: a marker that opens, one that closes (or a code
   // span's end, which needs what follows to close it), or anything else.
@@ -434,7 +457,9 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
       last = 'other'
     } else if (u.kind === 'raw') {
       room(u.text[0])
-      raws.push({ start: out.length, end: out.length + u.text.length, index: raws.length })
+      const atom = { start: out.length, end: out.length + u.text.length, index: raws.length }
+      raws.push(atom)
+      if (u.formula) formulas.push(atom)
       out += u.text
       last = 'other'
     } else {
@@ -468,7 +493,17 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
     const early = intended.find(m => m.start === wrong.start && m.mark === wrong.mark && wrong.end < m.end)
     insert(early !== undefined ? wrong.end - wrong.mark.length : wrong.start + 1)
   }
-  return out
+  if (!out.includes('{=')) return out
+  // A `{=…}` the pieces hold as text would read back as a formula: a
+  // zero-width space between its `{` and `=` keeps it text (FX5 2.4).
+  for (let at = strayFormulaAt(out, formulas), guard = out.length; at >= 0 && guard > 0; at = strayFormulaAt(out, formulas), guard--) insert(at + 1)
+  return escapeInlineFormulas(out)
+}
+
+/** Where `out` holds a `{=…}` that no formula piece wrote, the first one; -1 when it holds none. */
+function strayFormulaAt(out: string, formulas: readonly Atom[]): number {
+  const stray = inlineFormulaSpans(out).find(([start]) => !formulas.some((f) => f.start === start))
+  return stray === undefined ? -1 : stray[0]
 }
 
 /**

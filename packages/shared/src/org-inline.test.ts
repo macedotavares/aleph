@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Emphasis, InlinePiece } from './org-code.js'
 import { codeStyles, emphasisClosedAt, emphasisKey, plainInline, readStyled, settleHighlight, writeInline, type InlineSegment } from './org-inline.js'
 import { present } from './present.js'
+import { contentPieces } from './row-text.js'
 
 const ZWSP = '​'
 
@@ -175,12 +176,58 @@ describe('writing emphasis', () => {
   })
 })
 
+describe('writing a formula in a sentence (FX5)', () => {
+  const F = (body: string, ...em: Emphasis[]): InlinePiece => ({ kind: 'formula', body, em })
+  const kinds = (written: string) => contentPieces(written).map(p => (p.kind === 'formula' ? `{=${p.body}}` : p.text) + (p.em?.length ? `{${emphasisKey(p.em)}}` : ''))
+
+  it('writes it whole between {= and }, with emphasis around it as around a link', () => {
+    expect(writeInline([P('we have '), F('[[id:a][Left]]'), P(' left')])).toBe('we have {=[[id:a][Left]]} left')
+    expect(writeInline([P('bold ', 'bold'), F('[[id:a][L]]', 'bold'), P(' end', 'bold')])).toBe('*bold {=[[id:a][L]]} end*')
+    expect(writeInline([F('1+2', 'italic')])).toBe('/{=1+2}/')
+    // After a closing marker, as before any character that ends no word.
+    expect(writeInline([P('a', 'bold'), F('1')])).toBe(`*a*${ZWSP}{=1}`)
+  })
+
+  it('ends with the escapes Emacs needs, fresh each time', () => {
+    expect(writeInline([P('we have '), F('[[id:a][Left]]*2'), P(' left, a=.')])).toBe(`we have {=${ZWSP}[[id:a][Left]]*2} left, a=.`)
+    expect(writeInline([P('bold ', 'bold'), F('2* 3', 'bold'), P(' end', 'bold')])).toBe(`*bold {=2${ZWSP}* 3} end*`)
+    // An escape the body came with goes when the heading needs it no longer.
+    expect(writeInline([F(`${ZWSP}[[id:a][Left]]*2`), P(' left')])).toBe('{=[[id:a][Left]]*2} left')
+  })
+
+  it('leaves highlight out of it, as out of a link, and the reader joins the two sides', () => {
+    const written = writeInline([P('see ', 'highlight'), F('1+2', 'highlight'), P(' now', 'highlight')])
+    // Emacs would read verbatim from the formula's `=` to the last one: it takes the escape.
+    expect(written).toBe(`==see== {=${ZWSP}1+2} ==now==`)
+    expect(kinds(written)).toEqual(['see {highlight}', '{=1+2}{highlight}', ' now{highlight}'])
+  })
+
+  it('keeps a {=…} held as text a text, with a zero-width space between its { and =', () => {
+    expect(writeInline([P('type {=1+2} here')])).toBe(`type {${ZWSP}=1+2} here`)
+    expect(kinds(`type {${ZWSP}=1+2} here`)).toEqual(['type {=1+2} here'])
+    // Across pieces too, and beside a formula that is one.
+    expect(writeInline([P('{='), { kind: 'raw', text: '[[id:a][L]]' }, P('}')])).toBe(`{${ZWSP}=[[id:a][L]]}`)
+    const both = writeInline([P('{=1} and '), F('2')])
+    expect(both).toBe(`{${ZWSP}=1} and {=2}`)
+    expect(kinds(both)).toEqual(['{=1} and ', '{=2}'])
+    // A `{=` no `}` closes is plain text already.
+    expect(writeInline([P('a {=1 b')])).toBe('a {=1 b')
+  })
+
+  it('writes a body that would end early, or never, as the text it is', () => {
+    expect(writeInline([P('a '), F('1}+{2')])).toBe(`a {${ZWSP}=1}+{2}`)
+    expect(kinds(`a {${ZWSP}=1}+{2}`)).toEqual(['a {=1}+{2}'])
+    expect(writeInline([F('"open')])).toBe('{="open}')
+    expect(kinds('{="open}')).toEqual(['{="open}'])
+  })
+})
+
 /** Each character (a link as one) with its styles, code marked. */
 function styledChars(pieces: readonly InlinePiece[]): Array<{ ch: string; em: string }> {
   const out: Array<{ ch: string; em: string }> = []
   for (const p of pieces) {
     const em = emphasisKey(p.em)
-    if (p.kind === 'raw') out.push({ ch: '@', em })
+    if (p.kind === 'raw' || p.kind === 'formula') out.push({ ch: '@', em })
     else for (const ch of p.text.replace(/\u200b/g, '')) out.push({ ch: p.kind === 'code' && ch.trim() !== '' ? `~${ch}` : ch, em })
   }
   return out

@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 683, most imported first.
+Showing 50 of 690, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 264 files
+- `present` (function) packages/shared/src/present.ts, 265 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
@@ -53,11 +53,11 @@ Showing 50 of 683, most imported first.
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
 - `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
+- `Emphasis` (type) packages/shared/src/org-code.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 11 files
-- `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 10 files
 - `MapPin` (interface) packages/shared/src/types/map.ts, 10 files
 - `formulaOptionsOfNumbers` (function) packages/shared/src/formula/canonical.ts, 10 files
@@ -198,7 +198,7 @@ Showing 60 of 1615, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1724, most imported first.
+Showing 60 of 1726, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 138 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

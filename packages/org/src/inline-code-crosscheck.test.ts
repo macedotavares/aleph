@@ -83,7 +83,7 @@ describe('inline code, read as Org reads it', () => {
   })
 
   it('reads what the writer wrote the way the writer meant it, in Emacs too', () => {
-    const cases: InlinePiece[][] = [
+    const cases: Array<Array<Extract<InlinePiece, { kind: 'text' | 'code' }>>> = [
       [{ kind: 'text', text: 'foo' }, { kind: 'code', text: 'bar', mark: '~' }, { kind: 'text', text: 's' }],
       [{ kind: 'text', text: 'a ' }, { kind: 'code', text: 'a~ b', mark: '~' }],
       [{ kind: 'text', text: 'a ' }, { kind: 'code', text: 'b~~(', mark: '~' }],
@@ -92,7 +92,7 @@ describe('inline code, read as Org reads it', () => {
     ]
     for (const pieces of cases) {
       const title = writeInline(pieces)
-      const meant = pieces.map((p) => ({ kind: p.kind as 'text' | 'code', text: p.text }))
+      const meant = pieces.map((p) => ({ kind: p.kind, text: p.text }))
       expect(viaUniorg(title), JSON.stringify(title)).toEqual(meant)
     }
   })

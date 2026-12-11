@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findCodeSpans, readInline, type InlinePiece } from './org-code.js'
+import { escapeCodeBody, findCodeSpans, readInline, type InlinePiece } from './org-code.js'
 import { codeMarkFor } from './org-inline.js'
 import { plainInline, writeInline } from './org-inline.js'
 import { present } from './present.js'
@@ -110,6 +110,18 @@ describe('writing inline code', () => {
       .toBe(`${LINK}${Z}~a~${LINK}`)
   })
 
+  it('parts { and = in code, so code never holds a live formula (FX5 2.4)', () => {
+    expect(escapeCodeBody('{=1+2}', '~')).toBe(`{${Z}=1+2}`)
+    const written = writeInline([{ kind: 'text', text: 'type ' }, { kind: 'code', text: '{=SUM(1;2)}', mark: '~' }])
+    expect(written).toBe(`type ~{${Z}=SUM(1;2)}~`)
+    expect(readInline(written)).toEqual([
+      { kind: 'text', text: 'type ' },
+      { kind: 'code', text: '{=SUM(1;2)}', mark: '~' },
+    ])
+    // Verbatim, whose own marker is the `=`: the space keeps it from closing there too.
+    expect(readInline(writeInline([{ kind: 'code', text: 'a {=1} b', mark: '=' }]))).toEqual([{ kind: 'code', text: 'a {=1} b', mark: '=' }])
+  })
+
   it('moves the spaces at a span’s edges outside it, and drops an empty span', () => {
     expect(writeInline([{ kind: 'text', text: 'a' }, { kind: 'code', text: ' b ', mark: '~' }, { kind: 'text', text: 'c' }]))
       .toBe('a ~b~ c')
@@ -137,7 +149,7 @@ describe('writing inline code', () => {
       const expected = readBack(writeInline(pieces))
       const intended: InlinePiece[] = []
       for (const p of pieces) {
-        if (p.kind === 'raw') { intended.push(p); continue }
+        if (p.kind === 'raw' || p.kind === 'formula') { intended.push(p); continue }
         const t = p.text.replaceAll(Z, '')
         if (p.kind === 'text') { if (t) intended.push({ kind: 'text', text: t }); continue }
         const lead = present(/^\s*/u.exec(t))[0]

@@ -47,6 +47,39 @@ describe('a row’s text, read', () => {
     expect(blockTitleText({ content: `With *[[id:${ANA}][Ana]]*`, kind: null })).toBe('With Ana')
   })
 
+  it('with a formula in a sentence as one piece, its body without the escapes (FX5)', () => {
+    expect(linkPieces(`we have *{=${ZWSP}[[id:${ANA}][Left]]*2}* left, a=.`)).toEqual([
+      { kind: 'text', text: 'we have ', em: [] },
+      { kind: 'formula', body: `[[id:${ANA}][Left]]*2`, em: ['bold'] },
+      { kind: 'text', text: ' left, a=.', em: [] },
+    ])
+    expect(contentPieces('a {=1+2} b {=} c')).toEqual([
+      { kind: 'text', text: 'a ', em: [] },
+      { kind: 'formula', body: '1+2', em: [] },
+      { kind: 'text', text: ' b ', em: [] },
+      { kind: 'formula', body: '', em: [] },
+      { kind: 'text', text: ' c', em: [] },
+    ])
+  })
+
+  it('with a {= as text where no } closes it, where a zero-width space parts it, and where formulas are off', () => {
+    expect(linkPieces('a {=1+2 b')).toEqual([{ kind: 'text', text: 'a {=1+2 b', em: [] }])
+    expect(linkPieces(`a {${ZWSP}=1+2} b`)).toEqual([{ kind: 'text', text: 'a {=1+2} b', em: [] }])
+    expect(linkPieces('a {=1+2} b', { formulas: false })).toEqual([{ kind: 'text', text: 'a {=1+2} b', em: [] }])
+    expect(contentPieces('=SUM({1;2})', { formulas: false })).toEqual([{ kind: 'text', text: '=SUM({1;2})', em: [] }])
+  })
+
+  it('with the leftmost winning: a link whose label holds {=x} stays one link, and a formula holds its links', () => {
+    expect(linkPieces(`[[id:${ANA}][we have {=[[id:b][Left]]*2} left]]`)).toEqual([{ kind: 'link', id: ANA, label: 'we have {=Left*2} left', em: [] }])
+    expect(linkPieces(`{=[[id:${ANA}][odd {=x} name]]+1}`)).toEqual([{ kind: 'formula', body: `[[id:${ANA}][odd {=x} name]]+1`, em: [] }])
+  })
+
+  it('as plain text: a formula as its text with each link by its label, and never a value (FX5 2.8)', () => {
+    expect(contentToPlainText(`Trip: {=${ZWSP}[[id:${ANA}][Flights]]+[[id:b][Hotel]]} so far`)).toBe('Trip: {=Flights+Hotel} so far')
+    expect(blockTitleText({ content: `*Left* {=[[id:${ANA}][Left]]}`, kind: null })).toBe('Left {=Left}')
+    expect(contentToPlainText('~{=1}~ and `{=2}`')).toBe('~{=1}~ and `{=2}`')
+  })
+
   it('as a label: a formula by its name, or by its text after the = when it has none', () => {
     const upper = (t: string) => t.toUpperCase()
     expect(labelOf('Rent =800', 'formula', upper)).toBe('RENT')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankLinkSpans, linkSpans } from './link-spans.js'
+import { blankLinkSpans, linkEndAt, linkSpans } from './link-spans.js'
 
 const cut = (s: string) => linkSpans(s).map(([a, b]) => s.slice(a, b))
 
@@ -32,5 +32,20 @@ describe('link spans', () => {
   it('blanks the spans to spaces of the same length', () => {
     const s = 'Porto https://porto.example/guide Porto'
     expect(blankLinkSpans(s)).toBe(`Porto ${' '.repeat(27)} Porto`)
+  })
+  it('gives the end of the link that starts at a place, and null where none does', () => {
+    const s = 'a [[id:a][x [[id:b][B]] y]] b [[https://y.org]]'
+    expect(linkEndAt(s, 2)).toBe(27)
+    expect(linkEndAt(s, 30)).toBe(s.length)
+    expect(linkEndAt(s, 0)).toBeNull()
+    expect(linkEndAt('[[id:a][never closed', 0)).toBeNull()
+  })
+  it('blanks a formula in a sentence whole, its links and its words with it (FX5)', () => {
+    const s = 'Porto {=IF([[id:a][Porto]]="Porto";1;0)} Porto'
+    expect(blankLinkSpans(s)).toBe(`Porto ${' '.repeat(34)} Porto`)
+    // A `{=` no `}` closes is plain text, and its words stay.
+    expect(blankLinkSpans('Porto {=Porto')).toBe('Porto {=Porto')
+    // A formula in a link's label goes with the link, and an address beside a formula with it.
+    expect(blankLinkSpans('[[id:a][x {=1} y]] z')).toBe(`${' '.repeat(18)} z`)
   })
 })

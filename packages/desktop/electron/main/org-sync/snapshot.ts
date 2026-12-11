@@ -50,6 +50,7 @@ import { CODE_KIND,
   TAGS_BLOCK_ID,
   blockTitleText,
   isTagColorValue,
+  inlineFormulaText,
   linkPieces,
   type BlockKind,
   type BlockWithPlacement,
@@ -138,6 +139,9 @@ function runOf(p: LinkPiece): SnapshotRun {
       return { t: 'web', s: p.label, href: p.href, ...em }
     case 'file':
       return { t: 'file', s: p.label, path: p.path, ...em }
+    // A formula in a sentence as its text, until the snapshot carries its value (FX5 step 6).
+    case 'formula':
+      return { t: 'text', s: inlineFormulaText(p.body), ...em }
   }
 }
 
@@ -156,8 +160,9 @@ function readRowText(content: string, kind: BlockKind | undefined, options: Form
 
 /** A formula's text as the phone shows it with no value: its links by their labels, `Yearly =[[Monthly]]*12`. */
 function formulaTitle(shown: string): string {
-  return linkPieces(shown)
-    .map(p => (p.kind === 'link' ? `[[${p.label}]]` : p.kind === 'text' || p.kind === 'code' ? p.text : p.label))
+  // A formula row's braces are its own (FX5 2.7).
+  return linkPieces(shown, { formulas: false })
+    .map(p => (p.kind === 'link' ? `[[${p.label}]]` : p.kind === 'text' || p.kind === 'code' ? p.text : p.kind === 'formula' ? inlineFormulaText(p.body) : p.label))
     .join('')
 }
 

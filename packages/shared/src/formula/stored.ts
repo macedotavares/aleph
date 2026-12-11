@@ -51,7 +51,7 @@ export function escapeFormulaMarkup(text: string): string {
 }
 
 /** `text` without the zero-width spaces outside its links; a link's label keeps the ones its escape needs. */
-function withoutEscapes(text: string): string {
+export function withoutEscapes(text: string): string {
   if (!text.includes(ZWSP)) return text
   let out = ''
   let at = 0

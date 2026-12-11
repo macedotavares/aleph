@@ -43,7 +43,7 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { autoLinkHtml, backtickPieces, fileChipHtml, linkPieces, piecesHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
+import { autoLinkHtml, backtickPieces, drawnPieces, fileChipHtml, piecesHtml, splitUrlSegments, webLinkHtml, type DrawnPiece } from './render-links.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 
@@ -58,13 +58,13 @@ const ZWSP_RE = /\u200B/g
  * `id:` links draw as pills, `file:` links as attachment chips
  * (docs/plans/attachments.md), both atomic, both round-tripped by
  * `serializeEditorDOM`. */
-function appendPieces(parent: Node, pieces: readonly LinkPiece[]): void {
+function appendPieces(parent: Node, pieces: readonly DrawnPiece[]): void {
   let k = 0
   for (let first = pieces[k]; first !== undefined; first = pieces[k]) {
     const em = first.em
     const key = emphasisKey(em)
     const host = em.length === 0 ? parent : parent.appendChild(buildEmphasis(em))
-    for (let p: LinkPiece | undefined = first; p !== undefined && emphasisKey(p.em) === key; p = pieces[++k]) {
+    for (let p: DrawnPiece | undefined = first; p !== undefined && emphasisKey(p.em) === key; p = pieces[++k]) {
       if (p.kind === 'text') appendLinkifiedText(host, p.text)
       else if (p.kind === 'code') host.appendChild(buildInlineCode(p.text, p.mark))
       else if (p.kind === 'file') host.appendChild(buildFileChip(p.path, p.label))
@@ -114,7 +114,7 @@ export function serializeEditorDOM(root: Node): string {
  * `setEditorContent` exactly so serialize/round-trip stays identical. */
 export function renderEditorHtml(content: string, opts: { code?: boolean } = {}): string {
   if (opts.code) return codeHtml(content)
-  const pieces = linkPieces(content)
+  const pieces = drawnPieces(content)
   const html = piecesHtml(pieces)
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
   // pill, never when the editor is empty.
@@ -137,7 +137,7 @@ export function setEditorContent(el: HTMLElement, content: string): void {
     return
   }
   while (el.firstChild) el.removeChild(el.firstChild)
-  appendPieces(el, linkPieces(content))
+  appendPieces(el, drawnPieces(content))
   ensureTrailingTextNode(el)
 }
 
@@ -670,7 +670,7 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
   const sel = window.getSelection()
   if (!sel) return
   const fragment = document.createDocumentFragment()
-  appendPieces(fragment, linkPieces(content))
+  appendPieces(fragment, drawnPieces(content))
   const last = fragment.lastChild
   if (sel.rangeCount === 0) {
     el.appendChild(fragment)

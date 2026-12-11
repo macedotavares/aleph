@@ -25,6 +25,8 @@ export type InlinePiece =
   | { kind: 'code'; text: string; mark: OrgCodeMark; em?: readonly Emphasis[] }
   /** Written as given and never read for code: a link, in its Org syntax. */
   | { kind: 'raw'; text: string; em?: readonly Emphasis[] }
+  /** A formula in a sentence, written `{=body}` (FX5, docs/plans/fx5-formulas-in-a-sentence.md): the body in its stored form. */
+  | { kind: 'formula'; body: string; em?: readonly Emphasis[] }
 
 /**
  * Org's emphasis (E1, docs/plans/inline-emphasis.md), in the order the
@@ -116,8 +118,8 @@ export function findBacktickSpans(s: string): CodeSpan[] {
  * The stretch of `s` between `from` and `to` as text and code, as the
  * editor shows it. The zero-width spaces are the writer's escapes, and go.
  */
-export function readInline(s: string, from = 0, to = s.length): Array<Exclude<InlinePiece, { kind: 'raw' }>> {
-  const out: Array<Exclude<InlinePiece, { kind: 'raw' }>> = []
+export function readInline(s: string, from = 0, to = s.length): Array<Extract<InlinePiece, { kind: 'text' | 'code' }>> {
+  const out: Array<Extract<InlinePiece, { kind: 'text' | 'code' }>> = []
   const text = (a: number, b: number) => {
     const t = s.slice(a, b).replace(ZWSP_RE, '')
     if (t !== '') out.push({ kind: 'text', text: t })
@@ -136,13 +138,14 @@ export function readInline(s: string, from = 0, to = s.length): Array<Exclude<In
 
 /**
  * A code span's text, with Org's escapes where the text would end it early
- * or read as a link. A marker that closes is one after a non-space and
- * before a closing character; a zero-width space before it is a space, so
- * it can't. That space can make the marker before it close (`b~~[`), so the
- * check runs again until the span ends where it should.
+ * or read as a link, or as a formula in a sentence (FX5 2.4: a zero-width
+ * space between `{` and `=`). A marker that closes is one after a non-space
+ * and before a closing character; a zero-width space before it is a space,
+ * so it can't. That space can make the marker before it close (`b~~[`), so
+ * the check runs again until the span ends where it should.
  */
 export function escapeCodeBody(body: string, mark: OrgCodeMark): string {
-  let b = body.replaceAll('[[', `[${ZWSP}[`)
+  let b = body.replaceAll('[[', `[${ZWSP}[`).replaceAll('{=', `{${ZWSP}=`)
   for (let guard = b.length; guard > 0; guard--) {
     const s = mark + b + mark
     let early = -1
@@ -159,8 +162,8 @@ export function escapeCodeBody(body: string, mark: OrgCodeMark): string {
 }
 
 /** `text` with its backtick pairs as code: the editor's rule for what is typed. */
-export function backtickPieces(text: string): InlinePiece[] {
-  const out: InlinePiece[] = []
+export function backtickPieces(text: string): Array<Extract<InlinePiece, { kind: 'text' | 'code' }>> {
+  const out: Array<Extract<InlinePiece, { kind: 'text' | 'code' }>> = []
   let at = 0
   for (const span of findBacktickSpans(text)) {
     if (span.start > at) out.push({ kind: 'text', text: text.slice(at, span.start) })
