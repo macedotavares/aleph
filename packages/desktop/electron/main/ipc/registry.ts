@@ -13,6 +13,7 @@ import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityRepo
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
+import * as tips from '../services/tips.js'
 import * as formulaKept from '../services/formula-kept.js'
 import * as formulaCandidates from '../services/formula-candidates.js'
 import { formulaFieldCandidates, type FormulaFieldOf } from '../services/formula-field-candidates.js'
@@ -258,6 +259,8 @@ const UNCHECKED: Record<string, Handler> = {
   get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
   get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),
   get_or_create_today: c => calendarDates.getOrCreateToday(c),
+  // The first workspace's tips again, from Settings (#72): Org text the window pastes.
+  tips_text: (c, x) => tips.tipsText(c, a(x, 'title')),
   peek_today: c => calendarDates.peekToday(c),
   get_or_create_date: (c, x) =>
     calendarDates.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
@@ -386,7 +389,7 @@ const UNCHECKED: Record<string, Handler> = {
   clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place'), a(x, 'path')),
   list_clippings: (c, x) => clippings.listClippings(c, a(x, 'path'), a<string | null>(x, 'hostId')),
   list_clipping_ids: c => clippings.listClippingIds(c),
-  get_search_query: (c, x) => searchQueries.getSearchQuery(c, a(x, 'blockId')),
+  get_search_query: (c, x) => searchQueries.readSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
     { searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')) },
   // --- Cmd+F (S3): Matches, then By meaning ----------------------------------

@@ -83,7 +83,12 @@ function SearchSetupBody({ draft, constraints, drag, edits }: SearchSetupBodyPro
             {combinatorError && (
               <div className="search-setup-error">{combinatorError}</div>
             )}
-            {draft.clauses.length === 0 && (
+            {draft.clauses.length === 0 && draft.unreadable === true && (
+              // A stored search an edit outside Aleph broke (#1477). The
+              // words are the item's, for the copy pass on the Mac.
+              <div className="search-setup-error">This search’s query can’t be read.</div>
+            )}
+            {draft.clauses.length === 0 && draft.unreadable !== true && (
               <EmptyState size="list" className="search-setup-empty">
                 No filters yet. Add one below.
               </EmptyState>

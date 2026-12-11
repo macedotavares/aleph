@@ -147,16 +147,19 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
 
 /**
  * What a load can't rebuild, carried from the index `from` into `db`, one
- * built from the files: graph positions and the layout's, image widths, the record of the
- * folder's files and the calendar's own days, as `from` holds them now. The
- * rebuild behind the window's swap (EA11, §2); the places' ids came with the
- * build, and its catch-up took the rest.
+ * built from the files: graph positions and the layout's, image widths, the
+ * records of the folder's files (the `.aleph` copies and the org files) and
+ * the calendar's own days, as `from` holds them now. The rebuild behind the
+ * window's swap (EA11, §2); the places' ids came with the build, and its
+ * catch-up took the rest.
  */
 export function carryLocalState(db: Database, from: Database): void {
   const positions = from.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions']
   const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
   const settings = readSettingsIfAny(from)
   const records = readRecords(from)
+  // What the folder's org files hold, which a render is compared with: a fresh index has none, and its first save wrote every file (#100).
+  const orgFiles = from.prepare('SELECT path, blob, size, mtime_ms FROM org_files').raw().all() as unknown[][]
   const calendar = readCalendarBlocks(from)
   // The Library's view, which no file holds (EA12c).
   const libraryView = from.prepare('SELECT * FROM block_views WHERE block_id = ?').get(LIBRARY_BLOCK_ID) as Record<string, unknown> | undefined
@@ -173,6 +176,9 @@ export function carryLocalState(db: Database, from: Database): void {
       const setting = db.prepare('INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
       for (const r of settings) setting.run(r.key, r.value, r.updated_at)
       for (const [name, r] of records) recordFile(db, name, r.sha256, r.writtenAt)
+      db.prepare('DELETE FROM org_files').run()
+      const orgFile = db.prepare('INSERT INTO org_files (path, blob, size, mtime_ms) VALUES (?, ?, ?, ?)')
+      for (const r of orgFiles) orgFile.run(...r)
       db.prepare('DELETE FROM block_views WHERE block_id = ?').run(LIBRARY_BLOCK_ID)
       if (libraryView !== undefined) {
         const columns = Object.keys(libraryView)

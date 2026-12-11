@@ -209,7 +209,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
         </div>
         <div className="settings-pane-content">
           {section === 'workspace' ? (
-            <WorkspaceSettingsSection />
+            <WorkspaceSettingsSection onClose={onClose} />
           ) : section === 'appearance' ? (
             <AppearanceSection draft={draft} />
           ) : section === 'sidebar' ? (

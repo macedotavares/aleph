@@ -574,7 +574,11 @@ index, the vectors and the activity log stay in app data.
   workspace made there, the first on the Mac, starts with tips: a row per
   feature under the Notebook, each showing it in place (a tagged row, a field, a
   link, a task, a search node), and today's day node pointing to them
-  (`docs/plans/first-run-tips.md`). Any later workspace starts empty. A
+  (`docs/plans/first-run-tips.md`). Any later workspace starts empty.
+  Settings › Workspace › Tips puts the tips back in any workspace, under
+  one row titled Tips at the end of the Notebook, and opens its page; each
+  press makes a fresh copy, which ⌘Z takes back (since 2026-12-10,
+  `docs/plans/tips-again.md`). A
   configured folder that has moved or gone, or holds no `home.org`, shows
   "Can’t find the workspace" with the same choices. A file in the folder the
   layout doesn't name is left out, and named in a toast (§3.2).
@@ -844,7 +848,7 @@ buckets in app data, and writes what it changed into a log of its own in
 the folder's `.aleph/devices/`; the others take each log as it grows, and a
 base in `.aleph/document/` holds the whole document for a computer new to
 the workspace, which joins from it and the logs. A computer new to the
-workspace whose base has not arrived waits for it on the opening card, up to
+workspace whose base has not arrived waits for it on the opening screen, up to
 two minutes, with `Open now` to open from its own files at once (#1365,
 #1378). A computer that opened so starts its own document, keeps what you
 write on it, says so in the quiet line, and joins the shared document once
@@ -1469,7 +1473,8 @@ through the same row as any block: Enter adds a value (Multiple only),
 Backspace removes one, and moving a row reorders values.
 
 **A value opens onto its node's fields** (2026-10-13), as the node does
-anywhere, and a filled one gives its folded bullet the disc. A node already
+anywhere, and those fields, empty or filled, give its folded bullet the disc
+(#1521, 2026-12-10). A node already
 up the chain opens no second table, so two values naming each other never
 nest for ever.
 
@@ -1550,9 +1555,10 @@ up to 200 results each.
 empty required field says "Required" in the block's Properties. A tag that
 leaves a required field empty asks for it at once: the row opens and the
 caret goes to the first missing field, where typing starts the value and
-Escape returns to the row's text. On a selection, each row missing a field
-opens and the caret stays. Boolean fields never ask. Nothing waits on a
-required field.
+Escape returns to the row's text. A tag whose fields are all optional opens
+the row onto them, the caret staying in its text (#1521, 2026-12-10). On a
+selection, each row the tag brings fields to opens and the caret stays.
+Boolean fields never ask. Nothing waits on a required field.
 
 **Help text.** A definition's note shows in an empty value cell of that
 field, in faint ink: its first line, cut short if long.
@@ -1883,7 +1889,10 @@ children, live.
 after it is dropped), or use the row menu's "Turn into search node"; "Turn
 into plain block" reverses it. An untitled one reads "Untitled search". In
 the file it is `:KIND: search` with a one-line `:QUERY:` holding JSON; a
-property clause names its property by name.
+property clause names its property by name. A line Aleph can't read, no JSON
+or a clause missing what it needs (an edit outside Aleph), runs as no search:
+the panel says so in place of its empty state, and the line stays as written
+until a clause is added, which replaces it (#1477, 2026-12-10).
 
 A search node takes its tags' fields as any node does: its Properties show
 under its title, on its row and its page, and their values sit in its drawer
@@ -2824,11 +2833,11 @@ There is no chevron. Collapse and hoist both live on the bullet:
 
 The bullet shows the state: its glyph alone for a row with nothing hidden,
 the same glyph on a faint disc when collapsed with hidden content. Content
-is children, a field holding a value, a search, a definition's settings; a
-tag's empty fields are not, so a row with only those folds and opens their
-tray with no disc (2026-10-13). An expanded parent draws a vertical guide
-line down its children. The row being edited lights its path: from each
-ancestor's bullet a thread in the accent runs down the guide and curves
+is children, fields, a search, a definition's settings. A tag's empty fields
+count: the row shows them, so folded it draws the disc (#1521, 2026-12-10;
+from 2026-10-13 a field counted once it held a value). An expanded parent
+draws a vertical guide line down its children. The row being edited
+lights its path: from each ancestor's bullet a thread in the accent runs down the guide and curves
 into the next bullet on the way, as Logseq's bullet-threading plugin draws
 it; a selection of rows shows none.
 

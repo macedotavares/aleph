@@ -20,6 +20,161 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, what the open drops reaches the shared record (#114)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #114 commit:** `open-drops.test.ts`, 2 passed; both fail without
+  the change (the record keeps the dropped row's block and trash row, and
+  the block of a row taken out of its file while Aleph was closed). With the
+  open's, the session's and the reload's suites (`open-workspace`,
+  `writer-role`, `long-write`, `kept-index`, `snapshot-reopen`,
+  `rebuild-behind`, `open-offload`, `live-reload`, `workspace-trash`,
+  `trash-view`, `long-reload-save`, `found-reload`, `asset-hold`): 14 files,
+  269 passed and 1 expected to fail, 2.8 min. `long-write.test.ts`'s "a quit
+  in the middle of it finishes it first", which #1529 names, passed here.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** the open's time at the next launch with files
+  changed while Aleph was closed: the open's passes now fire the document's
+  triggers.
+
+## 2026-12-11, a rebuild behind the window leaves unchanged files alone (#100)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #100 commit:** `rebuild-behind.test.ts`, 4 passed; its new case
+  fails without the change (the swap's first save wrote all four files of
+  the folder, their text unchanged). With `snapshot-reopen.test.ts` and
+  `open-workspace.test.ts`, 46 passed. The save tests (`org-writer`,
+  `save-away`, `asset-hold`, `workspace-files`), 129 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** at the next `LOAD_VERSION` raise, the log's
+  swap line, and no org file's time moving but those the new load changes.
+
+## 2026-12-11, a text typed again while a take lands (#110)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #110 commit:** `devices-lost-text.test.ts`, 1 passed; it fails
+  without the change (the row reads this computer's earlier text, where the
+  typing should stand). The document folder's 18 files, 394 passed. The
+  walks, `devices.test.ts -t "another device"` with `DEVICES_SEEDS=6`, 20
+  passed, 2.6 min.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-10 and 11, the devices' walks (#108, #169, #109) and a list entry waiting for its block (#111)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At d8d5f5e** (before #111): `devices.test.ts -t "another device"` with
+  `DEVICES_SEEDS=6`, five runs: 20 passed each, the two walks at six seeds
+  (60 walks), about 2 min a run. #169's walk had failed about one run in
+  ten, and #109 at seed 4; neither failed. `document.test.ts`, 71 passed.
+  Their cause was fixed by 71eb423d (#1406): #108, #169 and #109 are closed
+  by hand, with no commit of their own.
+- **At 2fd456f** (#111): `devices-waiting.test.ts`, 5 passed; its first case
+  fails without the translator's change, its second without the store's
+  meta. The document folder's 17 files with `long-write.test.ts` and
+  `writer-role.test.ts`, 424 passed, 4.5 min. The walks with
+  `DEVICES_SEEDS=6`, twice, 20 passed each.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none needed for the walks; GitHub's first green
+  unit run since 2026-12-07 confirms #169 there (#1456, #1457).
+
+## 2026-12-10, the startup screens without a card (#1380), the tips again (#72)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
+working tree.
+
+- **At 9258fd5** (#1380): `startup-layers.test.ts` and the style tests it
+  touches (`surface-ratchet`, `building-blocks`, `primitive-classes`) and the
+  two screens' own tests, 47 passed. E2E on a package of the change:
+  `startup-screens.spec.ts` (6), `welcome.spec.ts`, `opening-card.spec.ts`
+  and `opening-base.spec.ts`, 16 passed in all. The fade-out read by frame
+  took 267 ms, and 118 ms under reduced motion.
+- **At 339e0d3** (#72): `first-run.test.ts` (8, the two new cases among
+  them) and `SettingsPane.test.tsx`, 20 passed. E2E on a package of the
+  change: `tips-again.spec.ts`, passed (5.1 s); `welcome.spec.ts`, both
+  passed; `workspace-settings.spec.ts`, 3 of 6 passed. The package was
+  built one step before the commit, with the tips' text read through the
+  data service; the commit reads it through the workspace service, the same
+  channel, which the type check holds.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `workspace-settings.spec.ts` at :36, :182 and :280 fail
+  the same on a package without either change (Linux: the window's title,
+  the emoji panel's first paint, the zone's name); `workspace-menu.spec.ts`
+  at :21 likewise.
+- **To check on the Mac:** #1380 in the hand, launch and a workspace switch,
+  each screen fading out over what comes next; #72 in the hand, and its
+  words in the copy pass (`docs/copy-audit.md`, rows 459 and 460).
+
+## 2026-12-10, improvements: a tag's fields open its row (#1521), an unreadable search (#1477), the agenda's values (#93), the Alfred script (#66)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
+working tree.
+
+- **At 1cc7ea6** (#1521), e2e on a Linux package of the change:
+  `field-content-disc.spec.ts`, `required-fields.spec.ts`,
+  `field-defaults.spec.ts` and `properties-anchor.spec.ts`, all passed once
+  two cases were brought to the change. Then the specs that tag rows and
+  open them: `at-key`, `drawn-caret`, `fields-picker`, `formula-rows`,
+  `library-home`, `tag-menu`, `tag-names`, `title-row`, `undo-gestures`,
+  `adhoc-properties`, `tag-authoring`, `tag-page` and `bullet-halo`: 171
+  passed, 5 failed, 16.7 min. The three not explained by the list below,
+  run again alone: failed again, each for its key.
+- **At 77e6250** (#1477): `search-queries.test.ts` (2, and both fail with the
+  check taken out), the shared check's own test (4), and twelve files that
+  read searches, 139 passed; `search-unreadable.spec.ts` on a package of
+  the change, passed.
+- **At 2e5efdd** (#93): the companion's code in Emacs 29.3, run without a
+  window over an agenda of a node with a Date value: the line reads the
+  time, then "A film › screening"; with a `%b` prefix of the user's, the
+  prefix stays and the name follows it; without the new code the line
+  holds the time alone.
+- **At 702d027** (#66): `alfred-log-search.spec.ts`, passed (3.1 s), with
+  Python 3 from the container.
+
+Sorted:
+
+- **Any machine:** `title-row.spec.ts`, "the title's menu is the row's
+  menu": the row's menu has Put under a new row and Unwrap (#143, #150,
+  merged at 38bb081) and the title's has neither. Main's own, not this
+  branch's; handed to the Mac on the board (#1520).
+- **The cloud's:** `undo-gestures.spec.ts`, "a deleted word comes back" and
+  "a value's text edited is put back", press Alt+Backspace, which deletes a
+  word on the Mac and nothing on Linux. `formula-rows.spec.ts`, "a formula's
+  page title, with a comma mark…", presses Ctrl+Right for the line's end,
+  which on Linux moves one word. `bullet-halo.spec.ts`, as before.
+- **To check on the Mac:** #1521 in the hand (a tag that brings fields opens
+  the row, and the disc on a row whose fields are empty); #1477's new line
+  in the copy pass (`docs/copy-audit.md`, row 458).
+
 ## 2026-12-10, quick wins: a row's collapse at `slow` (#1237), the site's facts from the issues (#179), #5's last words
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

@@ -36,6 +36,7 @@ import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
 import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, present } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
+import { DocumentTriggers } from './document/triggers.js'
 import {
   compactUnwritten,
   namesTrashedSchema,
@@ -381,6 +382,10 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   }
   openKept(run)
   if (run.kept !== null && opts.rebuild !== true && opts.content === undefined) {
+    // The document's triggers, from the open's first write into the kept index (#114): what the
+    // open drops or reads again by heading is named as a session's write is, and the document,
+    // which finds them installed, takes it at its open. A rebuild closes the connection, and them.
+    new DocumentTriggers(run.kept).install()
     try {
       const opened = catchUpKept(run, run.kept)
       if (opened !== null) return opened

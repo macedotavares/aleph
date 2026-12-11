@@ -20,6 +20,8 @@ export interface WorkspaceService {
   revealStartupLog(): Promise<void>
   pickExisting(): Promise<string | null>
   pickNewFolder(): Promise<string | null>
+  /** The first workspace's tips as Org text under one row named `title`, for a paste (#72). */
+  tipsText(title: string): Promise<string>
 }
 
 class ElectronWorkspaceService implements WorkspaceService {
@@ -54,6 +56,9 @@ class ElectronWorkspaceService implements WorkspaceService {
   }
   pickNewFolder(): Promise<string | null> {
     return window.aleph.pickNewWorkspaceFolder()
+  }
+  tipsText(title: string) {
+    return ipc.tipsText(title)
   }
 }
 

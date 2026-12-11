@@ -29,6 +29,7 @@ import { join } from 'node:path'
 import Sqlite, { type Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry, present } from '@aleph/shared'
 import { auditScope } from '../audit.js'
+import { statement } from '../db/statements.js'
 import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/block-edits.js'
 import { settleStoredSources } from '../services/tag-fields.js'
@@ -48,9 +49,10 @@ import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { TAKING_META, importedSpans, unheardLogs, type TakingRecord } from './take-import.js'
+import { keepWaiting, readWaiting, type Waiting } from './waiting.js'
 import { deviceNameOf, idsLeft, idsNamed, unheardDevices, type TakeProgress } from './take-line.js'
 import { seedBuckets, seedPlan, Translator, type Beside, type SeedPlan } from './translator.js'
-import { DocumentTriggers, type DocumentChanges } from './triggers.js'
+import { DocumentTriggers, joinChanges, type DocumentChanges } from './triggers.js'
 import type { Held } from './role.js'
 
 /**
@@ -192,8 +194,8 @@ export class WorkspaceDocument {
   private translator: Translator
   private applier: Applier
   private repairs: Repairs
-  /** Lists left waiting for a block another import brings: written again at each take. */
-  private waiting = new Set<string>()
+  /** Lists left waiting for a block another import brings, read again at each take, and the blocks they wait for (#111). */
+  private waiting: Waiting
   private readonly later: Later
   private readonly now: () => number
   private readonly clock: () => number
@@ -239,6 +241,7 @@ export class WorkspaceDocument {
     this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
     this.repairs = new Repairs(db, this.store, this.identity.id, this.now)
     this.triggers = new DocumentTriggers(db)
+    this.waiting = readWaiting(this.store)
   }
 
   /**
@@ -482,8 +485,9 @@ export class WorkspaceDocument {
 
   /** What `names` names written into the index where it reads differently, the document holding what the index does after. */
   private readInto(names: DocumentNames, what: string): void {
+    for (const parent of this.waiting.lists) names.lists.add(parent)
     const applied = this.applier.apply(names, this.now())
-    this.waiting = new Set(applied.waiting)
+    this.waiting = keepWaiting(this.store, applied)
     this.store.trim()
     // What the applier wrote reads as the document already holds it. A
     // record the index reads otherwise even now is one the files left out:
@@ -642,7 +646,7 @@ export class WorkspaceDocument {
    * written beside its import (`beside`).
    */
   private translateStep(limit: number): void {
-    name(this.queue, this.triggers.drain())
+    joinChanges(this.queue, this.triggers.drain())
     if (this.queue.size === 0) return
     const take: DocumentChanges = new Map()
     let n = 0
@@ -786,14 +790,14 @@ export class WorkspaceDocument {
       }
       heard.push([device, read.log, read.heard])
     }
-    if (byBucket.size === 0 && this.waiting.size === 0) {
+    if (byBucket.size === 0 && this.waiting.lists.size === 0) {
       for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
       return null
     }
     // What this device holds goes in first: the index is written from the merge.
     this.flush()
     const names = noNames()
-    for (const parent of this.waiting) names.lists.add(parent)
+    for (const parent of this.waiting.lists) names.lists.add(parent)
     const imported = new Map<number, Map<Loro.PeerID, Loro.CounterSpan>>()
     for (const [b, records] of byBucket) {
       const updates = records.map(r => r.bytes)
@@ -821,7 +825,7 @@ export class WorkspaceDocument {
       trashed: names.settings.get('trash') ?? [],
       bound: names.settings.get('tag_properties') ?? [],
     })
-    this.waiting = new Set(applied.waiting)
+    this.waiting = keepWaiting(this.store, applied)
     for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
     this.store.trim()
     return applied
@@ -844,7 +848,7 @@ export class WorkspaceDocument {
 
   /** What the import job takes beside the paths: whose log to leave alone, and the lists still waiting; and the one device whose change it brings, for the window's quiet line (EA15d part 5). */
   takeImportAsk(): { deviceId: string; waiting: string[]; from: string | undefined } {
-    return { deviceId: this.identity.id, waiting: [...this.waiting], from: deviceNameOf(this.folder, unheardDevices(this.folder, this.store).keys()) }
+    return { deviceId: this.identity.id, waiting: [...this.waiting.lists], from: deviceNameOf(this.folder, unheardDevices(this.folder, this.store).keys()) }
   }
 
   /** Whether a take the jobs process imported waits to be applied (a crash leaves one too). */
@@ -866,7 +870,7 @@ export class WorkspaceDocument {
     if (record.rejoin === undefined) this.store.drop()
     else {
       this.store.forget(newPeer())
-      this.waiting.clear()
+      this.waiting = keepWaiting(this.store, { waiting: [], awaited: [] })
       this.textsTaken.clear()
     }
     for (const [peer, device] of record.peers) this.peers.set(peer as Loro.PeerID, device)
@@ -883,7 +887,7 @@ export class WorkspaceDocument {
       echo: new Map(),
       sources: new Set(),
       trashHeld: false,
-      agg: { blocks: [], lists: 0, settings: 0, waiting: [], made: [], tagged: [], filled: [], placed: [], tables: [], unheld: [] },
+      agg: { blocks: [], lists: 0, settings: 0, waiting: [], awaited: [], made: [], tagged: [], filled: [], placed: [], tables: [], unheld: [] },
       lost: [...(record.rejoin?.lost ?? [])],
       rejoin: record.rejoin === undefined ? null : wasOf(record.rejoin, deviceNameOf(this.folder, [record.rejoin.by]) ?? 'another device'),
       part: TAKE_PART,
@@ -931,7 +935,7 @@ export class WorkspaceDocument {
     for (const doc of t.before.values()) doc.free()
     t.before.clear()
     // What its own writes named is the translator's to read, as after a one-pass take.
-    name(this.queue, t.echo)
+    joinChanges(this.queue, t.echo)
     if (this.queue.size > 0) this.schedule()
   }
 
@@ -962,13 +966,13 @@ export class WorkspaceDocument {
     for (let i = 0; i < sources.length; i += SOURCES_PART) {
       yield* this.readLocal()
       settleStoredSources(this.db, sources.slice(i, i + SOURCES_PART))
-      name(t.echo, this.triggers.drain())
+      joinChanges(t.echo, this.triggers.drain())
       yield
     }
     if (t.trashHeld) {
       yield* this.readLocal()
       settleTrashHeld(this.db)
-      name(t.echo, this.triggers.drain())
+      joinChanges(t.echo, this.triggers.drain())
       yield
     }
     // The tail, as a one-pass take ends.
@@ -992,7 +996,7 @@ export class WorkspaceDocument {
       },
       t,
     )
-    this.waiting = new Set(t.agg.waiting)
+    this.waiting = keepWaiting(this.store, t.agg)
     this.store.setMeta(TAKING_META, null)
     this.store.trim()
     if (t.record.rejoin !== undefined) this.rejoined(t.record.rejoin.version, idsNamed(t.record))
@@ -1091,15 +1095,17 @@ export class WorkspaceDocument {
         }
       }
     }
-    // The rows another device's edit wrote over unseen, read before the
-    // index takes this part of the merge.
-    t.lost.push(...this.lostTexts(names, t.imported))
+    // The rows another device's edit wrote over unseen, read before the index takes
+    // this part, and the text it left in each: one typed over by the tail stands (#110).
+    const lost = this.lostTexts(names, t.imported)
     const applied = this.applyLanding(names, t, true)
+    for (const l of lost) t.lost.push({ ...l, theirs: statement(this.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(l.id) as string })
     for (const id of applied.sources ?? []) t.sources.add(id)
     if (applied.trashHeld === true) t.trashHeld = true
     t.agg.lists += applied.lists
     t.agg.settings += applied.settings
     t.agg.waiting.push(...applied.waiting)
+    t.agg.awaited.push(...applied.awaited)
     for (const table of applied.tables) if (!t.agg.tables.includes(table)) t.agg.tables.push(table)
     for (const id of names.records) t.records.delete(id)
     for (const id of names.lists) t.lists.delete(id)
@@ -1119,8 +1125,8 @@ export class WorkspaceDocument {
    */
   private applyLanding(names: DocumentNames, t: Landing, later = false): Applied {
     const applied = this.applier.apply(names, this.now(), later)
-    name(t.echo, this.triggers.drain())
-    if (applied.unheld.length > 0) name(t.echo, new Map([['block', new Set(applied.unheld)]]))
+    joinChanges(t.echo, this.triggers.drain())
+    if (applied.unheld.length > 0) joinChanges(t.echo, new Map([['block', new Set(applied.unheld)]]))
     t.agg.blocks.push(...applied.blocks)
     t.agg.made.push(...applied.made)
     t.agg.tagged.push(...applied.tagged)
@@ -1170,7 +1176,7 @@ export class WorkspaceDocument {
     const owed = this.owed()
     // The take's own writes first, which the document holds already: a
     // block the take brought and the upkeep removes is then known to it.
-    name(this.queue, t.echo)
+    joinChanges(this.queue, t.echo)
     t.echo = new Map()
     yield* this.readLocal()
     const steps = settleMergeSteps({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
@@ -1415,15 +1421,15 @@ export class WorkspaceDocument {
   private *keepLostSteps(lost: readonly LostText[], applied: Applied): Generator<void, void, void> {
     if (lost.length === 0) return
     const ctx = { db: this.db, requestOrgSync: () => {} }
-    const content = this.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    const content = statement(this.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
     for (let i = 0; i < lost.length; i += LOST_PART) {
       this.db.transaction(() => {
         for (const t of lost.slice(i, i + LOST_PART)) {
           let copy: string | null
-          if (t.mineAt > t.theirsAt) {
-            const theirs = content.get(t.id) as string
+          const held = content.get(t.id) as string
+          if (t.mineAt > t.theirsAt && (t.theirs === undefined || held === t.theirs)) {
             updateBlock(ctx, t.id, t.mine, null)
-            copy = keepTextCopy(ctx, t.id, theirs, copyNote(t.by, t.theirsAt, this.identity.name))
+            copy = keepTextCopy(ctx, t.id, held, copyNote(t.by, t.theirsAt, this.identity.name))
             applied.blocks.push(t.id)
           } else {
             copy = keepTextCopy(ctx, t.id, t.mine, copyNote(this.identity.name, t.mineAt, t.by))
@@ -1563,15 +1569,6 @@ export class WorkspaceDocument {
   }
 }
 
-/** `more` joined to `into`, kind by kind. */
-function name(into: DocumentChanges, more: DocumentChanges): void {
-  for (const [kind, ids] of more) {
-    let had = into.get(kind)
-    if (had === undefined) into.set(kind, (had = new Set()))
-    for (const id of ids) had.add(id)
-  }
-}
-
 /** A take the jobs process imported, landing in the index in steps (`WorkspaceDocument.landing`). */
 interface Landing {
   record: TakingRecord
@@ -1626,6 +1623,8 @@ interface LostText {
   /** The name of the device whose edit the merge kept, and when that was made, to the minute. */
   by: string
   theirsAt: number
+  /** The text a landing's part left in the row, which its tail finds changed if typed over since. */
+  theirs?: string
 }
 
 /** The tables whose rows the document keeps by their owner. */

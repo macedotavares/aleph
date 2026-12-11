@@ -66,6 +66,8 @@ export type ClauseDraft =
 export interface PanelDraft {
   combinator: Combinator
   clauses: ClauseDraft[]
+  /** The stored search couldn't be read (#1477): the panel says so until a clause is added. */
+  unreadable?: true
 }
 
 const BLOCK_KIND = 'block-kind'
@@ -190,6 +192,7 @@ function unwrap(node: FilterNode): { not: boolean; inner: FilterNode } {
 }
 
 export function queryToDraft(q: SearchQuery | null, idByKey: (key: string) => string | undefined): PanelDraft {
+  if (q?.unreadable === true) return { combinator: 'all', clauses: [], unreadable: true }
   if (!q?.filter) return { combinator: 'all', clauses: [] }
   const f = q.filter
   if (f.kind === 'all' || f.kind === 'any') {

@@ -92,7 +92,7 @@ test('a slow open shows nothing for 0.3 s, then names its phase, gives the secon
     await expect(page.locator('.workspace-opening-long')).toHaveText(LONG, { timeout: 50_000 })
     expect(Date.now() - lineAt).toBeGreaterThanOrEqual(58_500)
     await expect(line).toHaveText(/^Reading your notes… 1 min( \d+ s)?$/u)
-    // The workspace replaces the card.
+    // The workspace comes, and the screen fades out over it (#1380).
     await page.waitForSelector('.sidebar-item-label', { timeout: 60_000 })
     await expect(card).toHaveCount(0)
   } finally {
@@ -115,13 +115,14 @@ test('an open whose jobs process stops says where it stopped, with Show the log 
     )
     expect(pids).toHaveLength(1)
     for (const pid of pids) process.kill(pid, 'SIGKILL')
-    // The failure takes the card's place at once.
-    await expect(page.locator('.workspace-setup-title')).toHaveText('Couldn’t read the workspace', { timeout: 10_000 })
+    // The failure comes in at once, under the wait, which fades out over it (#1380).
+    const shown = page.locator('.startup-layer:not(.is-leaving)')
+    await expect(shown.locator('.workspace-setup-title')).toHaveText('Couldn’t read the workspace', { timeout: 10_000 })
     await expect(page.locator('.workspace-opening')).toHaveCount(0)
-    const body = page.locator('.workspace-setup-sub')
+    const body = shown.locator('.workspace-setup-sub')
     await expect(body).toContainText('It stopped while reading your notes.')
     await expect(body).not.toContainText('data folder')
-    const titles = page.locator('.workspace-setup-btn-title')
+    const titles = shown.locator('.workspace-setup-btn-title')
     await expect(titles.nth(0)).toHaveText('Try again')
     await expect(titles.nth(1)).toHaveText('Show the log')
     // The log it shows holds what went wrong.

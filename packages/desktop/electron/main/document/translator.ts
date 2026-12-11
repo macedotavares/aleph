@@ -29,6 +29,8 @@ import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type
 import type { BucketStore, Projection } from './store.js'
 import { mergeList, mergeRecord, mergeRows } from './three-way.js'
 import type { DocumentChanges } from './triggers.js'
+import { statement } from '../db/statements.js'
+import { readWaiting } from './waiting.js'
 
 /**
  * A record's hash, as its projection keeps it: the same read from the index
@@ -131,6 +133,32 @@ function writeFields(m: Loro.LoroMap, fields: ReadonlyMap<string, DocumentField>
 }
 
 // --- lists --------------------------------------------------------------------------
+
+/**
+ * The index's entries for a list, `target`, with the entries of the
+ * document's list `cur` whose block `waits` for an import to bring it
+ * (#111, `Applied.awaited`): each after the entry it follows in `cur`, or
+ * first. The index writes such a list without them, so an edit to it would
+ * otherwise take them out of the document on every computer.
+ */
+export function withWaiting(cur: readonly DocumentEntry[], target: readonly DocumentEntry[], waits: (b: string) => boolean): DocumentEntry[] {
+  const out = [...target]
+  const has = new Set(out.map((e) => e.b))
+  cur.forEach((e, i) => {
+    if (has.has(e.b) || !waits(e.b)) return
+    let at = 0
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((o) => o.b === present(cur[j]).b)
+      if (k !== -1) {
+        at = k + 1
+        break
+      }
+    }
+    out.splice(at, 0, e)
+    has.add(e.b)
+  })
+  return out
+}
 
 /**
  * A movable list set to `target`, in order, by the fewest deletes, inserts
@@ -555,9 +583,16 @@ export class Translator {
   private writeLists(lists: ReadonlyMap<string, DocumentEntry[]>, docFor: (id: string) => Loro.LoroDoc): void {
     const plans: Array<{ parent: string; list: Loro.LoroMovableList; target: DocumentEntry[] }> = []
     const left = new Map<string, { parent: string; origin: string }>()
-    for (const [parent, target] of lists) {
-      const list = listOf(docFor(parent), parent, target.length > 0)
+    // The blocks a list waits for, which no import has brought yet: their entries stay (#111).
+    const awaited = readWaiting(this.store).blocks
+    const held = statement(this.db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
+    const waits = (b: string) => awaited.has(b) && held.get(b) === undefined
+    for (const [parent, index] of lists) {
+      const list = listOf(docFor(parent), parent, index.length > 0)
       if (list === undefined) continue
+      // A parent the index still holds keeps the entries waiting for their block.
+      const target =
+        awaited.size === 0 || (parent !== DOCUMENT_ROOTS && held.get(parent) === undefined) ? index : withWaiting(listIn(docFor(parent), parent), index, waits)
       const want = new Set(target.map((e) => e.b))
       for (const e of list.toArray() as unknown as DocumentEntry[]) if (!want.has(e.b)) left.set(e.b, { parent, origin: entryOrigin(e, parent) })
       plans.push({ parent, list, target })

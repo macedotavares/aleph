@@ -184,6 +184,12 @@ export const CONTENT_KIND_FILTERS: readonly KindFilter[] = ['link', 'number', 'd
 export interface SearchQuery {
   filter: FilterNode | null
   limit?: number
+  /**
+   * Set by the reader alone, on a stored search that can't run
+   * (`searchQueryProblem`, #1477): it runs as none, and its panel says so.
+   * Never written: saving drops it.
+   */
+  unreadable?: true
 }
 
 export const DEFAULT_SEARCH_LIMIT = 200

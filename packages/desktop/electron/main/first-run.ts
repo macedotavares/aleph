@@ -19,8 +19,16 @@
 import { MONTH_NAMES, newBlockId, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
 import template from './first-run.org?raw'
 
-export function firstRunOrg(today: Date = new Date(), newId: () => string = () => newBlockId(today.getTime())): string {
-  const ids = new Map<string, string>()
+/**
+ * The template, filled in. `fixed` gives a name its id instead of a fresh
+ * one: the tips put back into a workspace link to the day it already has.
+ */
+export function firstRunOrg(
+  today: Date = new Date(),
+  newId: () => string = () => newBlockId(today.getTime()),
+  fixed: Readonly<Record<string, string>> = {},
+): string {
+  const ids = new Map<string, string>(Object.entries(fixed))
   const body = template.slice(Math.max(0, template.search(/^\* /m)))
   const month = present(MONTH_NAMES[today.getMonth()])
   return body.replace(/\{\{(id:[\w-]+|year|month|day|today)\}\}/g, (_match, key: string) => {
@@ -36,4 +44,27 @@ export function firstRunOrg(today: Date = new Date(), newId: () => string = () =
     }
     return id
   })
+}
+
+/**
+ * The tips again (#72, docs/plans/tips-again.md): the template's Notebook
+ * rows, under one row named `title`, as Org text a paste reads. Its link to
+ * today points at `dayId`, the day the workspace already has; the template's
+ * Calendar and its other anchors are left out.
+ */
+export function tipsOrg(title: string, dayId: string, today: Date = new Date(), newId: () => string = () => newBlockId(today.getTime())): string {
+  const lines = firstRunOrg(today, newId, { today: dayId }).split('\n')
+  const notebook = lines.findIndex((line) => /^\*\* Notebook\s*$/u.test(line))
+  if (notebook === -1) throw new Error('the tips template has no Notebook')
+  // Past the Notebook's own drawer, up to the next heading of its level or above.
+  let start = notebook + 1
+  if (lines[start] === ':PROPERTIES:') {
+    while (start < lines.length && lines[start] !== ':END:') start++
+    start++
+  }
+  let end = start
+  while (end < lines.length && !/^\*{1,2} /u.test(lines[end] ?? '')) end++
+  // Each tip one level up, under the title, which stands at the top.
+  const tips = lines.slice(start, end).map((line) => (line.startsWith('***') ? line.slice(1) : line))
+  return [`* ${title}`, ...tips].join('\n').trimEnd() + '\n'
 }

@@ -1,5 +1,6 @@
 // The first workspace's tips (docs/plans/first-run-tips.md): the template
-// renders whole, loads under Home and today, and survives Aleph's own write.
+// renders whole, loads under Home and today, and survives Aleph's own write;
+// and the tips put back into a workspace from Settings (#72).
 
 import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -11,7 +12,8 @@ import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderFolder } from './org-sync/sync.js'
 import { readFolderText, saveFolder } from './org-sync/test-support.js'
-import { firstRunOrg } from './first-run.js'
+import { firstRunOrg, tipsOrg } from './first-run.js'
+import { pasteRows } from './services/paste-rows.js'
 
 const TODAY = new Date(2026, 9, 12, 9, 30)
 
@@ -139,6 +141,64 @@ describe('firstRunOrg', () => {
       const second = loadAndWrite(dir, 'second', first.written)
       second.db.close()
       expect(second.written).toBe(first.written)
+    })
+  })
+})
+
+describe('tipsOrg, the tips put back (#72)', () => {
+  const DAY = '1f000000-0000-4000-a000-0000000000d1'
+  let n = 0
+  const fresh = () => `1f000000-0000-4000-a000-${String(++n).padStart(12, '0')}`
+
+  it("is the Notebook's tips under one row, a level down, with today's link at the given day and no Calendar", () => {
+    const text = tipsOrg('Tips', DAY, TODAY, fresh)
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('* Tips')
+    expect(text).not.toMatch(/\{\{/u)
+    expect(text).not.toMatch(/^\*{1,2} (Root|Notebook|Calendar)\b/mu)
+    expect(text).not.toContain('00000000-0000-0000-0000-000000000008')
+    // Every tip one level under the title, as the template has them under the Notebook.
+    const whole = firstRunOrg(TODAY, fresh)
+    const notebook = whole.slice(whole.indexOf('** Notebook'), whole.indexOf('** Calendar'))
+    const tips = notebook.match(/^\*\*\* /gmu)?.length ?? 0
+    expect(tips).toBeGreaterThan(15)
+    expect(text.match(/^\*\* /gmu)).toHaveLength(tips)
+    expect(text).toContain(`[[id:${DAY}][Monday, 12 October]]`)
+    // Dune's own id, and the link to it, agree.
+    const dune = /^\*\* Dune {2}:book:\n:PROPERTIES:\n:ID: (\S+)\n/mu.exec(text)?.[1]
+    expect(dune).toBeDefined()
+    expect(text).toContain(`[[id:${String(dune)}][Dune]]`)
+  })
+
+  it('pastes into a workspace that has its own tags and today, every demonstration whole, the link at its day', () => {
+    withDir(dir => {
+      const { db } = loadAndWrite(dir, 'mine', firstRunOrg(TODAY))
+      try {
+        const year = child(db, DAYS_BLOCK_ID, '2026')
+        const day = child(db, child(db, year, '2026-10 October'), '2026-10-12 Monday')
+        const ctx = { db, requestOrgSync: () => {}, workspace: 'test' }
+        const before = children(db, HOME_BLOCK_ID).length
+        const pasted = pasteRows(ctx, { target: { kind: 'end', parentId: HOME_BLOCK_ID }, payload: null, text: tipsOrg('Tips', day, TODAY) })
+        const home = children(db, HOME_BLOCK_ID)
+        expect(home).toHaveLength(before + 1)
+        const tipsRow = child(db, HOME_BLOCK_ID, 'Tips')
+        expect(pasted.receipt.created.map(c => c.blockId)).toEqual([tipsRow])
+        expect(children(db, tipsRow).length).toBe(before)
+        // The tags are the workspace's own, by name: two of each now.
+        const tagged = (tag: string) => db.prepare('SELECT 1 FROM block_tags WHERE tag = ?').all(tag)
+        expect(tagged('idea')).toHaveLength(2)
+        expect(tagged('book')).toHaveLength(2)
+        expect(db.prepare("SELECT content FROM blocks WHERE kind = 'search'").all()).toEqual([
+          { content: 'Nodes tagged idea' },
+          { content: 'Nodes tagged idea' },
+        ])
+        // The link to today names the day the workspace has, and no other day was made.
+        const linking = db.prepare('SELECT content FROM blocks WHERE content LIKE ?').all(`%[[id:${day}]%`)
+        expect(linking).toHaveLength(2)
+        expect(children(db, child(db, year, '2026-10 October'))).toHaveLength(1)
+      } finally {
+        db.close()
+      }
     })
   })
 })

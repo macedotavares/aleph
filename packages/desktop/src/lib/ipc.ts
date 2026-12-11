@@ -1647,6 +1647,11 @@ export async function getOrCreateToday(): Promise<CalendarPath> {
   return invoke<CalendarPath>('get_or_create_today')
 }
 
+/** The first workspace's tips as Org text, under one row named `title`, for a paste (#72). */
+export async function tipsText(title: string): Promise<string> {
+  return invoke<string>('tips_text', { title })
+}
+
 export async function peekToday(): Promise<CalendarPath | null> {
   return invoke<CalendarPath | null>('peek_today')
 }

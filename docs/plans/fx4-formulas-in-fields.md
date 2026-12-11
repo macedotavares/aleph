@@ -402,7 +402,7 @@ How the list follows changes:
 - **Devices.** Each device works out its own values. The document carries the text and the Set by.
 - **Rule 12.** FX4 makes no tag, property or value of its own, so it needs no role.
 
-### 2.18 States, motion, accessibility, themes (design system D151)
+### 2.18 States, motion, accessibility, themes (design system D152)
 
 **States and motion:**
 - **Set by · Formula picked:** the formula row arrives (motion rule 4, as Values' own rows do, through `useOwnRowsArrive`), with the caret after `=`.
@@ -828,7 +828,7 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
   - `SUM(` lists the `#invoice` tag;
   - `[` after it lists Total;
   - ARIA;
-  - D151's pixels in both themes.
+  - D152's pixels in both themes.
 
 **Checks:** the guard and the spec pass.
 
@@ -1004,7 +1004,7 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
 - [copy-audit.md](/Users/migueltavares/Documents/claude/aleph/docs/copy-audit.md): a section for FX4.
 - [voice-and-words.md](/Users/migueltavares/Documents/claude/aleph/docs/voice-and-words.md): the new words.
 - [efficiency-audit.md](/Users/migueltavares/Documents/claude/aleph/docs/efficiency-audit.md): "Formulas in properties (FX4), measured", from steps 7 and 11.
-- [design-system.md](/Users/migueltavares/Documents/claude/aleph/docs/design-system.md): D151.
+- [design-system.md](/Users/migueltavares/Documents/claude/aleph/docs/design-system.md): D152.
 - This plan's As built, and its "Left for later":
   - search, sort, group and filter by a computed property (Open question 1);
   - formula values in Date and Yes/No properties (Open question 2);
@@ -1022,7 +1022,7 @@ The SUM equals the index's own sum at both sizes (14,398,805 and 143,996,893), a
 - `pnpm check:ratchet` shows no rise.
 - The main session asks the user, then runs the full unit suite.
 
-**As built (2026-12-11)** (an Opus 5.5 executor). The docs in the list above are written: `docs/engine.md`'s "Formulas in properties" with its three rules, and its world's line on a property read; `docs/spec.md` §6.8's heading, "Properties" and "Not built", with §5's Set by paragraphs; `docs/copy-audit.md`'s section "Formulas in properties (FX4)" (FF1 to FF14) and F17 marked removed; `docs/voice-and-words.md`'s row "set by a formula"; `docs/efficiency-audit.md`'s "Formulas in properties (FX4), measured", from steps 7 and 11 and #1526; design-system D151; the roadmap's mark in the table, the queue line and phase 1's summary, with the stage's row and its Decide first note moved to the archive's write-up. The version is **0.1.73** with the local tag `v0.1.73`. The final `ux-writing` pass over the strings steps 1 and 8 to 10 wrote changed none; three differ from 2.19's drafts, as steps 1 and 10 say (`unknown-field`, `per-node` and the MCP's refusal).
+**As built (2026-12-11)** (an Opus 5.5 executor). The docs in the list above are written: `docs/engine.md`'s "Formulas in properties" with its three rules, and its world's line on a property read; `docs/spec.md` §6.8's heading, "Properties" and "Not built", with §5's Set by paragraphs; `docs/copy-audit.md`'s section "Formulas in properties (FX4)" (FF1 to FF14) and F17 marked removed; `docs/voice-and-words.md`'s row "set by a formula"; `docs/efficiency-audit.md`'s "Formulas in properties (FX4), measured", from steps 7 and 11 and #1526; design-system D152; the roadmap's mark in the table, the queue line and phase 1's summary, with the stage's row and its Decide first note moved to the archive's write-up. The version is **0.1.73** with the local tag `v0.1.73`. The final `ux-writing` pass over the strings steps 1 and 8 to 10 wrote changed none; three differ from 2.19's drafts, as steps 1 and 10 say (`unknown-field`, `per-node` and the MCP's refusal).
 - **The summary.** FX4 built, in twelve steps: the types, keys and words (1); the bare name in brackets, the evaluator's field reads and the caret in brackets (2); Set by · Formula on every type with its formula row, and the corpus's invoice (3); the keeper's cells and property reads (4); a property's column on a kept list, a tag's nodes as a list, and the thread's reads (5); the window's landing of a cell's key (6); the targets measured, met after three runs that rebuilt the cells, the columns and the lists, and a formula value's kind kept through a load (`LOAD_VERSION` 38) (7); Set by, the computed value and `=` in a value in the window (8); the property picker and tags in the picker (9); Show, the MCP, the snapshot and the phone (10); the reads steps 9 and 10 added, rebuilt and measured, and the catalogue's six gestures with their budgets (11); and this release (12). Every line of 2.20 is met at 100,000 and 1,000,000 blocks. The tags' lineage became tables on the way (#1526). No ceiling rose.
 - **Left for later** (the main session files each):
   - search, sort, group and filter by a property set by a formula (Open question 1);

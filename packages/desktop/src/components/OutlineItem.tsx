@@ -126,7 +126,6 @@ function OutlineItemRow(props: OutlineItemProps) {
     filterHere,
     foldShows,
     hasChildren,
-    hasContent,
     hasInheritedFields,
     hasProperties,
     inheritedFields,
@@ -295,7 +294,6 @@ function OutlineItemRow(props: OutlineItemProps) {
               title={bulletTimesTitle}
               ancestorIds={ancestorIds}
               hasHiddenContent={bulletHasHiddenContent}
-              hasContent={bulletHasHiddenContent && hasContent}
               glyph="dot"
               onHoist={onHoist}
               onOpenElsewhere={openElsewhere}
@@ -489,7 +487,6 @@ function OutlineItemRow(props: OutlineItemProps) {
             title={bulletTimesTitle}
             ancestorIds={ancestorIds}
             hasHiddenContent={bulletHasHiddenContent}
-            hasContent={bulletHasHiddenContent && hasContent}
             glyph={bulletGlyph}
             onHoist={hoistFromBullet}
             onOpenElsewhere={openElsewhere}

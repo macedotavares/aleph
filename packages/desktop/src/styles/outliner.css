@@ -3323,56 +3323,85 @@ span.file-chip-thumb {
     linear-gradient(var(--selection), var(--selection)) padding-box;
 }
 
-/* Workspace setup — first-launch + missing-workspace screen */
+/* The startup screens (#1380, docs/plans/startup-screens.md): every screen
+   the window shows before the workspace (the pre-status ground, the opening
+   wait, Welcome, a workspace missing, in use or unreadable) stands alone in
+   the middle of the window, on the page's ground, with no card, border or
+   shadow and nothing else drawn. The column sits a little above the middle,
+   where the eye expects it, and scrolls, never clips, in a short window. */
 .workspace-setup {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-surface-3);
-  padding: 32px;
+  background: var(--color-bg);
+  padding: var(--space-8) var(--space-8) calc(var(--space-8) + 6vh);
+  overflow-y: auto;
   z-index: 2000;
 }
 
-.workspace-setup-card {
+/* A startup screen's layer (#1380): the screen shown now, or one leaving
+   above what came after it, the workspace or the next screen: whole until
+   that is drawn, then fading out over `slow`. A leaving screen lets the
+   pointer through, and the window doesn't drag from it. */
+.startup-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+}
+
+.startup-layer.is-leaving {
+  z-index: 2001;
+  pointer-events: none;
+}
+
+.startup-layer.is-fading {
+  animation: aleph-fade-out var(--motion-slow) var(--ease-out) forwards;
+}
+
+.workspace-setup-content {
   width: 100%;
-  max-width: 520px;
-  background: var(--color-bg);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: 32px;
+  max-width: 440px;
+  margin: auto;
+  text-align: center;
 }
 
 .workspace-setup-title {
-  margin: 0 0 8px;
-  font-size: var(--type-heading-size);
+  margin: 0 0 var(--space-5);
+  font-size: var(--type-title-size);
   font-weight: var(--weight-semibold);
+  letter-spacing: var(--type-title-tracking);
+  line-height: var(--type-heading-leading);
   color: var(--ink);
+  text-wrap: balance;
 }
 
 .workspace-setup-sub {
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-8);
   font-size: var(--type-body-size);
   color: var(--ink-muted);
   line-height: var(--type-body-leading);
+  text-wrap: balance;
 }
 
+/* A path is one box: it takes a line of its own before it breaks, and breaks
+   only when it is longer than the column. */
 .workspace-setup-sub code {
+  display: inline-block;
+  max-width: 100%;
   font-family: var(--font-code);
   font-size: var(--type-caption-size);
   background: var(--surface-hover);
   padding: 2px 5px;
   border-radius: var(--radius-sm);
   color: var(--color-text);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .workspace-setup-actions {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  text-align: left;
 }
 
 .workspace-setup-btn {
@@ -3416,18 +3445,19 @@ span.file-chip-thumb {
   opacity: 0.7;
 }
 
-/* Recents under the actions. The rows are the switcher menu's own. */
+/* Recents under the actions, set off by space alone. The rows are the
+   switcher menu's own. */
 .workspace-setup-recents {
-  margin-top: 20px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
+  margin-top: var(--space-8);
+  text-align: left;
 }
 
-/* The opening card (EA15d, design-system D145): transparent for its first
-   0.3 s, so a quick open shows the ground alone, then a fade over `base` with
-   no rise, where the app's first screen will stand. Its line changes in
-   place in digits of one width; the bar and the long sentence fade in over
-   `base` as they come. It has no exit: the workspace replaces it. */
+/* The opening wait (EA15d, design-system D145; no card since #1380):
+   transparent for its first 0.3 s, so a quick open shows the ground alone,
+   then a fade over `base` with no rise, where the app's first screen will
+   stand. Its line changes in place in digits of one width; the bar and the
+   long sentence fade in over `base` as they come. It has no exit: the
+   workspace replaces it. */
 .workspace-opening {
   animation: aleph-fade-in var(--motion-base) var(--ease-out) 300ms backwards;
 }
@@ -3481,6 +3511,7 @@ span.file-chip-thumb {
 
 .workspace-setup-error {
   margin-top: 16px;
+  text-align: left;
   padding: 10px 12px;
   background: var(--danger-wash);
   border: 1px solid var(--danger);
@@ -6519,13 +6550,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   -webkit-app-region: no-drag;
 }
 
-/* First-run setup has no titlebar of its own, so its backdrop is the drag
-   surface and the card is excluded. */
+/* The startup screens have no titlebar of their own, so their ground is the
+   drag surface and their column is excluded. */
 .workspace-setup {
   -webkit-app-region: drag;
 }
 
-.workspace-setup-card {
+.workspace-setup-content,
+.startup-layer.is-leaving .workspace-setup {
   -webkit-app-region: no-drag;
 }
 
@@ -7117,7 +7149,7 @@ button.day-heading-label:hover {
   line-height: var(--type-body-leading);
   padding: var(--space-1) 0;
 }
-/* A value a property's formula works out (FX4, design-system D151): the
+/* A value a property's formula works out (FX4, design-system D152): the
    time's ink and line, in figures of one width; `…` faint while it is worked
    out, an error's token in --danger, as a formula row's (D144). */
 .property-field-computed-value {

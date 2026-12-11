@@ -15,6 +15,7 @@ import { SemanticIndexGroup } from './SemanticIndexGroup.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { TextInput } from '../buttons/TextInput.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
+import { usePutTipsBack } from '../../hooks/usePutTipsBack.js'
 
 // Settings › Workspace (docs/plans/workspace-settings.md): the workspace's
 // own name and emoji, kept in `.aleph/settings.json` in its folder and
@@ -85,7 +86,26 @@ function NumbersGroup({ numbers, update }: { numbers: NumbersSettings | null; up
   )
 }
 
-export function WorkspaceSettingsSection() {
+/**
+ * The tips Aleph ships with, put back in the Notebook under one row
+ * (#72, docs/plans/tips-again.md). The press closes Settings and opens the
+ * row's page; ⌘Z takes it back. Its words wait for the copy pass
+ * (docs/copy-audit.md).
+ */
+function TipsGroup({ onClose }: { onClose: () => void }) {
+  const { state, putBack } = usePutTipsBack('Tips', onClose)
+  return (
+    <SettingsGroup title="Tips">
+      <SettingsRow label="Tips" description={state === 'failed' ? 'The tips couldn’t be put back.' : 'Puts the tips Aleph ships with back in the Notebook.'}>
+        <Button disabled={state === 'working'} onClick={() => void putBack()}>
+          Put back
+        </Button>
+      </SettingsRow>
+    </SettingsGroup>
+  )
+}
+
+export function WorkspaceSettingsSection({ onClose }: { onClose: () => void }) {
   const { settings, update } = useWorkspaceSettings()
   const [folder, setFolder] = useState('')
   const [draft, setDraft] = useState(settings.name ?? '')
@@ -199,6 +219,7 @@ export function WorkspaceSettingsSection() {
       <NumbersGroup numbers={settings.numbers} update={update} />
       <DevicesGroup />
       <SemanticIndexGroup />
+      <TipsGroup onClose={onClose} />
     </SettingsPage>
   )
 }

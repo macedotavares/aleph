@@ -3,6 +3,8 @@
 // docs/plans/required-fields-prompt.md: a tag that leaves a required field
 // empty opens the row it was applied on and sends the caret to the field's
 // + row. Typing starts the value; Escape hands the caret back to the row.
+// A tag whose fields are all optional opens the row onto them, the caret
+// staying in its text, and a tag with no fields leaves the row shut (#1521).
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
@@ -127,15 +129,31 @@ test.describe('the apply-tag prompt', () => {
     }
   })
 
-  test('a tag with nothing required leaves the row shut and the caret in place', async () => {
+  test('a tag with fields, none required, opens the row onto them and leaves the caret in place', async () => {
     const ws = await launchWith(WITH_ROWS)
     const { page } = ws
     try {
       await gotoSection(page, 'Library')
       await typeTag(page, 'Buy milk', 'tas')
       expect(await caret(page)).toEqual({ addRowOf: null, text: 'Buy milk' })
-      await expect(page.locator('.block-properties-item')).toHaveCount(0)
+      // Its one field, empty, shows as the tray's + Status.
+      await expect(page.locator('.property-tray', { hasText: 'Status' })).toBeVisible()
+      await expect(page.locator('.property-field-required-hint')).toHaveCount(0)
       expect(org(ws)).toMatch(/Buy milk\s+:task:/)
+    } finally {
+      await ws.close()
+    }
+  })
+
+  test('a tag with no fields leaves the row shut and the caret in place', async () => {
+    const ws = await launchWith(WITH_ROWS)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Library')
+      await typeTag(page, 'Buy milk', 'errand')
+      expect(await caret(page)).toEqual({ addRowOf: null, text: 'Buy milk' })
+      await expect(page.locator('.block-properties-item')).toHaveCount(0)
+      expect(org(ws)).toMatch(/Buy milk\s+:errand:/)
     } finally {
       await ws.close()
     }

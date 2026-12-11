@@ -187,6 +187,34 @@ These change the file broadly or touch fragile code:
            (org-with-point-at pom (cdr (assoc-string prop (aleph-fields-here) t))))))
 (advice-add 'org-entry-get :around #'aleph--get)
 (advice-add 'org-cached-entry-get :around #'aleph--get)
+
+;; A Date value's agenda line names its node and its field (backlog #93):
+;; the value's heading is the stamp alone, which the agenda strips, so its
+;; line held a time and no words. The names follow the line's own text, and
+;; your `org-agenda-prefix-format' stays as you set it.
+(defun aleph--value-of (pom)
+  "\"Node › field\" when POM is a value in a node's Properties outline, else nil."
+  (org-with-point-at pom
+    (save-excursion
+      (when (and (ignore-errors (org-back-to-heading t) t) (org-up-heading-safe))
+        (let ((field (org-link-display-format (org-get-heading t t t t))))
+          (when (and (org-up-heading-safe)
+                     (equal (org-entry-get nil "KIND") "properties")
+                     (org-up-heading-safe))
+            (format "%s › %s" (org-link-display-format (org-get-heading t t t t)) field)))))))
+(defun aleph-agenda-name-values ()
+  "Put each Date value's node and field on its agenda line."
+  (let ((inhibit-read-only t))
+    (save-excursion
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((m (or (get-text-property (point) 'org-hd-marker) (get-text-property (point) 'org-marker)))
+               (names (and (markerp m) (marker-buffer m) (aleph--value-of m))))
+          (when names
+            (end-of-line)
+            (insert-and-inherit (if (memq (char-before) '(?\s ?\t)) "" " ") names)))
+        (forward-line 1)))))
+(add-hook 'org-agenda-finalize-hook #'aleph-agenda-name-values)
 ```
 
 The last part is the helper of `docs/plans/fields-as-rows.md`, section 2.2, the
@@ -198,5 +226,14 @@ properties, and `rating>3` matches in the agenda and sparse trees. Without it
 the file reads as plain Org: the Properties heading and its property headings
 fold under the node, a value is a heading or a link line, and the agenda lists
 a Date value from its stamp.
+
+The agenda part (backlog #93, 2026-12-10) runs as the agenda finishes. A
+line whose entry is a value heading under a node's Properties outline gets
+the node's title and the field's name after its own text, "A film ›
+screening", where it read "20:30......" alone, and a prefix with
+breadcrumbs (`%b`) keeps them. The line keeps its marker, so Enter and Tab
+still go to the value. Checked in `emacs --batch -Q`, Emacs 29.3 and its Org,
+on an invented node with a Date value, with Org's own prefix and with one of
+your own (`docs/cloud-runs.md`, 2026-12-10).
 
 The `setq` replaces org-id's default, a pointer to `org-agenda-text-search-extra-files` **(Org)**. Once the preamble survives, a `#+TODO: TODO | DONE` line can pin Aleph's two keywords.
