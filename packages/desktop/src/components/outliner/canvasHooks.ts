@@ -167,9 +167,9 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       // Sidebar and titlebar clicks are owned by the chrome — never start a
       // marquee from there. The titlebar matters now that content scrolls
       // beneath it: a press on the bar is a press on chrome, not on the row
-      // that happens to be behind it.
+      // that happens to be behind it. The side pane's left edge drags its width.
       if (e.target.closest('.sidebar')) return
-      if (e.target.closest('.main-titlebar')) return
+      if (e.target.closest('.main-titlebar, .side-pane-resize-handle')) return
       // The Map owns its presses: a click off every pin lets the selected
       // place go, and a sweep's shield took the release from it while a
       // page was open in the side pane (your note, 2026-11-18). The Graph's

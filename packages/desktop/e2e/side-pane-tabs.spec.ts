@@ -212,6 +212,40 @@ test('a long name ends in an ellipsis in a 320 px pane, whole on hover', async (
   }
 })
 
+test('dragging the pane\'s left edge resizes it and selects no row; a drag from the page still does', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await openToSide(page, 'Project')
+    const selectedRows = () => page.locator('.outline-item-row.is-selected').count()
+    const before = present(await side(page).boundingBox())
+    // Press on the handle (it straddles the pane's left edge), drag left over the rows, release.
+    const rowBox = present(await row(main(page), 'Project').boundingBox())
+    const y = rowBox.y + rowBox.height / 2
+    await page.mouse.move(before.x + 1, y)
+    await page.mouse.down()
+    await page.mouse.move(before.x - 120, y + 120, { steps: 10 })
+    expect(await selectedRows()).toBe(0)
+    await page.mouse.up()
+    const after = present(await side(page).boundingBox())
+    expect(after.width).toBeGreaterThan(before.width + 80)
+    expect(await selectedRows()).toBe(0)
+    await expect(page.locator('.outliner-marquee')).toHaveCount(0)
+
+    // A drag that starts in the page's whitespace still sweeps rows.
+    const a = present(await row(main(page), 'Project').boundingBox())
+    const b = present(await row(main(page), 'Notes').boundingBox())
+    await page.mouse.move(a.x + a.width - 4, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(a.x + a.width - 30, b.y + b.height - 2, { steps: 8 })
+    await page.mouse.up()
+    expect(await selectedRows()).toBeGreaterThan(0)
+  } finally {
+    await ws.close()
+  }
+})
+
 for (const theme of ['light', 'dark'] as const) {
   test(`the × and the names sit on their marks, ${theme}`, async () => {
     const ws = await launchWith(SOURCE)
