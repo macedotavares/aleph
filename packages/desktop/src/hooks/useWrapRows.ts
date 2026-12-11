@@ -15,6 +15,7 @@ import { useDataVersion } from '../contexts/DataVersion.js'
 import type { PlacedRow } from '../contexts/SelectionContext.js'
 import { historyStore, recordDeleteRendering, recordMovePlacement } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { ringRowBell } from '../lib/row-bell.js'
 
 /**
  * The lists no row is made in by hand: the anchors' own, and the Calendar's,
@@ -28,7 +29,7 @@ const CLOSED = new Set<string>([ROOT_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, 
  * undoable step, made of the moves Tab and Shift+Tab record and the Delete a
  * row's menu records.
  */
-export function useWrapRows(): {
+function useWrapRows(): {
   /** The rows, of one list, under a new empty row made where the first stood; that row, or null when refused. */
   wrap: (rows: readonly PlacedRow[]) => Promise<BlockWithPlacement | null>
   /** The row's own rows lifted into its place, in their order, and the row deleted; false when refused. */
@@ -85,4 +86,55 @@ export function useWrapRows(): {
   )
 
   return { wrap, unwrap }
+}
+
+/** What a rendering of a block knows for its menu's Put under a new row and Unwrap. */
+interface WrapEntriesArgs {
+  /** The rendering's place; null where its menu offers neither, which is where it offers no Duplicate. */
+  row: PlacedRow | null
+  /** The selection's rows, when the menu was opened on a row of a multi-selection; null otherwise. */
+  selection: (() => readonly PlacedRow[]) | null
+  /** The block has rows of its own. */
+  hasRows: boolean
+  /** The places an edit reaches (`RowFacts.places`). */
+  places: number
+  /** How many tags the block carries. */
+  tags: number
+  /** Where a refused gesture rings (`ringRowBell`). */
+  bellFrom: () => Element | null
+  /** After the wrap, with the row it made. */
+  onWrapped: (made: BlockWithPlacement) => void
+  /** After the unwrap: the block is gone. */
+  onUnwrapped?: (() => void) | undefined
+}
+
+/**
+ * Put under a new row and Unwrap as a block's menu offers them, on every
+ * rendering that has the menu: a row and a page's title (rule §10, the
+ * title's menu is the row's menu). Undefined leaves the entry out. Unwrap
+ * is offered on a block with rows of its own, in one place, with no tag: a
+ * clone's rows are every place's, and a tag's Template rows are the tag's.
+ */
+export function useWrapEntries({ row, selection, hasRows, places, tags, bellFrom, onWrapped, onUnwrapped }: WrapEntriesArgs): {
+  onWrap: (() => void) | undefined
+  onUnwrap: (() => void) | undefined
+} {
+  const { wrap, unwrap } = useWrapRows()
+  if (row === null) return { onWrap: undefined, onUnwrap: undefined }
+  const onWrap = () => {
+    void wrap(selection !== null ? selection() : [row]).then((made) => {
+      if (made === null) ringRowBell(bellFrom())
+      else onWrapped(made)
+    })
+  }
+  const unwraps = selection === null && hasRows && places <= 1 && tags === 0
+  const onUnwrap = unwraps
+    ? () => {
+        void unwrap(row).then((done) => {
+          if (!done) ringRowBell(bellFrom())
+          else onUnwrapped?.()
+        })
+      }
+    : undefined
+  return { onWrap, onUnwrap }
 }

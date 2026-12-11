@@ -298,6 +298,42 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
   }
 })
 
+test('Put under a new row from the title keeps the page, and its path runs through the new row', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await hoist(page, 'Reading list')
+    const crumbs = page.locator('.breadcrumb-bar .crumb')
+    const before = await crumbs.count()
+    await title(page).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Put under a new row' }).click()
+
+    await expect(title(page)).toHaveText('Reading list')
+    await expect(text(page, 'Dune')).toBeVisible()
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toMatch(/\*\*\* ?\n\*\*\*\* Reading list\n\*\*\*\*\* Dune\n\*\*\*\*\* Hyperion\n\*\*\* Ideas/)
+    // One crumb more: the new row stands between the Notebook and the page.
+    await expect(crumbs).toHaveCount(before + 1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Unwrap from the title lifts its rows into its place, and the page goes to its parent', async () => {
+  const ws = await launchWith(SHELF)
+  const { page } = ws
+  try {
+    await fromTheTitlesMenu(page, 'Reading list', 'Unwrap')
+
+    await expect(title(page)).toHaveCount(0)
+    await expect(text(page, 'Dune')).toBeVisible()
+    await expect(rowWithText(page, 'Reading list')).toHaveCount(0)
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toContain('** Home\n*** Dune\n*** Hyperion\n*** Ideas')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Add tag from the title opens the tag input beside the title', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws

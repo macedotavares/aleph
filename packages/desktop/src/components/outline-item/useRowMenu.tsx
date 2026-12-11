@@ -12,9 +12,8 @@ import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND, 
 import type { MenuExtra } from '../BlockContextMenu.js'
 import { showToast } from '../../lib/toast.js'
 import { useEditLinkLabel } from '../../hooks/useEditLinkLabel.js'
-import { useWrapRows } from '../../hooks/useWrapRows.js'
+import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { removableLink, useRemoveLink } from '../../hooks/useRemoveLink.js'
-import { ringRowBell } from '../../lib/row-bell.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
@@ -255,31 +254,19 @@ export function useRowMenu(
   // Put under a new row (#143) and Unwrap (#150), on a row of the tree where
   // Duplicate is offered: one list's rows under a row made in their place,
   // the caret in it; a row's own rows lifted into its place, the row deleted.
-  const { wrap, unwrap } = useWrapRows()
   const treeRow = !(readOnly || atLibraryTop || listingOnly || isTagBlock || isPropertyDefinition || isCalendarBlock)
-  const placed = movablePlacement !== null && treeRow ? { placementId: movablePlacement.id, blockId: item.block.id, parentId: parentBlockId } : null
-  const onWrap =
-    placed === null
-      ? undefined
-      : () => {
-          void wrap(menuBatch !== null ? (selectionActionsRef.current?.selectedRows() ?? []) : [placed]).then((made) => {
-            if (made === null) {
-              ringRowBell(menuRowRef.current)
-              return
-            }
-            ensureExpanded(made.placement.id)
-            ctx.requestFocus(made.block.id)
-          })
-        }
-  // A node in one place with no tag: its rows are its own to lift, and nothing else holds it.
-  const unwraps = placed !== null && menuBatch === null && hasChildren && livePlaceCount <= 1 && (item.tags?.length ?? 0) === 0
-  const onUnwrap = unwraps
-    ? () => {
-        void unwrap(placed).then((done) => {
-          if (!done) ringRowBell(menuRowRef.current)
-        })
-      }
-    : undefined
+  const { onWrap, onUnwrap } = useWrapEntries({
+    row: movablePlacement !== null && treeRow ? { placementId: movablePlacement.id, blockId: item.block.id, parentId: parentBlockId } : null,
+    selection: menuBatch !== null ? () => selectionActionsRef.current?.selectedRows() ?? [] : null,
+    hasRows: hasChildren,
+    places: livePlaceCount,
+    tags: item.tags?.length ?? 0,
+    bellFrom: () => menuRowRef.current,
+    onWrapped: (made) => {
+      ensureExpanded(made.placement.id)
+      ctx.requestFocus(made.block.id)
+    },
+  })
   // What every menu this row opens shares, whichever branch renders it.
   const menuBase = {
     at: menuPos,

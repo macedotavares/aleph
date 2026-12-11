@@ -42,6 +42,7 @@ import { useTitleTagMenu } from '../../hooks/useTitleTagMenu.js'
 import { useTitleEditor } from '../../hooks/useTitleEditor.js'
 import { useTitleKeys } from '../../hooks/useTitleKeys.js'
 import { useTitleRowMenu } from '../../hooks/useTitleRowMenu.js'
+import { useWrapEntries } from '../../hooks/useWrapRows.js'
 import { TitleSettingsRows } from './TitleSettingsRows.js'
 import type { OnHoist } from './types.js'
 
@@ -223,6 +224,26 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     onDeleted,
     taskCmdEnterRef,
     taskPrefixRef,
+  })
+  // Where the row offers Duplicate, Put under a new row and Unwrap: not on a
+  // Library entry, a tag, a definition or a calendar label.
+  const copyable =
+    row !== null && parentId !== LIBRARY_BLOCK_ID && parentId !== TAGS_BLOCK_ID && role.role !== 'calendar' && role.role !== 'property-definition'
+  // The row's Put under a new row and Unwrap, on the row the title stands
+  // for. Wrapped, the page stays on the block and its path runs through the
+  // new row, as after Move to…; unwrapped, the block is gone, and the page
+  // goes to its parent, as after Delete, where its rows now stand.
+  const { onWrap, onUnwrap } = useWrapEntries({
+    row: copyable && parentId !== null ? { placementId: row.placement.id, blockId, parentId } : null,
+    selection: null,
+    hasRows: (row?.facts?.children ?? 0) > 0,
+    places: row?.facts?.places ?? 0,
+    tags: tags.length,
+    bellFrom: () => wrapperRef.current,
+    onWrapped: (made) => {
+      onRelocated(made.block.id)
+    },
+    onUnwrapped: onDeleted,
   })
   // A title a hoist brought (lib/hoist-morph.ts) flies in from its row
   // (`BlockTitleText`), so it shows from the first frame, with no fade.
@@ -501,15 +522,16 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             void handleDelete()
           }}
           // A copy of the block right after it, where its row is; the page
-          // stays on the original. Not on a Library entry, a tag, a
-          // definition or a calendar label, as on the row.
+          // stays on the original.
           onDuplicate={
-            row !== null && parentId !== LIBRARY_BLOCK_ID && parentId !== TAGS_BLOCK_ID && role.role !== 'calendar' && role.role !== 'property-definition'
+            copyable
               ? () => {
                   void rowsClipboard.duplicate([{ placementId: row.placement.id, blockId }])
                 }
               : undefined
           }
+          onWrap={onWrap}
+          onUnwrap={onUnwrap}
           pill={menuPill}
           editorRef={ref}
           // A day's name is its date.
