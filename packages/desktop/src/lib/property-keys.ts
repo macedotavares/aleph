@@ -15,6 +15,18 @@ export function propertiesCollapseKey(blockId: string, placementId: string | und
 }
 
 /**
+ * The collapse key of a field's settings in one table: its key cell opens
+ * onto the property's settings (Type, Set by, its formula) for that
+ * rendering of the block alone (backlog #1560). The definition's own row
+ * folds under `propdef:<its placement>` everywhere it is listed, so the
+ * key cells of every table that showed the property opened together.
+ * It starts `propdef:`, so it starts closed (`CollapseContext`).
+ */
+export function fieldSettingsCollapseKey(blockId: string, placementId: string | undefined, propertyId: string): string {
+  return `propdef:field:${blockId}:${placementId ?? ''}:${propertyId}`
+}
+
+/**
  * The focus key of an empty field's + row, for `OutlinerContext.requestFocus`.
  * The required-field prompt sends the caret here after a tag lands (Stage 6).
  */

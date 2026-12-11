@@ -12,7 +12,7 @@
 // becomes `:mood:` — a one-time diff, pinned by the round-trip test.
 
 import type { PromotedAdhocKey } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID, resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
+import { resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
 import { findOrCreatePropertyDefinition } from './property-definitions.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -71,12 +71,7 @@ export function promoteAdhocKey(ctx: Ctx, rawKey: string): PromotedAdhocKey {
     }
   }
   ctx.requestOrgSync()
-  const definitionPlacementId =
-    (db
-      .prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?')
-      .pluck()
-      .get(definitionId, PROPERTIES_BLOCK_ID) as string | undefined) ?? null
-  return { key, definitionId, definitionCreated: !existed, definitionPlacementId, relinkedRowIds, movedValues }
+  return { key, definitionId, definitionCreated: !existed, relinkedRowIds, movedValues }
 }
 
 /** Put back exactly what `promoteAdhocKey` changed. */

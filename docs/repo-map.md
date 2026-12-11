@@ -16,7 +16,7 @@ Showing 50 of 702, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
@@ -198,7 +198,7 @@ Showing 60 of 1635, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1762, most imported first.
+Showing 60 of 1763, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 138 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files

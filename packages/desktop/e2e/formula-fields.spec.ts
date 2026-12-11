@@ -394,6 +394,49 @@ test('in a property’s own formula opened on a node, a click on that node’s v
   }
 })
 
+test('a property’s settings open in one invoice’s Properties only, and stay as each was left over a reload (backlog #1560)', async () => {
+  // Both invoices hold a Total, so Total has a row in each one's Properties.
+  const ws = await launchWith(SALES.replace(':quantity: 2\n', ':quantity: 2\n:total: 0\n').replace(':quantity: 3\n', ':quantity: 3\n:total: 0\n'))
+  try {
+    const { page } = ws
+    const invoice = (nodeId: string) => page.locator(`.app-main .outline-item:has(> .outline-item-row[data-row-block-id="${nodeId}"])`).first()
+    const totalBullet = (nodeId: string) =>
+      invoice(nodeId).locator(`.property-table-key .outline-item-row[data-row-block-id="${SALE_TOTAL}"] .outline-item-bullet`).first()
+    const settingsIn = (nodeId: string) => invoice(nodeId).locator('.settings-rows:not(.settings-rows--tag) .settings-row-label', { hasText: /^Type$/ })
+    await openOnHome(page, SALE_A)
+    await openOnHome(page, SALE_B)
+    await expect(totalBullet(SALE_A)).toBeVisible()
+    await expect(totalBullet(SALE_B)).toBeVisible()
+    await expect(settingsIn(SALE_A)).toHaveCount(0)
+    await expect(settingsIn(SALE_B)).toHaveCount(0)
+
+    // Total opened on Invoice A: Invoice B's stays closed.
+    await totalBullet(SALE_A).click()
+    await expect(settingsIn(SALE_A)).toHaveCount(1)
+    await page.waitForTimeout(300)
+    await expect(settingsIn(SALE_B)).toHaveCount(0)
+
+    // Opened on B too, then closed on A: B's stays open.
+    await totalBullet(SALE_B).click()
+    await expect(settingsIn(SALE_B)).toHaveCount(1)
+    await totalBullet(SALE_A).click()
+    await expect(settingsIn(SALE_A)).toHaveCount(0)
+    await page.waitForTimeout(300)
+    await expect(settingsIn(SALE_B)).toHaveCount(1)
+
+    // A reload keeps each as it was left, as a row's own fold is kept: in the
+    // window, never in the file.
+    await page.reload()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    await expect(totalBullet(SALE_B)).toBeVisible()
+    await expect(settingsIn(SALE_B)).toHaveCount(1)
+    await expect(settingsIn(SALE_A)).toHaveCount(0)
+    expect(workspaceText(ws.dir)).not.toContain('propdef')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a value a formula reads, typed, changes the value worked out; a formula reading itself is #REF!; both read only', async () => {
   await withSource(async (page) => {
     await openInvoice(page)

@@ -519,8 +519,6 @@ export interface PromotedAdhocKey {
   key: string
   definitionId: string
   definitionCreated: boolean
-  /** The definition's row under Properties, so the UI can open its settings. */
-  definitionPlacementId: string | null
   relinkedRowIds: string[]
   movedValues: Array<{ valueId: string; fromRowId: string; fromPosition: number; toRowId: string }>
 }

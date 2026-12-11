@@ -22,7 +22,7 @@ import { useTagColors } from '../hooks/useTagColors.js'
 import { useCanTick } from '../hooks/useCanTick.js'
 import { tagTintVar } from '../lib/tag-tint.js'
 import { formatPropertyName } from '../lib/property-display.js'
-import { fieldFocusKey, propertiesCollapseKey } from '../lib/property-keys.js'
+import { fieldFocusKey, fieldSettingsCollapseKey, propertiesCollapseKey } from '../lib/property-keys.js'
 import { Icon } from './Icon.js'
 
 export interface BlockPropertiesSectionProps {
@@ -226,6 +226,8 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                           ...fieldTint(p.fromTag),
                         }}
                         asClonePill
+                        // Its settings open in this table alone (#1560).
+                        collapseKey={fieldSettingsCollapseKey(blockId, placementId, defBlock.block.id)}
                         onDetachOverride={() => { void removeProperty(defBlock.block.id) }}
                         // Cmd+Shift+Backspace and the menu's Delete mean the same as
                         // the pill's Backspace here: take the property off this
@@ -246,7 +248,7 @@ export function BlockPropertiesSection({ blockId, placementId, onHoist, ancestor
                         rowExtrasAppend={p.source === 'trashed' ? <TrashedFieldMark /> : undefined}
                       /></HiddenRows>
                     ) : propertyId === null ? (
-                      <AdhocKeyCell keyName={p.key} tags={tags} />
+                      <AdhocKeyCell keyName={p.key} tags={tags} settingsKey={(defId) => fieldSettingsCollapseKey(blockId, placementId, defId)} />
                     ) : (
                       <span className="property-table-key-name">
                         {formatPropertyName(p.key)}
