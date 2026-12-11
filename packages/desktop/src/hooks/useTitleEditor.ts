@@ -16,6 +16,8 @@ import {
   syncAutoLinks,
 } from '../lib/editor-dom.js'
 import { keptFormula, shownFormula } from '../lib/formula-text.js'
+import { NO_INLINE_FORMULAS } from '../lib/inline-formula-dom.js'
+import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { typedTaskPrefix } from '../lib/task.js'
 import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
@@ -26,6 +28,7 @@ import { commitTagName } from '../services/tag-names.js'
 import { useAutoRenamePills } from './useAutoRenamePills.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useShownAtTheMarks } from './useFormulaRow.js'
+import { useInlineFormulas } from './useInlineFormulas.js'
 import { useCompositionRepair } from './useCompositionRepair.js'
 import type { useBlock } from './useBlock.js'
 import { useOutsideText } from './useOutsideText.js'
@@ -55,7 +58,10 @@ interface TitleEditorArgs {
  * composition listeners, Clear formatting, focus and blur. A formula's title
  * (FX2, docs/plans/fx2-formula-rows.md 2.5) is its row's editor's text: shown
  * at the workspace's marks, kept in its stored form, with no `#` menu, code or
- * emphasis.
+ * emphasis. Any other title but a tag's name and a code block's holds a
+ * sentence's formulas (FX5, docs/plans/fx5-formulas-in-a-sentence.md step 11):
+ * values at rest, open under the caret with the keys of 2.21, its live result,
+ * and no picker (`onInlineFormulaKeyDown`, for the title's keys to ask first).
  */
 export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskPrefixRef, addTag, promptRequired }: TitleEditorArgs) {
   const { tagQuery, setTagQuery, setTagWordStart, tagAnchorRef, closeTag } = tagMenu
@@ -68,6 +74,25 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   const isFormula = (block?.kind ?? null) === FORMULA_KIND
   const formulaRef = useRef(isFormula)
   formulaRef.current = isFormula
+  const isCode = (block?.kind ?? null) === 'code'
+
+  // Asked before the paint below, so its watch on the title sees the first paint.
+  const { onInlineFormulaKeyDown } = useInlineFormulas({
+    divRef: ref,
+    blockId,
+    content: block?.content ?? '',
+    facts: undefined,
+    on: block != null && !isFormula && !isTagTitle && !isCode,
+    editable: !isCode,
+    assist: false,
+  })
+
+  // A formula's title and a tag's name draw `{=` as text (FX5 2.7): set before the paint below reads it.
+  const noChips = isFormula || isTagTitle
+  useEffect(() => {
+    if (noChips) ref.current?.setAttribute(NO_INLINE_FORMULAS, '')
+    else ref.current?.removeAttribute(NO_INLINE_FORMULAS)
+  }, [noChips, ref])
 
   // Paint initial content exactly once, when the block first loads.
   // After that the DOM owns the content — same pattern as useBlockEditor.
@@ -133,8 +158,13 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       const el = ref.current
       if (!el) return
       // Code spans back in shape, and backticks just closed made code, as in
-      // a row (C2). A formula holds no code (FX2).
-      if (!formulaRef.current) repairInlineCode(el, { event: e.nativeEvent })
+      // a row (C2). A formula holds no code (FX2). Inside an open formula
+      // (FX5 2.22) neither repair runs, nor the `#` menu, nor the auto-link.
+      const inFormula = caretInOpenChip(el)
+      if (!formulaRef.current && !inFormula) {
+        repairInlineCode(el, { event: e.nativeEvent })
+        repairInlineFormulas(el)
+      }
       // Detect # query at the caret. Visible text is what the user sees and
       // typed (pills resolve to their labels); offsets line up with the
       // editor-dom helpers used to strip the trigger text on apply.
@@ -154,7 +184,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
       // and only where a word starts (`findTriggerQuery`). In a formula `#`
       // starts an error's token and types as a character (FX2).
       const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
-      let trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el), formulaRef.current)
+      let trigger = pasted || inFormula ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el), formulaRef.current)
       // Inside code, typing stays text: no menu (C2).
       if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursor))) trigger = null
       if (trigger?.kind === 'tag') {
@@ -165,7 +195,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
         closeTag()
       }
       // A URL becomes a link once its word is done, as in a row.
-      linkifyAfterInput(el, { event: e.nativeEvent })
+      if (!inFormula) linkifyAfterInput(el, { event: e.nativeEvent })
       const serialized = serializeEditorDOM(el)
       updateTextEdit(blockId, serialized, null)
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -296,5 +326,5 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
     void applyTagAndAdd(tag)
   }, [tagQuery, applyTagAndAdd])
 
-  return { formatStep, handleInput, handleFocus, handleBlur, applyTagAndAdd, createTagFromQuery }
+  return { formatStep, handleInput, handleFocus, handleBlur, applyTagAndAdd, createTagFromQuery, onInlineFormulaKeyDown }
 }

@@ -23,6 +23,10 @@
 // formula follows the typing once it pauses; Esc closes the picker, then the
 // chip. The live result and a pill's value stand on the body's line within
 // 0.75 px, in both themes.
+//
+// A page's title (step 11): a page whose title holds a formula shows its value
+// there, on the title's line within 0.75 px in both themes, opens on a press,
+// and the file keeps the formula.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -593,4 +597,50 @@ test('the result follows the typing once it pauses, and stands on the body’s l
       await page.locator('.app-main').screenshot({ path: test.info().outputPath(`live-${theme}.png`) })
     }
   }, ASSIST)
+})
+
+test('a page whose title holds a formula shows its value there, opens on a press, and the file keeps the formula', async () => {
+  await withTree(async (page, ws) => {
+    await row(page, SENTENCE).locator('.outline-item-bullet').dblclick()
+    const title = page.locator('.app-main .hoist-title')
+    await expect(title).toHaveCount(1)
+    const chip = title.locator('.inline-formula')
+    await expect.poll(() => drawn(chip)).toBe('1 240')
+    await expect(chip).toHaveAttribute('data-formula-state', 'value')
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      await page.evaluate(() => {
+        const style = document.createElement('style')
+        style.dataset['probe'] = ''
+        style.textContent = '.inline-formula::after { text-decoration-line: none !important }'
+        document.head.appendChild(style)
+      })
+      const value = await elementInk(page, chip, 0)
+      const words = await textInk(page, title, '5000')
+      await page.evaluate(() => document.querySelector('style[data-probe]')?.remove())
+      const dy = centre(value) - centre(words)
+      console.log(`the title's value against its digits, ${theme}: ${dy.toFixed(2)} px`)
+      expect(Math.abs(dy), `${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      await page.locator('.app-main').screenshot({ path: test.info().outputPath(`title-${theme}.png`) })
+    }
+    const box = present(await chip.boundingBox())
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(chip).toHaveClass(/is-open/u)
+    await expect(title).toBeFocused()
+    await expect
+      .poll(() =>
+        chip
+          .locator('.formula-mark')
+          .last()
+          .evaluate((el) => (el.getAttribute('data-formula-value') ?? '').replace(/\s/gu, ' ')),
+      )
+      .toBe('1 240')
+    // No picker in a title (a non-goal): a word typed opens none.
+    await page.keyboard.type('*2')
+    await expect(page.locator('.formula-picker')).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect(chip).not.toHaveClass(/is-open/u)
+    await expect.poll(() => drawn(chip)).toBe('2 480')
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`*** we have {=[[id:${NUMBER}][1240]]*2} left of 5000\n`)
+  })
 })

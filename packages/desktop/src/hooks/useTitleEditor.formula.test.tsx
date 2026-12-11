@@ -3,6 +3,12 @@
 // in the one form the index and the file keep, shown again at new marks with
 // the caret kept, and with no `#` menu. Before, the title showed the stored
 // form and saved what was typed as it stood.
+//
+// A formula in a title's sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md
+// step 11): a plain title draws it as a chip, shown at the workspace's marks
+// and saved in the stored form; a formula's title and a tag's name draw its
+// `{=` as text. Before, a formula's title drew a `{=` inside its strings as a
+// chip.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render } from '@testing-library/react'
@@ -54,7 +60,7 @@ afterEach(() => {
 })
 
 /** A hoisted title of `kind` holding `content`, its editable and its handlers handed back. */
-function mount(content: string, kind: string | null = FORMULA_KIND) {
+function mount(content: string, kind: string | null = FORMULA_KIND, isTagTitle = false) {
   const setTagQuery = vi.fn<React.Dispatch<React.SetStateAction<string | null>>>()
   const api = { el: null as HTMLDivElement | null, blur: () => {}, setTagQuery }
   function Title() {
@@ -63,7 +69,7 @@ function mount(content: string, kind: string | null = FORMULA_KIND) {
       ref,
       blockId: 'title-block',
       block: { id: 'title-block', kind, content } as Parameters<typeof useTitleEditor>[0]['block'],
-      isTagTitle: false,
+      isTagTitle,
       tagMenu: {
         tagQuery: null,
         setTagQuery,
@@ -150,5 +156,31 @@ describe('a hoisted formula’s title in a workspace with a comma decimal mark',
     await typeAndLeave(title, 'Prices 0,23 #ab')
     expect(updateBlock).toHaveBeenLastCalledWith('title-block', 'Prices 0,23 #ab', null, { labelsLater: true })
     expect(title.setTagQuery).toHaveBeenCalledWith('ab')
+  })
+})
+
+describe('a formula in a title’s sentence (FX5 step 11)', () => {
+  const chips = (el: HTMLElement) => el.querySelectorAll('.inline-formula').length
+
+  it('draws a plain title’s formula as a chip at the workspace’s marks, and saves it in the stored form', async () => {
+    workspace(COMMA)
+    const title = mount('Costs {=1.5+2} in all', null)
+    expect(chips(title.el)).toBe(1)
+    expect(title.el.querySelector('.formula-body')?.textContent).toBe('1,5+2')
+    await typeAndLeave(title, serializeEditorDOM(title.el))
+    expect(updateBlock).toHaveBeenLastCalledWith('title-block', 'Costs {=1.5+2} in all', null, { labelsLater: true })
+  })
+
+  it('draws a `{=` inside a formula title’s string as text', () => {
+    workspace(POINT)
+    const title = mount('="a {=1} b"')
+    expect(chips(title.el)).toBe(0)
+    expect(title.el.textContent).toBe('="a {=1} b"')
+  })
+
+  it('draws a `{=` in a tag’s name as text', () => {
+    workspace(POINT)
+    const title = mount('budget {=1}', null, true)
+    expect(chips(title.el)).toBe(0)
   })
 })

@@ -154,7 +154,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   const takesView = !isTagBlock && role.role !== 'property-definition' && !isSchemaContainerKind(block?.kind)
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false)
 
-  const { formatStep, handleInput, handleFocus, handleBlur, applyTagAndAdd, createTagFromQuery } = useTitleEditor({
+  const { formatStep, handleInput, handleFocus, handleBlur, applyTagAndAdd, createTagFromQuery, onInlineFormulaKeyDown } = useTitleEditor({
     ref,
     blockId,
     block,
@@ -293,7 +293,10 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             contentEditable={!isCode}
             suppressContentEditableWarning
             spellCheck={spellcheck && !isCode}
-            onKeyDown={handleKeyDown}
+            onKeyDown={(e) => {
+              // A formula in the title takes its keys first (FX5 2.21).
+              if (!onInlineFormulaKeyDown(e)) handleKeyDown(e)
+            }}
             onInput={handleInput}
             onFocus={handleFocus}
             onBlur={handleBlur}

@@ -461,6 +461,17 @@ The hoisted title calls `useInlineFormulas` with `assist: null`: values at rest,
 
 Check: the title's unit test file and the spec green.
 
+**As built (2026-12-11).**
+
+- **The title's rule for 2.7.** `useTitleEditor` sets `data-no-inline-formulas` on the title while it is a formula's or a tag's name, before its first paint, and `takesInlineFormulas` reads it beside `.is-formula`. Such a title draws a `{=` as text, inside a formula's string too: the gap step 8 left. The attribute lives in the hook, which paints the title, so its unit test holds it with no component.
+- **The hook.** `useTitleEditor` calls `useInlineFormulas` with `assist: false` (a new input, true by default), on for every other title but a code block's, before its paint effect, so the hook's watch sees the first paint. The title has no row facts: each key is read by `read_formula_values` as it is held (2.15's third way). With `assist` off, an open chip starts no store, no pointing and no popups; it keeps its live result (step 10), the open look's `→ value`. `onInlineFormulaKeyDown` is returned, and `HoistTitle` asks it before the title's own keys, so the keys of 2.21 are the chip's.
+- **Inside an open chip in the title** the repairs (`repairInlineCode` and now `repairInlineFormulas`, which 2.22 puts where `repairInlineCode` runs), the `#` menu and the auto-link are off. A paste of `{=…}` as text is wrapped at its input, as in a row; no test here holds it in the title.
+- **Saved in the stored form** by the shared serialiser (`keptInlineBody` reads each chip), and by `updateBlock`'s `storedRowText`.
+- **Found, outside this step: a formula row's text, or a formula title's, holding `{=` inside a string is saved with a zero-width space between `{` and `=`** (`writeInline` escapes a live `{=` in a text piece, step 1, and a formula's stored form keeps its strings as they are). The string's value then holds the zero-width space. At `HEAD` before this step the same, for rows. Reported, untouched; the unit test reads what the title shows and leaves the save out.
+- **No new string.**
+- **Tests.** `useTitleEditor.formula.test.tsx` 9 (3 new: a plain title's chip at the workspace's comma and saved with a point; a formula title's string draws `{=` as text; a tag's name too). The two `{=`-as-text cases fail before the change. With `useTitleEditor`, `inline-formula-dom` and `inline-formula-edit`: 4 files, 38 tests. E2E on a scratch build, `formula-in-a-sentence.spec.ts` 16 (1 new: the page's title shows `1 240` in place, a press opens it with `→ 1 240`, no picker for a word typed, `*2` and → show `2 480`, and the file holds `{=[[id:…][1240]]*2}`), with `formula-rows`, `title-row`, `title-enter`, `hoisted-web-link` and `serif-titles`: 40 passed, 2 failed, both older than this stage's last two steps. `title-row`'s "the title's menu is the row's menu" fails at 714de731 too, 3 runs of 3 (the title's menu lacks "Put under a new row" and "Unwrap"). Step 9's band test fails now and then in the dark theme, the words' band and the value's both measured 20 px on a 22.5 px line: 4 runs of 8 at 714de731, 1 of 4 with these steps.
+- **Measured from the pixels**: the title's value against its own digits, 0.00 px in light and in dark (bound 0.75). Screenshots of both looked at in the scratchpad.
+
 ### Step 12. The phone. opus/high, S
 
 Files: `packages/mobile/Aleph/Snapshot.swift`, `RowText.swift`, `packages/mobile/AlephTests/FormulaTests.swift`, `ContractTests.swift`.

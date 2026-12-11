@@ -227,11 +227,15 @@ export function chipsAsValues(holder: HTMLElement): void {
   }
 }
 
+/** Set on a page's title that holds no chip: a formula's, a tag's name (FX5 2.7, step 11). */
+export const NO_INLINE_FORMULAS = 'data-no-inline-formulas'
+
 /**
  * Whether the editor `el` draws a `{=…}` as a chip (FX5 2.7): every row's
- * editor but a formula row's, whose braces are its formula's own. A code
+ * editor but a formula row's, whose braces are its formula's own, and every
+ * page's title but a formula's and a tag's (`NO_INLINE_FORMULAS`). A code
  * block's editor holds no chip either (`isCodeEditor`, before this).
  */
 export function takesInlineFormulas(el: Element): boolean {
-  return el.closest('.is-formula') === null
+  return el.closest(`.is-formula, [${NO_INLINE_FORMULAS}]`) === null
 }

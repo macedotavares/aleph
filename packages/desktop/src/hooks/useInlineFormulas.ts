@@ -39,6 +39,8 @@ interface InlineFormulasInput {
   on: boolean
   /** The row can be edited here: its chips open under the caret. */
   editable: boolean
+  /** An open chip has the picker, the signature and pointing (2.24); a page's title has none (FX5 step 11). */
+  assist?: boolean
 }
 
 /** What a paint reads, kept current across draws. */
@@ -50,7 +52,7 @@ interface PaintWith {
   held: { through: Subscribe | null; keys: Set<string> }
 }
 
-export function useInlineFormulas({ divRef, blockId, content, facts, on, editable }: InlineFormulasInput): {
+export function useInlineFormulas({ divRef, blockId, content, facts, on, editable, assist = true }: InlineFormulasInput): {
   onInlineFormulaKeyDown: (e: KeyboardEvent) => boolean
   /** The popups' handle, while the row can hold an open formula: null otherwise. */
   inlineAssist: FormulaAssistHandle | null
@@ -93,9 +95,9 @@ export function useInlineFormulas({ divRef, blockId, content, facts, on, editabl
     }
     return underTheCaret(
       el,
-      openChipWatch(el, () => paintWith.current.blockId, handle, opening),
+      openChipWatch(el, () => paintWith.current.blockId, assist ? handle : null, opening),
     )
-  }, [divRef, takes, handle])
+  }, [divRef, takes, handle, assist])
   const onInlineFormulaKeyDown = useCallback(
     (e: KeyboardEvent): boolean => {
       const el = divRef.current
@@ -108,7 +110,7 @@ export function useInlineFormulas({ divRef, blockId, content, facts, on, editabl
     },
     [divRef, takes, handle],
   )
-  return { onInlineFormulaKeyDown, inlineAssist: takes && (holds || opened) ? handle : null }
+  return { onInlineFormulaKeyDown, inlineAssist: assist && takes && (holds || opened) ? handle : null }
 }
 
 /** What follows the chip open in an editor: `sync` as it may have changed, `end` as the editor loses the focus. */
@@ -117,8 +119,8 @@ interface OpenChipWatch {
   end: () => void
 }
 
-/** The open chip's assist and live result, started as a chip opens and ended as it closes or goes; `opening` told at each open. */
-function openChipWatch(el: HTMLElement, blockId: () => string, handle: FormulaAssistHandle, opening: () => void): OpenChipWatch {
+/** The open chip's assist (with a `handle`) and live result, started as a chip opens and ended as it closes or goes; `opening` told at each open. */
+function openChipWatch(el: HTMLElement, blockId: () => string, handle: FormulaAssistHandle | null, opening: () => void): OpenChipWatch {
   let open: { chip: HTMLElement; stop: () => void } | null = null
   const end = () => {
     open?.stop()
@@ -129,7 +131,7 @@ function openChipWatch(el: HTMLElement, blockId: () => string, handle: FormulaAs
     if (chip === open?.chip) return
     end()
     if (chip === null) return
-    const stopAssist = assistOpenFormula(chip, el, blockId(), handle)
+    const stopAssist = handle === null ? () => {} : assistOpenFormula(chip, el, blockId(), handle)
     const stopLive = liveFormula(el, chip, blockId())
     open = {
       chip,
