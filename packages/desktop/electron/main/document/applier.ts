@@ -98,6 +98,8 @@ export interface Applied {
   settings: number
   /** Lists left with an entry whose block the index doesn't hold yet: written again at the next import. */
   waiting: string[]
+  /** The blocks those entries name: the translator keeps them in the document's lists while they wait (#111). */
+  awaited: string[]
   /** The blocks it brought that the index held no row of. */
   made: string[]
   /** The blocks it gave a tag. */
@@ -324,12 +326,13 @@ export class Applier {
     // their place under Tags.
     settings += this.writeSettingsOf(TRASH, names, contentOf, now)
     const waiting: string[] = []
+    const awaited = new Set<string>()
     const placed = new Set<string>()
     const stays = new Set<string>()
     let lists = 0
     for (const parent of names.lists) {
       if (parent === LIBRARY_BLOCK_ID) continue
-      const r = this.writeList(parent, side.list(parent), now, placed, stays)
+      const r = this.writeList(parent, side.list(parent), now, { placed, stays, awaited })
       if (r === 'written' || r === 'waiting') lists++
       if (r === 'waiting') waiting.push(parent)
     }
@@ -369,6 +372,7 @@ export class Applier {
       lists,
       settings,
       waiting,
+      awaited: [...awaited],
       made: [...written.keys()].filter(id => !before.has(id)),
       tagged,
       filled: [...written.keys()].filter(id => (before.get(id)?.content ?? '') === '' && fill(id) !== ''),
@@ -785,9 +789,16 @@ export class Applier {
    * keeps its place too, into `stays`, where the document's list left it
    * out: the other device emptied it as this one gave it a row, and the
    * translator writes it again (EA13d's probe). An entry whose block the
-   * index doesn't hold yet waits for the import that brings it.
+   * index doesn't hold yet waits for the import that brings it, its block in
+   * `awaited` (#111).
    */
-  private writeList(parent: string, entries: readonly DocumentEntry[], now: number, placed: Set<string>, stays: Set<string>): 'same' | 'written' | 'waiting' {
+  private writeList(
+    parent: string,
+    entries: readonly DocumentEntry[],
+    now: number,
+    into: { placed: Set<string>; stays: Set<string>; awaited: Set<string> },
+  ): 'same' | 'written' | 'waiting' {
+    const { placed, stays, awaited } = into
     const db = this.db
     const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     // A parent the index doesn't hold: a day another device made and left
@@ -798,7 +809,10 @@ export class Applier {
       // An empty list of a block gone has nothing to place (EA13c: a new computer reads every list).
       if (entries.length === 0) return 'same'
       const date = dateOfId(parent)
-      if (date === null || date.d === null || dayBlockId(date.y, date.m, date.d) !== parent) return 'waiting'
+      if (date === null || date.d === null || dayBlockId(date.y, date.m, date.d) !== parent) {
+        for (const e of entries) awaited.add(e.b)
+        return 'waiting'
+      }
       getOrCreateDate({ db, requestOrgSync: () => {} }, date.y, date.m, date.d)
       this.reader.begin()
     }
@@ -810,6 +824,7 @@ export class Applier {
       seen.add(e.b)
       if (exists.get(e.b) === undefined) {
         waiting = true
+        awaited.add(e.b)
         continue
       }
       target.push(e.r === 1 ? { b: e.b, r: 1 } : { b: e.b })

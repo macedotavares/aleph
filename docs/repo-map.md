@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1515, most imported first.
+Showing 60 of 1519, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 129 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 108 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 109 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 50 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 39 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -150,11 +150,11 @@ Showing 60 of 1515, most imported first.
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
 - `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
+- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 10 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
-- `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 9 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
