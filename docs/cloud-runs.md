@@ -20,6 +20,30 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-10 and 11, the devices' walks (#108, #169, #109) and a list entry waiting for its block (#111)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At d8d5f5e** (before #111): `devices.test.ts -t "another device"` with
+  `DEVICES_SEEDS=6`, five runs: 20 passed each, the two walks at six seeds
+  (60 walks), about 2 min a run. #169's walk had failed about one run in
+  ten, and #109 at seed 4; neither failed. `document.test.ts`, 71 passed.
+  Their cause was fixed by 71eb423d (#1406): #108, #169 and #109 are closed
+  by hand, with no commit of their own.
+- **At 2fd456f** (#111): `devices-waiting.test.ts`, 5 passed; its first case
+  fails without the translator's change, its second without the store's
+  meta. The document folder's 17 files with `long-write.test.ts` and
+  `writer-role.test.ts`, 424 passed, 4.5 min. The walks with
+  `DEVICES_SEEDS=6`, twice, 20 passed each.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none needed for the walks; GitHub's first green
+  unit run since 2026-12-07 confirms #169 there (#1456, #1457).
+
 ## 2026-12-10, the startup screens without a card (#1380), the tips again (#72)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
