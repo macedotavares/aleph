@@ -76,7 +76,7 @@ Then, for each formula whose `{` follows `^` or `_` after a non-space character:
 
 **2.9 Search.** The row is found by its words and by the formula's own words (a linked node's name, a function's name). The value is in no index. Reason: 2.8. Section 6 holds the user's question.
 
-**2.10 The stored form is applied wherever text is written.** The window's serialiser writes each body in the stored form; `updateBlock` does the same for every other writer (the MCP, a paste), only when the content holds `{=`. Both call one shared function. Reason: FX2's rule, one form whoever writes.
+**2.10 The stored form is applied wherever text is written.** The window's serialiser writes each body in the stored form; `updateBlock` does the same for every other writer (the MCP, a paste), only when the content holds `{=`. Both call one shared function, and both end in the one writer, `writeInline` (step 3's As built). Reason: FX2's rule, one form whoever writes.
 
 **2.11 `LOAD_VERSION` rises to 39** (one above what `HEAD` holds when step 2 runs), with corpus headings holding formulas. No migration, no trigger, no new table. Reason: the label and the search text of a heading holding `{=…}` with marker-like text change.
 
@@ -243,15 +243,26 @@ Check: `cd packages/org && pnpm exec vitest run src` green; `cd packages/desktop
 
 ### Step 3. One stored form. fable/high, S
 
-Files: `packages/shared/src/formula/inline.ts` (+ test); `packages/desktop/electron/main/services/formula-text.ts`, `block-edits.ts`; `packages/desktop/src/lib/formula-text.ts`.
+Files: `packages/shared/src/formula/inline.ts` (+ test), `packages/shared/src/row-text.ts` (+ test); `packages/desktop/electron/main/services/formula-text.ts` (+ test), `block-edits.ts`.
 
-1. Shared: `storedInlineBody(shown, options)` = `canonicalFormula('=' + withoutEscapes(shown), options).slice(1)`; `shownInlineBody(stored, options)` = `withoutEscapes(displayFormula('=' + stored, options)).slice(1)`; `storedInlineText(content, options)`: each formula's body through `storedInlineBody`, then `escapeInlineFormulas`; returns `content` itself when it holds no `{=`.
+1. Shared: `storedInlineBody(shown, options)` = `canonicalFormula('=' + withoutEscapes(shown), options).slice(1)`; `shownInlineBody(stored, options)` = `withoutEscapes(displayFormula('=' + stored, options)).slice(1)`; `storedInlineText(content, options)` (in `row-text.ts`): the text read as pieces (`contentPieces`), each formula's body through `storedInlineBody`, the whole written by `writeInline`; returns `content` itself when it holds no formula (revised 2026-12-11, As built below).
 2. Main: `storedRowText(db, content)` in `formula-text.ts`. In `updateBlock`, a row that is no formula, no code and no tag row stores `storedRowText(db, named)`. Every other place that calls `storedFormulaText` gains the same branch for such rows (`grep -rn storedFormulaText packages/desktop/electron`).
-3. Window: `keptInlineBody(shown)` and `shownInlineBody(stored)` in `src/lib/formula-text.ts`, at the workspace's marks.
+3. Window: `keptInlineBody(shown)` and `shownInlineBody(stored)` in `src/lib/formula-text.ts`, at the workspace's marks, written in step 9, which first calls them (As built below).
 
-Tests: stored then shown then stored is stable at both decimal marks; `storedInlineText` applied twice equals once at both marks; the test file that holds `updateBlock`'s cases (find with `grep -ln "updateBlock" packages/desktop/electron/main/**/*.test.ts`) gains: a text with `{=sum([[id:a][A]] , 2)}` is stored as `{=SUM([[id:a][A]];2)}` with the escapes 2.5 gives, and a text with no `{=` is written byte for byte.
+Tests: stored then shown then stored is stable at both decimal marks; `storedInlineText` applied twice equals once at both marks; the test file that holds `updateBlock`'s cases (find with `grep -ln "updateBlock" packages/desktop/electron/main/**/*.test.ts`) gains: a text with `{=sum([[id:a][A]] , 2)}` is stored as `{=SUM([[id:a][A]] ; 2)}` (FX2's stored form keeps spacing) with the escapes 2.5 gives, and a text with no `{=` is written byte for byte.
 
 Check: the shared run of step 1 green; `pnpm test:guarded` on the test files touched, green.
+
+**As built (2026-12-11).**
+
+- **Taken default, 2026-12-11 (the main session's decision): the stored text is written by the one writer.** The plan's first definition, each body through `storedInlineBody` and then `escapeInlineFormulas`, met stop condition 4. Over 50,587 marker-heavy texts, 176 came out otherwise the second time (0.35%), at either decimal mark, and 19 of 10,000 texts written by `writeInline` changed under it. The cause: `escapeInlineFormulas` only adds zero-width spaces, and one it adds early can be made needless by a later one, which a second pass, starting with the outside ones in place, never adds. Smallest case: `==/{=*{==}`. The definition built: `storedInlineText` reads the text as pieces, puts each formula's body through `storedInlineBody`, and writes the whole with `writeInline`. Measured in scratch: twice equals once on all 101,174 checks (both marks), every one of 30,000 writer outputs comes back as it is, and the result differs from the first definition's in 266 of those texts. So `updateBlock` stores exactly what the window's serialiser writes.
+- **Its cost, accepted:** the rest of a row that holds a formula is written as its next edit would write it. A pair of backticks becomes `~code~`, and a zero-width space the text needs no longer goes. A text with no formula is untouched, the same string.
+- **Where the functions live.** `storedInlineBody` and `shownInlineBody` are in `formula/inline.ts`. `storedInlineText` is in `row-text.ts`, beside `contentPieces`: in `formula/inline.ts` it would import `org-inline.ts`, which imports `formula/inline.ts`.
+- **The plan's example corrected:** `{=sum([[id:a][A]] , 2)}` is stored as `{=SUM([[id:a][A]] ; 2)}`. FX2's stored form keeps spacing.
+- **Stored, shown, stored** is stable for a body that lexes at the workspace's marks, which the tests hold at both. A body typed with points in a comma workspace (`sum(1.5, 2.5)`) does not lex there: it is stored as typed, shown as `SUM(1,5; 2,5)` since the file's marks read it, and stored from then on as `SUM(1.5; 2.5)`. FX2's formula rows do the same.
+- **Main.** `storedRowText(db, content)` in `formula-text.ts` reads the index's number settings only when the text holds `{=`. `updateBlock` picks the form in `storedText`: a formula row by `storedFormulaText`, code and a tag's name as they are, every other row by `storedRowText`. `updateBlock` was the one caller of `storedFormulaText` (Codebase-Memory and grep agree), so no other site gained the branch.
+- **The window's two functions are left to step 9.** `keptInlineBody` and `shownInlineBody` in `src/lib/formula-text.ts` have no caller before it, and knip's count of unused exports holds at its baseline. They are two lines each over `storedInlineBody` and `shownInlineBody` at `workspaceFormulaOptions()`.
+- **Tests**: `formula/inline.test.ts` 18 (2 more: the stored body, and stored, shown, stored at both marks); `row-text.test.ts` 4 more (the stored text, a text with no formula byte for byte, the rest of the row, twice equals once and writer outputs unchanged over the 200 seeded samples at both marks); the shared run of step 1's check, 20 files, 686 tests; `packages/shared` whole, 58 files, 1,069. Desktop: `formula-text.test.ts` 8 (4 more: stored with its escape and the same when written again, no `{=` byte for byte, a comma workspace, a formula row's and a code block's braces left alone), and with it `outline-edit`, `canonical`, `code-blocks`, `content-kind`, `formula-kept`, `sole-link-normalize`, `tag-fields`, `paste-rows` and `rename-undo`, 10 files, 127 tests. A tag's name holding `{=` has no test: `canonicalTagName` leaves it no brace.
 
 ### Step 4. The keeper's cells for a sentence. fable/high, L
 
@@ -375,7 +386,7 @@ Check: each `--read --only` exits 0; the whole `--read` is red only on what item
 3. `docs/spec.md` 6.8: the heading's list gains FX5; a part on the sentence. `docs/copy-audit.md`: the MCP's two strings. `docs/voice-and-words.md`: the word "a formula in a sentence". `docs/design-system.md`: D153 (the next free number then), 2.25's table. `docs/architecture-audit.md`: a line saying the chip is a decoration of the row's text.
 4. `docs/roadmap.md`: FX5 marked shipped with the date, the queue's arrow, the phase's summary clause; the FX write-up moves to `docs/archive/roadmap-shipped.md`. `docs/repo-map.md` by `pnpm repo-map`. `pnpm check:readmes` green.
 5. "Left for later" at the end of this file: search by value (section 6); a value on labels away from the row; a link to a sentence yielding its values; the picker in a title; find-in-page marks inside a closed chip; cells kept until a rebuild (FX4's open item); one FNV-1a for `document.ts` too.
-6. Root `package.json` to 0.1.74; the commit message ends with `Closes macedotavares/aleph-backlog#1500`; a local tag `v0.1.74`. No push. The session posts the Status comment, closes item 25, and rebuilds the user's Aleph and phone.
+6. Until here no build went to the user: between step 1 and step 9 the editor shows a formula as text, and a row edited in that state is written with its formula as literal text (step 1's As built). Root `package.json` to 0.1.74; the commit message ends with `Closes macedotavares/aleph-backlog#1500`; a local tag `v0.1.74`. No push. The session posts the Status comment, closes item 25, and rebuilds the user's Aleph and phone.
 
 Check: `git tag -l v0.1.74` prints it; `pnpm check:ratchet` shows no number above its ceiling.
 

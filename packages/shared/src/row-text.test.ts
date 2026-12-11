@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { formulaOptionsFor } from './formula/canonical.js'
+import { inlineFormulaSamples } from './formula/inline-samples.js'
 import { ZWSP } from './org-code.js'
-import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces } from './row-text.js'
+import { writeInline } from './org-inline.js'
+import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces, storedInlineText } from './row-text.js'
 
 // A row's text as every surface reads it (E1), the phone's snapshot among
 // them (M2): the desktop reads it once, and the phone draws the pieces.
@@ -95,5 +98,48 @@ describe('a row’s text, read', () => {
     expect(blockTitleText({ content: `Yearly =[[id:${ANA}][Monthly]]*12`, kind: 'formula' })).toBe('Yearly')
     expect(blockTitleText({ content: `=${ZWSP}IF([[id:${ANA}][Status]]="done";1;0)`, kind: 'formula' })).toBe('IF(Status="done";1;0)')
     expect(blockTitleText({ content: `=SUM([[id:${ANA}][Groceries]])`, kind: 'formula' })).toBe('SUM(Groceries)')
+  })
+})
+
+describe('a row’s text, stored (FX5 2.10)', () => {
+  const POINT = formulaOptionsFor('.')
+  const COMMA = formulaOptionsFor(',')
+
+  it('keeps each formula in a sentence in its stored form, with the escapes the writer gives', () => {
+    expect(storedInlineText(`we have {=sum([[id:${ANA}][A]] , 2)} left`, POINT)).toBe(`we have {=SUM([[id:${ANA}][A]] ; 2)} left`)
+    expect(storedInlineText(`we have {=sum([[id:${ANA}][A]],2)*2} left, a=.`, POINT)).toBe(`we have {=${ZWSP}SUM([[id:${ANA}][A]];2)*2} left, a=.`)
+    expect(storedInlineText('tax {=round(0,23*[[id:a][Net]]; 2)} due', COMMA)).toBe('tax {=ROUND(0.23*[[id:a][Net]]; 2)} due')
+    // Stored already, and escaped: the same text, the same escapes.
+    const stored = `*Negated: {=[[id:${ANA}][Rent]]${ZWSP}*-1} as booked*`
+    expect(storedInlineText(stored, POINT)).toBe(stored)
+    expect(storedInlineText(stored, COMMA)).toBe(stored)
+  })
+
+  it('gives a text that holds no formula back as it is, byte for byte', () => {
+    for (const text of ['plain  text', 'x `code` ~y~ and *b*', `a {${ZWSP}=1} b`, 'a {=1 b', `odd ${ZWSP} spaces =a= `, '']) {
+      expect(storedInlineText(text, POINT)).toBe(text)
+      expect(storedInlineText(text, COMMA)).toBe(text)
+    }
+  })
+
+  it('writes the rest of a row that holds a formula as its next edit would', () => {
+    expect(storedInlineText('x `code` and {=1}', POINT)).toBe('x ~code~ and {=1}')
+    expect(storedInlineText(`lit {${ZWSP}=1} and {=2}`, POINT)).toBe(`lit {${ZWSP}=1} and {=2}`)
+  })
+
+  it('applied twice is applied once, and leaves what the writer wrote as it is, at both decimal marks', () => {
+    let formulas = 0
+    for (const pieces of inlineFormulaSamples(200)) {
+      const written = writeInline(pieces)
+      formulas += contentPieces(written).filter((p) => p.kind === 'formula').length
+      // As typed outside Aleph: the same text with no escape at all.
+      const bare = written.replaceAll(ZWSP, '')
+      for (const options of [POINT, COMMA]) {
+        expect(storedInlineText(written, options), JSON.stringify(pieces)).toBe(written)
+        const once = storedInlineText(bare, options)
+        expect(storedInlineText(once, options), JSON.stringify(bare)).toBe(once)
+      }
+    }
+    expect(formulas).toBeGreaterThan(150)
   })
 })

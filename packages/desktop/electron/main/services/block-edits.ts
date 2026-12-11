@@ -30,7 +30,7 @@ import { positionAfterLast } from './positions.js'
 import { routeUnderTag } from './tag-routing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { writeBox, applyBoxToFields, syncBoxesFromValueBlock } from './tag-tasks.js'
-import { storedFormulaText } from './formula-text.js'
+import { storedFormulaText, storedRowText } from './formula-text.js'
 
 /**
  * Set a block's note (O6): plain text, stored as the file will hold it
@@ -276,9 +276,10 @@ export function updateBlock(
   const linked = isCode ? rawContent : canonicalizeContentLinks(db, rawContent, id)
 
   const isTagRow = pluckGet<number>(db, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', id, TAGS_BLOCK_ID) ?? 0
-  // A formula's text is kept in its one stored form, whoever writes it (FX2).
+  // A formula's text is kept in its one stored form, whoever writes it (FX2),
+  // and so is a formula in a sentence (FX5 2.10); code and a tag's name hold none.
   const named = nameInOrgForm(linked, isCode, isTagRow > 0)
-  const content = priorKind === FORMULA_KIND ? storedFormulaText(db, named) : named
+  const content = storedText(db, named, priorKind, isTagRow > 0)
   assertNameFree(db, id, content, isTagRow > 0)
 
   // Capture the pre-update content so we can decide which template
@@ -299,6 +300,12 @@ export function updateBlock(
   ctx.requestOrgSync()
 
   return block
+}
+
+/** `named` as the index keeps it: a formula row's stored form, a sentence's formulas in theirs, code and a tag's name as they are. */
+function storedText(db: Ctx['db'], named: string, kind: string | null, isTagRow: boolean): string {
+  if (kind === FORMULA_KIND) return storedFormulaText(db, named)
+  return kind === CODE_KIND || isTagRow ? named : storedRowText(db, named)
 }
 
 /** What one text write changed, as the steps after it read it. */

@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 690, most imported first.
+Showing 50 of 692, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 265 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
@@ -35,9 +35,9 @@ Showing 50 of 690, most imported first.
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 19 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 16 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 16 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1615, most imported first.
+Showing 60 of 1616, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 139 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 118 files

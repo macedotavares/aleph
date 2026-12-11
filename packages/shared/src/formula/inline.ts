@@ -17,6 +17,9 @@
 
 import { inlineFormulaSpans, linkEndAt } from '../link-spans.js'
 import { isPost, isPre, isSpace, ZWSP, ZWSP_RE } from '../org-code.js'
+import type { FormulaOptions } from '../types/formula.js'
+import { canonicalFormula, displayFormula } from './canonical.js'
+import { withoutEscapes } from './stored.js'
 
 /** `body` with each stretch outside its links through `text`, and each link, as written, through `link`. */
 function mapBody(body: string, text: (stretch: string) => string, link: (written: string) => string): string {
@@ -358,4 +361,21 @@ function mapPlace(before: string, after: string, span: Span): Span {
     return k - 1
   }
   return { open: at(span.open), close: at(span.close) }
+}
+
+// --- the stored form of a body -----------------------------------------------------
+
+/**
+ * A body typed at the workspace's marks, as the file keeps it (2.1): FX2's
+ * stored form, names in capitals, `;` between arguments and a point in
+ * numbers, spacing as typed, with no escape. A body already stored comes
+ * back as it is. The row's text is stored by `storedInlineText` (`row-text.ts`).
+ */
+export function storedInlineBody(shown: string, options: FormulaOptions): string {
+  return canonicalFormula(`=${withoutEscapes(shown)}`, options).slice(1)
+}
+
+/** A stored body as its editor shows it: the workspace's separator and decimal mark, no escape. */
+export function shownInlineBody(stored: string, options: FormulaOptions): string {
+  return withoutEscapes(displayFormula(`=${stored}`, options)).slice(1)
 }

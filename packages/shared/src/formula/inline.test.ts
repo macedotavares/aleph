@@ -3,9 +3,9 @@ import { inlineFormulaSpans, readInlineFormulaAt } from '../link-spans.js'
 import { ZWSP, type InlinePiece } from '../org-code.js'
 import { codeStyles, emphasisKey, settleHighlight, writeInline } from '../org-inline.js'
 import { contentPieces, contentToPlainText } from '../row-text.js'
-import { bareInlineBody, escapeInlineFormulas, plainInlineFormula } from './inline.js'
+import { bareInlineBody, escapeInlineFormulas, plainInlineFormula, shownInlineBody, storedInlineBody } from './inline.js'
 import { INLINE_FORMULA_MEASURED, inlineFormulaSamples } from './inline-samples.js'
-import { FILE_FORMULA_OPTIONS } from './canonical.js'
+import { FILE_FORMULA_OPTIONS, formulaOptionsFor } from './canonical.js'
 import { parseFormula } from './parse.js'
 import { withoutEscapes } from './stored.js'
 
@@ -173,5 +173,44 @@ describe('a heading with formulas, written and read back', () => {
       expect(slips, `${JSON.stringify(pieces)}: the characters whose emphasis moved`).toEqual([])
     }
     expect(formulas).toBeGreaterThan(150)
+  })
+})
+
+describe('the stored form of a body', () => {
+  const POINT = formulaOptionsFor('.')
+  const COMMA = formulaOptionsFor(',')
+
+  it('is FX2’s: capitals, `;` between arguments, a point in numbers, spacing as typed, no escape', () => {
+    expect(storedInlineBody('sum([[id:a][A]] , 2)', POINT)).toBe('SUM([[id:a][A]] ; 2)')
+    expect(storedInlineBody('sum(0,5; 2)', COMMA)).toBe('SUM(0.5; 2)')
+    expect(storedInlineBody(`${ZWSP}[[id:a][Left]]*2`, POINT)).toBe('[[id:a][Left]]*2')
+    expect(storedInlineBody(`x_${ZWSP}2+if(true,1,0)`, POINT)).toBe('x_2+IF(TRUE;1;0)')
+    // A body that does not lex stays as typed.
+    expect(storedInlineBody('sum(1, "open', POINT)).toBe('sum(1, "open')
+    expect(storedInlineBody('', POINT)).toBe('')
+  })
+
+  it('is shown at the workspace’s marks, and stored again as it was', () => {
+    expect(shownInlineBody('SUM(0.5; 2)', COMMA)).toBe('SUM(0,5; 2)')
+    expect(shownInlineBody('SUM(0.5; 2)', POINT)).toBe('SUM(0.5, 2)')
+    expect(shownInlineBody(`${ZWSP}[[id:a][Left]]${ZWSP}*-1`, POINT)).toBe('[[id:a][Left]]*-1')
+    const typed: Array<['.' | ',', string]> = [
+      ['.', 'sum(1.5, 2.5)*[[id:a][A]]'],
+      ['.', 'if([[id:a][A]]>=0.5, "a, b", round(3.14159, 2))'],
+      ['.', '{1, 2, 3}'],
+      [',', 'sum(1,5; 2,5)*[[id:a][A]]'],
+      [',', 'if([[id:a][A]]>=0,5; "a; b"; round(3,14159; 2))'],
+      [',', '1,5e-2+,5'],
+    ]
+    for (const [mark, body] of typed) {
+      const options = formulaOptionsFor(mark)
+      const stored = storedInlineBody(body, options)
+      // Stored twice is stored once, at either mark, and at the file's own.
+      expect(storedInlineBody(stored, options), body).toBe(stored)
+      expect(storedInlineBody(stored, FILE_FORMULA_OPTIONS), body).toBe(stored)
+      const shown = shownInlineBody(stored, options)
+      expect(storedInlineBody(shown, options), body).toBe(stored)
+      expect(shownInlineBody(storedInlineBody(shown, options), options), body).toBe(shown)
+    }
   })
 })

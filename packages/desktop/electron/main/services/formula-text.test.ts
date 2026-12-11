@@ -71,3 +71,47 @@ describe('a formula row written by the main process', () => {
     })
   })
 })
+
+// A formula in a sentence (FX5, docs/plans/fx5-formulas-in-a-sentence.md 2.10):
+// `updateBlock` stores each one as the window's serialiser writes it, whoever
+// wrote the row (the MCP, a paste), and reads the index's settings only for a
+// text that holds `{=`.
+describe('a formula in a sentence written by the main process', () => {
+  it('keeps each one in its stored form, with the escapes the file needs, and the same when written again', () => {
+    withCtx((ctx) => {
+      expect(updateBlock(ctx, ROW, `we have {=sum([[id:${RENT}][Rent]] , 2)} left`, null).content).toBe(`we have {=SUM([[id:${RENT}][Rent]] ; 2)} left`)
+      const stored = updateBlock(ctx, ROW, `we have {=sum([[id:${RENT}][Rent]],2)*2} left, a=.`, null).content
+      // Emacs would read verbatim from the formula's `=` to the last one: a zero-width space after it.
+      expect(stored).toBe(`we have {=${ZWSP}SUM([[id:${RENT}][Rent]];2)*2} left, a=.`)
+      expect(updateBlock(ctx, ROW, stored, null).content).toBe(stored)
+      expect(getBlock(ctx, ROW)).toMatchObject({ kind: null, content: stored })
+    })
+  })
+
+  it('writes a text with no {= byte for byte', () => {
+    withCtx((ctx) => {
+      for (const text of ['plain  text', `a  \`b\` =c= ~d~ ${ZWSP} *e* {1;2} {${ZWSP}=1}`, 'half {= open']) {
+        expect(updateBlock(ctx, ROW, text, null).content, JSON.stringify(text)).toBe(text)
+      }
+    })
+  })
+
+  it('reads a comma workspace’s typing, and leaves a text already stored as it is', () => {
+    withCtx((ctx) => {
+      writeSettingsToIndex(ctx.db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor(',') }, 1)
+      const stored = updateBlock(ctx, ROW, 'tax {=round(0,23*[[id:' + RENT + '][Rent]]; 2)} due', null).content
+      expect(stored).toBe(`tax {=ROUND(0.23*[[id:${RENT}][Rent]]; 2)} due`)
+      expect(updateBlock(ctx, ROW, stored, null).content).toBe(stored)
+    })
+  })
+
+  it('leaves the braces of a formula row and of a code block their own', () => {
+    withCtx((ctx) => {
+      setBlockKind(ctx, RENT, 'code')
+      expect(updateBlock(ctx, RENT, 'x {=sum(1,2)} `y`', null).content).toBe('x {=sum(1,2)} `y`')
+      applyOutlineEdit(ctx, { ops: [make] })
+      const typed = 'Odd =1+{=sum(1,2)}'
+      expect(updateBlock(ctx, ROW, typed, null).content).toBe(formulaStoredText(typed, formulaOptionsFor('.')))
+    })
+  })
+})

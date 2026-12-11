@@ -12,15 +12,16 @@
 
 import { codeTitle } from './code-block.js'
 import { dateBlockLabel } from './date-value.js'
-import { plainInlineFormula } from './formula/inline.js'
+import { plainInlineFormula, storedInlineBody } from './formula/inline.js'
 import { splitFormula } from './formula/parse.js'
 import { withoutEscapes } from './formula/stored.js'
 import { inlineFormulaSpans } from './link-spans.js'
 import { ZWSP_RE, type Emphasis, type InlinePiece, type OrgCodeMark } from './org-code.js'
-import { readStyled, type InlineSegment } from './org-inline.js'
+import { readStyled, writeInline, type InlineSegment } from './org-inline.js'
 import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
 import { CODE_KIND, FORMULA_KIND } from './types/block.js'
+import type { FormulaOptions } from './types/formula.js'
 import { UNTITLED_SEARCH_LABEL } from './types/search.js'
 import { present } from './present'
 
@@ -220,6 +221,20 @@ export function contentPieces(content: string, options?: RowTextOptions): Inline
     if (t.type === 'formula') return { kind: 'formula', body: t.body, em: t.em }
     return { kind: 'raw', text: t.raw, em: t.em }
   })
+}
+
+/**
+ * A row's text as Aleph stores it, whoever wrote it (FX5 2.10): read as
+ * pieces, each formula in a sentence with its body in the stored form
+ * (`storedInlineBody`), and written by the one writer, `writeInline`, so the
+ * main process stores exactly what the window's serialiser writes. The rest
+ * of such a row is written as its next edit would write it (a pair of
+ * backticks as `~code~`). A text that holds no formula comes back as it is,
+ * the same string. Applied to its own result it changes nothing.
+ */
+export function storedInlineText(content: string, options: FormulaOptions): string {
+  if (inlineFormulaSpans(content).length === 0) return content
+  return writeInline(contentPieces(content).map((p) => (p.kind === 'formula' ? { ...p, body: storedInlineBody(p.body, options) } : p)))
 }
 
 /** Replace [[id:uuid][label]] with just the label (plain text, for breadcrumbs etc.). */
