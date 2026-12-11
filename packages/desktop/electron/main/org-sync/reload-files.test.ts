@@ -99,6 +99,13 @@ const SCREENING = '01a1f600-0000-7a00-a000-000000000031'
 const LENA = '01a1f600-0000-7a00-a000-000000000032'
 const HORA_VALUE = '01a1f600-0000-7a00-a000-000000000033'
 const TENSE = '11111111-0000-4000-a000-0000000000a1'
+// Second screening, another holder of Lena Varga in its crew field, and A row
+// first, its row made at 10:10; and A new row, a row of home.org with no other
+// place, made at 09:52.
+const SECOND_SCREENING = '01a1f600-0000-7a00-a000-000000000037'
+const A_ROW_FIRST = '01a1f600-0000-7a00-a000-000000000038'
+const NEW_ROW = '10b58839-ab20-4c6b-9fe2-d279e3fdcc4c'
+const NEW_ROW_MADE = '[2026-10-28 Wed 09:52]'
 
 /** A subtree copied as Emacs copies it, ids and all, the copy before the original. */
 const copiedBefore = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, 0, ...lines.slice(h.at, h.end)))
@@ -348,6 +355,33 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.tries).toBeGreaterThan(1)
     expect([...reads.parts]).toEqual([LIBRARY_OCTOBER])
     expect(reads.whole).toBe(0)
+  })
+
+  // Backlog #102. A node with one row, in a file the read leaves out, that a
+  // holder read anew gains as a value: a field holding a row that exists
+  // elsewhere files it in the Library. A page made in the same minute is
+  // filed by the same reload. A load files the two in the order it makes
+  // their blocks, the file's; the reload filed the one whose heading it had
+  // read first and the other after it.
+  it('a node a value gains in a holder read anew, its row in a file the read leaves out, files in the file’s order', async () => {
+    const gainsValue = atHeading(SECOND_SCREENING, (lines, h) => {
+      const at = lines.findIndex((l, i) => i > h.at && i < h.end && l.includes(`[[id:${LENA}]`))
+      if (at === -1) throw new Error('the second screening holds no Lena Varga')
+      lines.splice(at + 1, 0, `${present(/^\*+/u.exec(present(lines[at]))?.[0])} [[id:${NEW_ROW}][A new row]]`)
+    })
+    // The page made in the minute the row was, tagged, which files it.
+    const filedWithIt = atHeading(A_ROW_FIRST, (lines, h) => {
+      lines[h.at] = headingLine(h, h.title, [...h.tags, 'event'])
+      for (let i = h.at; i < h.end; i++) lines[i] = present(lines[i]).replace(/^:CREATED: .*$/u, `:CREATED: ${NEW_ROW_MADE}`)
+    })
+    const edit = (before: WorkspaceTexts) => filedWithIt(gainsValue(before))
+    expect(compareByFiles(edit)).toBe('')
+    // The row's heading is asked of home.org, read in part: no file is read whole.
+    expect(reads.tries).toBeGreaterThan(1)
+    expect([...reads.parts].sort()).toEqual(['home.org', LIBRARY_OCTOBER])
+    expect(reads.whole).toBe(0)
+    // And in steps, the try that asks rolled back whole.
+    expect(await compareByFilesInSteps(edit)).toBe('')
   })
 
   // The deeper walk's seed 317 of 2026-11-26. Tense lives in a field of

@@ -253,11 +253,10 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
     ...madeTags,
     ...[...t.trashMoved].flatMap((id) => subtree(db, id)),
   ])
-  yield* reconcileFilingInOrderSteps(
-    db,
-    filing.filter((id) => hasRow.get(id) !== undefined),
-    PASS_STEP,
-  )
+  const filingRows = filing.filter((id) => hasRow.get(id) !== undefined)
+  const outside = unfiledOutside(db, a, t.scope, filingRows)
+  yield* reconcileFilingInOrderSteps(db, filingRows, PASS_STEP)
+  askFiledTogether(db, outside)
   yield
 
   // 16: what the trash holds, after the places the passes changed.
@@ -306,6 +305,90 @@ function linksIn(db: Database, ids: readonly string[]): string[] {
     .all(JSON.stringify(ids), JSON.stringify(ids)) as string[]
 }
 
+/** Whether the read leaves out `file`, or the part of it the texts leave out: a heading there is asked for. */
+const leftOut = (scope: ReadScope, file: string | null): file is string => file !== null && (!scope.files.has(file) || scope.parts?.has(file) === true)
+
+/**
+ * Asks, into `needed`, for each heading of `ids` the read leaves out
+ * (`leftOut`); how many it asked for.
+ */
+function askHeadings(a: Read, scope: ReadScope | undefined, ids: Iterable<string>, needed: Map<string, Set<string>>): number {
+  if (scope === undefined) return 0
+  let asks = 0
+  for (const id of ids) {
+    if (a.order.has(id)) continue
+    const file = scope.where.headingFile(id)
+    if (!leftOut(scope, file)) continue
+    addToSet(needed, file, id)
+    asks++
+  }
+  return asks
+}
+
+/** What the filing may place in the Library with no heading in the read: each page's file, and every page it may place made at their times. */
+interface FiledOutside {
+  files: Map<string, string>
+  same: string[]
+}
+
+/**
+ * Before the filing (pass 15b): the pages of `ids` it may place in the
+ * Library, held nowhere there now, whose headings the read leaves out, each
+ * with its file, read now: `headingFile` answers by the Library's month for
+ * a page filed. And the pages of `ids` held nowhere there made at their
+ * times. Null when there are none, as nearly always.
+ */
+function unfiledOutside(db: Database, a: Read, scope: ReadScope | undefined, ids: readonly string[]): FiledOutside | null {
+  if (scope === undefined) return null
+  const filed = db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+  const files = new Map<string, string>()
+  for (const id of ids) {
+    if (a.order.has(id) || filed.get(id, LIBRARY_BLOCK_ID) !== undefined) continue
+    const file = scope.where.headingFile(id)
+    if (leftOut(scope, file)) files.set(id, file)
+  }
+  if (files.size === 0) return null
+  const same = db
+    .prepare(
+      'SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?)) ' +
+        'AND created_at IN (SELECT created_at FROM blocks WHERE id IN (SELECT value FROM json_each(?))) ' +
+        'AND id NOT IN (SELECT block_id FROM placements WHERE parent_id = ?)',
+    )
+    .pluck()
+    .all(JSON.stringify(ids), JSON.stringify([...files.keys()]), LIBRARY_BLOCK_ID) as string[]
+  return { files, same }
+}
+
+/**
+ * The pages the filing placed in the Library stand among the pages made
+ * with them in the order a load files them, its blocks', the files'
+ * (`sortLibrary` keeps it). The reload files them in the order of the
+ * headings it read, one the read leaves out last: where it placed two or
+ * more made at one time, the heading of each the read leaves out is asked
+ * for (`unfiledOutside`), and the next try ranks it (backlog #102).
+ */
+function askFiledTogether(db: Database, outside: FiledOutside | null): void {
+  if (outside === null) return
+  const made = db.prepare('SELECT b.created_at FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id = ?').pluck()
+  const byTime = new Map<number, string[]>()
+  for (const id of outside.same) {
+    const at = made.get(id, LIBRARY_BLOCK_ID) as number | undefined
+    if (at === undefined) continue
+    const together = byTime.get(at)
+    if (together === undefined) byTime.set(at, [id])
+    else together.push(id)
+  }
+  const needed = new Map<string, Set<string>>()
+  for (const together of byTime.values()) {
+    if (together.length < 2) continue
+    for (const id of together) {
+      const file = outside.files.get(id)
+      if (file !== undefined) addToSet(needed, file, id)
+    }
+  }
+  if (needed.size > 0) throw new NeedFiles([], needed)
+}
+
 /**
  * What passes 5 and 6 read for a block with no heading: the first live text
  * linking it and the first value naming it, each in the order a load reads
@@ -324,19 +407,7 @@ function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: 
   )
   const nameEmpty = db.prepare("UPDATE block_property_values SET value = ? WHERE ref_block_id = ? AND value = ''")
   const needed = new Map<string, Set<string>>()
-  /** Asks for each heading of `ids` in a file the read leaves out, or in the part of one the texts leave out; how many it asked for. */
-  const askFor = (ids: Iterable<string>): number => {
-    if (scope === undefined) return 0
-    let asks = 0
-    for (const id of ids) {
-      if (a.order.has(id)) continue
-      const file = scope.where.headingFile(id)
-      if (file === null || (scope.files.has(file) && scope.parts?.has(file) !== true)) continue
-      addToSet(needed, file, id)
-      asks++
-    }
-    return asks
-  }
+  const askFor = (ids: Iterable<string>): number => askHeadings(a, scope, ids, needed)
   const linkIn = (source: string, id: string) => extractInlineLinks((content.get(source) as string | undefined) ?? '').find(([uuid]) => uuid === id)?.[1]
   return {
     needed,

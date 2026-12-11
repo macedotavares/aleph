@@ -20,6 +20,30 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a page the reload files with no heading in the read stands where a load files it (#102)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #102 commit:** `org-sync/reload-files.test.ts`'s new case fails
+  without the change (the home.org row the field gains and the page made in
+  its minute stand in the Library in the other order than a load's) and
+  passes with it, in two tries, home.org read in part, no file whole, in one
+  go and in steps. With the rest of `reload-files` (its walks by file
+  included), `reload-plan`, `reload-parts`, `reload-drawer-keys`,
+  `live-reload`, `found-reload`, `labels-catch-up`, `rebuild-behind`,
+  `reload-rebuild` and `long-reload`: 10 files, 191 passed and 1 failed,
+  `long-reload`'s million-character case, as the #105 entry below records.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`'s million-character case,
+  as below. `pnpm efficiency` after the merge: the filing pass now looks, for
+  each page it may place with no heading in the read, at its Library place
+  and its file before it runs (`unfiledOutside`), nothing for the pages read.
+
 ## 2026-12-11, a value's node the reload makes again takes the label a load takes (#103)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
