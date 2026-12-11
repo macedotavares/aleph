@@ -358,6 +358,51 @@ test('Enter beside a closed chip splits the row with the chip whole; typing besi
   }, EDITING)
 })
 
+test('a row ending in a formula: a click past its end and Cmd+→ put the caret after it, and Enter there opens an empty row below (backlog #1564)', async () => {
+  await withTree(async (page, ws) => {
+    const end = 'a plain line {=1+2}'.length
+    await editorOf(page, OTHER).click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type(' {=1+2')
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => drawn(chipOf(page, OTHER))).toBe('3')
+    // Away, then back with a click past the row's end, and just right of the figure.
+    await editorOf(page, EDIT).click()
+    const box = present(await editorOf(page, OTHER).boundingBox())
+    await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2)
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end, inBody: false, focused: true, open: false })
+    await editorOf(page, EDIT).click()
+    const chip = present(await chipOf(page, OTHER).boundingBox())
+    await page.mouse.click(chip.x + chip.width + 3, chip.y + chip.height / 2)
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end, inBody: false, focused: true, open: false })
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end, inBody: false, focused: true, open: false })
+    // End moves no caret on a Mac (it scrolls): the caret stays after the formula.
+    await page.keyboard.press('End')
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end, inBody: false, focused: true, open: false })
+    // Backspace there opens the formula at its end (2.21); Esc closes it, the caret after it again.
+    await page.keyboard.press('Backspace')
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end - 1, inBody: true, focused: true, open: true })
+    await page.keyboard.press('Escape')
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end, inBody: false, focused: true, open: false })
+    // Delete at the row's end, with no row below to join, changes nothing.
+    await page.keyboard.press('Delete')
+    expect(await caretIn(page, OTHER)).toEqual({ offset: end, inBody: false, focused: true, open: false })
+    // Enter: the formula stays in its row, and the new row below is empty.
+    const rows = await rowCount(page)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => rowCount(page)).toBe(rows + 1)
+    await expect(editorOf(page, OTHER)).not.toBeFocused()
+    expect((await editorOf(page, OTHER).textContent())?.replace(/\u200B/gu, '')).toBe('a plain line {=1+2}')
+    const focused = page.locator('.app-main .block-editor-input:focus')
+    expect(((await focused.textContent()) ?? '').replace(/\u200B/gu, '')).toBe('')
+    await page.keyboard.type('next')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** a plain line {=1+2}\n')
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*\*\* next\n/u)
+  }, EDITING)
+})
+
 test('a range selection across a chip lays its band over the value, as over the words, in both themes', async () => {
   await withTree(async (page) => {
     await expect.poll(() => drawn(chipOf(page, EDIT))).toBe('3')

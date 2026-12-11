@@ -332,7 +332,9 @@ describe('what pointing puts in', () => {
     type('=SUM(')
     assist.point('n3', '23.00', 'link')
     expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('n3', '23.00')}`)
-    expect(getCursorOffset(el)).toBe(el.textContent.length)
+    // After the link, before the zero-width space that follows a link at the end (backlog #1564).
+    expect(getCursorOffset(el)).toBe('=SUM(23.00'.length)
+    expect(el.textContent).toBe('=SUM(23.00​')
     expect(assist.getSnapshot().slot).toBeNull()
   })
 

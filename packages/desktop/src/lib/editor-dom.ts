@@ -311,8 +311,11 @@ export function linkifyAfterInput(el: HTMLElement, opts: { event?: Event; wrapAl
   if (changed && caret !== undefined) setCursorAt(el, caret)
 }
 
-/** If the last child is a pill, append a zero-width-space text node so
- * the caret has somewhere to land past it. No-op when the last child is
+/** If the last child is a pill or a formula's chip, open or closed, make
+ * sure a zero-width space follows it, so the caret has somewhere to land
+ * past it. An empty text node after it is no foothold (a range insert at a
+ * text node's end leaves one, macedotavares/aleph-backlog#1564): the space
+ * goes into it. No-op when the last child is
  * anything else, AND no-op when the element is empty — letting the
  * browser handle a truly empty contenteditable avoids a leading-ZWSP
  * trap where the user's first typed character ends up appended to the
@@ -320,12 +323,15 @@ export function linkifyAfterInput(el: HTMLElement, opts: { event?: Event; wrapAl
  * char lands the caret at offset 1 (between ZWSP and the char) and the
  * cursor renders visually on top of the character. */
 export function ensureTrailingTextNode(el: HTMLElement): void {
-  const last = el.lastChild
-  // Only an atomic pill traps the caret. Any other element keeps its own
-  // caret positions — and the `<br>` Chrome leaves in an emptied editor
-  // must stay alone: a ZWSP after it opens a second, invisible line.
-  if (!(last instanceof HTMLElement) || last.contentEditable !== 'false') return
-  el.appendChild(document.createTextNode(ZWSP))
+  let last = el.lastChild
+  while (last instanceof Text && last.data === '') last = last.previousSibling
+  // Only an atomic pill or a chip traps the caret. Any other element keeps
+  // its own caret positions — and the `<br>` Chrome leaves in an emptied
+  // editor must stay alone: a ZWSP after it opens a second, invisible line.
+  if (!(last instanceof HTMLElement) || (last.contentEditable !== 'false' && !last.classList.contains(FORMULA_CHIP_CLASS))) return
+  const empty = last.nextSibling
+  if (empty instanceof Text) empty.data = ZWSP
+  else el.appendChild(document.createTextNode(ZWSP))
 }
 
 function buildPill(id: string, label: string): HTMLSpanElement {

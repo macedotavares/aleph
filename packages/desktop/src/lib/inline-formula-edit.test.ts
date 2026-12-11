@@ -9,6 +9,7 @@ import { present } from '@aleph/shared'
 import { caretAtTextEdge } from './caret-lines.js'
 import {
   copiedSelection,
+  ensureTrailingTextNode,
   getCursorOffset,
   insertContentAtCursor,
   selectOffsets,
@@ -154,6 +155,40 @@ describe('closing one: `}` typed (backlog #1566)', () => {
     openChip(mid, chipOf(mid), 'start')
     expect(closeTypedBrace(mid, '}')).toBe(false)
     expect(isOpen(chipOf(mid))).toBe(true)
+  })
+})
+
+describe('a formula at the end of a row (backlog #1564)', () => {
+  /** Whether `el` ends in the zero-width space the caret stands in after its last chip. */
+  const footholdAfter = (el: HTMLElement): boolean => {
+    const last = el.lastChild
+    return last instanceof Text && last.data === ZWSP && last.previousSibling === chipOf(el)
+  }
+
+  it('made by `{` then `=` at the end, open or closed, the chip has the caret’s space after it', () => {
+    for (const close of ['}', 'ArrowRight']) {
+      const el = editor('a spare line {')
+      caretAtEnd(el)
+      expect(wrapTypedFormula(el, '=')).toBe(true)
+      expect(footholdAfter(el), 'open').toBe(true)
+      typeKeys(el, '1+2')
+      if (close === '}') typeKeys(el, '}')
+      else formulaKeyDown(el, key('ArrowRight'))
+      expect(isClosed(chipOf(el)), close).toBe(true)
+      expect(footholdAfter(el), close).toBe(true)
+      expect(serializeEditorDOM(el)).toBe('a spare line {=1+2}')
+    }
+  })
+
+  it('an empty text node after a last chip takes the space; text after it is left as it is', () => {
+    const el = editor('a {=1+2} b')
+    present(el.lastChild).textContent = ''
+    ensureTrailingTextNode(el)
+    expect(footholdAfter(el)).toBe(true)
+    expect(el.childNodes).toHaveLength(3)
+    const words = editor('a {=1+2} b')
+    ensureTrailingTextNode(words)
+    expect(words.textContent).toBe('a {=1+2} b')
   })
 })
 
