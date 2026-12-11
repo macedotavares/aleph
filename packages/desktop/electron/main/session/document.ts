@@ -2,6 +2,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import { WorkspaceDocument } from '../document/document.js'
+import { DocumentTriggers } from '../document/triggers.js'
 import { type SessionOpen } from './context.js'
 
 export function installDocument(s: SessionOpen): void {
@@ -24,8 +25,12 @@ export function installDocument(s: SessionOpen): void {
         (s.anotherWrites || s.opened.heldBack === true || s.builtByJob?.heldBack === true),
       whole: s.opened.path === 'recovered',
     })
+    // What the open wrote into the index before the session (#114, `openWorkspaceIndex`): read now.
+    s.document.changed()
   } catch (err) {
     console.error('[document] the document could not open; the session goes on without it:', err)
     s.document = null
+    // The triggers the open installed name nothing for no one.
+    new DocumentTriggers(s.db).uninstall()
   }
 }

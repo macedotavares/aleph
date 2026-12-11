@@ -20,6 +20,29 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, what the open drops reaches the shared record (#114)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #114 commit:** `open-drops.test.ts`, 2 passed; both fail without
+  the change (the record keeps the dropped row's block and trash row, and
+  the block of a row taken out of its file while Aleph was closed). With the
+  open's, the session's and the reload's suites (`open-workspace`,
+  `writer-role`, `long-write`, `kept-index`, `snapshot-reopen`,
+  `rebuild-behind`, `open-offload`, `live-reload`, `workspace-trash`,
+  `trash-view`, `long-reload-save`, `found-reload`, `asset-hold`): 14 files,
+  269 passed and 1 expected to fail, 2.8 min. `long-write.test.ts`'s "a quit
+  in the middle of it finishes it first", which #1529 names, passed here.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** the open's time at the next launch with files
+  changed while Aleph was closed: the open's passes now fire the document's
+  triggers.
+
 ## 2026-12-11, a rebuild behind the window leaves unchanged files alone (#100)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
