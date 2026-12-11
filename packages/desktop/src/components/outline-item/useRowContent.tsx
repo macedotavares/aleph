@@ -815,6 +815,7 @@ export function useRowContent(
     // And a formula its text at the workspace's marks (FX2).
     blockContent: isTagBlock ? displayTagName(liveBlockContent) : isFormula ? shownFormula(liveBlockContent) : liveBlockContent,
     code: isCodeKind,
+    formulas: !isFormula,
     warningCount: livePlaceCount,
     onDetach: onDeleteRow,
     onReifyOnType: onReifyOnTypeRow,

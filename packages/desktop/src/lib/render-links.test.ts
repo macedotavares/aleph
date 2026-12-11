@@ -318,13 +318,15 @@ describe('a figure deleted where the file is a node', () => {
   })
 })
 
-describe('a formula in a sentence, before its chip (FX5 step 1)', () => {
+describe('a formula in a sentence (FX5)', () => {
   const ID_LEFT = 'fd000000-0000-4000-a000-0000000000f5'
   const row = `we have {=[[id:${ID_LEFT}][Left]]*2} left`
 
-  it('draws and counts as its text, its links by their labels', () => {
-    expect(renderLinksHTML(row)).toBe('we have {=Left*2} left')
-    expect(contentToVisibleText(row)).toBe('we have {=Left*2} left')
+  it('draws as its chip and counts as the chip’s text, its links by their labels', () => {
+    expect(renderLinksHTML(row)).toBe(
+      `we have <span class="inline-formula" contenteditable="false"><span class="formula-mark">{=</span><span class="formula-body">\u200b<span class="inline-link" contenteditable="false" data-link-id="${ID_LEFT}">Left</span>*2</span><span class="formula-mark">}</span></span> left`,
+    )
+    expect(contentToVisibleText(row)).toBe('we have {=\u200bLeft*2} left')
     expect(contentToPlainText(row)).toBe('we have {=Left*2} left')
     // Its link is the formula's: the row is no sole link, and holds no pill.
     expect(parseSoleLink(`{=[[id:${ID_LEFT}][Left]]}`)).toBeNull()

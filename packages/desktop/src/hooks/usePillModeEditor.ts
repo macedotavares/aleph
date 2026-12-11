@@ -60,6 +60,8 @@ export interface UsePillModeEditorProps {
   blockContent: string
   // A code block's editor (C3): its seed is the code as text.
   code?: boolean
+  // A formula row's editor (FX2) draws no formula in a sentence: its braces are its own (FX5 2.7).
+  formulas?: boolean
   // Count surfaced in the "editing in N places" badge. Caller chooses
   // — typically `placementCount` for outline rows and a derived
   // `renderingCount` for property-value rows.
@@ -141,6 +143,7 @@ export function usePillModeEditor({
   isVirtualPill = false,
   blockContent,
   code = false,
+  formulas = true,
   warningCount,
   onDetach,
   onReifyOnType,
@@ -181,12 +184,12 @@ export function usePillModeEditor({
   const editorShown = !(isPill && !isEditingPill)
   const [seed, setSeed] = useState(() => ({
     shown: editorShown,
-    html: { __html: renderEditorHtml(blockContent, { code }) },
+    html: { __html: renderEditorHtml(blockContent, { code, formulas }) },
   }))
   if (seed.shown !== editorShown) {
     setSeed({
       shown: editorShown,
-      html: editorShown ? { __html: renderEditorHtml(blockContent, { code }) } : seed.html,
+      html: editorShown ? { __html: renderEditorHtml(blockContent, { code, formulas }) } : seed.html,
     })
   }
   const initialEditorHtml = seed.html

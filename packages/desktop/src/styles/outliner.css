@@ -584,6 +584,40 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   font-variant-numeric: tabular-nums;
 }
 
+/* A formula in a sentence (FX5, design-system D153): a chip of the row's
+   text that holds the formula and never its value (inline-formula-dom.ts).
+   Closed with a value, its children hide and the value is drawn in their
+   place from `data-formula-value`, in the row's ink and face, figures of one
+   width, over a faint dotted line placed as a link's is; `…` faint while
+   pending; an error's token in --danger. With nothing drawn in its place (an
+   empty result, a surface that paints no value) its text shows, faint. Every
+   state changes at once (motion rules 1, 2 and 6). */
+.inline-formula {
+  cursor: text;
+}
+.inline-formula:not(.is-open):not([data-formula-value]) {
+  color: var(--ink-faint);
+}
+.inline-formula[data-formula-value]:not(.is-open) > * {
+  display: none;
+}
+.inline-formula[data-formula-value]:not(.is-open)::after {
+  content: attr(data-formula-value);
+  font-variant-numeric: tabular-nums;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--ink-faint);
+  text-underline-position: under;
+  text-underline-offset: var(--link-pad, 1px);
+}
+.inline-formula[data-formula-state='pending']:not(.is-open)::after {
+  color: var(--ink-faint);
+  text-decoration-line: none;
+}
+.inline-formula[data-formula-state='error']:not(.is-open)::after {
+  color: var(--danger);
+}
+
 /* Each chip centred on its line: its margin box as tall as the line, from
    the line's top, so a chip never makes a line taller. 19px is the chip's
    height (D1, primitives.css). The line's centre stands within half a pixel

@@ -16,7 +16,6 @@ import { closingOfLabel,
   figureKindOf,
   formatOrgFileLink,
   hasFigure,
-  inlineFormulaText,
   linkPieces,
   previewSiteOf,
   readWebLinkAt,
@@ -24,12 +23,14 @@ import { closingOfLabel,
   type Emphasis,
   type InlinePiece,
   type LinkPiece,
-  type OrgCodeMark, present } from '@aleph/shared'
+  type OrgCodeMark,
+  type RowTextOptions, present } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
 import { AUTO_LINK_HINT } from './platform.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 import { pdfChipThumb } from './chip-thumbs.js'
+import { formulaChipHtml, formulaChipText, type BodyPiece } from './inline-formula-dom.js'
 
 /** A URL link's tooltip, which says how it opens (lib/platform.ts). */
 export { AUTO_LINK_HINT }
@@ -146,19 +147,6 @@ export function hasLinks(content: string): boolean {
 // reads it in the main process too.
 export { blockTitleText, contentToPlainText, linkPieces, untitledLabel } from '@aleph/shared'
 
-/** A piece the window draws today: every kind but a formula in a sentence, which `drawnPieces` gives as text. */
-export type DrawnPiece = Exclude<LinkPiece, { kind: 'formula' }>
-
-/**
- * `content` as the pieces the editor and the read-only rows draw. A formula
- * in a sentence is its text, `{=Left*2}`, until its chip draws it (FX5 step
- * 8, docs/plans/fx5-formulas-in-a-sentence.md): the one place that holds
- * this stand-in for the window.
- */
-export function drawnPieces(content: string): DrawnPiece[] {
-  return linkPieces(content).map((p): DrawnPiece => (p.kind === 'formula' ? { kind: 'text', text: inlineFormulaText(p.body), em: p.em } : p))
-}
-
 /**
  * Two rows' text as one, for a merge or a paste. Plain concatenation can
  * undo a code span at the seam: `~a~` followed by `b` is text in Org, so the
@@ -234,11 +222,13 @@ export function parseSoleFileLink(content: string): { path: string; label: strin
 /**
  * The text the editor shows for `content`, character for character: what
  * caret offsets count. Inline code keeps its two hidden backticks
- * (`inlineCodeHtml`), which `contentToPlainText` leaves out.
+ * (`inlineCodeHtml`), which `contentToPlainText` leaves out, and a formula in
+ * a sentence its chip's whole text, whatever value is drawn in its place
+ * (`formulaChipText`, FX5 2.20).
  */
-export function contentToVisibleText(content: string): string {
-  return drawnPieces(content)
-    .map((p) => (p.kind === 'text' ? p.text : p.kind === 'code' ? `\`${p.text}\`` : p.label))
+export function contentToVisibleText(content: string, options?: RowTextOptions): string {
+  return linkPieces(content, options)
+    .map((p) => (p.kind === 'text' ? p.text : p.kind === 'code' ? `\`${p.text}\`` : p.kind === 'formula' ? formulaChipText(p.body) : p.label))
     .join('')
 }
 
@@ -255,18 +245,24 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
 /** Replace [[id:uuid][label]] with styled spans. Plain-text segments
  * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
-  return piecesHtml(drawnPieces(content))
+  return piecesHtml(linkPieces(content))
 }
 
-/** `pieces` as the HTML the editor and the read-only rows draw: text, code, chips and pills, in runs of one style. */
-export function piecesHtml(pieces: readonly DrawnPiece[]): string {
+/** `pieces` as the HTML the editor and the read-only rows draw: text, code, chips, pills and formulas' chips, in runs of one style. */
+export function piecesHtml(pieces: readonly LinkPiece[]): string {
   return emphasisRuns(pieces, (p) => {
     if (p.kind === 'text') return linkifyTextToHtml(p.text)
     if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
     if (p.kind === 'file') return fileChipHtml(p.path, p.label)
     if (p.kind === 'web') return webLinkHtml(p.href, p.label)
+    if (p.kind === 'formula') return formulaChipHtml(p.body, bodyPieceHtml)
     return linkHtml(p.id, p.label)
   })
+}
+
+/** A piece of a formula's body (FX5 2.20): its text as typed, no address linked in it; a link as its pill. */
+function bodyPieceHtml(p: BodyPiece): string {
+  return p.kind === 'text' ? escapeHtml(p.text) : piecesHtml([p])
 }
 
 /** A web link's tooltip: its address, and how it opens. */

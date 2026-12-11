@@ -2,7 +2,14 @@
 // 2.5): shown at the workspace's marks with no escapes, and saved in the one
 // form the index and the file keep, by the function the main process runs.
 
-import { formulaOptionsOfNumbers, formulaShownText, formulaStoredText, type FormulaOptions } from '@aleph/shared'
+import {
+  formulaOptionsOfNumbers,
+  formulaShownText,
+  formulaStoredText,
+  shownInlineBody as shownBodyAt,
+  storedInlineBody,
+  type FormulaOptions,
+} from '@aleph/shared'
 import { workspaceSettings } from './workspace-settings.js'
 
 /** The workspace's formula options: its numbers settings (a point and `,` until an open records them). */
@@ -18,6 +25,16 @@ export function shownFormula(stored: string): string {
 /** A formula typed in its editor, in the form the index keeps. */
 export function keptFormula(typed: string): string {
   return formulaStoredText(typed, workspaceFormulaOptions())
+}
+
+/** A formula in a sentence's body as its chip shows it (FX5 2.20): at the workspace's marks, no escape. */
+export function shownInlineBody(stored: string): string {
+  return shownBodyAt(stored, workspaceFormulaOptions())
+}
+
+/** A body typed in a sentence's chip, in the form the file keeps (FX5 2.1). */
+export function keptInlineBody(shown: string): string {
+  return storedInlineBody(shown, workspaceFormulaOptions())
 }
 
 /**

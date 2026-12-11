@@ -498,6 +498,33 @@ describe('splitAtCursor', () => {
   })
 })
 
+// A formula in a sentence (FX5 step 8): its chip is an island, as a pill is.
+describe('a formula’s chip', () => {
+  function caretIn(node: Node, offset: number) {
+    const range = document.createRange()
+    range.setStart(node, offset)
+    range.collapse(true)
+    const sel = present(window.getSelection())
+    sel.removeAllRanges()
+    sel.addRange(range)
+  }
+
+  it('is pasted live, and a cut from inside it takes the whole chip to one half', () => {
+    const el = makeEditor()
+    document.body.appendChild(el)
+    setEditorContent(el, '')
+    caretIn(el, 0)
+    insertContentAtCursor(el, 'we have {=1200+40} left')
+    expect(el.querySelectorAll('.inline-formula')).toHaveLength(1)
+    expect(serializeEditorDOM(el)).toBe('we have {=1200+40} left')
+    caretIn(present(el.querySelector('.formula-body')).firstChild as Node, 2)
+    expect(splitAtCursor(el)).toEqual({ head: 'we have {=1200+40}', tail: ' left' })
+    caretIn(present(el.querySelector('.formula-mark')).firstChild as Node, 0)
+    expect(splitAtCursor(el)).toEqual({ head: 'we have ', tail: '{=1200+40} left' })
+    el.remove()
+  })
+})
+
 describe('redrawMentionsOf', () => {
   const FILE = 'aaaaaaaa-0000-4000-a000-000000000001'
   const text = `Read the [[id:${FILE}][Harbour notes]] first`

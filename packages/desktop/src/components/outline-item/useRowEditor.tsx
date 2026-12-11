@@ -9,6 +9,7 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
+import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
 import { equalsMakesFormula, shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
@@ -234,6 +235,14 @@ export function useRowEditor(
   })
 
   useAutoRenamePills(divRef, item.block.id)
+  // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code or tag's name.
+  useInlineFormulas({
+    divRef,
+    blockId: item.block.id,
+    content: item.block.content,
+    facts: item.facts?.inline,
+    on: decoration.mentions && !isFormula && !isCodeKind && !isTagBlock,
+  })
   // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.
   const { formulaAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
 
