@@ -8,8 +8,9 @@
 //
 // Under the caret (2.21, 2.22): the keys, asked before the row's
 // (`onInlineFormulaKeyDown`), a press on a closed chip, `=` typed after `{`,
-// and, while the editor has the focus, each change of the selection; a chip
-// open as the editor loses the focus closes.
+// `}` typed at the end of an open body, and, while the editor has the focus,
+// each change of the selection; a chip open as the editor loses the focus
+// closes.
 //
 // While a chip is open (2.16, 2.24): the picker, the signature and pointing on
 // its body (`assistOpenFormula`), on a handle the row's popups read, its keys
@@ -22,7 +23,7 @@ import type { KeptFormula } from '@aleph/shared'
 import { DataVersionContext } from '../contexts/DataVersion.js'
 import { formulaValueOf, holdFormulaValue, subscribeFormulaValues } from '../lib/formula-values.js'
 import { chipKey, FORMULA_CHIP_CLASS, paintChip } from '../lib/inline-formula-dom.js'
-import { closeChip, followSelection, formulaKeyDown, openChipAtPress, openChipIn, wrapTypedFormula } from '../lib/inline-formula-edit.js'
+import { closeChip, closeTypedBrace, followSelection, formulaKeyDown, openChipAtPress, openChipIn, wrapTypedFormula } from '../lib/inline-formula-edit.js'
 import { liveFormula } from '../lib/inline-formula-live.js'
 import { assistOpenFormula, pickerKeyDown, useAssistHandle, type FormulaAssistHandle } from './useFormulaAssist.js'
 
@@ -167,7 +168,7 @@ function underTheCaret(el: HTMLElement, watch: OpenChipWatch): () => void {
     if (e.button === 0 && e.detail === 1 && !e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && openChipAtPress(el, e.target)) e.preventDefault()
   }
   const onBeforeInput = (e: InputEvent) => {
-    if (e.inputType === 'insertText' && !e.isComposing && wrapTypedFormula(el, e.data)) e.preventDefault()
+    if (e.inputType === 'insertText' && !e.isComposing && (wrapTypedFormula(el, e.data) || closeTypedBrace(el, e.data))) e.preventDefault()
   }
   if (document.activeElement === el) onFocus()
   el.addEventListener('focus', onFocus)

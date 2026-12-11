@@ -17,7 +17,7 @@ import {
   setEditorContent,
 } from './editor-dom.js'
 import { paintChip } from './inline-formula-dom.js'
-import { caretInOpenChip, followSelection, formulaKeyDown, openChip, repairInlineFormulas, wrapTypedFormula } from './inline-formula-edit.js'
+import { caretInOpenChip, closeTypedBrace, followSelection, formulaKeyDown, openChip, repairInlineFormulas, wrapTypedFormula } from './inline-formula-edit.js'
 import { INSERT_EVENT, type InsertDetail } from './insert-link.js'
 import { atomsInRange } from './selection-atoms.js'
 
@@ -97,6 +97,63 @@ describe('making one: `{` then `=`', () => {
     cell.appendChild(row)
     caretAtEnd(row)
     expect(wrapTypedFormula(row, '=')).toBe(false)
+  })
+})
+
+/**
+ * Type `keys` one by one as the editor's `beforeinput` takes them: the `{=`
+ * gesture and the closing brace first, else the character goes in at the
+ * caret, as the browser puts it (macedotavares/aleph-backlog#1566).
+ */
+function typeKeys(el: HTMLElement, keys: string): void {
+  for (const ch of keys) {
+    if (wrapTypedFormula(el, ch) || closeTypedBrace(el, ch)) continue
+    const sel = present(window.getSelection())
+    let node = present(sel.anchorNode)
+    let at = sel.anchorOffset
+    if (!(node instanceof Text)) {
+      const next = node.childNodes[at]
+      const text = next instanceof Text ? next : document.createTextNode('')
+      if (!(next instanceof Text)) node.insertBefore(text, next ?? null)
+      node = text
+      at = 0
+    }
+    const text = node as Text
+    text.insertData(at, ch)
+    sel.collapse(text, at + 1)
+  }
+}
+
+describe('closing one: `}` typed (backlog #1566)', () => {
+  it('a `}` typed at the end of the body closes the chip, the caret after it, with one brace in the text', () => {
+    for (const [typed, saved] of [
+      ['{=1200*2}', '{=1200*2}'],
+      ['{=SUM(1,2)}', '{=SUM(1;2)}'],
+    ] as const) {
+      const el = editor('we have ')
+      caretAtEnd(el)
+      typeKeys(el, typed)
+      expect(isClosed(chipOf(el)), typed).toBe(true)
+      expect(serializeEditorDOM(el)).toBe(`we have ${saved}`)
+      typeKeys(el, ' left')
+      expect(serializeEditorDOM(el)).toBe(`we have ${saved} left`)
+      expect(el.querySelectorAll('.inline-formula')).toHaveLength(1)
+    }
+  })
+
+  it('a `}` inside a string, or typed before the body’s end, is a character of the formula', () => {
+    const el = editor('a ')
+    caretAtEnd(el)
+    typeKeys(el, '{="x}')
+    expect(isOpen(chipOf(el))).toBe(true)
+    expect(bodyOf(el).textContent.replaceAll(ZWSP, '')).toBe('"x}')
+    typeKeys(el, '"}')
+    expect(isClosed(chipOf(el))).toBe(true)
+    expect(serializeEditorDOM(el)).toBe('a {="x}"}')
+    const mid = editor('a {=12} b')
+    openChip(mid, chipOf(mid), 'start')
+    expect(closeTypedBrace(mid, '}')).toBe(false)
+    expect(isOpen(chipOf(mid))).toBe(true)
   })
 })
 

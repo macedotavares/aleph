@@ -1,9 +1,10 @@
 // A formula in a sentence under the caret (FX5, docs/plans/fx5-formulas-in-a-sentence.md
 // 2.21 and 2.22). A chip opens as the caret enters it and closes as the caret
 // leaves, by its attributes and one class: no node is replaced, so the editor
-// keeps the focus and the caret its place. `{` then `=` makes one, open. A
-// repair pass after each input wraps a whole `{=…}` standing as text (a
-// paste, a `}` typed by hand) and unwraps a chip whose marks are cut.
+// keeps the focus and the caret its place. `{` then `=` makes one, open, and a
+// `}` typed at the end of its body closes it. A repair pass after each input
+// wraps a whole `{=…}` standing as text (a paste, a `}` typed by hand) and
+// unwraps a chip whose marks are cut.
 //
 // Apart from `inline-formula-dom.ts`, which `editor-dom.ts` imports to draw
 // and read a chip: these gestures use the editor's own caret helpers.
@@ -211,6 +212,22 @@ export function wrapTypedFormula(el: HTMLElement, data: string | null): boolean 
   const chip = after?.anchorNode?.childNodes[after.anchorOffset - 1]
   if (!(chip instanceof HTMLElement) || !isClosedChip(chip)) return false
   openChip(el, chip, 'start')
+  return true
+}
+
+/**
+ * `}` typed at the end of an open chip's body, where it ends the formula
+ * (2.2: outside a string and outside a brace the body opened), closes the
+ * chip, the caret after it, as → does. Anywhere else the brace is a
+ * character of the formula. True when it closed, and the key is to go no
+ * further.
+ */
+export function closeTypedBrace(el: HTMLElement, data: string | null): boolean {
+  if (data !== '}' || !collapsed() || !caretInOpenChip(el)) return false
+  const open = openChipIn(el)
+  const body = open === null ? null : bodyOf(open)
+  if (open === null || body === null || !caretAtTextEdge(body, 'end') || readFormulaChip(open, []) === null) return false
+  closeChip(open, 'right')
   return true
 }
 

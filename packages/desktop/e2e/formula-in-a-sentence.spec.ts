@@ -282,6 +282,26 @@ test('`{` then `=` makes a chip; `1+2` then → shows 3; undo and redo cross it'
   }, EDITING)
 })
 
+test('a `}` typed at the end of the formula closes it, with one brace in the file (backlog #1566)', async () => {
+  await withTree(async (page, ws) => {
+    await editorOf(page, OTHER).click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    // Key by key, as a person types it, the closing brace included.
+    await page.keyboard.type(' we have {=1200*2}')
+    expect(await caretIn(page, OTHER)).toEqual({ offset: 30, inBody: false, focused: true, open: false })
+    await page.keyboard.type(' left')
+    await expect.poll(() => drawn(chipOf(page, OTHER))).toBe('2 400')
+    await expect(chipOf(page, OTHER)).toHaveAttribute('contenteditable', 'false')
+    expect((await editorOf(page, OTHER).textContent())?.replace(/\u200B/gu, '')).toBe('a plain line we have {=1200*2} left')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** a plain line we have {=1200*2} left\n')
+    // A function's arguments, typed with the comma the workspace shows, stored with `;`.
+    await page.keyboard.type(' and {=SUM(1,2)}')
+    await expect.poll(() => drawn(row(page, OTHER).locator('.inline-formula').nth(1))).toBe('3')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** a plain line we have {=1200*2} left and {=SUM(1;2)}\n')
+    expect(workspaceText(ws.dir)).not.toContain('}}')
+  }, EDITING)
+})
+
 test('Backspace takes an empty one out, and rings the bell at a full one’s start', async () => {
   await withTree(async (page) => {
     await caretBeside(page, EDIT, 'before')

@@ -659,3 +659,7 @@ The page the steps start from: a page "invoices" holding two nodes tagged #invoi
 16. Press Cmd+F and type `we charge`. *Expected:* the row, listed as `we charge {=Work Hours*2}`. Type `68` in its place. *Expected:* no row: a value is never searched (section 6).
 
 How each was read: the screen from the editor's DOM and screenshots at every step; step 12's TextEdit from the clipboard's plain text, which is what TextEdit pastes; step 15 from `emacs -Q --batch` parsing the saved file, each heading reading as text and links alone. Held by tests only, walked by no one: the MCP's `read_node` formulas (step 6's tests) and the phone's drawing (step 12's `FormulaTests.swift`).
+
+**Fixed after the walk (2026-12-11)**, one commit each, from the walk's findings:
+
+- **A `}` typed at the end of an open formula closes it** (macedotavares/aleph-backlog#1566). The brace went into the body, so the chip read as no formula and the file held `{<ZWSP>=1200*2}}` as text. `closeTypedBrace` (`inline-formula-edit.ts`), asked at `beforeinput` after the `{=` gesture, closes the chip with the caret after it, as → does, when the caret stands at the body's end and the body with that `}` reads as one whole formula by 2.2. Inside a string (`{="x}"}`), inside a brace the body opened, or before the body's end, the brace is a character of the formula, as 2.2 has it. Held by `inline-formula-edit.test.ts` (2 cases, failing before) and the e2e case typing ` we have {=1200*2}` and ` and {=SUM(1,2)}` key by key: chips at rest, the file holding `{=1200*2}` and `{=SUM(1;2)}`.

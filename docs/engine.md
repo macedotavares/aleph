@@ -1242,7 +1242,9 @@ holds the formula and never its value.
   formula in both states, with a zero-width space at an edge that holds a pill. `useInlineFormulas` paints the
   chips after each draw, at each change of the value store and when the editor's nodes change, and runs the
   keys of the plan's 2.21, the press, the selection's rules and the `{=` gesture (`inline-formula-edit.ts`); `repairInlineFormulas`
-  runs where `repairInlineCode` runs. An open chip carries FX3's picker, signature and pointing through
+  runs where `repairInlineCode` runs. A `}` typed at the end of an open body closes the chip when it ends the
+  formula by 2.2 (`closeTypedBrace`): inside a string, inside a brace the body opened, or before the body's
+  end it is a character of the formula. An open chip carries FX3's picker, signature and pointing through
   `FormulaAssist`'s `place` (`host`, `lead`), on the row's handle (`useAssistHandle`). A copy writes the
   plain text with each chip as its value and `application/x-aleph-text` with the formula (`copiedSelection`).
   The page title takes the same hook with no picker.
