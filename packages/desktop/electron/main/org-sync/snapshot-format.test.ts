@@ -186,6 +186,20 @@ describe('a property set by a formula in the snapshot', () => {
     }
   })
 
+  it('with no property asked, answers within the turn it is asked in', async () => {
+    // A run of a workspace with no property set by a formula waits on nothing: a quit's
+    // last snapshot must not wait for a turn of the loop, which a test's fake timers hold.
+    const opened = await invoices()
+    try {
+      let answered: unknown = null
+      void new ComputedReads().values(opened.ctx, []).then((values) => (answered = values))
+      for (let i = 0; i < 10; i++) await Promise.resolve()
+      expect(answered).toEqual([])
+    } finally {
+      opened.db.close()
+    }
+  })
+
   it('crosses to the snapshot’s thread as a column of texts, which writes what the main process does', async () => {
     const opened = await invoices()
     // The thread's TypeScript runs through tsx, by a shim that registers it.

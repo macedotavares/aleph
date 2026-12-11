@@ -109,6 +109,8 @@ export class ComputedReads {
     )
     if (across === null) return null
     this.across = across
+    // No property set by a formula: nothing landed and nothing is read, so the run goes on in this turn.
+    if (asks.length === 0) return []
     // A column that landed did so in this turn of the loop, after a slice of its own: the reads start in the next.
     await nextTurn()
     if (stop() || !ctx.db.open) return null
