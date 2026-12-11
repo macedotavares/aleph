@@ -29,6 +29,7 @@ import { join } from 'node:path'
 import Sqlite, { type Database } from 'better-sqlite3'
 import { bucketOf, type DocumentEntry, present } from '@aleph/shared'
 import { auditScope } from '../audit.js'
+import { statement } from '../db/statements.js'
 import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/block-edits.js'
 import { settleStoredSources } from '../services/tag-fields.js'
@@ -1094,10 +1095,11 @@ export class WorkspaceDocument {
         }
       }
     }
-    // The rows another device's edit wrote over unseen, read before the
-    // index takes this part of the merge.
-    t.lost.push(...this.lostTexts(names, t.imported))
+    // The rows another device's edit wrote over unseen, read before the index takes
+    // this part, and the text it left in each: one typed over by the tail stands (#110).
+    const lost = this.lostTexts(names, t.imported)
     const applied = this.applyLanding(names, t, true)
+    for (const l of lost) t.lost.push({ ...l, theirs: statement(this.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(l.id) as string })
     for (const id of applied.sources ?? []) t.sources.add(id)
     if (applied.trashHeld === true) t.trashHeld = true
     t.agg.lists += applied.lists
@@ -1419,15 +1421,15 @@ export class WorkspaceDocument {
   private *keepLostSteps(lost: readonly LostText[], applied: Applied): Generator<void, void, void> {
     if (lost.length === 0) return
     const ctx = { db: this.db, requestOrgSync: () => {} }
-    const content = this.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+    const content = statement(this.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
     for (let i = 0; i < lost.length; i += LOST_PART) {
       this.db.transaction(() => {
         for (const t of lost.slice(i, i + LOST_PART)) {
           let copy: string | null
-          if (t.mineAt > t.theirsAt) {
-            const theirs = content.get(t.id) as string
+          const held = content.get(t.id) as string
+          if (t.mineAt > t.theirsAt && (t.theirs === undefined || held === t.theirs)) {
             updateBlock(ctx, t.id, t.mine, null)
-            copy = keepTextCopy(ctx, t.id, theirs, copyNote(t.by, t.theirsAt, this.identity.name))
+            copy = keepTextCopy(ctx, t.id, held, copyNote(t.by, t.theirsAt, this.identity.name))
             applied.blocks.push(t.id)
           } else {
             copy = keepTextCopy(ctx, t.id, t.mine, copyNote(this.identity.name, t.mineAt, t.by))
@@ -1621,6 +1623,8 @@ interface LostText {
   /** The name of the device whose edit the merge kept, and when that was made, to the minute. */
   by: string
   theirsAt: number
+  /** The text a landing's part left in the row, which its tail finds changed if typed over since. */
+  theirs?: string
 }
 
 /** The tables whose rows the document keeps by their owner. */

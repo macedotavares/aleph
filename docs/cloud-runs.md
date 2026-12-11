@@ -20,6 +20,23 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a text typed again while a take lands (#110)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #110 commit:** `devices-lost-text.test.ts`, 1 passed; it fails
+  without the change (the row reads this computer's earlier text, where the
+  typing should stand). The document folder's 18 files, 394 passed. The
+  walks, `devices.test.ts -t "another device"` with `DEVICES_SEEDS=6`, 20
+  passed, 2.6 min.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-10 and 11, the devices' walks (#108, #169, #109) and a list entry waiting for its block (#111)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
