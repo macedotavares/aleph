@@ -418,6 +418,10 @@ test('a range selection across a chip lays its band over the value, as over the 
     })
     for (const theme of THEMES) {
       await setTheme(page, theme)
+      // A selection made from the keyboard shows no selection toolbar, whose
+      // shadow would lie over the band's top (backlog #1550: the click's late
+      // frame once brought it, and the bands read 20 px on a 22.5 px line).
+      await expect(page.locator('.floating-toolbar')).toHaveCount(0)
       const chip = await chipOf(page, EDIT).boundingBox()
       const line = await editorOf(page, EDIT).boundingBox()
       if (chip === null || line === null) throw new Error('no box')

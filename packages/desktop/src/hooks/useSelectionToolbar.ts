@@ -81,7 +81,12 @@ export function useSelectionToolbar(): { state: SelectionToolbarState | null; hi
       if (now !== null) show(read(now.editor))
     }
     const onKey = (e: KeyboardEvent) => {
-      if (stateRef.current === null || MODIFIERS.has(e.key)) return
+      if (MODIFIERS.has(e.key)) return
+      // A key before the release's frame has run: the keyboard took over,
+      // and a selection it makes shows no toolbar. A late frame (a busy or
+      // hidden window) read such a selection as the click's (backlog #1550).
+      cancelAnimationFrame(frame)
+      if (stateRef.current === null) return
       if (e.key === 'Escape') {
         // The selection stays; the next Escape leaves the row.
         e.preventDefault()
