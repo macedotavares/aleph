@@ -69,10 +69,10 @@ const field = (id: string, block: string, key: string, definition: string | null
     .prepare("INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, '', 'adhoc', ?, 0, 0)")
     .run(id, block, key, definition)
 
-const value = (id: string, field: string, ref: string | null, position: number) =>
+const value = (id: string, field: string, ref: string | null, position: number, text = '') =>
   db
-    .prepare("INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, '', ?, ?, 0, 0)")
-    .run(id, field, ref, position)
+    .prepare('INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, 0)')
+    .run(id, field, text, ref, position)
 
 describe("v37, the Map's pins, filled from the rows an index holds", () => {
   it('counts each place’s notes by how they reach it: made there, naming it, or both, and none in the Trash', () => {
@@ -84,6 +84,10 @@ describe("v37, the Map's pins, filled from the rows an index holds", () => {
     putBlock('valued', 'a field holds it')
     field('f-valued', 'valued', 'where', null)
     value('v-valued', 'f-valued', 'place-p', 0)
+    // A link in a value's own text names the place too.
+    putBlock('in-value', 'a value links it')
+    field('f-in-value', 'in-value', 'note', null)
+    value('v-in-value', 'f-in-value', null, 0, link('place-p'))
     putBlock('both', link('place-p'), { made: 'place-p' })
     putBlock('trashed', 'made here, gone', { made: 'place-p' })
     db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 0)').run('trashed')
@@ -94,11 +98,12 @@ describe("v37, the Map's pins, filled from the rows an index holds", () => {
     const notes = db.prepare('SELECT place_id, block_id, how FROM place_notes ORDER BY block_id').all()
     expect(notes).toEqual([
       { place_id: 'place-p', block_id: 'both', how: 3 },
+      { place_id: 'place-p', block_id: 'in-value', how: 2 },
       { place_id: 'place-p', block_id: 'linked', how: 2 },
       { place_id: 'place-p', block_id: 'made', how: 1 },
       { place_id: 'place-p', block_id: 'valued', how: 2 },
     ])
-    expect(db.prepare('SELECT place_id, made, named, notes FROM place_pins').all()).toEqual([{ place_id: 'place-p', made: 2, named: 3, notes: 4 }])
+    expect(db.prepare('SELECT place_id, made, named, notes FROM place_pins').all()).toEqual([{ place_id: 'place-p', made: 2, named: 4, notes: 5 }])
 
     // The load's own whole count gives the same.
     const kept = db.prepare('SELECT place_id, block_id, how FROM place_notes ORDER BY block_id, place_id').all()
