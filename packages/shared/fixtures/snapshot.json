@@ -526,6 +526,9 @@
         },
         {
           "id": "f2000000-0000-4000-a000-000000000013"
+        },
+        {
+          "id": "f2000000-0000-4000-a000-000000000015"
         }
       ]
     },
@@ -681,6 +684,42 @@
           "words": "This formula divides by zero."
         }
       }
+    },
+    "f2000000-0000-4000-a000-000000000015": {
+      "title": "We spend {=Monthly*12} a year and {=Monthly/0} a guest",
+      "runs": [
+        {
+          "t": "text",
+          "s": "We spend "
+        },
+        {
+          "t": "text",
+          "s": "{=Monthly*12}",
+          "formula": {
+            "value": "11 580"
+          }
+        },
+        {
+          "t": "text",
+          "s": " a year and "
+        },
+        {
+          "t": "text",
+          "s": "{=Monthly/0}",
+          "formula": {
+            "error": {
+              "token": "#DIV/0!",
+              "words": "This formula divides by zero."
+            }
+          }
+        },
+        {
+          "t": "text",
+          "s": " a guest"
+        }
+      ],
+      "created": 1790766000000,
+      "updated": 1790766000000
     }
   }
 }

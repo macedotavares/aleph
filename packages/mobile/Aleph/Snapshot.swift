@@ -99,6 +99,7 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
 
 /// A formula row's result as it shows at rest: its name when it has one, and
 /// its value as the Mac shows it, or an error's token and the words saying why.
+/// A formula in a sentence (`SnapshotRun.formula`) has no name.
 nonisolated struct SnapshotFormula: Decodable, Sendable, Equatable {
     let name: String?
     let value: String?
@@ -147,8 +148,13 @@ nonisolated struct SnapshotRun: Decodable, Sendable {
     /// `bold`, `italic`, `underline`, `strike`, `highlight`.
     let em: [String]?
     let kind: Kind
+    /// On a text run, a formula in a sentence as the Mac worked it out (FX5,
+    /// docs/plans/fx5-formulas-in-a-sentence.md 2.17): its value, or its
+    /// error's token and words, or neither while it is being worked out. The
+    /// node's struct with no name. `s` is then the formula as plain text.
+    let formula: SnapshotFormula?
 
-    private enum Key: String, CodingKey { case s, em, t, id, href, path }
+    private enum Key: String, CodingKey { case s, em, t, id, href, path, formula }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
@@ -163,5 +169,6 @@ nonisolated struct SnapshotRun: Decodable, Sendable {
         case let t:
             throw DecodingError.dataCorruptedError(forKey: .t, in: c, debugDescription: "A run of kind \(t)")
         }
+        formula = kind == .text ? try c.decodeIfPresent(SnapshotFormula.self, forKey: .formula) : nil
     }
 }

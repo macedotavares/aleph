@@ -53,6 +53,13 @@ private func repoFile(_ path: String) throws -> Data {
     #expect(snapshot.nodes[snapshot.roots.home] != nil)
     let runs = snapshot.nodes.values.flatMap { $0.runs ?? [] }
     #expect(runs.contains { if case .link = $0.kind { true } else { false } })
+    // A formula in a sentence (FX5): a text run with what the Mac worked out.
+    let sentence = try #require(snapshot.nodes.values.first { $0.title == "We spend {=Monthly*12} a year and {=Monthly/0} a guest" })
+    #expect(sentence.runs?.compactMap(\.formula) == [
+        SnapshotFormula(name: nil, value: "11\u{202F}580", error: nil),
+        SnapshotFormula(name: nil, value: nil, error: .init(token: "#DIV/0!", words: "This formula divides by zero.")),
+    ])
+    #expect(String(RowText.string(of: sentence, tags: [:]).characters) == "We spend 11\u{202F}580 a year and #DIV/0! a guest")
 }
 
 @Test func theStoppedMarkerFixtureDecodes() throws {

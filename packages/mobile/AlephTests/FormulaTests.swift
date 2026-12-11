@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Aleph
 
@@ -63,4 +64,81 @@ private func formulaRow(_ snapshot: GraphSnapshot, _ title: String) -> SnapshotN
     let project = formulaRow(snapshot, "Project")
     let status = try #require(project.fields?.first)
     #expect(FieldsView.shown(status.values[0], in: snapshot) == .node(snapshot.nodes[status.values[0]]!.title))
+}
+
+// A formula in a sentence on the phone (docs/plans/fx5-formulas-in-a-sentence.md,
+// 2.17): a text run whose `s` is the formula as plain text and whose `formula`
+// holds what the Mac worked out. The phone draws the value, or the error's
+// token in the danger ink, where it would draw `s`, and `s` while there is neither.
+
+/// A row of the runs a snapshot would write, in JSON: `SnapshotRun` decodes alone.
+private func sentence(_ json: String) throws -> SnapshotNode {
+    let runs = try JSONDecoder().decode([SnapshotRun].self, from: Data(json.utf8))
+    return SnapshotNode(
+        title: runs.map(\.s).joined(), runs: runs, kind: nil, note: nil, task: nil, closedAt: nil, created: 0, updated: 0,
+        tags: nil, aliases: nil, fields: nil, rows: nil, results: nil, orphan: nil
+    )
+}
+
+private let worked = """
+[{"t":"text","s":"Rent is "},{"t":"text","s":"{=Monthly-165}","formula":{"value":"800"}},{"t":"text","s":" a month"}]
+"""
+
+private func drawn(_ node: SnapshotNode, marks: [Range<Int>] = []) -> AttributedString {
+    RowText.string(of: node, tags: [:], marks: marks)
+}
+
+/// The text of each stretch a search marked.
+private func markedText(_ a: AttributedString) -> [String] {
+    a.runs.filter { $0.backgroundColor != nil }.map { String(a[$0.range].characters) }
+}
+
+@Test func aSentencesFormulaDrawsItsValue() throws {
+    let node = try sentence(worked)
+    #expect(node.runs?[1].formula == SnapshotFormula(name: nil, value: "800", error: nil))
+    #expect(String(drawn(node).characters) == "Rent is 800 a month")
+    // The title stays the formula as plain text, for the search.
+    #expect(node.title == "Rent is {=Monthly-165} a month")
+}
+
+@Test func aSentencesFormulaInErrorDrawsItsTokenInTheDangerInk() throws {
+    let node = try sentence("""
+    [{"t":"text","s":"Each "},{"t":"text","s":"{=Monthly/0}","formula":{"error":{"token":"#DIV/0!","words":"This formula divides by zero."}}}]
+    """)
+    let a = drawn(node)
+    #expect(String(a.characters) == "Each #DIV/0!")
+    let token = try #require(a.runs.first { String(a[$0.range].characters) == "#DIV/0!" })
+    #expect(token.foregroundColor == Ink.danger)
+}
+
+@Test func aSentencesFormulaStillWorkedOutDrawsItsText() throws {
+    let node = try sentence("""
+    [{"t":"text","s":"Rent is "},{"t":"text","s":"{=Monthly-165}","formula":{}}]
+    """)
+    #expect(node.runs?[1].formula == SnapshotFormula(name: nil, value: nil, error: nil))
+    #expect(String(drawn(node).characters) == "Rent is {=Monthly-165}")
+}
+
+@Test func aMarkInsideASentencesFormulaMarksItsWholeValue() throws {
+    let node = try sentence(worked)
+    // "Monthly" inside the formula's text, at 10..<17.
+    #expect(markedText(drawn(node, marks: [10..<17])) == ["800"])
+    // A mark in the words around it marks those letters alone.
+    #expect(markedText(drawn(node, marks: [0..<4])) == ["Rent"])
+    #expect(markedText(drawn(node, marks: [25..<30])) == ["month"])
+}
+
+@Test func aSearchsCutNeverSplitsASentencesFormula() throws {
+    let lead = "A long line of words about the house and the garden and the shed, "
+    let formula = "{=Monthly*12+Spare parts}"
+    let node = try sentence("""
+    [{"t":"text","s":"\(lead)"},{"t":"text","s":"\(formula)","formula":{"value":"11\\u202f600"}},{"t":"text","s":" for the harbour"}]
+    """)
+    let ranges = SearchWords.matchRanges(node.title, "harbour", [])
+    let from = lead.utf16.count
+    let to = from + formula.utf16.count
+    let start = MatchLine.start(node.title, "harbour", ranges, line: 60, before: 16)
+    #expect(start > from && start < to)
+    let cut = MatchLine.cut(node, query: "harbour", ranges: ranges, line: 60, before: 16)
+    #expect(cut <= from || cut >= to)
 }

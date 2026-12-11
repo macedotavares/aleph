@@ -59,12 +59,22 @@ nonisolated enum RowText {
         if from > 0 { out.append(styled(AttributedString("…"))) }
         // The offset of each stretch in the text as drawn.
         var o = 0
-        func add(_ s: String, _ run: AttributedString, icon href: String? = nil) {
+        // `whole`: what is drawn stands for `s` and is no part of it, a
+        // formula's value: a mark touching `s` colours all of it.
+        func add(_ s: String, _ run: AttributedString, icon href: String? = nil, whole: Bool = false) {
             let length = s.utf16.count
             defer { o += length }
             // Before the cut: left out, with its icon.
             if o + length <= from { return }
             var a = run
+            if whole {
+                // `MatchLine.cut` stops inside no formula.
+                if marks.contains(where: { $0.lowerBound < o + length && $0.upperBound > max(o, from) }) {
+                    a.backgroundColor = Ink.mark
+                }
+                out.append(styled(a))
+                return
+            }
             if o < from {
                 // Only a plain text run reaches here: `MatchLine.cut` stops inside no other kind.
                 guard let kept = Range(NSRange(location: from - o, length: length - (from - o)), in: a) else { return }
@@ -87,6 +97,8 @@ nonisolated enum RowText {
             for run in runs {
                 if case .web(let href) = run.kind {
                     add(run.s, attributed(run), icon: href)
+                } else if formulaShown(run) != nil {
+                    add(run.s, attributed(run), whole: true)
                 } else {
                     add(run.s, attributed(run))
                 }
@@ -192,7 +204,7 @@ nonisolated enum RowText {
         var a: AttributedString
         switch run.kind {
         case .text:
-            a = AttributedString(run.s)
+            a = formulaShown(run) ?? AttributedString(run.s)
         case .code:
             a = AttributedString(run.s)
             // The desktop's 0.92 em.
@@ -224,6 +236,19 @@ nonisolated enum RowText {
         }
         if !intent.isEmpty { a.inlinePresentationIntent = intent }
         return a
+    }
+
+    /// A formula in a sentence as FormulaRest draws a result
+    /// (docs/plans/fx5-formulas-in-a-sentence.md 2.17): its value in the
+    /// row's ink, or its error's token in the danger ink. Nil while the Mac
+    /// works it out, and the run draws its formula as text.
+    static func formulaShown(_ run: SnapshotRun) -> AttributedString? {
+        if let token = run.formula?.error?.token {
+            var a = AttributedString(token)
+            a.foregroundColor = Ink.danger
+            return a
+        }
+        return run.formula?.value.map { AttributedString($0) }
     }
 
     /// Whether the row's whole text is one link to a node: the desktop's sole-link row, a diamond.

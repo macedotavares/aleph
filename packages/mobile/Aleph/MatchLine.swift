@@ -103,7 +103,7 @@ nonisolated enum MatchLine {
     }
 
     /// Where a row's shown text starts: the line's start, moved out of a link,
-    /// a file link or inline code it lands in (decision 26). A code block
+    /// a file link, inline code or a formula in a sentence it lands in (decision 26). A code block
     /// shows from its start (decision 30).
     static func cut(_ node: SnapshotNode, query: String, ranges: [Range<Int>], line: Int, before: Int) -> Int {
         if node.kind == "code" || ranges.isEmpty { return 0 }
@@ -116,7 +116,8 @@ nonisolated enum MatchLine {
         for run in runs {
             let l = run.s.utf16.count
             if o < s && s < o + l {
-                if run.kind == .text { return s }
+                // A formula draws its value, which a cut can't split.
+                if run.kind == .text && run.formula == nil { return s }
                 if anchor >= o + l {
                     var t = o + l
                     while t < anchor && t < u.count && isSpace(u[t]) { t += 1 }

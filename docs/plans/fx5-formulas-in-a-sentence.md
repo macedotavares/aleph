@@ -480,6 +480,17 @@ Files: `packages/mobile/Aleph/Snapshot.swift`, `RowText.swift`, `packages/mobile
 
 Check: the phone's test command in `docs/testing.md` (In the cloud and the phone, `xcodebuild … test`), green. The device install is the session's.
 
+**As built (2026-12-11).**
+
+- **The run.** `SnapshotRun` decodes `formula` into the node's `SnapshotFormula`, its `name` left nil, on a `text` run alone; another kind of run passes the key over. The snapshot's version stays 1.
+- **The drawing.** `RowText.formulaShown(run)` gives the value as text in the row's ink, or the error's token in `Ink.danger`, the ink `FormulaRest` and `FieldsView` use; nil while the Mac works it out, and the run draws `s`. `attributed(run)` draws it, so the run's emphasis holds, and a done task's strike and muted ink go over it as over any run. `add` counts `s`'s length and, for a run drawn as a value (`whole`), colours the whole value when a mark touches `s`. The value takes the row's font as it is: FieldsView's figures of one width were left out, since the row's font differs from page to search line.
+- **Added to the plan's files: `MatchLine.swift`.** A search's cut stopped inside any text run, a formula's too, and `add` would then have cut the value by `s`'s offsets. `cut` now treats a formula run as it treats a link: it moves out of it. The test for it fails without that line.
+- **Not drawn: links inside a formula.** A formula's run is text, so a node it links gets no backlink on the phone, and the formula's links can't be pressed there. Reported, untouched.
+- **The fixture** (`packages/shared/fixtures/snapshot.json`, by hand as FX2's and FX4's were) gains a row under the Budget, `We spend {=Monthly*12} a year and {=Monthly/0} a guest`, its two formula runs holding `11 580` and `#DIV/0!` with its words.
+- **Tests.** `FormulaTests.swift` gains 5: a run with a value draws it and the title keeps the formula; one in error draws its token in the danger ink; `formula: {}` draws `s`; a mark inside the formula marks the whole value, and marks in the words around it only those letters; a search's cut never lands inside a formula. `ContractTests.swift`'s fixture test decodes the new row's two runs and draws `We spend 11 580 a year and #DIV/0! a guest`. `xcodebuild … test` on the iPhone 18 Pro simulator (iOS 27.0): "✔ Test run with 69 tests in 0 suites passed" (64 before). The desktop's `snapshot-format.test.ts`, which checks the fixture: 8 passed. Stop condition 11 is not met: the phone decodes the key.
+- **Seen in the simulator**: the fixture's Budget page, launched with `-AlephFolder` on a scratch copy and `-AlephRoute` the Budget, light and dark: the row reads `We spend 11 580 a year and #DIV/0! a guest`, the token in the danger ink. No mark sits beside the text, so no pixel measure.
+- **No new string.**
+
 ### Step 13. The catalogue and the ledger. opus/high, M
 
 Files: `packages/desktop/audit/gestures.spec.ts`, `audit/budgets.json`, `docs/efficiency-audit.md`.
