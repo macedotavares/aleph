@@ -205,7 +205,7 @@ Showing 60 of 1755, most imported first.
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 45 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 42 files
-- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 37 files
+- `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 38 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 27 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files

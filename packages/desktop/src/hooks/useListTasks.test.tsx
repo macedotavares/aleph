@@ -2,10 +2,11 @@
 // and a search node's results' tasks, as its row counts them.
 
 import { describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
-import { DataVersionProvider } from '../contexts/DataVersion.js'
+import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
+import { OutlinerProvider } from '../contexts/OutlinerContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { mockedMethod } from '../../test-support/mocked-method.js'
 import { useListTasks } from './useListTasks.js'
@@ -50,5 +51,45 @@ describe('useListTasks', () => {
     await waitFor(() => {
       expect(count.current).toEqual({ done: 1, total: 3 })
     })
+  })
+
+  it('keeps counting a result ticked on the page while the page holds it', async () => {
+    // The page is the outliner's container; the hand works inside it.
+    const page = document.createElement('div')
+    const field = document.createElement('input')
+    page.append(field)
+    document.body.append(page)
+    field.focus()
+    const containerRef = { current: page }
+    const held = ({ children }: { children: ReactNode }) => (
+      <DataVersionProvider>
+        <OutlinerProvider containerRef={containerRef}>{children}</OutlinerProvider>
+      </DataVersionProvider>
+    )
+    mockedMethod(localDataService, 'getBlock').mockResolvedValue({
+      id: 'search-held',
+      content: 'Open tasks',
+      type: null,
+      kind: 'search',
+      createdAt: 0,
+      updatedAt: 0,
+    })
+    mockedMethod(localDataService, 'getListCounts').mockResolvedValue({})
+    mockedMethod(localDataService, 'getSearchQuery').mockResolvedValue(QUERY)
+    mockedMethod(localDataService, 'executeSearchQuery').mockResolvedValueOnce([result('a', 'todo'), result('b', 'todo'), result('c', 'todo')])
+    const { result: hook } = renderHook(() => ({ count: useListTasks('search-held'), bump: useDataVersion().bump }), { wrapper: held })
+    await waitFor(() => {
+      expect(hook.current.count).toEqual({ done: 0, total: 3 })
+    })
+    // Ticked on the page: it stops matching, and the page keeps it where it was.
+    mockedMethod(localDataService, 'executeSearchQuery').mockResolvedValueOnce([result('a', 'todo'), result('c', 'todo')])
+    mockedMethod(localDataService, 'getBlockRow').mockResolvedValueOnce(result('b', 'done'))
+    act(() => {
+      hook.current.bump(['search:search-held'])
+    })
+    await waitFor(() => {
+      expect(hook.current.count).toEqual({ done: 1, total: 3 })
+    })
+    page.remove()
   })
 })
