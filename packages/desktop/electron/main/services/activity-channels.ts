@@ -253,6 +253,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_property_definitions: READ,
   get_property_definition: READ,
   get_or_create_today: UPKEEP,
+  tips_text: UPKEEP, // Settings pastes the first tips again; it makes today's day when none exists
   peek_today: READ,
   get_or_create_date: UPKEEP,
   get_day_rows: READ,
