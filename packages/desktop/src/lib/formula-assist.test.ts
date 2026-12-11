@@ -557,6 +557,18 @@ describe('tags in the list (FX4)', () => {
   })
 })
 
+describe('a tag ranked first (backlog #1567)', () => {
+  it('leads the list, highlighted, its nodes after it', async () => {
+    type('=SUM(invoice')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    asked[0]?.answer.resolve([node('tag', 'invoice', { tag: true, rows: 2 }), node('list', 'Invoices', { rows: 2 }), node('near', 'Inventory', { near: true })])
+    await settle()
+    expect(keys()).toEqual(['n:link:tag', 'n:link:list', 'n:link:near'])
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('tag', 'invoice')}`)
+  })
+})
+
 describe('a property in a property’s own formula (backlog #1556)', () => {
   const PRICE = 'def-price'
   const QTY = 'def-qty'

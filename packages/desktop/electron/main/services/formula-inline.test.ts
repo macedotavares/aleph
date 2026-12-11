@@ -20,7 +20,25 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { CODE_KIND, FORMULA_KIND, formulaCellKey, inlineCellKey, type KeptFormula } from '@aleph/shared'
-import { HOME, INV1, INV2, INVOICES, LOOSE, NOTE, P, Q, QTY, formula, id, link } from '../../../test-support/invoice-workspace.js'
+import {
+  BILL,
+  COUNTED,
+  HOME,
+  INV1,
+  INV2,
+  INVOICE,
+  INVOICES,
+  LOOSE,
+  NOTE,
+  P,
+  Q,
+  QTY,
+  TAGSUM,
+  TOTAL,
+  formula,
+  id,
+  link,
+} from '../../../test-support/invoice-workspace.js'
 import { HOME as WALK_HOME, SEARCH, SOURCE, relabelRenameOf, seeded, storedFormula, walkOps } from '../../../test-support/writer-workspace.js'
 import { counted } from '../../../test-support/counted.js'
 import { letGo } from '../../../test-support/let-go.js'
@@ -418,6 +436,36 @@ describe('the result an open formula in a sentence shows', () => {
     // A formula row's own preview keeps its rule: a formula reading it, read by it, is a cycle.
     expect(await keeper.preview(ctx, said, `${link(reader, 'Said')}&"?"`)).toMatchObject({ value: { kind: 'error', code: '#REF!' } })
     expect(keeper.sizes()).toEqual(before)
+  })
+})
+
+describe('the result an open formula shows over a tag no formula reads yet (backlog #1567)', () => {
+  /** The invoices with no formula reading #invoice or #bill: the keeper keeps neither tag's list. */
+  const unread = INVOICES.split(/(?=^\*+ )/mu)
+    .filter((heading) => !heading.includes(`:ID: ${TAGSUM}\n`) && !heading.includes(`:ID: ${COUNTED}\n`))
+    .join('')
+
+  beforeEach(() => {
+    opened(unread)
+  })
+
+  it('sums the tag’s nodes as the closed formula does, keeping nothing', async () => {
+    const { ctx, keeper, step } = await session()
+    expect(keeper.keptList(INVOICE)).toBeUndefined()
+    const before = keeper.sizes()
+    const body = `SUM(${link(INVOICE, 'invoice')}[${link(TOTAL, 'Total')}])`
+    const said = made(ctx, 'the invoices total so far', 'zs')
+    step()
+    // Invoice 1's Total, 12 × 3; Invoice 2 has no Qty. The tag's own block holds one row, its Fields.
+    const open = await keeper.preview(ctx, said, body, true)
+    expect(open).toEqual(num(36))
+    expect(await keeper.preview(ctx, said, `COUNT(${link(BILL, 'bill')})+COUNTA(${link(INVOICE, 'invoice')})`, true)).toEqual(num(2))
+    expect(keeper.sizes()).toEqual(before)
+    updateBlock(ctx, said, `the invoices total {=${body}} so far`, null)
+    step()
+    facts(ctx, said)
+    await keeper.settled()
+    expect(facts(ctx, said)).toEqual({ [inlineCellKey(said, body)]: open })
   })
 })
 

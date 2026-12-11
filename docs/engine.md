@@ -1042,7 +1042,8 @@ to a file or kept in the index: no migration, no `LOAD_VERSION`.
   - `formula_preview({ self, body })` works out a list's sum for the highlighted row alone. The keeper
     evaluates `SUM(...)` as `self` on a transient map of lists and keeps nothing (cells, lists and reverse maps
     as before). A list it doesn't keep is read when its `list_rows` count is 5,000 or less; past that, or past
-    100,000 rows for a kept list, it answers `{ tooLong: true }` after one statement.
+    100,000 rows for a kept list, it answers `{ tooLong: true }` after one statement. A tag it doesn't keep is
+    read as the keeper reads one, its carriers, 5,000 or fewer (`listKindOf`, `readTagColumns`; backlog #1567).
 - **The rarer side** (`block-search.ts`, `formulaFitSourcesSql`): in a number or test place, when the typed
   words are held by more rows than a walk reads and the indexes name fewer rows that may fit (dates, formulas,
   search nodes, nodes with rows, rows with other names), those rows are read newest first and tested by the
@@ -1145,7 +1146,10 @@ property set by a formula for every node that has it, and references to properti
   typed where a value is due opens THIS's brackets as `[@` does (`formulaSlotAt`), and the pick writes the
   `@` with the link, so the file holds the one spelling (backlog #1556). In a property's own formula THIS
   is every node with the property, and the list holds the properties of the tags that have it, with no
-  value. Tags join the node picker where a list is taken, with their carriers' count.
+  value. Tags join the node picker where a list is taken, with their carriers' count, after the nodes; a tag
+  whose own block the nodes hold takes the block's row where the ranking put it, since the block's link stands
+  for the carriers, and the window lists the Tags ahead of the nodes when a tag is ranked first, highlighted
+  (`inGroups` in `formula-assist.ts`; backlog #1567).
 - **A property picked in a property's own formula** (backlog #1556, `services/formula-own-fields.ts`) means
   each node's own value: `@` and a property's name, a click on a property's row, and a click on one node's
   value of it all write `[@link]`, as `[` does. The formula knows it is a property's own from its first

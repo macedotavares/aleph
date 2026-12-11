@@ -90,7 +90,7 @@ export interface FormulaAssistPicker {
   readonly query: string
   /** Where the word or the `@` starts in the editor's visible text: the popup's anchor. */
   readonly anchor: number
-  /** Functions and words first, then nodes, then tags (`candidate.tag`), then the near rows (`candidate.near`); or properties alone. */
+  /** Functions and words first, then nodes, then tags (`candidate.tag`; ahead of the nodes when ranked first), then the near rows (`candidate.near`); or properties alone. */
   readonly rows: readonly FormulaAssistRow[]
   /** How many of `rows` are functions and words. */
   readonly words: number
@@ -465,7 +465,7 @@ export class FormulaAssist {
     const open = this.open
     if (open === null) return null
     const words = open.at || open.slot === null ? [] : wordRows(open.query, open.slot, this.options().separator)
-    const nodes = open.field === null ? [...this.nodes].sort((a, b) => nodeGroup(a) - nodeGroup(b)).map(nodeRow) : this.fields.map(fieldRow)
+    const nodes = open.field === null ? inGroups(this.nodes).map(nodeRow) : this.fields.map(fieldRow)
     const rows = [...words, ...nodes]
     const field = open.field !== null
     if (rows.length === 0 && !open.at && !field) return null
@@ -590,6 +590,17 @@ function fieldRow(candidate: FormulaFieldCandidate): FormulaAssistRow {
 function nodeGroup(c: FormulaCandidate): number {
   if (c.as === 'field') return -1
   return c.near === true ? 2 : c.tag === true ? 1 : 0
+}
+
+/**
+ * The main process's candidates in their groups, each group in its order;
+ * the tags ahead of the nodes when it ranked a tag first, its own block named
+ * by what is typed (backlog #1567), so the row a person means is highlighted.
+ */
+function inGroups(nodes: readonly FormulaCandidate[]): FormulaCandidate[] {
+  const tagFirst = nodes.find((c) => c.as !== 'field')?.tag === true
+  const group = (c: FormulaCandidate) => (tagFirst && nodeGroup(c) === 1 ? -0.5 : nodeGroup(c))
+  return [...nodes].sort((a, b) => group(a) - group(b))
 }
 
 /** The property row whose name is exactly what is typed, case and accents aside; -1 with none. */

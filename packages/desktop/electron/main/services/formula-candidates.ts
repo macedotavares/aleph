@@ -9,7 +9,8 @@
 // read for all of them at once: no read runs per row.
 //
 // Tags join where a list is taken, after the nodes, named by what is typed
-// (FX4, docs/plans/fx4-formulas-in-fields.md 2.15).
+// (FX4, docs/plans/fx4-formulas-in-fields.md 2.15); a tag whose own block
+// the nodes hold takes that block's row (backlog #1567).
 //
 // In a property's own formula a property is read on each node, `[@link]`
 // (backlog #1556, `formula-own-fields.ts`): the list offers the properties of
@@ -131,7 +132,26 @@ export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: F
   if (typed !== '') rank(fitting, typed, at === null ? null : [...at.path.map((e) => e.blockId), self])
   // With nothing typed both parts hold their own bounds: up to 20 rows beside the formula, then up to 20 named formulas.
   const listed = typed === '' ? fitting : fitting.slice(0, CANDIDATES)
-  return [...fields, ...listed.map((f) => f.candidate), ...tagCandidates(ctx, typed, slot)]
+  return [
+    ...fields,
+    ...withTags(
+      listed.map((f) => f.candidate),
+      tagCandidates(ctx, typed, slot),
+    ),
+  ]
+}
+
+/**
+ * The nodes, then the tags: a tag whose own block the nodes hold takes that
+ * block's row, where the ranking put it, since a link to the block stands for
+ * the tag's nodes, which the tag's row counts (backlog #1567). The block's row
+ * would count the block's own rows.
+ */
+function withTags(nodes: FormulaCandidate[], tags: FormulaCandidate[]): FormulaCandidate[] {
+  if (tags.length === 0) return nodes
+  const byId = new Map(tags.map((t) => [t.id, t]))
+  const placed = new Set(nodes.map((n) => n.id))
+  return [...nodes.map((n) => byId.get(n.id) ?? n), ...tags.filter((t) => !placed.has(t.id))]
 }
 
 /**

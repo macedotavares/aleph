@@ -25,6 +25,7 @@ import { executeSearchQuery, setBlockKind } from './search.js'
 import { getSearchQuery } from './search-queries.js'
 import { settleCounts } from './kept-counts.js'
 import { addTag } from './tag-edits.js'
+import { liveTagIdOf } from './tag-lineage.js'
 import { trashBlock } from './trash.js'
 
 let dir: string
@@ -343,11 +344,28 @@ describe('the formula picker’s nodes', () => {
     ] as const) {
       const got = formulaCandidates(ctx, self, 'groceries run', slot)
       expect(tagsOf(got), slot.shape).toEqual([expect.objectContaining({ label: 'groceries_run', as: 'link', rows: 2, tag: true })])
-      // After the nodes.
-      expect(got.findIndex((c) => c.tag === true)).toBe(got.length - 1)
+      // Its own block named exactly, the tag stands in the block's place, first, once (backlog #1567).
+      expect(got.findIndex((c) => c.tag === true)).toBe(0)
+      expect(got.filter((c) => c.label === 'groceries_run')).toHaveLength(1)
     }
     expect(tagsOf(formulaCandidates(ctx, self, 'groceries', NUMBER))).toEqual([])
     expect(tagsOf(formulaCandidates(ctx, self, '', { shape: 'list', takes: 'number' }))).toEqual([])
+  })
+
+  it('list a tag once, as its tag row with its nodes counted, in its block’s place where the block fits as a node too (backlog #1567)', async () => {
+    const b = budget(ctx0())
+    addTag(ctx0(), b.numbers[0] ?? '', 'pantry')
+    addTag(ctx0(), b.numbers[1] ?? '', 'pantry')
+    const tag = liveTagIdOf(db, 'pantry') ?? ''
+    // A row under the tag's own block, as its Fields: the block alone would list as a node with one row.
+    row(ctx0(), tag, 'a row under the tag', 'a')
+    const self = row(ctx0(), HOME, '', 'z7')
+    asFormula(ctx0(), self, '=SUM(')
+    const ctx = await opened()
+    const got = formulaCandidates(ctx, self, 'pantry', { shape: 'list', takes: 'number' })
+    expect(got.filter((c) => c.id === tag)).toEqual([expect.objectContaining({ label: 'pantry', rows: 2, tag: true })])
+    // Named exactly, the block ranked first: the tag's row stands there, the one Enter picks.
+    expect(got[0]).toEqual(expect.objectContaining({ id: tag, tag: true }))
   })
 })
 

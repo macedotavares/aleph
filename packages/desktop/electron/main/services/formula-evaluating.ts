@@ -20,6 +20,7 @@ import { ASK, KeptList, type ColumnCell, type FieldColumn, type RowHash } from '
 import type { FieldWorld, Slot } from './formula-fields.js'
 import { RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
 import { RowsAsked } from './formula-rows-asked.js'
+import { lineageOf, listKindOf, readTagColumns } from './formula-tag-lists.js'
 import { firstPlace, readCellsAt, readListColumns, readNodes, readRowsNow, readSearchColumns, type NodeRead } from './formula-world.js'
 import type { Ctx } from './context.js'
 
@@ -398,7 +399,8 @@ export class Previewing extends Evaluating {
       else if (ids.length > PREVIEW_READ) return this.refuse()
       else list.set(readSearchColumns(this.ctx.db, ids, this.t.options.decimalMark, this.t.hash))
     } else if (node !== null && node.rows > PREVIEW_READ) return this.refuse()
-    else list.set(node === null ? null : readListColumns(this.ctx.db, id, this.t.options.decimalMark, this.t.hash))
+    else if (node !== null && !this.readTag(list)) list.set(readListColumns(this.ctx.db, id, this.t.options.decimalMark, this.t.hash))
+    else if (node === null) list.set(null)
     this.t.lists.set(id, list)
     return list
   }
@@ -447,6 +449,24 @@ export class Previewing extends Evaluating {
     } finally {
       this.t.cells.delete(key)
     }
+  }
+
+  /**
+   * A tag's carriers, as the keeper's own read of a tag (backlog #1567): a
+   * link to a tag stands for them, never for the tag block's rows. False for
+   * a node that is no tag; past 5,000 carriers, too long.
+   */
+  private readTag(list: KeptList): boolean {
+    const kind = listKindOf(this.ctx.db, list.node)
+    if (kind.kind !== 'tag') return false
+    if (kind.carriers > PREVIEW_READ) {
+      this.refuse()
+      return true
+    }
+    const read = readTagColumns(this.ctx.db, list.node, this.t.options.decimalMark, this.t.hash)
+    list.tag = lineageOf(read)
+    list.set(read.columns)
+    return true
   }
 
   private refuse(): null {

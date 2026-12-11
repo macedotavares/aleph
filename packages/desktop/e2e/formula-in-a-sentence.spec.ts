@@ -728,6 +728,38 @@ test('a word typed before [ with no link says how to link a list (backlog #1563)
   }, TAGGED)
 })
 
+test('an open formula over a tag previews what it shows closed, whichever row is picked; the tag is listed once, first (backlog #1567)', async () => {
+  for (const pick of ['#invoice', 'invoices']) {
+    await withTree(async (page, ws) => {
+      await totalFormula(page)
+      await page.keyboard.type('SUM(invoice', { delay: 40 })
+      await expect(option(page, '#invoice')).toBeVisible()
+      // The tag's own block is no row of its own beside its tag row, which stands first, highlighted, its nodes counted.
+      await expect(option(page, 'invoice')).toHaveCount(0)
+      await expect(option(page, '#invoice')).toContainText('2 nodes')
+      const options = page.locator('.formula-picker [role="option"]')
+      await expect(options.first()).toHaveAttribute('aria-selected', 'true')
+      await expect(options.first().locator('.suggestion-row-title')).toHaveText(/^#invoice\u200B?$/u)
+      const at = await options.evaluateAll(
+        (els, title) => els.findIndex((el) => (el.querySelector('.suggestion-row-title')?.textContent ?? '').replace(/\u200B/gu, '') === title),
+        pick,
+      )
+      for (let i = 0; i < at; i++) await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('[Tot', { delay: 40 })
+      await expect(option(page, 'Total')).toBeVisible()
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(')')
+      await expect.poll(() => openValue(page, TOTALLED), pick).toBe('68')
+      await page.keyboard.type('}')
+      await expect(chipOf(page, TOTALLED)).not.toHaveClass(/is-open/u)
+      await expect.poll(() => drawn(chipOf(page, TOTALLED)), pick).toBe('68')
+      const linked = pick === '#invoice' ? `[[id:${TAG}][invoice]]` : `[[id:${INVOICES}][invoices]]`
+      await expect.poll(() => workspaceText(ws.dir)).toContain(`**** the invoices total {=SUM(${linked}[[[id:${TOTAL}][Total]]])}\n`)
+    }, TAGGED)
+  }
+})
+
 test('a page whose title holds a formula shows its value there, opens on a press, and the file keeps the formula', async () => {
   await withTree(async (page, ws) => {
     await row(page, SENTENCE).locator('.outline-item-bullet').dblclick()
