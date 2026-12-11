@@ -21,8 +21,10 @@ const GLYPHS: Record<BulletGlyph, ReactElement> = {
   search: <path d="M8 4a4 4 0 0 1 3.158 6.451l1.48 1.48a.5.5 0 0 1-.707.708l-1.48-1.48A4 4 0 1 1 8 4m0 1a3 3 0 1 0 0 6a3 3 0 0 0 0-6" />,
   tag: <path d="M10.071 4a2 2 0 0 1 2 2v2.121a2 2 0 0 1-.586 1.414L8.95 12.071a2 2 0 0 1-2.828 0L3.999 9.949a2 2 0 0 1 0-2.828l2.537-2.535A2 2 0 0 1 7.95 4zM7.851 5.005a1 1 0 0 0-.608.288L4.707 7.828a1 1 0 0 0 0 1.414l2.122 2.122.075.068a1 1 0 0 0 1.263 0l.076-.068 2.535-2.536a1 1 0 0 0 .293-.707V6a1 1 0 0 0-1-1H7.95zM9.25 6a.75.75 0 1 1 0 1.5a.75.75 0 0 1 0-1.5" />,
   // math-formula-16-regular, a formula row's f(x) (FX2, D144). The `=` it
-  // replaced clashed with the `=` in the row's own text.
-  formula: <path d="M8.33 1.23a2.5 2.5 0 0 0-3.52 2.1L4.7 5H3.5a.5.5 0 0 0 0 1h1.13l-.44 6.6a1.5 1.5 0 0 1-2.11 1.26l-.38-.17a.5.5 0 0 0-.4.92l.37.17a2.5 2.5 0 0 0 3.52-2.12L5.63 6H7.5a.5.5 0 1 0 0-1H5.7l.1-1.6a1.5 1.5 0 0 1 2.12-1.26l.37.17a.5.5 0 1 0 .42-.92zM8.16 8.05a.25.25 0 0 1 .4.05l1.32 2.32-2.73 2.73a.5.5 0 1 0 .7.7l2.54-2.53 1.19 2.08c.4.71 1.39.84 1.97.26l.3-.3a.5.5 0 0 0-.7-.71l-.3.3a.25.25 0 0 1-.4-.05l-1.33-2.32 2.73-2.73a.5.5 0 1 0-.7-.7L10.6 9.68 9.42 7.6a1.25 1.25 0 0 0-1.97-.26l-.3.3a.5.5 0 1 0 .7.71z" />,
+  // replaced clashed with the `=` in the row's own text. Fluent has no 12px
+  // one, so the 16px drawing is scaled to .7 about the box's middle: its ink
+  // then sits inside the halo's disc with 1px or more to spare.
+  formula: <path transform="translate(2.4 2.4) scale(.7)" d="M8.33 1.23a2.5 2.5 0 0 0-3.52 2.1L4.7 5H3.5a.5.5 0 0 0 0 1h1.13l-.44 6.6a1.5 1.5 0 0 1-2.11 1.26l-.38-.17a.5.5 0 0 0-.4.92l.37.17a2.5 2.5 0 0 0 3.52-2.12L5.63 6H7.5a.5.5 0 1 0 0-1H5.7l.1-1.6a1.5 1.5 0 0 1 2.12-1.26l.37.17a.5.5 0 1 0 .42-.92zM8.16 8.05a.25.25 0 0 1 .4.05l1.32 2.32-2.73 2.73a.5.5 0 1 0 .7.7l2.54-2.53 1.19 2.08c.4.71 1.39.84 1.97.26l.3-.3a.5.5 0 0 0-.7-.71l-.3.3a.25.25 0 0 1-.4-.05l-1.33-2.32 2.73-2.73a.5.5 0 1 0-.7-.7L10.6 9.68 9.42 7.6a1.25 1.25 0 0 0-1.97-.26l-.3.3a.5.5 0 1 0 .7.71z" />,
   // after shapes-16-regular: the circle's arc stops 1px short of the square
   'field-free': (
     <g fill="none" stroke="currentColor" strokeLinecap="round">

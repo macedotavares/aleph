@@ -382,3 +382,45 @@ test('the bullet, the value and the error stand on the name’s capitals within 
     await ws.close()
   }
 })
+
+const FOLDED = 'f2000000-0000-4000-a000-000000000021'
+
+test('a folded formula row’s f(x) sits inside its halo with at least 1 px to spare, in both themes', async () => {
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Rate =12.4*2
+${drawer(FOLDED, FORMULA)}**** a child that folds the row
+${drawer('f2000000-0000-4000-a000-000000000022')}`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const bullet = row(page, FOLDED).locator('.outline-item-bullet').first()
+    await expect(bullet).toHaveAttribute('data-collapsed', '')
+    await expect(rest(page, FOLDED).locator('.formula-value')).toHaveText('24.8')
+    await page.mouse.move(2, 2)
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const halo = present(await bullet.locator('.outline-item-bullet-halo').boundingBox())
+      const [cx, cy] = [halo.x + halo.width / 2, halo.y + halo.height / 2]
+      const px = await pixelsIn(page, { x: halo.x - 3, y: halo.y - 3, width: halo.width + 6, height: halo.height + 6 })
+      // The disc's own colour, read near its rim where no ink reaches; the glyph's, its farthest pixel.
+      const disc = px.at(cx + 7.4 * Math.SQRT1_2, cy + 7.4 * Math.SQRT1_2)
+      const step = 1 / px.scale
+      let full = 0
+      for (let y = cy - 8; y <= cy + 8; y += step) for (let x = cx - 8; x <= cx + 8; x += step) full = Math.max(full, colourDistance(px.at(x, y), disc))
+      // Ink: past a quarter of the glyph's contrast with the disc, so its fringe counts.
+      let reach = 0
+      for (let y = cy - 8; y <= cy + 8; y += step) {
+        for (let x = cx - 8; x <= cx + 8; x += step) {
+          if (Math.hypot(x - cx, y - cy) > 7.5 || colourDistance(px.at(x, y), disc) < full / 4) continue
+          reach = Math.max(reach, Math.hypot(x - cx, y - cy))
+        }
+      }
+      const margin = halo.width / 2 - reach
+      console.log(`the glyph inside its halo, ${theme}: reaches ${reach.toFixed(2)} px of ${(halo.width / 2).toFixed(2)}, margin ${margin.toFixed(2)} px`)
+      expect(margin, `the glyph's margin inside the halo, ${theme}`).toBeGreaterThanOrEqual(1)
+    }
+  } finally {
+    await ws.close()
+  }
+})
