@@ -267,6 +267,49 @@ describe('a connection', () => {
     expect(blocks()).toBe(before)
   })
 
+  it('makes a child node whose whole text is one link to a node in another place a place of that node at once, as at the top (#82)', async () => {
+    const before = blocks()
+    const { answer, read } = await call<{ made: Array<{ id: string; text: string; newPlace?: boolean }> }>('add_nodes', {
+      parent: PROJECT,
+      nodes: [{ text: 'A meeting', children: [{ text: `[[id:${PERSON}][Ana]]` }, { text: 'Notes from it' }] }],
+    })
+    const meeting = present(read.made[0]).id
+    expect(read.made.map((m) => m.text)).toEqual(['A meeting', 'Ana', 'Notes from it'])
+    expect(read.made[1]).toEqual({ id: PERSON, text: 'Ana', newPlace: true })
+    expect(parents(PERSON)).toContain(meeting)
+    expect(db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(PERSON, meeting)).toBe(1)
+    // The meeting and its note: no node holding the link.
+    expect(blocks()).toBe(before + 2)
+    const loadsAlike = () => {
+      const written = serializeWorkspace(db)
+      const againDir = mkdtempSync(join(tmpdir(), 'aleph-connection-tools-again-'))
+      const again = openDatabase(againDir)
+      try {
+        loadWorkspace(again, written)
+        expect(serializeWorkspace(again)).toBe(written)
+      } finally {
+        again.close()
+        rmSync(againDir, { recursive: true, force: true })
+      }
+    }
+    // The index after the write is what a load of its files builds.
+    loadsAlike()
+    // Its undo takes the meeting away whole: its place of Ana first, and nothing left in the Trash.
+    undo(answer)
+    expect(live(meeting)).toBe(false)
+    expect(db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(meeting)).toBeUndefined()
+    expect(parents(PERSON)).not.toContain(meeting)
+    expect(blocks()).toBe(before)
+    // Its redo brings the meeting back with Ana first under it. Whether as a
+    // place or as a node holding the link is the redo's of a place, #83.
+    redo(answer)
+    expect(live(meeting)).toBe(true)
+    const under = db
+      .prepare('SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
+      .all(meeting) as Array<{ id: string; content: string }>
+    expect(under.map((row) => (row.id === PERSON || row.content === `[[id:${PERSON}][Ana]]` ? 'Ana' : row.content))).toEqual(['Ana', 'Notes from it'])
+  })
+
   it('keeps a node whose whole text is one link to a node in no other place a node holding the link', async () => {
     db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(SHARED, HOME)
     const { read } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: PROJECT, nodes: [{ text: `[[id:${SHARED}][A shared node]]` }] })

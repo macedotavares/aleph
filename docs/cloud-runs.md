@@ -20,6 +20,22 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, an app's child node that is one link becomes a place (#82)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #82 commit:** `services/connection-tools.test.ts`, 27 passed;
+  its new case fails without the change (the child stays a node holding the
+  link). With `connections.test.ts` and `services/connection-formula.test.ts`:
+  3 files, 43 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, a save that lands at once asks again before it writes (#90)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

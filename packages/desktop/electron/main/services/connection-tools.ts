@@ -737,14 +737,28 @@ async function readSearchNode(ctx: Ctx, x: Args): Promise<ToolAnswer> {
 /** The ops that undo add_nodes' new nodes (each new place taken out of its parent), and that make them again. */
 function addNodesStep(ctx: Ctx, top: string[], ops: WorkspaceOp[], placed: Map<string, string>, where: { parent: string; at: 'first' | 'last' }): { undo: WorkspaceOp[]; redo: WorkspaceOp[] } {
   const { parent, at } = where
-  // Its undo takes each new node away, and each new place; its redo
-  // makes them again, a place as the link it was made from.
-  const undo: WorkspaceOp[] = [...top].reverse().map((id) => (placed.has(id) ? { op: 'remove', id: present(placed.get(id)), from: parent } : { op: 'take-away', id }))
+  const adds = ops.filter((op): op is Extract<WorkspaceOp, { op: 'add' }> => op.op === 'add')
+  // A child made a place of another node (#82), with the child before it under the same parent.
+  const inner = adds.flatMap((op, i) => {
+    const id = op.id
+    if (id === undefined || !placed.has(id) || top.includes(id)) return []
+    let before: string | undefined
+    for (const other of adds.slice(0, i)) if (other.parent === op.parent) before = other.id
+    return [{ id, parent: op.parent, text: op.text, before }]
+  })
+  // Its undo takes each new place inside away first, so each new node at
+  // the top goes whole, then each node and each new place at the top; its
+  // redo makes them again, a place as the link it was made from.
+  const undo: WorkspaceOp[] = [
+    ...[...inner].reverse().map((c): WorkspaceOp => ({ op: 'remove', id: present(placed.get(c.id)), from: c.parent })),
+    ...[...top].reverse().map((id): WorkspaceOp => (placed.has(id) ? { op: 'remove', id: present(placed.get(id)), from: parent } : { op: 'take-away', id })),
+  ]
   const redo: WorkspaceOp[] = top.map((id, i) => {
     if (!placed.has(id)) return { op: 'bring-back', id }
-    const add = ops.find((op) => op.op === 'add' && op.id === id) as Extract<WorkspaceOp, { op: 'add' }>
+    const add = present(adds.find((op) => op.id === id))
     return { op: 'add', parent, text: add.text, id, at: i === 0 ? at : { after: present(top[i - 1]) } }
   })
+  for (const c of inner) redo.push({ op: 'add', parent: c.parent, text: c.text, id: c.id, at: c.before === undefined ? 'first' : { after: c.before } })
   return { undo, redo }
 }
 
@@ -762,18 +776,19 @@ function addNodes(ctx: Ctx, app: string, x: Args): ToolAnswer {
   const parent = nodeRef(ctx, parentRef)
   for (const op of ops) if (op.op === 'add' && op.parent === placeholder) op.parent = parent
   const label = `${top.length === 1 ? 'a node' : `${top.length} nodes`} under ${labelOf(ctx, parent)}`
-  // In one transaction: the nodes, then each new node at the top whose
-  // whole text is one link to a node in another place made a place of
-  // that node, as the blur and the load make it (the clone rule,
-  // docs/plans/exact-clones.md).
+  // In one transaction: the nodes, then each new node whose whole text is
+  // one link to a node in another place, at the top or among the children
+  // (#82), made a place of that node, as the blur and the load make it (the
+  // clone rule, docs/plans/exact-clones.md).
   const as: Ctx = { ...ctx, actor: app }
   const placed = ctx.db.transaction(() => {
     const named = new Map<string, string>()
     for (const op of ops) applyOp(as, op, named)
     const out = new Map<string, string>()
-    for (const id of top) {
-      const target = asPlaceOf(as, id, parent)
-      if (target !== null) out.set(id, target)
+    for (const op of ops) {
+      if (op.op !== 'add' || op.id === undefined) continue
+      const target = asPlaceOf(as, op.id, op.parent)
+      if (target !== null) out.set(op.id, target)
     }
     return out
   })()
