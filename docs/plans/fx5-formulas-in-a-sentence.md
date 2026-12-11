@@ -1,0 +1,407 @@
+# FX5: formulas in a sentence
+
+All paths are from the repository root, `/Users/migueltavares/Documents/claude/aleph/`. Backlog item 1500 of `macedotavares/aleph-backlog`; the parent is item 25. Common rules for every executor: `/Users/migueltavares/.claude/jobs/8f47c3ad/tmp/fx-brief.md`. One commit per step, on `main`, with an "As built" note added under the step in this file in the same commit.
+
+## 0. Goal and non-goals
+
+**Goal.** A row's text can hold `{=…}`. At rest the formula shows its value in place: "we have {=[[Left]]} left" reads "we have 1 240 left". With the caret in it, it shows its formula, with the picker, the signature and pointing FX3 built. The file holds the formula and no result.
+
+**Non-goals.**
+
+- Search by a formula's value (section 6; the same holds for FX2 and FX4 today).
+- A value on labels away from the row: a link pill to the row, a crumb, the sidebar, a tab's title show the formula's text.
+- A link to a row holding formulas yields the row's text as written, to another formula. Working the values into it is later.
+- "Keep the value as plain text" (the seventh round left it for later).
+- Formulas in a note, a tag's name, a search node's query, a code block, or inside a formula row.
+- Array constants (`{1;2}`): the scanner leaves room, nothing reads them.
+- The picker, the signature and pointing in a hoisted page title (as formula titles today, FX3).
+- Releasing cells no window shows (FX4's open item covers these cells too).
+
+## 1. Read and measured
+
+**Org, in plain Emacs** (`emacs -Q --batch`, Emacs 31.1, Org 9.8.7, `org-element-parse-buffer`, 2026-12-11). ZWSP is U+200B.
+
+| Heading | Org reads |
+|---|---|
+| `we have {=[[id:a][Left]]} left` | text, link, text |
+| `we have {=[[id:a][Left]]*2} left, a=.` | verbatim from the formula's `=`: the link is swallowed |
+| the same, ZWSP after `{=` | text, link, text |
+| `{=2 *3* 4}` | bold `3`; with ZWSP after the first `*`, text |
+| `*bold {=[[id:a][L]]} end*` | bold over text and the link |
+| `*bold {=2* 3} end*` | bold closes at `2*`; with ZWSP before that `*`, bold over the whole |
+| `say =b {=[[id:a][L]]} more` | verbatim `=b {=`; with ZWSP after the first `=`, text and the link |
+| `a ~x {=1~ +2} y` | code to the inner `~`; with ZWSP before it, text |
+| `{=TODAY()} and {=[[id:a][L]]<=[[id:b][M]]} x=.` | verbatim from the first formula's `=` to the second's |
+| `x^{=1+2}`, `y_{=[[id:a][L]]}` | superscript, subscript; ZWSP before `{` stops it |
+| `{=[@[[id:p][Price]]]*[[id:l][List]][[[id:q][Qty]]]}` | text with three links |
+| `macro {{{n(1)}}} and {=SUM([[id:a][L]];"}")} tail` | the macro stays a macro; the formula is text and a link |
+| `{=} bare`, `{={1;2}} nested` | text |
+| `~{=1+2}~` | code |
+
+So `{=…}` is plain text to Org with its links followable, once a ZWSP stands where a marker would open or close a span. Org's inline source block and its macro were dropped: a link inside neither is a link in Emacs.
+
+**The live workspace**: no line holds `{=`; 9 lines hold `{{{`. Counts only.
+
+**Costs today** (tsx, 100,000 rows of about 120 characters with one link and one bold run): `linkPieces` 7.3 µs a row; `content.includes('{=')` 0.03 µs a row; a scanner for `{=…}` about 1 µs a row holding one formula; a row holding 20 formulas scans in 4.8 µs; `parseFormula` 2.2 µs a body. For scale: a frame is 16 ms, the project's line for a gesture is 250 ms.
+
+**Files at or near their ceilings** (`docs/quality/file-size-ceilings.json`; a file with no entry stops at 1,000 lines): `src/lib/editor-dom.ts` 1,972 of 1,972; `src/hooks/useBlockEditor.ts` 1,615 of 1,625; `electron/main/services/formula-kept.ts` 1,000 of 1,000; `src/components/OutlineItem.tsx` 997; `src/components/outline-item/useRowContent.tsx` 966; `electron/main/org-sync/snapshot.ts` 914; `electron/main/services/connection-tools.ts` 935; `packages/shared/src/outline-edits.ts` at its ceiling (untouched here).
+
+**Code read**: `packages/shared/src/{org-code,org-inline,row-text,link-spans}.ts`, `formula/{stored,canonical,parse,lex,cell-key}.ts`; `packages/org/src/links.ts`; `packages/desktop/src/lib/{editor-dom,render-links,formula-assist,formula-values,land-changes,formula-ipc,formula-text}.ts`, `src/hooks/{useBlockEditor,useChipSelection,useFormulaAssist,useFormulaRow,useDrawnCaret,useTitleEditor}.ts`, `src/components/outline-item/useRowFormula.tsx`; `electron/main/services/{formula-kept,formula-fields,block-edits,row-facts,connection-formulas,formula-text}.ts`, `electron/main/session/kept.ts`, `electron/main/org-sync/snapshot.ts`; `packages/shared/src/types/snapshot.ts`, `snapshot-format.ts`; `packages/mobile/Aleph/{Snapshot,RowText,RowView}.swift`; the FX2, FX3 and FX4 plans, `docs/engine.md` Formulas, `docs/design-system.md` Motion, the pill and caret memory.
+
+**Baselines, 2026-12-11**: `packages/shared`, `pnpm exec vitest run src/formula src/org-inline.test.ts src/org-code.test.ts src/row-text.test.ts src/link-spans.test.ts`: 19 files, 652 tests, green. `packages/org`, `pnpm exec vitest run src/uniorg-crosscheck.test.ts src/inline-code-crosscheck.test.ts src/links.test.ts`: 3 files, 36 tests, green. `LOAD_VERSION` is 38. The root version is 0.1.73. The design system's last number is D152.
+
+## 2. Decisions already made
+
+### The text and the file
+
+**2.1 The form.** `{=` + the formula's body + `}`. `{` and `=` touch. The body is FX2's stored form with no name and no leading `=` of its own: capitals, `;` between arguments, a point for decimals, links as `[[id:…][label]]`. Reason: the user chose `{=…}` in the seventh round, and one stored form keeps the file the same on every device.
+
+**2.2 Where it ends.** At the first `}` at brace depth 0, outside a link (a `[[…]]` is skipped whole) and outside a string (`"…"`, `""` doubles). Braces nest. No escape for `}` exists or is needed. A `{=` with no such `}` is plain text. Reason: the text decides, as for links; nesting leaves room for array constants.
+
+**2.3 The leftmost wins.** Reading a row's text left to right, a link that starts first holds a `{=` in its label as label text; a formula that starts first holds its links as its own. Reason: a pill's label for a row with a formula is `we have {=Left*2} left`, and it must stay one link.
+
+**2.4 A literal `{=`.** A ZWSP between `{` and `=` makes it plain text. `escapeCodeBody` writes one into inline code holding `{=`, as it does for `[[`; code bodies already drop ZWSPs when read. Reason: the same escape Aleph uses everywhere, readable in Emacs.
+
+**2.5 Escapes for Org, by one rule.** After the writer has put the pieces together, it compares two readings of the heading by Org's span rule (`orgSpanAt`): one with only links as atoms (what Emacs sees), one with whole formulas as atoms too (what Aleph reads). While they differ, it takes the first span Emacs would find that Aleph does not, and inserts one ZWSP:
+- its opening marker is inside a formula (the leading `=` counts): right after that marker;
+- its opening marker is outside and its closing marker is a formula's leading `=`: right after the outside opening marker;
+- its opening marker is outside and its closing marker is elsewhere inside a formula: right before that closing marker.
+Then, for each formula whose `{` follows `^` or `_` after a non-space character: a ZWSP before `{`. The loop ends when the readings agree; it throws after as many rounds as the heading has characters. Reason: each insertion is the one measured in section 1, and the loop makes Emacs and Aleph read the same heading (rule 4).
+
+**2.6 ZWSPs inside a body mean nothing.** The lexer already reads one as space outside a string. The reader drops every ZWSP from a body before showing it, a string's included. Reason: an escape must never show in the editor. Cost, stated: a ZWSP typed on purpose inside a string in a sentence's formula is lost.
+
+**2.7 Where a formula can live.** In the text of a row whose editor takes `@` mentions (`mentions` on) and that is no formula row, no code block, no tag's name and no search node's query: plain rows, tasks, quotes, a value that is a plain row, a page's title. `tokenize` takes `{ formulas?: boolean }`, on by default; those other texts pass `false`. Reason: a formula row's braces are its own; code is literal.
+
+**2.8 Plain text of a formula.** `{=` + the body with links flattened to their labels and ZWSPs dropped + `}`. Labels, crumbs, pills, the Graph, the semantic documents and the search words read this. Reason: every one of them is derived from the files, and a value in any of them would be rewritten at each recalculation.
+
+**2.9 Search.** The row is found by its words and by the formula's own words (a linked node's name, a function's name). The value is in no index. Reason: 2.8. Section 6 holds the user's question.
+
+**2.10 The stored form is applied wherever text is written.** The window's serialiser writes each body in the stored form; `updateBlock` does the same for every other writer (the MCP, a paste), only when the content holds `{=`. Both call one shared function. Reason: FX2's rule, one form whoever writes.
+
+**2.11 `LOAD_VERSION` rises to 39** (one above what `HEAD` holds when step 2 runs), with corpus headings holding formulas. No migration, no trigger, no new table. Reason: the label and the search text of a heading holding `{=…}` with marker-like text change.
+
+### The value
+
+**2.12 A cell for each formula a reader asks for.** The keeper holds a cell per row and body, made the first time a window's list or the snapshot reads it, kept until its row's text drops it or the keeper is rebuilt. No scan of the workspace at open. Its key is `<row id>=<hash>`: the hash is over the stored body with link labels and ZWSPs dropped, two FNV-1a 32-bit passes written in base 36. A key holds no space, so `cellKeyParts` answers null and the keeper treats it as a formula. Two equal bodies in one row share a cell. Reason: a key from the body stays the same when another formula is typed before it and when a linked node is renamed.
+
+**2.13 What it reads.** `THIS` is the row; `CHILDREN` its rows; `ABOVE` the rows above its first place. A row with no place of its own (a value) takes its first live holder, as a formula value does (FX4 2.8). A clone has one value. A link to the row itself yields the row's text and is no cycle.
+
+**2.14 Targets** (to measure in steps 4 and 13; a frame is 16 ms, the line is 250 ms):
+
+| What | Target |
+|---|---|
+| Facts for 1,000 rows, one formula each reading one linked number, first read | 30 ms or less, 2 statements beyond the list's own |
+| The same, read again | 3 ms or less, 0 statements |
+| One row holding 20 formulas, first values | 2 ms or less |
+| A digit typed in a number one sentence's formula reads, among 10,000 kept cells | 1 ms or less in the keeper; the same statement count at 100,000 and 1,000,000 blocks |
+| A write to a row with no kept cell that names nothing a formula reads | 0 statements (FX2's rule, kept) |
+| A write to a row with kept cells | 1 statement (its text read again) |
+| Memory | 600 bytes a cell or less: 10,000 cells in 6 MB |
+| Each gesture of 2.24 | inside 250 ms; a key typed inside an open formula adds no IPC call beyond the row's save, and one `formula_preview` after a 300 ms pause |
+
+A target missed by less than double is written with its measure in "As built" and in the efficiency ledger. Missed by more: stop.
+
+**2.15 Values reach a window three ways.** With the row's list (`RowFacts.inline`, a record of key to value, on rows whose text holds `{=`); by `read_formula_values` when a change set's `formulas` names a key; by the same call when a chip closes on a body with no value held. A key the main process cannot find in the row's text yet (the save has not landed) answers pending and is remembered for that row; the row's next change set makes its cell and names it. Reason: the first frame shows values with no extra call, and a race with the save heals itself.
+
+**2.16 While open, the result is a preview.** `formula_preview` with the row as `self`, at the caret's arrival and 300 ms after the last key (`LINKS_PAUSE_MS`). It takes a new flag, `inline: true`, which empties its cycle set (2.13). No cell is made until the chip closes. Reason: a cell per keystroke would be made and dropped.
+
+**2.17 The snapshot and the phone.** A formula in a sentence is a `text` run whose `s` is the formula as plain text (2.8) and whose new optional `formula` holds what the Mac worked out (`value`, or `error` with its token and words; empty while none). The phone draws `value` or the error's token where it would draw `s`; a search mark touching the run marks the whole value. `title` stays the plain text, so runs joined still equal the title. The snapshot's version stays 1. Reason: `Snapshot.swift` throws on an unknown kind of run and ignores an unknown key, so an older phone shows the formula's text.
+
+**2.18 The MCP.** `read_node` gains `formulas`: one entry per formula in the node's text, with `formula` (the body as shown, at the workspace's marks) and the keys a formula node already gives (its value, its error, or that it is being worked out). A text written with `{=…}` goes through `updateBlock` (2.10). One line joins the guide. Rule 11: a formula writes nothing, so nothing waits for approval.
+
+**2.19 Everything else holds text.** Copy within Aleph, a template's copies, clones, History and the trash hold the formula. A link inside a formula is a link of the row: References show it, a rename's catch-up relabels it, a trashed target gives `#REF!`. Aleph has no export to cover.
+
+### The editor
+
+**2.20 The DOM holds the formula, never the value.**
+
+```html
+<span class="inline-formula" contenteditable="false" data-formula-key="…"
+    data-formula-state="value" data-formula-value="1 240"
+><span class="formula-mark">{=</span
+><span class="formula-body">…text and link pills, in the shown form…</span
+><span class="formula-mark">}</span></span>
+```
+
+- **Closed** (the caret elsewhere): `contenteditable="false"`; with `data-formula-value` present its three children are `display: none` and the value is drawn by `::after { content: attr(data-formula-value) }`. With the attribute absent the formula's text shows in `--ink-faint`: this is what a surface with no value painter draws, and what an empty result draws.
+- **Open** (the caret inside `.formula-body`): the `contenteditable` attribute is removed, class `is-open` is set, the text shows, and `::after` draws `→ ` + the preview.
+- Opening and closing change attributes and one class. No node is replaced or remounted (the pill and caret rule).
+- Visible offsets count the whole formula in both states (`Range.toString()` reads hidden text), so `contentToVisibleText` gives `{=` + the shown body with links by label + `}`.
+- A body that is empty, or that starts or ends with a pill, holds a ZWSP text node at that edge, so a caret is always anchored in a text node.
+
+Reason: an island when closed is the model pills already use (typing beside it lands outside it, a selection takes it whole), and a value drawn by CSS adds no text to count.
+
+**2.21 Keys and the pointer.** All in one new hook, asked after the picker's keys and before the row's.
+
+| Where | Key | What happens |
+|---|---|---|
+| Caret (collapsed) right before a closed chip | → or Delete | It opens, caret at the body's start. Nothing is deleted. |
+| Caret right after a closed chip | ← or Backspace | It opens, caret at the body's end. Nothing is deleted. |
+| Closed chip | mouse down | It opens, caret at the body's end. |
+| Closed chip | Shift+arrow, Option+arrow, Cmd+arrow, ↑, ↓ | The browser's own: the chip is one atom. |
+| Open, caret at the body's start | ← | It closes, caret before the chip. |
+| Open, caret at the body's end | → | It closes, caret after the chip. |
+| Open | Enter, Esc | The picker takes it first when open. Then it closes, caret after the chip. No row is made. |
+| Open, body empty | Backspace or Delete | The whole `{=}` goes. |
+| Open, body not empty, caret at its start | Backspace | The bell (D25). Nothing changes. |
+| Open, body not empty, caret at its end | Delete | The bell. |
+| Open | Tab, Shift+Tab, ↑, ↓ (picker closed) | It closes, then the row's own key runs. |
+| Open | the editor blurs, or both ends of the selection leave the chip | It closes. |
+
+At `selectionchange`, a collapsed caret found in a mark or between the chip's children moves to the nearest edge of the body. One chip is open at a time in an editor. On closing, the caret is first set beside the chip with `setCursorBesideChip` (anchored in a text node); then, if the body's text differs from its canonical shown form (`sum(` typed for `SUM(`), the body's children are written again from the pieces.
+
+**2.22 Making one.** `=` typed right after `{` (an `insertText` of `=`, the caret collapsed, in a text node, outside inline code, where 2.7 allows): the editor takes the key itself, writes `{=}` as an open chip with the caret in its body, and tells the row's editor the text changed. A repair pass, run where `repairInlineCode` runs, wraps a balanced `{=…}` found in plain text (a paste, a `}` typed by hand) and unwraps a chip whose marks are broken, leaving its text. An open chip whose body does not scan yet (a string left open) stays a chip in the DOM and is saved as plain text. Inside an open chip the row's own triggers are off: `@`, `#`, `/`, the auto-link, the inline code repair, the `{=` gesture.
+
+**2.23 Copy.** A selection holding a chip writes two flavours: Aleph's own carries the formula; plain text carries each whole chip as its value, or as its formula while it has none. A selection inside an open chip copies the characters selected. Reason: a link already copies as its label to other apps and as a link to Aleph.
+
+**2.24 The picker, the signature, pointing.** `FormulaAssist` gains `options.host` (the row's editor: inserts, the focus check and the popups' anchor go there, with offsets moved by the body's start) and `options.lead` (`'='`: the body holds no `=`, so the text analysed is `=` + body and offsets move by one). A store and a `FormulaPointing` are built on the open body as it opens and disposed as it closes, attached to a `FormulaAssistHandle` the row holds, so the row never draws again for it. Each pill in the open body shows its value faint, by the rule formula rows use. The catalogue gains five gestures: "open a page of sentences with formulas", "type {= in a sentence", "type a formula in a sentence", "leave a formula in a sentence", "a number a sentence's formula reads, typed".
+
+**2.25 States, motion, look** (design system, Motion; D153).
+
+| State | Look | Motion |
+|---|---|---|
+| Value | the row's ink and face, `font-variant-numeric: tabular-nums`, a dotted underline in `--ink-faint` placed as a link's line is (`text-underline-position: under`, offset `--link-pad`) | appears at once (rule 1) |
+| Pending | `…` in `--ink-faint`; `aria-label` "Calculating…" (the string FX2 uses) | at once |
+| Error | the token (`#REF!`) in `--danger`; its words show when open | at once |
+| Empty result, or no painter | the formula's text in `--ink-faint` | at once |
+| Open | marks in `--ink-faint`, body in the row's ink, then `→ value` in `--ink-faint` after a `--space-2` gap, `user-select: none`; an error adds its words in `--ink-muted` | at once (rules 1 and 6: a caret move) |
+| Value changes | the new value replaces the old | at once (rule 1) |
+| Hover, closed | the text cursor | at once (rule 2) |
+| In a range selection | the value painted with the declarations the editor's `::selection` rule holds, by `data-in-range` | at once (rule 6) |
+| Reduced motion | nothing moves, so nothing changes | |
+
+Both themes use the same tokens. No new token, no new primitive component: the chip is a decoration of the row's text (rule 10).
+
+**2.26 New window code goes in new files.** `editor-dom.ts` gets room first (step 7); `useBlockEditor.ts` gains at most 6 lines; `OutlineItem.tsx` gains none. Reason: the ceilings in section 1; no `ratchet:` commit is allowed.
+
+## 3. Ordered steps
+
+Each step: re-read the files before editing; run `pnpm find-similar <words>` before writing a helper; ask Codebase-Memory who calls a function before changing its shape; read the folder's `README.md` before adding a file; the commit hook passes with no `--no-verify`; add the "As built" note.
+
+### Step 1. Shared: the scanner, the piece, the writer. fable/high, L
+
+Files: new `packages/shared/src/formula/inline.ts` and `inline.test.ts`; `packages/shared/src/link-spans.ts`; `row-text.ts`; `org-code.ts`; `org-inline.ts`; `formula/stored.ts`; `formula/index.ts` (exports); every desktop file the typecheck names.
+
+1. `link-spans.ts`: export the private function that gives a link's end at `i` as `linkEndAt(content, i): number | null`. `blankLinkSpans` also blanks formula spans.
+2. `formula/inline.ts`:
+ - `readInlineFormulaAt(content: string, i: number): { end: number; body: string } | null`: null unless `content` holds `{=` at `i`; walks by 2.2 using `linkEndAt`; `body` is the text between, as written.
+ - `inlineFormulaSpans(content: string): Array<[number, number]>`: by 2.3, skipping links that start first. Returns at once when `!content.includes('{=')`.
+ - `plainInlineFormula(body: string, flatten: (s: string) => string): string`: 2.8.
+ - `bareInlineBody(body: string): string`: ZWSPs dropped, each link's label dropped (`[[id:x]]`). The key's input (step 4).
+ - `escapeInlineFormulas(content: string): string`: 2.5.
+3. `formula/stored.ts`: export `withoutEscapes`.
+4. `row-text.ts`: `LinkPiece` gains `{ kind: 'formula'; body: string; em: Emphasis[] }`. `tokenize(content, { formulas = true } = {})` finds a formula as an atom by 2.3 when `formulas` and `content.includes('{=')`. `flattenLabel` and `contentToPlainText` give 2.8. `linkPieces` and `contentPieces` pass the option through.
+5. `org-code.ts`: `InlinePiece` gains `{ kind: 'formula'; body: string }`; `escapeCodeBody` puts a ZWSP between `{` and `=`.
+6. `org-inline.ts`: `writeInline` writes a formula piece as an atom (`{=` + body + `}`, highlight dropped as for a raw piece), then returns `escapeInlineFormulas` of its result. A text piece holding a live `{=…}` that the reader would take for a formula gets a ZWSP between its `{` and `=`.
+7. Desktop: `pnpm typecheck` at the root lists each switch that no longer covers the kinds. Each gets a case that treats the piece as the text `{=` + plain body + `}` (steps 6 and 8 replace the ones that matter). Formula rows, code and tag names pass `{ formulas: false }` where they call `linkPieces`.
+
+Tests (`inline.test.ts`, and cases added to `org-inline.test.ts`, `row-text.test.ts`, `link-spans.test.ts`, `org-code.test.ts`): every row of section 1's table as a case of `escapeInlineFormulas` (the escaped text equals the measured fix); the scanner on a `}` in a string, in a link's label, nested braces, an unbalanced one, `{`ZWSP`=`; a link whose label holds `{=x}` stays one link; write then read gives the same pieces for 200 generated headings mixing text, emphasis, code, links and formulas with marker-heavy bodies (`*`, `/`, `=`, `~`, `_`, `+`); `escapeInlineFormulas` applied twice equals once.
+
+Check: `cd packages/shared && pnpm exec vitest run src/formula src/org-inline.test.ts src/org-code.test.ts src/row-text.test.ts src/link-spans.test.ts` green, 652 tests plus the new ones; `pnpm typecheck` at the root green; `cd packages/desktop && pnpm test:guarded electron/main/org-sync/load-version.test.ts` green. If that last one is red, step 2's version raise and corpus headings join this commit.
+
+### Step 2. The org package's twin, the load version. fable/high, S
+
+Files: `packages/org/src/links.ts`, `links.test.ts`, new `packages/org/src/inline-formula-crosscheck.test.ts`; `packages/desktop/electron/main/org-sync/load-version.ts`, the corpus under `electron/main/org-sync/corpus/workspace/`, `load-version.test.ts`.
+
+1. `flattenBytes` reads a formula as `flattenLabel` does: at the bytes `{=` it decodes the rest and calls shared `readInlineFormulaAt` (the way `walkWebLink` calls `readWebLinkAt`), and writes 2.8.
+2. The crosscheck: for the headings of step 1's generated set and of section 1's table after `escapeInlineFormulas`, uniorg's parse holds no markup object that starts or ends inside a formula's span except links, and `flattenOrgLabel` equals shared `flattenLabel`.
+3. Add three headings to a corpus file with invented text: one formula with a link; two formulas in one heading; one inside bold. Raise `LOAD_VERSION` by one and record the digest as the test asks.
+4. Add the same three headings to the org package's round-trip fixture (find it with `grep -ln "round" packages/org/src/*.test.ts`): load then save gives the same bytes.
+
+Check: `cd packages/org && pnpm exec vitest run src` green; `cd packages/desktop && pnpm test:guarded electron/main/org-sync/load-version.test.ts` green.
+
+### Step 3. One stored form. fable/high, S
+
+Files: `packages/shared/src/formula/inline.ts` (+ test); `packages/desktop/electron/main/services/formula-text.ts`, `block-edits.ts`; `packages/desktop/src/lib/formula-text.ts`.
+
+1. Shared: `storedInlineBody(shown, options)` = `canonicalFormula('=' + withoutEscapes(shown), options).slice(1)`; `shownInlineBody(stored, options)` = `withoutEscapes(displayFormula('=' + stored, options)).slice(1)`; `storedInlineText(content, options)`: each formula's body through `storedInlineBody`, then `escapeInlineFormulas`; returns `content` itself when it holds no `{=`.
+2. Main: `storedRowText(db, content)` in `formula-text.ts`. In `updateBlock`, a row that is no formula, no code and no tag row stores `storedRowText(db, named)`. Every other place that calls `storedFormulaText` gains the same branch for such rows (`grep -rn storedFormulaText packages/desktop/electron`).
+3. Window: `keptInlineBody(shown)` and `shownInlineBody(stored)` in `src/lib/formula-text.ts`, at the workspace's marks.
+
+Tests: stored then shown then stored is stable at both decimal marks; `storedInlineText` applied twice equals once at both marks; the test file that holds `updateBlock`'s cases (find with `grep -ln "updateBlock" packages/desktop/electron/main/**/*.test.ts`) gains: a text with `{=sum([[id:a][A]] , 2)}` is stored as `{=SUM([[id:a][A]];2)}` with the escapes 2.5 gives, and a text with no `{=` is written byte for byte.
+
+Check: the shared run of step 1 green; `pnpm test:guarded` on the test files touched, green.
+
+### Step 4. The keeper's cells for a sentence. fable/high, L
+
+Files: `packages/shared/src/formula/cell-key.ts` (+ test); new `packages/desktop/electron/main/services/formula-pass.ts`, `formula-inline.ts`, `formula-inline.test.ts`; `formula-kept.ts`, `formula-fields.ts`, `formula-columns.ts`, `formula-perf.test.ts`; the `formula_preview` channel's handler and `src/lib/formula-ipc.ts`.
+
+1. `cell-key.ts`: move `rowHash`'s body here as `fnv1a32(text, basis = 0x811c9dc5)` (same result for the default basis; `rowHash` in `formula-columns.ts` becomes a call to it). `inlineCellKey(block, body)` = `` `${block}=${h1}${h2}` `` with `h1 = fnv1a32(bare)`, `h2 = fnv1a32(bare, h1)`, each `(n >>> 0).toString(36).padStart(7, '0')`, `bare = bareInlineBody(body)`. `inlineKeyParts(key): { block: string; hash: string } | null`: null when the key holds a space or no `=`.
+2. `formula-pass.ts`: `class Pass` moves here unchanged, exported; `formula-kept.ts` imports it. This frees the lines the wiring below needs. `formula-kept.ts` must end at 1,000 lines or fewer.
+3. `formula-fields.ts`: the body of `selfOf` that reads `HOLDERS_OF_VALUE` becomes an exported function `firstHolderOf(db, id): { placed: boolean; holders: string[]; self: string }` that `selfOf` calls.
+4. `formula-inline.ts`, `class KeptInline`:
+ - state: `byBlock: Map<string, Map<string, KeptF>>` (cells by key), `waiting: Map<string, Set<string>>`;
+ - `cell(key)`, `has(block)`, `idle()`, `size()`, `reset()`;
+ - `ensureRows(db, rows: ReadonlyArray<{ id: string; content: string }>): string[]`: for each formula in each row's text, a cell when none (`{ id: key, content: '=' + body, parsed: parseFormula('=' + body, FILE_FORMULA_OPTIONS), value: null, stale: true, reads: null, placed: true, self }`); `self` for the rows new to it comes from one statement naming which of them have a placement, and `firstHolderOf` for the others; returns every key of those rows;
+ - `ensureKey(db, key)`: reads the row's text in one statement and calls `ensureRows`; when the text holds no formula with that key, adds the key to `waiting` and returns undefined;
+ - `take(db, named: readonly string[], places: ReadonlySet<string>, mark: (id: string) => boolean, drop: (f: KeptF) => void): void`: for the named rows that have cells or waiting keys, one statement reads their texts (`json_each`); a cell whose body the text no longer holds is dropped through `drop`; a waiting key the text now holds gets its cell and is marked; a row gone drops all; a row named in `places` has its cells' `self` read again and each marked. `waiting` for those rows is cleared.
+5. `formula-kept.ts`: `entry` ends with `?? this.inline.cell(id)`; `take`'s early return also asks `this.inline.idle()`; `take` calls `this.inline.take(...)` after `takeNamed`, with `drop` = `setReads(f, null)`; `valuesOf` answers an inline key through `ensureKey` then `resultFor` (pending when undefined), and leaves such keys out of `asked`; new `inlineFacts(ctx, rows: ReadonlyArray<{ id: string; content: string }>): Map<string, Record<string, KeptFormula>>`, which calls `ensureRows`, reads the cells of every link the new cells name that `direct` lacks in one `readCells` statement, then gives each key's `resultFor`; `reset` and `sizes` gain their line (`inlineCells`). `preview` takes `inline?: boolean` and passes an empty set to `transient` when true; the channel and `formulaPreview` carry it.
+
+Tests (`formula-inline.test.ts`, on a real index as the FX2 keeper tests build one): a value for a formula reading a linked number; the number changes and `take` returns the key; the row's text changes its body: the old cell goes, a new key answers; two equal bodies in one row share a cell; a key asked before its text lands answers pending, and the row's next `take` returns it; `ABOVE` and `CHILDREN` read from the row; a value with no place reads from its first holder; a link to the row itself is no cycle; a trashed target gives `#REF!`; a rename's relabel keeps the key; a rebuild drops every cell and the next read makes them again.
+
+Perf (`formula-perf.test.ts`): the first five lines of 2.14 and the memory line, each printed with its target.
+
+Check: `cd packages/shared && pnpm exec vitest run src/formula` green; `cd packages/desktop && pnpm test:guarded electron/main/services/formula-inline.test.ts` and the keeper's existing test files (every `formula-*.test.ts` in `services/`) green; `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf` prints the lines; `wc -l electron/main/services/formula-kept.ts` is 1,000 or less.
+
+### Step 5. Values reach the windows. fable/high, M
+
+Files: `packages/shared/src/types/row-facts.ts`; `packages/desktop/electron/main/services/row-facts.ts` (+ its test); `packages/desktop/src/lib/land-changes.ts` (+ test).
+
+1. `RowFacts.inline?: Record<string, KeptFormula>`, present only on a row whose text holds `{=`, where a keeper runs.
+2. `attachRowFacts`: its rows' type gains `content?: string`; the rows whose content includes `{=` and whose kind is no formula and no code go to `ctx.formulas.inlineFacts` in one call; each gets its record.
+3. `landFormulas`: a key with `inlineKeyParts(id) !== null` adds its topic and is left out of `listed` (no row is read again for it).
+
+Tests: a list of rows, two with formulas, gets `inline` on those two alone, with the statement count of 2.14; a change set naming an inline key raises its `formula:<key>` topic and names no list.
+
+Check: `pnpm test:guarded` on the two test files, green.
+
+### Step 6. The snapshot and the MCP. fable/high, M
+
+Files: `packages/shared/src/types/snapshot.ts`, `packages/shared/src/snapshot-format.ts` (+ test); new `packages/desktop/electron/main/org-sync/snapshot-inline.ts`; `org-sync/snapshot.ts`, its test; `docs/formats/snapshot-and-captures.md`; `electron/main/services/connection-formulas.ts`, `connection-tools.ts` (+ test).
+
+1. `SnapshotRun`'s `text` variant gains `formula?: { value?: string; error?: { token: string; words: string } }`. The format check accepts it on a `text` run only.
+2. `runOf` writes a formula piece as `{ t: 'text', s: <2.8>, formula: {}, em }`. A row with a formula always has runs.
+3. `snapshot-inline.ts`: `inlineNodesOf(snapshot)` (the ids of nodes with a run holding `formula`) and `withInline(snapshot, worked: ReadonlyMap<string, SnapshotFormula[]>)`, which fills the runs in order. The keeper gains `inlineSnapshotOf(ctx, ids)`: `ensureRows` from one statement reading those rows' texts, then each cell's value through `snapshotFormula`, pending ones left empty. `workedOf` and the three places that call it carry it beside `formulas`, and `withInline` runs where `withFormulas` does. The build's result names the nodes the way it names `formulaNodes`.
+4. The format doc gains the key, with an invented example.
+5. `connection-formulas.ts`: `inlineFormulasOf(ctx, id, content)` gives 2.18's list; `read_node` adds `formulas` when the list is not empty; `read_node`'s description gains "For a sentence that holds formulas, each with its value."; the guide gains, after the line on formula nodes: "- A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone." Write both with the UX copy skill `docs/voice-and-words.md` names; keep these words unless the guide's rules ask for a change.
+
+Tests: the snapshot of a workspace with one such row holds the run with its value, and `title` equals the runs joined; a pending cell leaves `formula: {}`; the format check passes it and refuses `formula` on a link run; `read_node` lists the formula with its value; a write through the MCP's text tool with a lower-case body is stored in the stored form.
+
+Check: `pnpm test:guarded` on the snapshot's, the format's and the connection tools' test files, green; `wc -l` of `snapshot.ts` and `connection-tools.ts` under 1,000.
+
+### Step 7. Make room in `editor-dom.ts`. opus/high, S
+
+Files: `packages/desktop/src/lib/editor-dom.ts`; new `src/lib/code-editor-dom.ts`; every importer.
+
+Move, unchanged, the section "A code block's editor" (`isCodeEditor`, `readCode`, `codeHtml`, `setCode`, `codeSelection`, `setCodeSelection`, `normalizeCode`, `applyCodeEdit`, with its comment), plus `escapeText` and `rangeIn`, to `code-editor-dom.ts`. `editor-dom.ts` imports what it still calls from there; nothing in the new file imports `editor-dom.ts`. Repoint every importer (`grep -rn "codeSelection\|applyCodeEdit\|normalizeCode" packages/desktop/src packages/desktop/e2e`). Ask Codebase-Memory for each moved function's callers first. No behaviour changes; this is a move with every edge known.
+
+Check: `pnpm test:guarded src/lib/editor-dom.test.ts src/lib/code-editor.test.ts` green; `pnpm depcruise` and `pnpm knip` green; `wc -l src/lib/editor-dom.ts` is 1,895 or less.
+
+### Step 8. The chip at rest. opus/high, L
+
+Files: `src/lib/render-links.ts` (+ test); `src/lib/editor-dom.ts` (+ test); new `src/lib/inline-formula-dom.ts` (+ test), `src/hooks/useInlineFormulas.ts`; `src/components/outline-item/useRowEditor.tsx` (the hook's call); `src/styles/outliner.css`; new `e2e/formula-in-a-sentence.spec.ts`.
+
+1. `inline-formula-dom.ts`: `formulaChipHtml(piece)` and `appendFormulaChip(parent, piece)` build 2.20's closed chip with the body in the shown form (`shownInlineBody`, then `linkPieces(body, { formulas: false })` through the existing piece renderers); `readFormulaChip(chip): ReadPiece[]` reads the body's children with the editor's own walk, joins them to the shown body, turns it to the stored form, and returns one formula piece, or text and link pieces when `{=` + stored + `}` does not scan as one whole formula; `chipKey(blockId, chip)`; `paintChip(chip, kept | undefined)` sets `data-formula-key`, `data-formula-state`, `data-formula-value`, `data-formula-words` and `aria-label` by 2.25, using `formulaShown` as `FormulaRest` does.
+2. `render-links.ts`: `piecesHtml` calls `formulaChipHtml`; `contentToVisibleText` gives 2.20's count.
+3. `editor-dom.ts`: `appendPieces` calls `appendFormulaChip`; `readEditor` calls `readFormulaChip` at a `.inline-formula`; `ReadPiece` and `toInlinePiece` carry the piece; `ATOMIC_ISLANDS` gains `.inline-formula:not(.is-open)`; `locateVisibleOffset` lands beside a closed chip and inside an open one's body.
+4. `useInlineFormulas({ divRef, blockId, content, facts, readOnly, assist })`: on by 2.7. Part one, here: after each draw of the row and on each change of the value store, paint every chip of the editor from `formulaValueOf(key)`, first noting `facts.inline`, and `holdFormulaValue(key, fact, subscribe)` for each key, with the `subscribe` `useFormulaValue` uses.
+5. CSS by 2.20 and 2.25, beside the formula row's rules.
+
+Tests: `inline-formula-dom.test.ts` and `editor-dom.test.ts`: content to DOM to content is byte-equal for each heading of section 1's table (escaped) and for a body at a comma decimal mark; the visible length equals `contentToVisibleText`'s; an unpainted chip shows its text. The e2e spec's first cases, on a workspace file written with invented rows: the sentence reads "we have 1 240 left" at rest; the file's bytes are unchanged after a focus and a blur of the row; the linked number changes and the sentence follows with no reload; the value's digits and the next word's digits sit on one baseline within 0.75 px by `e2e/ink.ts`, in the light and the dark theme; an error shows its token in `--danger` (resolved colour compared, as the token probe does).
+
+Check: the unit files green by `pnpm test:guarded`; the spec green against a scratch build (`docs/testing.md`, the scratch build): `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm exec playwright test e2e/formula-in-a-sentence.spec.ts --workers=1`.
+
+### Step 9. Under the caret. opus/high, L
+
+Files: `src/lib/inline-formula-dom.ts`, `src/hooks/useInlineFormulas.ts`, `src/hooks/useBlockEditor.ts` (at most 6 lines: the repair pass beside `repairInlineCode`, and the triggers' guard), `src/lib/editor-dom.ts` (`serializeSelection`), the row's key chain where `onFormulaKeyDown` is asked; the e2e spec.
+
+**First, a probe**, a scratch spec in the scratchpad (never beside the suite): in the packaged scratch build, a row with a chip; flip `contenteditable` off and on by script with the caret beside it and inside it; read `document.activeElement`, the selection's anchor node and the drawn caret's box after each flip. Go on only if the editor keeps the focus and the caret stays where it was set.
+
+Then: `openChip`, `closeChip`, `openChipIn(el)`, `repairInlineFormulas(el)`, `wrapTypedFormula(el)` in `inline-formula-dom.ts`; the keys, the pointer and `selectionchange` of 2.21 and the `beforeinput` of 2.22 in the hook, with `data-in-range` set at `selectionchange`; after an edit the hook makes itself, it tells the row's editor through the path `insertInto` uses (`INSERT_EVENT`, `src/lib/insert-link.ts`); the drawn caret is measured again after a close (schedule it the way `useDrawnCaret` hears a mutation: toggle goes through an attribute its observer filters, so add `data-formula-open` to the chip beside the class and to the observer's `attributeFilter`); 2.23 in `serializeSelection` and the copy handler.
+
+Tests: unit cases for wrap, repair, unwrap, open and close on a jsdom editor. E2E, each with the caret's place read back: every row of 2.21's table; `{` then `=` makes a chip and `1+2` then `→` shows `3`; Backspace on an empty one removes it; the bell on a non-empty one; paste of `a {=1+2} b` as plain text makes a chip; copy of the sentence gives the value as plain text and the formula in Aleph's flavour, and pasting in another row gives the formula; undo and redo across making and editing one; Enter beside a closed chip splits the row with the chip whole; typing right before and right after a closed chip lands outside it; a range selection across a chip paints it.
+
+Check: unit files green; the spec green as in step 8; `wc -l src/hooks/useBlockEditor.ts` is 1,621 or less.
+
+### Step 10. The picker, the signature, pointing, the live result. opus/high, M
+
+Files: `src/lib/formula-assist.ts` (+ test), `src/lib/formula-pointing.ts`, `src/hooks/useFormulaAssist.ts`, `src/hooks/useInlineFormulas.ts`, `src/components/outline-item/useRowContent.tsx` or `useRowFormula.tsx` (the popups), `src/styles/outliner.css`; the e2e spec.
+
+`FormulaAssist`'s options gain `host` and `lead` (2.24); `FormulaPointing` takes the host for its listeners and its focus check. The handle's making moves out of `useFormulaAssist` into `useAssistHandle()`, which both hooks call. On open the hook builds the store and the pointing and attaches them to its handle; on close it disposes and detaches. `<FormulaAssistPopups>` is drawn for a row whose text holds `{=`; the first `{=` typed in a row draws the row once, by the `bump` the formula row's gestures use. The pills' faint values use `useRowFormula`'s reader, moved to a function both call, and the CSS selector gains `.inline-formula.is-open .inline-link[data-formula-value]`. The live result follows 2.16.
+
+Tests: `formula-assist.test.ts` gains the same cases it has for a row, run with `host` and `lead` on a body inside a sentence (offsets, a pick's insert, the signature's slot). E2E: type `{=su`, the picker offers SUM, Enter picks it and the signature shows; type a node's name, pick it, a pill stands in the body with its faint value; point at a row with the pointer and it lands as a link; `→ 3` follows 300 ms after `1+2`; Esc closes the picker, then the chip. Ink: the `→ value` text and the body's digits within 0.75 px, both themes.
+
+Check: `pnpm test:guarded src/lib/formula-assist.test.ts` and the FX3 unit files green; FX3's own e2e spec and this one green.
+
+### Step 11. The page title. opus/high, S
+
+Files: `src/hooks/useTitleEditor.ts`, the title's component; the e2e spec.
+
+The hoisted title calls `useInlineFormulas` with `assist: null`: values at rest, open under the caret, the keys of 2.21, saved in the stored form (`keptInlineBody` runs inside the shared serialiser already). E2E: a page whose title holds a formula shows its value as its title, opens on a click, and the file keeps the formula.
+
+Check: the title's unit test file and the spec green.
+
+### Step 12. The phone. opus/high, S
+
+Files: `packages/mobile/Aleph/Snapshot.swift`, `RowText.swift`, `packages/mobile/AlephTests/FormulaTests.swift`, `ContractTests.swift`.
+
+`SnapshotRun` decodes the optional `formula` (the struct the node's formula already uses, name left out). `RowText.pieces` draws a run with a value as that value in the row's ink, with an error as its token in the danger colour `FormulaRest` uses, and with neither as `s`; `add` still counts `s`'s length, and a mark that touches the run colours the whole of what is drawn. Tests: a decoded run with a value draws it; with `formula: {}` draws `s`; a mark inside the run colours the value; the contract test's fixture gains the run.
+
+Check: the phone's test command in `docs/testing.md` (In the cloud and the phone, `xcodebuild … test`), green. The device install is the session's.
+
+### Step 13. The catalogue and the ledger. opus/high, M
+
+Files: `packages/desktop/audit/gestures.spec.ts`, `audit/budgets.json`, `docs/efficiency-audit.md`.
+
+Add 2.24's five gestures after FX4's, with a set-up through the channels (as `setUpFx4`): 200 rows on the day, each "Audit line N {=[[…]]*2}" reading one of 200 number rows, removed to the trash after the steps. Set each budget with `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=… pnpm test:budgets --set --only "<gesture>"`, then `--read --only "<gesture>"` exits 0. The ledger gains an FX5 section: each gesture's calls, statements and time at both workspaces, against 2.14, and the perf lines of step 4.
+
+Check: each `--read --only` exits 0; the whole `--read` is red only on what item 1491 already names.
+
+### Step 14. Ship. opus/high, M
+
+1. Ask the user before the full unit suite; then run it once, and the FX2, FX3, FX4 and FX5 e2e specs against one scratch build.
+2. `docs/engine.md`, Formulas: a part "Formulas in a sentence" (the form, the escapes, the cells and their keys, the three ways a value travels, the rules and the tests that hold them). Re-read the file first: a cloud session edits it.
+3. `docs/spec.md` 6.8: the heading's list gains FX5; a part on the sentence. `docs/copy-audit.md`: the MCP's two strings. `docs/voice-and-words.md`: the word "a formula in a sentence". `docs/design-system.md`: D153 (the next free number then), 2.25's table. `docs/architecture-audit.md`: a line saying the chip is a decoration of the row's text.
+4. `docs/roadmap.md`: FX5 marked shipped with the date, the queue's arrow, the phase's summary clause; the FX write-up moves to `docs/archive/roadmap-shipped.md`. `docs/repo-map.md` by `pnpm repo-map`. `pnpm check:readmes` green.
+5. "Left for later" at the end of this file: search by value (section 6); a value on labels away from the row; a link to a sentence yielding its values; the picker in a title; find-in-page marks inside a closed chip; cells kept until a rebuild (FX4's open item); one FNV-1a for `document.ts` too.
+6. Root `package.json` to 0.1.74; the commit message ends with `Closes macedotavares/aleph-backlog#1500`; a local tag `v0.1.74`. No push. The session posts the Status comment, closes item 25, and rebuilds the user's Aleph and phone.
+
+Check: `git tag -l v0.1.74` prints it; `pnpm check:ratchet` shows no number above its ceiling.
+
+## 4. Verification for the whole item
+
+| Command (from) | Expect |
+|---|---|
+| `pnpm exec vitest run src` (`packages/shared`) | green, more than today's count |
+| `pnpm exec vitest run src` (`packages/org`) | green |
+| `pnpm typecheck` (root) | green |
+| `pnpm test:guarded <each test file a step names>` (`packages/desktop`) | green |
+| `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf` (`packages/desktop`) | 2.14's lines printed, each inside its target or recorded |
+| the four FX e2e specs with `E2E_APP` on a scratch build, `--workers=1`, `env -u ELECTRON_RUN_AS_NODE` | green |
+| `pnpm test:budgets --read --only "<each of the five>"` with `AUDIT_APP` | exit 0 |
+| the phone's `xcodebuild … test` | green |
+| `pnpm knip`, `pnpm depcruise`, `pnpm jscpd`, `pnpm check:ratchet`, `pnpm check:readmes` (root) | green, no number raised |
+| the full unit suite, once, after asking | green |
+| Emacs: `emacs -Q --batch` on a file the e2e spec saved, parsed as in section 1 | each formula reads as text and links; no bold, code, verbatim, superscript or subscript starts or ends inside one |
+
+Never package into `release/` while the user's Aleph runs. Stop a test's app by its pid.
+
+## 5. Risks and stop conditions
+
+Stop and report, with what was seen, when:
+
+1. Step 9's probe shows the editor blurred or the caret lost on the `contenteditable` flip. Do not try another DOM shape.
+2. A caret bug on this surface survives one informed fix: ask for live DevTools data (the pill and caret rule).
+3. uniorg and Emacs disagree on a case of section 1, or the escape loop reaches its guard in a test.
+4. `storedInlineText` applied twice differs from once at either decimal mark.
+5. A file would pass its ceiling, or 1,000 lines with no entry, after the room the plan makes. Never raise a ceiling, never write a `ratchet:` commit, never edit a gate's configuration.
+6. A target of 2.14 is missed by double or more, or a statement count differs between 100,000 and 1,000,000 blocks.
+7. `load-version.test.ts` is red for a reason other than the headings added.
+8. An existing test must be deleted or loosened: read `docs/test-audit.md` first, then stop if it still must.
+9. Any need to touch `packages/desktop/electron/main/session/save.ts` or `save-away.test.ts`: a cloud session holds them.
+10. `git status` shows edits the executor did not make in a file the step names.
+11. The phone's older build cannot decode a snapshot holding the new key (the contract test fails): do not raise the snapshot's version; report.
+
+Known risks, accepted and written down: cells are kept until a rebuild (600 bytes each, FX4's open item); a ZWSP typed inside a string in a sentence's formula is lost (2.6); `~{=1}~` written by hand outside Aleph reads as code in Emacs and as a formula between code marks in Aleph, as a link there does today; find-in-page marks inside a closed chip are hidden.
+
+## 6. Open questions
+
+**Should Search find a sentence by the value its formula shows?** Taken default, 2026-12-11: no.
+
+- **What is decided, and why now.** Whether typing "1 240" in Search finds the row that reads "we have 1 240 left". FX5 is where a value first sits inside ordinary text, so the gap shows.
+- **Today and with each answer.** Today a formula row and a computed property are found by their formula's words, never by their value. With "no", a sentence behaves the same: found by "we have", by "left", and by "Left" (the linked node's name). With "yes", it is also found by "1 240".
+- **A scenario.** A row "Trip budget: {=[[Flights]]+[[Hotel]]} so far" shows "Trip budget: 1 870 so far". You remember the figure and search "1 870". With "no", nothing comes up; searching "trip budget" does.
+- **"No": gains and costs.** For you: the miss above. For development: nothing to build; the search index stays what a load of the files builds, which is the rule that lets Rebuild Index heal anything.
+- **"Yes": gains and costs.** For you: values are findable, on the Mac. For development: a second set of search words written by the keeper each time a value changes, for sentences, formula rows and computed properties alike; every recalculation becomes a write to the index (a number typed in one row can rewrite thousands of rows' search words); the index is no longer rebuilt from the files alone, so a load must work every formula out before search is whole. About a stage of work (a new kept table, its upkeep, its tests at a million blocks), and a new way for search to go stale.
+- **Recommendation.** "No" for FX5, with "find by a formula's value" filed as one later item covering all three kinds of formula. The reason that decides it: the cost lands on every edit of a number, for a search few rows need.
+- **From scratch.** Built today from nothing, values would still live outside the file-derived index, in a kept table of their own that search reads beside it. "No" leads toward that: it adds nothing that table would have to undo.
+
+## 7. Try it (for the Ship report)
+
+1. In any row, type `we have {=` : a pair of braces opens with the caret inside.
+2. Type `1200+40`, then press →. The row reads "we have 1 240", the figure with a faint dotted line under it.
+3. Press ← once: the formula shows again, with `→ 1 240` faint after it.
+4. Inside it, type a node's name and pick it from the list: a pill joins the formula, its value faint beside it.
+5. Change that node's number in another row: the sentence follows.
+6. Copy the row and paste it in Mail: the value. Paste it in Aleph: the formula.
+7. Open the file in Emacs: the heading holds `{=…}` with its link followable, and no result.
