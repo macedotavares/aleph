@@ -20,6 +20,41 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, the reload's walks by file at 150 seeds: a row that is one link, and two fields of one name (#1512)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **The walk by file, every edit at 150 seeds** (scratch files, deleted, two
+  at once, 885 s): 26 of the 28 edits clean. `retitle` fails at seeds 19 and
+  114 (a calendar heading retitled outside Aleph), left to the FX session,
+  whose FX4 fixes are on no branch the cloud reads (#1543). `copyElsewhere`
+  failed at seeds 29, 70, 79 and 148, the corpus's row that is one link
+  copied into another file; fixed here. Seed 114's two Venue fields were the
+  comparison's; fixed here. The formula edit's seed 66 passes on this
+  branch.
+- **At the #1512 commit:** `org-sync/reload-files.test.ts`'s two new cases
+  each fail without their change and pass with it. With the rest of
+  `reload-files`, `reload-plan`, `reload-parts`, `reload-drawer-keys`,
+  `clone-repairs`, `long-reload`, `live-reload`, `found-reload`,
+  `labels-catch-up`, `rebuild-behind` and `reload-rebuild`: 11 files, 202
+  passed and 1 failed, `long-reload`'s million-character case, as the #105
+  entry below records.
+- **reload-plan's walk of each edit at 40 seeds** (a scratch edit of
+  `oneEditAtSixSeeds`, reverted, 494 s): 27 of the 28 edits clean, `copy`
+  (the item's seed 19) among them; `retitle` fails at seed 19, the same
+  calendar heading as by file.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`'s million-character case,
+  as below. `retitle` at seeds 19 and 114 by file once FX4's fixes are
+  merged, and with it the device record's `inDateOrder` (#1512's last part).
+  `pnpm efficiency` after the merge: the reload's sole-link pass now also
+  looks at the rows that are one link to what the rows read link to.
+
 ## 2026-12-11, a page the reload files with no heading in the read stands where a load files it (#102)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

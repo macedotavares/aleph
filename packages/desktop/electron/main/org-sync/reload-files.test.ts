@@ -44,6 +44,7 @@ import {
   atHeading,
   removed,
   idsOf,
+  copiedUnder,
 } from '../../../test-support/reload-harness.js'
 
 // ---------------------------------------------------------------------------
@@ -106,6 +107,10 @@ const SECOND_SCREENING = '01a1f600-0000-7a00-a000-000000000037'
 const A_ROW_FIRST = '01a1f600-0000-7a00-a000-000000000038'
 const NEW_ROW = '10b58839-ab20-4c6b-9fe2-d279e3fdcc4c'
 const NEW_ROW_MADE = '[2026-10-28 Wed 09:52]'
+// A row of home.org, a task's template copy left behind.
+const LEFTOVER_COPY = '11111111-0000-4000-a000-000000000002'
+// A row of home.org whose whole text is one link to a node in no other place.
+const LINK_ROW = '01a1f600-0000-7a00-a000-000000000012'
 
 /** A subtree copied as Emacs copies it, ids and all, the copy before the original. */
 const copiedBefore = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, 0, ...lines.slice(h.at, h.end)))
@@ -382,6 +387,28 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.whole).toBe(0)
     // And in steps, the try that asks rolled back whole.
     expect(await compareByFilesInSteps(edit)).toBe('')
+  })
+
+  // Backlog #1512, the walk by file's copyElsewhere at seed 114. Screening
+  // holds two fields of one name, its two Venue definitions (#1374). Copied
+  // with its ids under a row of home.org, the copy loads as a page with both.
+  // The comparison listed a holder's values by their field's name, so the two
+  // Venues tied and stood as the database's plan read them: one order in the
+  // reloaded index, the other in a load's, where the app and the writer show
+  // them alike in both. It lists them in the app's order.
+  it('a page holding two fields of one name, copied with its ids under a row of another file', () => {
+    expect(compareByFiles(copiedUnder(SCREENING, LEFTOVER_COPY))).toBe('')
+  })
+
+  // Backlog #1512, the walk by file's copyElsewhere at seeds 29, 70, 79 and
+  // 148. A row of home.org is one link to a node in no other place, so it
+  // stays a row. Copied with its ids under a row of the Library, the copy is
+  // a second row holding the node, which a load counts as its second place:
+  // the row of home.org becomes a place of the node, as its blur would make
+  // it. The reload reads October alone and looked at the rows holding a node
+  // placed again, not one a row it read links to.
+  it('a row that is one link, copied with its ids into another file, becomes a place of its node in the file left out', () => {
+    expect(compareByFiles(copiedUnder(LINK_ROW, SECOND_SCREENING))).toBe('')
   })
 
   // The deeper walk's seed 317 of 2026-11-26. Tense lives in a field of

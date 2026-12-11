@@ -158,8 +158,7 @@ export const EDITS: Record<string, Edit> = {
     const hs = rows(lines)
     const h = pick(hs.filter((h) => h.id !== null))
     const target = pick(hs.filter((t) => t.id !== null && (t.at < h.at || t.at >= h.end)))
-    const copy = lines.slice(h.at, h.end).map((l) => (/^\*+ /u.test(l) ? l.replace(/^\*+/u, (s) => '*'.repeat(s.length - h.level + target.level + 1)) : l))
-    lines.splice(target.end, 0, ...copy)
+    copyUnder(lines, h, target)
     return `copy ${h.title} with its ids under ${target.title}`
   },
   tag(lines, pick) {
@@ -700,6 +699,25 @@ export function atHeading(id: string, change: (lines: string[], h: Heading) => v
     const h = headings(lines).find((h) => h.id === id)
     if (h === undefined) throw new Error(`the corpus holds no ${id}`)
     change(lines, h)
+    return { text: lines.join('\n'), trash: before.trash }
+  }
+}
+
+/** `h` and what is under it, copied with its ids as the last rows under `target`, a level below it: a paste in Emacs. */
+function copyUnder(lines: string[], h: Heading, target: Heading): void {
+  const copy = lines.slice(h.at, h.end).map((l) => (/^\*+ /u.test(l) ? l.replace(/^\*+/u, (s) => '*'.repeat(s.length - h.level + target.level + 1)) : l))
+  lines.splice(target.end, 0, ...copy)
+}
+
+/** The heading of `id` copied with its ids under the heading of `under` (`copyUnder`). */
+export function copiedUnder(id: string, under: string): (before: WorkspaceTexts) => WorkspaceTexts {
+  return (before) => {
+    const lines = before.text.split('\n')
+    const all = headings(lines)
+    const h = all.find((x) => x.id === id)
+    const target = all.find((x) => x.id === under)
+    if (h === undefined || target === undefined) throw new Error(`the corpus holds no ${id} or no ${under}`)
+    copyUnder(lines, h, target)
     return { text: lines.join('\n'), trash: before.trash }
   }
 }
