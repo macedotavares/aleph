@@ -78,6 +78,17 @@ describe('formulaErrorWords', () => {
     expect(long).toBe('This formula can’t be read from “2 3 4 5 6 7 …”.')
   })
 
+  it('says a word typed before [ is no list yet, and how to link one (backlog #1563)', () => {
+    expect(formulaErrorWords(fail('#ERROR!', 'parse'), detailOf('=SUM(invoice[Total])'))).toBe(
+      '“invoice” isn’t linked to a node or a tag. Type @ and pick it from the list.',
+    )
+    expect(formulaErrorWords(fail('#ERROR!', 'parse'), detailOf('=SUM(invoice [Total]) + 2'))).toMatch(/^“invoice” isn’t linked/u)
+    expect(formulaErrorWords(fail('#ERROR!', 'parse'), detailOf('=SUM(invoice[Total])'))).not.toMatch(BANNED)
+    // A word that names a list, and a link, read as before.
+    expect(detailOf('=SUM(CHILDREN[Total])').unlinked).toBeUndefined()
+    expect(detailOf('=SUM([[id:a][invoice]][Total])').unlinked).toBeUndefined()
+  })
+
   it('names the first unknown word', () => {
     expect(detailOf('=1+FOO(2)').word).toBeUndefined()
     expect(formulaErrorWords(fail('#NAME?', 'unknown-name'), detailOf('=1+bar'))).toBe('BAR isn’t a function or a word formulas know.')

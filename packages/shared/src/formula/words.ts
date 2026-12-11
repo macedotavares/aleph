@@ -17,6 +17,8 @@ export interface ErrorDetail {
   readonly noEquals?: true
   /** `parse`: the text from where parsing stopped. */
   readonly rest?: string
+  /** `parse`: the bare word a `[` follows, typed with no link (backlog #1563). */
+  readonly unlinked?: string
   /** `unknown-field`: the first name typed in a field's brackets with no link (FX4). */
   readonly fieldName?: string
 }
@@ -90,6 +92,7 @@ export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): 
 function parseWords(detail: ErrorDetail): string {
   if (detail.noEquals === true) return 'Type = before the formula.'
   if (detail.nothing === true) return 'Type a formula after the = sign.'
+  if (detail.unlinked !== undefined) return `“${detail.unlinked}” isn’t linked to a node or a tag. Type @ and pick it from the list.`
   if (detail.rest === undefined) return 'This formula can’t be read.'
   return `This formula can’t be read from “${detail.rest}”.`
 }
@@ -137,7 +140,9 @@ export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDe
   if (parsed === null) return { noEquals: true }
   if (parsed.body === null) {
     if (text.slice(parsed.bodyFrom).split(ZWSP).join('').trim() === '') return { nothing: true }
-    return parsed.error === null ? {} : { rest: restOf(text, parsed.error.at) }
+    if (parsed.error === null) return {}
+    const unlinked = parsed.error.unlinked
+    return unlinked === undefined ? { rest: restOf(text, parsed.error.at) } : { unlinked }
   }
   const word = firstOf(parsed.body, nameOf)
   const fieldName = firstOf(parsed.body, fieldNameOf)

@@ -32,7 +32,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { colourDistance, elementInk, inkIn, mainColour, pixelsIn, textInk, type Ink } from './ink.js'
-import { drawer } from '../test-support/org-headings.js'
+import { drawer, heading } from '../test-support/org-headings.js'
 import { present } from '@aleph/shared'
 
 const NUMBER = 'f5000000-0000-4000-a000-000000000001'
@@ -674,6 +674,58 @@ test('the result follows the typing once it pauses, and stands on the body’s l
       await page.locator('.app-main').screenshot({ path: test.info().outputPath(`live-${theme}.png`) })
     }
   }, ASSIST)
+})
+
+const TAG = 'f5000000-0000-4000-a000-000000000031'
+const INVOICES = 'f5000000-0000-4000-a000-000000000032'
+const PRICE = 'f5000000-0000-4000-a000-000000000033'
+const QTY = 'f5000000-0000-4000-a000-000000000034'
+const TOTAL = 'f5000000-0000-4000-a000-000000000035'
+const TOTALLED = 'f5000000-0000-4000-a000-000000000036'
+/** A tagged node with its Price and Qty, whose Total its tag's formula works out. */
+const invoice = (title: string, at: string, price: string, qty: string) =>
+  heading(4, `${title}  :invoice:`, at) +
+  '***** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
+  `****** [[id:${PRICE}][Price]]\n******* ${price}\n****** [[id:${QTY}][Qty]]\n******* ${qty}\n`
+
+/** Invented rows: a page of two invoices tagged #invoice, Totals 48 and 20, and a line to total them in. */
+const TAGGED =
+  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+  heading(3, 'invoices', INVOICES) +
+  invoice('Invoice 1', 'f5000000-0000-4000-a000-000000000037', '12', '4') +
+  invoice('Invoice 2', 'f5000000-0000-4000-a000-000000000038', '10', '2') +
+  heading(4, 'the invoices total', TOTALLED) +
+  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
+  heading(3, 'invoice', TAG) +
+  heading(4, 'Fields', 'f5000000-0000-4000-a000-000000000039', ':KIND: fields\n') +
+  `***** [[ref:${PRICE}][Price]]\n***** [[ref:${QTY}][Qty]]\n***** [[ref:${TOTAL}][Total]]\n` +
+  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+  heading(3, 'Price', PRICE, ':TYPE: number\n') +
+  heading(3, 'Qty', QTY, ':TYPE: number\n') +
+  heading(3, 'Total', TOTAL, ':TYPE: number\n:SET_BY: formula\n') +
+  heading(4, `=[@[[id:${PRICE}][Price]]]*[@[[id:${QTY}][Qty]]]`, 'f5000000-0000-4000-a000-000000000040', ':KIND: formula\n')
+
+/** A new formula at the end of the invoices' line, the page opened: ` {` then `=`. */
+async function totalFormula(page: Page): Promise<void> {
+  await row(page, INVOICES).locator('.outline-item-bullet').first().dblclick()
+  await editorOf(page, TOTALLED).click()
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
+  await page.keyboard.type(' {')
+  await page.keyboard.type('=')
+  await expect(chipOf(page, TOTALLED)).toHaveClass(/is-open/u)
+}
+
+test('a word typed before [ with no link says how to link a list (backlog #1563)', async () => {
+  await withTree(async (page, ws) => {
+    await totalFormula(page)
+    await page.keyboard.type('SUM(invoice[Total])}')
+    const chip = chipOf(page, TOTALLED)
+    await expect(chip).not.toHaveClass(/is-open/u)
+    await expect(chip).toHaveAttribute('data-formula-state', 'error')
+    await expect(chip).toHaveAttribute('data-formula-words', '“invoice” isn’t linked to a node or a tag. Type @ and pick it from the list.')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('**** the invoices total {=SUM(invoice[Total])}\n')
+  }, TAGGED)
 })
 
 test('a page whose title holds a formula shows its value there, opens on a press, and the file keeps the formula', async () => {

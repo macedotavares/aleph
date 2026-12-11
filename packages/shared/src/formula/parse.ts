@@ -144,6 +144,8 @@ class Parser {
         if (FORMULA_WORDS.has(upper as FormulaWord)) {
           return this.fieldAfter({ kind: 'word', word: upper as FormulaWord, from, to })
         }
+        // `invoice[Total]` with `invoice` typed: a list is a link, so the word names none (backlog #1563).
+        if (this.peek().t === '[') throw new FormulaSyntaxError(this.peek().from, token.name)
         return { kind: 'name', name: token.name, from, to }
       }
       case '(': {
@@ -196,7 +198,7 @@ export function parseFormula(text: string, options: FormulaOptions): ParsedFormu
     if (rest.t !== 'end') return { ...base, body: null, error: { at: rest.from } }
     return { ...base, body, error: null }
   } catch (e) {
-    if (e instanceof FormulaSyntaxError) return { ...base, body: null, error: { at: e.at } }
+    if (e instanceof FormulaSyntaxError) return { ...base, body: null, error: e.unlinked === undefined ? { at: e.at } : { at: e.at, unlinked: e.unlinked } }
     throw e
   }
 }

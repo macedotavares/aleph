@@ -100,8 +100,8 @@ export interface ParsedFormula {
   readonly bodyFrom: number
   /** The tree, or null when the body doesn't parse. */
   readonly body: FormulaNode | null
-  /** Where the text stops parsing, when it does. */
-  readonly error: { readonly at: number } | null
+  /** Where the text stops parsing, when it does; `unlinked`, the bare word before a `[` there, which names no link. */
+  readonly error: { readonly at: number; readonly unlinked?: string } | null
   /** Every block the formula links, nodes and fields, once each. */
   readonly links: readonly string[]
 }

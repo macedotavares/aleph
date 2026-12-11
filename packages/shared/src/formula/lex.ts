@@ -25,7 +25,11 @@ export type Token =
 
 /** Where the text stops parsing. */
 export class FormulaSyntaxError extends Error {
-  constructor(readonly at: number) {
+  /** `unlinked`: the bare word a `[` follows, which names no link (backlog #1563). */
+  constructor(
+    readonly at: number,
+    readonly unlinked?: string,
+  ) {
     super(`The formula stops parsing at ${at}`)
   }
 }
