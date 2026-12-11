@@ -20,6 +20,23 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a large save that meets an outside edit while a take lands (#88)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #88 commit:** `save-away.test.ts`, 14 passed; its new case fails
+  without the change (the large save's landing reloads the file edited
+  outside while another computer's large change is still landing in ticks).
+  `found-reload`, `long-reload-save`, `open-offload` and `live-reload`:
+  4 files, 58 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, a file edited outside during the swap behind the window (#89)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

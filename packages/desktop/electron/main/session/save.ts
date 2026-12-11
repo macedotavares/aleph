@@ -323,11 +323,14 @@ export function installSave(s: SessionOpen): void {
             `[org] a large save found ${met} ${met === 1 ? 'file' : 'files'} changed outside Aleph as it landed; nothing of it is written, and the reload goes first`,
           )
           takeBack()
-          try {
-            s.saveOrMerge(false)
-          } catch (err) {
-            console.error('[org] background sync failed:', err)
-          }
+          // A take landing in ticks: the reload follows its end, as the watch's and the debounced save's do (#88).
+          if (s.taking) s.saveOwed = true
+          else
+            try {
+              s.saveOrMerge(false)
+            } catch (err) {
+              console.error('[org] background sync failed:', err)
+            }
           // A reload that waits for a write still in progress outside landed nothing.
           if (s.flight === null) afterFlight()
           return

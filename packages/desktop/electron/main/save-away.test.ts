@@ -33,12 +33,15 @@ import { runVersionScan } from './history/version-scan.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { runOpenJob } from './open-job.js'
+import { DocumentFolder } from './document/folder.js'
+import { runTakeImport } from './document/take-import.js'
 import { readOrgFileState } from './org-file-state.js'
 import { renderFolder } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { runSaveJob, type SaveJob } from './save-job.js'
 import { deleteTag } from './services/tag-edits.js'
-import { updateBlock } from './services/block-edits.js'
+import { createBlock, updateBlock } from './services/block-edits.js'
+import { positionAfterLast } from './services/positions.js'
 import { applyOutlineEdit } from './services/outline-edit.js'
 import { orgWriteStaging } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
@@ -155,6 +158,8 @@ const rowsOnHome = () => [...home().matchAll(/^\* Row \d+$/gmu)].length
 function hostHere(opts: { fail?: boolean } = {}) {
   const ran: WorkspaceJob[] = []
   const gate = { held: false, waiting: [] as Array<() => void> }
+  /** A take's answer, held the same way. */
+  const takes = { held: false, waiting: [] as Array<() => void> }
   const host: WorkspaceJobs = {
     run(job) {
       ran.push(job)
@@ -178,11 +183,13 @@ function hostHere(opts: { fail?: boolean } = {}) {
           } else if (job.kind === 'check') result = { ok: true, check: runCheckJob(job) }
           else if (job.kind === 'open') result = { ok: true, opened: runOpenJob(job, () => {}) }
           else if (job.kind === 'scan') result = { ok: true, scanned: runVersionScan(job) }
+          else if (job.kind === 'take') result = { ok: true, take: runTakeImport(job, () => {}) }
           else throw new Error(`no ${job.kind} jobs in this test`)
         } catch (err) {
           result = { ok: false, error: err instanceof Error ? err.message : String(err) }
         }
         if (job.kind === 'save' && gate.held) gate.waiting.push(() => { answer(result) })
+        else if (job.kind === 'take' && takes.held) takes.waiting.push(() => { answer(result) })
         else answer(result)
       })
       return { done, stop: () => { answer({ ok: false, error: 'stopped' }) } }
@@ -199,6 +206,13 @@ function hostHere(opts: { fail?: boolean } = {}) {
     release: () => {
       gate.held = false
       for (const go of gate.waiting.splice(0)) go()
+    },
+    holdTakes: () => {
+      takes.held = true
+    },
+    releaseTakes: () => {
+      takes.held = false
+      for (const go of takes.waiting.splice(0)) go()
     },
   }
 }
@@ -773,5 +787,55 @@ describe('a large save renders in the jobs process', () => {
     expect(a.writesFiles()).toBe(true)
     expect(divergence('app-a')).toBe(false)
     expect(divergence('app-b')).toBe(false)
+  })
+})
+
+describe('a large save that meets an outside edit while a take lands (#88)', () => {
+  it('reads the file in once the take has landed, as the watch and the debounced save wait for it', { timeout: 60_000 }, async () => {
+    process.env['ALEPH_TAKE_JOB_BYTES'] = '1'
+    try {
+      const jobs = hostHere()
+      const s = startOn(jobs.host)
+      await landed()
+      await settle(s)
+      expect(new DocumentFolder(folder(), 'probe').latestBase()).not.toBeNull()
+      const log = vi.spyOn(console, 'log')
+      // A large save goes to the job, and its answer waits.
+      deleteTag(ctx(s), 'proj')
+      jobs.hold()
+      jobs.holdTakes()
+      await vi.advanceTimersByTimeAsync(1_100)
+      await landed()
+      expect(jobs.saves()).toHaveLength(1)
+      // A second computer joins the document and writes a row: this one takes it through the jobs process, whose answer waits too.
+      const other = startOn(hostHere().host, null, 'app-c')
+      for (let i = 0; i < 50 && other.getStatus().status !== 'ready'; i++) await landed()
+      createBlock(ctx(other), 'Written on the second computer', null, HOME_BLOCK_ID, positionAfterLast(ctx(other).db, HOME_BLOCK_ID))
+      other.flush()
+      open.splice(open.indexOf(other), 1)
+      other.close()
+      for (let i = 0; i < 50 && !jobs.ran.some(j => j.kind === 'take'); i++) await vi.advanceTimersByTimeAsync(500)
+      expect(jobs.ran.some(j => j.kind === 'take')).toBe(true)
+      // Home's file is edited in another app, and the save's answer lands while the take is under way.
+      writeFileSync(join(folder(), 'home.org'), home().replace('* A note, typed\n', '* A note, edited outside\n'))
+      jobs.release()
+      await answered()
+      await landed()
+      jobs.releaseTakes()
+      for (let i = 0; i < 50 && content(s, NOTE) !== 'A note, edited outside'; i++) await landed()
+      await vi.advanceTimersByTimeAsync(5_000)
+      await landed()
+      const lines = log.mock.calls.map(call => String(call[0]))
+      const took = lines.findIndex(line => line.startsWith("[document] took another device's large change in ticks"))
+      const reloaded = lines.findIndex(line => /^\[org\] reloaded \d+ files? by heading/u.test(line))
+      expect(took).toBeGreaterThanOrEqual(0)
+      expect(reloaded).toBeGreaterThan(took)
+      expect(content(s, NOTE)).toBe('A note, edited outside')
+      expect(home()).toContain('* A note, edited outside\n')
+      expect(home()).toContain('Written on the second computer')
+      expect(tagLines()).toBe(0)
+    } finally {
+      delete process.env['ALEPH_TAKE_JOB_BYTES']
+    }
   })
 })
