@@ -117,20 +117,23 @@ const valueHeld = (row: string): string =>
 const valueRowed = (row: string): string =>
   `EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = ${row}.ref_block_id AND p.parent_id IN (SELECT block_id FROM main.trash))`
 /**
- * The node it names has no row of its own, and a field of a node in the
- * trash holds it too: the live holder gone, it goes with that node. The
- * test for a row comes first: the rest reads every value naming the node,
- * and a node many fields name has a row (an option, a picked node).
+ * The node `node` names has no row of its own, and a field of a node in the
+ * trash holds it: the live holder or its last row gone, it goes with that
+ * node. The test for a row comes first: the rest reads every value naming
+ * the node, and a node many fields name has a row (an option, a picked node).
  */
-const valueLeftToTrash = (row: string): string =>
-  `(NOT EXISTS (SELECT 1 FROM main.placements o WHERE o.block_id = ${row}.ref_block_id) ` +
+const leftToTrash = (node: string): string =>
+  `(NOT EXISTS (SELECT 1 FROM main.placements o WHERE o.block_id = ${node}) ` +
   'AND EXISTS (SELECT 1 FROM main.block_property_values v JOIN main.block_properties bp ON bp.id = v.property_id ' +
-  `WHERE v.ref_block_id = ${row}.ref_block_id AND bp.block_id IN (SELECT block_id FROM main.trash)))`
+  `WHERE v.ref_block_id = ${node} AND bp.block_id IN (SELECT block_id FROM main.trash)))`
+/** The node it names has no row of its own, and a field of a node in the trash holds it too. */
+const valueLeftToTrash = (row: string): string => leftToTrash(`${row}.ref_block_id`)
 
 /**
  * The writes after which the held rows may differ: an entry in or out of
  * the trash, and a place added or taken where the trash is, a block in it or
- * a parent in it, or a block with a place in it. A value is a place: one
+ * a parent in it, or a block with a place in it, and a node's last place
+ * taken while a field in the trash holds it. A value is a place: one
  * written or taken where the trash is, a node in it or a holder in it, a
  * node with a row in it, or a node with no row that a field in it holds too.
  * Temporary triggers, as the org writer's
@@ -148,7 +151,9 @@ const TRIGGERS: ReadonlyArray<readonly [name: string, sql: string]> = [
     'placement_delete',
     'AFTER DELETE ON main.placements WHEN OLD.parent_id IN (SELECT block_id FROM main.trash) ' +
       'OR OLD.block_id IN (SELECT block_id FROM main.trash) ' +
-      'OR EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = OLD.block_id AND p.parent_id IN (SELECT block_id FROM main.trash))',
+      'OR EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = OLD.block_id AND p.parent_id IN (SELECT block_id FROM main.trash)) ' +
+      // Its node's last row, while a field of a node in the trash holds it (#98): a merge's or a reload's delete, which no gesture files in the Library.
+      `OR ${leftToTrash('OLD.block_id')}`,
   ],
   [
     'placement_move',

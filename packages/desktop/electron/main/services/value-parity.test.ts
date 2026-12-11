@@ -444,6 +444,18 @@ describe('the Trash', () => {
       expect([...liveAmong(db, [W])]).toEqual([W])
     }) })
 
+  it('a node whose last row a merge deletes, while only a trashed node’s field holds it, goes with that node at once (#98)', () =>
+    { filmTrashed((_ctx, db, watch) => {
+      // The film's `director` picked a node whose one row is its Library entry: it lives there.
+      expect(parentsOf(db, P)).toEqual([LIBRARY])
+      expect([P, PR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
+      // Its row deleted as a merge or a reload deletes it, with no gesture to file it in the Library.
+      db.prepare('DELETE FROM placements WHERE block_id = ?').run(P)
+      watch.settle()
+      expect([P, PR].map(block => heldWith(db, block))).toEqual([F, F])
+      expect(liveAmong(db, [P, PR]).size).toBe(0)
+    }) })
+
   it('and once the live one’s value is bound to another node', () =>
     { filmTrashed((_ctx, db, watch) => {
       db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 1, 1)').run(id(20), 'Say less')

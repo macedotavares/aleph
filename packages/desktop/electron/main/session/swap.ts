@@ -14,7 +14,7 @@ import { sendEverything, setChangeSource } from '../ipc/graph-changed.js'
 import { ChangeSets } from '../change-sets.js'
 import { carryLocalState, replaceIndex } from '../open-workspace.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
-import { holdsBack, readIndexZone } from '../org-file-state.js'
+import { holdsBack, readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
@@ -202,7 +202,7 @@ export function installSwap(s: SessionOpen): void {
     s.indexLoad = LOAD_STAMP
     // What the new load's passes changed reaches the files, and the record
     // names this load from here.
-    s.save()
+    saveAfterSwap(s)
     if (!s.versionWaits()) s.history?.commitPending()
     s.semantic?.reopened()
     s.searchRuns?.reopened()
@@ -217,5 +217,20 @@ export function installSwap(s: SessionOpen): void {
     )
     sendEverything()
     s.snapshots.saved()
+  }
+}
+
+/**
+ * The save after the swap, which lands at once and so asks the folder
+ * nothing: a file changed outside Aleph since the swap's last read of the
+ * folder, as long ago as its catch-up took, is read in by heading first, and
+ * the merge saved (LR1, backlog #89).
+ */
+function saveAfterSwap(s: SessionOpen): void {
+  if (s.role.writing && s.outsideAmong([...readOrgFileRecords(s.db).keys()]) > 0) {
+    s.dirty = true
+    s.saveOrMerge()
+  } else {
+    s.save()
   }
 }

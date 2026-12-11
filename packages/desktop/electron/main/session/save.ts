@@ -323,11 +323,14 @@ export function installSave(s: SessionOpen): void {
             `[org] a large save found ${met} ${met === 1 ? 'file' : 'files'} changed outside Aleph as it landed; nothing of it is written, and the reload goes first`,
           )
           takeBack()
-          try {
-            s.saveOrMerge(false)
-          } catch (err) {
-            console.error('[org] background sync failed:', err)
-          }
+          // A take landing in ticks: the reload follows its end, as the watch's and the debounced save's do (#88).
+          if (s.taking) s.saveOwed = true
+          else
+            try {
+              s.saveOrMerge(false)
+            } catch (err) {
+              console.error('[org] background sync failed:', err)
+            }
           // A reload that waits for a write still in progress outside landed nothing.
           if (s.flight === null) afterFlight()
           return
@@ -475,8 +478,8 @@ export function installSave(s: SessionOpen): void {
       changes: (blobs) => changesFrom(texts, whole, (path) => present(blobs.get(path))),
       writes: () => s.role.writing,
       land: (landing) => {
-        // A file it would write, changed outside Aleph while it flew (LR1): nothing of it lands.
-        if (flew && metOutside(landing)) return
+        // A file it would write, changed outside Aleph while it flew, or while a long one rendered here (LR1, #90): nothing of it lands.
+        if ((flew || performance.now() - start >= s.askAgainMs) && metOutside(landing)) return
         landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels, rendered })
       },
       failed: () => {
@@ -510,7 +513,9 @@ export function installSave(s: SessionOpen): void {
    * takes the merge (a reload, a quit); the save armed here takes it
    * otherwise, through the reload in place that goes before it. A file the
    * flight doesn't write is the watch's to load, after the landing. A save
-   * that lands at once asks nothing: no turn passed since its caller's read.
+   * that lands at once asks the same once it has held the process
+   * `askAgainMs` (backlog #90): its render is the stretch since its caller's
+   * read, in which another app can save the file; a shorter one asks nothing.
    */
   const metOutside = (landing: Landing): boolean => {
     if (!s.role.writing) return false
@@ -774,40 +779,7 @@ export function installSave(s: SessionOpen): void {
     }
     const changed = s.dirty ? s.outside() : new Map<string, string | null>()
     if (changed.size > 0) {
-      // The files changed outside Aleph with an edit pending: the two merge
-      // by heading, the merge is written, and the next open rebuilds from it.
-      const base = s.last.readAll(readOrgFileRecords(s.db).keys())
-      const theirs = withChanges(base, changed)
-      const full = renderFolder(s.db)
-      const merged = mergeOrg(joinFolder(base).text, joinFolder(full.files).text, joinFolder(theirs).text, {
-        newId: () => newBlockId(),
-        conflictNote: conflictNote(new Date()),
-      })
-      const files = splitText(merged.text, readIndexZone(s.db))
-      const changes = new Map<string, string | null>()
-      for (const [path, text] of files) if (theirs.get(path) !== text) changes.set(path, text)
-      for (const path of theirs.keys()) if (!files.has(path)) changes.set(path, null)
-      if (s.history !== null) {
-        // Saves half caught up after a rename go uncommitted: the next
-        // open, built from the merge, takes every file (EA15b part 2c).
-        if (s.versionWaits()) s.history.dropPending()
-        s.history.flushSync()
-        s.history.recordSync(changed, 'outside')
-      }
-      // The trash file follows the merge, for that rebuild to load.
-      s.trashFile.write(s.trashFile.render(full.written, { blocks: [], parents: [], globals: true }))
-      // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
-      const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
-      s.last.unmark(writable.keys())
-      writeOrgFiles(s.folder, s.staging, writable)
-      if (writable.size < changes.size) {
-        const left = [...changes.keys()].filter((path) => !writable.has(path))
-        console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)
-      }
-      s.history?.recordSync(changes, 'aleph')
-      // The record goes, so the next open rebuilds from the files.
-      forgetOrgFiles(s.db)
-      s.dirty = false
+      mergeAtClose(s, changed)
       return
     }
     // A write path that forgot to signal still left its rows in the
@@ -816,6 +788,16 @@ export function installSave(s: SessionOpen): void {
     // What a rename's catch-up rendered lands too (EA15b part 2e). With a
     // file changed outside Aleph, the next launch's catch-up writes them.
     else if (s.writer.ahead() && s.outside().size === 0) s.save()
+    // A save that met a file changed outside Aleph as it landed wrote
+    // nothing (#90): the merge takes its edit, as one met before it does.
+    if (s.dirty) {
+      s.cancel()
+      const met = s.outside()
+      if (met.size > 0) {
+        mergeAtClose(s, met)
+        return
+      }
+    }
     // And the files the saves wrote are checked, as the idle check does.
     // Left alone when they agree, so a quit does not touch the files, and
     // when a file changed outside Aleph with nothing pending: the next
@@ -824,4 +806,44 @@ export function installSave(s: SessionOpen): void {
     if (s.outside().size > 0 || s.writer.labelsBehind()) return
     s.checkSaved()
   }
+}
+
+/**
+ * At quit and at a switch, with an edit pending and files changed outside
+ * Aleph (`changed`): the two merge by heading, the merge is written, and the
+ * next open rebuilds from it.
+ */
+function mergeAtClose(s: SessionOpen, changed: Map<string, string | null>): void {
+  const base = s.last.readAll(readOrgFileRecords(s.db).keys())
+  const theirs = withChanges(base, changed)
+  const full = renderFolder(s.db)
+  const merged = mergeOrg(joinFolder(base).text, joinFolder(full.files).text, joinFolder(theirs).text, {
+    newId: () => newBlockId(),
+    conflictNote: conflictNote(new Date()),
+  })
+  const files = splitText(merged.text, readIndexZone(s.db))
+  const changes = new Map<string, string | null>()
+  for (const [path, text] of files) if (theirs.get(path) !== text) changes.set(path, text)
+  for (const path of theirs.keys()) if (!files.has(path)) changes.set(path, null)
+  if (s.history !== null) {
+    // Saves half caught up after a rename go uncommitted: the next
+    // open, built from the merge, takes every file (EA15b part 2c).
+    if (s.versionWaits()) s.history.dropPending()
+    s.history.flushSync()
+    s.history.recordSync(changed, 'outside')
+  }
+  // The trash file follows the merge, for that rebuild to load.
+  s.trashFile.write(s.trashFile.render(full.written, { blocks: [], parents: [], globals: true }))
+  // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
+  const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
+  s.last.unmark(writable.keys())
+  writeOrgFiles(s.folder, s.staging, writable)
+  if (writable.size < changes.size) {
+    const left = [...changes.keys()].filter((path) => !writable.has(path))
+    console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)
+  }
+  s.history?.recordSync(changes, 'aleph')
+  // The record goes, so the next open rebuilds from the files.
+  forgetOrgFiles(s.db)
+  s.dirty = false
 }

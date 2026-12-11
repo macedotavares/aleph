@@ -9,6 +9,25 @@ const DRAWER_ID = /^:ID:\s+(\S+)\s*$/gmu
 
 const TRASHED_FROM = /^:TRASHED_FROM\+?:\s*(.*)$/gmu
 
+/** A heading's drawer, its `:ID:` and its `:TRASHED:` lines among the rest. */
+const TRASHED_DRAWER = /^\*+ [^\n]*\n:PROPERTIES:\n((?::[^\n]*\n)*?):END:$/gmu
+
+/**
+ * Each heading of a trash file's text that went to the trash, and the
+ * `:TRASHED:` stamp it went at, in the file's order: two in one minute read
+ * the same stamp (#105).
+ */
+export function trashedStamps(text: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of text.matchAll(TRASHED_DRAWER)) {
+    const drawer = present(m[1])
+    const id = /^:ID:\s+(\S+)\s*$/mu.exec(drawer)?.[1]
+    const at = /^:TRASHED:\s+(.*?)\s*$/mu.exec(drawer)?.[1]
+    if (id !== undefined && at !== undefined && !out.has(id)) out.set(id, at)
+  }
+  return out
+}
+
 /** The ids of the headings in `text`. */
 function idsIn(text: string): string[] {
   return [...text.matchAll(DRAWER_ID)].map((m) => present(m[1]))

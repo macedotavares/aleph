@@ -22,7 +22,7 @@
 // its own, which a reload in one go drives to its end inside one
 // (`reloadByHeading`), and the session's write line a slice a tick when
 // they are many (`reloadByFilesLong`, `services/write-line.ts`).
-import type { Database } from 'better-sqlite3'
+import type { Database, Statement } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { ANCHOR_IDS, HOME_FILE, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, indexToKey, parsePreamble } from '@aleph/org'
 import { addToSet, generateNKeysBetween, present } from '@aleph/shared'
@@ -38,6 +38,7 @@ import { readFieldLookups } from '../services/drawer-fields.js'
 import { type WorkspaceTexts, type Reloaded, type ReloadPlan, type ReloadOptions, NeedFiles, beyond, type Read } from './reload-types.js'
 import { readSteps, ownOf, defOf, bindingsByTag, sameFields, keysReadDifferently, spansFiles, rowsBetween, blocksBetween } from './reload-read.js'
 import { settleSteps } from './reload-settle.js'
+import { trashedStamps } from './reload-trash.js'
 
 /** The rows a heading owns, besides its block and its places. */
 const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
@@ -477,6 +478,14 @@ export function* planReloadSteps(
     for (const id of b.trashed.keys()) if (!a.trashed.has(id)) unseed.run(id)
     const seed = db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')
     for (const [id, at] of [...a.trashed].reverse()) if (b.trashed.get(id) !== at) seed.run(id, at)
+    // Two in one minute, in the file's order, once the file gained or moved one (#105).
+    if (trashChanged)
+      seedInFileOrder(
+        db,
+        [...a.trashed].filter(([id, at]) => b.trashed.get(id) !== at),
+        opts.scope?.trash ?? after.trash,
+        seed,
+      )
 
     // Each heading read anew loses the rows it had; one gone, its block too.
     const valuesOf = db
@@ -713,4 +722,33 @@ function placesOf(a: Read, b: Read, own: ReadonlySet<string>, went: ReadonlySet<
   }
   for (const parent of lists) if (there(parent) && a.byId.has(parent) && !places.has(parent)) places.set(parent, 1)
   return [...places].map(([id, rows]) => ({ id, rows }))
+}
+
+/**
+ * The trash's entries trashed in one minute, which the file can't tell
+ * apart, in the file's order, as a load seeds them (`loadWorkspace`): the
+ * file lists newest first and a load seeds oldest first, so along the file
+ * their rowids fall, and the Trash and its file list them by them (#105).
+ * One the reload `seeded`, gained or moved to another minute, would stand
+ * first in its minute, the last seeded. `trash` is the whole trash file's
+ * text, where a read in part holds only some of a minute's entries. A
+ * minute out of order is seeded again, oldest first.
+ */
+function seedInFileOrder(db: Database, seeded: ReadonlyArray<readonly [string, number]>, trash: string, seed: Statement): void {
+  if (seeded.length === 0) return
+  const stamps = trashedStamps(trash)
+  const minutes = new Map<string, number>()
+  for (const [id, at] of seeded) {
+    const stamp = stamps.get(id)
+    if (stamp !== undefined) minutes.set(stamp, at)
+  }
+  const tied = [...minutes].map(([stamp, at]) => ({ at, ids: [...stamps].filter(([, s]) => s === stamp).map(([id]) => id) })).filter((m) => m.ids.length > 1)
+  if (tied.length === 0) return
+  const rowids = new Map(db.prepare('SELECT block_id, rowid FROM trash WHERE root_id IS NULL').raw().all() as Array<[string, number]>)
+  for (const { at, ids: all } of tied) {
+    // Those the index holds as entries: one the org file holds is no entry.
+    const ids = all.filter((id) => rowids.has(id))
+    if (ids.every((id, i) => i === 0 || present(rowids.get(id)) < present(rowids.get(present(ids[i - 1]))))) continue
+    for (const id of [...ids].reverse()) seed.run(id, at)
+  }
 }

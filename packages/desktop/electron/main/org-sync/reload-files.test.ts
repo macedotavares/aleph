@@ -105,6 +105,13 @@ const SEPTEMBER = '5273ac7f-5e14-41ed-9ac9-2e085a0f8f7e'
 // The corpus's Named with @, a Library page in no other place, and the row in home.org that is one link to it.
 const NAMED_ONCE = '01a1f600-0000-7a00-a000-000000000011'
 const LINK_TO_IT = '01a1f600-0000-7a00-a000-000000000012'
+// Second screening, another holder of Lena Varga in its crew field, and A row
+// first, its row made at 10:10; and A new row, a row of home.org with no other
+// place, made at 09:52.
+const SECOND_SCREENING = '01a1f600-0000-7a00-a000-000000000037'
+const A_ROW_FIRST = '01a1f600-0000-7a00-a000-000000000038'
+const NEW_ROW = '10b58839-ab20-4c6b-9fe2-d279e3fdcc4c'
+const NEW_ROW_MADE = '[2026-10-28 Wed 09:52]'
 
 /** A subtree copied as Emacs copies it, ids and all, the copy before the original. */
 const copiedBefore = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.at, 0, ...lines.slice(h.at, h.end)))
@@ -138,6 +145,19 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
   // such node: the status field's option Done is the corpus's.
   it('a node values name, retitled outside, its holders left behind', () => {
     expect(compareByFiles(retitleDoneOutside)).toBe('')
+  })
+
+  // Backlog #105. The trash file writes no time finer than the minute, so
+  // two entries trashed in the same one stand in the file's order, which a
+  // load keeps. One another writer trashed, gained in the file after an entry
+  // of its minute, stands after it once reloaded too, though the read in part
+  // places only some of that minute's entries (a field's definition is in a
+  // file it leaves out).
+  it('a Trash entry gained outside, after one trashed in the same minute, stands in the file’s order', () => {
+    const gained =
+      '* A row another writer trashed\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000051\n:CREATED: [2026-10-20 Tue 09:00]\n' +
+      `:TRASHED: [2026-10-20 Tue 10:00]\n:TRASHED_FROM: [[id:${LIBRARY}][Library]]\n:END:\n`
+    expect(compareByFiles((before) => ({ ...before, trash: `${before.trash.replace(/\n*$/u, '\n')}${gained}` }))).toBe('')
   })
 
   // Found by the walks once FX2 step 6's corpus held a page made after every other (Budget's Rent). A day's drawer
@@ -341,6 +361,48 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
         }),
       ),
     ).toBe('')
+  })
+
+  // Backlog #103. A value's node whose heading is gone, named by two holders'
+  // lines that hold different labels for it, as only an edit outside Aleph
+  // leaves them: a rename's catch-up writes every holder. A load makes the
+  // node again from the line it reads first, in the file's order; the reload
+  // took the first label the index stored, which the holder read anew had
+  // moved to the end.
+  it('a value’s heading made a line with another label than its other holder’s, the node named as the file’s first line names it', () => {
+    const asLine = atHeading(LENA, (lines, h) => void lines.splice(h.at, h.end - h.at, `${'*'.repeat(h.level)} [[id:${LENA}][Lena V.]]`))
+    expect(compareByFiles(asLine)).toBe('')
+    // The other holder's heading, which the part read leaves out, is asked of the month: no file is read whole.
+    expect(reads.tries).toBeGreaterThan(1)
+    expect([...reads.parts]).toEqual([LIBRARY_OCTOBER])
+    expect(reads.whole).toBe(0)
+  })
+
+  // Backlog #102. A node with one row, in a file the read leaves out, that a
+  // holder read anew gains as a value: a field holding a row that exists
+  // elsewhere files it in the Library. A page made in the same minute is
+  // filed by the same reload. A load files the two in the order it makes
+  // their blocks, the file's; the reload filed the one whose heading it had
+  // read first and the other after it.
+  it('a node a value gains in a holder read anew, its row in a file the read leaves out, files in the file’s order', async () => {
+    const gainsValue = atHeading(SECOND_SCREENING, (lines, h) => {
+      const at = lines.findIndex((l, i) => i > h.at && i < h.end && l.includes(`[[id:${LENA}]`))
+      if (at === -1) throw new Error('the second screening holds no Lena Varga')
+      lines.splice(at + 1, 0, `${present(/^\*+/u.exec(present(lines[at]))?.[0])} [[id:${NEW_ROW}][A new row]]`)
+    })
+    // The page made in the minute the row was, tagged, which files it.
+    const filedWithIt = atHeading(A_ROW_FIRST, (lines, h) => {
+      lines[h.at] = headingLine(h, h.title, [...h.tags, 'event'])
+      for (let i = h.at; i < h.end; i++) lines[i] = present(lines[i]).replace(/^:CREATED: .*$/u, `:CREATED: ${NEW_ROW_MADE}`)
+    })
+    const edit = (before: WorkspaceTexts) => filedWithIt(gainsValue(before))
+    expect(compareByFiles(edit)).toBe('')
+    // The row's heading is asked of home.org, read in part: no file is read whole.
+    expect(reads.tries).toBeGreaterThan(1)
+    expect([...reads.parts].sort()).toEqual(['home.org', LIBRARY_OCTOBER])
+    expect(reads.whole).toBe(0)
+    // And in steps, the try that asks rolled back whole.
+    expect(await compareByFilesInSteps(edit)).toBe('')
   })
 
   // The deeper walk's seed 317 of 2026-11-26. Tense lives in a field of

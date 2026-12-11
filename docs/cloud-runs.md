@@ -20,6 +20,190 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-11, a page the reload files with no heading in the read stands where a load files it (#102)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #102 commit:** `org-sync/reload-files.test.ts`'s new case fails
+  without the change (the home.org row the field gains and the page made in
+  its minute stand in the Library in the other order than a load's) and
+  passes with it, in two tries, home.org read in part, no file whole, in one
+  go and in steps. With the rest of `reload-files` (its walks by file
+  included), `reload-plan`, `reload-parts`, `reload-drawer-keys`,
+  `live-reload`, `found-reload`, `labels-catch-up`, `rebuild-behind`,
+  `reload-rebuild` and `long-reload`: 10 files, 191 passed and 1 failed,
+  `long-reload`'s million-character case, as the #105 entry below records.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`'s million-character case,
+  as below. `pnpm efficiency` after the merge: the filing pass now looks, for
+  each page it may place with no heading in the read, at its Library place
+  and its file before it runs (`unfiledOutside`), nothing for the pages read.
+
+## 2026-12-11, a value's node the reload makes again takes the label a load takes (#103)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #103 commit:** `org-sync/reload-files.test.ts`'s new case fails
+  without the change (the reload names the node with the old name its other
+  holder's empty label stood for, a load with the label of the line it reads
+  first) and passes with it, in two tries, the other holder's heading asked
+  of the month in part. With the rest of `reload-files` (its walks by file
+  included), `reload-plan`, `reload-parts`, `reload-drawer-keys`,
+  `live-reload`, `found-reload`, `labels-catch-up`, `rebuild-behind` and
+  `reload-rebuild`: 9 files, 182 passed. `load-version`: passed.
+  `long-reload`: 8 passed and 1 failed, the case the #105 entry below
+  records, which fails the same without either change.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`'s million-character case,
+  as below.
+
+## 2026-12-11, Trash entries of one minute keep the file's order through a reload (#105)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #105 commit:** `org-sync/reload-files.test.ts`'s new case fails
+  without the change (the entry gained outside stands first in its minute in
+  the reloaded index's trash file, last in a load's) and passes with it. With
+  the rest of `reload-files` (its walks by file included), `reload-plan`,
+  `reload-parts`, `reload-drawer-keys`, `trash-render`, `workspace-trash`,
+  `long-reload`, `live-reload`, `found-reload` and `reload-rebuild`: 10
+  files, 198 passed and 1 failed, the one below.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** `long-reload.test.ts`, "a try whose texts pass a
+  million characters reads its files in one task and compares in the next",
+  fails here with and without the change, three runs: the large write's log
+  line counts 0 at line 385, though the run logs it ("a large write
+  (outside, 31) ran in 80 slices over 400 ms"). Run it on the Mac at this
+  branch; it may be the cloud's timing, or vitest 4's fake timers
+  (e1faf0d8).
+
+## 2026-12-11, a node whose last row a merge deletes goes with the trashed holder (#98)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #98 commit:** `services/value-parity.test.ts`, 38 passed; its new
+  case fails without the change (the node stays out of the Trash until the
+  next settle). With `services/trash`, `services/trash-view`,
+  `workspace-trash`, `services/tag-deletion`, `services/library-filing`,
+  `services/outline-edit`, `services/write-line`, `services/kept-counts` and
+  `live-reload`: 10 files, 257 passed.
+- **The cost, a measure of the cloud's alone:** a delete of 100,000
+  placements in one statement, the watch installed, five runs each: 1,383 to
+  1,520 ms with the new clause, 1,380 to 1,664 ms without it. The clause is
+  inside the run's noise here; the Mac's `pnpm efficiency` holds the timing.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-11, the redo of an app's place brings the place back (#83)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #83 commit:** `services/connection-tools.test.ts`, 27 passed;
+  its two place cases fail without the change (the redo leaves a node
+  holding the link, and the undo after it can't take it out). With
+  `connections.test.ts` and `services/connection-formula.test.ts`: 3 files,
+  43 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-11, an app's child node that is one link becomes a place (#82)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #82 commit:** `services/connection-tools.test.ts`, 27 passed;
+  its new case fails without the change (the child stays a node holding the
+  link). With `connections.test.ts` and `services/connection-formula.test.ts`:
+  3 files, 43 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-11, a save that lands at once asks again before it writes (#90)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #90 commit:** `save-at-once.test.ts`, 4 passed; three of its
+  cases fail without the change (the debounced save, a quit and History
+  opening each write over a file saved outside during their render), and
+  the History case fails too without `settleVersion`'s second run. With
+  `save-pool`, `save-away`, `save-job`, `found-reload`, `live-reload`,
+  `long-reload-save`, `labels-catch-up`, `rebuild-behind`, `writer-role`,
+  `workspace-files`, `session/asset-hold`, `history/session-history`,
+  `history/restore` and `org-sync/org-writer`: 15 files, 304 passed.
+- **For the Mac:** `pnpm test:budgets` after the merge; the ask is held to
+  saves of 100 ms or more, so no gesture's count of files should move.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-11, a large save that meets an outside edit while a take lands (#88)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #88 commit:** `save-away.test.ts`, 14 passed; its new case fails
+  without the change (the large save's landing reloads the file edited
+  outside while another computer's large change is still landing in ticks).
+  `found-reload`, `long-reload-save`, `open-offload` and `live-reload`:
+  4 files, 58 passed.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
+## 2026-12-11, a file edited outside during the swap behind the window (#89)
+
+Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
+Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
+
+- **At the #89 commit:** `rebuild-behind.test.ts`, 5 passed; its new case
+  fails without the change (the swap's save writes the new load's change
+  over the file edited outside, and the edit is lost). With `live-reload`,
+  `found-reload`, `long-reload-save`, `snapshot-reopen`, `save-away` and
+  `labels-catch-up`: 7 files, 66 passed. `labels-catch-up.test.ts`'s two
+  quit-path cases that #1529 names passed here.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** none.
+- **To check on the Mac:** none.
+
 ## 2026-12-11, what the open drops reaches the shared record (#114)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

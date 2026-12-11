@@ -24,6 +24,17 @@ import { type SessionOpen, UNREAD_FIRST_MS } from './context.js'
 const SAVE_POOL_BYTES = 1 << 20
 
 /**
+ * From how long a save that lands at once has held the process when it is
+ * about to write its files: it asks again whether a file it writes changed
+ * outside Aleph since its caller read the folder (LR1, backlog #90,
+ * docs/plans/save-asks-again.md). A save that flies asks always. Under it
+ * the stretch is the render's few milliseconds, and the ask, a look at each
+ * file it writes, would cost every gesture's save its count of files.
+ * `ALEPH_SAVE_ASK_AGAIN_MS` sets another: 0 has every save ask.
+ */
+const SAVE_ASK_AGAIN_MS = 100
+
+/**
  * From how many bytes of unheard log another device's change is imported in
  * the jobs process and lands in steps (EA15b part 8c,
  * docs/plans/ea15-the-budgets.md; your answer of 2026-11-15: in place, in
@@ -64,6 +75,7 @@ export function installState(s: SessionOpen): void {
   // Every save checks every one; the e2e harness sets it.
   s.verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
   s.poolBytes = Number(process.env['ALEPH_SAVE_POOL_BYTES'] ?? SAVE_POOL_BYTES)
+  s.askAgainMs = Number(process.env['ALEPH_SAVE_ASK_AGAIN_MS'] ?? SAVE_ASK_AGAIN_MS)
   s.takeJobBytes = Number(process.env['ALEPH_TAKE_JOB_BYTES'] ?? TAKE_JOB_BYTES)
   s.saveJobBlocks = Number(process.env['ALEPH_SAVE_JOB_BLOCKS'] ?? SAVE_JOB_BLOCKS)
   s.foundJobBytes = Number(process.env['ALEPH_FOUND_JOB_BYTES'] ?? FOUND_JOB_BYTES)

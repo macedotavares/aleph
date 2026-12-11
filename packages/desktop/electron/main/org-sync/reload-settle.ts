@@ -263,11 +263,10 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
     ...madeTags,
     ...[...t.trashMoved].flatMap((id) => subtree(db, id)),
   ])
-  yield* reconcileFilingInOrderSteps(
-    db,
-    filing.filter((id) => hasRow.get(id) !== undefined),
-    PASS_STEP,
-  )
+  const filingRows = filing.filter((id) => hasRow.get(id) !== undefined)
+  const outside = unfiledOutside(db, a, t.scope, filingRows)
+  yield* reconcileFilingInOrderSteps(db, filingRows, PASS_STEP)
+  askFiledTogether(db, outside)
   yield
 
   // 16: what the trash holds, after the places the passes changed.
@@ -316,11 +315,167 @@ function linksIn(db: Database, ids: readonly string[]): string[] {
     .all(JSON.stringify(ids), JSON.stringify(ids)) as string[]
 }
 
+/** Whether the read leaves out `file`, or the part of it the texts leave out: a heading there is asked for. */
+const leftOut = (scope: ReadScope, file: string | null): file is string => file !== null && (!scope.files.has(file) || scope.parts?.has(file) === true)
+
+/**
+ * Asks, into `needed`, for each heading of `ids` the read leaves out
+ * (`leftOut`); how many it asked for.
+ */
+function askHeadings(a: Read, scope: ReadScope | undefined, ids: Iterable<string>, needed: Map<string, Set<string>>): number {
+  if (scope === undefined) return 0
+  let asks = 0
+  for (const id of ids) {
+    if (a.order.has(id)) continue
+    const file = scope.where.headingFile(id)
+    if (!leftOut(scope, file)) continue
+    addToSet(needed, file, id)
+    asks++
+  }
+  return asks
+}
+
+/** What the filing may place in the Library with no heading in the read: each page's file, and every page it may place made at their times. */
+interface FiledOutside {
+  files: Map<string, string>
+  same: string[]
+}
+
+/**
+ * Before the filing (pass 15b): the pages of `ids` it may place in the
+ * Library, held nowhere there now, whose headings the read leaves out, each
+ * with its file, read now: `headingFile` answers by the Library's month for
+ * a page filed. And the pages of `ids` held nowhere there made at their
+ * times. Null when there are none, as nearly always.
+ */
+function unfiledOutside(db: Database, a: Read, scope: ReadScope | undefined, ids: readonly string[]): FiledOutside | null {
+  if (scope === undefined) return null
+  const filed = db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+  const files = new Map<string, string>()
+  for (const id of ids) {
+    if (a.order.has(id) || filed.get(id, LIBRARY_BLOCK_ID) !== undefined) continue
+    const file = scope.where.headingFile(id)
+    if (leftOut(scope, file)) files.set(id, file)
+  }
+  if (files.size === 0) return null
+  const same = db
+    .prepare(
+      'SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?)) ' +
+        'AND created_at IN (SELECT created_at FROM blocks WHERE id IN (SELECT value FROM json_each(?))) ' +
+        'AND id NOT IN (SELECT block_id FROM placements WHERE parent_id = ?)',
+    )
+    .pluck()
+    .all(JSON.stringify(ids), JSON.stringify([...files.keys()]), LIBRARY_BLOCK_ID) as string[]
+  return { files, same }
+}
+
+/**
+ * The pages the filing placed in the Library stand among the pages made
+ * with them in the order a load files them, its blocks', the files'
+ * (`sortLibrary` keeps it). The reload files them in the order of the
+ * headings it read, one the read leaves out last: where it placed two or
+ * more made at one time, the heading of each the read leaves out is asked
+ * for (`unfiledOutside`), and the next try ranks it (backlog #102).
+ */
+function askFiledTogether(db: Database, outside: FiledOutside | null): void {
+  if (outside === null) return
+  const made = db.prepare('SELECT b.created_at FROM blocks b JOIN placements p ON p.block_id = b.id WHERE b.id = ? AND p.parent_id = ?').pluck()
+  const byTime = new Map<number, string[]>()
+  for (const id of outside.same) {
+    const at = made.get(id, LIBRARY_BLOCK_ID) as number | undefined
+    if (at === undefined) continue
+    const together = byTime.get(at)
+    if (together === undefined) byTime.set(at, [id])
+    else together.push(id)
+  }
+  const needed = new Map<string, Set<string>>()
+  for (const together of byTime.values()) {
+    if (together.length < 2) continue
+    for (const id of together) {
+      const file = outside.files.get(id)
+      if (file !== undefined) addToSet(needed, file, id)
+    }
+  }
+  if (needed.size > 0) throw new NeedFiles([], needed)
+}
+
+/**
+ * What passes 5 and 6 read for a block with no heading: the first live text
+ * linking it and the first value naming it, each in the order a load reads
+ * the texts, and the headings those answers need that the read leaves out,
+ * by file (`needed`), asked for at once, so the read grows once (E51).
+ */
+function stubLabels(db: Database, a: Read, scope: ReadScope | undefined, names: ReadonlyMap<string, string>) {
+  const linkers = db
+    .prepare(
+      "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
+    )
+    .pluck()
+  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
+  const valuesNaming = db.prepare(
+    'SELECT bp.block_id AS holder, v.value FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? ORDER BY v.rowid',
+  )
+  const nameEmpty = db.prepare("UPDATE block_property_values SET value = ? WHERE ref_block_id = ? AND value = ''")
+  const needed = new Map<string, Set<string>>()
+  const askFor = (ids: Iterable<string>): number => askHeadings(a, scope, ids, needed)
+  const linkIn = (source: string, id: string) => extractInlineLinks((content.get(source) as string | undefined) ?? '').find(([uuid]) => uuid === id)?.[1]
+  return {
+    needed,
+    /** The first live text linking `id`, a text the read leaves out read too: null while one is asked for. */
+    firstLink(id: string): { label: string; at: number } | null {
+      let best: { label: string; at: number } | null = null
+      const sources = linkers.all(id, CODE_KIND) as string[]
+      if (askFor(sources) > 0) return null
+      for (const source of sources) {
+        const at = a.order.get(source) ?? Number.MAX_SAFE_INTEGER
+        if (best !== null && at >= best.at) continue
+        const label = linkIn(source, id)
+        if (label !== undefined) best = { label, at }
+      }
+      return best
+    },
+    /** Whether a live text links `id` with a label. */
+    labelled: (id: string): boolean => (linkers.all(id, CODE_KIND) as string[]).some((source) => linkIn(source, id) !== undefined),
+    /**
+     * The label of the first value naming `id`: its holder's heading first,
+     * then the holder's own order (#103). A label stored empty follows its
+     * node (E22): the node dropped with its holder keeps the name it had
+     * (F7). Holders that agree need no order; null while one the read leaves
+     * out is asked for; undefined when no value names it.
+     */
+    firstValue(id: string): string | null | undefined {
+      const rows = valuesNaming.all(id) as Array<{ holder: string; value: string }>
+      const label = (value: string) => (value !== '' ? value : (names.get(id) ?? value))
+      const [first] = rows
+      if (first === undefined) return undefined
+      if (rows.every((r) => label(r.value) === label(first.value))) return label(first.value)
+      if (askFor(rows.map((r) => r.holder)) > 0) return null
+      let best = { label: label(first.value), at: Number.MAX_SAFE_INTEGER }
+      for (const r of rows) {
+        const at = a.order.get(r.holder) ?? Number.MAX_SAFE_INTEGER
+        if (at < best.at) best = { label: label(r.value), at }
+      }
+      return best.label
+    },
+    /**
+     * `id` made again as `label`, another name than the one its labels
+     * stored empty followed (#103): those labels keep the name their lines
+     * hold, and the node's row empties the ones that follow it (migration
+     * v40's trigger), as a load stores them.
+     */
+    keepLines(id: string, label: string): void {
+      const was = names.get(id)
+      if (was !== undefined && was !== label) nameEmpty.run(was, id)
+    },
+  }
+}
+
 /**
  * Passes 5 and 6 over `candidates`: a block a live text links to (code links
  * none, C3, #1307), with no heading, gets a row labelled as its first link
- * reads and a Library entry; one only a value names gets a row alone
- * (`settleUnheadedBlocks`). A row the load made so, that nothing names any
+ * reads and a Library entry; one only a value names gets a row alone,
+ * labelled as the first value naming it reads (`stubLabels`,
+ * `settleUnheadedBlocks`). A row the load made so, that nothing names any
  * more, goes. Returns the rows made, `STUBS_STEP` a step (EA15b part 4b).
  */
 function* settleNamedSteps(
@@ -332,66 +487,31 @@ function* settleNamedSteps(
   names: ReadonlyMap<string, string>,
 ): Generator<void, string[], void> {
   const made: string[] = []
-  const linkers = db
-    .prepare(
-      "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
-    )
-    .pluck()
-  const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
   const valueLabel = db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ? ORDER BY rowid LIMIT 1').pluck()
   const exists = db.prepare('SELECT 1 FROM blocks WHERE id = ?').pluck()
   const placedAt = db.prepare('SELECT 1 FROM placements WHERE block_id = ? LIMIT 1').pluck()
   const inTrash = db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck()
   const dropBlock = db.prepare('DELETE FROM blocks WHERE id = ?')
-  /** The texts linking a stub to make, which the read leaves out, by file: asked for at once, by heading, so the read grows once (E51). */
-  const needed = new Map<string, Set<string>>()
-  // The first live text linking each, in the order a load reads the texts:
-  // a text in a file the read leaves out, or in the part of one the texts
-  // leave out, read too.
-  const firstLink = (id: string): { label: string; at: number } | null => {
-    let best: { label: string; at: number } | null = null
-    const sources = linkers.all(id, CODE_KIND) as string[]
-    let asks = 0
-    if (scope !== undefined) {
-      for (const source of sources) {
-        if (a.order.has(source)) continue
-        const file = scope.where.headingFile(source)
-        if (file === null || (scope.files.has(file) && scope.parts?.has(file) !== true)) continue
-        addToSet(needed, file, source)
-        asks++
-      }
-    }
-    if (asks > 0) return null
-    for (const source of sources) {
-      const at = a.order.get(source) ?? Number.MAX_SAFE_INTEGER
-      if (best !== null && at >= best.at) continue
-      const label = extractInlineLinks((content.get(source) as string | undefined) ?? '').find(([uuid]) => uuid === id)?.[1]
-      if (label !== undefined) best = { label, at }
-    }
-    return best
-  }
-  /** Whether a live text links `id` with a label. */
-  const labelled = (id: string): boolean =>
-    (linkers.all(id, CODE_KIND) as string[]).some((source) =>
-      extractInlineLinks((content.get(source) as string | undefined) ?? '').some(([uuid]) => uuid === id),
-    )
+  const read = stubLabels(db, a, scope, names)
   const linked: Array<{ id: string; label: string; at: number }> = []
   const valued: Array<{ id: string; label: string }> = []
   for (const id of new Set(candidates)) {
     if (a.byId.has(id) || a.defs.has(id)) continue
     // A block that has its row takes no label (`makeStub` leaves it): whether
-    // a live text links it is all the pass asks, which the index answers and
-    // no file's order does (E51).
+    // a live text or a value names it is all the pass asks, which the index
+    // answers and no file's order does (E51).
     const there = exists.get(id) !== undefined
-    const link = there ? (labelled(id) ? { label: '', at: 0 } : null) : firstLink(id)
-    const value = valueLabel.get(id) as string | undefined
-    if (link !== null) linked.push({ id, ...link })
-    // A label stored empty follows its node (E22): the node dropped with its
-    // holder keeps the name it had (F7).
-    else if (value !== undefined) valued.push({ id, label: value !== '' ? value : (names.get(id) ?? value) })
-    else if (exists.get(id) !== undefined && placedAt.get(id) === undefined && inTrash.get(id) === undefined) dropBlock.run(id)
+    const link = there ? (read.labelled(id) ? { label: '', at: 0 } : null) : read.firstLink(id)
+    if (link !== null) {
+      linked.push({ id, ...link })
+      continue
+    }
+    const value = there ? (valueLabel.get(id) as string | undefined) : read.firstValue(id)
+    if (value === null) continue
+    if (value !== undefined) valued.push({ id, label: value })
+    else if (there && placedAt.get(id) === undefined && inTrash.get(id) === undefined) dropBlock.run(id)
   }
-  if (needed.size > 0) throw new NeedFiles([], needed)
+  if (read.needed.size > 0) throw new NeedFiles([], read.needed)
   // Linked first, by where a load meets the link, as the pass makes them.
   linked.sort((x, y) => x.at - y.at)
   let asked = 0
@@ -400,6 +520,7 @@ function* settleNamedSteps(
     if (++asked % STUBS_STEP === 0) yield
   }
   for (const { id, label } of valued) {
+    if (exists.get(id) === undefined) read.keepLines(id, label)
     makeStub(db, id, label, false, now)
     if (++asked % STUBS_STEP === 0) yield
   }

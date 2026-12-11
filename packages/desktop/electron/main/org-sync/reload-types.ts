@@ -79,6 +79,8 @@ export interface ReadScope {
   ajar?: ReadonlyMap<string, string>
   /** Each heading whose list the texts hold by its window (EA15b part 4c), and its file: the alike children at its start and its end left out, but for a neighbour on each side. */
   windowed?: ReadonlyMap<string, string>
+  /** The trash file whole, as it loads, where the texts hold the entries the read touches (`trashRead`): the order of those trashed in one minute (#105). */
+  trash?: string
 }
 
 /** Headings asked of files, by file: each file is read by those headings and the ones above them. */

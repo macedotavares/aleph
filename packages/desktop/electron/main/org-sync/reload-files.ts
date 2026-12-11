@@ -152,6 +152,7 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
         ...(texts.parts === undefined ? {} : { parts: texts.parts }),
         ...(texts.ajar === undefined ? {} : { ajar: texts.ajar }),
         ...(texts.windowed === undefined ? {} : { windowed: texts.windowed }),
+        trash: reload.trash.after,
       }
       if (kept.need !== null || kept.headings.size > 0) {
         const headings = new Map([...kept.headings].map(([path, ids]) => [path, new Set(ids)]))

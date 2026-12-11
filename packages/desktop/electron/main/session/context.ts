@@ -292,6 +292,7 @@ export interface SessionOpen {
   // `./state.ts`
   verifyEverySave: boolean
   poolBytes: number
+  askAgainMs: number
   takeJobBytes: number
   saveJobBlocks: number
   foundJobBytes: number
