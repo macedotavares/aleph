@@ -69,4 +69,12 @@ export interface RowFacts {
    * mounts. Present on formula rows only, where a keeper runs.
    */
   formula?: KeptFormula
+  /**
+   * The values of the formulas in its text, `{=…}`, each by its key
+   * (`inlineCellKey`), as the main process keeps them (FX5,
+   * docs/plans/fx5-formulas-in-a-sentence.md 2.15): a formula in a sentence
+   * draws its value in the row's first frame. Present only on a row whose
+   * text holds a formula, where a keeper runs and is open.
+   */
+  inline?: Record<string, KeptFormula>
 }

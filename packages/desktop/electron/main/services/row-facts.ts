@@ -10,7 +10,7 @@
 // `row-facts.test.ts` holds each fact to the per-block read it replaces
 // (`getPlaceCount`, `getBlockProperties`) over the writer's cases and walk.
 
-import { FORMULA_KIND, repeatOrgDates, type KeptFormula, type RowFacts, present } from '@aleph/shared'
+import { CODE_KIND, FORMULA_KIND, repeatOrgDates, type KeptFormula, type RowFacts, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
@@ -256,6 +256,13 @@ function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<s
   return { repeats: out, dated }
 }
 
+/** A row's block as its facts read it: its text for the formulas it holds (FX5), where the list's read brought it. */
+interface FactsBlock {
+  id: string
+  kind?: string | null
+  content?: string
+}
+
 /**
  * Give each row its facts, the first `cap` of `rows` in their order: a
  * window's every row (EA10), a whole list's first `ROW_FACTS_CAP`.
@@ -266,7 +273,7 @@ function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<s
  */
 export function attachRowFacts(
   ctx: Ctx,
-  all: Array<{ block: { id: string; kind?: string | null }; facts?: RowFacts }>,
+  all: Array<{ block: FactsBlock; facts?: RowFacts }>,
   places: ReadonlyMap<string, { places: number }>,
   cap = ROW_FACTS_CAP,
 ): void {
@@ -278,8 +285,10 @@ export function attachRowFacts(
   const links = batchLinkFacts(ctx, ids)
   const dates = batchDateFacts(ctx, ids)
   const origins = batchOriginFacts(ctx, ids)
+  const inline = batchInlineFacts(ctx, rows)
   for (const row of rows) {
     const id = row.block.id
+    const held = inline.get(id)
     row.facts = {
       places: places.get(id)?.places ?? 0,
       fields: fields.get(id) ?? 'none',
@@ -290,8 +299,26 @@ export function attachRowFacts(
       ...(dates.dated.has(id) ? { dated: true as const } : {}),
       ...origins.get(id),
       ...formulaFact(ctx, row.block),
+      ...(held !== undefined ? { inline: held } : {}),
     }
   }
+}
+
+const NO_INLINE: ReadonlyMap<string, Record<string, KeptFormula>> = new Map()
+
+/**
+ * The values of the formulas in the rows' texts, by row (FX5 2.15), from
+ * the keeper in one call for them all: the rows whose text holds `{=`, a
+ * formula row and a code block aside, whose braces are their own (2.7).
+ * None with no keeper.
+ */
+function batchInlineFacts(ctx: Ctx, rows: ReadonlyArray<{ block: FactsBlock }>): ReadonlyMap<string, Record<string, KeptFormula>> {
+  if (ctx.formulas === undefined) return NO_INLINE
+  const held: Array<{ id: string; content: string }> = []
+  for (const { block } of rows) {
+    if (block.content?.includes('{=') === true && block.kind !== FORMULA_KIND && block.kind !== CODE_KIND) held.push({ id: block.id, content: block.content })
+  }
+  return held.length === 0 ? NO_INLINE : ctx.formulas.inlineFacts(ctx, held)
 }
 
 /** A formula row's value as the keeper holds it, or pending (FX2); nothing for another row, or with no keeper. */

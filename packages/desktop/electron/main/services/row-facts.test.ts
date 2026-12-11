@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { FORMULA_KIND, generateKeyBetween, present } from '@aleph/shared'
+import { CODE_KIND, FORMULA_KIND, generateKeyBetween, inlineCellKey, present } from '@aleph/shared'
 import { DIRECTOR, HOME, PROJECT, SOURCE, STATUS, STEP, WRITE, seeded, storedFormula, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { openDatabase } from '../db/index.js'
@@ -37,6 +37,7 @@ import { FormulaKeeper } from './formula-kept.js'
 import { setBlockKind } from './search.js'
 import { readTrashWindows } from './trash-view.js'
 import { countTasks } from '../../../src/lib/task.js'
+import { counted } from '../../../test-support/counted.js'
 
 let dir: string
 let db: Database
@@ -289,6 +290,42 @@ describe("a formula row's facts", () => {
     expect(factOf(ctx)).toEqual({ value: { kind: 'number', value: 12 } })
     // Every other row carries none.
     expect(present(getChildrenOf(ctx, [HOME])[0]).filter(r => r.facts?.formula !== undefined).map(r => r.block.id)).toEqual([total])
+  })
+})
+
+// A row whose text holds formulas draws their values from its facts (FX5,
+// `formula-inline.ts`): each by its key, on those rows alone, for the two
+// statements the plan's 2.14 gives a list's first read and none after.
+describe("a sentence's facts", () => {
+  it('carry the value of each formula in the text, on the rows that hold one alone, in two statements the first time and none after', async () => {
+    const plain = ctxOf()
+    const list = createBlock(plain, 'Stock', null, HOME, 'zx').block.id
+    const left = createBlock(plain, '40', null, list, 'a').block.id
+    const one = createBlock(plain, `We have {=[[id:${left}][Left]]*2} left`, null, list, 'b').block.id
+    const two = createBlock(plain, 'Both {=1+1} and {=2+2}', null, list, 'c').block.id
+    createBlock(plain, 'An open brace {= and no more', null, list, 'd')
+    const code = createBlock(plain, '{=1+1}', null, list, 'e').block.id
+    setBlockKind(plain, code, CODE_KIND)
+    const inlineOf = (c: Ctx) => Object.fromEntries(present(getChildrenOf(c, [list])[0]).flatMap(r => (r.facts?.inline === undefined ? [] : [[r.block.id, r.facts.inline]])))
+    // No keeper (a past version), and a keeper not open yet: none.
+    expect(inlineOf(plain)).toEqual({})
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { ...plain, formulas: keeper }
+    expect(inlineOf(ctx)).toEqual({})
+    keeper.open(ctx)
+    await keeper.settled()
+    const own = counted(db, () => getChildrenOf(plain, [list])).runs
+    const first = counted(db, () => inlineOf(ctx))
+    const num = (value: number) => ({ value: { kind: 'number', value } })
+    expect(first.result).toEqual({
+      [one]: { [inlineCellKey(one, `[[id:${left}][Left]]*2`)]: num(80) },
+      [two]: { [inlineCellKey(two, '1+1')]: num(2), [inlineCellKey(two, '2+2')]: num(4) },
+    })
+    // Which of the rows have a place, and the linked node's cell: two statements beyond the list's own.
+    expect(first.runs).toBe(own + 2)
+    const again = counted(db, () => inlineOf(ctx))
+    expect(again.result).toEqual(first.result)
+    expect(again.runs).toBe(own)
   })
 })
 

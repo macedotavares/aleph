@@ -3,7 +3,7 @@
 // sets are held to (`electron/main/change-sets.test.ts`).
 
 import { describe, expect, it } from 'vitest'
-import { formulaCellKey, type ChangeSet } from '@aleph/shared'
+import { formulaCellKey, inlineCellKey, type ChangeSet } from '@aleph/shared'
 import { CLIPPINGS_TOPIC, DAYS_TOPIC, FORMULAS_TOPIC, SEMANTIC_STATUS_TOPIC, TRAILS_TOPIC, landingFor, mergeChanges, type OnScreen } from './land-changes.js'
 
 const B = (n: number) => `fa000000-0000-4000-a000-00000000000${n}`
@@ -92,6 +92,19 @@ describe('the landing of a change set', () => {
     const off = land({ formulas: [formulaCellKey(B(8), B(7))] })
     expect(off.lists).toEqual([])
     expect(off.topics).toContain(`formula:${formulaCellKey(B(8), B(7))}`)
+  })
+
+  it('reads the value of a formula in a sentence where a change set names its key, and no row for it (FX5)', () => {
+    // The sentence's row is on screen, in the list a formula row there would have read again.
+    const key = inlineCellKey(B(3), '[[id:x][Left]]*2')
+    const named = land({ formulas: [key] })
+    expect(named.topics).toContain(`formula:${key}`)
+    expect(named.topics).not.toContain(`children:${B(1)}`)
+    expect(named.lists).toEqual([])
+    expect(named.rows).toEqual([])
+    expect(land({ formulas: [key] }, screen({ byRow: new Set([B(1)]) })).rows).toEqual([])
+    // Named beside a formula row, the row's list alone is read again.
+    expect(land({ formulas: [key, B(3)] }).lists).toEqual([B(1)])
   })
 
   it('reads every value and every list on screen when the keeper is rebuilt (FX2)', () => {

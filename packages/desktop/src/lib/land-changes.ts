@@ -40,7 +40,7 @@
 //   a list on screen, or a list of entries, whose rows link to a node whose
 //   tags changed, or one that went to the trash or came back, is read again.
 
-import { cellKeyParts, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
+import { cellKeyParts, inlineKeyParts, type ChangeSet, type ChangeSetGlobal } from '@aleph/shared'
 
 /** Several change sets as one: what they changed, together. */
 export interface Changes {
@@ -281,9 +281,10 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
 /**
  * A formula whose value changed (FX2): its cell reads it again, and its rows
  * on screen are read again with the blocks named, for their facts; a
- * property's value (a cell's key, FX4) reads its node's row. The keeper
- * rebuilt: every value, and every list on screen. Returns the blocks whose
- * rows a list on screen reads again.
+ * property's value (a cell's key, FX4) reads its node's row; a formula in
+ * a sentence (its key, FX5) raises its topic alone. The keeper rebuilt:
+ * every value, and every list on screen. Returns the blocks whose rows a
+ * list on screen reads again.
  */
 function landFormulas(c: Changes, screen: OnScreen, rows: ReadonlySet<string>, lists: Set<string>, topics: Set<string>): ReadonlySet<string> {
   for (const id of c.formulas) topics.add(`${FORMULA_PREFIX}${id}`)
@@ -293,7 +294,8 @@ function landFormulas(c: Changes, screen: OnScreen, rows: ReadonlySet<string>, l
   }
   if (c.formulas.size === 0) return rows
   const listed = new Set(rows)
-  for (const id of c.formulas) listed.add(cellKeyParts(id)?.holder ?? id)
+  // A formula in a sentence draws from its key's topic (FX5 2.15): no row is read again for it.
+  for (const id of c.formulas) if (inlineKeyParts(id) === null) listed.add(cellKeyParts(id)?.holder ?? id)
   return listed
 }
 

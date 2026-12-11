@@ -326,6 +326,14 @@ Tests: a list of rows, two with formulas, gets `inline` on those two alone, with
 
 Check: `pnpm test:guarded` on the two test files, green.
 
+**As built (2026-12-11).**
+
+- **`RowFacts.inline`** is a record of key to value, present on a row whose text holds at least one formula, where a keeper runs and is open. A row whose text holds `{=` and no formula carries none. Nor does any row between a rebuild and its open; that open ends by telling the windows every value changed (`heard('all')`), every list on screen is read again, and the rows carry them then.
+- **`attachRowFacts`** sends the rows whose text holds `{=`, a formula row and a code block aside, to `ctx.formulas.inlineFacts` in one call (`batchInlineFacts`). It passes no word on which rows have a place: a list of entries (References, a tag's page, the Trash) can hold a value with none, so the keeper's one statement says it for the rows new to it. The three callers (`getChildren`, `finishWindow`, `finishRows`, by Codebase-Memory and grep alike) pass rows whose blocks carry their text.
+- **Rows past `ROW_FACTS_CAP`** carry no facts, as before; a chip there reads its key (step 8's hook, by `read_formula_values`).
+- **`landFormulas`** leaves a sentence's key out of the blocks whose rows are read again. Before, the key itself joined that set and matched no row, so the outcome is the same; the set no longer takes an entry that names nothing.
+- **Tests**: `row-facts.test.ts`, "a sentence's facts": two rows of five carry `inline` (a row with an open brace alone, a code block and a plain row carry none), none with no keeper or before its open, the list's own statements plus 2 the first time and the list's own alone after. `land-changes.test.ts`: a sentence's key raises `formula:<key>`, no list and no row, with the row on screen; beside a formula row's id, that row's list alone. The two files: 78 tests, 2 of them new.
+
 ### Step 6. The snapshot and the MCP. fable/high, M
 
 Files: `packages/shared/src/types/snapshot.ts`, `packages/shared/src/snapshot-format.ts` (+ test); new `packages/desktop/electron/main/org-sync/snapshot-inline.ts`; `org-sync/snapshot.ts`, its test; `docs/formats/snapshot-and-captures.md`; `electron/main/services/connection-formulas.ts`, `connection-tools.ts` (+ test).
