@@ -3,6 +3,8 @@
 // file keeps your order, so every edit (Enter, Tab, a paste) still acts in
 // it. Hide completed leaves done tasks out of the list. Show puts fields'
 // values at each row's end, and a search node's results' paths above them.
+// Layout lays the rows out as the outline or as a document
+// (docs/plans/document-view.md); it orders nothing.
 
 import type { Database } from 'better-sqlite3'
 import { buildPropertySlugIndex, propertyDrawerKey } from '@aleph/org'
@@ -14,12 +16,14 @@ import { FIELDS_KIND,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   formatViewGroup,
+  formatViewLayout,
   formatViewShow,
   formatViewSort,
   formatViewWhere,
   isNoView,
   parseViewFilter,
   parseViewGroup,
+  parseViewLayout,
   parseViewShow,
   parseViewSort,
   parseViewWhere,
@@ -43,7 +47,8 @@ import { shownLabel } from './value-labels.js'
 import { deferredLabelsFrom } from './labels.js'
 import { computedShown, formulaValueShown } from './view-formulas.js'
 
-interface ViewRow {
+/** A row of `block_views`, as the views and the writer read it. */
+export interface ViewRow {
   block_id: string
   sort_by: string | null
   sort_property_id: string | null
@@ -53,6 +58,7 @@ interface ViewRow {
   show_fields: string | null
   show_path: number
   where_query: string | null
+  layout: string | null
 }
 
 /** `show_fields` read back: a list of ids, or null for the default. */
@@ -77,11 +83,18 @@ function toView(r: ViewRow): BlockView | null {
     showFields: readShowFields(r.show_fields),
     showPath: r.show_path === 1,
     ...(r.where_query === null ? {} : { where: parseViewWhere(r.where_query) }),
+    ...layoutOf(r.layout),
   }
   return isNoView(view) ? null : view
 }
 
-const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query'
+/** A stored or written layout as the view's field: none for the outline. */
+function layoutOf(text: string | null | undefined): Pick<BlockView, 'layout'> {
+  const layout = parseViewLayout(text)
+  return layout === null ? {} : { layout }
+}
+
+const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout'
 
 /** A view's row in `block_views`, its shown list settled; null when nothing is left. */
 function viewRowValues(view: BlockView): {
@@ -93,6 +106,7 @@ function viewRowValues(view: BlockView): {
   showFields: string | null
   showPath: number
   where: string | null
+  layout: string | null
 } | null {
   const settled = withShowSettled(view)
   if (isNoView(settled)) return null
@@ -105,12 +119,13 @@ function viewRowValues(view: BlockView): {
     showFields: settled.showFields === null ? null : JSON.stringify(settled.showFields),
     showPath: settled.showPath ? 1 : 0,
     where: formatViewWhere(settled.where),
+    layout: formatViewLayout(settled.layout),
   }
 }
 
 const INSERT_VIEW =
-  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, updated_at) ' +
-  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, updated_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 
 /** Writes a block's view row, or takes it away when the view holds nothing. */
 export function writeViewRow(db: Database, blockId: string, view: BlockView | null, now: number): void {
@@ -120,7 +135,7 @@ export function writeViewRow(db: Database, blockId: string, view: BlockView | nu
     return
   }
   statement(db, INSERT_VIEW).run(
-    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, row.where, now,
+    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, row.where, row.layout, now,
   )
 }
 
@@ -234,7 +249,14 @@ export function applyLibraryView(db: Database, settings: LibrarySettings, now: n
 
 /** A block's view as the load reads it from the drawer; a field `resolve` can't name is dropped. */
 export function readDrawerView(
-  block: { viewSort: string | null; viewGroup: string | null; viewFilter: string | null; viewWhere?: string | null; viewShow: string | null },
+  block: {
+    viewSort: string | null
+    viewGroup: string | null
+    viewFilter: string | null
+    viewWhere?: string | null
+    viewShow: string | null
+    viewLayout?: string | null
+  },
   resolve: (key: string) => string | null,
 ): BlockView | null {
   const sort = block.viewSort === null ? null : parseViewSort(block.viewSort)
@@ -253,6 +275,7 @@ export function readDrawerView(
       show === null ? null : [...new Set(show.fieldKeys.map(resolve).filter((id): id is string => id !== null))],
     showPath: show?.path === true,
     ...(block.viewWhere == null ? {} : { where: parseViewWhere(block.viewWhere) }),
+    ...layoutOf(block.viewLayout),
   })
   return isNoView(view) ? null : view
 }
@@ -268,9 +291,10 @@ export function viewDrawerValues(
     showFields: string[] | null
     showPath: boolean
     where?: string | null
+    layout?: string | null
   },
   key: (propertyId: string) => string | null,
-): { sort: string | null; group: string | null; filter: string | null; where: string | null; show: string | null } | null {
+): { sort: string | null; group: string | null; filter: string | null; where: string | null; show: string | null; layout: string | null } | null {
   const by = view.sortBy as ViewSortKey | null
   const sortKey = by === 'field' && view.sortPropertyId !== null ? key(view.sortPropertyId) : null
   const sort = by === null ? null : formatViewSort({ by, propertyId: view.sortPropertyId, desc: view.sortDesc }, sortKey)
@@ -291,7 +315,10 @@ export function viewDrawerValues(
   const isDefault = !view.showPath && fieldKeys.length === fallback.length && fieldKeys.every((k, i) => k === fallback[i])
   const show = isDefault ? null : formatViewShow(view.showPath, fieldKeys)
   const where = view.where ?? null
-  return sort === null && group === null && filter === null && where === null && show === null ? null : { sort, group, filter, where, show }
+  const layout = formatViewLayout(parseViewLayout(view.layout))
+  return sort === null && group === null && filter === null && where === null && show === null && layout === null
+    ? null
+    : { sort, group, filter, where, show, layout }
 }
 
 // --- a list in its view --------------------------------------------------------

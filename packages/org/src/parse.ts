@@ -176,7 +176,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
 type TextKey =
   | 'propValuesMode' | 'propSetBy' | 'propDefault' | 'propInverse' | 'kind' | 'clipPlace' | 'clipDocument'
   | 'origin' | 'changedBy' | 'madeAt' | 'geo' | 'radius' | 'role' | 'queryJson' | 'trailFrom' | 'trailTo'
-  | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'templateTag' | 'templateSourceId'
+  | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'viewLayout' | 'templateTag' | 'templateSourceId'
   | 'propertyOf' | 'color'
 
 /**
@@ -206,6 +206,8 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
   ':FILTER:': 'viewFilter',
   ':FILTER_QUERY:': 'viewWhere',
   ':SHOW:': 'viewShow',
+  // How the list lays its rows out (docs/plans/document-view.md).
+  ':LAYOUT:': 'viewLayout',
   ':TEMPLATE_TAG:': 'templateTag',
   ':TEMPLATE_SOURCE:': 'templateSourceId',
   ':PROPERTY:': 'propertyOf',

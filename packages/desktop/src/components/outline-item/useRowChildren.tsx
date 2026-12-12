@@ -5,7 +5,7 @@ import { entryRowKeys, viewEntries } from '../../lib/view-rows.js'
 import { useOwnRowsArrive } from '../../lib/definition-rows.js'
 import { useMemo } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
-import { LIST_FIRST_WINDOW, FIELDS_KIND, present } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, FIELDS_KIND, present, type TagContainerKind } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -13,10 +13,11 @@ import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import { NO_KEYS, addFieldKey } from './row-shared'
+import { documentRowClasses, rowDocument } from '../../contexts/DocumentLayoutContext.js'
 
 export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<typeof useRowShape>, fromStructure: ReturnType<typeof useRowStructure>) {
   const { item, parentBlockId } = props
-  const { effectiveCollapseKey, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
+  const { decoration, docDepth, documentLayout, effectiveCollapseKey, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
   const {
     addTagSlotRow,
     children,
@@ -35,16 +36,11 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
     wantChildren,
   } = fromStructure
 
-  // How many of the tasks directly under this row are done (O8), on any row
-  // that has some, open or collapsed: "2/5", right after the text.
-  // A closed row its list brought counts its tasks from its facts.
-  // A long list held in part counts from its facts too: its rows aren't all here.
+  // How many of the tasks directly under this row are done (O8): "2/5", right after the text. A closed row, or a list held in part, counts from its facts.
   const taskCount = isSearchKind || (readsChildren && !childrenLoading && moreChildren === 0) ? countTasks(children) : (rowFacts?.tasks ?? countTasks(children))
   const taskCountLabel = taskCount.total > 0 ? `${taskCount.done}/${taskCount.total}` : undefined
 
-  // The children as the view lays them out (V1), and their keys in that
-  // order for the visible-rows model (`lib/visible-rows.ts`): registered
-  // from inside the row's body by `<RowList>`, so they sit under this row.
+  // The children as the view lays them out (V1), and their keys in that order for the visible-rows model.
   const listedChildren = ownRows.listed
   const entries = viewEntries(listedChildren)
   const moreKey = `stop:more:${item.block.id}`
@@ -88,29 +84,61 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
   // written lists take none.
   const tagSlotAddRow =
     slotKind !== null && !collapsed && (!readOnly || isDrawnTemplate(item.block.id)) ? (
-      slotKind === FIELDS_KIND ? (
-        // Fields' + takes typing, the caret sent here after a field's pick: a
-        // letter starts the next field with it, Enter adds an empty one, ↑/↓
-        // and Escape leave (your answer of 2026-11-13). No stop for the
-        // arrows passing by: a tag keeps its two, its row and its Fields.
-        <>
-          <AddBlockRow
-            label="Add field"
-            onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)}
-            onType={(char) => {
-              void typeHeldKeysInto(
-                (editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined,
-                () => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey),
-                char,
-              )
-            }}
-            focusKey={addFieldKey(item.block.id)}
-          />
-        </>
-      ) : (
-        <AddBlockRow label="Add template content" onAdd={() => addTagSlotRow(parentBlockId, slotKind, effectiveCollapseKey)} />
-      )
+      <TagSlotAddRow
+        slotKind={slotKind}
+        parentBlockId={parentBlockId}
+        collapseKey={effectiveCollapseKey}
+        blockId={item.block.id}
+        addTagSlotRow={addTagSlotRow}
+      />
     ) : null
 
-  return { childKeys, entries, fillChildren, firstRun, listedChildren, showMore, tagSlotAddRow, taskCountLabel, valuesArrive, valuesKeys }
+  // The document's dress (docs/plans/document-view.md): a decoration of this row, its rows open whatever the fold.
+  const doc = documentRowClasses(docDepth, fromStructure.hasChildren && documentLayout?.search !== true)
+  const classes = [decoration.dayHeading === true ? 'is-day-heading' : null, doc].filter((c) => c !== null)
+  const itemClass = classes.length === 0 ? undefined : classes.join(' ')
+  const childDocument = rowDocument(item.block, isSearchKind, documentLayout)
+
+  return {
+    childDocument,
+    childKeys,
+    entries,
+    fillChildren,
+    firstRun,
+    inDocument: doc !== null,
+    itemClass,
+    listedChildren,
+    showMore,
+    tagSlotAddRow,
+    taskCountLabel,
+    valuesArrive,
+    valuesKeys,
+  }
+}
+
+interface TagSlotAddRowProps {
+  slotKind: TagContainerKind
+  parentBlockId: string
+  collapseKey: string | null
+  blockId: string
+  addTagSlotRow: (tagId: string, kind: TagContainerKind, openKey: string | null) => Promise<void>
+}
+
+function TagSlotAddRow({ slotKind, parentBlockId, collapseKey, blockId, addTagSlotRow }: TagSlotAddRowProps) {
+  const add = () => addTagSlotRow(parentBlockId, slotKind, collapseKey)
+  if (slotKind !== FIELDS_KIND) return <AddBlockRow label="Add template content" onAdd={add} />
+  // Fields' + takes typing, the caret sent here after a field's pick: a
+  // letter starts the next field with it, Enter adds an empty one, ↑/↓
+  // and Escape leave (your answer of 2026-11-13). No stop for the
+  // arrows passing by: a tag keeps its two, its row and its Fields.
+  return (
+    <AddBlockRow
+      label="Add field"
+      onAdd={add}
+      onType={(char) => {
+        void typeHeldKeysInto((editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined, add, char)
+      }}
+      focusKey={addFieldKey(blockId)}
+    />
+  )
 }

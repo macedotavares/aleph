@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { isDrawnTemplate } from '../lib/tag-slots.js'
 import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
+import { DocumentLayoutContext } from '../contexts/DocumentLayoutContext.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
@@ -31,7 +32,8 @@ import { ReferencesSection } from './ReferencesSection.js'
 import { InheritedFieldRows } from './InheritedFieldRows.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import { GroupHead } from './GroupHead.js'
-import { Fragment, memo } from 'react'
+import { ChildEntries } from './outline-item/ChildEntries.js'
+import { memo } from 'react'
 import { AttachmentLightbox } from './AttachmentLightbox.js'
 import { LinkToolbar } from './LinkToolbar.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
@@ -258,12 +260,24 @@ function OutlineItemRow(props: OutlineItemProps) {
     switchPreviewOf,
   } = menu
 
-  const { childKeys, entries, fillChildren, firstRun, listedChildren, showMore, tagSlotAddRow, taskCountLabel, valuesArrive, valuesKeys } = childRows
+  const {
+    childDocument,
+    childKeys,
+    entries,
+    fillChildren,
+    firstRun,
+    inDocument,
+    itemClass,
+    listedChildren,
+    showMore,
+    tagSlotAddRow,
+    taskCountLabel,
+    valuesArrive,
+    valuesKeys,
+  } = childRows
 
-  // Calendar blocks get a simplified, non-editable render. The display
-  // label comes from the decoration's `contentLabel` field — for day
-  // blocks this is the formatted "Friday, 8 May" form, for year/month
-  // it's the raw content (year string or month name).
+  // Calendar blocks render read only, labelled by the decoration's `contentLabel`:
+  // a day as "Friday, 8 May", a year or a month as its content.
   if (isCalendarBlock) {
     const displayLabel = decoration.contentLabel ?? item.block.content
     return (
@@ -455,7 +469,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         foldShows={foldShows}
         holds={bulletHasHiddenContent}
         pillMode={isPill || isVirtualPill}
-        {...(decoration.dayHeading === true ? { itemClassName: 'is-day-heading' } : {})}
+        {...(itemClass !== undefined ? { itemClassName: itemClass } : {})}
         {...((isPill && isEditingPill) ||
         isVirtualPill ||
         taskState !== null ||
@@ -772,7 +786,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         // async, the references panel's useBlockReferences fetches async.
         // Skipping the height entrance animation prevents the
         // animation-locks-at-loading-height stagger we hit before.
-        asyncBelow={portalLinkId !== null || referencesOpen}
+        asyncBelow={portalLinkId !== null || referencesOpen || inDocument}
         below={
           portalLinkId !== null ||
           referencesOpen ||
@@ -783,7 +797,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           hasSettingsRows ||
           tagSlotAddRow !== null ||
           belowSlotAppend != null ? (
-            <>
+            <DocumentLayoutContext.Provider value={null}>
               {hasSettingsRows &&
                 !collapsed &&
                 (isPropertyDefinition ? (
@@ -835,44 +849,25 @@ function OutlineItemRow(props: OutlineItemProps) {
               )}
               {viewSlot}
               <RowList rank={[RANK.children]} keys={childKeys} fill={fillChildren} />
-              {hasChildren &&
-                !collapsed &&
-                entries.map((entry) => {
-                  // A list with a view shows in its order, a group's head before
-                  // its first row (V1, docs/plans/views.md).
-                  if (entry.kind === 'group') {
-                    return (
-                      <GroupHead
-                        key={`group:${entry.group.key}`}
-                        group={entry.group}
-                        parentBlockId={item.block.id}
-                        ancestorIds={[...ancestorIds, item.block.id]}
-                        onHoist={onHoist}
-                      />
-                    )
-                  }
-                  const shown =
-                    listedChildren === children
-                      ? drawChild(entry.item, entry.index, entry.prev)
-                      : drawChild(
-                          entry.item,
-                          children.indexOf(entry.item),
-                          entry.prev !== undefined ? entry.prev : (listedChildren[entry.index - 1] ?? null),
-                          listedChildren,
-                        )
-                  return firstRun !== null && entry.index === firstRun - 1 ? (
-                    <Fragment key={entry.item.block.id}>
-                      {shown}
-                      {showMore}
-                    </Fragment>
-                  ) : (
-                    shown
-                  )
-                })}
-              {hasChildren && !collapsed && firstRun === null && showMore}
+              <DocumentLayoutContext.Provider value={childDocument}>
+                {hasChildren && !collapsed && (
+                  <ChildEntries
+                    entries={entries}
+                    children={children}
+                    listedChildren={listedChildren}
+                    firstRun={firstRun}
+                    showMore={showMore}
+                    drawGroup={(group) => (
+                      <GroupHead group={group} parentBlockId={item.block.id} ancestorIds={[...ancestorIds, item.block.id]} onHoist={onHoist} />
+                    )}
+                    drawChild={drawChild}
+                  />
+                )}
+                {hasChildren && !collapsed && firstRun === null && showMore}
+              </DocumentLayoutContext.Provider>
               {tagSlotAddRow}
               {belowSlotAppend}
-            </>
+            </DocumentLayoutContext.Provider>
           ) : null
         }
       />

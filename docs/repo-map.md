@@ -9,11 +9,11 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 713, most imported first.
+Showing 50 of 717, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 266 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 87 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 79 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
@@ -22,8 +22,8 @@ Showing 50 of 713, most imported first.
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
+- `Block` (interface) packages/shared/src/types/block.ts, 27 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 27 files
-- `Block` (interface) packages/shared/src/types/block.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 24 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
@@ -34,10 +34,10 @@ Showing 50 of 713, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 21 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 20 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 20 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1649, most imported first.
+Showing 60 of 1651, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 143 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 122 files
@@ -198,7 +198,7 @@ Showing 60 of 1649, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1790, most imported first.
+Showing 60 of 1796, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 144 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
@@ -207,7 +207,7 @@ Showing 60 of 1790, most imported first.
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 45 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 40 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
-- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 27 files
+- `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 28 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 21 files
 - `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 19 files

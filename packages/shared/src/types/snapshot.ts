@@ -1,6 +1,7 @@
 import type { Emphasis } from '../org-code.js'
 import type { BlockKind, PrimitiveType, TaskState } from './block.js'
 import type { TagColorValue } from './tag-color.js'
+import type { ViewLayout } from './view.js'
 
 // The graph as the phone reads it (M2, docs/plans/m2-snapshot-and-captures.md):
 // a snapshot the desktop writes whole into the workspace folder's `.aleph/`
@@ -111,6 +112,12 @@ export interface SnapshotNode {
    * no further than the list's own rows when `ownRows`.
    */
   filter?: SnapshotFilter
+  /**
+   * How its rows lay out, when not as the outline (`:LAYOUT:`,
+   * docs/plans/document-view.md): the phone reads a node in Document as the
+   * desktop does, and draws a layout it lacks as the outline.
+   */
+  layout?: ViewLayout
 }
 
 /**

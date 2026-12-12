@@ -3,6 +3,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { listingRow } from '../lib/decoration.js'
 import { renderLinksHTML } from '../lib/render-links.js'
 import { OutlineItem } from './OutlineItem.js'
+import { useDocumentLayout } from '../contexts/DocumentLayoutContext.js'
 
 // A group's head in a list's view (V1, docs/plans/views.md). A value that is
 // a node heads its group as that node's row (rule §10), in a header's
@@ -20,10 +21,16 @@ interface GroupHeadProps {
 }
 
 export function GroupHead({ group, parentBlockId, ancestorIds, onHoist }: GroupHeadProps) {
-  if (group.nodeId === null) {
-    return <div className="view-group-label">{group.label}</div>
-  }
-  return <NodeHead nodeId={group.nodeId} label={group.label} parentBlockId={parentBlockId} ancestorIds={ancestorIds} onHoist={onHoist} />
+  // In a document (docs/plans/document-view.md) a group's head reads as a
+  // section heading over the rows it heads.
+  const inDocument = useDocumentLayout() !== null
+  const head =
+    group.nodeId === null ? (
+      <div className="view-group-label">{group.label}</div>
+    ) : (
+      <NodeHead nodeId={group.nodeId} label={group.label} parentBlockId={parentBlockId} ancestorIds={ancestorIds} onHoist={onHoist} />
+    )
+  return inDocument ? <div className="doc-group">{head}</div> : head
 }
 
 function NodeHead({

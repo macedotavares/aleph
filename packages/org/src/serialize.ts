@@ -242,6 +242,8 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
     // search node's `:QUERY:` holds one; Emacs keeps it as any key.
     if (view.where != null) out.push(`:FILTER_QUERY: ${view.where}\n`)
     if (view.show !== null) out.push(`:SHOW: ${view.show}\n`)
+    // How the rows lay out (docs/plans/document-view.md); the outline writes nothing.
+    if (view.layout != null) out.push(`:LAYOUT: ${view.layout}\n`)
   }
   if (templateTag !== undefined && templateTag !== '') {
     out.push(`:TEMPLATE_TAG: ${templateTag}\n`)

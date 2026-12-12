@@ -37,7 +37,7 @@ import {
 import { statement } from '../db/statements.js'
 import { readIndexZone } from '../org-file-state.js'
 import { readNames } from '../services/names.js'
-import { readShowFields, viewDrawerValues } from '../services/views.js'
+import { readShowFields, viewDrawerValues, type ViewRow } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { shownLabel } from '../services/value-labels.js'
@@ -246,6 +246,8 @@ interface ViewFact {
   showPath: boolean
   /** The filter's query, as `:FILTER_QUERY:` writes it (docs/plans/view-filter.md). */
   where: string | null
+  /** The layout, as `:LAYOUT:` writes it (docs/plans/document-view.md); null for the outline. */
+  layout: string | null
 }
 
 /** The definitions a view names. */
@@ -636,19 +638,9 @@ export class SerializeModel {
     // a rename moves them as it moves a value's.
     for (const r of statement(
       db,
-      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query FROM block_views ' +
+      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout FROM block_views ' +
         `WHERE 1${where('block_id')}`,
-    ).all() as Array<{
-      block_id: string
-      sort_by: string | null
-      sort_property_id: string | null
-      sort_desc: number
-      group_property_id: string | null
-      hide_done: number
-      show_fields: string | null
-      show_path: number
-      where_query: string | null
-    }>) {
+    ).all() as ViewRow[]) {
       const fact: ViewFact = {
         sortBy: r.sort_by,
         sortPropertyId: r.sort_property_id,
@@ -658,6 +650,7 @@ export class SerializeModel {
         showFields: readShowFields(r.show_fields),
         showPath: r.show_path === 1,
         where: r.where_query,
+        layout: r.layout,
       }
       this.viewOf.set(r.block_id, fact)
     }

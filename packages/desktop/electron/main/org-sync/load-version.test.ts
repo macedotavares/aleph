@@ -140,7 +140,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // marker inside one opens and closes no span, and its plain text is `{=` + its body with each link by its label + `}`,
 // where 38 read the heading's markers as Org does, so a label and the search words of such a heading differ. The
 // corpus's Budget holds three: one with a link, two in one heading, one inside bold.
-const RECORDED = { version: 39, digest: '5f7d76371fbeb25d' }
+// Version 40 reads a list's `:LAYOUT:` (docs/plans/document-view.md, migration v54), which a load
+// before it took for a field of the node's. The corpus's Project lays out as a document.
+const RECORDED = { version: 40, digest: '0838698f043589b8' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

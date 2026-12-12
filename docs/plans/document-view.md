@@ -9,8 +9,11 @@ Backlog macedotavares/aleph-backlog#133 and #137, from the brainstorm of
 - **#137**: the document view exports as a typeset PDF, Markdown or Word,
   and prints.
 
-**Status: planned 2026-12-09** (cloud, `claude/ecstatic-hamilton-n6gj8c`).
-Not built. Three questions come before code.
+**Status: parts 1 and 2 built 2026-12-12** (desktop, with the layout in
+the phone's snapshot). Parts 3 and 4 (#137) and part 5 (the phone) wait.
+The three questions were answered on 2026-12-12 (below); the reading of a
+search node's results is the one question still open (Search results as a
+document).
 
 ## What exists
 
@@ -77,6 +80,55 @@ Not built. Three questions come before code.
     of their own (`packages/export`), as a new capability does, and X1's
     export takes them up when it comes.
 
+## Built (2026-12-12)
+
+- **The setting**: `BlockView.layout`, `ViewLayout` in `@aleph/shared`'s
+  `types/view.ts`: `outline | document | tabs | cards`, with `document`
+  drawn today (`BUILT_LAYOUTS`; a layout this build lacks is kept as
+  written and drawn as the outline, `viewLayout`). Absent for the outline,
+  which writes nothing. `block_views.layout` (migration v54), `:LAYOUT:` in
+  the drawer after `:SHOW:` (LOAD_VERSION 40, the corpus's Project). #49's
+  tabs and #1583's cards add their renderer and a segment in View…'s
+  Layout row; nothing else changes shape.
+- **View…**: Layout, Outline or Document, last on the options' line so
+  Sort and Group keep theirs (the 2026-11-20 layout). Not on the Library,
+  which files itself. The chip names it "Document". The switch
+  cross-fades the list (`crossFade`, which now waits for an async switch
+  until the rows show in their new dress, or 300 ms).
+- **The dress** is a decoration of `OutlineItem` (rule §10):
+  `contexts/DocumentLayoutContext.tsx` names the node laid out as a
+  document; each row of the tree under it reads its depth from its path
+  and takes classes on its item (`doc-row`, `doc-heading doc-depth-N` or
+  `doc-paragraph`, `outliner.css`). A row in a document is open whatever
+  its fold, and its rows show at once (no grow, under the fade). What a row
+  shows besides its rows (its fields, references, a portal) stands in no
+  document. A row whose own view is Document starts a document of its own
+  for its rows, on a page or opened as a row; a page's rows take the
+  page's (`OutlinerInner`), a day's page as any other (by the same path; no
+  test walks a day yet).
+- **Headings past depth 3** (your answer 1): 23, 21, 19 and 17 px at the
+  base size, then the body's size, semibold. The lines are whole pixels
+  so a task's box centres on the heading's capitals (measured 0.25 px, and
+  0.5 px on a paragraph, both themes; bound 0.75).
+- **Editing** is the row's own: typing, Enter, Backspace's merge, Tab and
+  Shift+Tab, the sweep, undo, saves, all unchanged. A Tab that gives a
+  paragraph rows turns it into a heading at once.
+
+## Search results as a document (the open question)
+
+Your answer 3 put search nodes' results under Layout too. Results come
+from many places and share no hierarchy, so the from-scratch reading taken
+(the session's, 2026-12-12) is: **each result is a paragraph of its own
+text**, in the search's order, its rows left closed (a result is where its
+node stands; open it to read it whole); when the view groups the results,
+each group's head reads as a section heading over the results it heads.
+The results stay editable, each its row's own editor. What you'd see: a
+search for "point" reads as a short column of paragraphs, one a match.
+The other way, each result as a section with its own rows under it, reads
+more of each node but can open a whole subtree per result, which a search
+of hundreds of results would draw at once. This is yours to confirm or
+change.
+
 ## States and motion
 
 - **Choosing Document in View…** cross-fades the list into the document,
@@ -87,7 +139,13 @@ Not built. Three questions come before code.
 - **Print and export** open the system's dialogs. A long export shows the
   status line's progress (D145), and its end says where the file went.
 - **An empty node in Document** shows its title and an empty paragraph to
-  type in.
+  type in. Built as the outline's + row under the title, which takes the
+  first keystroke.
+- **Built**: the switch both ways cross-fades as above; a row's text, a
+  heading made by Tab and a paragraph made by Enter change in place at once
+  (motion rules 1 and 6), and rows arriving and leaving by Enter, Backspace
+  or a Tab keep the outline's own motion; the dress itself has no motion.
+  Reduced motion takes the fade at `quick`, as every view fade.
 
 ## Parts
 
@@ -102,6 +160,10 @@ Not built. Three questions come before code.
 5. **The phone**: reading a node in Document, in its own row drawing.
 
 ## Questions before code
+
+Answered 2026-12-12 (macedotavares/aleph-backlog#133): 1, still headings,
+ever smaller; 2, the app's own faces; 3, search results too (read as
+above, Search results as a document).
 
 1. **Headings past depth 3**: should rows deeper than three levels read as
    headings too (smaller and smaller), or as a bulleted list under the

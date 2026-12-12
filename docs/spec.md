@@ -3849,7 +3849,7 @@ values from the other side. Under References sits Related (§11.17).
 
 V1, 2026-10-09 (`docs/plans/views.md`). How the list under a block shows:
 a view, set on a parent or a search node and kept in the file on it
-(`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, §15). The file keeps your order.
+(`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, `:LAYOUT:`, §15). The file keeps your order.
 
 - **View…**, on the row menu, the page title's and the palette, and on a
   button at the title's top right (shown while the pointer is over the
@@ -3905,6 +3905,21 @@ a view, set on a parent or a search node and kept in the file on it
 - **Paths**, on a search node: each result's path above it, as a
   References entry's: its place outside the Library, the oldest if it has
   several; a crumb opens that place. `:SHOW: path` in the file.
+- **Layout** (since 2026-12-12, `docs/plans/document-view.md`): Outline
+  or Document, last on the options' line; `:LAYOUT: document` in the
+  drawer, nothing for the outline. In Document the node's rows read as
+  continuous text under its title, every row open: a row with rows under
+  it is a heading at its depth (smaller at each level, the body's size
+  from the fifth), a row with none a paragraph, with no bullets, indent or
+  guides. A task keeps its box, a code block and a quote their look, and a
+  clone reads as its node's text with its rows. Each paragraph is the row's
+  own editor: typing, Enter, Backspace at the start and Tab or Shift+Tab
+  act as on the outline, saved and undone as everywhere. A search node's
+  results read as paragraphs of their own text, their rows left closed,
+  under their groups' heads when the view groups them. The chip names it
+  "Document". Tabs and cards will be further values of the same setting.
+  The phone carries the layout in its snapshot and still draws the
+  outline.
 - **Editing in a view.** Every edit reads your order: Enter makes a row
   after this one in the file, shown where the sort puts it; Tab indents
   under the row shown above, in its group. A move by hand (Cmd+Shift+↑/↓,

@@ -230,6 +230,8 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       addPropertyValue(ctx, present(fields.find(f => f.propertyId === company.id)), 'Ana and Rui', withAna.block.id)
       setBlockNote(ctx, PROJECT, 'Why this matters.')
       pinBlock(ctx, PROJECT)
+      // The project read as a document (docs/plans/document-view.md).
+      setBlockView(ctx, PROJECT, { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'document' })
       aMinuteOn()
       setTaskState(ctx, WRITE, 'done')
       aMinuteOn()
@@ -298,6 +300,9 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(present(n[PROJECT]).task).toBe('done')
       expect(present(present(n[HOME]).rows).map(r => r.id)).toEqual([search.block.id, MENTION, PERSON, DETAIL])
       expect(present(present(n[HOME]).rows).find(r => r.id === DETAIL)).toEqual({ id: DETAIL, clone: true })
+      // A layout, where a node has one; the outline says nothing.
+      expect(present(n[PROJECT]).layout).toBe('document')
+      expect(present(n[HOME]).layout).toBeUndefined()
       // The Library's orphan, the pin, the days.
       expect(present(n[ORPHAN]).orphan).toBe(true)
       expect(present(n[LIBRARY]).rows).toContainEqual({ id: ORPHAN })

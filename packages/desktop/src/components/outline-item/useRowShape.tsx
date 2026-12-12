@@ -27,6 +27,7 @@ import { useSpellcheck } from '../../lib/spellcheck.js'
 import { editAtKey } from '../../services/outline-edit.js'
 import { useTaskActions } from '../../hooks/useTaskActions.js'
 import { useBlockCollapse } from '../../hooks/useBlockCollapse.js'
+import { documentDepth, useDocumentLayout } from '../../contexts/DocumentLayoutContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 import { useTags } from '../../hooks/useTags.js'
@@ -50,6 +51,8 @@ export function useRowShape(props: OutlineItemProps) {
     propertyValueId,
     tagContext,
   } = props
+  // The document this row stands in (docs/plans/document-view.md), read below.
+  const documentLayout = useDocumentLayout()
 
   // Decoration — single source of truth for what affordances this row
   // exposes. Computed from the block's role + caller overrides. The
@@ -239,8 +242,19 @@ export function useRowShape(props: OutlineItemProps) {
   // keeps the plain key, so naming a blank row under Tags pops nothing open.
   const effectiveCollapseKey = collapseKey ?? (hasDefinitionRows ? `propdef:${rowKey}` : rowKey)
   const { collapsed: storedCollapsed } = useBlockCollapse(effectiveCollapseKey)
+  // The row's depth in a document (docs/plans/document-view.md): a row of
+  // the tree under a node laid out as one, never a value, a group's head, a
+  // cycle's own rendering (its key is given) or a row of a read-only or side
+  // surface. 0 for none.
+  const docDepth =
+    collapseKey === undefined && propertyValueId === undefined && decoration.header !== true && decoration.sidebar !== true && !readOnly
+      ? documentDepth(documentLayout, ancestorIds)
+      : 0
+  // A document reads whole: every row open, whatever its fold says. A search
+  // node's results are paragraphs of their own text, their rows left closed.
+  const docFold = docDepth === 0 ? null : documentLayout?.search === true ? true : false
   // A day in the continuous calendar (VZ2) is always open: its rows are the day.
-  const stateCollapsed = decoration.dayHeading === true ? false : storedCollapsed
+  const stateCollapsed = decoration.dayHeading === true ? false : (docFold ?? storedCollapsed)
   // A definition with no name yet is one the user just created: it opens
   // onto its settings, so a new property shows at once what can be set.
   // Once it has a name it reads as a name, collapsed, like every other.
@@ -339,6 +353,8 @@ export function useRowShape(props: OutlineItemProps) {
     configRow,
     decoration,
     divRef,
+    docDepth,
+    documentLayout,
     editingFrom,
     effectiveCollapseKey,
     hasDefinitionRows,

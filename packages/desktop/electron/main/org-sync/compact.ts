@@ -261,7 +261,7 @@ function settleViews(db: Database): void {
     if (json !== r.show_fields) setShown.run(json, r.block_id)
   }
   db.prepare(
-    'DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0 AND show_path = 0 AND where_query IS NULL ' +
+    'DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0 AND show_path = 0 AND where_query IS NULL AND layout IS NULL ' +
       "AND (show_fields IS NULL OR show_fields = '[]')",
   ).run()
 }

@@ -1,5 +1,5 @@
 // A list's view (V1, docs/plans/views.md): kept in the file as `:SORT:`,
-// `:GROUP:`, `:FILTER:` and `:SHOW:`, read back as written; a list in its
+// `:GROUP:`, `:FILTER:`, `:SHOW:` and `:LAYOUT:`, read back as written; a list in its
 // view keeps your order and gives each row its place and group, and the
 // values of the fields it shows; done tasks hidden; a search node's results
 // with their paths.
@@ -149,6 +149,37 @@ describe("a list's view", () => {
       expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain(':FILTER_QUERY:')
       expect(getBlockView(db, LIST)?.where).toBeUndefined()
     })
+  })
+
+  it('keeps its layout as :LAYOUT:, alone or beside the rest, reads it back, and writes nothing for the outline', () => {
+    withWorkspace((ctx, db) => {
+      // Beside a sort, a group and a filter: written after them, and a load reads it back.
+      setBlockView(ctx, LIST, { ...present(getBlockView(db, LIST)), layout: 'document' })
+      expect(drawerOf(serializeWorkspace(db), LIST)).toContain(':FILTER: hide-done\n:LAYOUT: document\n')
+      withWorkspace((_ctx, again) => { expect(getBlockView(again, LIST)?.layout).toBe('document') }, serializeWorkspace(db))
+      // Alone, a view of its own: the rows keep your order, every one of them.
+      setBlockView(ctx, PEAR, { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'document' })
+      expect(getBlockView(db, PEAR)).toEqual({ sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'document' })
+      expect(drawerOf(serializeWorkspace(db), PEAR)).toContain(':LAYOUT: document\n')
+      withWorkspace((_ctx, again) => { expect(getBlockView(again, PEAR)?.layout).toBe('document') }, serializeWorkspace(db))
+      // The outline is no view: the row goes, and the drawer says nothing.
+      setBlockView(ctx, PEAR, { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'outline' })
+      expect(getBlockView(db, PEAR)).toBeNull()
+      expect(drawerOf(serializeWorkspace(db), PEAR)).not.toContain(':LAYOUT:')
+    })
+  })
+
+  it('reads a layout this build does not draw as written, and keeps it through a save', () => {
+    const source = SOURCE.replace(':FILTER: hide-done\n', ':FILTER: hide-done\n:LAYOUT: Cards\n')
+    withWorkspace((_ctx, db) => {
+      expect(getBlockView(db, LIST)?.layout).toBe('cards')
+      expect(drawerOf(serializeWorkspace(db), LIST)).toContain(':LAYOUT: cards\n')
+    }, source)
+    // A word it does not know is no layout, and is not kept as a field either.
+    withWorkspace((_ctx, db) => {
+      expect(getBlockView(db, LIST)?.layout).toBeUndefined()
+      expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain('LAYOUT')
+    }, SOURCE.replace(':FILTER: hide-done\n', ':FILTER: hide-done\n:LAYOUT: scroll\n'))
   })
 
   it('groups rows with no value last, under "No status"', () => {

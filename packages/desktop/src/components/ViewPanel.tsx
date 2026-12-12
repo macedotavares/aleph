@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef } from 'react'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, isRestingView, present, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, isRestingView, present, restingView, shownFieldIds, viewLayout, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -8,6 +8,7 @@ import { Switch } from './buttons/Switch.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { useBlockViewSettings } from '../hooks/useBlockViewSettings.js'
 import { useBlock } from '../hooks/useBlock.js'
+import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { usePropertyDefinitionsSetBy } from '../contexts/PropertyDefinitionsContext.js'
@@ -41,7 +42,7 @@ import { Button } from './buttons/Button.js'
 // (docs/plans/library-filter.md).
 //
 // Its layout (your answer of 2026-11-20): one line of settings, Sort, Group,
-// Show, Completed and Paths, each a label and its control at one distance,
+// Show, Completed, Paths and Layout (docs/plans/document-view.md), each a label and its control at one distance,
 // wrapping where its container is narrow; Filter's label on a line of its own
 // with its editor open under it, from the left edge; Clear at the foot's
 // right. `ViewOptions` holds every row; two containers carry it: `ViewPanel`
@@ -56,10 +57,39 @@ const DIRECTIONS = [
   { id: 'desc', label: 'Descending' },
 ] as const
 
+/** The layouts drawn today (docs/plans/document-view.md); tabs and cards join this row. */
+const LAYOUTS = [
+  { id: 'outline', label: 'Outline' },
+  { id: 'document', label: 'Document' },
+] as const
+
 const COMPLETED = [
   { id: 'show', label: 'Show' },
   { id: 'hide', label: 'Hide' },
 ] as const
+
+/** How long a layout's switch waits for its rows before the fade goes ahead: the view gate's cap. */
+const LAYOUT_WAIT_MS = 300
+
+/**
+ * Settles once the rows under `listId` show in `layout`, or at the cap: the
+ * cross-fade holds the old picture until then, so the list arrives whole in
+ * its new dress (docs/plans/document-view.md, States and motion).
+ */
+function layoutShown(listId: string, layout: string): Promise<void> {
+  const shown = () => {
+    const row = document.querySelector(`.app-main .outline-item-row[data-parent-block-id="${CSS.escape(listId)}"]`)
+    return row === null || row.closest('.outline-item')?.classList.contains('doc-row') === (layout === 'document')
+  }
+  const from = performance.now()
+  return new Promise((resolve) => {
+    const look = () => {
+      if (shown() || performance.now() - from > LAYOUT_WAIT_MS) resolve()
+      else requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+}
 
 /** A sort's key in the select: one of the three, or `field:<id>`. */
 function sortValue(view: BlockView): string {
@@ -121,6 +151,7 @@ export function ViewOptions({
   const libraryFilter = useLibraryFilter(blockId)
   const setBy = usePropertyDefinitionsSetBy()
   const { block } = useBlock(blockId)
+  const { crossFade } = useNavigationContext()
   const isSearch = block?.kind === 'search'
   const shown = shownFieldIds(view)
   const set = new Set([view.sort?.propertyId, view.groupPropertyId, ...shown].filter((id): id is string => id != null))
@@ -233,6 +264,25 @@ export function ViewOptions({
             <span className="view-panel-label">Paths</span>
             <Switch checked={view.showPath} onChange={(on) => void save({ ...view, showPath: on })} label="Show each result's path" />
           </label>
+        )}
+        {/* How the rows lay out (docs/plans/document-view.md), last on the line,
+          so Sort and Group keep theirs. The Library files itself and keeps the outline. */}
+        {blockId !== LIBRARY_BLOCK_ID && (
+          <div className="view-panel-field">
+            <span className="view-panel-label">Layout</span>
+            <SegmentedControl
+              segments={LAYOUTS}
+              value={viewLayout(view)}
+              // The list cross-fades into its new layout, as views do (D45).
+              onChange={(layout) => {
+                crossFade(async () => {
+                  await save({ ...view, layout })
+                  await layoutShown(blockId, layout)
+                })
+              }}
+              label="How the rows are laid out"
+            />
+          </div>
         )}
       </div>
       {!isSearch && (

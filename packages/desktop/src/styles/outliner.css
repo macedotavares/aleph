@@ -8049,3 +8049,99 @@ button.day-heading-label:hover {
   font-size: var(--icon-sm);
   line-height: var(--leading-none);
 }
+
+/* The document layout (docs/plans/document-view.md; design-system D154): a
+   node's rows read as continuous text, each still its own row with its own
+   editor (rule §10). No bullet, no indent, no guide, no thread. A row with
+   rows under it is a heading at its depth, smaller at each level, down to the
+   body's size from the fifth (your answer of 2026-12-12); a row with none is a
+   paragraph, with a paragraph's space after it. A task keeps its box, a code
+   block and a quote their own look. The bullet's column goes, so the text
+   starts at the page title's edge. */
+.outline-item.doc-row > .outline-item-row > .outline-item-toggle {
+  display: none;
+}
+
+.outline-item.doc-row > .outline-item-children {
+  padding-left: 0;
+}
+
+/* What stands under a row's text (its note, its figures) starts where the
+   text does, past a task's box. */
+.outline-item.doc-row > .outline-item-row {
+  --text-inset: 0px;
+}
+
+.outline-item.doc-row > .outline-item-row.has-task {
+  --text-inset: calc(2px + 14px + 6px);
+}
+
+.outline-item.doc-row > .outline-item-children::before,
+.outline-item.doc-row > .outline-item-children::after,
+.outline-item.doc-row > .outline-item-row::before,
+.outline-item.doc-row > .outline-item-row::after {
+  display: none;
+}
+
+.outline-item.doc-paragraph > .outline-item-row {
+  margin-bottom: var(--space-2);
+}
+
+/* A heading's size by its depth, on the type scale's ratio: 23, 21, 19 and
+   17px at the base size, then the body's. Its line box sets where the marks
+   beside it centre (a task's box, `--row-first-line-center`). */
+.outline-item.doc-heading > .outline-item-row {
+  --doc-heading-size: var(--type-body-size);
+  /* The line in whole pixels, so the text and the marks beside it snap alike. */
+  --doc-heading-line: round(nearest, calc(var(--doc-heading-size) * var(--type-heading-leading)), 1px);
+  --row-first-line-center: calc(var(--row-text-pad) + var(--doc-heading-line) / 2);
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-1);
+}
+
+.outline-item.doc-depth-1 > .outline-item-row {
+  --doc-heading-size: round(nearest, calc(var(--type-base) * pow(var(--type-ratio), 2)), 1px);
+  margin-top: var(--space-6);
+}
+
+.outline-item.doc-depth-2 > .outline-item-row {
+  --doc-heading-size: round(nearest, calc(var(--type-base) * pow(var(--type-ratio), 1.5)), 1px);
+  margin-top: var(--space-5);
+}
+
+.outline-item.doc-depth-3 > .outline-item-row {
+  --doc-heading-size: var(--type-heading-size);
+}
+
+.outline-item.doc-depth-4 > .outline-item-row {
+  --doc-heading-size: round(nearest, calc(var(--type-base) * pow(var(--type-ratio), 0.5)), 1px);
+}
+
+.outline-item.doc-heading > .outline-item-row > .block-title-cell .block-editor-input,
+.outline-item.doc-heading > .outline-item-row > .block-title-cell .pill-row-slot {
+  font-size: var(--doc-heading-size);
+  line-height: var(--doc-heading-line);
+  letter-spacing: var(--type-heading-tracking);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+/* The first heading sits under the page's title with no extra space. */
+.outline-item.doc-heading:first-child > .outline-item-row {
+  margin-top: 0;
+}
+
+/* A group's head in a document (a search grouped by a field) reads as a
+   section heading over the results it heads. */
+.doc-group > .view-group-label,
+.doc-group .view-group-head {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-leading);
+  letter-spacing: var(--type-heading-tracking);
+  color: var(--color-text-strong);
+}
+
+.doc-group > .view-group-label {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-1);
+}

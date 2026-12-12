@@ -61,7 +61,7 @@ import { CODE_KIND,
   type SnapshotNode,
   type SnapshotRun,
   type SnapshotStopped,
-  type TagColorValue, present, typedPieces } from '@aleph/shared'
+  type TagColorValue, type BlockView, present, typedPieces } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import type { SnapshotBuilds, SnapshotWorked } from './snapshot-builds.js'
@@ -294,9 +294,15 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
 
   // A list in its view (V1): sorted, grouped, done tasks left out.
   const views = new Set(db.prepare('SELECT block_id FROM block_views').pluck().all() as string[])
+  const readViews = new Map<string, BlockView | null>()
+  const viewOf = (id: string): BlockView | null => {
+    if (!views.has(id)) return null
+    if (!readViews.has(id)) readViews.set(id, getBlockView(db, id))
+    return readViews.get(id) ?? null
+  }
   const rowsOf = (parent: string): NonNullable<SnapshotNode['rows']> => {
     let ids = (data.children.get(parent) ?? []).filter(id => reached.has(id))
-    const view = views.has(parent) ? getBlockView(db, parent) : null
+    const view = viewOf(parent)
     if (view !== null && ids.length > 0) {
       ids = placeInView(ctx, view, ids.map(id => viewRow(data, id, parent)))
         .map((row, index) => ({ row, index }))
@@ -356,6 +362,8 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     }
     const rows = rowsOf(id)
     if (rows.length > 0) node.rows = rows
+    const layout = viewOf(id)?.layout
+    if (layout !== undefined && layout !== 'outline') node.layout = layout
     if (orphans.has(id)) node.orphan = true
     const madeAt = madeAtOf.get(id)
     if (madeAt !== undefined && reached.has(madeAt)) node.madeAt = madeAt

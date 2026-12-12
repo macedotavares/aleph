@@ -158,6 +158,8 @@ export interface OrgBlock {
   /** A list's filter, `:FILTER_QUERY:`: its query's JSON (docs/plans/view-filter.md). */
   viewWhere: string | null
   viewShow: string | null
+  /** `:LAYOUT:`, how the list lays its rows out (docs/plans/document-view.md). */
+  viewLayout: string | null
   /** `:TEMPLATE_TAG:`. */
   templateTag: string | null
   /** `:TEMPLATE_SOURCE:`. */
@@ -288,6 +290,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     viewFilter: null,
     viewWhere: null,
     viewShow: null,
+    viewLayout: null,
     templateTag: null,
     templateSourceId: null,
     color: null,
@@ -352,6 +355,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'FILTER',
   'FILTER_QUERY',
   'SHOW',
+  'LAYOUT',
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',
   'COLOR',

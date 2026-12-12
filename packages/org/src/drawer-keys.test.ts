@@ -41,14 +41,26 @@ describe('the drawer keys of a block', () => {
     data.origins.set(ROW, { origin: 'mcp Notes app', changedBy: 'Notes app' })
     data.places.set(ROW, { madeAt: PLACE, geo: '41.15,-8.61', radius: 250, quiet: true })
     data.roles = new Map([[ROW, 'places']])
-    data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null })
+    data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null, layout: 'document' })
     data.lastRepeat.set(ROW, AT + 3_600_000)
     return serialize(data)
   }
 
   it('writes each key on its own line, in the fixed order', () => {
     const text = rowText()
-    const keys = [':ORIGIN:', ':CHANGED_BY:', ':MADE_AT:', ':GEO:', ':RADIUS:', ':QUIET:', ':ALEPH_ROLE:', ':SORT:', ':FILTER_QUERY:', ':LAST_REPEAT:']
+    const keys = [
+      ':ORIGIN:',
+      ':CHANGED_BY:',
+      ':MADE_AT:',
+      ':GEO:',
+      ':RADIUS:',
+      ':QUIET:',
+      ':ALEPH_ROLE:',
+      ':SORT:',
+      ':FILTER_QUERY:',
+      ':LAYOUT:',
+      ':LAST_REPEAT:',
+    ]
     const lines = text.split('\n').filter((l) => keys.some((k) => l.startsWith(k)))
     expect(lines).toEqual([
       ':ORIGIN: mcp Notes app',
@@ -60,6 +72,7 @@ describe('the drawer keys of a block', () => {
       ':ALEPH_ROLE: places',
       ':SORT: due',
       ':FILTER_QUERY: {"all":[]}',
+      ':LAYOUT: document',
       ':LAST_REPEAT: [2026-11-24 Tue 10:00]',
     ])
   })
@@ -76,6 +89,7 @@ describe('the drawer keys of a block', () => {
       role: 'places',
       viewSort: 'due',
       viewWhere: '{"all":[]}',
+      viewLayout: 'document',
       lastRepeat: AT + 3_600_000,
     })
     // None of them is left behind as a user property.

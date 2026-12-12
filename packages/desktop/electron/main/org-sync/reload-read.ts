@@ -108,6 +108,7 @@ export function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookup
   const reads = (k: string) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k))
   if (h.properties.some(([k]) => reads(k)) || h.hiddenKeys.some(reads)) return true
   if (h.viewSort === null && h.viewGroup === null && h.viewShow === null) return false
+  // A layout names no field, so it reads the same under either.
   const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, (key) => fieldOfKey(l, key)))
   return view(x) !== view(y)
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, viewLayout, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -58,6 +58,11 @@ export function ViewChip({
   const counts = useFilterCounts(blockId, view.where != null, orphansOnly)
   const parts: string[] = []
   const said: string[] = []
+  // The layout first: it changes the whole list (docs/plans/document-view.md).
+  if (viewLayout(view) === 'document') {
+    parts.push('Document')
+    said.push('The rows read as a document: headings and paragraphs.')
+  }
   if (orphansOnly) {
     parts.push('Orphans')
     said.push('Only the nodes that nothing links to and that appear nowhere outside the Library.')

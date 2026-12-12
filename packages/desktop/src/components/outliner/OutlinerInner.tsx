@@ -2,6 +2,7 @@ import React, { Fragment, memo, useContext, useMemo } from 'react'
 import { LayoutGroupContext } from 'motion/react'
 import { FIELDS_KIND, type BlockWithPlacement, present } from '@aleph/shared'
 import { ListFilterContext } from '../../contexts/ListFilterContext.js'
+import { DocumentLayoutContext, rowDocument } from '../../contexts/DocumentLayoutContext.js'
 import { ReadOnlyRows } from '../../contexts/OutlinerContext.js'
 import { HiddenRows } from '../../contexts/RowsModelContext.js'
 import { useHeldWindow } from '../../hooks/useHeldWindow.js'
@@ -173,48 +174,54 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       <Fragment key={entry.item.block.id}>{renderRow(entry.item, entry.index, entry.prev)}</Fragment>
     )
 
+  // The page laid out as a document (docs/plans/document-view.md): its rows
+  // take the document's dress, each still its own row.
+  const pageDocument = hoistedBlock == null ? null : rowDocument(hoistedBlock, isSearchKind, null)
+
   return (
     <ListFilterContext.Provider value={filtered}>
-      {orphansOnly && filtered === null && items.length === 0 && (
-        <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
-      )}
-      {orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
-        <EmptyState className="outliner-empty">No orphans match the filter. Clear it to see them all.</EmptyState>
-      )}
-      {!orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
-        <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
-      )}
-      {hoistedBlock?.kind === FIELDS_KIND && (
-        // Hoisted into a tag's Fields: the fields it inherits come first
-        // here too (T7).
-        <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
-      )}
-      {partial ? (
-        <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
-      ) : windowed ? (
-        <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(present(entries[i]))} />
-      ) : (
-        entries.map(renderEntry)
-      )}
-      {showAddRow &&
-        !isTagPage &&
-        // With no rows, the + is where the caret goes from the title: an
-        // arrow stop that takes the first keystroke.
-        (items.length === 0 ? (
-          <AddBlockRow
-            onAdd={handleAppendChild}
-            onType={typeFirstChild}
-            arrowStop
-            stopKey={addStopKey}
-            {...(fieldsPage ? { focusKey: addStopKey } : {})}
-            onAttachFiles={handleAttachFiles}
-            makesRow
-          />
-        ) : fieldsPage ? (
-          <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
+      <DocumentLayoutContext.Provider value={pageDocument}>
+        {orphansOnly && filtered === null && items.length === 0 && (
+          <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
+        )}
+        {orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
+          <EmptyState className="outliner-empty">No orphans match the filter. Clear it to see them all.</EmptyState>
+        )}
+        {!orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
+          <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
+        )}
+        {hoistedBlock?.kind === FIELDS_KIND && (
+          // Hoisted into a tag's Fields: the fields it inherits come first
+          // here too (T7).
+          <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
+        )}
+        {partial ? (
+          <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
+        ) : windowed ? (
+          <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(present(entries[i]))} />
         ) : (
-          <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
-        ))}
+          entries.map(renderEntry)
+        )}
+        {showAddRow &&
+          !isTagPage &&
+          // With no rows, the + is where the caret goes from the title: an
+          // arrow stop that takes the first keystroke.
+          (items.length === 0 ? (
+            <AddBlockRow
+              onAdd={handleAppendChild}
+              onType={typeFirstChild}
+              arrowStop
+              stopKey={addStopKey}
+              {...(fieldsPage ? { focusKey: addStopKey } : {})}
+              onAttachFiles={handleAttachFiles}
+              makesRow
+            />
+          ) : fieldsPage ? (
+            <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
+          ) : (
+            <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
+          ))}
+      </DocumentLayoutContext.Provider>
     </ListFilterContext.Provider>
   )
 }

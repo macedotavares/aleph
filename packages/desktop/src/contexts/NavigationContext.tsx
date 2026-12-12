@@ -81,9 +81,11 @@ interface NavigationContextValue {
   /**
    * Runs `update`, which switches the view, as a cross-fade from the old
    * view to the new one once the new one has loaded. For a switch made
-   * outside this context, the Calendar's day navigation.
+   * outside this context, the Calendar's day navigation. An `update` that
+   * returns a promise holds the fade until it settles: a list's layout
+   * switched in View… (docs/plans/document-view.md).
    */
-  crossFade: (update: () => void) => void
+  crossFade: (update: () => void | Promise<void>) => void
   /**
    * Tabs (W1, docs/plans/tabs-and-windows.md): a view per tab, each with
    * its own Back and Forward and the places it remembers in each section.
@@ -389,10 +391,10 @@ export function NavigationProvider({
   // of its own. Behind it the view switches at once (TASKS.md, 2026-10-08).
   const viewGate = useMemo(() => createViewGate(), [])
   const fading = useRef<{ skipTransition: () => void } | null>(null)
-  const crossFade = useCallback((update: () => void) => {
+  const crossFade = useCallback((update: () => void | Promise<void>) => {
     const start = (document as { startViewTransition?: StartViewTransition }).startViewTransition
     if (!fade || typeof start !== 'function' || document.querySelector('.settings-pane') !== null) {
-      update()
+      void update()
       return
     }
     fading.current?.skipTransition()
@@ -407,7 +409,8 @@ export function NavigationProvider({
     root.classList.add('view-fading')
     const transition = start.call(document, async () => {
       const ready = viewGate.arm()
-      flushSync(update)
+      const pending = flushSync(update)
+      if (pending !== undefined) await pending
       viewGate.settle()
       await ready
     })

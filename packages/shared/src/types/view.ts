@@ -1,8 +1,8 @@
 // A list's view (V1, docs/plans/views.md): how a parent or a search node
 // shows the rows under it, sorted, filtered and grouped, and what each row
 // shows besides its text. Something the user configures, so it is kept in
-// the file, on the block, as `:SORT:`, `:GROUP:`, `:FILTER:` and `:SHOW:`;
-// the file keeps the rows in your order.
+// the file, on the block, as `:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:` and
+// `:LAYOUT:`; the file keeps the rows in your order.
 
 import type { AncestorEntry } from './ancestor.js'
 import type { SearchQuery } from './search.js'
@@ -19,6 +19,36 @@ export interface ViewSort {
   /** The field, when `by` is `field`: its definition's id. */
   propertyId: string | null
   desc: boolean
+}
+
+/**
+ * How a list lays its rows out (docs/plans/document-view.md): as the
+ * outline, as a document (headings from depth, paragraphs, no bullets), as
+ * tabs (#49) or as cards (#1583). One setting, Layout in View…, written as
+ * `:LAYOUT:` in the node's drawer; the outline writes nothing.
+ */
+export type ViewLayout = 'outline' | 'document' | 'tabs' | 'cards'
+
+export const VIEW_LAYOUTS: readonly ViewLayout[] = ['outline', 'document', 'tabs', 'cards']
+
+/** The layouts Aleph draws today, in View…'s order; the rest read as the outline. */
+export const BUILT_LAYOUTS: readonly ViewLayout[] = ['outline', 'document']
+
+/** A view's layout: the outline when it names none, or one this build doesn't draw. */
+export function viewLayout(view: Pick<BlockView, 'layout'> | null | undefined): ViewLayout {
+  const layout = view?.layout ?? 'outline'
+  return BUILT_LAYOUTS.includes(layout) ? layout : 'outline'
+}
+
+/** `:LAYOUT:`'s value read back: a layout's name, any case; null for the outline or a word it doesn't know. */
+export function parseViewLayout(text: string | null | undefined): ViewLayout | null {
+  const word = (text ?? '').trim().toLowerCase()
+  return word !== 'outline' && (VIEW_LAYOUTS as readonly string[]).includes(word) ? (word as ViewLayout) : null
+}
+
+/** `:LAYOUT:`'s value: null for the outline, which writes nothing. */
+export function formatViewLayout(layout: ViewLayout | null | undefined): string | null {
+  return layout == null || layout === 'outline' ? null : layout
 }
 
 export interface BlockView {
@@ -43,6 +73,12 @@ export interface BlockView {
    * search node's `:QUERY:` holds it.
    */
   where?: SearchQuery | null
+  /**
+   * How the rows are laid out (`ViewLayout`); absent for the outline. Kept
+   * in the drawer as `:LAYOUT:`. A layout this build doesn't draw is kept
+   * as written and reads as the outline (`viewLayout`).
+   */
+  layout?: ViewLayout
 }
 
 /** The default: your order, every row, no groups, nothing shown. */
@@ -71,6 +107,7 @@ export function isNoView(view: BlockView | null | undefined): boolean {
       !view.hideDone &&
       !view.showPath &&
       view.where == null &&
+      formatViewLayout(view.layout) === null &&
       (view.showFields === null || view.showFields.length === 0))
   )
 }
