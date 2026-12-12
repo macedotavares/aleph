@@ -26,7 +26,9 @@ ticking) is `docs/backlog.md`: read it before filing, ticking or changing the
 queue. Its rules:
 
 - The commit that ships an item says `Closes macedotavares/aleph-backlog#<n>`,
-  and the session posts its `Status:` comment right after the push.
+  and the session posts its `Status:` comment right after the push. The line
+  closes nothing: the item is closed by hand once the commit is in main, a
+  cloud branch's by whoever merges it or the cloud session that sees the merge.
 - A state is a checkbox, a label or the issue's state; no emoji checkmark
   stands in for one (the user's word, 2026-10-20).
 - When an item's words fit both apps and nothing picks one, ask, in one
@@ -150,13 +152,11 @@ The repo map (`docs/repo-map.md`, `pnpm repo-map`) lists each area's most-import
 exported symbols: read the area's part before writing a helper. Each code folder
 under a package's `src` and under `electron/main` holds a three-line `README.md`
 (purpose, exports, what it must not import), held by `pnpm check:readmes`: read the
-folder's before adding a file to it. Ask Codebase-Memory's command line
-(`docs/quality/gates.md`, Finding what exists, which lists its tools) before a
-split, a move or a rename (who calls the code), before a change to a shared
-function or a written field (who reaches it: `detect_changes` on the diff), when
-planning a step that edits many files, when choosing which tests to run, and when
-an item says "find where". Then grep the test files, which it leaves out. A brief
-to a planner or an executor names it for these.
+folder's before adding a file to it. Before a split, a move or a rename, grep
+for who calls the code, and grep the test files too. When an item says "find
+where", grep first. Codebase-Memory's command line (`docs/quality/gates.md`,
+Finding what exists, which lists its tools) stays for who-calls questions grep
+cannot answer; the user narrowed the suggestion to this on 2026-12-12.
 A session starts with the ratchet's scoreboard in front of it, and a new file in a
 `lib/`, `utils/` or `services/` folder brings a reminder to search first.
 
