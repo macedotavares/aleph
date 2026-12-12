@@ -451,15 +451,17 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   }, [list, place, glide, entryOf])
 
   /**
-   * A date the list doesn't show joins it for the session, as a day never
-   * made, and the list lands on it: a pick under one fade, a step with none.
-   * Nothing is written.
+   * A date the list doesn't show joins it, as a day never made, and the list
+   * lands on it: a pick under one fade, a step with none. Nothing is written,
+   * and the next date revealed replaces it.
    */
   const reveal = useCallback((iso: string, how: 'step' | 'pick') => {
     aimRef.current = { iso, until: performance.now() + GLIDE_MS + 200 }
     const apply = () => {
       pending.current = { iso, how }
-      setShown((s) => (s.has(iso) ? s : new Set(s).add(iso)))
+      // Only the latest revealed date stays: an earlier one nobody wrote in
+      // goes, and a day with writing in it is in the days already.
+      setShown((s) => (s.size === 1 && s.has(iso) ? s : new Set([iso])))
     }
     if (how === 'pick') crossFade(apply)
     else apply()

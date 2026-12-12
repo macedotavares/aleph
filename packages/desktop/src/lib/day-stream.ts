@@ -5,7 +5,7 @@ import { MONTH_NAMES, present } from '@aleph/shared'
 // newest first. Past that week the list holds the days that exist and the
 // empty dates between them: a run of one or two as dates, a run of three or
 // more as one fold. It ends at the oldest of them, and a date the person
-// picked that it doesn't show joins it for the session.
+// picked that it doesn't show joins it until the next date is picked.
 // Dates are `YYYY-MM-DD` and the arithmetic is done in UTC, so a change of
 // the clocks never makes a day 23 or 25 hours long. The list is built from
 // day numbers (days since 1970-01-01 UTC), and a date's string is made once
@@ -139,7 +139,7 @@ function pastEntries(b: Build, dates: readonly number[], back: number): void {
 
 /**
  * The list for `today`: the dates of `days` (the days that exist) and of
- * `shown` (the dates revealed this session) laid out as the file's header says.
+ * `shown` (the date revealed last) laid out as the file's header says.
  */
 export function dayList(today: string, days: readonly string[], shown: ReadonlySet<string>): DayList {
   const unique = new Set<number>()
