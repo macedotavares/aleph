@@ -1002,6 +1002,13 @@ from formulas, and scripts, whose runtime is decided once formulas ship.
   archive. Stays parked, at the author's word (2026-10-08): V1's sort,
   filter and group come first, and the views once those have been lived
   with.
+- **Review cards (spaced repetition, backlog #135)**, parked 2026-12-12 at
+  the author's word in a decision round: the plan is written and waits
+  ([`plans/spaced-repetition.md`](./plans/spaced-repetition.md): a `#card`
+  tag, FSRS, a review section under today's day). Two plan questions are
+  open: whose drawer keys hold the schedule, and where the day's review
+  lives. It stays in phase 1's list of features, and the hiding of part of
+  a row for review (#148) follows it. Brings it back: the author's word.
 - Moved out on 2026-10-08: **virtualization** joined the queue (VZ1), and
   **X1, export**, waits for phase 3 with import; its write-up is there,
   under [Waiting for this phase](#waiting-for-this-phase).
