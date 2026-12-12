@@ -100,11 +100,12 @@ async function press(page: Page, label: string) {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
-/** The workspace's settings file, as it is now. */
-/** The workspace's settings, but for the home time zone an open records beside them (docs/plans/home-time-zone.md). */
+/** The workspace's settings file, as it is now, but for what an open records beside them: the home time zone
+ * (docs/plans/home-time-zone.md) and the numbers' marks (docs/plans/fx2-formula-rows.md). */
 const settingsFile = (dir: string): unknown => {
   const settings = JSON.parse(readFileSync(join(dir, '.aleph', 'settings.json'), 'utf8')) as Record<string, unknown>
   delete settings['timeZone']
+  delete settings['numbers']
   return settings
 }
 

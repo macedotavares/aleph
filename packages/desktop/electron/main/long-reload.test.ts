@@ -382,6 +382,10 @@ describe('a change of many headings made outside Aleph', () => {
     expect(Date.now() - held).toBeGreaterThan(10)
     expect((Date.now() - held) % 5).toBe(0)
     await untilLanded(s)
+    // The write's last task, its checkpoint, logs the large write and lets the line go, a turn after the commit:
+    // the commit can end a 50 ms step of the clock and leave its checkpoint to the next (#1554).
+    for (let ms = 0; ms < 1_000 && present(ctx(s).line).busy; ms++) await vi.advanceTimersByTimeAsync(1)
+    expect(present(ctx(s).line).busy).toBe(false)
     expect(logged(spy, LARGE)).toBe(1)
     expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)
     expect(outsideRows(s)).toBe(30)
