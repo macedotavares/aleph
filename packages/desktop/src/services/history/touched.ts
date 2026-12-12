@@ -84,6 +84,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'hideBlockField':
         blocks.add(c.receipt.blockId)
         break
+      case 'setFieldOnBlocks':
+        for (const row of c.receipt.rows) blocks.add(row.blockId)
+        break
       case 'dissolveLibraryNode':
         blocks.add(c.receipt.blockId)
         for (const copy of c.receipt.copies) placements.add(copy.placementId)

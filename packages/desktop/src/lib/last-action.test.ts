@@ -40,6 +40,9 @@ describe('the palette entry', () => {
     expect(repeatName({ kind: 'untag', tag: 'reading_list' })).toBe('Repeat: Remove tag #reading list')
     expect(repeatName({ kind: 'move-to', destinationId: 'a', label: 'Reading list' })).toBe('Repeat: Move to Reading list')
     expect(repeatName({ kind: 'move-to', destinationId: 'a', label: '' })).toBe('Repeat: Move to…')
+    expect(repeatName({ kind: 'field', propertyId: 'p', name: 'Due', value: '2026-12-20', refBlockId: null, label: 'Sunday, 20 December' })).toBe(
+      'Repeat: Set Due to Sunday, 20 December',
+    )
     const year = new Date().getFullYear()
     expect(repeatName({ kind: 'bring-back', year, month: 3, day: 5 })).toMatch(/^Repeat: Bring back on \w+, 5 March$/)
     expect(repeatName({ kind: 'bring-back', year: 2012, month: 12, day: 27 })).toBe('Repeat: Bring back on Thursday, 27 December 2012')

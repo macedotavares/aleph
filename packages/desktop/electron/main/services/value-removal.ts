@@ -43,15 +43,24 @@ export function removeValue(ctx: Ctx, valueId: string, trashNode: boolean): Remo
  * value back in its field.
  */
 export function restoreRemovedValue(ctx: Ctx, field: FieldAddress, value: string, refBlockId: string | null, trashed: string): PropertyValue {
+  bringBackRemovedNode(ctx, trashed)
+  return addPropertyValue(ctx, field, value, refBlockId)
+}
+
+/**
+ * The node a removed value put in the Trash, back out of it, its Library
+ * entry gone again unless something else placed it there since: the first
+ * half of a removed value's undo, and of a property set on a selection
+ * (`selection-fields.ts`).
+ */
+export function bringBackRemovedNode(ctx: Ctx, trashed: string): void {
   const { db } = ctx
   // A Restore from the Trash since brought it back already.
   const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ? AND root_id IS NULL', PLUCK).get(trashed) !== undefined
-  if (inTrash) {
-    restoreBlock(ctx, trashed)
-    const elsewhere = statement(db, 'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT ?)', PLUCK).get(trashed, LIBRARY_BLOCK_ID) === 1
-    if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(trashed, LIBRARY_BLOCK_ID)
-  }
-  return addPropertyValue(ctx, field, value, refBlockId)
+  if (!inTrash) return
+  restoreBlock(ctx, trashed)
+  const elsewhere = statement(db, 'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = ? AND parent_id IS NOT ?)', PLUCK).get(trashed, LIBRARY_BLOCK_ID) === 1
+  if (!elsewhere) statement(db, 'DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(trashed, LIBRARY_BLOCK_ID)
 }
 
 /**

@@ -9,7 +9,7 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type FormulaSlotShape, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
+import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type FormulaSlotShape, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery, type SetFieldReceipt, type SetFieldRequest } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
@@ -64,6 +64,7 @@ import { changeSeq, everythingSeq } from './graph-changed.js'
 import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
 import * as valueRemoval from '../services/value-removal.js'
+import * as selectionFields from '../services/selection-fields.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
@@ -151,6 +152,7 @@ const UNCHECKED: Record<string, Handler> = {
   delete_tag: (c, x) => tagEdits.deleteTag(c, a(x, 'tag')),
   // A tag's delete redone and undone, a call each (EA15b part 3).
   remove_tag_from_blocks: (c, x) => tagEdits.removeTagFromBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
+  add_tag_to_blocks: (c, x) => tagEdits.addTagToBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
   put_tag_back_on_blocks: (c, x) => { tagEdits.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')) },
   // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
@@ -226,6 +228,10 @@ const UNCHECKED: Record<string, Handler> = {
   can_tick: (c, x) => tagTasks.canTick(c.db, a(x, 'blockId')),
   rebind_property_value_ref: (c, x) =>
     valueRemoval.rebindValue(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label'), a<boolean | undefined>(x, 'fromTrash') === true, a<RebindText | undefined>(x, 'text') ?? {}),
+  // The rows' toolbar over a selection (#112): its tags and fields, and a field set on them.
+  selection_facts: (c, x) => selectionFields.selectionFacts(c, a(x, 'blockIds')),
+  set_field_on_blocks: (c, x) => selectionFields.setFieldOnBlocks(c, a<SetFieldRequest>(x, 'request')),
+  undo_set_field_on_blocks: (c, x) => { selectionFields.undoSetFieldOnBlocks(c, a<SetFieldReceipt>(x, 'receipt')) },
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
   restore_removed_value: (c, x) =>
     valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),

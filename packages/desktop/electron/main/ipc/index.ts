@@ -37,6 +37,8 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type PasteReceipt,
   type PasteRowsRequest,
   type SetTagTaskResult,
+  type SetFieldReceipt,
+  type SetFieldRequest,
   type TagBackItem,
   type PreviewSettings,
   type RenamedAsset,
@@ -47,7 +49,8 @@ import { LONG_ROWS, inLine } from '../services/write-line.js'
 import { outlineEditSteps } from '../services/outline-edit.js'
 import { deleteRenderingsSteps } from '../services/delete-rendering.js'
 import { restoreBlocksSteps, trashBlocksSteps } from '../services/trash.js'
-import { deleteTagSteps, putTagBackSteps, removeTagFromBlocksSteps, tagCarrierCount } from '../services/tag-edits.js'
+import { addTagToBlocksSteps, deleteTagSteps, putTagBackSteps, removeTagFromBlocksSteps, tagCarrierCount } from '../services/tag-edits.js'
+import { setFieldOnBlocksSteps, undoSetFieldOnBlocksSteps } from '../services/selection-fields.js'
 import { undoTagTaskSteps } from '../services/tag-tasks.js'
 import { duplicateRowsSteps, pasteRowsSteps, pasteSize, receiptRows, redoPasteRowsSteps, undoPasteRowsSteps } from '../services/paste-rows.js'
 import type { Ctx, WriteSteps } from '../services/context.js'
@@ -214,6 +217,19 @@ export function registerIpc(deps: IpcDeps): void {
     remove_tag_from_blocks: (c, x) => {
       const ids = x['blockIds'] as string[]
       return ids.length >= LONG_ROWS ? removeTagFromBlocksSteps(c, x['tag'] as string, ids) : null
+    },
+    // Add tag and a field set on the rows' toolbar (#112), and the field's undo.
+    add_tag_to_blocks: (c, x) => {
+      const ids = x['blockIds'] as string[]
+      return ids.length >= LONG_ROWS ? addTagToBlocksSteps(c, x['tag'] as string, ids) : null
+    },
+    set_field_on_blocks: (c, x) => {
+      const request = x['request'] as SetFieldRequest
+      return request.blockIds.length >= LONG_ROWS ? setFieldOnBlocksSteps(c, request) : null
+    },
+    undo_set_field_on_blocks: (c, x) => {
+      const receipt = x['receipt'] as SetFieldReceipt
+      return receipt.rows.length >= LONG_ROWS ? undoSetFieldOnBlocksSteps(c, receipt) : null
     },
     put_tag_back_on_blocks: (c, x) => {
       const items = x['items'] as TagBackItem[]

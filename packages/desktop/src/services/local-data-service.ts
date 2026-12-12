@@ -1,3 +1,4 @@
+import type { SelectionFacts, SetFieldReceipt, SetFieldRequest, TaggedBlock } from '@aleph/shared'
 import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile, KeptFormula } from '@aleph/shared'
 import type {
   CaptureDraft,
@@ -79,6 +80,7 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
+import * as selectionIpc from '../lib/selection-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
@@ -252,6 +254,14 @@ export interface LocalDataService {
   removeTagFromBlocks(tag: string, blockIds: string[]): Promise<TaskBoxChange[][]>
   /** A tag back on several blocks in one call, as the undo of `removeTag` puts it back on one: a tag's delete undone. */
   putTagBackOnBlocks(tag: string, items: TagBackItem[]): Promise<void>
+  /** A tag on every one of several blocks that lacks it, in one call: each tagged block with its receipt. */
+  addTagToBlocks(tag: string, blockIds: string[]): Promise<TaggedBlock[]>
+  /** The tags and the fields several blocks hold, with the blocks that hold each (the rows' toolbar, #112). */
+  selectionFacts(blockIds: string[]): Promise<SelectionFacts>
+  /** A field set on every one of several blocks that has it, in one call; the recorded service records it. */
+  setFieldOnBlocks(request: SetFieldRequest): Promise<SetFieldReceipt>
+  /** The undo of `setFieldOnBlocks`, from its receipt. */
+  undoSetFieldOnBlocks(receipt: SetFieldReceipt): Promise<void>
   /** Replace a tag with another: the merge, one write; `recordReplaceTag` records it. */
   replaceTag(old: string, next: string): Promise<ReplacedTag>
   /** The named sections under a block's Properties: who points at it, by the field's name. */
@@ -614,6 +624,14 @@ class ElectronLocalDataService implements LocalDataService {
   deleteTag(tag: string) { return ipc.deleteTag(tag) }
   removeTagFromBlocks(tag: string, blockIds: string[]) { return ipc.removeTagFromBlocks(tag, blockIds) }
   putTagBackOnBlocks(tag: string, items: TagBackItem[]) { return ipc.putTagBackOnBlocks(tag, items) }
+  async addTagToBlocks(tag: string, blockIds: string[]) {
+    const tagged = await selectionIpc.addTagToBlocks(tag, blockIds)
+    for (const { blockId } of tagged) announceTagAdded(blockId, tag)
+    return tagged
+  }
+  selectionFacts(blockIds: string[]) { return selectionIpc.selectionFacts(blockIds) }
+  setFieldOnBlocks(request: SetFieldRequest) { return selectionIpc.setFieldOnBlocks(request) }
+  undoSetFieldOnBlocks(receipt: SetFieldReceipt) { return selectionIpc.undoSetFieldOnBlocks(receipt) }
   replaceTag(old: string, next: string) { return ipc.replaceTag(old, next) }
   getInverseRelations(blockId: string, limit: number, withMade?: boolean) { return ipc.getInverseRelations(blockId, limit, withMade) }
   getMapPins(ids?: readonly string[]) { return ipc.getMapPins(ids) }

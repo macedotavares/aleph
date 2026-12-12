@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from 'react'
-import { displayTagName, generateKeyBetween } from '@aleph/shared'
+import { displayTagName, generateKeyBetween, isLongWriteCancelled } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
@@ -11,16 +11,16 @@ import { topMostSelected } from '../lib/selection-rows.js'
 import type { KnownRow, RowsModel } from '../lib/visible-rows.js'
 import { historyStore, recordMovePlacement } from '../services/history/index.js'
 import { localDataService } from '../services/local-data-service.js'
+import { setFieldOnBlocks } from './useSetField.js'
 
 /**
  * Repeat (backlog #144, docs/plans/repeat-last-action.md): one key does the
- * last tag added or taken off, Move to… or Bring back on… again, on the row
+ * last tag added or taken off, Move to…, Bring back on… or property set again, on the row
  * with the caret or on a selection of two or more rows, as one undo step.
  *
- * PART 2 (a field set to a value) waits for the rows toolbar's field-setting
- * (#112, part 3): its write joins `LastAction` and `repeatOn` below as one
- * more kind, through that path and no second one of its own. A row that lacks
- * the field is skipped, and the toast says how many rows changed.
+ * A property set to a value (part 2) goes through the rows toolbar's write
+ * (#112, part 3, `setFieldOnBlocks`): a row that lacks the property is
+ * skipped, and a toast says how many rows changed.
  *
  * Mounted by each outline's shell, which owns the selection and the rows.
  */
@@ -106,22 +106,26 @@ async function repeatOn(action: LastAction, rows: readonly KnownRow[], placed: r
     case 'untag': {
       const { tag } = action
       if (!(await localDataService.searchTags(displayTagName(tag))).includes(tag)) return null
-      const adding = action.kind === 'tag'
-      return historyStore.batch(
-        `repeat-${action.kind}`,
-        async () => {
-          let changed = 0
-          for (const id of blockIds) {
-            const has = (await localDataService.getBlockTags(id)).some((t) => t.tag === tag)
-            if (has === adding) continue
-            if (adding) await localDataService.addTag(id, tag)
-            else await localDataService.removeTag(id, tag)
-            changed++
-          }
-          return changed
-        },
-        blockIds[0] ?? null,
-      )
+      // One call either way, as Add tag and Remove tag on the rows' toolbar make it (#112).
+      if (action.kind === 'tag') {
+        const tagged = await historyStore.batch('repeat-tag', () => localDataService.addTagToBlocks(tag, blockIds), blockIds[0] ?? null)
+        return tagged.length
+      }
+      const carriers = (await localDataService.selectionFacts(blockIds)).tags.find((t) => t.tag === tag)?.blockIds ?? []
+      if (carriers.length === 0) return 0
+      await historyStore.batch('repeat-untag', () => localDataService.removeTagFromBlocks(tag, carriers), carriers[0] ?? null)
+      return carriers.length
+    }
+    // A property set to the same value, through the toolbar's one path; a
+    // row without the property is skipped, and the toast counts the rest.
+    case 'field': {
+      const { kind: _kind, ...set } = action
+      try {
+        return (await setFieldOnBlocks(blockIds, set)).rows.length
+      } catch (err) {
+        if (isLongWriteCancelled(err)) return 0
+        return null // why: the property was deleted since, so the repeat forgets it.
+      }
     }
     case 'move-to': {
       const { destinationId } = action

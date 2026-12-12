@@ -379,28 +379,36 @@ export function hideBlockField(ctx: Ctx, blockId: string, propertyId: string): H
 /** Undo of `hideBlockField`: the field's rows come back as they were, and it shows again. */
 export function unhideBlockField(ctx: Ctx, receipt: HiddenBlockField): void {
   const { db } = ctx
-  const insert = (table: string, row: Record<string, unknown>) => {
-    const cols = Object.keys(row)
-    db.prepare(`INSERT OR REPLACE INTO ${quoteIdent(table)} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})`).run(
-      ...cols.map((c) => row[c] as never),
-    )
-  }
   db.transaction(() => {
     if (receipt.hidden) {
       db.prepare('DELETE FROM block_hidden_fields WHERE block_id = ? AND property_id = ?').run(receipt.blockId, receipt.propertyId)
     }
-    if (receipt.row !== null) {
-      insert('block_properties', receipt.row)
-      const exists = db.prepare('SELECT 1 FROM blocks WHERE id = ?')
-      for (const v of receipt.values) {
-        // A value's node gone since leaves its text.
-        const ref = v['ref_block_id'] as string | null
-        insert('block_property_values', { ...v, ref_block_id: ref !== null && exists.get(ref) !== undefined ? ref : null })
-      }
-      reconcileLibraryFilingOf(ctx, valueTargets(db, [receipt.blockId]))
-    }
+    if (receipt.row !== null) putFieldRowsBack(ctx, receipt.row, receipt.values)
   })()
   ctx.requestOrgSync()
+}
+
+/**
+ * A block's field row and its values put back as SQLite held them, read
+ * before a write took them: the undo of a field hidden, and of a field set on
+ * a selection (`selection-fields.ts`). A value whose node is gone since
+ * keeps its text; the nodes the values name are filed again.
+ */
+export function putFieldRowsBack(ctx: Ctx, row: Record<string, unknown>, values: ReadonlyArray<Record<string, unknown>>): void {
+  const { db } = ctx
+  const insert = (table: string, cells: Record<string, unknown>) => {
+    const cols = Object.keys(cells)
+    db.prepare(`INSERT OR REPLACE INTO ${quoteIdent(table)} (${cols.map(quoteIdent).join(', ')}) VALUES (${placeholders(cols.length)})`).run(
+      ...cols.map((c) => cells[c] as never),
+    )
+  }
+  insert('block_properties', row)
+  const exists = db.prepare('SELECT 1 FROM blocks WHERE id = ?')
+  for (const v of values) {
+    const ref = v['ref_block_id'] as string | null
+    insert('block_property_values', { ...v, ref_block_id: ref !== null && exists.get(ref) !== undefined ? ref : null })
+  }
+  reconcileLibraryFilingOf(ctx, valueTargets(db, [row['block_id'] as string]))
 }
 
 export function removePropertyValue(ctx: Ctx, valueId: string): void {

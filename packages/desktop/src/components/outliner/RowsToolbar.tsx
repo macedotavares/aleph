@@ -7,31 +7,43 @@ import type { RowsModel } from '../../lib/visible-rows.js'
 import { useTickSelected } from '../../hooks/useTickSelected.js'
 import { FloatingToolbar, ToolbarButton, ToolbarRule, type ToolbarAnchor, type ToolbarIcon } from '../FloatingToolbar.js'
 import { MoveToPicker } from '../picker/MoveToPicker.js'
+import { AddTagPicker, RemoveTagPicker, SetFieldPicker } from './RowsToolbarPickers.js'
+
+/** A picker the toolbar gave its place to, and the row it opens over. */
+interface Open {
+  kind: 'move' | 'tag' | 'untag' | 'field'
+  at: HTMLElement
+}
 
 /**
  * The rows' toolbar (backlog #112, docs/plans/rows-toolbar.md): over two or
  * more selected rows, on the floating toolbar's surface (D86), the buttons
  * for what a selection already does by its keys and its menu: Move to…,
- * Duplicate, Indent, Outdent, Tick done while a selected row is an open
- * task, and Delete. Each runs the selection's own write, one undo step. It
- * stays away while a sweep or a drag runs (`busy`), and gives way to Move
- * to…'s picker.
+ * Add tag, Remove tag, Set property, Duplicate, Indent, Outdent, Tick done
+ * while a selected row is an open task, and Delete. Each runs one write, one
+ * undo step. It stays away while a sweep or a drag runs (`busy`), and gives
+ * way to the picker a button opens (`RowsToolbarPickers.tsx`).
  */
 export function RowsToolbar({ busy }: { busy: boolean }) {
   const { selectedIds } = useSelectionContext()
-  const [moving, setMoving] = useState<HTMLElement | null>(null)
-  if (selectedIds.size < 2 && moving === null) return null
-  if (moving !== null)
-    return (
-      <MoveSelection
-        anchorEl={moving}
-        onClose={() => {
-          setMoving(null)
-        }}
-      />
-    )
+  const [open, setOpen] = useState<Open | null>(null)
+  if (selectedIds.size < 2 && open === null) return null
+  if (open !== null) {
+    const close = () => {
+      setOpen(null)
+    }
+    if (open.kind === 'move') return <MoveSelection anchorEl={open.at} onClose={close} />
+    return <SelectionPicker open={open} onClose={close} />
+  }
   if (busy) return null
-  return <Toolbar keys={selectedIds} onMoveTo={setMoving} />
+  return (
+    <Toolbar
+      keys={selectedIds}
+      onOpen={(kind, at) => {
+        setOpen({ kind, at })
+      }}
+    />
+  )
 }
 
 /** The first selected row on screen: a row the window leaves out has no element. */
@@ -56,11 +68,12 @@ interface Spec {
 }
 
 const MOVE_TO: Spec = { id: 'row.move-to', icon: 'folder_arrow_right' }
+const ADD_TAG: Spec = { id: 'row.add-tag', icon: 'tag' }
 const DUPLICATE: Spec = { id: 'row.duplicate', icon: 'square_multiple', keys: 'Mod+D' }
 const INDENT: Spec = { id: 'row.indent', icon: 'text_indent_increase_ltr', keys: 'Tab' }
 const OUTDENT: Spec = { id: 'row.outdent', icon: 'text_indent_decrease_ltr', keys: 'Shift+Tab' }
 
-function Toolbar({ keys, onMoveTo }: { keys: ReadonlySet<string>; onMoveTo: (at: HTMLElement) => void }) {
+function Toolbar({ keys, onOpen }: { keys: ReadonlySet<string>; onOpen: (kind: Open['kind'], at: HTMLElement) => void }) {
   const { rows } = useOutlinerContext()
   const { actionsRef } = useSelectionContext()
   const tick = useTickSelected()
@@ -94,8 +107,27 @@ function Toolbar({ keys, onMoveTo }: { keys: ReadonlySet<string>; onMoveTo: (at:
       }}
     >
       {button(MOVE_TO, () => {
-        onMoveTo(at)
+        onOpen('move', at)
       })}
+      {button(ADD_TAG, () => {
+        onOpen('tag', at)
+      })}
+      <ToolbarButton
+        icon="tag_dismiss"
+        name="Remove tag"
+        action="selection.remove-tag"
+        onRun={() => {
+          onOpen('untag', at)
+        }}
+      />
+      <ToolbarButton
+        icon="text_field"
+        name="Set property"
+        action="selection.set-property"
+        onRun={() => {
+          onOpen('field', at)
+        }}
+      />
       {button(
         DUPLICATE,
         act((a) => a.duplicateSelected()),
@@ -128,6 +160,14 @@ function Toolbar({ keys, onMoveTo }: { keys: ReadonlySet<string>; onMoveTo: (at:
       )}
     </FloatingToolbar>
   )
+}
+
+/** A tag or property picker in the toolbar's place, over the blocks selected as it opened. */
+function SelectionPicker({ open, onClose }: { open: Open; onClose: () => void }) {
+  const { actionsRef } = useSelectionContext()
+  const [blockIds] = useState(() => actionsRef.current?.selectedBlockIds() ?? [])
+  const Picker = open.kind === 'tag' ? AddTagPicker : open.kind === 'untag' ? RemoveTagPicker : SetFieldPicker
+  return <Picker anchorEl={open.at} blockIds={blockIds} onClose={onClose} />
 }
 
 /** Move to…'s picker in the toolbar's place, as the row menu's Move N blocks to… opens it. */

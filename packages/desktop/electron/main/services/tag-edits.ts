@@ -13,7 +13,7 @@ import { findTagBlock, findOrCreateTagBlock, copiesUnder, seedLineageTemplates, 
 import { removePropertyValue } from './block-properties.js'
 import { rewriteSavedQueries, filterNamesField } from './query-rewrite.js'
 import { runSteps } from './write-line.js'
-import type { AddedTag, TaskBoxChange, TagBackItem, TagUsage, DeletedTag } from '@aleph/shared'
+import type { AddedTag, TaskBoxChange, TagBackItem, TagUsage, DeletedTag, TaggedBlock } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import { applyFieldDefaults } from './field-defaults.js'
 import { fillFromParent } from './field-from-parent.js'
@@ -98,6 +98,34 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange
   reconcileLibraryFiling(ctx, blockId)
   ctx.requestOrgSync()
   return boxes
+}
+
+/**
+ * `tag` on each of `blockIds` that lacks it, in one call: Add tag on the
+ * rows' toolbar and on a selected row (backlog #112,
+ * docs/plans/rows-toolbar.md, part 2). Each block as `addTag` tags it; a
+ * block that carries the tag already is left as it is. The answer is each
+ * tagged block with its receipt, in the order given, for the window's undo.
+ */
+export function addTagToBlocks(ctx: Ctx, tag: string, blockIds: readonly string[]): TaggedBlock[] {
+  const out = ctx.db.transaction(() => runSteps(addTagToBlocksSteps(ctx, tag, blockIds).steps))()
+  ctx.requestOrgSync()
+  return out
+}
+
+/** `addTagToBlocks` as steps, a block a step (`write-line.ts`). */
+export function addTagToBlocksSteps(ctx: Ctx, tag: string, blockIds: readonly string[]): WriteSteps<TaggedBlock[]> {
+  const carries = statement(ctx.db, 'SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ?')
+  function* steps(): Generator<number, TaggedBlock[], void> {
+    const out: TaggedBlock[] = []
+    let done = 0
+    for (const blockId of new Set(blockIds)) {
+      if (carries.get(blockId, tag) === undefined) out.push({ blockId, receipt: addTag(ctx, blockId, tag) })
+      yield ++done
+    }
+    return out
+  }
+  return { kind: 'tag', total: new Set(blockIds).size, steps: steps() }
 }
 
 /**

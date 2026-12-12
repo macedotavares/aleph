@@ -1524,22 +1524,46 @@ over the others, and lands right beside it in the file (`swapNeighbours`,
 rings, and a drop beside one of its own rows, or of one within its field, is
 refused.
 
+The rows' toolbar (backlog #112, `docs/plans/rows-toolbar.md`) acts on a selection of two or
+more rows. Its tags and its properties go through three calls sized by the selection, each in
+LONG steps from `LONG_ROWS` blocks (`ipc/index.ts`): `add_tag_to_blocks` (`addTagToBlocks`,
+`services/tag-edits.ts`) tags every block that lacks the tag, recorded as a run of `addTag`
+commands; `remove_tag_from_blocks` takes a tag off the blocks that carry it, recorded as a run of
+`removeTag` commands, which the undo puts back in one call; `set_field_on_blocks`
+(`setFieldOnBlocks`, `services/selection-fields.ts`) sets a property to one value on every block
+that has it (a tag gives it, or a value of it) and skips the rest, recorded as one
+`setFieldOnBlocks` command whose receipt holds each block's property row and values as they were.
+A value's node that lived in it alone goes to the Trash, as a removed value's does; the undo,
+`undo_set_field_on_blocks`, takes the set's own value nodes away, brings those back and puts the
+rows back (`putFieldRowsBack`, shared with a hidden field's undo). The pickers read the
+selection's tags and properties in one call, `selection_facts`, with the blocks that hold each and
+what they hold: one value, "Mixed" or none. A property a formula or a variable sets is left out,
+and refused. A tag picked on a selected row's own tag input goes the same way (`useTagBlocks`).
+
 Repeat (backlog #144, `docs/plans/repeat-last-action.md`, Cmd+Shift+Y, `row.repeat`) does the
-last tag added or taken off, Move to… or Bring back on… again, on the caret's row or on a selection
-of two or more rows. The window remembers it in memory (`lib/last-action.ts`), set by the gesture
-sites once their write resolves (`useTags`, the selection's Add tag, `useMoveTo`,
-`moveSelectedTo`), never written to the files or the settings. `hooks/useRepeatLast.ts` does it
-through the recorded service in one `historyStore.batch` named `repeat-<kind>`; typing, formatting,
-a paste and an undo leave the memory as it is. A row that already has the tag, already stands under
-the node or is already on the day is skipped, and the bell rings when no row changed. A tag or node
-gone since makes the repeat ring and forget. Part 2 (a field set to a value) joins `LastAction` and
-`repeatOn` once the rows toolbar's field-setting (#112, part 3) exists.
+last tag added or taken off, Move to…, Bring back on… or property set again, on the caret's row or
+on a selection of two or more rows. The window remembers it in memory (`lib/last-action.ts`), set
+by the gesture sites once their write resolves (`useTags`, `useTagBlocks`, `useMoveTo`,
+`moveSelectedTo`, `useSetField`), never written to the files or the settings.
+`hooks/useRepeatLast.ts` does it through the recorded service in one `historyStore.batch` named
+`repeat-<kind>`; a tag goes on or off in one call, and a property is set through
+`setFieldOnBlocks` (`hooks/useSetField.ts`), the toolbar's own path. Typing, formatting, a paste
+and an undo leave the memory as it is. A row that already has the tag, already stands under the
+node or is already on the day, or lacks the property, is skipped, and the bell rings when no row
+changed; a property set on some rows and not others says so in a toast ("Set Due on 4 of 6
+nodes"). A tag, node or property gone since makes the repeat ring and forget.
 
 The rules this area keeps, and the tests that hold them:
 
-- **Repeat** (`last-action.test.ts`, `e2e/repeat-last-action.spec.ts`): each remembered gesture
-  repeats on a row and on a selection as one undo step; a repeat that changes nothing, or has nothing
-  remembered, rings the bell and writes nothing.
+- **Repeat** (`last-action.test.ts`, `e2e/repeat-last-action.spec.ts`, `e2e/rows-toolbar.spec.ts`):
+  each remembered gesture repeats on a row and on a selection as one undo step; a repeat that changes
+  nothing, or has nothing remembered, rings the bell and writes nothing.
+- **The rows' toolbar on tags and properties** (`selection-fields.test.ts`,
+  `history-store-runs.test.ts`, `e2e/rows-toolbar.spec.ts`, the walk's case for backlog #112 in
+  `test-support/scenarios.ts`): a tag goes on the blocks that lack it and off those that carry it;
+  a property set replaces the values of the blocks that have it and skips the rest; each is one
+  undo step; the set's steps leave what one go leaves, and so does its undo; an index after either
+  is the one a load of the saved files builds.
 - **Row gestures** (`outline-edit.test.ts`): a gesture lands at its key first
   through the rules in `@aleph/shared`'s `outline-edits.ts`. A rule returns
   null for anything it can't make exactly; a gesture or a write path a rule

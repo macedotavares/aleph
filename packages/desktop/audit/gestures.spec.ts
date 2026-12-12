@@ -719,6 +719,45 @@ test('the gestures', async () => {
       },
     })
 
+    // Two new rows of the day selected by Shift+↑, then the rows' toolbar's
+    // tags and a property (backlog #112, parts 2 and 3): a tag put on both,
+    // a property its tag gives set on both, and the tag taken off both, each
+    // a pick in the toolbar's picker. The picker opens in the set-up.
+    const twoNewRows = async () => {
+      await onDay()
+      for (const words of ['audit row one', 'audit row two']) {
+        await s.page.keyboard.press('Enter')
+        await s.page.keyboard.type(words)
+      }
+      await s.page.keyboard.press('Meta+ArrowLeft')
+      await s.page.keyboard.press('Shift+ArrowUp')
+      await s.page.keyboard.press('Shift+ArrowUp')
+    }
+    const pickerOpen = async (action: string, typed: string) => {
+      await s.page.locator(`[data-action="${action}"]`).click()
+      if (typed !== '') await s.page.locator('.picker-search').pressSequentially(typed, { delay: 40 })
+      await s.page.locator('.picker-item').first().waitFor()
+      await pause(s.page, 300)
+    }
+    await step('Add tag to a selection', () => s.page.keyboard.press('Enter'), {
+      prepare: async () => {
+        await twoNewRows()
+        const def = await invokeIn<{ id: string }>(s.page, 'create_property_definition', { name: 'Audit hold', propType: 'free', multi: false })
+        await invokeIn(s.page, 'add_tag_property', { tag: 'audit_cargo', propertyId: def.id })
+        await pickerOpen('row.add-tag', 'audit_cargo')
+      },
+    })
+    await step('Set property on a selection', () => s.page.keyboard.press('Enter'), {
+      prepare: async () => {
+        await pickerOpen('selection.set-property', '')
+        await s.page.keyboard.press('Enter')
+        await s.page.locator('.picker-search').pressSequentially('grain', { delay: 40 })
+        await s.page.locator('.picker-item').first().waitFor()
+        await pause(s.page, 300)
+      },
+    })
+    await step('Remove tag from a selection', () => s.page.keyboard.press('Enter'), { prepare: () => pickerOpen('selection.remove-tag', '') })
+
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.
     await step('a live reload', async () => {

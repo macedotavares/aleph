@@ -879,6 +879,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.pageId
     case 'hideBlockField':
       return cmd.receipt.blockId
+    case 'setFieldOnBlocks':
+      return cmd.receipt.rows[0]?.blockId ?? null
     case 'pasteRows':
       return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':

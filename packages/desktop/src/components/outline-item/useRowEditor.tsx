@@ -17,8 +17,7 @@ import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
 import { useSearchBlocks } from '../../hooks/useSearchBlocks.js'
 import { firstActive } from '../../lib/near-rows.js'
 import { useRequiredFieldPrompt } from '../../hooks/useRequiredFieldPrompt.js'
-import { selectedPlacementRows } from '../../lib/selected-tag-targets.js'
-import { rememberAction } from '../../lib/last-action.js'
+import { useTagBlocks } from '../../hooks/useTagBlocks.js'
 import { useMentionTagPopups } from '../../hooks/useMentionTagPopups.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
@@ -56,7 +55,6 @@ export function useRowEditor(
     rereadRowRef,
     ringBell,
     rowKey,
-    selectedIds,
     tagInputTargetIds,
     taskActions,
     taskState,
@@ -298,7 +296,8 @@ export function useRowEditor(
   // A tag that leaves a required field empty opens this row and sends the
   // caret to the field (Stage 6). Only where the row shows the block's
   // Properties: elsewhere there is no field to send it to.
-  const { promptAfterTag, openAfterTag } = useRequiredFieldPrompt()
+  const { promptAfterTag } = useRequiredFieldPrompt()
+  const { tagBlocks } = useTagBlocks()
   const promptRequired = useCallback(
     (tag: string | null) => {
       if (tag === null || !decoration.belowSlots.includes('properties')) return
@@ -326,30 +325,14 @@ export function useRowEditor(
       // Several blocks (a selection), or one that is not this row's own block
       // (the target of a link-only row, see `openTagInputOnPillTarget`).
       if (targets && (targets.length > 1 || targets[0] !== item.block.id)) {
-        void historyStore
-          .batch(
-            'multi-add-tag',
-            async () => {
-              for (const id of targets) {
-                await localDataService.addTag(id, tag)
-              }
-            },
-            targets[0] ?? null,
-          )
-          .then(() => {
-            rememberAction({ kind: 'tag', tag })
-            bump()
-            // A selection opens the rows a required field is missing on, and
-            // leaves the caret. A link's target is not under this row: nothing.
-            if (targets.length > 1) void openAfterTag(selectedPlacementRows(ctx.rows, targets, selectedIds), tag)
-          })
+        void tagBlocks(targets, tag)
       } else {
         void addTag(tag).then(promptRequired)
       }
       giveCaretBackFromTagInput()
       closeTagInput()
     },
-    [addTag, tagInputTargetIds, bump, item.block.id, closeTagInput, openAfterTag, selectedIds, promptRequired, giveCaretBackFromTagInput, ctx.rows],
+    [addTag, tagInputTargetIds, item.block.id, closeTagInput, tagBlocks, promptRequired, giveCaretBackFromTagInput],
   )
 
   const applyTagAndAdd = useCallback(

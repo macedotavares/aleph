@@ -8,6 +8,8 @@ import type {
   TagTaskSetting,
   TaskBoxChange,
   TagBackItem,
+  SetFieldReceipt,
+  SetFieldRequest,
   TaskFieldSnapshot,
   RepeatReceipt,
   AddedTag,
@@ -576,9 +578,31 @@ export class RecordedLocalDataService implements LocalDataService {
   // that information still exists. Auto-pushing a single command here would
   // record an operation the store cannot invert.
   deleteTag(tag: string) { return this.raw.deleteTag(tag) }
-  // The undo's own calls, unrecorded.
-  removeTagFromBlocks(tag: string, blockIds: string[]) { return this.raw.removeTagFromBlocks(tag, blockIds) }
+  // A tag off a selection, one call, recorded as the run of `removeTag`s it
+  // made, which the undo puts back in one call (`history-store.ts`). A
+  // replay's own calls go to the raw service.
+  async removeTagFromBlocks(tag: string, blockIds: string[]) {
+    const boxes = await this.raw.removeTagFromBlocks(tag, blockIds)
+    blockIds.forEach((blockId, k) => { push({ kind: 'removeTag', blockId, tag, boxes: boxes[k] ?? [] }, blockId) })
+    return boxes
+  }
+  // The undo's own call, unrecorded.
   putTagBackOnBlocks(tag: string, items: TagBackItem[]) { return this.raw.putTagBackOnBlocks(tag, items) }
+  // A tag on a selection, one call, recorded as the run of `addTag`s it made:
+  // each undone as one `addTag` is, the step whole.
+  async addTagToBlocks(tag: string, blockIds: string[]) {
+    const tagged = await this.raw.addTagToBlocks(tag, blockIds)
+    for (const { blockId, receipt } of tagged) push({ kind: 'addTag', blockId, tag, receipt }, blockId)
+    return tagged
+  }
+  selectionFacts(blockIds: string[]) { return this.raw.selectionFacts(blockIds) }
+  // A field set on a selection, one call and one command, held by its receipt.
+  async setFieldOnBlocks(request: SetFieldRequest) {
+    const receipt = await this.raw.setFieldOnBlocks(request)
+    if (receipt.rows.length > 0) push({ kind: 'setFieldOnBlocks', request, receipt }, receipt.rows[0]?.blockId ?? null)
+    return receipt
+  }
+  undoSetFieldOnBlocks(receipt: SetFieldReceipt) { return this.raw.undoSetFieldOnBlocks(receipt) }
   replaceTag(old: string, next: string) { return this.raw.replaceTag(old, next) }
   getInverseRelations(blockId: string, limit: number, withMade?: boolean) { return this.raw.getInverseRelations(blockId, limit, withMade) }
   getMapPins(ids?: readonly string[]) { return this.raw.getMapPins(ids) }

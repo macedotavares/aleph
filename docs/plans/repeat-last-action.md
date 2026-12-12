@@ -5,10 +5,12 @@ and your "yes": "One key repeats the last action (the same tag, the same
 move, the same field) on the row or the selection." The filing left the set
 of actions and the key to the plan.
 
-**Status: part 1 built 2026-12-12** (backlog #144). Part 2 (fields) waits for
-the rows toolbar's field-setting (#112, part 3): its hook is marked in
-`hooks/useRepeatLast.ts` (a new `LastAction` kind and one more case in
-`repeatOn`, written through that path and no second one).
+**Status: part 1 built 2026-12-12** (backlog #144). Part 2 (fields) built
+the same day with the rows toolbar's property set (#112, part 3): a
+`LastAction` of kind `field`, remembered by the toolbar's set, and one more
+case in `repeatOn`, through `setFieldOnBlocks` (`hooks/useSetField.ts`), the
+toolbar's own path. A value typed into a row's own property cell is not
+remembered.
 
 **Answers of 2026-12-12:** the key is Cmd+Shift+Y and Cmd+Y stays redo;
 typing does not make Aleph forget the last action; a repeated field-set

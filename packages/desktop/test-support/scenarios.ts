@@ -8,8 +8,9 @@
 
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import { newBlockId, type WorkspaceOp } from '@aleph/shared'
-import { addTag, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
+import { newBlockId, present, type WorkspaceOp } from '@aleph/shared'
+import { addTag, addTagToBlocks, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
+import { setFieldOnBlocks, undoSetFieldOnBlocks } from '../electron/main/services/selection-fields.js'
 import { createBlock, setTaskState, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
 import { addTagProperty, reorderTagProperties } from '../electron/main/services/tag-schema.js'
 import { findOrCreateTagBlock } from '../electron/main/services/tag-blocks.js'
@@ -415,6 +416,23 @@ const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Ch
         rows.map((blockId, i) => ({ blockId, ...(taken[i] === undefined ? {} : { boxes: taken[i] }) })),
       )
       check('the tag put back on all three in one call')
+    },
+  ],
+  [
+    'after a tag put on many rows in one call, and a property set on them and undone in one call each (backlog #112)',
+    (ctx, check) => {
+      const rows = ['one', 'two', 'three'].map((text, i) => createBlock(ctx, `Trip ${text}`, null, HOME, `zy${String(i)}`).block.id)
+      addTagToBlocks(ctx, 'voyage', rows.slice(0, 2))
+      check('a tag on two rows in one call')
+      const mode = createPropertyDefinition(ctx, 'Mode', 'free', false).id
+      addTagProperty(ctx, 'voyage', mode)
+      const first = present(rows[0])
+      addPropertyValue(ctx, { id: fieldRowId(first, mode), blockId: first, propertyId: mode }, 'row', null)
+      check('a value on the first')
+      const set = setFieldOnBlocks(ctx, { propertyId: mode, blockIds: rows, value: 'sail', refBlockId: null })
+      check('a property set on the two that have it')
+      undoSetFieldOnBlocks(ctx, set)
+      check('the property set undone')
     },
   ],
   [

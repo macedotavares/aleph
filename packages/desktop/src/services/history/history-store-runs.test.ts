@@ -177,3 +177,15 @@ describe('a note', () => {
     }
   })
 })
+
+describe('a property set on a selection (backlog #112)', () => {
+  it('is undone in one call from its receipt, and redone by setting it again', async () => {
+    const request = { propertyId: 'due', blockIds: ['a', 'b', 'c'], value: '2026-12-20', refBlockId: null }
+    const set = { propertyId: 'due', asked: 3, rows: [{ blockId: 'a', valueId: 'v1', row: null, values: [], made: null, trashed: [] }] }
+    historyStore.record('set-field', [{ kind: 'setFieldOnBlocks', request, receipt: set }], 'a')
+    await historyStore.undo()
+    expect(called('undoSetFieldOnBlocks').map((c) => c.args[0])).toEqual([set])
+    await historyStore.redo()
+    expect(called('setFieldOnBlocks').map((c) => c.args[0])).toEqual([request])
+  })
+})

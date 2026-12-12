@@ -47,6 +47,76 @@
         "renders": 0
       }
     },
+    "Add tag to a selection": {
+      "ceiling": {
+        "calls": 31,
+        "trips": 16,
+        "statements": 1357,
+        "files": 3,
+        "bytes": 20877,
+        "renders": 556
+      },
+      "grown": {
+        "statements": 1408,
+        "renders": 686
+      }
+    },
+    "Add tag to a selection, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Set property on a selection": {
+      "ceiling": {
+        "calls": 36,
+        "trips": 19,
+        "statements": 879,
+        "files": 2,
+        "bytes": 1814,
+        "renders": 818
+      },
+      "grown": {
+        "statements": 925
+      }
+    },
+    "Set property on a selection, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Remove tag from a selection": {
+      "ceiling": {
+        "calls": 23,
+        "trips": 12,
+        "statements": 1245,
+        "files": 2,
+        "bytes": 21121,
+        "renders": 1280
+      },
+      "grown": {
+        "statements": 1296
+      }
+    },
+    "Remove tag from a selection, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Repeat the last tag": {
       "ceiling": {
         "calls": 20,

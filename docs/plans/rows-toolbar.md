@@ -8,8 +8,8 @@ of 2026-11-30 to the last (C): tags, the fields the rows share, Move to,
 Delete, Duplicate, Indent and Outdent, Remove a tag, and Tick done.
 
 **Status: planned 2026-12-09; part 1 built the same day** (cloud,
-`claude/ecstatic-hamilton-n6gj8c`). Parts 2 and 3 wait on the questions
-below.
+`claude/ecstatic-hamilton-n6gj8c`). Parts 2 and 3 built 2026-12-12, on your
+answers of that day (Decided, parts 2 and 3).
 
 ## What exists
 
@@ -73,25 +73,64 @@ of its own (below), and, in part 3, setting a field across the rows.
    `e2e/rows-toolbar.spec.ts`. The efficiency catalogue gains "Tick done,
    a selection" (Tick done is the one new write); the other buttons run
    writes the catalogue already measures by their keys.
-2. **Tags.** Add tag opens the tag picker over the toolbar; the tag lands
-   on every selected block (`selected-tag-targets`). Remove a tag lists the
-   tags the selected rows carry, each with how many carry it, and takes the
-   one picked off every one of them (`remove_tag_from_blocks`, which
-   already runs in LONG steps).
-3. **Fields the rows share.** A picker of the fields, then the value, set
-   on every selected row in one undo step, in LONG steps past `LONG_ROWS`.
+2. **Tags** (built 2026-12-12). Add tag (`tag`) and Remove tag
+   (`tag_dismiss`) follow Move to…. Add tag opens the tag picker over the
+   toolbar (`PickerPopover`, the tags that match, then "Create #…" for a
+   name no tag has); the tag lands on every selected block that lacks it,
+   in one call, `add_tag_to_blocks` (`addTagToBlocks`, `services/tag-edits.ts`),
+   recorded as a run of `addTag` commands, one undo step. A tag picked on a
+   selected row's own tag input goes the same way (`hooks/useTagBlocks.ts`).
+   Remove tag lists the tags any selected row carries, each with its count
+   ("2 of 3"), read in one call (`selection_facts`,
+   `services/selection-fields.ts`), and takes the one picked off the rows
+   that carry it (`remove_tag_from_blocks`, recorded as a run of `removeTag`
+   commands, which the undo puts back in one call). Its button is always
+   there: knowing whether a selected row carries a tag would read the index
+   at every change of the selection, so an empty picker says "These nodes
+   have no tags." instead.
+3. **Fields the rows share** (built 2026-12-12). Set property (`text_field`)
+   follows Remove tag, always there for the same reason. Its picker lists the
+   properties from `selection_facts`, each with its value beside it: the one
+   every row holds, "Mixed", or "Empty", and "· 2 of 3" when not every row
+   has it. A property picked opens the value picker in its place
+   (`lib/field-value-items.ts`): Yes and No for a Boolean, the day typed
+   words name for a Date (today with nothing typed), the options or nodes a
+   property that keeps to a pick takes, and otherwise what is typed (a number
+   for a Number) then the values in use. The value is set by one service,
+   `set_field_on_blocks` (`setFieldOnBlocks`, `services/selection-fields.ts`):
+   on each block that has the property, its values go and the one set takes
+   their place; a block without it is skipped. A value's node that lived in
+   it alone goes to the Trash, as a removed value's does. Its receipt holds
+   each block's values as they were, and its undo, `undo_set_field_on_blocks`,
+   puts them back. Both run in LONG steps from `LONG_ROWS` blocks. The window
+   records it as one `setFieldOnBlocks` command (`hooks/useSetField.ts`), and
+   Repeat (#144, part 2) calls the same function with the property and the
+   value it remembers.
 
-## Questions before parts 2 and 3
+   **States and motion** (parts 2 and 3): the three buttons are
+   `ToolbarButton`s, with its hover and press. A press puts the button's
+   picker in the toolbar's place, as Move to… does: the toolbar goes at once
+   and the picker comes in with the overlays' pop (`PortaledAutocomplete`).
+   Set property's second step, the value, replaces its first in place, with
+   no motion of its own. A pick or Escape closes the picker at once; the
+   rows change with their own motion (a chip's arrival or leaving, a value's
+   row). The toast for a partial set comes and goes as every toast does.
 
-1. Remove a tag: the tags any selected row carries (with a count), or only
-   those every selected row carries?
-2. Which fields count as shared: those every selected row has a value for
-   or a tag gives it, or any field one of them has?
-3. A field whose rows hold different values: show "Mixed" and replace all
-   with the one set, or add the value beside each row's own (for a field
-   that takes several)?
-4. A value set on a row that has no such field yet: does it gain the field
-   (as typing `field::` on it would), or is the row left out?
+## Decided, parts 2 and 3 (your answers of 2026-12-12)
+
+1. **Remove a tag** lists every tag any selected row carries, each with how
+   many of the selected rows carry it.
+2. **The fields offered** are any field one selected row has: a value of
+   it, or a tag of the row that gives it. A field a formula or a variable
+   sets is no one's to fill, and is left out; so is a field the row hides.
+3. **A field whose rows hold different values** shows "Mixed". Setting a
+   value replaces every row's values of that field with the one set, as one
+   undo step.
+4. **A selected row that lacks the field** is skipped. When one is, a toast
+   says how many changed, in the copy guide's word for a count: "Set Due on
+   4 of 6 nodes".
+
+And the answer of 2026-11-30: the toolbar carries tags, add and remove.
 
 ## Not in this plan
 

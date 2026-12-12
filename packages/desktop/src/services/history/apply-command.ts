@@ -274,6 +274,10 @@ const HANDLERS: Handlers = {
       if (again !== null) cmd.bound = again
     }
   },
+  setFieldOnBlocks: async (svc, cmd, dir) => {
+    if (dir === 'undo') await svc.undoSetFieldOnBlocks(cmd.receipt)
+    else cmd.receipt = await svc.setFieldOnBlocks(cmd.request)
+  },
   hideBlockField: async (svc, cmd, dir) => {
     if (dir === 'undo') await svc.unhideBlockField(cmd.receipt)
     else cmd.receipt = await svc.hideBlockField(cmd.receipt.blockId, cmd.receipt.propertyId)

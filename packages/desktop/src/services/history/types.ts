@@ -1,5 +1,5 @@
 import type { ConnectionStep, OriginChange, OwnTagRole } from '@aleph/shared'
-import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow } from '@aleph/shared'
+import type { BlockWithPlacement, PasteReceipt, RelabelReceipt, AddedTag, ClearedTemplateMark, FieldAddress, SetTagTaskResult, TaskBoxChange, TaskFieldSnapshot, RepeatReceipt, BlockKind, BoundFieldRow, DissolvedLibraryNode, TaskState, PromotedAdhocKey, NodeNames, PropertyDefinitionPatch, TagFieldSettingPatch, SearchQuery, BlockView, RestoreReceipt, HiddenBlockField, DateRepeatChange, RemovedRow, SetFieldReceipt, SetFieldRequest } from '@aleph/shared'
 
 // One user-facing mutation, with enough state to forward-apply and inverse-apply
 // without further reads. Replay uses the raw (non-recording) data service.
@@ -160,6 +160,9 @@ export type Command =
   // A field taken off a block ("Remove from this block"): undo puts its row
   // and values back from the receipt and shows it; redo takes it off again.
   | { kind: 'hideBlockField'; receipt: HiddenBlockField }
+  // A field set on a selection (the rows' toolbar, Repeat; #112): one call,
+  // its receipt holding each block's values as they were. Redo sets again.
+  | { kind: 'setFieldOnBlocks'; request: SetFieldRequest; receipt: SetFieldReceipt }
   // A top-level Library row deleted (O7): its places, mentions and values
   // became plain text. Undo puts the node back by the receipt; redo
   // dissolves again and keeps the fresh receipt.
