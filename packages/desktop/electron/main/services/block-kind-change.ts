@@ -55,9 +55,10 @@ function isFieldFormula(ctx: Ctx, blockId: string): boolean {
 export function followKindChange(ctx: Ctx, blockId: string, current: string | null, normalized: string | null, now: number): string[] {
   // A template copy follows its source while nobody edits it (spec §7.1),
   // into a code block and out of one: its text alone following would put
-  // code in a plain row's heading.
+  // code in a plain row's heading. A formula follows too (backlog #1492): a
+  // copy is its own row, so `CHILDREN` and `ABOVE` read its own place.
   const followers: string[] = []
-  const follows = (k: string | null) => k === CODE_KIND || k === 'search'
+  const follows = (k: string | null) => k === CODE_KIND || k === 'search' || k === FORMULA_KIND
   if (!follows(current) && !follows(normalized)) return followers
   followers.push(
     ...(ctx.db

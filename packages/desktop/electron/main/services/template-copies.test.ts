@@ -17,6 +17,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { loadBroadcast } from '../org-sync/load-files.js'
 import { updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
+import { FormulaKeeper } from './formula-kept.js'
+import { createBlock } from './block-edits.js'
 import { setBlockKind } from './search.js'
 import { addTag } from './tag-edits.js'
 
@@ -118,6 +120,47 @@ describe('a copy follows its source', () => {
     expect(row(copy).kind).toBe('code')
     setBlockKind(ctx(), KINDLESS, null)
     expect(row(copy).kind).toBeNull()
+  })
+})
+
+// macedotavares/aleph-backlog#1492: a copy follows its source into a formula,
+// and works it out over its own rows.
+describe('a copy follows its source into a formula', () => {
+  const FORMULA_TEXT = '=SUM(CHILDREN)'
+
+  async function valueOf(block: string) {
+    const plain: Ctx = ctx()
+    const keeper = new FormulaKeeper({ searchRows: async () => null })
+    keeper.open(plain)
+    await keeper.settled()
+    return keeper.fact(block)
+  }
+
+  it('each copy computes over its own rows, and a touched copy stays', async () => {
+    const other = createBlock(ctx(), 'Other', null, '00000000-0000-0000-0000-000000000008', 'tc-other').block.id
+    addTag(ctx(), other, 'proj')
+    const mine = copyOf(SHOP, KINDLESS)
+    const theirs = copyOf(other, KINDLESS)
+    const touched = copyOf(SHOP, TASKS)
+    updateBlock(ctx(), touched, 'My own', null)
+    createBlock(ctx(), '4', null, mine, 'tc-a1')
+    createBlock(ctx(), '5', null, mine, 'tc-a2')
+    createBlock(ctx(), '10', null, theirs, 'tc-b1')
+
+    setBlockKind(ctx(), KINDLESS, 'formula')
+    updateBlock(ctx(), KINDLESS, FORMULA_TEXT, null)
+    setBlockKind(ctx(), TASKS, 'formula')
+
+    expect(row(mine).kind).toBe('formula')
+    expect(row(theirs).kind).toBe('formula')
+    expect(row(touched).kind).toBeNull()
+    const own = row(mine).content
+    expect(own).toBe(row(KINDLESS).content)
+    expect(await valueOf(mine)).toMatchObject({ value: { kind: 'number', value: 9 } })
+    expect(await valueOf(theirs)).toMatchObject({ value: { kind: 'number', value: 10 } })
+
+    setBlockKind(ctx(), KINDLESS, null)
+    expect(row(mine).kind).toBeNull()
   })
 })
 
