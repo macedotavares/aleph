@@ -153,5 +153,7 @@ private func markedText(_ a: AttributedString) -> [String] {
         #expect(ink.maxX <= 14 * unit && ink.maxY <= 14 * unit)
         // The glyph is 12 units tall in the 16 box, less its drawing's own margin.
         #expect(ink.height > 9 * unit)
+        // Level with the line's middle: the 24 drawing's ink stands within half a point of the box's.
+        #expect(abs(ink.midY - 8 * unit) < 0.5 * unit)
     }
 }

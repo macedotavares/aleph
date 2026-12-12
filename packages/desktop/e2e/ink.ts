@@ -275,3 +275,50 @@ export async function cornerCut(page: Page, box: { x: number; y: number }): Prom
   const offset = (box.x - Math.floor(box.x) + (box.y - Math.floor(box.y))) / 2
   return at / scale - pad - offset
 }
+
+/**
+ * How heavy a glyph's strokes are, in CSS px, read from its pixels: the ink's
+ * area (each device pixel's coverage, how far it stands from the ground toward
+ * the glyph's own colour) over the length of its centre lines. A stroked path's
+ * length is its own; a filled outline's is half its perimeter, since a stroke
+ * of width w and length L has area wL and perimeter about 2L. The glyph's
+ * `svg` is read with its paths' own transforms in the length, so a drawing
+ * scaled down counts at the size it draws (2026-12-12: the formula bullet's
+ * strokes came to 0.6 px beside the field glyphs' 1 px).
+ */
+export async function strokeWeight(page: Page, svg: Locator): Promise<number> {
+  const b = present(await svg.boundingBox())
+  const lengths = await svg.evaluate((el) => {
+    let total = 0
+    for (const path of Array.from(el.querySelectorAll('path'))) {
+      const m = path.getScreenCTM()
+      const k = m === null ? 1 : Math.sqrt(Math.abs(m.a * m.d - m.b * m.c))
+      const stroked = getComputedStyle(path).stroke !== 'none'
+      total += (path.getTotalLength() * k) / (stroked ? 1 : 2)
+    }
+    return total
+  })
+  const ink = await svg.evaluate((el) => {
+    const c = document.createElement('canvas').getContext('2d')
+    if (c === null) throw new Error('no canvas')
+    c.fillStyle = getComputedStyle(el).color
+    c.fillRect(0, 0, 1, 1)
+    const d = c.getImageData(0, 0, 1, 1).data
+    return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0] as const
+  })
+  const pad = 2
+  const px = await pixelsIn(page, { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad })
+  const ground = px.at(b.x - pad + 0.25, b.y - pad + 0.25)
+  const step = 1 / px.scale
+  // The channel the ink and the ground stand farthest apart on: a coverage is the pixel's share of that gap.
+  const at = (rgb: Rgb, i: number): number => present(rgb[i])
+  const channel = [0, 1, 2].reduce((best, i) => (Math.abs(at(ink, i) - at(ground, i)) > Math.abs(at(ink, best) - at(ground, best)) ? i : best), 0)
+  const gap = at(ink, channel) - at(ground, channel)
+  let area = 0
+  for (let y = b.y - pad + step / 2; y < b.y + b.height + pad; y += step) {
+    for (let x = b.x - pad + step / 2; x < b.x + b.width + pad; x += step) {
+      area += Math.min(1, Math.max(0, (at(px.at(x, y), channel) - at(ground, channel)) / gap)) * step * step
+    }
+  }
+  return area / lengths
+}

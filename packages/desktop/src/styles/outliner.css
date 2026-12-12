@@ -7574,7 +7574,14 @@ button.day-heading-label:hover {
 }
 
 /* The side pane's left edge drags its width (your Inbox of 2026-11-17), a
-   thin strip that tints under the pointer, as the sidebar's edge does. */
+   thin strip that tints under the pointer, as the sidebar's edge does. The
+   sidebar clips its strip at its own padding box (overflow: hidden), so its
+   tint lies on the inner side only; this pane clips nothing, so the strip
+   keeps its 6px of reach, 3px each side of the padding box's edge, and
+   tints the inner 3px alone. Tinted whole, it drew a heavier band over the
+   hairline, and its outer half showed from under the titlebar's glass below
+   the band's bottom edge and not above it: a notch at the sticky trail
+   (your Inbox of 2026-12-12, `e2e/side-pane-edge.spec.ts`). */
 .side-pane-resize-handle {
   position: absolute;
   top: 0;
@@ -7586,7 +7593,7 @@ button.day-heading-label:hover {
 }
 
 .side-pane-resize-handle:hover {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: linear-gradient(to right, transparent 3px, color-mix(in srgb, var(--accent) 18%, transparent) 3px);
 }
 
 .side-pane {
