@@ -3,9 +3,9 @@
 import { countTasks } from '../../lib/task.js'
 import { entryRowKeys, viewEntries } from '../../lib/view-rows.js'
 import { useOwnRowsArrive } from '../../lib/definition-rows.js'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
-import { LIST_FIRST_WINDOW, FIELDS_KIND, present, type TagContainerKind } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, FIELDS_KIND, present, type Block, type BlockWithPlacement, type TagContainerKind } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -14,10 +14,13 @@ import type { useRowShape } from './useRowShape'
 import type { useRowStructure } from './useRowStructure'
 import { NO_KEYS, addFieldKey } from './row-shared'
 import { documentRowClasses, rowDocument } from '../../contexts/DocumentLayoutContext.js'
+import { useNodeTabs } from '../../hooks/useNodeTabs.js'
+import type { ListDress } from '../../contexts/ListLayoutContext.js'
+import { listEnd } from '../../hooks/useChildren.js'
 
 export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<typeof useRowShape>, fromStructure: ReturnType<typeof useRowStructure>) {
   const { item, parentBlockId } = props
-  const { decoration, docDepth, documentLayout, effectiveCollapseKey, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
+  const { decoration, effectiveCollapseKey, hasDefinitionRows, hasSettingsRows, readOnly } = fromShape
   const {
     addTagSlotRow,
     children,
@@ -42,12 +45,14 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
 
   // The children as the view lays them out (V1), and their keys in that order for the visible-rows model.
   const listedChildren = ownRows.listed
-  const entries = viewEntries(listedChildren)
+  // As tabs (docs/plans/page-layouts.md) only the chosen child is drawn and held; its siblings stay the whole list.
+  const { layout: childListLayout, entries, tabs } = useRowTabs(item.block, listedChildren, fromStructure, !isSearchKind && !readOnly)
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted
   // among the rows drawn here, less a field's own drawn under its settings.
-  const heldFirstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && present(childrenHeld.runs[0])[0] === 0 ? present(childrenHeld.runs[0])[1] : null
+  const heldFirstRun =
+    tabs === null && moreChildren > 0 && childrenHeld.runs.length > 1 && present(childrenHeld.runs[0])[0] === 0 ? present(childrenHeld.runs[0])[1] : null
   const firstRun =
     heldFirstRun === null || listedChildren === children ? heldFirstRun : children.slice(0, heldFirstRun).filter((c) => listedChildren.includes(c)).length
   // The setting a field's own rows are drawn under, while they are drawn (`under` is null with none).
@@ -93,27 +98,61 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
       />
     ) : null
 
-  // The document's dress (docs/plans/document-view.md): a decoration of this row, its rows open whatever the fold.
-  const doc = documentRowClasses(docDepth, fromStructure.hasChildren && documentLayout?.search !== true)
-  const classes = [decoration.dayHeading === true ? 'is-day-heading' : null, doc].filter((c) => c !== null)
-  const itemClass = classes.length === 0 ? undefined : classes.join(' ')
-  const childDocument = rowDocument(item.block, isSearchKind, documentLayout)
-
+  // The document's dress (docs/plans/document-view.md), and a card's or the open tab's (docs/plans/page-layouts.md).
+  const { itemClass, inDocument, childDocument } = rowDress(item.block, isSearchKind, decoration.dayHeading === true, fromShape, fromStructure.hasChildren)
   return {
     childDocument,
+    childListLayout,
     childKeys,
     entries,
     fillChildren,
     firstRun,
-    inDocument: doc !== null,
+    inDocument,
     itemClass,
     listedChildren,
     showMore,
+    tabs,
     tagSlotAddRow,
     taskCountLabel,
     valuesArrive,
     valuesKeys,
   }
+}
+
+/** A row's dress: the classes on its item, whether it stands in a document, and the document its own rows stand in. */
+function rowDress(
+  block: Block,
+  isSearch: boolean,
+  dayHeading: boolean,
+  { docDepth, documentLayout, listDress }: ReturnType<typeof useRowShape>,
+  hasChildren: boolean,
+) {
+  const doc = documentRowClasses(docDepth, hasChildren && documentLayout?.search !== true)
+  return { itemClass: itemClassOf(dayHeading, doc, listDress), inDocument: doc !== null, childDocument: rowDocument(block, isSearch, documentLayout) }
+}
+
+/** The classes on a row's item: a day's heading, its document dress, a card or the open tab's heading (docs/plans/page-layouts.md). */
+function itemClassOf(dayHeading: boolean, doc: string | null, dress: ListDress | null): string | undefined {
+  const classes = [dayHeading ? 'is-day-heading' : null, doc, dress === 'card' ? 'card-row' : dress === 'tab' ? 'tab-panel-row' : null].filter(
+    (c) => c !== null,
+  )
+  return classes.length === 0 ? undefined : classes.join(' ')
+}
+
+/** A row's tabs, when its view lays its children out so: + Add tab makes a row at its list's end, read when held in part. */
+function useRowTabs(
+  block: Block,
+  listed: BlockWithPlacement[],
+  { moreChildren, childrenHeld, storedChildren }: ReturnType<typeof useRowStructure>,
+  canAdd: boolean,
+) {
+  const lastPosition = useCallback(
+    () => (moreChildren > 0 ? listEnd(block.id, childrenHeld) : (storedChildren[storedChildren.length - 1]?.placement.position ?? null)),
+    [moreChildren, block.id, childrenHeld, storedChildren],
+  )
+  const { layout, chosen, tabs } = useNodeTabs(block, block.id, listed, lastPosition, canAdd)
+  const all = viewEntries(listed)
+  return { layout, tabs, entries: tabs === null ? all : all.filter((e) => e.kind === 'row' && e.item === chosen) }
 }
 
 interface TagSlotAddRowProps {

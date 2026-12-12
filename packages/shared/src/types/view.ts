@@ -32,7 +32,10 @@ export type ViewLayout = 'outline' | 'document' | 'tabs' | 'cards'
 export const VIEW_LAYOUTS: readonly ViewLayout[] = ['outline', 'document', 'tabs', 'cards']
 
 /** The layouts Aleph draws today, in View…'s order; the rest read as the outline. */
-export const BUILT_LAYOUTS: readonly ViewLayout[] = ['outline', 'document']
+export const BUILT_LAYOUTS: readonly ViewLayout[] = ['outline', 'document', 'tabs', 'cards']
+
+/** How many of its own fields a card shows when the view's Show names none (docs/plans/page-layouts.md). */
+export const CARD_DEFAULT_FIELDS = 3
 
 /** A view's layout: the outline when it names none, or one this build doesn't draw. */
 export function viewLayout(view: Pick<BlockView, 'layout'> | null | undefined): ViewLayout {
@@ -90,9 +93,13 @@ export function shownFieldIds(view: Pick<BlockView, 'sort' | 'showFields'>): str
   return view.sort?.by === 'field' && view.sort.propertyId !== null ? [view.sort.propertyId] : []
 }
 
-/** `view` with a shown list equal to the default kept as the default. */
-export function withShowSettled<T extends Pick<BlockView, 'sort' | 'showFields'>>(view: T): T {
-  if (view.showFields === null) return view
+/**
+ * `view` with a shown list equal to the default kept as the default. Cards
+ * keep any list (docs/plans/page-layouts.md): with none chosen each card
+ * shows its own first fields, so an empty list, which shows none, differs.
+ */
+export function withShowSettled<T extends Pick<BlockView, 'sort' | 'showFields' | 'layout'>>(view: T): T {
+  if (view.showFields === null || view.layout === 'cards') return view
   const fallback = shownFieldIds({ sort: view.sort, showFields: null })
   const shown = view.showFields
   const same = fallback.length === shown.length && fallback.every((id, i) => shown[i] === id)

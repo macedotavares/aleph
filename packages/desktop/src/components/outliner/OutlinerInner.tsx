@@ -2,7 +2,11 @@ import React, { Fragment, memo, useContext, useMemo } from 'react'
 import { LayoutGroupContext } from 'motion/react'
 import { FIELDS_KIND, type BlockWithPlacement, present } from '@aleph/shared'
 import { ListFilterContext } from '../../contexts/ListFilterContext.js'
-import { DocumentLayoutContext, rowDocument } from '../../contexts/DocumentLayoutContext.js'
+import { DocumentLayoutContext, rowDocument, type DocumentLayout } from '../../contexts/DocumentLayoutContext.js'
+import { ListLayoutContext, type ListLayout } from '../../contexts/ListLayoutContext.js'
+import { useNodeTabs, type TabsOfNode } from '../../hooks/useNodeTabs.js'
+import { LaidOutChildren } from '../LaidOutChildren.js'
+import { CardWindow } from './CardWindow.js'
 import { ReadOnlyRows } from '../../contexts/OutlinerContext.js'
 import { HiddenRows } from '../../contexts/RowsModelContext.js'
 import { useHeldWindow } from '../../hooks/useHeldWindow.js'
@@ -68,7 +72,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     listsCalendar,
     orphansOnly,
   })
-  const { handleAppendChild, handleAttachFiles, typeFirstChild } = usePageAdd({
+  const { handleAppendChild, handleAttachFiles, typeFirstChild, lastPosition } = usePageAdd({
     hoistedBlockId,
     partial,
     pageItems,
@@ -76,14 +80,21 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     showAddRow,
     isTagPage,
   })
+  // The page laid out as tabs or cards (docs/plans/page-layouts.md). As
+  // tabs, the strip lists every row and only the chosen one is drawn, and
+  // held by the visible-rows model; each row keeps the whole list as its
+  // siblings, as a definition's page's rows do.
+  const { layout: pageLayout, chosen, tabs } = useNodeTabs(hoistedBlock, hoistedBlockId, items, lastPosition, !isSearchKind && showAddRow)
+  const tabbed = tabs !== null
+  const drawnItems = useMemo(() => (tabbed ? (chosen === null ? [] : [chosen]) : items), [tabbed, chosen, items])
   const { entries, windowed, addStopKey, windowKeys, windowBlockIds, lookups, onShown } = useHeldWindow({
-    items,
+    items: drawnItems,
     hoistedBlockId,
     hoistStack,
     hoistedBlock,
-    partial,
+    partial: partial && !tabbed,
     isTagPage,
-    showAddRow,
+    showAddRow: showAddRow && !tabbed,
     held,
     want,
     readAround,
@@ -163,12 +174,18 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       <ReadOnlyRows key={entry.item.block.id}>
         <HiddenRows>{renderRow(entry.item, entry.index, entry.prev)}</HiddenRows>
       </ReadOnlyRows>
-    ) : items !== pageItems ? (
+    ) : drawnItems !== pageItems ? (
       // A definition's page draws some of its rows under its settings: each
       // row keeps the whole list as its siblings, the row drawn above it
       // its row above.
       <Fragment key={entry.item.block.id}>
-        {renderRow(entry.item, pageItems.indexOf(entry.item), entry.prev !== undefined ? entry.prev : (items[entry.index - 1] ?? null), pageItems, items)}
+        {renderRow(
+          entry.item,
+          pageItems.indexOf(entry.item),
+          entry.prev !== undefined ? entry.prev : (drawnItems[entry.index - 1] ?? null),
+          pageItems,
+          drawnItems,
+        )}
       </Fragment>
     ) : (
       <Fragment key={entry.item.block.id}>{renderRow(entry.item, entry.index, entry.prev)}</Fragment>
@@ -195,14 +212,23 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
           // here too (T7).
           <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
         )}
-        {partial ? (
-          <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
-        ) : windowed ? (
-          <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(present(entries[i]))} />
-        ) : (
-          entries.map(renderEntry)
-        )}
+        <LaidOutPage
+          nodeId={hoistedBlockId}
+          document={pageDocument}
+          layout={pageLayout}
+          tabs={tabs}
+          partial={partial}
+          windowed={windowed}
+          entries={entries}
+          lookups={lookups}
+          windowKeys={windowKeys}
+          windowBlockIds={windowBlockIds}
+          renderEntry={renderEntry}
+          renderHeld={renderHeld}
+          onShown={onShown}
+        />
         {showAddRow &&
+          !tabbed &&
           !isTagPage &&
           // With no rows, the + is where the caret goes from the title: an
           // arrow stop that takes the first keystroke.
@@ -223,6 +249,68 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
           ))}
       </DocumentLayoutContext.Provider>
     </ListFilterContext.Provider>
+  )
+}
+
+type HeldWindow = ReturnType<typeof useHeldWindow>
+
+interface LaidOutPageProps {
+  nodeId: string
+  document: DocumentLayout | null
+  layout: ListLayout | null
+  tabs: TabsOfNode | null
+  partial: boolean
+  windowed: boolean
+  entries: ViewEntry[]
+  lookups: HeldWindow['lookups']
+  windowKeys: HeldWindow['windowKeys']
+  windowBlockIds: HeldWindow['windowBlockIds']
+  renderEntry: (entry: ViewEntry) => React.ReactNode
+  renderHeld: (index: number) => React.ReactNode
+  onShown: HeldWindow['onShown']
+}
+
+/**
+ * The page's rows as its view lays them out (docs/plans/page-layouts.md):
+ * the outline's, a grid of cards, or the tabs' strip over the chosen row; a
+ * long list through the window, its cards by lines.
+ */
+function LaidOutPage({
+  nodeId,
+  document,
+  layout,
+  tabs,
+  partial,
+  windowed,
+  entries,
+  lookups,
+  windowKeys,
+  windowBlockIds,
+  renderEntry,
+  renderHeld,
+  onShown,
+}: LaidOutPageProps) {
+  if (layout?.layout === 'cards' && (partial || windowed)) {
+    return (
+      <ListLayoutContext.Provider value={layout}>
+        <CardWindow
+          entries={partial ? null : entries}
+          held={partial ? { count: lookups.count, indexOfKey: lookups.indexOfKey, indexOfBlock: lookups.indexOfBlock, renderHeld, onShown } : null}
+          renderEntry={renderEntry}
+        />
+      </ListLayoutContext.Provider>
+    )
+  }
+  return (
+    <LaidOutChildren nodeId={nodeId} document={document} layout={layout} tabs={tabs}>
+      {partial ? (
+        <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
+      ) : windowed ? (
+        <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(present(entries[i]))} />
+      ) : (
+        entries.map(renderEntry)
+      )}
+    </LaidOutChildren>
   )
 }
 

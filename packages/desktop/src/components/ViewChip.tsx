@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, viewLayout, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, viewLayout, type BlockView, type ViewLayout, type ViewSortKey } from '@aleph/shared'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -24,6 +24,14 @@ import { Button } from './buttons/Button.js'
 // "Orphans · Filtered: 2 of 12" (docs/plans/library-filter.md).
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
+
+/** What the chip says of a layout (docs/plans/document-view.md, docs/plans/page-layouts.md); nothing of the outline. */
+const LAYOUT_SAID: Record<ViewLayout, { part: string; said: string } | null> = {
+  outline: null,
+  document: { part: 'Document', said: 'The rows read as a document: headings and paragraphs.' },
+  tabs: { part: 'Tabs', said: 'Each child shows as a tab, with one tab open below the strip.' },
+  cards: { part: 'Cards', said: 'Each child shows as a card in a grid.' },
+}
 
 export function ViewChip({
   blockId,
@@ -56,13 +64,10 @@ export function ViewChip({
   const groupField = useFieldName(view.groupPropertyId)
   const isLibrary = blockId === LIBRARY_BLOCK_ID
   const counts = useFilterCounts(blockId, view.where != null, orphansOnly)
-  const parts: string[] = []
-  const said: string[] = []
   // The layout first: it changes the whole list (docs/plans/document-view.md).
-  if (viewLayout(view) === 'document') {
-    parts.push('Document')
-    said.push('The rows read as a document: headings and paragraphs.')
-  }
+  const layout = LAYOUT_SAID[viewLayout(view)]
+  const parts: string[] = layout === null ? [] : [layout.part]
+  const said: string[] = layout === null ? [] : [layout.said]
   if (orphansOnly) {
     parts.push('Orphans')
     said.push('Only the nodes that nothing links to and that appear nowhere outside the Library.')

@@ -20,14 +20,18 @@ export function DnDOverlay({ state }: DnDOverlayProps) {
 
   const indicator = target && !dropOnBox ? (
     <div
-      className={
-        target.invalid
-          ? 'outliner-dnd-indicator is-invalid'
-          : 'outliner-dnd-indicator'
-      }
+      className={[
+        'outliner-dnd-indicator',
+        target.invalid ? 'is-invalid' : null,
+        // Between two cards it stands upright (docs/plans/page-layouts.md).
+        target.indicatorHeight !== undefined ? 'is-upright' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{
         transform: `translate(${target.indicatorLeft}px, ${target.indicatorY}px)`,
         width: target.indicatorWidth,
+        ...(target.indicatorHeight !== undefined ? { height: target.indicatorHeight } : {}),
       }}
     />
   ) : null

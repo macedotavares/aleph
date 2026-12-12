@@ -17,9 +17,22 @@ function detailTexts(detail: ViewDetail): string[] {
     .filter((t) => t !== '')
 }
 
-export function RowDetails({ details }: { details: readonly ViewDetail[] }) {
+export function RowDetails({ details, stacked = false }: { details: readonly ViewDetail[]; stacked?: boolean }) {
   const parts = details.map((d) => ({ name: d.name, text: detailTexts(d).join(', ') })).filter((p) => p.text !== '')
   if (parts.length === 0) return null
+  // On a card (docs/plans/page-layouts.md): a field a line, its name muted before its values.
+  if (stacked) {
+    return (
+      <dl className="row-details row-details--stacked">
+        {parts.map((p) => (
+          <div key={p.name} className="row-details-field">
+            <dt>{p.name}</dt>
+            <dd>{p.text}</dd>
+          </div>
+        ))}
+      </dl>
+    )
+  }
   return (
     <span className="row-details" title={parts.map((p) => `${p.name}: ${p.text}`).join(' · ')}>
       {parts.map((p) => p.text).join(' · ')}

@@ -103,6 +103,8 @@ interface BlockRowShellProps {
 
   // Escape hatches for caller-specific styling hooks.
   itemClassName?: string
+  /** A click on the item outside what takes its own: a card opens its node (docs/plans/page-layouts.md). */
+  onItemClick?: ((e: MouseEvent) => unknown) | undefined
   rowClassName?: string
 
   // Right-click handler bound to the row element so callers can open a
@@ -185,6 +187,7 @@ export function BlockRowShell({
   propertyValueId,
   propertyId,
   itemClassName,
+  onItemClick,
   rowClassName,
   onRowContextMenu,
   onRowClick,
@@ -317,6 +320,7 @@ export function BlockRowShell({
     <motion.div
       ref={setElement}
       className={itemClassName ? `outline-item ${itemClassName}` : 'outline-item'}
+      {...(onItemClick !== undefined ? { onClick: onItemClick } : {})}
       {...(layoutId !== undefined ? { layoutId } : {})}
       layout="position"
       layoutDependency={travel}

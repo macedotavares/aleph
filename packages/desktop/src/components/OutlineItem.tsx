@@ -9,7 +9,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { isDrawnTemplate } from '../lib/tag-slots.js'
 import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
-import { DocumentLayoutContext } from '../contexts/DocumentLayoutContext.js'
+import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
@@ -95,6 +95,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     isQuoteKind,
     isTagBlock,
     languagePickerOpen,
+    listDress,
     menuPill,
     navigateToTag,
     ownTint,
@@ -262,6 +263,7 @@ function OutlineItemRow(props: OutlineItemProps) {
 
   const {
     childDocument,
+    childListLayout,
     childKeys,
     entries,
     fillChildren,
@@ -270,6 +272,7 @@ function OutlineItemRow(props: OutlineItemProps) {
     itemClass,
     listedChildren,
     showMore,
+    tabs,
     tagSlotAddRow,
     taskCountLabel,
     valuesArrive,
@@ -465,11 +468,12 @@ function OutlineItemRow(props: OutlineItemProps) {
         // A day heading (VZ2) is the day, in the main render for its slots.
         calendar={isCalendarBlock || decoration.dayHeading === true}
         stayOpen={decoration.dayHeading === true}
-        foldable={!openWhatever}
+        foldable={!openWhatever && listDress === null}
         foldShows={foldShows}
         holds={bulletHasHiddenContent}
         pillMode={isPill || isVirtualPill}
         {...(itemClass !== undefined ? { itemClassName: itemClass } : {})}
+        onItemClick={openFromCard(listDress, hoistFromBullet, item.block.id, ancestorIds)}
         {...((isPill && isEditingPill) ||
         isVirtualPill ||
         taskState !== null ||
@@ -797,7 +801,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           hasSettingsRows ||
           tagSlotAddRow !== null ||
           belowSlotAppend != null ? (
-            <DocumentLayoutContext.Provider value={null}>
+            <NoLayouts>
               {hasSettingsRows &&
                 !collapsed &&
                 (isPropertyDefinition ? (
@@ -849,8 +853,8 @@ function OutlineItemRow(props: OutlineItemProps) {
               )}
               {viewSlot}
               <RowList rank={[RANK.children]} keys={childKeys} fill={fillChildren} />
-              <DocumentLayoutContext.Provider value={childDocument}>
-                {hasChildren && !collapsed && (
+              {hasChildren && !collapsed && (
+                <LaidOutChildren nodeId={item.block.id} document={childDocument} layout={childListLayout} tabs={tabs}>
                   <ChildEntries
                     entries={entries}
                     children={children}
@@ -862,12 +866,12 @@ function OutlineItemRow(props: OutlineItemProps) {
                     )}
                     drawChild={drawChild}
                   />
-                )}
-                {hasChildren && !collapsed && firstRun === null && showMore}
-              </DocumentLayoutContext.Provider>
+                  {firstRun === null && showMore}
+                </LaidOutChildren>
+              )}
               {tagSlotAddRow}
               {belowSlotAppend}
-            </DocumentLayoutContext.Provider>
+            </NoLayouts>
           ) : null
         }
       />

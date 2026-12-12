@@ -3917,7 +3917,21 @@ a view, set on a parent or a search node and kept in the file on it
   act as on the outline, saved and undone as everywhere. A search node's
   results read as paragraphs of their own text, their rows left closed,
   under their groups' heads when the view groups them. The chip names it
-  "Document". Tabs and cards will be further values of the same setting.
+  "Document". Since 2026-12-12 (`docs/plans/page-layouts.md`) Layout
+  also offers Tabs and Cards, `:LAYOUT: tabs` and `:LAYOUT: cards`. In
+  Tabs the node's children are a strip of tabs under its title, each by
+  its text ("Untitled" for none), ending in + Add tab, which makes an
+  empty child at the end and opens it. The chosen child's row shows open
+  under the strip as a heading, its rows under it; Enter at the heading's
+  end makes its first row. The choice is kept on this computer, by node,
+  and the first tab shows when none is kept. In Cards the children are a
+  grid of cards, at least 220 px wide, each the child's own row, closed,
+  with its fields a line each: Show's list when it names some, otherwise
+  the card's own first three fields that hold a value; `:SHOW: none` shows
+  none. A click on a card's empty part or its bullet opens its page; its
+  text edits in place; a card drags to a new place in reading order. A
+  long list of cards goes through the window by lines. The chip names
+  each.
   The phone carries the layout in its snapshot and still draws the
   outline.
 - **Editing in a view.** Every edit reads your order: Enter makes a row

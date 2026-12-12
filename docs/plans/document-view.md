@@ -83,8 +83,9 @@ document).
 ## Built (2026-12-12)
 
 - **The setting**: `BlockView.layout`, `ViewLayout` in `@aleph/shared`'s
-  `types/view.ts`: `outline | document | tabs | cards`, with `document`
-  drawn today (`BUILT_LAYOUTS`; a layout this build lacks is kept as
+  `types/view.ts`: `outline | document | tabs | cards`, every one drawn
+  since 2026-12-12 (tabs and cards: `docs/plans/page-layouts.md`;
+  `BUILT_LAYOUTS`; a layout this build lacks is kept as
   written and drawn as the outline, `viewLayout`). Absent for the outline,
   which writes nothing. `block_views.layout` (migration v54), `:LAYOUT:` in
   the drawer after `:SHOW:` (LOAD_VERSION 40, the corpus's Project). #49's

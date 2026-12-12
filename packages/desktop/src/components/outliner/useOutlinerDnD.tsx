@@ -1,3 +1,4 @@
+import { cardDropAt } from './card-drop.js'
 import { useEffect, useRef, useState } from 'react'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
@@ -72,6 +73,7 @@ type DropTarget =
       // the row is auto-expanded + scrolled-into-view after the drop.
       dropOnBlockId?: string | null
       dropOnBox?: { left: number; top: number; width: number; height: number }
+      indicatorHeight?: number // the upright line between two cards (card-drop.ts)
     }
 
 interface DragState {
@@ -432,8 +434,19 @@ export function useOutlinerDnD({
     // so a drag over it previews nothing. A node dragged out of it lands in
     // the outline it's dropped in (a page open to the side, say), as Move to…
     // takes it. Inside a Library node, rows drag as anywhere else.
+    // Over a grid of cards, a drop lands before or after the card under the pointer (card-drop.ts).
+    function cardTarget(clientX: number, clientY: number): DropTarget | null {
+      const at = cardDropAt(candidateRows(), itemOf, clientX, clientY)
+      if (at === null) return null
+      const newParentId = at.row.parentBlockId ?? hoistedBlockIdRef.current
+      const after = RowsModel.listedAfter(at.row)
+      const from = at.before && at.row.placementId !== null ? [at.row.placementId, ...after] : after
+      const invalid = stateRef.current?.draggedBlockIds.includes(newParentId) === true
+      return { kind: 'placement', newParentId, newParentPlacementId: at.row.parent?.placementId ?? null, insertBeforePlacementId: firstDroppable(from), ...at.line, invalid }
+    }
+
     function computeDropTarget(clientX: number, clientY: number): DropTarget | null {
-      const target = computeDropTargetAnywhere(clientX, clientY)
+      const target = cardTarget(clientX, clientY) ?? computeDropTargetAnywhere(clientX, clientY)
       const state = stateRef.current
       if (!target || !state || target.kind !== 'placement' || target.invalid) return target
       if (intoCalendarLevel(target)) return { ...target, invalid: true }

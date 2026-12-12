@@ -637,7 +637,8 @@ export function useRowContent(
     ) : undefined
   // The fields its list shows (`:SHOW:`), at the row's end: after its tags,
   // inside their group, so the two wrap together and stay pushed right.
-  const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} /> : null
+  // A card's fields stand one a line under its text (docs/plans/page-layouts.md).
+  const detailsSlot = item.view?.details !== undefined ? <RowDetails details={item.view.details} stacked={fromShape.listDress === 'card'} /> : null
   // A clipping's mark (MD2b): after its passage, carried by the pill, so it
   // follows the passage's last word, as on the clipping's page (TASKS.md,
   // Outliner, 2026-10-18). A quote made by hand has no place to open.

@@ -8145,3 +8145,160 @@ button.day-heading-label:hover {
   margin-top: var(--space-5);
   margin-bottom: var(--space-1);
 }
+
+/* The card view (docs/plans/page-layouts.md; design-system D155): a node's
+   children as a grid of cards, each the child's own row (rule §10) on a
+   surface of its own, closed, its bullet and text first, its tags after,
+   then its fields one a line. As many cards to a line as fit at 220px or
+   wider, the same gap across and down (`lib/card-lines.ts` reads the two
+   for a long page's window). Its border darkens under the pointer over
+   `quick` (motion rule 6). */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-5);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+/* A group's head, and Show more, span the grid above and below its cards. */
+.card-grid > :not(.card-row) {
+  grid-column: 1 / -1;
+}
+
+/* A long page's cards come through the window a line at a time. */
+.card-grid.card-grid--line {
+  margin: 0 0 var(--space-5);
+}
+
+.card-grid-measure {
+  height: 0;
+}
+
+.outline-item.card-row {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-4) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition: border-color var(--motion-quick) var(--ease-out);
+}
+
+.outline-item.card-row:hover {
+  border-color: var(--rule-strong);
+}
+
+.outline-item.card-row > .outline-item-row {
+  flex-wrap: wrap;
+}
+
+.outline-item.tab-panel-row > .outline-item-row > .outline-item-toggle {
+  display: none;
+}
+
+.outline-item.card-row > .outline-item-row::before,
+.outline-item.card-row > .outline-item-row::after,
+.outline-item.tab-panel-row > .outline-item-row::before,
+.outline-item.tab-panel-row > .outline-item-row::after,
+.outline-item.tab-panel-row > .outline-item-children::before,
+.outline-item.tab-panel-row > .outline-item-children::after {
+  display: none;
+}
+
+/* A card's fields under its text, a field a line, its name muted. */
+.row-details.row-details--stacked {
+  flex-basis: 100%;
+  height: auto;
+  max-width: none;
+  margin: var(--space-2) 0 0;
+  /* Under the text: past the bullet column, 20px, and its 4px gap (`.outline-item-toggle`). */
+  padding-left: calc(20px + var(--space-2));
+  display: grid;
+  gap: var(--space-1);
+  line-height: var(--type-body-leading, 1.4);
+}
+
+.row-details-field {
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.row-details-field dt {
+  color: var(--ink-faint);
+  flex: 0 0 auto;
+}
+
+.row-details-field dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+/* Page tabs (docs/plans/page-layouts.md; design-system D155): the window
+   tabs' strip (`TabStrip`, D73) on the page, under its title: each child
+   by its text at the body's size, the open one the selected fill; + Add
+   tab at its end. It scrolls sideways when the tabs outgrow the page. */
+.titlebar-tabs.node-tabs-strip {
+  margin: 0 0 var(--space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+}
+
+.node-tabs-strip .titlebar-tabs-list {
+  flex: 0 0 auto;
+}
+
+.node-tabs-strip .titlebar-tab {
+  flex: 0 0 auto;
+  height: 30px;
+  max-width: 280px;
+  min-width: 0;
+  padding: 0 var(--space-5);
+}
+
+.node-tabs-strip .titlebar-tab-title {
+  font-size: var(--type-body-size);
+}
+
+.btn.node-tabs-add {
+  flex: 0 0 auto;
+  gap: var(--space-3);
+  color: var(--ink-faint);
+  font-size: var(--type-body-size);
+}
+
+.btn.node-tabs-add:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+/* The open tab: its row a heading, open, its rows at the heading's edge. */
+.outline-item.tab-panel-row > .outline-item-children {
+  padding-left: 0;
+}
+
+.outline-item.tab-panel-row > .outline-item-row {
+  --tab-heading-size: var(--type-heading-size);
+  --tab-heading-line: round(nearest, calc(var(--tab-heading-size) * var(--type-heading-leading)), 1px);
+  --row-first-line-center: calc(var(--row-text-pad) + var(--tab-heading-line) / 2);
+  margin-bottom: var(--space-4);
+}
+
+.outline-item.tab-panel-row > .outline-item-row > .block-title-cell .block-editor-input,
+.outline-item.tab-panel-row > .outline-item-row > .block-title-cell .pill-row-slot {
+  font-size: var(--tab-heading-size);
+  line-height: var(--tab-heading-line);
+  letter-spacing: var(--type-heading-tracking);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-strong);
+}
+
+/* Between two cards the drop line stands upright. */
+.outliner-dnd-indicator.is-upright {
+  transition:
+    transform var(--motion-travel) var(--ease-spring),
+    height var(--motion-travel) var(--ease-spring);
+}

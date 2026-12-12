@@ -28,7 +28,10 @@ import type { useRowStructure } from './useRowStructure'
 
 export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeof useRowShape>, fromStructure: ReturnType<typeof useRowStructure>) {
   const { item, parentBlockId, selfIndex, siblings } = props
-  const { atKeyRow, atLibraryTop, configRow, divRef, effectiveCollapseKey, hasSettingsRows, isProcessing, isTagBlock, ringBell, taskState } = fromShape
+  const { atKeyRow, atLibraryTop, configRow, divRef, effectiveCollapseKey, hasSettingsRows, isProcessing, isTagBlock, listDress, ringBell, taskState } =
+    fromShape
+  // The open tab's heading makes its first row, open or empty: a row after it would be another tab, out of sight (docs/plans/page-layouts.md).
+  const headsTab = listDress === 'tab'
   const ctx = useOutlinerContext()
   const { bump, children, collapsed, ensureExpanded, hasChildren, heldList, hiddenIn, isCollapsedKey, shownList, slotKind, storedChildren } = fromStructure
 
@@ -151,7 +154,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
       // and a time made here, and the row cut to its head, with what the
       // block it goes under gives it, as read ahead (`lib/child-tags.ts`).
       if ((atKeyRow || configRow !== null) && !opts.below) {
-        const where = head === '' ? 'above' : hasChildren && !collapsed ? 'first' : 'after'
+        const where = head === '' && !headsTab ? 'above' : (hasChildren || headsTab) && !collapsed ? 'first' : 'after'
         const under = where === 'first' ? item.block.id : parentBlockId
         const takes = under === null ? undefined : madeUnderKnown(under)
         const madePlacementId = crypto.randomUUID()
@@ -202,7 +205,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             // "cursor stays" behavior left the caret stranded at position 0
             // of the unchanged row with no visible indication that a new
             // row appeared above.
-            if (head === '' && !opts.below) {
+            if (head === '' && !opts.below && !headsTab) {
               const prevSibling = siblings[selfIndex - 1]
               const created = await localDataService.createBlock(
                 '',
@@ -227,8 +230,8 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             }
 
             let newItem
-            if (hasChildren && !collapsed) {
-              // Block has visible children. Insert as the new first child so the
+            if ((hasChildren || headsTab) && !collapsed) {
+              // Block has visible children, or heads the open tab. Insert as the new first child so the
               // cursor lands on the row immediately below the current block.
               const firstChildPos = children[0]?.placement.position ?? null
               newItem = await localDataService.createBlock(tail, null, item.block.id, generateKeyBetween(null, firstChildPos))
@@ -262,6 +265,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
     },
     [
       hasChildren,
+      headsTab,
       collapsed,
       children,
       parentBlockId,

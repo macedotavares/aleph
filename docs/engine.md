@@ -500,7 +500,9 @@ clipping's place in its PDF, org-noter's location) and `:NOTER_DOCUMENT:`
 made under, and on any heading that names one,
 `docs/plans/media-figures.md`), a list's view
 (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, `docs/plans/views.md`, and
-`:LAYOUT:`, `docs/plans/document-view.md`), the template
+`:LAYOUT:`, `docs/plans/document-view.md` and `docs/plans/page-layouts.md`;
+under `:LAYOUT: cards`, `:SHOW:` is written whenever Show names a list or
+none, since a card's default is its own first fields), the template
 marks, `:REQUIRED:`,
 `:HIDDEN:` (the tag fields × took off this block, by their drawer keys, a
 field in the Trash by `prop@<id>`,

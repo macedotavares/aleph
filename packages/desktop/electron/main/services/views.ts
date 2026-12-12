@@ -3,12 +3,14 @@
 // file keeps your order, so every edit (Enter, Tab, a paste) still acts in
 // it. Hide completed leaves done tasks out of the list. Show puts fields'
 // values at each row's end, and a search node's results' paths above them.
-// Layout lays the rows out as the outline or as a document
-// (docs/plans/document-view.md); it orders nothing.
+// Layout lays the rows out as the outline, a document, tabs or cards
+// (docs/plans/document-view.md, docs/plans/page-layouts.md); it orders
+// nothing. Cards with no fields chosen show each card's own first fields.
 
 import type { Database } from 'better-sqlite3'
 import { buildPropertySlugIndex, propertyDrawerKey } from '@aleph/org'
-import { FIELDS_KIND,
+import { CARD_DEFAULT_FIELDS,
+  FIELDS_KIND,
   FILTER_HIDE_DONE,
   FORMULA_KIND,
   LIBRARY_BLOCK_ID,
@@ -38,7 +40,7 @@ import { FIELDS_KIND,
   type ViewSort,
   type ViewSortKey,
   type DrawerViewLines,
-  type LibrarySettings, present } from '@aleph/shared'
+  type LibrarySettings, present, viewLayout } from '@aleph/shared'
 import { updateWorkspaceSettings } from '../workspace-settings.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -312,7 +314,10 @@ export function viewDrawerValues(
     const k = key(id)
     return k === null ? [] : [k]
   })
-  const isDefault = !view.showPath && fieldKeys.length === fallback.length && fieldKeys.every((k, i) => k === fallback[i])
+  // Cards with no field chosen show each card's own, so any list they keep is written (docs/plans/page-layouts.md).
+  const cards = parseViewLayout(view.layout) === 'cards'
+  const isDefault =
+    !view.showPath && (cards ? view.showFields === null : fieldKeys.length === fallback.length && fieldKeys.every((k, i) => k === fallback[i]))
   const show = isDefault ? null : formatViewShow(view.showPath, fieldKeys)
   const where = view.where ?? null
   const layout = formatViewLayout(parseViewLayout(view.layout))
@@ -419,11 +424,10 @@ function compareValues(f: FieldFacts, a: FieldValue, b: FieldValue): number {
 export function placeInView<T extends BlockWithPlacement>(ctx: Ctx, view: BlockView | null, rows: T[]): T[] {
   if (view === null || isNoView(view)) return rows
   const listed = view.hideDone ? rows.filter(r => r.block.task !== 'done') : rows
-  const shown = shownFieldIds(view)
-  if (view.sort === null && view.groupPropertyId === null && shown.length === 0) return listed
-
   const ids = listed.map(r => r.block.id)
-  const details = shown.length === 0 ? null : shownDetails(ctx, shown, ids)
+  const details = viewDetails(ctx, view, ids)
+  if (view.sort === null && view.groupPropertyId === null && details === null) return listed
+
   const order = viewOrder(ctx.db, view, listed)
   // Your order breaks a tie: the rows come in it, so their index is it.
   const entries = listed.map((row, index) => order.keyOf(row, [row.placement.position, index]))
@@ -553,10 +557,9 @@ export function viewOrder<T extends Orderable>(
  */
 export function placeWindowInView<T extends BlockWithPlacement>(ctx: Ctx, view: BlockView | null, rows: T[], start: number): T[] {
   if (view === null || isNoView(view)) return rows
-  const shown = shownFieldIds(view)
   if (view.sort !== null || view.groupPropertyId !== null) throw new Error('placeWindowInView: a view that sorts or groups orders the whole list')
-  if (shown.length === 0) return rows
-  const details = shownDetails(ctx, shown, rows.map(r => r.block.id))
+  const details = viewDetails(ctx, view, rows.map(r => r.block.id))
+  if (details === null) return rows
   rows.forEach((row, i) => {
     const own = details.get(row.block.id)
     row.view = { rank: start + i, group: null, sorted: false, ...(own !== undefined ? { details: own } : {}) }
@@ -564,10 +567,40 @@ export function placeWindowInView<T extends BlockWithPlacement>(ctx: Ctx, view: 
   return rows
 }
 
-/** The values each of `rowIds` shows in the fields `view` shows; null when it shows none. */
+/**
+ * The values each of `rowIds` shows in the fields `view` shows; null when it
+ * shows none. Cards with no fields chosen show each card's own first fields
+ * (docs/plans/page-layouts.md).
+ */
 export function viewDetails(ctx: Ctx, view: BlockView, rowIds: string[]): Map<string, ViewDetail[]> | null {
+  if (view.showFields === null && viewLayout(view) === 'cards') return cardDetails(ctx, rowIds)
   const shown = shownFieldIds(view)
   return shown.length === 0 ? null : shownDetails(ctx, shown, rowIds)
+}
+
+/**
+ * Each card's own first fields that hold a value, `CARD_DEFAULT_FIELDS` at
+ * most, in the order they were added to it: what a card shows when its
+ * view's Show names no field.
+ */
+function cardDetails(ctx: Ctx, rowIds: string[]): Map<string, ViewDetail[]> {
+  const own = new Map<string, string[]>()
+  for (const r of statement(ctx.db, 'SELECT block_id, property_id FROM block_properties ' +
+        "WHERE block_id IN (SELECT value FROM json_each(?)) AND property_id IS NOT NULL AND source <> 'trashed' ORDER BY created_at, rowid")
+    .all(JSON.stringify(rowIds)) as Array<{ block_id: string; property_id: string }>) {
+    const list = own.get(r.block_id)
+    if (list) list.push(r.property_id)
+    else own.set(r.block_id, [r.property_id])
+  }
+  const fieldIds = [...new Set([...own.values()].flat())]
+  const all = fieldIds.length === 0 ? new Map<string, ViewDetail[]>() : shownDetails(ctx, fieldIds, rowIds)
+  const out = new Map<string, ViewDetail[]>()
+  for (const [rowId, ids] of own) {
+    const held = all.get(rowId) ?? []
+    const picked = ids.flatMap(id => held.filter(d => d.propertyId === id)).slice(0, CARD_DEFAULT_FIELDS)
+    if (picked.length > 0) out.set(rowId, picked)
+  }
+  return out
 }
 
 /**

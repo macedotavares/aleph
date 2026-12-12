@@ -38,7 +38,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
-import { TRAIL_KIND, withShowSettled } from '@aleph/shared'
+import { TRAIL_KIND, parseViewLayout, withShowSettled } from '@aleph/shared'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
 import { fieldsOfGoneDefinitions, settleOwedFields } from '../services/tag-fields.js'
 import { readShowFields } from '../services/views.js'
@@ -252,11 +252,12 @@ function settleViews(db: Database): void {
   db.prepare(`UPDATE block_views SET group_property_id = NULL WHERE ${gone('group_property_id')}`).run()
   const defined = db.prepare('SELECT 1 FROM property_definitions WHERE id = ?').pluck()
   const setShown = db.prepare('UPDATE block_views SET show_fields = ? WHERE block_id = ?')
-  for (const r of statement(db, 'SELECT block_id, sort_by, sort_property_id, show_fields FROM block_views WHERE show_fields IS NOT NULL')
-    .all() as Array<{ block_id: string; sort_by: string | null; sort_property_id: string | null; show_fields: string }>) {
+  for (const r of statement(db, 'SELECT block_id, sort_by, sort_property_id, show_fields, layout FROM block_views WHERE show_fields IS NOT NULL')
+    .all() as Array<{ block_id: string; sort_by: string | null; sort_property_id: string | null; show_fields: string; layout: string | null }>) {
     const sort = r.sort_by === 'field' && r.sort_property_id !== null ? { by: 'field' as const, propertyId: r.sort_property_id, desc: false } : null
     const fields = (readShowFields(r.show_fields) ?? []).filter(id => defined.get(id) !== undefined)
-    const settled = withShowSettled({ sort, showFields: fields }).showFields
+    const layout = parseViewLayout(r.layout)
+    const settled = withShowSettled({ sort, showFields: fields, ...(layout === null ? {} : { layout }) }).showFields
     const json = settled === null ? null : JSON.stringify(settled)
     if (json !== r.show_fields) setShown.run(json, r.block_id)
   }

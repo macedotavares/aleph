@@ -169,7 +169,7 @@ describe("a list's view", () => {
     })
   })
 
-  it('reads a layout this build does not draw as written, and keeps it through a save', () => {
+  it('reads Tabs and Cards in any case, keeps them through a save, and leaves a word it does not know', () => {
     const source = SOURCE.replace(':FILTER: hide-done\n', ':FILTER: hide-done\n:LAYOUT: Cards\n')
     withWorkspace((_ctx, db) => {
       expect(getBlockView(db, LIST)?.layout).toBe('cards')
@@ -180,6 +180,30 @@ describe("a list's view", () => {
       expect(getBlockView(db, LIST)?.layout).toBeUndefined()
       expect(drawerOf(serializeWorkspace(db), LIST)).not.toContain('LAYOUT')
     }, SOURCE.replace(':FILTER: hide-done\n', ':FILTER: hide-done\n:LAYOUT: scroll\n'))
+  })
+
+  it('shows on each card its own first fields holding a value, unless Show names some or none', () => {
+    withWorkspace((ctx) => {
+      const cards = { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'cards' as const }
+      const detailsOf = () =>
+        new Map([...getChildren(ctx, LIST)].map(r => [r.block.content, (r.view?.details ?? []).map(d => `${d.name} ${d.values.join(',')}`)]))
+      // No field chosen: each card's own, in the order they were added; Fig has no status.
+      setBlockView(ctx, LIST, cards)
+      expect(detailsOf().get('Pear')).toEqual(['status To do', 'doses 4'])
+      expect(detailsOf().get('DONE Fig') ?? detailsOf().get('Fig')).toEqual(['doses 4'])
+      // Show's own list wins, in its order.
+      setBlockView(ctx, LIST, { ...cards, showFields: [DOSES] })
+      expect(detailsOf().get('Pear')).toEqual(['doses 4'])
+      // Show set to nothing shows nothing.
+      setBlockView(ctx, LIST, { ...cards, showFields: [] })
+      expect(detailsOf().get('Pear')).toEqual([])
+      // Kept as written, and read back so: a card's default is its own fields, which nothing equals.
+      expect(drawerOf(serializeWorkspace(ctx.db), LIST)).toContain(':SHOW: none\n:LAYOUT: cards\n')
+      withWorkspace((_ctx, again) => { expect(getBlockView(again, LIST)?.showFields).toEqual([]) }, serializeWorkspace(ctx.db))
+      // The outline with no field chosen shows none.
+      setBlockView(ctx, LIST, { ...cards, layout: 'outline', sort: { by: 'text', propertyId: null, desc: false } })
+      expect(detailsOf().get('Pear')).toEqual([])
+    })
   })
 
   it('groups rows with no value last, under "No status"', () => {

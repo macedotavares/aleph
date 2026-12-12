@@ -28,6 +28,7 @@ import { editAtKey } from '../../services/outline-edit.js'
 import { useTaskActions } from '../../hooks/useTaskActions.js'
 import { useBlockCollapse } from '../../hooks/useBlockCollapse.js'
 import { documentDepth, useDocumentLayout } from '../../contexts/DocumentLayoutContext.js'
+import { listDress as dressOf, useListLayout } from '../../contexts/ListLayoutContext.js'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 import { useTags } from '../../hooks/useTags.js'
@@ -53,6 +54,7 @@ export function useRowShape(props: OutlineItemProps) {
   } = props
   // The document this row stands in (docs/plans/document-view.md), read below.
   const documentLayout = useDocumentLayout()
+  const listLayout = useListLayout()
 
   // Decoration — single source of truth for what affordances this row
   // exposes. Computed from the block's role + caller overrides. The
@@ -253,8 +255,15 @@ export function useRowShape(props: OutlineItemProps) {
   // A document reads whole: every row open, whatever its fold says. A search
   // node's results are paragraphs of their own text, their rows left closed.
   const docFold = docDepth === 0 ? null : documentLayout?.search === true ? true : false
+  // A child of a node laid out as tabs or cards (docs/plans/page-layouts.md),
+  // on the same terms: a card stays closed, the open tab's heading open.
+  const listDress =
+    collapseKey === undefined && propertyValueId === undefined && decoration.header !== true && decoration.sidebar !== true && !readOnly
+      ? dressOf(listLayout, ancestorIds)
+      : null
+  const dressFold = listDress === null ? null : listDress === 'card'
   // A day in the continuous calendar (VZ2) is always open: its rows are the day.
-  const stateCollapsed = decoration.dayHeading === true ? false : (docFold ?? storedCollapsed)
+  const stateCollapsed = decoration.dayHeading === true ? false : (dressFold ?? docFold ?? storedCollapsed)
   // A definition with no name yet is one the user just created: it opens
   // onto its settings, so a new property shows at once what can be set.
   // Once it has a name it reads as a name, collapsed, like every other.
@@ -355,6 +364,7 @@ export function useRowShape(props: OutlineItemProps) {
     divRef,
     docDepth,
     documentLayout,
+    listDress,
     editingFrom,
     effectiveCollapseKey,
     hasDefinitionRows,

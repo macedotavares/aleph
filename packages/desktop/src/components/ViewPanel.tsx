@@ -57,11 +57,16 @@ const DIRECTIONS = [
   { id: 'desc', label: 'Descending' },
 ] as const
 
-/** The layouts drawn today (docs/plans/document-view.md); tabs and cards join this row. */
+/** The layouts (docs/plans/document-view.md, docs/plans/page-layouts.md). */
 const LAYOUTS = [
   { id: 'outline', label: 'Outline' },
   { id: 'document', label: 'Document' },
+  { id: 'tabs', label: 'Tabs' },
+  { id: 'cards', label: 'Cards' },
 ] as const
+
+/** The class the rows under a list take in each layout; none for the outline. */
+const LAYOUT_DRESS: Record<(typeof LAYOUTS)[number]['id'], string | null> = { outline: null, document: 'doc-row', tabs: 'tab-panel-row', cards: 'card-row' }
 
 const COMPLETED = [
   { id: 'show', label: 'Show' },
@@ -79,7 +84,10 @@ const LAYOUT_WAIT_MS = 300
 function layoutShown(listId: string, layout: string): Promise<void> {
   const shown = () => {
     const row = document.querySelector(`.app-main .outline-item-row[data-parent-block-id="${CSS.escape(listId)}"]`)
-    return row === null || row.closest('.outline-item')?.classList.contains('doc-row') === (layout === 'document')
+    if (row === null) return true
+    const item = row.closest('.outline-item')
+    const dress = LAYOUT_DRESS[layout as keyof typeof LAYOUT_DRESS] ?? null
+    return Object.values(LAYOUT_DRESS).every((c) => c === null || item?.classList.contains(c) === (c === dress))
   }
   const from = performance.now()
   return new Promise((resolve) => {

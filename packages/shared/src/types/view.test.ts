@@ -37,11 +37,12 @@ describe("a list's layout (docs/plans/document-view.md)", () => {
     expect(formatViewLayout(undefined)).toBeNull()
   })
 
-  it('makes a view of its own, and draws a layout this build lacks as the outline', () => {
+  it('makes a view of its own, and draws every layout it names', () => {
     expect(isNoView({ ...NO_VIEW, layout: 'document' })).toBe(false)
     expect(isNoView({ ...NO_VIEW, layout: 'outline' })).toBe(true)
     expect(viewLayout({ ...NO_VIEW, layout: 'document' })).toBe('document')
-    expect(viewLayout({ ...NO_VIEW, layout: 'cards' })).toBe('outline')
+    expect(viewLayout({ ...NO_VIEW, layout: 'tabs' })).toBe('tabs')
+    expect(viewLayout({ ...NO_VIEW, layout: 'cards' })).toBe('cards')
     expect(viewLayout(null)).toBe('outline')
   })
 })

@@ -38,6 +38,7 @@ const AWAY = { opacity: 0 }
 const LEAVE = { opacity: 0, transition: tween(MOTION.quick) }
 const MOVE = { layout: SPRING.row, opacity: tween() }
 const DRAGGING = { zIndex: 1 }
+const NO_REORDER = () => {}
 
 interface TabProps {
   tab: { id: string }
@@ -46,11 +47,14 @@ interface TabProps {
   active: boolean
   bar: RefObject<HTMLDivElement>
   onSwitch: () => void
-  onClose: () => void
+  /** Closes the tab; none for a strip whose tabs don't close (a node's tabs, docs/plans/page-layouts.md). */
+  onClose: (() => void) | null
+  /** The tab drags along the strip. */
+  draggable: boolean
 }
 
 // Its ref is the element, so a leaving tab can be popped out of the row.
-const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, active, bar, onSwitch, onClose }, ref) {
+const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, active, bar, onSwitch, onClose, draggable }, ref) {
   const title = useTitle(tab)
   // Set by a drag, read by the click its release sends.
   const dragged = useRef(false)
@@ -64,6 +68,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, a
       animate={ARRIVE}
       exit={LEAVE}
       transition={MOVE}
+      dragListener={draggable}
       dragConstraints={bar}
       dragElastic={0}
       whileDrag={DRAGGING}
@@ -80,27 +85,31 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, a
       <button type="button" className="titlebar-tab-title" title={title}>
         {title}
       </button>
-      <Button
-        variant="ghost"
-        size="small"
-        iconOnly
-        className="titlebar-tab-close"
-        onClick={(e) => {
-          e.stopPropagation()
-          if (dragged.current) return
-          onClose()
-        }}
-        aria-label={`Close ${title}`}
-      >
-        <Icon name="dismiss" size={12} />
-      </Button>
+      {onClose !== null && (
+        <Button
+          variant="ghost"
+          size="small"
+          iconOnly
+          className="titlebar-tab-close"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (dragged.current) return
+            onClose()
+          }}
+          aria-label={`Close ${title}`}
+        >
+          <Icon name="dismiss" size={12} />
+        </Button>
+      )}
     </Reorder.Item>
   )
 })
 
 /**
- * The strip: the tabs in a row, one in front, from the second on. `children`
- * follow the row (the window's +).
+ * The strip: the tabs in a row, one in front, from the second on (`showFrom`
+ * tabs). `children` follow the row (the window's +). A node's tabs
+ * (docs/plans/page-layouts.md) take the same strip: they neither close nor
+ * drag, show from none, and wear `className` for their place on the page.
  */
 export function TabStrip<T extends { id: string }>({
   tabs,
@@ -110,22 +119,26 @@ export function TabStrip<T extends { id: string }>({
   onClose,
   onReorder,
   label,
+  showFrom = 2,
+  className,
   children,
 }: {
   tabs: readonly T[]
   activeId: string | null
   useTitle: (tab: T) => string
   onSwitch: (id: string) => void
-  onClose: (id: string) => void
-  onReorder: (ids: string[]) => void
+  onClose: ((id: string) => void) | null
+  onReorder: ((ids: string[]) => void) | null
   label: string
+  showFrom?: number
+  className?: string
   children?: ReactNode
 }) {
   const bar = useRef<HTMLDivElement>(null)
-  if (tabs.length < 2) return null
+  if (tabs.length < showFrom) return null
   return (
-    <div ref={bar} className="titlebar-tabs" role="tablist" aria-label={label}>
-      <Reorder.Group as="div" axis="x" values={tabs.map((t) => t.id)} onReorder={onReorder} className="titlebar-tabs-list">
+    <div ref={bar} className={className === undefined ? 'titlebar-tabs' : `titlebar-tabs ${className}`} role="tablist" aria-label={label}>
+      <Reorder.Group as="div" axis="x" values={tabs.map((t) => t.id)} onReorder={onReorder ?? NO_REORDER} className="titlebar-tabs-list">
         {/* The bar's first tabs are there at once; what comes later fades in.
             A tab leaving is popped out of the row, so the others move up at
             once, on the spring. */}
@@ -138,7 +151,8 @@ export function TabStrip<T extends { id: string }>({
               active={t.id === activeId}
               bar={bar}
               onSwitch={() => { onSwitch(t.id) }}
-              onClose={() => { onClose(t.id) }}
+              onClose={onClose === null ? null : () => { onClose(t.id) }}
+              draggable={onReorder !== null}
             />
           ))}
         </AnimatePresence>

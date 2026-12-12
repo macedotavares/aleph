@@ -85,5 +85,5 @@ export function usePageAdd({ hoistedBlockId, partial, pageItems, heldRef, showAd
     }
   }, [ctx.containerRef, offersStart, handleAppendChild])
 
-  return { handleAppendChild, handleAttachFiles, typeFirstChild }
+  return { handleAppendChild, handleAttachFiles, typeFirstChild, lastPosition }
 }
