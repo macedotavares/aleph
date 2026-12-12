@@ -3,6 +3,20 @@ import { generateKeyBetween, type Placement } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { recordMovePlacement } from '../services/history/index.js'
+import { nameLastDestination, rememberAction } from '../lib/last-action.js'
+import { formatBlockLabel } from '../lib/calendar.js'
+
+/**
+ * Repeat does a Move to… again (backlog #144): remembers the destination as
+ * it was picked, and names it once it is read, for the palette's entry.
+ */
+export function rememberMoveTo(destinationId: string): void {
+  rememberAction({ kind: 'move-to', destinationId, label: '' })
+  void localDataService.getBlock(destinationId).then(
+    (block) => { nameLastDestination(destinationId, formatBlockLabel(block.content)) },
+    () => { /* why: the entry reads "Move to…" without the name. */ },
+  )
+}
 
 /**
  * `move to…` (O2, [126]): send a row's placement to the end of another
@@ -22,6 +36,7 @@ export function useMoveTo(): (placement: Placement, destinationId: string) => Pr
       destinationId,
       position,
     )
+    rememberMoveTo(destinationId)
     bump()
   }, [bump])
 }
@@ -34,6 +49,7 @@ export function useMoveTo(): (placement: Placement, destinationId: string) => Pr
 export function useBringBackOn(): (blockId: string, year: number, month: number, day: number) => Promise<void> {
   const { bump } = useDataVersion()
   return useCallback(async (blockId, year, month, day) => {
+    rememberAction({ kind: 'bring-back', year, month, day })
     const placed = await localDataService.placeOnDay(blockId, year, month, day)
     if (placed !== null) bump()
   }, [bump])

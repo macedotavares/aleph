@@ -5,9 +5,14 @@ and your "yes": "One key repeats the last action (the same tag, the same
 move, the same field) on the row or the selection." The filing left the set
 of actions and the key to the plan.
 
-**Status: planned 2026-12-09** (cloud, `claude/ecstatic-hamilton-n6gj8c`).
-Not built. Part 1 waits on question 1 (the key); part 2 also waits on
-question 3.
+**Status: part 1 built 2026-12-12** (backlog #144). Part 2 (fields) waits for
+the rows toolbar's field-setting (#112, part 3): its hook is marked in
+`hooks/useRepeatLast.ts` (a new `LastAction` kind and one more case in
+`repeatOn`, written through that path and no second one).
+
+**Answers of 2026-12-12:** the key is Cmd+Shift+Y and Cmd+Y stays redo;
+typing does not make Aleph forget the last action; a repeated field-set
+skips a row that lacks the field and says how many rows changed.
 
 ## What it is
 

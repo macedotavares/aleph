@@ -38,6 +38,8 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'row.duplicate', name: 'Duplicate', group: 'Row', keys: 'Mod+D' },
   // Cmd+Shift+T, since Cmd+T opens a new tab (your answer, 2026-10-16).
   { id: 'row.add-tag', name: 'Add tag', group: 'Row', keys: 'Mod+Shift+T' },
+  // Its own key, since Cmd+Y is redo (your answer, 2026-12-12, backlog #144).
+  { id: 'row.repeat', name: 'Repeat the last action', group: 'Row', keys: 'Mod+Shift+Y' },
   { id: 'row.other-names', name: 'Other names…', group: 'Row' },
   { id: 'row.attach-file', name: 'Attach file…', group: 'Row' },
   { id: 'row.move-to', name: 'Move to…', group: 'Row' },

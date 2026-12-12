@@ -3,6 +3,7 @@ import { canonicalTagName, present } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { rememberAction } from '../lib/last-action.js'
 
 // `initialTags` lets the caller seed the tag list synchronously when it's
 // already known (e.g. from `useChildren`, which now fetches tags inline so
@@ -59,6 +60,7 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
       const tag = canonicalTagName(raw)
       if (!tag || blockId === null) return null
       await localDataService.addTag(blockId, tag)
+      rememberAction({ kind: 'tag', tag })
       setTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]))
       // Its change set lands the rest: the tag's template copied onto the
       // block, the fields the tag gives it, the tag's page.
@@ -72,6 +74,7 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
     async (tag: string) => {
       if (blockId === null) return
       await localDataService.removeTag(blockId, tag)
+      rememberAction({ kind: 'untag', tag })
       setTags((prev) => prev.filter((t) => t !== tag))
       bump()
     },

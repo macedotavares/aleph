@@ -7,6 +7,7 @@ import { ReferencesProvider } from '../../contexts/ReferencesContext.js'
 import { SelectionProvider, useSelectionContext } from '../../contexts/SelectionContext.js'
 import { OutlinerProvider } from '../../contexts/OutlinerContext.js'
 import { useRowsHandle } from '../../contexts/RowsModelContext.js'
+import { useRepeatLast } from '../../hooks/useRepeatLast.js'
 import {
   useMarqueeSelection,
   useSelectionActions,
@@ -197,6 +198,7 @@ function ShellCanvasWithDnD({
   const { rect, active } = useMarqueeSelection(containerRef)
   const deleteDialog = useSelectionActions(containerRef, hoistedBlockId)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop, hoistedBlockId)
+  useRepeatLast(containerRef)
   useFocusKeeper(containerRef, hoistedBlockId)
   const dndOverlay = useOutlinerDnD({ containerRef, hoistedBlockId })
   const fileDrop = useFileDrop({ containerRef, hoistedBlockId })
@@ -258,6 +260,7 @@ function ShellCanvasNoDnD({
   const { rect, active } = useMarqueeSelection(containerRef)
   const deleteDialog = useSelectionActions(containerRef)
   useOutlinerShortcuts(containerRef, onHoistFocused ?? noop, onUnhoist ?? noop)
+  useRepeatLast(containerRef)
   useFocusKeeper(containerRef, null)
   // No hoist root here, so files drop onto rows only — no gap or
   // bottom-insert targets.

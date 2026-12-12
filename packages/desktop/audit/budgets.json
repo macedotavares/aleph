@@ -47,6 +47,29 @@
         "renders": 0
       }
     },
+    "Repeat the last tag": {
+      "ceiling": {
+        "calls": 20,
+        "trips": 14,
+        "statements": 1503,
+        "files": 3,
+        "bytes": 21284,
+        "renders": 661
+      },
+      "grown": {
+        "statements": 1550
+      }
+    },
+    "Repeat the last tag, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "Notebook": {
       "ceiling": {
         "calls": 60,

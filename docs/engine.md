@@ -1520,8 +1520,22 @@ over the others, and lands right beside it in the file (`swapNeighbours`,
 rings, and a drop beside one of its own rows, or of one within its field, is
 refused.
 
+Repeat (backlog #144, `docs/plans/repeat-last-action.md`, Cmd+Shift+Y, `row.repeat`) does the
+last tag added or taken off, Move to… or Bring back on… again, on the caret's row or on a selection
+of two or more rows. The window remembers it in memory (`lib/last-action.ts`), set by the gesture
+sites once their write resolves (`useTags`, the selection's Add tag, `useMoveTo`,
+`moveSelectedTo`), never written to the files or the settings. `hooks/useRepeatLast.ts` does it
+through the recorded service in one `historyStore.batch` named `repeat-<kind>`; typing, formatting,
+a paste and an undo leave the memory as it is. A row that already has the tag, already stands under
+the node or is already on the day is skipped, and the bell rings when no row changed. A tag or node
+gone since makes the repeat ring and forget. Part 2 (a field set to a value) joins `LastAction` and
+`repeatOn` once the rows toolbar's field-setting (#112, part 3) exists.
+
 The rules this area keeps, and the tests that hold them:
 
+- **Repeat** (`last-action.test.ts`, `e2e/repeat-last-action.spec.ts`): each remembered gesture
+  repeats on a row and on a selection as one undo step; a repeat that changes nothing, or has nothing
+  remembered, rings the bell and writes nothing.
 - **Row gestures** (`outline-edit.test.ts`): a gesture lands at its key first
   through the rules in `@aleph/shared`'s `outline-edits.ts`. A rule returns
   null for anything it can't make exactly; a gesture or a write path a rule

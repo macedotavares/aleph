@@ -3412,6 +3412,8 @@ over a table takes its values only.
 - **Copy, cut and paste** (§11.7): Cmd+C, Cmd+X, and Cmd+V after the last
   selected row.
 - **Duplicate**: Cmd+D, or "Duplicate N blocks" in the row menu.
+- **Repeat**: Cmd+Shift+Y does the last tag added or taken off, Move to… or Bring back on… again
+  on the selection (or on the caret's row), as one undo step; a repeat that changes nothing rings the bell.
 - **Dragging** a selected row's bullet drags them all.
 - **The rows' toolbar** (backlog #112, part 1 built 2026-12-09,
   `docs/plans/rows-toolbar.md`): over two or more selected rows, however

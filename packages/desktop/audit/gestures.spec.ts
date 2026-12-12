@@ -201,6 +201,26 @@ test('the gestures', async () => {
     })
     await step('undo', () => s.page.keyboard.press('Meta+z'))
     await step('redo', () => s.page.keyboard.press('Meta+Shift+z'))
+    // Repeat (backlog #144): the tag a row just took, on the next row. The
+    // set-up tags a row by typing, so the step stands alone.
+    await step('Repeat the last tag', () => s.page.keyboard.press('Meta+Shift+y'), {
+      prepare: async () => {
+        await onDay()
+        await s.page.keyboard.press('Enter')
+        await s.page.keyboard.type(`audit repeat one #${t.tag.name.slice(0, 3)}`, { delay: 60 })
+        await pause(s.page, 300)
+        await s.page.keyboard.press('Enter')
+        await pause(s.page, 600)
+        await s.page.keyboard.press('Enter')
+        await pause(s.page, 300)
+        await s.page.keyboard.type('audit repeat two', { delay: 60 })
+      },
+    })
+    if (ONLY === null || ONLY.has('Repeat the last tag')) {
+      await s.quiet()
+      const heading = (words: string) => new RegExp(`^\\*+ (?:TODO |DONE )?${words}\\s+:[^:\\s]+:`, 'm').test(s.text())
+      console.log(`Repeat's tag: ${heading('audit repeat one') ? 'on the first row' : 'not on the first row'}, ${heading('audit repeat two') ? 'on the second' : 'not on the second'}`)
+    }
     await step('paste three rows', async () => {
       await s.app.evaluate(({ clipboard }) => clipboard.writeText('pasted one\npasted two\npasted three'))
       await s.page.keyboard.press('Enter')

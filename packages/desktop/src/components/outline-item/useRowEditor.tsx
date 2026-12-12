@@ -18,6 +18,7 @@ import { useSearchBlocks } from '../../hooks/useSearchBlocks.js'
 import { firstActive } from '../../lib/near-rows.js'
 import { useRequiredFieldPrompt } from '../../hooks/useRequiredFieldPrompt.js'
 import { selectedPlacementRows } from '../../lib/selected-tag-targets.js'
+import { rememberAction } from '../../lib/last-action.js'
 import { useMentionTagPopups } from '../../hooks/useMentionTagPopups.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import { usePropertyDefinitionMode } from '../../contexts/PropertyDefinitionsContext.js'
@@ -336,6 +337,7 @@ export function useRowEditor(
             targets[0] ?? null,
           )
           .then(() => {
+            rememberAction({ kind: 'tag', tag })
             bump()
             // A selection opens the rows a required field is missing on, and
             // leaves the caret. A link's target is not under this row: nothing.

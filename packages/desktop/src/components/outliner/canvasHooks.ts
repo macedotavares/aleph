@@ -43,6 +43,7 @@ import { typeHeldKeysInto } from '../../lib/held-keys.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { useLibraryDissolve } from '../../hooks/useLibraryDissolve.js'
+import { rememberMoveTo } from '../../hooks/useMoveTo.js'
 import { COLLAPSE_ALL_EVENT } from '../../lib/collapse-all.js'
 import { GUARD_ROWS, guardText } from '../../lib/expansion-guard.js'
 import { showToast } from '../../lib/toast.js'
@@ -824,7 +825,6 @@ export function useSelectionActions(
     async function moveSelectedTo(destinationId: string) {
       const rows = structuralRows()
       if (rows.length === 0 || ringsFixed(model, selectedIdsRef.current)) return
-      const touched = new Set<string>([destinationId])
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-move-to', async () => {
           for (const row of rows) {
@@ -836,9 +836,9 @@ export function useSelectionActions(
             const kids = await localDataService.getChildren(destinationId)
             const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
             await recordMovePlacement(own.placement.id, parentId, own.placement.position, destinationId, position)
-            touched.add(parentId)
           }
         })
+        rememberMoveTo(destinationId)
         bump()
         clear()
       })
