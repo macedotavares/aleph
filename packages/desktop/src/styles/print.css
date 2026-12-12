@@ -1,0 +1,92 @@
+/* Print and PDF (docs/plans/document-view.md, part 3; backlog #137): the page
+   in front, in the app's own faces. The window's chrome goes, the page's
+   column takes the paper's width, the colours are the light theme's whatever
+   the window shows, and a heading stays with the text under it. Electron's
+   `webContents.print` and `printToPDF` apply this sheet; nothing here reaches
+   the screen. */
+@media print {
+  @page {
+    size: auto;
+    margin: 18mm 16mm;
+  }
+
+  /* The light theme's colours on white paper, in either window theme. Three
+     classes' worth of weight: the bundle puts the token sheet after this one. */
+  :root:root:root {
+    color-scheme: light;
+  }
+
+  /* `:root` outweighs global.css's `html, body`, which the bundle puts after this sheet. */
+  :root,
+  :root body {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+
+  /* Everything beside the page's column: the sidebar, the title bar, the
+     settings, the palette and dialogs, the side pane, the backdrops, and what
+     the body holds besides the app (a toast, a menu). */
+  .app-layout > :not(.app-main:not(.app-main--side)),
+  body > :not(#root) {
+    display: none !important;
+  }
+
+  .app-layout {
+    min-height: 0;
+  }
+
+  .app-layout::before {
+    display: none;
+  }
+
+  /* The column scrolls on screen; on paper it is the page, whole. */
+  .app-main:not(.app-main--side) {
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    transition: none;
+  }
+
+  .app-main-inner {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* What the window adds beside the text: a node's references below the page,
+     and a heading's count of its tasks. */
+  .references-section,
+  .block-title-cell[data-task-count] > .block-editor-input::after,
+  .block-title-cell[data-task-count] .pill-widget::after,
+  .hoist-title[data-task-count]::after {
+    display: none !important;
+  }
+
+  /* What asks for an edit is not part of the text. */
+  .outline-item-add-row,
+  .page-view-button,
+  .view-chip,
+  .view-chip-clear,
+  .hoist-title-tags,
+  .doc-row > .outline-item-row .row-actions {
+    display: none !important;
+  }
+
+  /* A heading stays with the text after it; a paragraph does not split across
+     a page for a line or two. */
+  .outline-item.doc-heading > .outline-item-row,
+  .hoist-title-wrapper {
+    break-after: avoid;
+  }
+
+  .outline-item.doc-paragraph > .outline-item-row {
+    orphans: 3;
+    widows: 3;
+  }
+
+  .outline-item.doc-row {
+    break-inside: auto;
+  }
+}

@@ -35,6 +35,8 @@ export interface MenuActions {
   newTab: () => void
   newWindow: () => void
   closeTab: () => void
+  /** Print the page in front, or export it (docs/plans/document-view.md, parts 3 and 4); the window knows which node it shows. */
+  exportPage: (kind: 'print' | 'pdf' | 'markdown' | 'word') => void
 }
 
 export function buildAppMenu(actions: MenuActions): void {
@@ -75,6 +77,11 @@ export function buildAppMenu(actions: MenuActions): void {
       { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => { actions.newTab() } },
       { label: 'New Window', accelerator: 'Shift+CmdOrCtrl+N', click: () => { actions.newWindow() } },
       { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: () => { actions.closeTab() } },
+      { type: 'separator' },
+      { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => { actions.exportPage('print') } },
+      { label: 'Export as PDF…', click: () => { actions.exportPage('pdf') } },
+      { label: 'Export as Markdown…', click: () => { actions.exportPage('markdown') } },
+      { label: 'Export as Word…', click: () => { actions.exportPage('word') } },
       { type: 'separator' },
       { label: 'Rebuild Index', click: () => { actions.rebuildIndex() } },
       ...(isMac ? [] : [{ type: 'separator' as const }, { role: 'quit' as const }]),

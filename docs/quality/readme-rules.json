@@ -212,6 +212,16 @@
     ]
   },
   {
+    "folder": "packages/export/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/org",
+      "packages/site"
+    ]
+  },
+  {
     "folder": "packages/org/src",
     "forbids": [
       "packages/api",

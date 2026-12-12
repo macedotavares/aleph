@@ -3917,8 +3917,15 @@ a view, set on a parent or a search node and kept in the file on it
   act as on the outline, saved and undone as everywhere. A search node's
   results read as paragraphs of their own text, their rows left closed,
   under their groups' heads when the view groups them. The chip names it
-  "Document". Since 2026-12-12 (`docs/plans/page-layouts.md`) Layout
-  also offers Tabs and Cards, `:LAYOUT: tabs` and `:LAYOUT: cards`. In
+  "Document". Since 2026-12-12 (`docs/plans/document-view.md`, parts 3
+  and 4) the File menu and the command palette offer Print, Export as PDF,
+  Export as Markdown and Export as Word for the page in front. Print and PDF
+  draw the page in a print stylesheet (the window's chrome left out, the
+  light theme's colours, a long page whole); Markdown and Word write the
+  node's rows as the document reads them (`#` headings by depth, paragraphs,
+  tasks, fenced code, quotes; a search node's results as paragraphs). Each
+  asks where to save and writes only that file. Since 2026-12-12
+  (`docs/plans/page-layouts.md`) Layout also offers Tabs and Cards, `:LAYOUT: tabs` and `:LAYOUT: cards`. In
   Tabs the node's children are a strip of tabs under its title, each by
   its text ("Untitled" for none), ending in + Add tab, which makes an
   empty child at the end and opens it. The chosen child's row shows open

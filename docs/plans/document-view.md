@@ -9,8 +9,9 @@ Backlog macedotavares/aleph-backlog#133 and #137, from the brainstorm of
 - **#137**: the document view exports as a typeset PDF, Markdown or Word,
   and prints.
 
-**Status: parts 1 and 2 built 2026-12-12** (desktop, with the layout in
-the phone's snapshot). Parts 3 and 4 (#137) and part 5 (the phone) wait.
+**Status: parts 1 to 4 built 2026-12-12** (desktop, with the layout in
+the phone's snapshot; parts 3 and 4 are #137, see Built, export). Part 5
+(the phone) waits.
 The three questions were answered on 2026-12-12 (below); the reading of a
 search node's results is the one question still open (Search results as a
 document).
@@ -114,6 +115,48 @@ document).
 - **Editing** is the row's own: typing, Enter, Backspace's merge, Tab and
   Shift+Tab, the sweep, undo, saves, all unchanged. A Tab that gives a
   paragraph rows turns it into a heading at once.
+
+## Built, export (2026-12-12, backlog #137)
+
+- **The package**: `packages/export` (`@aleph/export`), pure functions over a
+  plain tree (`ExportNode`, `ExportRow`, `InlineRun`): `readDocument` is the
+  one reading of the rows (a row with rows is a heading at its depth, without
+  end; a row with none a paragraph; a task keeps its box; code, quote and
+  figure rows keep their block; a note is a paragraph after its row),
+  `toMarkdown` and `toDocx` (the `docx` library) write it. X1 takes the
+  package up as it is.
+- **The reading of Aleph's rows**: `electron/main/services/document-export.ts`
+  builds the tree from the index, rows in the view's order, clones with their
+  rows, a search node's results as its view reads them (a paragraph each, its
+  rows closed, a group's head over its results). It is the same list the
+  window reads (`getChildren`, `readSearchResults`).
+- **Markdown**: the title as `#`, rows' depth 1 as `##`, down to `######`
+  (deeper rows keep six); `- [ ]` and `- [x]` for a task paragraph,
+  `## [ ] Title` for a task heading; fenced code with its language; `>`
+  quotes; a figure as `![label](path)` to the file's address in the
+  workspace. **Word**: Title, then Heading 1 to 6 (deeper rows keep Heading
+  6), a task's box as a ballot box before its text, code lines in Courier
+  New, a quote indented in italics, a figure as its label.
+- **Print and PDF**: the page in front, in `styles/print.css` (`@media
+  print`): the chrome, side pane and References are left out, the column
+  takes the paper's width, the colours are the light theme's whatever the
+  window shows, a heading keeps with the text after it. A long page is drawn
+  through a window of its rows on screen, so for the length of a print the
+  window opens and a list held in part reads its rest (`lib/print-page.ts`,
+  `useWholeForPrint`). `webContents.printToPDF` for the PDF, `print` for
+  Print.
+- **Where they sit**: File menu (Print… with Cmd+P, Export as PDF…, Markdown…
+  and Word…) and the palette's App group (Print page…, Export page as
+  PDF…, as Markdown…, as Word…). Each acts on the page in front: any node's
+  page or Home, whatever its layout; the graph, the Map and the Calendar say
+  "Open a page to export it." Each asks where to save through the system's
+  dialog and writes only that file; the toast names it ("Exported to
+  Essay.md").
+- **Not built**: figures are not copied beside the Markdown file (the brief
+  keeps each export to the one file chosen); Word holds a figure as its label,
+  no picture. Tests: `packages/export/src/export.test.ts`,
+  `electron/main/services/document-export.test.ts`,
+  `e2e/document-export.spec.ts` (the PDF's text read with pdf.js).
 
 ## Search results as a document (the open question)
 

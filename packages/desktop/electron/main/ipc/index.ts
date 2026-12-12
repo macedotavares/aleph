@@ -63,6 +63,7 @@ import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
 import { AppError } from '../services/context.js'
+import { exportDocument, isExportKind, printPage } from '../export-files.js'
 import type { PreferenceStore } from '../preferences.js'
 import { onSettingsTaken, readWorkspaceSettings, updateWorkspaceSettings, workspaceSettings, writeWorkspaceSettings } from '../workspace-settings.js'
 import {
@@ -531,6 +532,14 @@ export function registerIpc(deps: IpcDeps): void {
   })
   handleFromApp('aleph:pick_existing_workspace', () => pickExistingWorkspace())
   handleFromApp('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
+  // Print, PDF, Markdown and Word (docs/plans/document-view.md, parts 3 and 4).
+  handleFromApp('aleph:export_document', (event, blockId: string, kind: unknown) => {
+    const ctx = deps.getCtx()
+    if (ctx === null) throw noWorkspace()
+    if (!isExportKind(kind)) throw AppError.invalidInput('Export as PDF, Markdown or Word')
+    return exportDocument(event.sender, ctx, blockId, kind)
+  })
+  handleFromApp('aleph:print_page', (event) => printPage(event.sender))
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium and the system draw natively (the sidebar's

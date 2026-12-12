@@ -7,6 +7,7 @@ import { indexed, indexOf, rowAt, type HeldList } from '../lib/held-list.js'
 import { entryRowFacts } from '../lib/row-facts.js'
 import { HOLD_PAST_VIEW, READ_PAST_VIEW, WINDOW_FROM } from '../lib/row-window.js'
 import { entryRowKeys, viewEntries } from '../lib/view-rows.js'
+import { useWholeForPrint } from '../lib/print-page.js'
 import { RANK, type RowFacts } from '../lib/visible-rows.js'
 import type { useBlock } from './useBlock.js'
 import type { useChildren } from './useChildren.js'
@@ -45,7 +46,10 @@ export function useHeldWindow({ items, hoistedBlockId, hoistStack, hoistedBlock,
   // A long page renders its top level through a window (VZ1, stage 3,
   // `RowWindow`): the same entries, the rows around the view mounted. A
   // tag page interleaves its add rows with its entries, and holds a few.
-  const windowed = !isTagPage && (partial || entries.length >= WINDOW_FROM)
+  // A print or a PDF draws the whole page, so the window is open for it and
+  // a list held in part reads its rest (`lib/print-page.ts`).
+  const printing = useWholeForPrint(partial)
+  const windowed = !isTagPage && (partial || (!printing && entries.length >= WINDOW_FROM))
   // On a windowed page, what each entry's row would register, so a
   // selection reaches the rows the window leaves out
   // (docs/plans/select-all-windowed.md).
@@ -63,6 +67,9 @@ export function useHeldWindow({ items, hoistedBlockId, hoistStack, hoistedBlock,
   // A long list held in part reads the rest when a selection of every row
   // asks (EA10, §4), so Select All, and what it does next, reaches them all.
   const fillAll = useMemo(() => (partial ? () => want(0, held.length - 1, [[0, Number.MAX_SAFE_INTEGER]]) : null), [partial, held.length, want])
+  useEffect(() => {
+    if (printing && partial) void want(0, held.length - 1, [[0, Number.MAX_SAFE_INTEGER]])
+  }, [printing, partial, want, held.length])
   useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts, fillAll)
   const addStopKey = `stop:add:${hoistedBlockId}`
   useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])

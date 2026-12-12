@@ -199,6 +199,7 @@ aleph/
     org/        ← Org parser and serializer (pure TypeScript) — the format contract
     api/        ← Instance server for the published graph (Node.js, TypeScript) — the server
     shared/     ← Shared types, constants, utilities
+    export/     ← Markdown and Word writers over a plain tree of rows (pure TypeScript)
     site/       ← the project's website (Astro); its words from the workspace's CMS node
   docs/
     spec.md     ← Product specification (read this for context)

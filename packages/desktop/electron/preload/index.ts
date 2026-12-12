@@ -162,6 +162,18 @@ const api = {
     return () => ipcRenderer.removeListener('aleph:open-settings', listener)
   },
 
+  /** Hear the File menu's Print and Export entries (main/menu.ts). Returns the unsubscribe. */
+  onExportPage(callback: (kind: string) => void): () => void {
+    const listener = (_event: unknown, kind: string) => { callback(kind) }
+    ipcRenderer.on('aleph:export-page', listener)
+    return () => ipcRenderer.removeListener('aleph:export-page', listener)
+  },
+  /** Export the node as a file the person chooses (docs/plans/document-view.md); the file's path, or null when the dialog was closed. */
+  exportDocument: (blockId: string, kind: string): Promise<{ file: string } | null> =>
+    ipcRenderer.invoke('aleph:export_document', blockId, kind),
+  /** The system's print dialog for the page; true once printed. */
+  printPage: (): Promise<boolean> => ipcRenderer.invoke('aleph:print_page'),
+
   /**
    * A copy or cut of selected rows, as its clipboard flavours
    * (docs/plans/rows-on-the-clipboard.md). Synchronous on purpose, as only

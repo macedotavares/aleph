@@ -75,6 +75,9 @@ declare global {
       onCaptureBegin(callback: () => void): () => void
       onCapturePause(callback: () => void): () => void
       onOpenSettings(callback: () => void): () => void
+      onExportPage(callback: (kind: string) => void): () => void
+      exportDocument(blockId: string, kind: string): Promise<{ file: string } | null>
+      printPage(): Promise<boolean>
       copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
       onSelectAll(callback: () => void): () => void
       onPasteAsClones(callback: () => void): () => void

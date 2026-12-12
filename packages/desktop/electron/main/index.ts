@@ -586,6 +586,9 @@ void app.whenReady().then(() => {
     newWindow: () => {
       createWindow({ primary: false })
     },
+    exportPage: (kind) => {
+      frontWindow()?.webContents.send('aleph:export-page', kind)
+    },
     closeTab: () => {
       const win = BrowserWindow.getFocusedWindow()
       if (win === null) return

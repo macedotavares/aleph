@@ -26,7 +26,7 @@ export default defineConfig({
     // they ship TypeScript source with no build step, so externalizing them
     // makes Electron try to import `packages/org/src/parse.js` at runtime and
     // fail to load the app entirely.
-    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/org', '@aleph/shared', '@aleph/embeddings'] })],
+    plugins: [externalizeDepsPlugin({ exclude: ['@aleph/export', '@aleph/org', '@aleph/shared', '@aleph/embeddings'] })],
     define: VERSION,
     build: {
       // The semantic index's worker is a second entry: a utility process

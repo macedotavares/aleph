@@ -76,6 +76,7 @@ import { nameWithKeys, type PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
+import { useExportPage } from './hooks/useExportPage.js'
 import { effectiveKeys, eventMatches, historyStep, reopensTab, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
@@ -85,6 +86,8 @@ import './styles/pdf-viewer.css'
 // Loaded last on purpose: the primitives layer overrides the per-call-site
 // treatments in outliner.css on equal specificity. See styles/primitives.css.
 import './styles/primitives.css'
+// After every screen sheet: what paper takes away is not overridden by one.
+import './styles/print.css'
 import { Icon } from './components/Icon.js'
 import { NEW_TAB_EVENT, requestNewTab } from './lib/new-tab.js'
 import { useKeptTabs } from './hooks/useKeptTabs.js'
@@ -113,6 +116,7 @@ function MainTitlebar({
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab, reopenTab, hasClosedTab } =
     useNavigationContext()
   const sidePane = useSidePane()
+  useExportPage()
   // Back's and Forward's tooltips name the keys they answer to now.
   useKeymap()
 
