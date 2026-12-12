@@ -137,6 +137,32 @@ test('on a year’s page a month dragged into a day takes no drag, and nothing m
   }
 })
 
+test('on a year’s page a row dragged to the nest line of a collapsed month shows the not-allowed line, and nothing moves', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await openYear(page)
+    await calendarRow(page, new RegExp(present(MONTHS[m - 1])))
+      .locator('.outline-item-bullet')
+      .first()
+      .click()
+    await dayRow(page, 10).locator('.outline-item-bullet').first().click()
+    await expect(rowOf(page, 'tenth two')).toBeVisible()
+    const before = await settled(ws)
+
+    // One indent right of the other month's bullet, in its lower half: the line a collapsed row offers.
+    const month = calendarRow(page, new RegExp(present(MONTHS[other - 1])))
+    const row = present(await month.boundingBox())
+    const bullet = present(await month.locator('.outline-item-bullet').first().boundingBox())
+    await dragBullet(page, rowOf(page, 'tenth two'), { x: bullet.x + bullet.width / 2 + 24, y: row.y + row.height * 0.75 })
+    await expect(page.locator('.outliner-dnd-indicator.is-invalid')).toHaveCount(1)
+    await page.mouse.up()
+    expect(await settled(ws)).toBe(before)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Tab, Cmd+Shift+↓ and a paste on a selected day ring and change nothing; so do a paste and Enter on a month’s page', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws

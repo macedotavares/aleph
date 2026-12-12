@@ -422,8 +422,8 @@ lightbox trigger, `cursor: zoom-in`), the resize thumb
 frosted pair over the whole window at z-index 1200, one step above
 `.overlay-surface`'s 1100). The unsized figure floors its image at 96px
 so the menu always fits. File-drop targeting reuses row DnD's
-`.outliner-dnd-indicator` rule and `.outliner-dnd-drop-on` box, so the
-two drags read as one system. Settings › Storage (A3) adds
+`.outliner-dnd-indicator` rule and owns the `.outliner-dnd-drop-on` box
+(row DnD draws its nest as the line, collapsed rows included). Settings › Storage (A3) adds
 `.settings-storage-row` and `.settings-storage-note` on the existing
 settings-field grammar, no new tokens. A selected chip
 (`.file-chip[data-selected]`, 2026-10-04) wears the pill's selected

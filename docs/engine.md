@@ -1631,6 +1631,13 @@ The rules this area keeps, and the tests that hold them:
   through the rules in `@aleph/shared`'s `outline-edits.ts`. A rule returns
   null for anything it can't make exactly; a gesture or a write path a rule
   reaches joins the test.
+- **A drop onto a collapsed row** (backlog #1572, `e2e/collapsed-nest-drop.spec.ts`):
+  a row's nest line stands one indent right of it whether the row is open, childless
+  or collapsed (`placementTargetFromAnchor`), so one gesture nests anywhere. Dropped
+  on a collapsed row that holds children, the rows go after its hidden children
+  (`insertBefore` null, `intoCollapsed` on the target) and the row stays collapsed:
+  no expansion, no focus pending on a row that is not drawn. Hovering a collapsed
+  row for 500 ms during a drag still opens it, as before.
 - **One paste reader** (`fragment.test.ts`, `rows-clipboard.test.ts`,
   `plain-paste.test.ts`, `paste-rows.test.ts`): the window and the main process
   read a paste with `readRowsClipboardPayload` and `textFragmentRoots`, never a

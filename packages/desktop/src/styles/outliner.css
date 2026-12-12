@@ -305,10 +305,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   background: var(--danger);
 }
 
-/* Drop-on highlight — used in place of the line when the cursor sits in
-   the middle band of a collapsed row with hidden children, signalling a
-   "drop INTO this row" gesture (the dragged node lands as a child and
-   the target auto-expands afterwards). */
+/* The box around a row a file dropped from the OS lands on (useFileDrop). */
 .outliner-dnd-drop-on {
   position: fixed;
   top: 0;

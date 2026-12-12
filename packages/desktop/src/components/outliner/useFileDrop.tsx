@@ -27,8 +27,8 @@ import { useCollapseContext } from '../../contexts/CollapseContext.js'
 // cell has none to append to).
 
 // Outside this band of a row's height, top and bottom, the pointer means
-// the gap beside it. Row DnD reads 40% off each end for drop-on; file
-// drops favour the row, which is the common intent.
+// the gap beside it. File drops favour the row, which is the common
+// intent.
 const GAP_BAND = 0.25
 
 type DropTarget =

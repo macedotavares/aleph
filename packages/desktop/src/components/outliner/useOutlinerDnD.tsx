@@ -22,14 +22,6 @@ import { RANK, RowsModel, listsCalendar, type VisibleRow } from '../../lib/visib
 const THRESHOLD = 4
 const INDENT_PX = 20
 const AUTO_EXPAND_DELAY = 500
-// Drop-on (drop into a collapsed row) fires only after the cursor has
-// dwelled in the row's middle band for this long. Below this threshold,
-// a fluid up/down drag passes through cleanly without spurious nesting.
-const DROP_ON_DWELL_MS = 200
-// Middle 20% of the row is the drop-on hot zone. Reading 25% off both
-// the top and bottom keeps short single-line rows from becoming all
-// drop-on, which they were when the band was 50%.
-const DROP_ON_BAND_INSET = 0.4
 
 /**
  * The text to show on the drag ghost for one outline row.
@@ -67,12 +59,9 @@ type DropTarget =
       indicatorLeft: number
       indicatorWidth: number
       invalid: boolean
-      // When set, the drop is "into" the row of `dropOnBlockId` as its
-      // last child (collapsed targets only). The overlay draws a
-      // rectangular highlight around the row in place of the line, and
-      // the row is auto-expanded + scrolled-into-view after the drop.
-      dropOnBlockId?: string | null
-      dropOnBox?: { left: number; top: number; width: number; height: number }
+      // The drop nests into a collapsed row that holds children: its last
+      // child, the row staying collapsed.
+      intoCollapsed?: boolean
       indicatorHeight?: number // the upright line between two cards (card-drop.ts)
     }
 
@@ -99,13 +88,6 @@ interface DragState {
   hoverExpandedFor: string | null
   scrollRaf: number | null
   scrollDy: number
-  // Drop-on dwell. The cursor must linger in the middle band of a
-  // collapsed row for `DROP_ON_DWELL_MS` before drop-on activates;
-  // otherwise a fluid up/down pass through the band would silently
-  // trigger nesting.
-  dropOnPendingId: string | null
-  dropOnReadyId: string | null
-  dropOnTimer: number | null
 }
 
 export interface DnDOverlayState {
@@ -115,6 +97,16 @@ export interface DnDOverlayState {
   ghostLabel: string
   ghostCount: number
   target: DropTarget | null
+}
+
+/** The placement a drop opens: its host, unless the drop nests into a collapsed row, which stays closed. */
+function hostToOpen(target: DropTarget, hostPlacementId: string | null): string | null {
+  return target.intoCollapsed === true ? null : hostPlacementId
+}
+
+/** The block a drop focuses: the first dragged, unless it landed in a collapsed row where it is not drawn. */
+function focusAfterDrop(state: DragState, target: DropTarget): string | null {
+  return target.intoCollapsed === true ? null : (state.draggedBlockIds[0] ?? null)
 }
 
 /** A field's own row, drawn under its Values setting (`PropertySettingsRows`, `lib/definition-rows.ts`). */
@@ -318,13 +310,10 @@ export function useOutlinerDnD({
       const anchorRect = anchor.el.getBoundingClientRect()
       const anchorBulletLeft = bulletLeftOf(anchor)
       const baseLeft = anchorBulletLeft - anchorDepth * INDENT_PX
-      // Nesting under a collapsed row with hidden children is intentionally
-      // unreachable from the line gesture — the user must use the explicit
-      // drop-on (middle-band) gesture for that. This avoids surprises where
-      // a slight horizontal cursor offset on a strictly-up drag silently
-      // becomes "make this a child of the collapsed row above".
-      const allowNest = !rowHasHiddenChildren(anchor)
-      const maxDepth = allowNest ? anchorDepth + 1 : anchorDepth
+      // A collapsed row takes a nest as any row does: the line stands one
+      // indent right of it, and the row lands as its last child, hidden.
+      const maxDepth = anchorDepth + 1
+      const collapsed = rowHasHiddenChildren(anchor)
       // Cancel the click-offset within the source bullet so a pure vertical
       // drag stays at depth 0 (sibling) — see `dragOffsetX` in DragState.
       // Equivalent to anchoring the depth ramp at the source bullet's left
@@ -340,6 +329,7 @@ export function useOutlinerDnD({
       let indicatorY: number
       let indicatorLeft: number
       let indicatorWidth: number
+      let intoCollapsed = false
 
       // Nest selection is "the user moved one indent right of anchor's
       // depth". Keying off `desiredDepth === maxDepth` instead silently
@@ -356,7 +346,9 @@ export function useOutlinerDnD({
         // Nest INTO anchor — the new parent IS anchor: before its first row
         // not being dragged, from its children list.
         newParentPlacementId = anchor.placementId
-        insertBeforePlacementId = firstDroppable(model.listedUnder(anchor, RANK.children))
+        // A collapsed row's children are not drawn: the drop goes after them.
+        intoCollapsed = collapsed
+        insertBeforePlacementId = collapsed ? null : firstDroppable(model.listedUnder(anchor, RANK.children))
         const childBulletLeft = anchorBulletLeft + INDENT_PX
         // Sit the line in the inter-row gap below the anchor, not 1px
         // inside its bottom edge. Shift the head 12px right of the
@@ -399,6 +391,7 @@ export function useOutlinerDnD({
         indicatorLeft,
         indicatorWidth: Math.max(80, indicatorWidth),
         invalid,
+        ...(intoCollapsed ? { intoCollapsed } : {}),
       }
     }
 
@@ -462,93 +455,6 @@ export function useOutlinerDnD({
 
       if (rows.length === 0) return emptyPageTarget()
 
-      // Drop-on-collapsed: switch from a horizontal line to "drop INTO
-      // this row as last child" when the user dwells in the row's middle
-      // band. Two requirements:
-      //   - The row is a collapsed placement row with hidden children.
-      //   - The cursor has been in its (tightened) middle band for at
-      //     least DROP_ON_DWELL_MS — the dwell timer is what makes a
-      //     deliberate hover trigger drop-on while a fluid pass-through
-      //     does not.
-      let bandRow: VisibleRow | null = null
-      let bandRowId: string | null = null
-      for (const row of rows) {
-        const r = row.el.getBoundingClientRect()
-        if (clientY < r.top || clientY > r.bottom) continue
-        // Only one candidate row contains the cursor at a time, so we
-        // can break unconditionally after this iteration.
-        if (rowHasHiddenChildren(row)) {
-          const blockId = row.blockId
-          const draggedSet = new Set(state.draggedBlockIds)
-          if (blockId && !draggedSet.has(blockId)) {
-            const middleTop = r.top + r.height * DROP_ON_BAND_INSET
-            const middleBottom = r.bottom - r.height * DROP_ON_BAND_INSET
-            if (clientY >= middleTop && clientY <= middleBottom) {
-              bandRow = row
-              bandRowId = blockId
-            }
-          }
-        }
-        break
-      }
-
-      if (bandRowId === null) {
-        // Cursor left every middle band — clear any pending or armed
-        // drop-on so the next entry restarts the dwell from zero.
-        if (state.dropOnTimer !== null) {
-          clearTimeout(state.dropOnTimer)
-          state.dropOnTimer = null
-        }
-        state.dropOnPendingId = null
-        state.dropOnReadyId = null
-      } else if (state.dropOnReadyId === bandRowId) {
-        const r = present(bandRow).el.getBoundingClientRect()
-        return {
-          kind: 'placement',
-          newParentId: bandRowId,
-          newParentPlacementId: present(bandRow).placementId,
-          insertBeforePlacementId: null,
-          indicatorY: 0,
-          indicatorLeft: 0,
-          indicatorWidth: 0,
-          invalid: false,
-          dropOnBlockId: bandRowId,
-          dropOnBox: {
-            left: r.left,
-            top: r.top,
-            width: r.width,
-            height: r.height,
-          },
-        }
-      } else if (state.dropOnPendingId !== bandRowId) {
-        // Just entered this band (or moved between bands). Restart the
-        // dwell timer; don't return drop-on yet — the regular
-        // sibling/anchor logic below renders the line in the meantime.
-        if (state.dropOnTimer !== null) clearTimeout(state.dropOnTimer)
-        state.dropOnReadyId = null
-        state.dropOnPendingId = bandRowId
-        const targetId = bandRowId
-        state.dropOnTimer = window.setTimeout(() => {
-          const s = stateRef.current
-          if (!s) return
-          if (s.dropOnPendingId !== targetId) return
-          s.dropOnReadyId = targetId
-          s.dropOnPendingId = null
-          s.dropOnTimer = null
-          // Refresh the overlay with the now-armed drop-on target.
-          const t = computeDropTarget(s.pointerX, s.pointerY)
-          s.target = t
-          setOverlay({
-            active: true,
-            pointerX: s.pointerX,
-            pointerY: s.pointerY,
-            ghostLabel: s.ghostLabel,
-            ghostCount: s.multi,
-            target: t,
-          })
-        }, DROP_ON_DWELL_MS)
-      }
-
       let anchor: VisibleRow | null = null
       for (const row of rows) {
         const r = row.el.getBoundingClientRect()
@@ -605,16 +511,6 @@ export function useOutlinerDnD({
     function updateAutoExpand(clientX: number, clientY: number) {
       const state = stateRef.current
       if (!state) return
-      // When the cursor sits in the drop-on band of a collapsed row, the
-      // user has already chosen "drop into" via that row — auto-expanding
-      // would dismiss the highlight and convert the gesture into an
-      // ambiguous drop-above/below. Let the explicit drop do the
-      // expansion afterwards instead.
-      if (state.target && state.target.kind === 'placement' && state.target.dropOnBlockId) {
-        state.hoverRowId = state.target.dropOnBlockId
-        state.hoverStart = Date.now()
-        return
-      }
       const el = document.elementFromPoint(clientX, clientY)
       const row = el instanceof Element
         ? (el.closest('.outline-item-row[data-row-block-id]') as HTMLElement | null)
@@ -640,10 +536,6 @@ export function useOutlinerDnD({
       if (state.scrollRaf !== null) {
         cancelAnimationFrame(state.scrollRaf)
         state.scrollRaf = null
-      }
-      if (state.dropOnTimer !== null) {
-        clearTimeout(state.dropOnTimer)
-        state.dropOnTimer = null
       }
       present(container).querySelectorAll<HTMLElement>('.is-drag-source').forEach((row) => {
         row.classList.remove('is-drag-source')
@@ -738,11 +630,11 @@ export function useOutlinerDnD({
       // The host opens before the lists refresh, so its rows arrive in the
       // same commit as the source list's (DataVersion's one-commit rule):
       // its list mounts in the commit, and the rest is the change set's.
-      if (newParentPlacementId) collapseRef.current.ensureExpanded(newParentPlacementId)
+      const opens = hostToOpen(target, newParentPlacementId)
+      if (opens) collapseRef.current.ensureExpanded(opens)
       bump([`children:${newParentId}`])
-      if (state.draggedBlockIds[0]) {
-        outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
-      }
+      const focus = focusAfterDrop(state, target)
+      if (focus) outlinerCtx.forcePendingFocus(focus)
     }
 
     // Walk the data graph (not the DOM) to verify the drop wouldn't make a
@@ -797,7 +689,8 @@ export function useOutlinerDnD({
       // The typing before the drag is its own step, undone after the drop's.
       flushTextEdit()
       if (!editAtKey({ label: 'drop', ...made, primaryBlockId: state.draggedBlockIds[0] ?? present(state.placementIds[0]) })) return false
-      if (state.draggedBlockIds[0]) outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
+      const focus = focusAfterDrop(state, target)
+      if (focus) outlinerCtx.forcePendingFocus(focus)
       return true
     }
 
@@ -807,14 +700,16 @@ export function useOutlinerDnD({
       flushTextEdit()
       const host = await dropClones(state.draggedBlockIds, target).catch((err: unknown) => { console.error('Option-drag refused', err); return null })
       if (host === null) return
-      if (host.placementId !== null) collapseRef.current.ensureExpanded(host.placementId)
+      const opens = hostToOpen(target, host.placementId)
+      if (opens) collapseRef.current.ensureExpanded(opens)
       bump([`children:${host.parentId}`])
     }
 
     async function performDrop(state: DragState, target: DropTarget) {
       if (target.kind === 'placement' && dropAtKey(state, target)) {
         // The host opens in the drop's commit, its rows with it.
-        if (target.newParentPlacementId) collapseRef.current.ensureExpanded(target.newParentPlacementId)
+        const opens = hostToOpen(target, target.newParentPlacementId)
+        if (opens) collapseRef.current.ensureExpanded(opens)
         return
       }
       // Cycle gate: only relevant when the target is a placement-tree drop
@@ -833,23 +728,8 @@ export function useOutlinerDnD({
       // we have to use the placement id of the anchor row, not the
       // block id. ensureExpanded handles the defaultCollapsed-flipped
       // semantics of the main outliner's persisted set.
-      if (target.kind === 'placement' && target.newParentPlacementId) {
-        collapseRef.current.ensureExpanded(target.newParentPlacementId)
-      }
-      // Drop-on-collapsed: scroll the host row into view if the new
-      // content lands off-screen.
-      if (target.kind === 'placement' && target.dropOnBlockId) {
-        // Defer to the next frame so the expanded children container is
-        // mounted before we measure / scroll.
-        requestAnimationFrame(() => {
-          const targetRow = present(container).querySelector<HTMLElement>(
-            `.outline-item-row[data-row-block-id="${CSS.escape(present(target.dropOnBlockId))}"]`,
-          )
-          if (!targetRow) return
-          const item = targetRow.closest('.outline-item') as HTMLElement | null
-          ;(item ?? targetRow).scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-        })
-      }
+      const opens = hostToOpen(target, target.newParentPlacementId)
+      if (opens) collapseRef.current.ensureExpanded(opens)
     }
 
     function handleMouseDown(e: MouseEvent) {
@@ -935,9 +815,6 @@ export function useOutlinerDnD({
         hoverExpandedFor: null,
         scrollRaf: null,
         scrollDy: 0,
-        dropOnPendingId: null,
-        dropOnReadyId: null,
-        dropOnTimer: null,
       }
       window.addEventListener('mousemove', handleMouseMove, true)
       window.addEventListener('mouseup', handleMouseUp, true)
