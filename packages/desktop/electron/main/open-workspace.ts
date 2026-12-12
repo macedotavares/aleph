@@ -52,7 +52,6 @@ import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
 import { settleOwedFields } from './services/tag-fields.js'
 import { settleTrashHeld } from './services/trash-held.js'
-import { isCalendarBlock } from './services/calendar-blocks.js'
 import { NO_LOCAL_STATE, buildIndex, readAheadIfAny, readLocalState, readStaleLocalState, replaceIndex, type LocalState } from './local-state.js'
 import { readPlaceFiles, takePlaces } from './graph-places.js'
 import {
@@ -604,9 +603,11 @@ function standKept(run: OpenRun, k: KeptRun, state: OrgFileState): OpenedWorkspa
 
 function settleKept(run: OpenRun, k: KeptRun): OpenedWorkspace | null {
   const { kept } = k
-  // A year, month or day the files leave out stays, with its id: a
-  // page, an undo step or Recent may name it (`keepCalendarBlocks`).
-  const unwritten = unwrittenBlocks(kept).filter(id => !isCalendarBlock(kept, id))
+  // What the files leave out goes, as a load of them would leave it out: a
+  // year, month or day holding no row that nothing names among it, by the
+  // writer's own rule (`isEmptyCalendarSubtree`, backlog #1350). A date
+  // written on again is made with its date's id (`dayBlockId`).
+  const unwritten = unwrittenBlocks(kept)
   const zone = readIndexZone(kept)
   if (zone !== run.opts.zone) {
     console.log(`[startup] the index read the files' times in ${zone}; reading them in ${run.opts.zone}`)

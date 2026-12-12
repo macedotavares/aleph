@@ -7,7 +7,7 @@ import { HOME_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
-  type ActivityVia, present } from '@aleph/shared'
+  type ActivityVia, dateOfId, present } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
@@ -275,6 +275,29 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     return null
   }
   return { type: 'block', rootId: present(fullPath[0]), blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
+}
+
+/**
+ * Which of `ids` the index holds, with a Calendar day made again where it is
+ * gone: an open drops a day the files leave out, holding no row (backlog
+ * #1350), and a view on it stays on its date, as a visit to it makes it. A
+ * day made again by its date takes its date's id (`dayBlockId`), so the view
+ * finds it; in a past version none is made, and the view moves up its path.
+ */
+export async function heldBlocks(ids: readonly string[]): Promise<Set<string>> {
+  const held = new Set(ids.length === 0 ? [] : await localDataService.existingBlocks([...ids]))
+  for (const id of ids) {
+    const date = held.has(id) ? null : dateOfId(id)
+    const d = date?.d ?? null
+    if (date === null || d === null) continue
+    try {
+      const path = await localDataService.getOrCreateDate(date.y, date.m, d)
+      for (const made of [path.yearId, path.monthId, path.dayId]) held.add(made)
+    } catch {
+      // why: a past version finds no day it doesn't hold; the view moves up its path, as for any node gone.
+    }
+  }
+  return held
 }
 
 /**
@@ -686,8 +709,7 @@ export function NavigationProvider({
     const views = [last.tab.view, ...last.tab.back, ...last.tab.forward, ...Object.values(last.tab.sections)]
     const ids = [...new Set(views.flatMap(v => (v.type === 'block' ? [v.blockId, ...v.hoistStack] : [])))]
     // A node deleted since the tab closed moves its views up their paths, as a reload does.
-    void (ids.length === 0 ? Promise.resolve([]) : localDataService.existingBlocks(ids)).then(found => {
-      const held = new Set(found)
+    void heldBlocks(ids).then(held => {
       const settle = (v: AppView) => settledView(v, held)
       const tab: TabState = {
         id: newTabId(),
@@ -737,8 +759,7 @@ export function NavigationProvider({
     ]
     const ids = blockIds(withActive())
     if (ids.length === 0) return
-    void localDataService.existingBlocks(ids).then(found => {
-      const held = new Set(found)
+    void heldBlocks(ids).then(held => {
       if (ids.every(id => held.has(id)) || historyScope() !== null) return
       const settle = (v: AppView) => settledView(v, held)
       const all = withActive().map(t => ({

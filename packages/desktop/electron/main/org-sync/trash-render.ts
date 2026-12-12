@@ -15,7 +15,7 @@
 // (`graftTrash`, `@aleph/org`).
 
 import type { Database } from 'better-sqlite3'
-import { labelOf } from '@aleph/shared'
+import { dateOfId, dayBlockId, labelOf, monthBlockId, yearBlockId } from '@aleph/shared'
 import {
   TAGS_BLOCK_ID,
   flattenOrgLabel,
@@ -116,7 +116,12 @@ export function trashEntries(db: Database, shown: readonly ShownTrash[], live: (
 /** The trash file, and what it holds. */
 export interface RenderedTrash {
   text: string
-  /** Every block it writes in full, the rows the trash holds: the org file leaves them out, and the next open keeps them. */
+  /**
+   * Every block it writes in full, the rows the trash holds, and each year,
+   * month and day of the Calendar its places name, which a load makes again
+   * where the org file leaves one out, for the rows to go back to
+   * (`graftTrash`): the next open keeps them.
+   */
   held: Set<string>
   /** The trash's entries it writes, each with its `:TRASHED:`. */
   trashed: Set<string>
@@ -218,6 +223,9 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
     ).map(r => [r.block_id, r.trashed_at]),
   )
   const reads = new Set<string>([...full, ...links])
+  // The years, months and days the places name: one the org file leaves out, a load makes again. Named
+  // whatever the org file holds, so a save that leaves the trash file as it was still finds them held.
+  const dated = new Set<string>()
   const labelById = (() => {
     const row = db.prepare('SELECT content, kind FROM blocks WHERE id = ?')
     return (id: string): string => {
@@ -277,6 +285,7 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
       node.marks.push(`:TRASHED_FROM${i === 0 ? '' : '+'}: ${formatTrashPlace(place, labelById)}`)
       reads.add(p.parentId)
       if (p.afterId !== null) reads.add(p.afterId)
+      for (const id of calendarChain(p.parentId)) dated.add(id)
     })
   }
 
@@ -305,11 +314,19 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const entries = roots.map(({ node, at }) => ({ id: node.blockId, at, text: serializeTrash(model.data, [node]) }))
   return {
     text: entries.map(e => e.text).join(''),
-    held: full,
+    held: new Set([...full, ...dated]),
     trashed: new Set(trashedAt.keys()),
     reads,
     entries,
   }
+}
+
+/** A place's year, month and day, by their dates' ids, when it is one of the Calendar's; none otherwise. */
+function calendarChain(id: string): string[] {
+  const date = dateOfId(id)
+  if (date === null) return []
+  const { y, m, d } = date
+  return d === null ? [yearBlockId(y), monthBlockId(y, m)] : [yearBlockId(y), monthBlockId(y, m), dayBlockId(y, m, d)]
 }
 
 /** The blocks a tag's own settings name: what it extends, its child tag, its task field and options. */

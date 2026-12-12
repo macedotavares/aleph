@@ -57,7 +57,7 @@ import { renderWorkspace, serializeWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 import { loadFiles } from './load-files.js'
 import { openDatabase } from '../db/index.js'
-import { graphDiff, graphOf, type Graph } from './test-support.js'
+import { calendarIds, graphDiff, graphOf, type Graph } from './test-support.js'
 import { writtenValues } from '../../../test-support/org-text.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { SOURCE as WRITER_SOURCE } from '../../../test-support/writer-workspace.js'
@@ -150,10 +150,10 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
     expect(listRowsApart(again.db, 'the kept index')).toBe('')
     // And the log of field rows to settle ends the open empty (EA15b part 6).
     expect(again.db.prepare('SELECT COUNT(*) FROM fields_owed').pluck().get()).toBe(0)
-    again.db.close()
     const fresh = open(join(root, 'rebuilt')).db
     const rebuilt = graphOf(fresh)
-    fresh.close()
+    expect(calendarIds(again.db), 'the Calendar a load makes (#1350)').toEqual(calendarIds(fresh))
+    for (const db of [again.db, fresh]) db.close()
     return { path: again.path, kept, rebuilt }
   } finally {
     rmSync(root, { recursive: true, force: true })

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { localDataService } from '../services/local-data-service.js'
 import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabId, type SideTabs, type SideViewId } from '../lib/side-tabs.js'
 import type { HelperTool } from './HelperPaneContext.js'
-import { blockView, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
+import { blockView, heldBlocks, jumpPlace, settledView, useNavigationContext, type AppView } from './NavigationContext.js'
 import { keepSide, readKeptSide, type KeptSide } from '../lib/kept-tabs.js'
 
 // The split's side pane (W3, docs/plans/tabs-and-windows.md; a tab per
@@ -171,9 +171,8 @@ export function SidePaneProvider({ children, keepAs = null }: { children: React.
     if (kept === null) return
     let gone = false
     const ids = [...new Set(kept.tabs.flatMap((t) => (t.kind === 'tool' ? [t.tool.from] : t.view.type === 'block' ? [t.view.blockId, ...t.view.hoistStack] : [])))]
-    void (ids.length === 0 ? Promise.resolve([]) : localDataService.existingBlocks(ids)).then((found) => {
+    void heldBlocks(ids).then((held) => {
       if (gone || stateRef.current.tabs.length > 0) return
-      const held = new Set(found)
       const tabs: SideTab[] = kept.tabs.flatMap((t): SideTab[] =>
         t.kind === 'view'
           ? [{ kind: 'view', id: t.id, key: ++opens.current, view: settledView(t.view, held) }]

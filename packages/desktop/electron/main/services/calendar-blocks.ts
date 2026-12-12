@@ -250,16 +250,17 @@ export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: stri
   sortLevel(DAYS_BLOCK_ID, 1, true)
 }
 
-// --- ids kept through a rebuild ------------------------------------------------
+// --- the session's days through the swap behind the window ----------------------
 //
 // The file leaves out a day that holds no rows (docs/plans/emacs-org-file.md,
 // "Empty days are not written"), and a month or a year holding only such days
-// with it. A load would make each again with a new id, and a page, a step of
-// undo or Recent naming the old one would find nothing: a live reload left
-// today's empty page with no title (the backlog, 2026-10-23). The index keeps
-// them through a kept open, and a rebuild makes each again with its id.
+// with it. The index built behind the window has none of them, and a page
+// open on one would find nothing: a live reload left today's empty page with
+// no title (the backlog, 2026-10-23). The swap keeps those the session holds,
+// each with its id (`carryLocalState`). The next open drops them, as a load
+// of the files would (backlog #1350).
 
-/** A year, month or day the index holds, as a rebuild keeps it. */
+/** A year, month or day the index holds, as the swap keeps it. */
 export interface KeptCalendarBlock {
   id: string
   /** 1 for a year, 2 for a month, 3 for a day. */
@@ -297,9 +298,9 @@ export function readCalendarBlocks(db: Database): KeptCalendarBlock[] {
 
 /**
  * Make again, with its id and its place's, each year, month and day of `kept`
- * the index lacks: a rebuild's, once its load is done. A date the file holds
- * keeps the file's block, found under the same parent; an id the load gave
- * another block is left to it.
+ * the index lacks: the swap's, once the index built behind the window is in.
+ * A date the file holds keeps the file's block, found under the same parent;
+ * an id the load gave another block is left to it.
  */
 export function keepCalendarBlocks(db: Database, kept: readonly KeptCalendarBlock[]): void {
   if (kept.length === 0) return

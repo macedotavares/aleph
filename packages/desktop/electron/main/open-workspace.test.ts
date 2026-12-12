@@ -459,7 +459,7 @@ describe('opening a workspace', () => {
     })
   })
 
-  it('keeps the id of a day the file leaves out, through a kept open and a rebuild', () => {
+  it('drops a day the file leaves out, at a kept open and at a rebuild, and makes it again with its date’s id (#1350)', () => {
     withDirs((dir, org) => {
       const first = open(dir, org, options()).db
       // A day visited and left empty, and one written on in the same month.
@@ -470,23 +470,26 @@ describe('opening a workspace', () => {
       expect(text(org)).not.toContain('2026-10-23 Friday')
       first.close()
 
-      // A launch: the open settles what the file leaves out, and keeps the day.
+      // A launch: the open drops what the file leaves out, as a load of it would.
       const kept = open(dir, org, options())
       expect(kept.path).toBe('kept')
-      expect(contentOf(kept.db, empty.dayId)).toBe('2026-10-23 Friday')
+      expect(contentOf(kept.db, empty.dayId)).toBeUndefined()
+      expect(contentOf(kept.db, written.dayId)).toBe('2026-10-22 Thursday')
+      // The date visited again: the day comes back with its date's id.
+      expect(getOrCreateDate(marking(kept.db), 2026, 10, 23)).toEqual(empty)
+      save(kept.db, org)
       kept.db.close()
 
-      // A reload: the index built again holds the day with its id, in date
-      // order under its month, and the written day with the file's.
+      // A rebuild from the files drops it too, and the written day keeps the file's id.
       const rebuilt = open(dir, org, options({ rebuild: true }))
       expect(rebuilt.path).toBe('rebuilt')
-      expect(getOrCreateDate(marking(rebuilt.db), 2026, 10, 23)).toEqual(empty)
+      expect(contentOf(rebuilt.db, empty.dayId)).toBeUndefined()
       expect(getOrCreateDate(marking(rebuilt.db), 2026, 10, 22)).toEqual(written)
       const days = rebuilt.db
         .prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
         .pluck()
         .all(empty.monthId)
-      expect(days).toEqual(['2026-10-22 Thursday', '2026-10-23 Friday'])
+      expect(days).toEqual(['2026-10-22 Thursday'])
       rebuilt.db.close()
     })
   })

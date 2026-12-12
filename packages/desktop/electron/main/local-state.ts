@@ -1,6 +1,7 @@
 // What a load can't rebuild, carried through a rebuild of the index (A2, V2, EA4, EA13, EA14d): the
-// graph's places, image widths, the settings, the record of the folder's files and the calendar's own
-// days. Moved out of `open-workspace.ts` (docs/plans/open-workspace-split.md).
+// graph's places, image widths, the settings and the record of the folder's files; and, through the
+// swap behind the window, the session's own calendar days. Moved out of `open-workspace.ts`
+// (docs/plans/open-workspace-split.md).
 
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
@@ -9,7 +10,7 @@ import { join } from 'node:path'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { present } from '@aleph/shared'
 import { DB_FILENAME, indexFiles, openDatabase, removeIndex } from './db/index.js'
-import { keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
+import { keepCalendarBlocks, readCalendarBlocks } from './services/calendar-blocks.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
 import { readRecords, recordFile, type LocalCopies } from './workspace-files.js'
 import { placeholders, quoteIdent } from './db/sql.js'
@@ -32,18 +33,12 @@ export interface LocalState extends LocalCopies {
    * made before them.
    */
   layout?: Array<[id: string, x: number, y: number]>
-  /**
-   * The years, months and days, with their ids: the file leaves out a day
-   * holding no rows, and a load would make it again with another id, leaving
-   * a page on it empty (`keepCalendarBlocks`).
-   */
-  calendar: KeptCalendarBlock[]
   /** The files it held back (EA13b, `org_files_ahead`); none from an index made before them. */
   ahead?: string[]
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], settings: [], records: new Map(), placements: [], calendar: [] }
+export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], settings: [], records: new Map(), placements: [] }
 
 export function readLocalState(db: Database): LocalState | null {
   try {
@@ -54,7 +49,6 @@ export function readLocalState(db: Database): LocalState | null {
       records: readRecords(db),
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
       layout: readLayoutIfAny(db),
-      calendar: readCalendarBlocks(db),
       ahead: readAheadIfAny(db),
     }
   } catch (err) {
@@ -130,7 +124,6 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
     })()
     db.pragma('foreign_keys = ON')
     load(db, content)
-    keepCalendarBlocks(db, local.calendar)
     keepLayout(db, local.layout ?? [])
     keepPlacementIds(db, local.placements)
     db.close()
@@ -151,7 +144,9 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
  * records of the folder's files (the `.aleph` copies and the org files) and
  * the calendar's own days, as `from` holds them now. The rebuild behind the
  * window's swap (EA11, §2); the places' ids came with the build, and its
- * catch-up took the rest.
+ * catch-up took the rest. A day the session made and the files leave out
+ * (today's page, visited and empty) stays while the windows show it; the
+ * next open drops it, as a load of the files would (backlog #1350).
  */
 export function carryLocalState(db: Database, from: Database): void {
   const positions = from.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions']

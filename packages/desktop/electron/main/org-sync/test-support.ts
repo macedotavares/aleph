@@ -92,6 +92,16 @@ export function reserialize(text: string): string {
 }
 
 /**
+ * Every live year, month and day of the Calendar, by id: a kept open's are a
+ * load's, a day the files leave out gone (backlog #1350).
+ */
+export function calendarIds(db: Database): string[] {
+  return readCalendarBlocks(db)
+    .map(c => c.id)
+    .sort()
+}
+
+/**
  * The graph as the index holds it, without ids and times a load mints: what
  * two indexes of the same files hold alike (P1's kept index, EA11's reload).
  */
@@ -107,9 +117,9 @@ export function graphOf(db: Database) {
       .filter(b => parseOrgDate(b.content) !== null)
       .map(b => b.id),
   )
-  // A year, month or day the file leaves out is the index's own, kept with
-  // its id through opens and rebuilds (`keepCalendarBlocks`), as a
-  // placement's id is: a fresh index of the files has none.
+  // A year, month or day the file leaves out is the session's own until
+  // the next open drops it (backlog #1350): a fresh index of the files has
+  // none. `kept-index.test.ts` holds a kept open's Calendar to a load's.
   const files = renderWorkspace(db)
   const ownDays = new Set(readCalendarBlocks(db).map(c => c.id).filter(id => !files.written.has(id)))
   const blocks = all<Record<string, unknown>>(

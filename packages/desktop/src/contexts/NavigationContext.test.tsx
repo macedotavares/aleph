@@ -7,13 +7,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
 import {
   DAYS_BLOCK_ID,
+  dayBlockId,
   FAVORITES_BLOCK_ID,
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
+  monthBlockId,
   present, PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
   type WorkspaceReload,
+  yearBlockId,
 } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
@@ -449,6 +452,34 @@ describe('the tabs kept across launches (backlog #141)', () => {
     const { nav } = mountKept([HOME_BLOCK_ID, 'people'])
     await flush()
     expect(nav().view).toMatchObject({ type: 'block', blockId: 'people', hoistStack: [HOME_BLOCK_ID] })
+  })
+
+  it('keeps a kept page on a day the open dropped, the day made again by its date (#1350)', async () => {
+    const [year, month, day] = [yearBlockId(2026), monthBlockId(2026, 9), dayBlockId(2026, 9, 26)]
+    localStorage.setItem(`aleph:tabs:${WS}`, JSON.stringify({
+      views: [{ type: 'block', rootId: DAYS_BLOCK_ID, blockId: day, hoistStack: [DAYS_BLOCK_ID, year, month], pathFrom: 0 }],
+      active: 0,
+    }))
+    // The open dropped the day, its month and its year: the files hold no row on them.
+    const made = vi.spyOn(localDataService, 'getOrCreateDate').mockResolvedValue({ yearId: year, monthId: month, dayId: day })
+    const { nav } = mountKept([DAYS_BLOCK_ID])
+    await flush()
+    await flush()
+    expect(made).toHaveBeenCalledWith(2026, 9, 26)
+    expect(nav().view).toMatchObject({ type: 'block', blockId: day, hoistStack: [DAYS_BLOCK_ID, year, month] })
+  })
+
+  it('moves a kept page on a day up its path where no day is made (a past version)', async () => {
+    const [year, month, day] = [yearBlockId(2026), monthBlockId(2026, 9), dayBlockId(2026, 9, 26)]
+    localStorage.setItem(`aleph:tabs:${WS}`, JSON.stringify({
+      views: [{ type: 'block', rootId: DAYS_BLOCK_ID, blockId: day, hoistStack: [DAYS_BLOCK_ID, year, month], pathFrom: 0 }],
+      active: 0,
+    }))
+    vi.spyOn(localDataService, 'getOrCreateDate').mockRejectedValue(new Error('2026-9-26, not in this version'))
+    const { nav } = mountKept([DAYS_BLOCK_ID, year, month])
+    await flush()
+    await flush()
+    expect(nav().view).toMatchObject({ type: 'block', blockId: month, hoistStack: [DAYS_BLOCK_ID, year] })
   })
 
   it('opens on Today with nothing kept, and keeps nothing for a window that keeps no tabs', () => {
