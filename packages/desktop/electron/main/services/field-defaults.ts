@@ -120,7 +120,7 @@ function blocksToFill(ctx: Ctx, propertyId: string): { def: Def; blocks: string[
   if (tags.length === 0) return { def: d, blocks: [] }
   const blocks = (db
     .prepare(
-      'SELECT DISTINCT block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?)) ' +
+      'SELECT DISTINCT block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?)) AND implied = 0 ' +
         'AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY block_id',
     )
     .pluck()

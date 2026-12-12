@@ -9,13 +9,13 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 710, most imported first.
+Showing 50 of 713, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 265 files
+- `present` (function) packages/shared/src/present.ts, 266 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 79 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 46 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1643, most imported first.
+Showing 60 of 1649, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 143 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 121 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 122 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 51 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 40 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -178,6 +178,7 @@ Showing 60 of 1643, most imported first.
 - `openDatabase` (function) packages/desktop/electron/main/db/index.ts, 8 files
 - `restTriggers` (function) packages/desktop/electron/main/db/triggers.ts, 8 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 8 files
+- `settleCalendarTags` (function) packages/desktop/electron/main/services/calendar-tags.ts, 8 files
 - `trashBlock` (function) packages/desktop/electron/main/services/trash.ts, 8 files
 - `BehindEntry` (interface) packages/desktop/electron/main/services/labels-behind.ts, 7 files
 - `Cell` (type) packages/desktop/electron/main/services/formula-cells.ts, 7 files
@@ -194,13 +195,12 @@ Showing 60 of 1643, most imported first.
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
 - `valueTargets` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
-- `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
 
 ## packages/desktop/src
 
-Showing 60 of 1788, most imported first.
+Showing 60 of 1790, most imported first.
 
-- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 143 files
+- `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 144 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 51 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 48 files

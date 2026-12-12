@@ -51,7 +51,7 @@ function refuseRowHoldingMore(ctx: Ctx, containerBlockId: string): void {
   // than its link, which the conversion would take away with the row.
   const containerCarries = pluckGet<number>(
     ctx.db,
-    'SELECT EXISTS (SELECT 1 FROM block_tags WHERE block_id = ?) OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = ?)',
+    'SELECT EXISTS (SELECT 1 FROM block_tags WHERE block_id = ? AND implied = 0) OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = ?)',
     containerBlockId,
     containerBlockId,
   )

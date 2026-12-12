@@ -157,7 +157,7 @@ export function blocksAtOrBelow(db: Database, tag: string): string[] {
   const tags = tagsAtOrBelow(db, tag)
   const holders = tags.map(() => '?').join(', ')
   return db
-    .prepare(`SELECT DISTINCT block_id FROM block_tags WHERE tag IN (${holders})`)
+    .prepare(`SELECT DISTINCT block_id FROM block_tags WHERE tag IN (${holders}) AND implied = 0`)
     .pluck()
     .all(...tags) as string[]
 }
@@ -335,7 +335,7 @@ export function restLineageTriggers(db: Database): () => void {
 export function carriedTagsAndAncestors(db: Database): string[] {
   return statement(
     db,
-    'SELECT DISTINCT tag FROM block_tags UNION SELECT DISTINCT ancestor FROM tag_lineage WHERE tag IN (SELECT tag FROM block_tags)',
+    'SELECT DISTINCT tag FROM block_tags WHERE implied = 0 UNION SELECT DISTINCT ancestor FROM tag_lineage WHERE tag IN (SELECT tag FROM block_tags WHERE implied = 0)',
     { pluck: true },
   ).all() as string[]
 }

@@ -281,7 +281,7 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
             b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
             b.clip_place, b.clip_document, b.aliases,
-            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id),
+            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0),
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
             ${fieldCountSql('b.id')}
        FROM blocks b

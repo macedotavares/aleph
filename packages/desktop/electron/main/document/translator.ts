@@ -349,7 +349,7 @@ export class Translator {
       .pluck()
     this.parents = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
     this.children = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
-    this.carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag = ?').pluck()
+    this.carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? AND implied = 0 UNION SELECT id FROM blocks WHERE template_tag = ?').pluck()
     this.clonesUnder = db
       .prepare(
         'SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND EXISTS (SELECT 1 FROM placements q WHERE q.block_id = p.block_id AND q.id != p.id)',

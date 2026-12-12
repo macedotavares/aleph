@@ -233,7 +233,7 @@ export class DocumentReader {
     }).all(id) as string[]
     if (declined.length > 0) own['templateDeleted'] = declined
 
-    const tags = (statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(id) as string[])
+    const tags = (statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? AND implied = 0', { pluck: true }).all(id) as string[])
       .map(name => this.tagId(name))
       .sort()
     return { own, tags, fields: this.fields(id) }
@@ -345,7 +345,7 @@ export class DocumentReader {
       db,
       `SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id)
            OR EXISTS (SELECT 1 FROM placements WHERE parent_id = @id AND block_id NOT IN (SELECT block_id FROM trash))
-           OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id)
+           OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id AND implied = 0)
            OR EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = @id)
            OR EXISTS (SELECT 1 FROM blocks WHERE template_source_id = @id AND id NOT IN (SELECT block_id FROM trash))
            OR EXISTS (SELECT 1 FROM block_links l JOIN blocks s ON s.id = l.source_id
@@ -472,7 +472,7 @@ export class DocumentReader {
            OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = @id)
            OR EXISTS (SELECT 1 FROM blocks WHERE id = @id AND note != '')
            OR (SELECT count(*) FROM placements WHERE block_id = @id AND parent_id IS NOT NULL) > 1
-           OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id)
+           OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id AND implied = 0)
            OR EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = @id)
            OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = @id)
            OR EXISTS (SELECT 1 FROM block_template_declines WHERE block_id = @id)

@@ -277,7 +277,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
     return out
   }
 
-  const tags = tagsBy(ctx.db.prepare('SELECT block_id, tag FROM block_tags ORDER BY tag').all() as Array<{ block_id: string; tag: string }>)
+  const tags = tagsBy(ctx.db.prepare('SELECT block_id, tag FROM block_tags WHERE implied = 0 ORDER BY tag').all() as Array<{ block_id: string; tag: string }>)
   const fields = fieldsBy(ctx.db.prepare(`${VALUES} ORDER BY bp.block_id, bp.key, bp.id, v.position`).all() as ValueRow[])
   const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
   return rows.map((row) =>
@@ -320,7 +320,7 @@ export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocu
   const written = wanted.filter((id) => byId.has(id))
   if (written.length === 0) return []
   const tags = tagsBy(
-    statement(db, `SELECT block_id, tag FROM block_tags WHERE block_id ${IN} ORDER BY tag`).all(JSON.stringify(written)) as Array<{
+    statement(db, `SELECT block_id, tag FROM block_tags WHERE block_id ${IN} AND implied = 0 ORDER BY tag`).all(JSON.stringify(written)) as Array<{
       block_id: string
       tag: string
     }>,

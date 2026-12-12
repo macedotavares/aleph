@@ -11,6 +11,7 @@ import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { present } from '@aleph/shared'
 import { DB_FILENAME, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { keepCalendarBlocks, readCalendarBlocks } from './services/calendar-blocks.js'
+import { settleCalendarTags } from './services/calendar-tags.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
 import { readRecords, recordFile, type LocalCopies } from './workspace-files.js'
 import { placeholders, quoteIdent } from './db/sql.js'
@@ -186,6 +187,8 @@ export function carryLocalState(db: Database, from: Database): void {
     db.pragma('foreign_keys = ON')
   }
   keepCalendarBlocks(db, calendar)
+  // The settings carried and the session's days kept: each level's tag on its nodes, as the setting says now (`services/calendar-tags.ts`).
+  settleCalendarTags(db)
   keepLayout(db, readLayoutIfAny(from), true)
 }
 

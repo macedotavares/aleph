@@ -549,7 +549,7 @@ export class SerializeModel {
     }
 
     // Tags, already ascending so the writer's suffix order is fixed.
-    for (const r of statement(db, `SELECT block_id, tag FROM block_tags WHERE 1${where('block_id')} ORDER BY block_id, tag ASC`).all() as Array<{ block_id: string; tag: string }>) {
+    for (const r of statement(db, `SELECT block_id, tag FROM block_tags WHERE implied = 0${where('block_id')} ORDER BY block_id, tag ASC`).all() as Array<{ block_id: string; tag: string }>) {
       const list = this.data.tags.get(r.block_id)
       if (list) list.push(r.tag)
       else this.data.tags.set(r.block_id, [r.tag])

@@ -30,9 +30,10 @@ import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgres
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { applyLibraryView } from './services/views.js'
+import { settleCalendarTags } from './services/calendar-tags.js'
 import { reloadByHeading } from './org-sync/reload-plan.js'
 import type { Ctx } from './services/context.js'
-import { sendEverything, setChangeSource } from './ipc/graph-changed.js'
+import { notifyGraphChanged, sendEverything, setChangeSource } from './ipc/graph-changed.js'
 import { joinWaiting } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { listDevices } from './document/role.js'
@@ -577,6 +578,9 @@ export function createWorkspaceSession(
       read: () => settingsFromIndex(s.db),
       write: next => {
         if (!writeSettingsToIndex(s.db, next, Date.now())) return
+        // A Calendar level's tag chosen or cleared: its nodes carry what the setting says now, and the windows read them again.
+        settleCalendarTags(s.db)
+        notifyGraphChanged()
         s.requestOrgSync()
         s.numbersMayHaveChanged()
       },
@@ -586,8 +590,12 @@ export function createWorkspaceSession(
         const was = s.copies.checkSettings()
         if (was === null) return
         // An edit made in the file by hand, taken (backlog #1403): the Library's view follows its setting, as at an open (EA12c), and the document's log takes the rows.
-        const { library } = settingsFromIndex(s.db)
+        const { library, calendarTags } = settingsFromIndex(s.db)
         if (!settingsEqual(was.library, library)) applyLibraryView(s.db, library, Date.now())
+        if (!settingsEqual(was.calendarTags, calendarTags)) {
+          settleCalendarTags(s.db)
+          notifyGraphChanged()
+        }
         s.requestOrgSync()
         s.numbersMayHaveChanged()
       },

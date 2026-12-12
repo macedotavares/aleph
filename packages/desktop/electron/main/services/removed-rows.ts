@@ -31,7 +31,7 @@ const bareRowSql = (children: string) => `
      AND b.id NOT IN (SELECT block_id FROM trash)
      AND NOT EXISTS (SELECT 1 FROM placements o WHERE o.block_id = b.id AND o.id != p.id)
      AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = b.id${children})
-     AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM block_tags WHERE block_id = b.id AND implied = 0)
      AND NOT EXISTS (SELECT 1 FROM block_properties WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_template_declines WHERE block_id = b.id)

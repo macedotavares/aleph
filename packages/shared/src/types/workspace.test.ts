@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { readAppearanceSettings, readTextSettings, DEFAULT_APPEARANCE, DEFAULT_TEXT_SETTINGS } from './appearance.js'
 import { readKeymap, splitKeymap } from './keymap.js'
-import { readCalendarSettings, settingsEqual, workspaceName } from './workspace.js'
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  readCalendarSettings,
+  readCalendarTagsSettings,
+  settingsEqual,
+  settingsFromLeaves,
+  settingsLeaves,
+  workspaceName,
+} from './workspace.js'
 
 describe('workspaceName', () => {
   // A workspace is a folder (EA12a), and its path is what the window passes today; the cases with `.org` hold paths
@@ -59,6 +67,18 @@ describe('a section read safely', () => {
     expect(readCalendarSettings({ continuous: true })).toEqual({ continuous: true })
     expect(readCalendarSettings({ continuous: 'yes' })).toEqual({ continuous: false })
     expect(readCalendarSettings(null)).toEqual({ continuous: false })
+  })
+
+  it('reads each Calendar level’s tag by its id, none where it names none', () => {
+    expect(readCalendarTagsSettings({ day: 'tag-1', month: '', year: 7 })).toEqual({ year: null, month: null, day: 'tag-1' })
+    expect(readCalendarTagsSettings(null)).toEqual({ year: null, month: null, day: null })
+  })
+
+  it('keeps each level’s tag a leaf of its own, so two devices setting two levels both stand', () => {
+    const settings = { ...DEFAULT_WORKSPACE_SETTINGS, calendarTags: { year: null, month: 'tag-m', day: 'tag-d' } }
+    const leaves = settingsLeaves(settings)
+    expect(leaves.map(([path]) => path.join('.'))).toEqual(['calendarTags.day', 'calendarTags.month'])
+    expect((settingsFromLeaves(leaves) as { calendarTags: unknown }).calendarTags).toEqual(settings.calendarTags)
   })
 
   it('splits the keymap: the global actions’ keys apart from the workspace’s', () => {

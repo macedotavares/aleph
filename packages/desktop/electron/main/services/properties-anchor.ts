@@ -101,7 +101,7 @@ export function assertCanEnterProperties(db: Database, blockId: string, placemen
   if (exists(db, 'SELECT 1 FROM placements WHERE block_id = ? AND id != ?', blockId, placementId)) {
     throw AppError.invalidInput('A block that appears in more than one place cannot become a property.')
   }
-  if (exists(db, 'SELECT 1 FROM block_tags WHERE block_id = ?', blockId)) {
+  if (exists(db, 'SELECT 1 FROM block_tags WHERE block_id = ? AND implied = 0', blockId)) {
     throw AppError.invalidInput('A tagged block cannot become a property.')
   }
   if (

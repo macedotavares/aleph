@@ -347,7 +347,7 @@ export function holdsRows(db: Database): (id: string) => boolean {
   const holds = db
     .prepare(
       'SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id OR parent_id = @id) ' +
-        'OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id) ' +
+        'OR EXISTS (SELECT 1 FROM block_tags WHERE block_id = @id AND implied = 0) ' +
         'OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE block_id = @id) ' +
         'OR EXISTS (SELECT 1 FROM block_template_declines WHERE block_id = @id) ' +

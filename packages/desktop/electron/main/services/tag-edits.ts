@@ -28,6 +28,7 @@ import { beginTaking, takeAwayMade } from './take-away.js'
 import { makesTaskNow, taskStateOf, reconcileBoxes, undoTagTaskSteps, STEP_ROWS } from './tag-tasks.js'
 import { asRelabel } from '../db/relabel.js'
 import { present } from '@aleph/shared'
+import { isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from './calendar-tags.js'
 
 /**
  * Tag a block, seeding the tag's Template onto it. Its fields come with the
@@ -44,7 +45,10 @@ export function addTag(ctx: Ctx, blockId: string, tag: string, opts: { keepDecli
   // (docs/plans/template-rows-you-delete.md). A copy's tags keep out what
   // its row kept out (`keepDeclines`, ./paste-rows.ts).
   const undeclined = carried.includes(tag) || opts.keepDeclines === true ? [] : undeclineForTag(ctx, blockId, tag, carried)
-  statement(db, 'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(blockId, tag, now)
+  // A tag its Calendar level gives it already becomes its own: the row stays, written in its file from now on (./calendar-tags.ts).
+  const own =
+    statement(db, 'UPDATE block_tags SET implied = 0, created_at = ? WHERE block_id = ? AND tag = ? AND implied = 1').run(now, blockId, tag).changes > 0
+  if (!own) statement(db, 'INSERT OR REPLACE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(blockId, tag, now)
   // A tag that makes tasks gives the block its box (T9). A copy of a row
   // keeps the box its row had (`keepBox`, ./paste-rows.ts): one whose box
   // was taken off gets none (your answer of 2026-11-23,
@@ -86,7 +90,9 @@ export function removeTag(ctx: Ctx, blockId: string, tag: string): TaskBoxChange
   const { db } = ctx
   const now = nowMs()
   const wasTask = makesTaskNow(db, [blockId])
-  db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(blockId, tag)
+  db.prepare('DELETE FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0').run(blockId, tag)
+  // A day whose level gives this tag carries it on, by the setting alone (./calendar-tags.ts).
+  settleCalendarTagsOf(db, [blockId])
   // Its fields go with it, as the block is read: an empty one is not shown,
   // and one holding a value reads "No tag gives this field any more" unless another
   // tag of the block binds it too.
@@ -115,7 +121,7 @@ export function addTagToBlocks(ctx: Ctx, tag: string, blockIds: readonly string[
 
 /** `addTagToBlocks` as steps, a block a step (`write-line.ts`). */
 export function addTagToBlocksSteps(ctx: Ctx, tag: string, blockIds: readonly string[]): WriteSteps<TaggedBlock[]> {
-  const carries = statement(ctx.db, 'SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ?')
+  const carries = statement(ctx.db, 'SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0')
   function* steps(): Generator<number, TaggedBlock[], void> {
     const out: TaggedBlock[] = []
     let done = 0
@@ -384,7 +390,7 @@ export function deleteTagSteps(ctx: Ctx, tag: string, rows: number = STEP_ROWS):
   function* steps(): Generator<number, DeletedTag, void> {
     const now = nowMs()
 
-    const carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ?').pluck().all(tag) as string[]
+    const carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? AND implied = 0').pluck().all(tag) as string[]
     const bindings = db.prepare('SELECT property_id FROM tag_properties WHERE tag = ? ORDER BY position ASC').pluck().all(tag) as string[]
     const tagBlockId =
       pluckGet<string>(
@@ -428,6 +434,8 @@ export function deleteTagSteps(ctx: Ctx, tag: string, rows: number = STEP_ROWS):
     if (tagBlockId !== null) {
       db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(tagBlockId, now)
       settleTrashHeld(db)
+      // In the Trash it gives its Calendar level nothing (./calendar-tags.ts).
+      if (isCalendarTag(db, tagBlockId)) settleCalendarTags(db)
     }
     yield part(0.6, 1, 1)
 

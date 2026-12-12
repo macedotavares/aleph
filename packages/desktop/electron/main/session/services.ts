@@ -11,6 +11,7 @@ import { keepGraph, settleGraph, takeGraphDelta } from '../services/graph-kept.j
 import { sendMeaning, sendSearchResults } from '../ipc/graph-changed.js'
 import { ChangeSets } from '../change-sets.js'
 import { applyLibraryView } from '../services/views.js'
+import { settleCalendarTags } from '../services/calendar-tags.js'
 import { settingsFromIndex } from '../workspace-settings.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { openActivityLog } from '../services/activity-log.js'
@@ -28,6 +29,10 @@ export function installServices(s: SessionOpen): void {
   // The Library's view, which no file holds, from the settings (EA12c),
   // which the index keeps since EA13c.
   applyLibraryView(s.db, settingsFromIndex(s.db).library, Date.now())
+  // The tag each Calendar level gives its nodes, from the same settings
+  // (`services/calendar-tags.ts`): an index kept across a launch holds them
+  // already, and a settings file edited while Aleph was closed moves them here.
+  settleCalendarTags(s.db)
   /**
    * The load's version that built the index, which every save records: this
    * build's, or another until the rebuild behind the window swaps (EA11).

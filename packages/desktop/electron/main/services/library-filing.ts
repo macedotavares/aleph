@@ -167,7 +167,7 @@ function isTrashed(db: Database, blockId: string): boolean {
 }
 
 function isTagged(db: Database, blockId: string): boolean {
-  return (statement(db, 'SELECT COUNT(*) FROM block_tags WHERE block_id = ?', PLUCK).get(blockId) as number) > 0
+  return (statement(db, 'SELECT COUNT(*) FROM block_tags WHERE block_id = ? AND implied = 0', PLUCK).get(blockId) as number) > 0
 }
 
 function hasLibraryPlacement(db: Database, blockId: string): boolean {
@@ -778,7 +778,7 @@ export function reconcileAllLibraryFiling(db: Database): void {
   const candidates = db
     .prepare(
       'SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (' +
-        'id IN (SELECT block_id FROM block_tags) OR ' +
+        'id IN (SELECT block_id FROM block_tags WHERE implied = 0) OR ' +
         'id IN (SELECT block_id FROM placements GROUP BY block_id HAVING COUNT(*) > 1) OR ' +
         'id IN (SELECT block_id FROM placements WHERE parent_id = ?) OR ' +
         "id IN (SELECT target FROM block_links WHERE kind = 'id' AND source_kind = 'block' AND sole = 1) OR " +

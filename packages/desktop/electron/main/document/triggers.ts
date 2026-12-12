@@ -68,7 +68,13 @@ const WATCHED: readonly Watch[] = [
     // the document keeps by its id.
     when: `${changed('id', 'content', 'kind', 'note', 'task_state', 'closed_at', 'planning', 'code_header', 'aliases', 'template_source_id', 'last_repeat', 'clip_place', 'clip_document', 'origin', 'changed_by', 'made_at', 'geo', 'radius', 'place_quiet', 'role', 'created_at', 'updated_at')} OR (old.template_tag IS NOT new.template_tag AND ${NOT_RELABELLING})`,
   },
-  { table: 'block_tags', names: (r) => [{ kind: 'block', id: `${r}.block_id` }], when: `(${changed('block_id', 'tag')}) AND ${NOT_RELABELLING}` },
+  // A tag a Calendar level gives is no part of its node's record: each device makes it from the setting (`services/calendar-tags.ts`).
+  {
+    table: 'block_tags',
+    names: (r) => [{ kind: 'block', id: `${r}.block_id` }],
+    when: `(${changed('block_id', 'tag', 'implied')}) AND ${NOT_RELABELLING}`,
+    only: (r) => `${r}.implied = 0`,
+  },
   {
     table: 'block_properties',
     names: (r) => [{ kind: 'block', id: `${r}.block_id` }],

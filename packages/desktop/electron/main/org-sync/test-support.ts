@@ -135,9 +135,10 @@ export function graphOf(db: Database) {
   )
     .filter(r => !ownDays.has(r.block_id))
     .map(r => `${r.parent_id} > ${r.block_id}${r.is_reference === 1 ? ' (ref)' : ''}`)
-  const tags = all<{ block_id: string; tag: string }>('SELECT block_id, tag FROM block_tags ORDER BY 1, 2').map(
-    r => `${r.block_id} #${r.tag}`,
-  )
+  // A tag a Calendar level gives (`services/calendar-tags.ts`) is told apart from a node's own, and a day the files leave out carries none in a load.
+  const tags = all<{ block_id: string; tag: string; implied: number }>('SELECT block_id, tag, implied FROM block_tags ORDER BY 1, 2')
+    .filter(r => !ownDays.has(r.block_id))
+    .map(r => `${r.block_id} #${r.tag}${r.implied === 1 ? ' (by its Calendar level)' : ''}`)
   const properties = all<{ block_id: string; key: string; property_id: string | null; source: string }>(
     'SELECT block_id, key, property_id, source FROM block_properties ORDER BY 1, 2, 3',
   ).map(r => `${r.block_id} ${r.key} ${r.property_id ?? '-'} ${r.source}`)

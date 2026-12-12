@@ -285,6 +285,13 @@ export interface NamedTag {
  */
 export type ClippingsTag = NamedTag
 
+/**
+ * The tag each Calendar level gives its nodes now (Settings › Calendar,
+ * docs/plans/calendar-tags.md): null for a level with none, and for one whose
+ * tag is in the Trash.
+ */
+export type CalendarLevelTags = Record<'year' | 'month' | 'day', NamedTag | null>
+
 export interface BlockTag {
   blockId: string
   tag: string

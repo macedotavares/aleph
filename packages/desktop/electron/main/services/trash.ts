@@ -19,6 +19,7 @@ import { ensureTagColors } from './tag-colors.js'
 import { isTagContainerOnTag } from './tag-routing.js'
 import { joinRestoredContainer, joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
+import { isCalendarTag, settleCalendarTags } from './calendar-tags.js'
 import { settleTrashHeld } from './trash-held.js'
 import { takeAwayEmpty } from './take-away.js'
 import { bringBackEmptied } from './taken-rows.js'
@@ -57,6 +58,8 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   reconcileSubtree(ctx, blockId)
   // And the rows that hang only under it go with it.
   settleTrashHeld(ctx.db)
+  // A tag in the Trash gives its Calendar level nothing (./calendar-tags.ts).
+  if (isCalendarTag(ctx.db, blockId)) settleCalendarTags(ctx.db)
 
   ctx.requestOrgSync()
 }
@@ -144,6 +147,9 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   settleTrashHeld(ctx.db)
   // A tag beside a live tag of its name joins it: a tag's name is one tag.
   const joinedInto = joinRestoredTag(ctx, blockId)
+  // A tag back from the Trash gives its Calendar level its rows again; one
+  // joined into another tag is gone, and its level stays empty (./calendar-tags.ts).
+  if (isCalendarTag(ctx.db, blockId)) settleCalendarTags(ctx.db)
   if (joinedInto !== null) {
     ctx.requestOrgSync()
     return { joinedInto }

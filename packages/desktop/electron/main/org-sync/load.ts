@@ -39,6 +39,7 @@ import {
 } from '@aleph/org'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
+import { settleCalendarTags } from '../services/calendar-tags.js'
 import { convertDayClonesToLinks, convertSoleLinkWrappers } from './clone-repairs.js'
 import { settleDateValues } from './date-stamps.js'
 import { reconcileAllLibraryFiling, sortLibrary } from '../services/library-filing.js'
@@ -1408,6 +1409,8 @@ function runRepairPasses(
   //      blur would make it. After the calendar settles, before filing.
   convertDayClonesToLinks(db)
   convertSoleLinkWrappers(db)
+  // 13d. The tag each Calendar level gives its nodes, from the setting (../services/calendar-tags.ts): no file writes it.
+  settleCalendarTags(db)
 
   // 14a. Date values (./date-stamps.ts): a stamp line takes its value string.
   settleDateValues(db)

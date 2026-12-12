@@ -24,7 +24,7 @@ import { keptPlaces } from './kept-counts.js'
  */
 export const linkOnlyRow = (alias: string): string =>
   `${alias}.id NOT IN (SELECT block_id FROM trash) AND ${notCode(alias)} ` +
-  `AND NOT EXISTS (SELECT 1 FROM block_tags lt WHERE lt.block_id = ${alias}.id) ` +
+  `AND NOT EXISTS (SELECT 1 FROM block_tags lt WHERE lt.block_id = ${alias}.id AND lt.implied = 0) ` +
   `AND NOT EXISTS (SELECT 1 FROM placements lc WHERE lc.parent_id = ${alias}.id AND lc.block_id NOT IN (SELECT block_id FROM trash))`
 
 /**

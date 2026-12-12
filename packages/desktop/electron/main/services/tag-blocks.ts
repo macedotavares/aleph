@@ -23,7 +23,7 @@ import { COPIED_KINDS, broadcastTemplate, promoteTemplateChildrenToTop } from '.
 import { declinesUnder } from './template-declines.js'
 
 export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
-  const rows = rawAll(ctx.db, 'SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ? ORDER BY tag ASC', blockId)
+  const rows = rawAll(ctx.db, 'SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ? AND implied = 0 ORDER BY tag ASC', blockId)
   return rows.map((row) => ({
     blockId: row[0] as string,
     tag: row[1] as string,

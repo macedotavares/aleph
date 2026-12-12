@@ -1799,6 +1799,16 @@ tags, values, or a link to it.
   Today is the date on the user's clock, in local time, wherever the app
   reads it. Choosing another opening view is not built. In the continuous
   mode (below) opening makes no day.
+- **A tag for every year, month and day** (backlog #59, 2026-12-12), three
+  rows in Settings › Calendar, each choosing one tag or None, kept in the
+  workspace's settings by the tag's id. Every node of the level, past ones
+  included, then shows the tag's properties, with no chip for the tag
+  beside its name. Nothing is written for a day until a property is
+  filled; the day's heading in the file carries no tag. The Tags page
+  counts and lists those days. Choosing None leaves the filled values
+  where they are. A choice takes no undo step. The tag's Template rows on
+  those nodes, and the phone's half, are not built
+  (`docs/plans/calendar-tags.md`, parts 3 to 5).
 - **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
   Calendar, off by default and kept in the workspace's settings: the Calendar's own page is
   every date in one list, newest first, opening with today's heading under

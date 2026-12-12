@@ -7,6 +7,7 @@ import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
+import { isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { reconcileFilingInOrderSteps, refileInLibrarySteps, valueTargets } from '../services/library-filing.js'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren } from '../services/tag-children.js'
@@ -233,6 +234,9 @@ export function* settleSteps(db: Database, now: number, opts: Pick<LoadOptions, 
   const moved = [...t.placed].flatMap((id) => subtree(db, id))
   convertSoleLinkWrappers(db, [...touched, ...t.lists, ...t.named, ...soleLinksTo(db, [...t.placed, ...linksIn(db, touched)]), ...moved])
   yield
+  // 13d: the tag each Calendar level gives, on the headings read anew (their tags were written again) and the nodes placed.
+  if (touched.some((id) => isCalendarTag(db, id))) settleCalendarTags(db)
+  else settleCalendarTagsOf(db, new Set([...touched, ...t.placed]))
 
   // 14a: date values.
   settleDateValues(db, [...t.own])

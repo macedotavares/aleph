@@ -323,6 +323,60 @@ The rules this area keeps, and the tests that hold them:
   `services/node-places.ts` and joins the test. A walk passes through a field
   only to a node with no row of its own.
 
+## The Calendar's level tags
+
+Settings › Calendar names a tag for every year, one for every month and one for every day
+(backlog #59, `docs/plans/calendar-tags.md`): `calendarTags.{year,month,day}` in the
+workspace's settings, each the tag block's id, so a rename keeps the level (CLAUDE.md, rule
+12: the tag is the user's own, found by its id). The tag reaches each node of the level as a
+row of `block_tags` with `implied = 1` (migration v53, with the partial index
+`idx_block_tags_implied`), under the tag's current name. No file writes it: it is derived
+from the setting, the node's place in the Calendar (one, two or three levels under it) and
+the tag block being live, so a load, which reads the settings before it ends, builds the same
+rows (`settleCalendarTags`, the load's step 13d).
+
+`services/calendar-tags.ts` keeps the rows. `settleCalendarTags(db)` makes the whole
+Calendar's rows what the setting says, in one delete and one insert a level, and returns
+before either when no level names a live tag and no implied row exists. It then settles the
+stored source of the properties those nodes hold (`settleStoredSources`), as a load does for
+every other. `settleCalendarTagsOf(db, ids)` does the same for the nodes one write touches.
+The callers: the load; an open on the kept index (`installServices`, `carryLocalState`); the
+settings' write and their check against the folder's file (`workspace-session.ts`); a day,
+month or year made (`findOrCreateCalendarChild`); the level tag's Trash and restore
+(`trash.ts`) and its delete (`deleteTagSteps`); a tag removed by hand (`removeTag`); a reload
+(`reload-settle.ts`); another device's changes (`document/applier.ts`, whole when the
+settings' `calendarTags` rows or a level's tag arrive); a version restored
+(`history/restore.ts`). The setting's ids are cached a database (`forgetCalendarTags` drops
+them); the names are read at each use, since a rename changes them.
+
+Two kinds of reader:
+
+- **What a node shows** reads `block_tags` as it is: the properties a tag gives, the Tags
+  page's counts, the tag's page list, formulas, the Graph, the tag for new children.
+- **What is written, copied or kept** reads `implied = 0`: the files and the snapshot
+  (`serialize-data.ts`), the document between devices (its reader, its triggers' `only`, the
+  applier's `writeTags`), the chips (`tags_csv`, `getBlockTags`, `tagsOf`), the Template's
+  carriers (`blocksAtOrBelow`), the Library's filing, what makes a calendar node hold
+  something (`org-file-state.ts`, `removed-rows.ts`), the clone rule, default values, link
+  colours, the semantic documents, a tag's delete and replace, and History's restore.
+
+A real row of the same node and name stands alone: adding the level's tag by hand turns the
+implied row into the node's own (`addTag`), and removing it settles the implied row back.
+
+**Rules.** A new read of `block_tags` picks its kind, and one that writes, copies or keeps
+filters `implied = 0`. A new way for a calendar node to appear, for a tag block to change
+its name or leave, or for the settings to change, calls a settle. No statement on a
+gesture's path may scan `block_tags` for implied rows without `idx_block_tags_implied`.
+
+**Tests.** `calendar-tags.test.ts` (past days, each level, the files untouched, no chip, no
+Library filing, no Template copy, the Tags page, a rename, Trash and restore, the own tag
+beside the implied one, properties shown, filled and left behind, the statements' plans, the
+settings file changed while closed); `document/devices-calendar-tags.test.ts` (two devices:
+the record holds no implied tag, each derives it); `org-sync/reload-calendar-tags.test.ts`
+(the reload catalogue's edits with a tag on each level, against a fresh load);
+`e2e/calendar-tags.spec.ts` (Settings › Calendar, the day's page, the files, a relaunch on
+the kept index).
+
 ## The phone's snapshot and captures
 
 The phone reads the graph from `.aleph/snapshot.json`, which the desktop builds on a

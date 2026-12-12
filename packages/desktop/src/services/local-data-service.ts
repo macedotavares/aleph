@@ -81,6 +81,7 @@ import type {
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
+import { getCalendarTags } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
@@ -209,6 +210,7 @@ export interface LocalDataService {
   setTagChildTag(tagId: string, childId: string | null): Promise<void>
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
+  getCalendarTags(): ReturnType<typeof getCalendarTags>
   setClippingsTag(tagId: string | null): Promise<void>
   /** One of Aleph's own roles (CLAUDE.md, rule 12) given to a tag alone, or to none. */
   setOwnTagRole(role: OwnTagRole, tagId: string | null): Promise<void>
@@ -604,6 +606,7 @@ class ElectronLocalDataService implements LocalDataService {
   getTagChildTag(tagId: string) { return ipc.getTagChildTag(tagId) }
   setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
   getClippingsTag() { return ipc.getClippingsTag() }
+  getCalendarTags() { return getCalendarTags() }
   setClippingsTag(tagId: string | null) { return ipc.setClippingsTag(tagId) }
   setOwnTagRole(role: OwnTagRole, tagId: string | null) { return ipc.setOwnTagRole(role, tagId) }
   recordActivityEvent(report: ActivityReport) { return ipc.recordActivityEvent(report) }

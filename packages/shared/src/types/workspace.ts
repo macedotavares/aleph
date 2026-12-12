@@ -5,6 +5,7 @@ import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from './link-preview.j
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from './sidebar.js'
 import { DEFAULT_LIBRARY_SETTINGS, type LibrarySettings } from './library-settings.js'
 import { present } from '../present'
+import type { CalendarLevel } from '../calendar-names.js'
 
 /**
  * `opening`: the workspace's index is being built in the jobs process
@@ -140,6 +141,25 @@ export function readCalendarSettings(raw: unknown): CalendarSettings {
   return { continuous: typeof r['continuous'] === 'boolean' ? r['continuous'] : DEFAULT_CALENDAR_SETTINGS.continuous }
 }
 
+/** The Calendar's levels, outermost first: a year stands one place under the Calendar, a month two, a day three. */
+export const CALENDAR_LEVELS: readonly CalendarLevel[] = ['year', 'month', 'day']
+
+/**
+ * Settings › Calendar › Tags (docs/plans/calendar-tags.md): the tag every
+ * year, every month and every day carries, each by its tag block's id, so a
+ * rename keeps its level; null: none.
+ */
+export type CalendarTagsSettings = Record<CalendarLevel, string | null>
+
+export const DEFAULT_CALENDAR_TAGS: CalendarTagsSettings = { year: null, month: null, day: null }
+
+/** The levels' tags as stored, read safely: a level that names no id carries none. */
+export function readCalendarTagsSettings(raw: unknown): CalendarTagsSettings {
+  const r = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const id = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
+  return { year: id(r['year']), month: id(r['month']), day: id(r['day']) }
+}
+
 /**
  * Settings › Workspace › Numbers (FX2, docs/plans/fx2-formula-rows.md 2.8):
  * the mark a number's decimals are read and shown with, and the mark between
@@ -196,6 +216,8 @@ export interface WorkspaceSettings {
   /** Settings › Appearance › Text: the face, the size and the page's width (E2). */
   text: TextSettings
   calendar: CalendarSettings
+  /** Settings › Calendar › Tags: the tag each level's nodes carry. */
+  calendarTags: CalendarTagsSettings
   /** Settings › Appearance › Spellcheck, in what you write. */
   spellcheck: boolean
   /** Settings › Previews (MD3). */
@@ -224,6 +246,7 @@ export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   appearance: DEFAULT_APPEARANCE,
   text: DEFAULT_TEXT_SETTINGS,
   calendar: DEFAULT_CALENDAR_SETTINGS,
+  calendarTags: DEFAULT_CALENDAR_TAGS,
   spellcheck: false,
   previews: DEFAULT_PREVIEW_SETTINGS,
   shortcuts: {},

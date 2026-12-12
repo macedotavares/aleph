@@ -178,7 +178,7 @@ export function tagsOf(db: Ctx['db'], ids: readonly string[]): Map<string, strin
   if (ids.length === 0) return tagMap
   const placeholders = ids.map(() => '?').join(',')
   const sql = `SELECT block_id, tag FROM block_tags
-             WHERE block_id IN (${placeholders})
+             WHERE block_id IN (${placeholders}) AND implied = 0
              ORDER BY tag ASC`
   for (const row of rawAll(db, sql, ...ids)) {
     const blockId = row[0] as string

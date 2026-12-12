@@ -52,7 +52,7 @@ export function trashShown(db: Database): ShownTrash[] {
             OR EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = t.block_id)
             OR EXISTS (SELECT 1 FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
                         WHERE bp.block_id = t.block_id)
-            OR EXISTS (SELECT 1 FROM block_tags g WHERE g.block_id = t.block_id))
+            OR EXISTS (SELECT 1 FROM block_tags g WHERE g.block_id = t.block_id AND g.implied = 0))
           AND NOT (b.content = '' AND EXISTS (SELECT 1 FROM placements tp WHERE tp.block_id = t.block_id AND tp.parent_id = ?))
         ORDER BY t.trashed_at DESC, t.rowid DESC`,
     )

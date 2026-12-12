@@ -1441,7 +1441,7 @@ function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
             p.id, p.block_id, p.parent_id, p.position, p.created_at,
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
             ${fieldCountSql('b.id')} AS prop_value_refs,
-            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
+            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0) AS tags_csv,
             b.task_state, b.note, b.code_header, b.template_tag
        FROM json_each(?) c CROSS JOIN blocks b ON b.id = c.value
        JOIN placements p ON p.id = (

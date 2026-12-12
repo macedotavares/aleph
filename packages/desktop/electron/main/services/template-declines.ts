@@ -39,7 +39,7 @@ function templateTargetOf(db: Database, tag: string, from: string | null): strin
       'WITH RECURSIVE up(id, depth) AS (SELECT @from, 0 ' +
         'UNION ALL SELECT p.parent_id, up.depth + 1 FROM placements p JOIN up ON p.block_id = up.id ' +
         'WHERE p.parent_id IS NOT NULL AND up.depth < 64) ' +
-        'SELECT up.id FROM up WHERE EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = up.id ' +
+        'SELECT up.id FROM up WHERE EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = up.id AND t.implied = 0 ' +
         'AND t.tag IN (SELECT value FROM json_each(@tags))) ORDER BY up.depth LIMIT 1',
       { pluck: true },
     ).get({ from, tags: JSON.stringify(tagsAtOrBelow(db, tag)) }) as string | undefined) ?? null

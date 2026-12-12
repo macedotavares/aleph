@@ -41,6 +41,7 @@ import {
   readNumbersSettings,
   readAppearanceSettings,
   readCalendarSettings,
+  readCalendarTagsSettings,
   readKeymap,
   readLibrarySettings,
   readPreviewSettings,
@@ -76,6 +77,7 @@ export function readSettingsJson(raw: unknown): WorkspaceSettings {
     appearance: readAppearanceSettings(o['appearance']),
     text: readTextSettings(o['text']),
     calendar: readCalendarSettings(o['calendar']),
+    calendarTags: readCalendarTagsSettings(o['calendarTags']),
     spellcheck: typeof o['spellcheck'] === 'boolean' ? o['spellcheck'] : DEFAULT_WORKSPACE_SETTINGS.spellcheck,
     previews: readPreviewSettings(o['previews']),
     // The global actions' keys are this Mac's (`preferences.ts`).

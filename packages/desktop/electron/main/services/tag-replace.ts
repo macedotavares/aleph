@@ -84,8 +84,8 @@ interface TagPair {
 /** 1. The carriers take `next`. */
 function carriersTakeNext(ctx: Ctx, old: string, next: string): ReplacedTag['added'] {
   const { db } = ctx
-  const carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ?').pluck().all(old) as string[]
-  const hasNext = db.prepare('SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ?').pluck()
+  const carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? AND implied = 0').pluck().all(old) as string[]
+  const hasNext = db.prepare('SELECT 1 FROM block_tags WHERE block_id = ? AND tag = ? AND implied = 0').pluck()
   const added: ReplacedTag['added'] = []
   for (const blockId of carriers) {
     if (hasNext.get(blockId, next) !== undefined) continue

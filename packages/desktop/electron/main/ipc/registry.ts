@@ -71,6 +71,7 @@ import * as tagColors from '../services/tag-colors.js'
 import * as tagFieldSettings from '../services/tag-field-settings.js'
 import * as rowFacts from '../services/row-facts.js'
 import * as tagClippings from '../services/tag-clippings.js'
+import * as calendarTags from '../services/calendar-tags.js'
 import * as ownRoles from '../services/own-roles.js'
 import * as tagChildren from '../services/tag-children.js'
 import * as assetLinks from '../services/asset-links.js'
@@ -177,6 +178,7 @@ const UNCHECKED: Record<string, Handler> = {
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => { tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')) },
   get_clippings_tag: c => tagClippings.getClippingsTag(c),
+  get_calendar_tags: c => calendarTags.getCalendarTags(c.db),
   set_clippings_tag: (c, x) => { tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')) },
   set_own_tag_role: (c, x) => { ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId')) },
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),

@@ -20,6 +20,7 @@ import {
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { findCalendarChild, calendarPosition } from './calendar-blocks.js'
+import { settleCalendarTagsOf } from './calendar-tags.js'
 import { settleTrashHeld } from './trash-held.js'
 import { readIndexZone } from '../org-file-state.js'
 
@@ -126,6 +127,8 @@ function findOrCreateCalendarChild(db: Database, parentId: string, depth: number
   const nextPos = calendarPosition(db, parentId, depth, heading)
   const placementId = randomUUID()
   db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(placementId, blockId, parentId, nextPos, now)
+  // It carries its level's tag from its making (./calendar-tags.ts).
+  settleCalendarTagsOf(db, [blockId])
   return { id: blockId, made: true }
 }
 

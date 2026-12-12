@@ -36,6 +36,7 @@ import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
 import { libraryPosition, valueTargets } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/org-links.js'
+import { forgetCalendarTags, isCalendarTag, settleCalendarTags, settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { settleDateValues } from '../org-sync/date-stamps.js'
 import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
@@ -356,6 +357,20 @@ export class Applier {
     for (const ref of valueTargets(db, gone)) named.add(ref)
     for (const id of gone) this.drop(id)
 
+    // The tag each Calendar level gives (../services/calendar-tags.ts): the
+    // whole Calendar's when the setting came, or one of its tags was written,
+    // trashed or restored; else the rows of the blocks written and placed.
+    const settingKeys = [...(names.settings.get('workspace_settings') ?? [])]
+    if (settingKeys.some(key => key.startsWith('["calendarTags"'))) forgetCalendarTags(db)
+    if (
+      settingKeys.some(key => key.startsWith('["calendarTags"')) ||
+      [...written.keys(), ...gone, ...(names.settings.get('trash') ?? [])].some(id => isCalendarTag(db, id))
+    ) {
+      settleCalendarTags(db)
+    } else {
+      settleCalendarTagsOf(db, new Set([...written.keys(), ...placed]))
+    }
+
     const touched = [...written.keys(), ...gone]
     const sources = touched.length > 0 ? [...new Set([...fieldsWritten, ...written.keys()])] : []
     const trashHeld = (names.settings.get('trash')?.size ?? 0) > 0 || names.lists.size > 0
@@ -505,13 +520,16 @@ export class Applier {
   /** A block's tags written again where they read differently; true when it gained one. */
   private writeTags(id: string, names: readonly string[], now: number): boolean {
     const db = this.db
-    const had = new Set(statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true }).all(id) as string[])
+    // Its own tags: one its Calendar level gives is no part of its record (../services/calendar-tags.ts).
+    const had = new Set(statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? AND implied = 0', { pluck: true }).all(id) as string[])
     const want = new Set(names)
     let gained = false
     for (const t of had) if (!want.has(t)) statement(db, 'DELETE FROM block_tags WHERE block_id = ? AND tag = ?').run(id, t)
     for (const t of want) {
       if (had.has(t)) continue
-      statement(db, 'INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(id, t, now)
+      // One its level gives already becomes its own.
+      const own = statement(db, 'UPDATE block_tags SET implied = 0, created_at = ? WHERE block_id = ? AND tag = ? AND implied = 1').run(now, id, t).changes > 0
+      if (!own) statement(db, 'INSERT INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(id, t, now)
       gained = true
     }
     return gained

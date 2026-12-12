@@ -263,7 +263,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
                 ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
+                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id AND implied = 0) AS tags_csv,
                 p.is_reference,
                 b.template_tag,
                 b.note,

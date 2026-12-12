@@ -37,6 +37,7 @@ import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets }
 import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 import { statement } from '../db/statements.js'
+import { settleCalendarTagsOf } from '../services/calendar-tags.js'
 import { placeholders, quoteIdent } from '../db/sql.js'
 
 /**
@@ -146,7 +147,7 @@ function ownSignature(db: Database, id: string): string | null {
     )
     .get(id)
   if (block === undefined) return null
-  const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag').pluck().all(id)
+  const tags = db.prepare('SELECT tag FROM block_tags WHERE block_id = ? AND implied = 0 ORDER BY tag').pluck().all(id)
   const props = db
     .prepare(
       `SELECT bp.key, bp.value, bp.source, bp.property_id,
@@ -395,10 +396,14 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
     )
     .run(...cols.map(c => (row as Record<string, unknown>)[c] as never))
 
-  live.prepare('DELETE FROM block_tags WHERE block_id = ?').run(to)
-  for (const t of statement(version, 'SELECT * FROM block_tags WHERE block_id = ?').all(from) as Array<Record<string, unknown>>) {
-    statement(live, 'INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'], t['created_at'])
+  // Its own tags, as the version's file wrote them. One its Calendar level
+  // gives stands by the setting, whatever the version held (`services/calendar-tags.ts`).
+  live.prepare('DELETE FROM block_tags WHERE block_id = ? AND implied = 0').run(to)
+  for (const t of statement(version, 'SELECT * FROM block_tags WHERE block_id = ? AND implied = 0').all(from) as Array<Record<string, unknown>>) {
+    const own = statement(live, 'UPDATE block_tags SET implied = 0, created_at = ? WHERE block_id = ? AND tag = ? AND implied = 1').run(t['created_at'], to, t['tag']).changes > 0
+    if (!own) statement(live, 'INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(to, t['tag'], t['created_at'])
   }
+  settleCalendarTagsOf(live, [to])
 
   const definition = (id: unknown) =>
     id === null || live.prepare('SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined

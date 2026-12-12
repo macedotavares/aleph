@@ -607,7 +607,7 @@ function isEmptyRow(db: Database, blockId: string): boolean {
       `SELECT b.content, b.kind,
               (SELECT COUNT(*) FROM placements c WHERE c.parent_id = b.id AND c.block_id NOT IN (SELECT block_id FROM trash)) AS kids,
               (SELECT COUNT(*) FROM placements p WHERE p.block_id = b.id) AS places,
-              (SELECT COUNT(*) FROM block_tags t WHERE t.block_id = b.id) AS tags
+              (SELECT COUNT(*) FROM block_tags t WHERE t.block_id = b.id AND t.implied = 0) AS tags
          FROM blocks b WHERE b.id = ?`,
     )
     .get(blockId) as { content: string; kind: string | null; kids: number; places: number; tags: number } | undefined

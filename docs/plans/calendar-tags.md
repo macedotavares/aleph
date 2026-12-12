@@ -7,9 +7,11 @@ can carry useful searches in their tag's Template (tasks, reminders,
 ongoing projects). Taken off, the tag leaves its fields and Template rows
 behind.
 
-**Status: planned 2026-12-09** (cloud, `claude/ecstatic-hamilton-n6gj8c`).
-Not built. The filing asked for the plan to come to you before code: the
-questions at the end come first.
+**Status: parts 1 and 2 built 2026-12-12** (the setting, the implied tag,
+the properties on days, Settings › Calendar's three rows). Parts 3, 4 and 5
+(the Template's rows drawn on calendar nodes, its searches run on screen,
+the phone) are not built: see What is built, at the end. Planned 2026-12-09
+(cloud, `claude/ecstatic-hamilton-n6gj8c`).
 
 ## Your answers so far (2026-11-20)
 
@@ -26,6 +28,13 @@ questions at the end come first.
 Taken as, the same day: days never file in the Library, tagged or not; a
 day made later carries the tag from its making; the phone shows a day's
 fields and Template rows as it does for any tagged node.
+
+## Your answers of 2026-12-12
+
+1. **A written day in Emacs**: its heading carries no tag in the file.
+2. **"Due on this day"**: an item of its own, outside this plan.
+3. **Undo of the setting**: choosing or clearing a level's tag takes no undo
+   step.
 
 ## What exists
 
@@ -137,7 +146,74 @@ fields and Template rows as it does for any tagged node.
 3. **Undo of the setting**: should choosing or clearing a level's tag be one
    undo step, as a tag's other changes are? Settings take no undo today.
 
+## Settled while building (2026-12-12)
+
+What the plan left open, taken from the design a fresh build would choose.
+The first seven change what you see against the plan's words.
+
+1. **A search lists no day for the tag.** Searches list no year, month or
+   day, whatever they carry (the rule every search keeps). The Tags page's
+   count and the tag's own page do include them. The plan's "search by tag
+   finds days" is left out.
+2. **None clears a level.** The row is the one Settings › PDFs uses for its
+   default tag, whose picker offers None. It has no × of its own.
+3. **A replaced tag leaves its level empty.** The setting names the tag by
+   its id. A tag replaced by another, or a restored tag joined into a live
+   tag of its name, no longer exists under that id. Choose the new tag in
+   Settings › Calendar.
+4. **What the level's tag gives, and what it leaves out.** It gives the
+   tag's properties, the Tags page's count, the tag's page list, the Graph's
+   link from each day to the tag, and the tag for new children (a tag's
+   Children setting) to rows made in a day. It gives no chip, no default
+   values, no checkbox, no colour on links to the day, no copy of the
+   Template (part 3 draws its rows), and search by meaning reads the day
+   without it.
+5. **The same tag added by hand on one day** becomes that day's own tag:
+   it shows its chip and is written in the file. Removed there, the level's
+   tag stands again. A level's tag cannot be removed from a single day.
+6. **A filled property after its level is cleared** reads "No tag gives
+   this field any more" until the workspace is next opened, as after any
+   tag's removal. From then it is the day's own property.
+7. **The phone** shows a day's filled values, which the snapshot holds as
+   any value. It shows no empty property for the level's tag and no chip:
+   the snapshot leaves the implied tag out of a node's tags, since the
+   phone draws every tag it is given as a chip. The plan's "the snapshot
+   sends it" waits for part 5, which needs a build of the phone app.
+8. **The key** is `calendarTags` at the settings' top level, a leaf for
+   each level, so two devices changing two levels both keep theirs.
+9. **Upkeep is by explicit settles**, with no SQL trigger:
+   `settleCalendarTags` for the whole Calendar (a load, an open on the kept
+   index, the setting's change, the level tag's Trash and restore, another device's change to any of
+   them; a rename rewrites the rows' name as it does every tag row's) and
+   `settleCalendarTagsOf` for the nodes one write touches (a day made, a
+   reload, another device's rows, a tag removed by hand, a version
+   restored). With no level naming a tag, a write pays one cached lookup.
+10. **A real tag row of the same name stands alone.** The index holds one
+    row a node and tag name, real or implied.
+
+## What is built (2026-12-12)
+
+Parts 1 and 2. The engine's description is `docs/engine.md`, The Calendar's
+level tags. The tests: `calendar-tags.test.ts`,
+`document/devices-calendar-tags.test.ts`,
+`org-sync/reload-calendar-tags.test.ts`, `e2e/calendar-tags.spec.ts`.
+
+Still to build:
+
+- **Part 3**, the Template's rows drawn on calendar nodes. The window has
+  no way today to draw a tree of rows from no block: a tag's page draws one
+  placeholder row. This part adds that to the visible-rows model, with each
+  row gesture making the copy.
+- **Part 4**, the Template's searches run while their day is on screen,
+  with its efficiency step.
+- **Part 5**, the phone.
+- **The budget** for "choose a Calendar level's tag" in the efficiency
+  catalogue: the gesture is not in `audit/gestures.spec.ts` yet.
+
 ## Not in this plan
+
+- A search clause for "due on this day" (your answer of 2026-12-12: an item
+  of its own).
 
 - Tags for weeks, or for a calendar of your own.
 - Moving existing day content under the tag's Template.

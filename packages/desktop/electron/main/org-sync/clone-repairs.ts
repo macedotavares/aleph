@@ -111,7 +111,7 @@ export function convertSoleLinkWrappers(db: Database, among?: readonly string[])
           AND b.id NOT IN (SELECT block_id FROM trash)
           AND (SELECT COUNT(*) FROM placements WHERE block_id = b.id) = 1
           AND NOT EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = b.id)
-          AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = b.id)
+          AND NOT EXISTS (SELECT 1 FROM block_tags t WHERE t.block_id = b.id AND t.implied = 0)
           AND NOT EXISTS (SELECT 1 FROM block_properties bp WHERE bp.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_hidden_fields h WHERE h.block_id = b.id)
           AND NOT EXISTS (SELECT 1 FROM block_template_declines d WHERE d.block_id = b.id)

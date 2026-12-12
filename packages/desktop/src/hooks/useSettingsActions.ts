@@ -54,6 +54,9 @@ export function useSettingsActions(openAt: (section: SettingsSectionId, row: str
     valueAction(SETTINGS.accentHue, openAt),
     valueAction(SETTINGS.accentVividness, openAt),
     ...switchActions(SETTINGS.continuous, continuous, setContinuous),
+    valueAction(SETTINGS.calendarYearTag, openAt),
+    valueAction(SETTINGS.calendarMonthTag, openAt),
+    valueAction(SETTINGS.calendarDayTag, openAt),
     valueAction(SETTINGS.clippingsTag, openAt),
     ...switchActions(SETTINGS.previews, previews.on, (on) => void addPreviewsAutomatically(on)),
     // Each site's switch, while previews are added automatically (your answer, 2026-11-17).
