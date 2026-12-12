@@ -25,6 +25,10 @@ labels, milestone, body and comments, the queue, a decision round's row,
 ticking) is `docs/backlog.md`: read it before filing, ticking or changing the
 queue. Its rules:
 
+- **"What's next?"** runs `docs/backlog.md`, Next up: `pnpm backlog:check` in
+  `packages/desktop` first, then the Inbox, then Waiting on you
+  (`is:open label:question,ask-first`), then the first row of the Next up issue.
+  A question for the user lives only on its issue, never in a note or a memory file.
 - The commit that ships an item says `Closes macedotavares/aleph-backlog#<n>`,
   and the session posts its `Status:` comment right after the push. The line
   closes nothing: the item is closed by hand once the commit is in main, a

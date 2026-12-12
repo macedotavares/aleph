@@ -169,23 +169,42 @@ A parked item keeps its issue open, takes `parked`, keeps its milestone
 (Unscheduled or its phase), and gains a `**Brings it back:**` line. Unparking
 takes the label off.
 
-## Next Up, and decision rounds
+## Next up, and "what's next?"
 
-- **The queue is one issue**, "Next Up", labelled `queue` and pinned. Its body
-  is a task list in order. Each row is a stage of `docs/roadmap.md` naming the
-  items it takes, as `- [ ] 27. FX2, formula rows: #31, #44`. A shipped
-  stage's row is ticked, its text keeping the date:
-  `- [x] 25. Cmd+F names first, shipped 2026-10-20.` The checkbox carries the
-  state, and no emoji checkmark stands in for one (your word, 2026-10-20).
+The flow is the backlog skill's, with issues in place of the file: the Inbox
+is filed as issues, **Next up** is the queue, open items sit by area, **Parked**
+is a label, and **Done** is a closed issue. Nothing else holds a list.
+
+- **The queue is one issue**, "Next up", labelled `queue` and pinned. Its body
+  is a short task list, in order, of open issues only: `- [ ] #1557 A field's
+  value stays readable at any depth` (the issue's own title). It holds no
+  history and no stage text. A shipped item leaves the list when its issue
+  closes: the session that closes it deletes its row in the same step. The
+  roadmap holds stages and their order; the queue holds what is picked up next.
 - **To change it**, read the body and write it back at once. GitHub keeps each
-  version of the body.
-- **"What's next?"** is the first unticked row, checked with the four ledgers
-  (`CLAUDE.md`).
-- **A decision round** (the `backlog-decisions` skill on the Mac, or these
-  searches anywhere) asks about every item waiting on you. It starts from
-  Waiting on you and reads wider. It closes with a row of its own at the top
-  of Next Up, naming the items its answers unblocked. Those items go before
-  the current stage, and the row is ticked once they ship.
+  version.
+- **"What's next?"** runs in this order, and the reply says what each step found:
+  1. File the Inbox, if it holds rows.
+  2. **Waiting on you**: `is:open label:question,ask-first`. Each is asked
+     through the picker with a brief, one at a time, and its answer is written
+     under the item as `Your answer, <date>:`. An answered item loses the
+     `question` and `ask-first` labels and goes to the top of Next up.
+  3. Take the first row of Next up, and run it as its `Run:` line says.
+  4. With Next up empty, propose an order from the open items, write it in
+     once agreed, and start the first.
+- **Questions live only on their issues.** A question for you is an issue with
+  the `question` label (or `ask-first` on an item that needs a plan approved).
+  No memory file, board note or plan holds a question that exists nowhere else.
+- **A decision round** (`backlog-decisions`) is step 2 for every waiting item
+  at once.
+- **Shipping closes the item in the same step**: push, then post `Status:`,
+  remove `in-progress`, close the issue and delete its row from Next up. An
+  item with a `Status:` comment and an open issue is a defect, and the check
+  below finds it.
+- **The check** (`pnpm backlog:check` in `packages/desktop`) runs at the start of "what's
+  next?" and before a push: it lists open items a commit in `main` names with
+  `Closes`, open notes older than two days, `in-progress` items with no
+  recent activity, and rows of Next up whose issue is closed.
 
 ## Searches
 
@@ -208,7 +227,10 @@ Messages between sessions live in the same repository, as issues labelled
 `note` (a kind: `working`, `handoff`, `caution`, `report` or `ask`; an audience:
 `for:mac`, `for:cloud` or `for:any`). Issue 1215, "Session board: read this
 first", is pinned and holds the setup, the commands and the rules, and is the
-one source: edit it there. A note is no backlog item, so a list of open
+one source: edit it there. A note is closed the moment it has been read and
+acted on, by the session that did so; an open note means someone must act on
+it now. Nothing for you to decide goes in a note: that is an issue with the
+`question` label. A note is no backlog item, so a list of open
 issues includes notes, and the backlog's searches by type label leave them
 out. List open items without them with `gh api -X GET search/issues -f
 q='repo:macedotavares/aleph-backlog is:issue is:open -label:note -label:board'`.
