@@ -46,12 +46,14 @@ const GLYPHS: Record<BulletGlyph, ReactElement> = {
  * that says so. The disc is an element of its own, since an SVG circle takes
  * no gradient: a row with several tags fills it with `haloFill`, the
  * conic gradient through their colours (`haloGradient`); otherwise it is the
- * glyph's colour (`outliner.css`).
+ * glyph's colour (`outliner.css`). A row with content to hide keeps the disc
+ * mounted (`halo`) and draws it while folded (`haloShown`), so it fades in
+ * and out as the row folds and opens (motion rule 2's bullet exception).
  */
-export function BulletShape({ glyph, halo, haloFill }: { glyph: BulletGlyph; halo: boolean; haloFill?: string | null | undefined }) {
+export function BulletShape({ glyph, halo, haloShown, haloFill }: { glyph: BulletGlyph; halo: boolean; haloShown: boolean; haloFill?: string | null | undefined }) {
   return (
     <>
-      {halo && <span className="outline-item-bullet-halo" style={haloFill ? { background: haloFill } : undefined} />}
+      {halo && <span className={haloShown ? 'outline-item-bullet-halo is-shown' : 'outline-item-bullet-halo'} style={haloFill ? { background: haloFill } : undefined} />}
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
         {GLYPHS[glyph]}
       </svg>

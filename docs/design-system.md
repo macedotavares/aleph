@@ -295,8 +295,11 @@ rule N".
    row growing as its text wraps, a link turning into a pill.
 2. **Motion answers an action.** A user action or an arriving result starts
    motion. Nothing loops except the caret, and the text of a row resting as a pill while the caret stands beside it, which breathes with it (D133). Whatever an outline row's hover
-   changes switches instantly, but for buttons a scroll would carry past a
-   still pointer: they wait for it to settle (`--motion-settle`, D123). A row travels only in the commit of an edit
+   changes switches instantly, with exceptions. A bullet fades between its steps over `quick`
+   when the pointer enters or leaves it, and the halo of a folded row fades in
+   and out as the row folds and opens (your answer of 2026-12-02, backlog
+   #152; `.outline-item-bullet` in `outliner.css`). Buttons a scroll would carry past a
+   still pointer wait for it to settle (`--motion-settle`, D123). A row travels only in the commit of an edit
    (`useRowTravel` in `DataVersion.tsx`, the row's `layoutDependency`), and
    so does the References section, as one piece; a view loading, a list
    arriving after its rows, a filter or a navigation puts rows in place

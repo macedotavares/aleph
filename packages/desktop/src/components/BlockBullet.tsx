@@ -162,7 +162,7 @@ export function BlockBullet({
   // `data-collapsed` name the drawing for the drag layer and the specs, so
   // neither reads it off the SVG's geometry.
   const halo = hasHiddenContent && collapsed
-  const haloFill = halo && tints !== undefined ? haloGradient(tints) : null
+  const haloFill = hasHiddenContent && tints !== undefined ? haloGradient(tints) : null
   const bulletClasses = ['outline-item-bullet']
   if (isLineGlyph(glyph)) bulletClasses.push('is-line')
   if (passive) bulletClasses.push('is-passive')
@@ -176,7 +176,7 @@ export function BlockBullet({
         {...(halo ? { 'data-collapsed': '' } : {})}
         onMouseDown={inert ? undefined : handleMouseDown}
       >
-        <BulletShape glyph={glyph} halo={halo} haloFill={haloFill} />
+        <BulletShape glyph={glyph} halo={hasHiddenContent} haloShown={halo} haloFill={haloFill} />
       </span>
     </span>
   )

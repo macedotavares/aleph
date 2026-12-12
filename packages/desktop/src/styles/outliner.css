@@ -114,6 +114,12 @@
   user-select: none;
 }
 
+@property --halo-l {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.7;
+}
+
 .outline-item-bullet {
   /* Click is the primary intent (toggle / double-click hoist); DnD takes
      over only after the press displaces past its threshold and switches
@@ -131,6 +137,10 @@
   /* The halo sits in it (below), and the lightness its gradient's stops take. */
   position: relative;
   --halo-l: var(--ink-ghost-l);
+  /* The pointer's step up the ladder and the focused row's fade over `quick`
+     (motion rule 2's bullet exception, rule 6); `--halo-l` is registered
+     (`@property` above) so a several-tag halo's gradient fades with it. */
+  transition: color var(--motion-quick) var(--ease-out), --halo-l var(--motion-quick) var(--ease-out);
 }
 .outline-item-bullet.is-line {
   --halo-l: var(--ink-faint-l);
@@ -151,8 +161,14 @@
   border-radius: 50%;
   corner-shape: round;
   background: currentColor;
-  opacity: 0.3;
+  /* Mounted on every row that has content to hide; drawn while it is folded
+     (`.is-shown`), faded in and out over `quick` as the row folds. */
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
   pointer-events: none;
+}
+.outline-item-bullet-halo.is-shown {
+  opacity: 0.3;
 }
 /* The glyph draws above it. */
 .outline-item-bullet > svg {
