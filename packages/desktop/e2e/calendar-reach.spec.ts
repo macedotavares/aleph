@@ -176,6 +176,31 @@ test('‘Pick an earlier day…’ opens a date before the oldest day as never m
   }
 })
 
+test('a date picked and left unwritten drops out when the next date is revealed', async () => {
+  const ws = await launchWith(REACH)
+  const { page } = ws
+  try {
+    await continuous(page)
+    await page.locator('.day-heading-label', { hasText: dayName(-10) }).click()
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-10))
+    await page.waitForTimeout(500)
+    await page.locator('.day-stream-fold-btn').click()
+    await pickIn(page, -20)
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-20))
+    await expect(neverMade(page, -20)).toBeVisible()
+    await page.waitForTimeout(1000)
+    await press(page, 'Previous day')
+    await expect.poll(() => dayAtLine(page)).toBe(dayName(-21))
+    await expect(neverMade(page, -21)).toBeVisible()
+    await expect(neverMade(page, -20)).toHaveCount(0)
+    await expect(neverMade(page, -22)).toHaveCount(0)
+    await expect(folds(page)).toHaveCount(2)
+    expect(workspaceText(ws.dir)).not.toContain(`${dated(-20).y}-${pad(dated(-20).m)}-${pad(dated(-20).d)}`)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('Previous day steps into a fold one date at a time, and Next day comes back', async () => {
   const ws = await launchWith(REACH)
   const { page } = ws
