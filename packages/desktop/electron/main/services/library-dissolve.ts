@@ -1,39 +1,47 @@
 // Deleting a Library row (O7, docs/plans/o7-home-and-library.md, Q1).
 //
 // A Library entry can't be removed on its own: the filing rule would put it
-// back. So deleting a top-level Library row deletes the node, one of two
-// ways (the user's answer of 2026-11-14, revising O7's Q1):
+// back. So deleting a top-level Library row takes the node out of the
+// Library, one of two ways (the user's answers of 2026-11-14 and
+// 2026-12-12, docs/plans/keep-plain-copies.md):
 //
 // Delete everywhere, the dialog's main button: the node goes to the Trash
 // with its rows (a row of it that lives elsewhere too stays there) and with
 // every place it held, as any trashed row keeps its places, so its Trash
 // entry shows the page it stood on and Restore puts it back on each (the
 // user's answer of 2026-11-15); each row that stood for it goes to the
-// Trash with its rows.
+// Trash with its rows. Each mention keeps its label as plain text.
 //
-// Keep plain copies, beside it, the way O7 had it:
-// - each place it held outside the Library gets an ordinary row with its
-//   text, note and its own copy of the node's children (a child that lives
-//   elsewhere too stays shared, placed under the copy);
+// Keep it where it is, beside it:
+// - the node stays at its home place (its first place in the order the file
+//   writes it in full at), its tags off and so out of the Library, with its
+//   id, its rows, its fields, its task box, its links and its History;
+// - each other place it held gets a copy of it, made as Duplicate makes one,
+//   with its record but its tags and copies of the rows under it (a row that
+//   lives elsewhere too stays shared, placed under the copy);
 // - each row that stood for it keeps its own children and takes its text.
+// A node with no row of its own outside the Library has no home to keep it:
+// it goes to the Trash, its mentions plain text, as Delete everywhere's are.
 //
-// Both ways, each mention keeps its label as plain text, and each property
-// value that named it gets a plain block of its own, holding its name.
+// Both ways each property value that named it gets a plain block of its
+// own, holding its name.
 //
 // Everything done is written into a receipt, so undo puts it all back.
 
-import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, parseFragment, unescapeOrgLabel, type FragmentNode } from '@aleph/org'
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { fieldCount } from './node-places.js'
-import { liveAmong, livenessOf, reconcileLibraryFiling, standIns, type Liveness } from './library-filing.js'
+import { fieldCount, CANONICAL_ORDER } from './node-places.js'
+import { liveAmong, livenessOf, reconcileLibraryFiling, reconcileLibraryFilingOf, standIns, valueTargets, type Liveness } from './library-filing.js'
 import { stripOrgLinks } from './org-links.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { notCode } from './code-blocks.js'
+import { nodeText } from './rows-clipboard.js'
+import { insertNode, type Run } from './paste-node.js'
+import { readFieldLookups } from './drawer-fields.js'
 
 interface Place {
   id: string
@@ -42,11 +50,16 @@ interface Place {
   is_reference: number
 }
 
+/**
+ * The node's places outside the Library and Favorites, under a live
+ * parent, in the order the file writes it in full at the first (rule §3,
+ * `CANONICAL_ORDER`): the first is its home.
+ */
 function outsidePlaces(db: Database, blockId: string, live: Liveness): Place[] {
   return (
-    db
-      .prepare('SELECT id, parent_id, position, is_reference FROM placements WHERE block_id = ? ORDER BY rowid')
-      .all(blockId) as Array<Omit<Place, 'parent_id'> & { parent_id: string | null }>
+    statement(db, `SELECT id, parent_id, position, is_reference FROM placements WHERE block_id = ? ORDER BY ${CANONICAL_ORDER}`).all(
+      blockId,
+    ) as Array<Omit<Place, 'parent_id'> & { parent_id: string | null }>
   ).filter(
     (p): p is Place =>
       p.parent_id !== null &&
@@ -63,13 +76,12 @@ function outsidePlaces(db: Database, blockId: string, live: Liveness): Place[] {
  */
 function mentioning(db: Database, blockId: string, skip: Set<string>): string[] {
   const sources = (
-    db
-      .prepare(
-        "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
-          `AND l.source_kind = 'block' AND l.source_id != ? AND ${notCode('b')}`,
-      )
-      .pluck()
-      .all(blockId, blockId) as string[]
+    statement(
+      db,
+      "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' " +
+        `AND l.source_kind = 'block' AND l.source_id != ? AND ${notCode('b')}`,
+      { pluck: true },
+    ).all(blockId, blockId) as string[]
   ).filter(id => !skip.has(id))
   const live = liveAmong(db, sources)
   return sources.filter(id => live.has(id))
@@ -96,53 +108,53 @@ export function libraryNodeUsage(ctx: Ctx, blockId: string): LibraryNodeUsage {
   const { db } = ctx
   const live = livenessOf(db)
   const stand = standIns(db, blockId)
+  const own = outsidePlaces(db, blockId, live).length
   return {
-    places: outsidePlaces(db, blockId, live).length + stand.length,
+    places: own + stand.length,
+    // The home place keeps the node; a node with none keeps no place.
+    copies: Math.max(own - 1, 0),
     mentions: mentioning(db, blockId, new Set(stand)).length,
     values: fieldCount(db, blockId),
   }
 }
 
-/**
- * A plain copy of `sourceId`'s children under `targetId`. A child placed
- * somewhere else too is shared: placed under the copy, never duplicated.
- */
-function copyChildren(db: Database, sourceId: string, targetId: string, now: number): void {
-  const children = db
-    .prepare(
-      'SELECT b.id AS id, b.content AS content, b.note AS note, p.position AS position, ' +
-        '(SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS places ' +
-        'FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-        'WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position',
-    )
-    .all(sourceId) as Array<{ id: string; content: string; note: string; position: string; places: number }>
-  const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)',
-  )
-  const insertPlacement = db.prepare(
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  for (const child of children) {
-    if (child.places > 1) {
-      insertPlacement.run(randomUUID(), child.id, targetId, child.position, now)
-      continue
-    }
-    const copyId = newBlockId(now)
-    insertBlock.run(copyId, child.content, child.note, now, now)
-    insertPlacement.run(randomUUID(), copyId, targetId, child.position, now)
-    copyChildren(db, child.id, copyId, now)
-  }
+/** Every heading of a copy, its tags taken off: a copy keeps its record but its tags. */
+function untagged(node: FragmentNode): void {
+  node.block.tags = []
+  for (const child of node.children) untagged(child)
 }
 
-/** Delete a top-level Library row: everywhere, or leaving plain copies behind. */
+/**
+ * A copy of `blockId` at `place`, made as Duplicate makes one: the node
+ * written as the file writes it and read back as a paste reads it, so it
+ * keeps its record (kind, query, view, task box, fields, note), its times
+ * and other names, with a new id, and the rows under it come as copies too.
+ * A row that lives elsewhere as well is placed under the copy, shared. The
+ * place's row is pointed at the copy. Returns the copy's id; `run.touched`
+ * gathers what the copy made or placed, for the filing.
+ */
+function copyAt(ctx: Ctx, blockId: string, place: Place, run: Run): string {
+  const { db } = ctx
+  const root = parseFragment(nodeText(ctx, blockId), hostTimeZone()).roots[0]
+  if (root === undefined) throw AppError.notFound(blockId)
+  untagged(root)
+  const made = insertNode(ctx, root, place.parent_id, place.position, run)
+  if (made === null) throw AppError.invalidInput(`The copy of ${blockId} places a node again`)
+  // The place keeps its row, and with it where the file writes it.
+  statement(db, 'DELETE FROM placements WHERE id = ?').run(made.placementId)
+  statement(db, 'UPDATE placements SET block_id = ?, is_reference = 0 WHERE id = ?').run(made.blockId, place.id)
+  return made.blockId
+}
+
+/** Delete a top-level Library row: everywhere, or keeping it where it is. */
 export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = false): DissolvedLibraryNode {
   const { db } = ctx
-  const filed = db
-    .prepare('SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?')
-    .pluck()
-    .get(blockId, LIBRARY_BLOCK_ID) as number
+  const filed = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ? AND parent_id = ?', { pluck: true }).get(
+    blockId,
+    LIBRARY_BLOCK_ID,
+  ) as number
   if (filed === 0) throw AppError.invalidInput('Only a Library row is dissolved.')
-  const node = db.prepare('SELECT content, note FROM blocks WHERE id = ?').get(blockId) as
+  const node = statement(db, 'SELECT content, note FROM blocks WHERE id = ?').get(blockId) as
     | { content: string; note: string }
     | undefined
   if (node === undefined) throw AppError.notFound(blockId)
@@ -153,23 +165,42 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
   const receipt: DissolvedLibraryNode = { blockId, copies: [], standIns: [], mentions: [], values: [] }
   const stand = standIns(db, blockId)
   if (everywhere) receipt.everywhere = { standIns: stand }
+  // Delete everywhere leaves the places where they are: the trash row hides
+  // the node at each, and Restore shows it there again.
+  const [home, ...others] = everywhere ? [] : outsidePlaces(db, blockId, live)
+  const touched: string[] = []
 
   db.transaction(() => {
-    // Delete everywhere leaves the places where they are: the trash row
-    // hides the node at each, and Restore shows it there again.
-    for (const place of everywhere ? [] : outsidePlaces(db, blockId, live)) {
-      const copyId = newBlockId(now)
-      statement(db, 'INSERT INTO blocks (id, content, type, note, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)').run(
-        copyId,
-        node.content,
-        node.note,
+    if (home !== undefined) {
+      const run: Run = {
         now,
-        now,
-      )
-      // The place keeps its row, and with it where the file writes it.
-      statement(db, 'UPDATE placements SET block_id = ?, is_reference = 0 WHERE id = ?').run(copyId, place.id)
-      copyChildren(db, blockId, copyId, now)
-      receipt.copies.push({ copyId, placementId: place.id, isReference: place.is_reference !== 0 })
+        lookups: readFieldLookups(db),
+        tags: [],
+        touched,
+        refused: 0,
+        headings: [],
+        origin: null,
+        keepBoxes: true,
+        keepRecord: true,
+      }
+      for (const place of others) {
+        const copyId = copyAt(ctx, blockId, place, run)
+        receipt.copies.push({ copyId, placementId: place.id, isReference: place.is_reference !== 0 })
+      }
+      // The node stays at home: its tags off, its box, fields and values
+      // kept, as taking a tag off keeps them; a place made with @ becomes
+      // its own, so the filing takes the Library entry away.
+      const tags = statement(db, 'SELECT tag, created_at AS createdAt FROM block_tags WHERE block_id = ? ORDER BY rowid').all(blockId) as Array<{
+        tag: string
+        createdAt: number
+      }>
+      const library = statement(db, 'SELECT id AS placementId, position, created_at AS createdAt FROM placements WHERE block_id = ? AND parent_id = ?').get(
+        blockId,
+        LIBRARY_BLOCK_ID,
+      ) as { placementId: string; position: string; createdAt: number } | undefined
+      statement(db, 'DELETE FROM block_tags WHERE block_id = ?').run(blockId)
+      statement(db, 'UPDATE placements SET is_reference = 0 WHERE id = ?').run(home.id)
+      receipt.kept = { placementId: home.id, wasReference: home.is_reference !== 0, tags, library: library ?? null }
     }
 
     for (const id of everywhere ? [] : stand) {
@@ -178,49 +209,88 @@ export function dissolveLibraryNode(ctx: Ctx, blockId: string, everywhere = fals
       receipt.standIns.push({ blockId: id, before, after: text })
     }
 
-    for (const id of mentioning(db, blockId, new Set(stand))) {
+    // A node kept where it is keeps its mentions' links.
+    for (const id of home !== undefined ? [] : mentioning(db, blockId, new Set(stand))) {
       const before = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string
       const after = unlink(before, blockId)
       statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(after, now, id)
       receipt.mentions.push({ blockId: id, before, after })
     }
 
-    const values = db
-      .prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?')
-      .pluck()
-      .all(blockId) as string[]
+    const values = statement(db, 'SELECT id FROM block_property_values WHERE ref_block_id = ?', { pluck: true }).all(blockId) as string[]
     for (const valueId of values) {
       const plainId = newBlockId(now)
-      statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(
-        plainId,
-        text,
-        now,
-        now,
-      )
-      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(
-        plainId,
-        now,
-        valueId,
-      )
+      statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(plainId, text, now, now)
+      statement(db, 'UPDATE block_property_values SET ref_block_id = ?, updated_at = ? WHERE id = ?').run(plainId, now, valueId)
       receipt.values.push({ valueId, plainId })
     }
   })()
 
-  trashBlock(ctx, blockId)
-  // The rows that stood for it go too, with what they held.
-  for (const id of receipt.everywhere?.standIns ?? []) trashBlock(ctx, id)
+  if (home === undefined) {
+    trashBlock(ctx, blockId)
+    // The rows that stood for it go too, with what they held.
+    for (const id of receipt.everywhere?.standIns ?? []) trashBlock(ctx, id)
+  } else {
+    // Out of the Library, and the copies and what they hold filed as any
+    // row is (a value a copy's field holds, a row it shares).
+    reconcileLibraryFilingOf(ctx, [blockId, ...touched, ...valueTargets(db, touched)])
+  }
   ctx.requestOrgSync()
   return receipt
 }
 
-/** Undo of `dissolveLibraryNode`: the node, its places, its links. */
+/** Keep it where it is, undone at the home place: the tags back on, the @ back, the Library entry back where it stood. */
+function putKeptBack(db: Database, blockId: string, kept: NonNullable<DissolvedLibraryNode['kept']>): void {
+  for (const { tag, createdAt } of kept.tags) {
+    statement(db, 'INSERT OR IGNORE INTO block_tags (block_id, tag, created_at) VALUES (?, ?, ?)').run(blockId, tag, createdAt)
+  }
+  statement(db, 'UPDATE placements SET is_reference = ? WHERE id = ?').run(kept.wasReference ? 1 : 0, kept.placementId)
+  // Where it stood: the filing would put it after a page made in the same minute.
+  const { library } = kept
+  if (library === null) return
+  statement(db, 'INSERT OR IGNORE INTO placements (id, block_id, parent_id, position, created_at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)').run(
+    library.placementId,
+    blockId,
+    LIBRARY_BLOCK_ID,
+    library.position,
+    library.createdAt,
+    blockId,
+    LIBRARY_BLOCK_ID,
+  )
+}
+
+/**
+ * A child the copies shared loses the places they gave it, so its count of
+ * renderings is what it was. What the copies own stays with them, in the
+ * trash. Returns the shared children, for the filing.
+ */
+function unshareCopies(db: Database, copies: DissolvedLibraryNode['copies']): string[] {
+  const shared: string[] = []
+  for (const copy of copies) {
+    const under = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ?').all(copy.copyId) as Array<{
+      id: string
+      block_id: string
+    }>
+    for (const p of under) {
+      const places = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true }).get(p.block_id) as number
+      if (places > 1) {
+        statement(db, 'DELETE FROM placements WHERE id = ?').run(p.id)
+        shared.push(p.block_id)
+      }
+    }
+  }
+  return shared
+}
+
+/** Undo of `dissolveLibraryNode`: the node, its places, its tags, its links. */
 export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): void {
   const { db } = ctx
   const now = nowMs()
-  const shared: string[] = []
-  restoreBlock(ctx, receipt.blockId)
+  const { kept } = receipt
+  if (kept === undefined) restoreBlock(ctx, receipt.blockId)
   for (const id of receipt.everywhere?.standIns ?? []) restoreBlock(ctx, id)
-  db.transaction(() => {
+  const shared = db.transaction(() => {
+    if (kept !== undefined) putKeptBack(db, receipt.blockId, kept)
     for (const copy of receipt.copies) {
       statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(copy.copyId, now)
       statement(db, 'UPDATE placements SET block_id = ?, is_reference = ? WHERE id = ?').run(
@@ -240,22 +310,7 @@ export function undissolveLibraryNode(ctx: Ctx, receipt: DissolvedLibraryNode): 
       )
       statement(db, 'INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(v.plainId, now)
     }
-    // A child the copies shared loses the places they gave it, so its count
-    // of renderings is what it was. What the copies own stays with them, in
-    // the trash.
-    for (const copy of receipt.copies) {
-      const under = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ?').all(copy.copyId) as Array<{
-        id: string
-        block_id: string
-      }>
-      for (const p of under) {
-        const places = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true }).get(p.block_id) as number
-        if (places > 1) {
-          statement(db, 'DELETE FROM placements WHERE id = ?').run(p.id)
-          shared.push(p.block_id)
-        }
-      }
-    }
+    return unshareCopies(db, receipt.copies)
   })()
   reconcileLibraryFiling(ctx, receipt.blockId, ...shared)
   ctx.requestOrgSync()

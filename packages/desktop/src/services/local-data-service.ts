@@ -294,8 +294,10 @@ export interface LocalDataService {
   restoreBlocks(blockIds: string[]): Promise<void>
   /** A row taken away for good, made again as it was: an undo's. */
   restoreRemovedRow(row: RemovedRow): Promise<void>
-  /** Delete a top-level Library row, leaving plain text where it was used. */
-  /** With `everywhere`, Delete everywhere; otherwise Keep plain copies (2026-11-14). */
+  /**
+   * Delete a top-level Library row: with `everywhere`, Delete everywhere;
+   * otherwise Keep it where it is (2026-12-12, docs/plans/keep-plain-copies.md).
+   */
   dissolveLibraryNode(blockId: string, everywhere?: boolean): Promise<DissolvedLibraryNode>
   undissolveLibraryNode(receipt: DissolvedLibraryNode): Promise<void>
   libraryNodeUsage(blockId: string): Promise<LibraryNodeUsage>

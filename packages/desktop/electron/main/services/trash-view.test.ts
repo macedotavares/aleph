@@ -150,8 +150,9 @@ describe('the Trash view', () => {
     const s = start()
     const ctx = present(s.getCtx())
     addTag(ctx, NOTE, 'tarefa')
-    // Keep plain copies leaves a copy on Home: the node keeps the Library alone.
-    dissolveLibraryNode(ctx, NOTE)
+    // Its row on Home taken out, a tagged node keeps the Library alone.
+    ctx.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(NOTE, HOME)
+    dissolveLibraryNode(ctx, NOTE, true)
     const entry = present(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.find(e => e.ids[0] === NOTE))
     expect(entry.entry.ancestors.map(a => a.blockId)).toContain(LIBRARY_BLOCK_ID)
   })

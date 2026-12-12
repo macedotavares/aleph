@@ -709,7 +709,11 @@ The rules this area keeps, and the tests that hold them:
   as its list, whether or not the block's own row moves. A reload writes a
   row again by deleting and inserting it: a task row inserted names its
   parents' lists, as a tick does, so a task ticked in a file redraws their
-  counts (backlog #1327). A hook that shows something new
+  counts (backlog #1327). A place that takes another block (Keep it where
+  it is pointing a place at its copy, and its undo pointing it back) names
+  that block's row and tags, so the window draws the block it now holds
+  (backlog #63, `test-support/scenarios.ts`'s tagged Library row kept where
+  it is). A hook that shows something new
   subscribes to the topics `src/lib/land-changes.ts` notifies, says what it
   shows (`useShowBlocks`) and registers with `useShownCheck`. A row reads
   nothing as it mounts (`row-facts.test.ts`): a new read that lists blocks

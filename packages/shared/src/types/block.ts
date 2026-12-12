@@ -773,9 +773,14 @@ export interface ConvertedToClone extends BlockWithPlacement {
 
 /** What deleting a Library row would touch: the counts its warning gives. */
 export interface LibraryNodeUsage {
-  /** Places outside the Library, each left with a plain copy. */
+  /** Places outside the Library: its rows there and the rows that stand for it. */
   places: number
-  /** Blocks whose text links to it, each left with the plain label. */
+  /**
+   * Of those, the places Keep it where it is gives a copy: every one but the
+   * home place, which keeps the node (docs/plans/keep-plain-copies.md).
+   */
+  copies: number
+  /** Blocks whose text links to it: Delete everywhere leaves each the plain label. */
   mentions: number
   /** Property values that name it, each given a plain block. */
   values: number
@@ -808,10 +813,24 @@ export interface AddedTag {
 export interface DissolvedLibraryNode {
   blockId: string
   /**
-   * A plain copy at each place the node held outside the Library. The place
-   * keeps its placement row, pointed at the copy, so undo points it back.
+   * A copy at each place the node held outside the Library but its home
+   * (Keep it where it is, docs/plans/keep-plain-copies.md). The place keeps
+   * its placement row, pointed at the copy, so undo points it back.
    */
   copies: Array<{ copyId: string; placementId: string; isReference: boolean }>
+  /**
+   * Keep it where it is: the home place that keeps the node, whether it was
+   * a place made with @, and the tags taken off it with the times they were
+   * put on, which undo puts back. Absent when the node had no row of its own
+   * outside the Library (it went to the Trash), and for Delete everywhere.
+   */
+  kept?: {
+    placementId: string
+    wasReference: boolean
+    tags: Array<{ tag: string; createdAt: number }>
+    /** Its Library entry as it stood, which undo puts back in its place. */
+    library: { placementId: string; position: string; createdAt: number } | null
+  }
   /**
    * Rows that stood for it, with the text they had and the text the dissolve
    * gave them: an undo or redo shows each in the rows open in an editor.
@@ -823,10 +842,10 @@ export interface DissolvedLibraryNode {
   values: Array<{ valueId: string; plainId: string }>
   /**
    * Delete everywhere (2026-11-14): the node goes to the Trash keeping
-   * every place it held (2026-11-15), where Keep plain copies leaves a copy
-   * at each (`copies` empty then); and the rows that stood for it, gone to
-   * the Trash with their rows, where Keep plain copies gives them its text.
-   * Absent for Keep plain copies.
+   * every place it held (2026-11-15), where Keep it where it is keeps it
+   * at its home and leaves a copy at each other (`copies` empty then); and
+   * the rows that stood for it, gone to the Trash with their rows, where
+   * Keep it where it is gives them its text. Absent for Keep it where it is.
    */
   everywhere?: {
     standIns: string[]

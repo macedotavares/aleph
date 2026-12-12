@@ -2582,25 +2582,33 @@ a toast says so, counting what names it by kind: "Irene Duarte stays in the
 Library, named by 10 field values and 2 mentions", with Show (its page, whose
 References list them) and Delete everywhere (§8.3's wipe, one undo step).
 
-**Deleting a Library row** deletes the node itself, one of two ways
-(2026-11-14). When something uses it, a dialog comes first: "Delete
-"<text>"?" (or "Delete N nodes?"), a sentence per count, a zero leaving
-it out ("It appears in 2 places outside the Library. 3 nodes mention it.
-It is the value of 1 property."), then "Delete everywhere moves it to the
-Trash, with whatever only it holds, and takes it out of every place. Keep
-plain copies moves it to the Trash too, and leaves a plain copy in each
-place: its text and the nodes under it, with no tags or properties. Each
-mention keeps its words, as plain text. Each of those properties keeps its
-value’s name, as plain text. Undo puts everything back." **Delete everywhere** is its main button, the one Enter presses: the
-node goes to the Trash with its rows (a row of it that lives elsewhere too
-stays there) and with every place it held, so its Trash entry shows the
-page it stood on and Restore puts it back on each (2026-11-15); each row
-that stood for it goes to the Trash with its rows. **Keep plain copies**, beside it
-when the node has places, is O7's way: each place gets a plain copy of the
-node's text, note and children, and a row that stood for it takes its text.
-Both ways, each mention's link becomes its label, each value points at a
-plain block holding its name, and the node is trashed. An orphan goes
-without a dialog. Undo restores the file byte for byte.
+**Deleting a Library row** takes the node out of the Library, one of two
+ways (2026-11-14, revised 2026-12-12, `docs/plans/keep-plain-copies.md`).
+When something uses it, a dialog comes first: "Delete "<text>"?" (or
+"Delete N nodes?"), a sentence per count, a zero leaving it out ("It
+appears in 2 places outside the Library. 3 nodes mention it. It is the
+value of 1 property."), then "Delete everywhere moves it to the Trash, with
+whatever only it holds, and takes it out of every place. Keep it where it
+is takes off its tags and its Library entry, and keeps everything else. It
+stays in its first place. Each other place gets a copy, with copies of the
+nodes under it. Delete everywhere turns each mention into plain text. Keep
+it where it is keeps each mention’s link. Each of those properties keeps
+its value’s name, as plain text. Undo puts everything back." **Delete
+everywhere** is its main button, the one Enter presses: the node goes to
+the Trash with its rows (a row of it that lives elsewhere too stays there)
+and with every place it held, so its Trash entry shows the page it stood on
+and Restore puts it back on each (2026-11-15); each row that stood for it
+goes to the Trash with its rows, and each mention's link becomes its label.
+**Keep it where it is**, beside it when the node has places: the node stays
+at its first place (the one the file writes it in full at) with its id,
+rows, fields, task box, links, pin and History, its tags taken off and its
+Library entry gone; each other place gets a copy made as Duplicate makes
+one, keeping the node's record but its tags, with copies of the rows under
+it (a row that lives elsewhere too is placed under the copy); a row that
+stood for it takes its text. A node whose only places are rows that stand
+for it goes to the Trash, its mentions made plain. Both ways each value
+points at a plain block holding its name. An orphan goes without a dialog.
+Undo restores the file byte for byte.
 
 The Library's top level takes no structure: Enter, Backspace at a row's
 start, Delete at the end of the row above, and Enter in a note all ring the

@@ -132,14 +132,14 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
     },
   ],
   [
-    'after a tagged Library row with two places dissolved to plain copies, and brought back (audit W4)',
+    'after a tagged Library row with two places dissolved, kept where it is, and brought back (audit W4)',
     (ctx, check) => {
       addTag(ctx, STEP, 'task')
       check('tagged, so filed in the Library')
       createPlacement(ctx, STEP, HOME, 'zz')
       check('placed a second time')
       const receipt = dissolveLibraryNode(ctx, STEP)
-      check('dissolved: each place holds a plain copy, with no tags')
+      check('kept where it is: its first place holds it untagged, the other a copy')
       undissolveLibraryNode(ctx, receipt)
       check('brought back: each place holds the node and its tag')
     },

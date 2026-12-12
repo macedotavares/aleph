@@ -13,13 +13,15 @@ interface Pending {
 }
 
 /**
- * Deleting a top-level Library row deletes the node (O7, Q1), one of two
- * ways (the user's answer of 2026-11-14): Delete everywhere, the dialog's
- * main button, takes it out of every place, its rows to the Trash with it;
- * Keep plain copies, beside it, leaves each place an ordinary row with its
- * text and a copy of its rows. Both ways each mention keeps its label and
- * each property value its name, as plain text. That reaches places the user
- * is not looking at, so it asks first, with the counts. A row nothing uses
+ * Deleting a top-level Library row takes the node out of the Library (O7,
+ * Q1), one of two ways (the user's answers of 2026-11-14 and 2026-12-12,
+ * docs/plans/keep-plain-copies.md): Delete everywhere, the dialog's main
+ * button, takes it out of every place, its rows to the Trash with it, each
+ * mention left its label as plain text; Keep it where it is, beside it,
+ * keeps the node at its first place with its tags and Library entry off,
+ * and leaves each other place a copy with copies of its rows. Both ways
+ * each property value keeps its name, as plain text. That reaches places
+ * the user is not looking at, so it asks first, with the counts. A row nothing uses
  * (an orphan, a node only the Library holds) goes without asking, as any
  * row does.
  *
@@ -36,8 +38,13 @@ export function useLibraryDissolve(): {
     async (blockIds: string[], labels: string[], run: (everywhere: boolean) => Promise<void>): Promise<'done' | 'confirming'> => {
       const usages = await Promise.all(blockIds.map((id) => localDataService.libraryNodeUsage(id)))
       const usage = usages.reduce(
-        (sum, u) => ({ places: sum.places + u.places, mentions: sum.mentions + u.mentions, values: sum.values + u.values }),
-        { places: 0, mentions: 0, values: 0 },
+        (sum, u) => ({
+          places: sum.places + u.places,
+          copies: sum.copies + u.copies,
+          mentions: sum.mentions + u.mentions,
+          values: sum.values + u.values,
+        }),
+        { places: 0, copies: 0, mentions: 0, values: 0 },
       )
       if (usage.places + usage.mentions + usage.values === 0) {
         await run(true)
@@ -68,7 +75,7 @@ export function useLibraryDissolve(): {
       destructive
       other={
         pending.usage.places > 0 ? (
-          <Button onClick={() => { go(false) }}>Keep plain copies</Button>
+          <Button onClick={() => { go(false) }}>Keep it where it is</Button>
         ) : undefined
       }
       onCancel={() => { setPending(null) }}
@@ -124,26 +131,33 @@ function usageSentences(one: boolean, { places, mentions, values }: LibraryNodeU
   return said
 }
 
+/** What each button does to a node with places outside the Library, a sentence each. */
+function bothButtons(one: boolean, copies: number): string[] {
+  const said = one
+    ? [
+        'Delete everywhere moves it to the Trash, with whatever only it holds, and takes it out of every place.',
+        'Keep it where it is takes off its tags and its Library entry, and keeps everything else.',
+      ]
+    : [
+        'Delete everywhere moves them to the Trash, with whatever only they hold, and takes them out of every place.',
+        'Keep it where it is takes off their tags and their Library entries, and keeps everything else.',
+      ]
+  if (copies > 0) {
+    said.push(`${one ? 'It stays' : 'Each stays'} in its first place. Each other place gets a copy, with copies of the nodes under it.`)
+  }
+  return said
+}
+
 /** What each button does, and what becomes of the mentions and the values, a sentence each. */
-function outcomeSentences(one: boolean, { places, mentions, values }: LibraryNodeUsage): string[] {
+function outcomeSentences(one: boolean, { places, copies, mentions, values }: LibraryNodeUsage): string[] {
   const said: string[] = []
   if (places > 0) {
-    said.push(
-      one
-        ? 'Delete everywhere moves it to the Trash, with whatever only it holds, and takes it out of every place.'
-        : 'Delete everywhere moves them to the Trash, with whatever only they hold, and takes them out of every place.',
-      one
-        ? 'Keep plain copies moves it to the Trash too, and leaves a plain copy in each place: its text and the nodes under it, with no tags or properties.'
-        : 'Keep plain copies moves them to the Trash too, and leaves a plain copy in each place: their text and the nodes under them, with no tags or properties.',
-    )
+    said.push(...bothButtons(one, copies))
+    if (mentions > 0) said.push('Delete everywhere turns each mention into plain text. Keep it where it is keeps each mention’s link.')
   } else {
-    said.push(
-      one
-        ? 'Delete everywhere moves it to the Trash, with whatever only it holds.'
-        : 'Delete everywhere moves them to the Trash, with whatever only they hold.',
-    )
+    said.push(one ? 'Delete everywhere moves it to the Trash, with whatever only it holds.' : 'Delete everywhere moves them to the Trash, with whatever only they hold.')
+    if (mentions > 0) said.push('Each mention keeps its words, as plain text.')
   }
-  if (mentions > 0) said.push('Each mention keeps its words, as plain text.')
   if (values > 0) said.push('Each of those properties keeps its value’s name, as plain text.')
   said.push('Undo puts everything back.')
   return said

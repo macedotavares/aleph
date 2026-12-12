@@ -491,7 +491,7 @@ export function useSelectionActions(
         if (row.libraryEntry) libraryRows.push(row)
         else renderings.push(row)
       })
-      // `everywhere`: the Library rows' way, Delete everywhere or Keep plain copies.
+      // `everywhere`: the Library rows' way, Delete everywhere or Keep it where it is.
       const run = async (everywhere: boolean) => {
         // Wrap in blur-suppression so handleBlur on momentarily-blurred editors
         // doesn't auto-trash empty blocks or convert sole-link blocks to clones

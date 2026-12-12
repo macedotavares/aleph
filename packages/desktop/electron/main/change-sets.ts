@@ -143,6 +143,9 @@ interface Watch {
 
 const UNDER_TAGS = (id: string) =>
   `EXISTS (SELECT 1 FROM main.placements WHERE block_id = ${id} AND parent_id = '${TAGS_BLOCK_ID}')`
+/** A placement that took another block. */
+const REPOINTED = 'old.block_id IS NOT new.block_id'
+const NEW_BLOCK = 'new.block_id'
 const NO_OTHER_PLACE = (r: Row) =>
   `NOT EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = ${r}.block_id` + (r === 'new' ? ' AND p.id != new.id)' : ')')
 
@@ -197,13 +200,14 @@ const WATCHED: readonly Watch[] = [
       { kind: 'place', id: `${r}.block_id` },
       { kind: 'tagBlock', id: `${r}.block_id`, when: `${r}.parent_id = '${TAGS_BLOCK_ID}'` },
     ],
-    insert: [{ kind: 'placed', id: 'new.block_id', when: NO_OTHER_PLACE('new') }],
+    insert: [{ kind: 'placed', id: NEW_BLOCK, when: NO_OTHER_PLACE('new') }],
     update: [
-      // A place that takes another block (a dissolve's plain copy, its undo)
-      // draws that block's tags where it drew the other's.
-      { kind: 'tags', id: 'new.block_id', when: 'old.block_id IS NOT new.block_id' },
-      { kind: 'placed', id: 'old.block_id', when: `old.block_id IS NOT new.block_id AND ${NO_OTHER_PLACE('old')}` },
-      { kind: 'placed', id: 'new.block_id', when: `old.block_id IS NOT new.block_id AND ${NO_OTHER_PLACE('new')}` },
+      // A place that takes another block (a dissolve's copy, its undo) draws
+      // that block's row and tags where it drew the other's.
+      { kind: 'block', id: NEW_BLOCK, when: REPOINTED },
+      { kind: 'tags', id: NEW_BLOCK, when: REPOINTED },
+      { kind: 'placed', id: 'old.block_id', when: `${REPOINTED} AND ${NO_OTHER_PLACE('old')}` },
+      { kind: 'placed', id: NEW_BLOCK, when: `${REPOINTED} AND ${NO_OTHER_PLACE('new')}` },
     ],
     delete: [{ kind: 'placed', id: 'old.block_id', when: NO_OTHER_PLACE('old') }],
   },

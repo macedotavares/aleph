@@ -312,7 +312,9 @@ test('Move to… Notebook takes an orphan out of the Library, and undo puts it b
   }
 })
 
-test('deleting a Library node that is used warns with the count, and leaves plain rows', async () => {
+// Keep it where it is, the page before, after and after undo:
+// keep-plain-copies.spec.ts.
+test('deleting a Library node that is used warns with the count and what each button does', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
@@ -323,19 +325,13 @@ test('deleting a Library node that is used warns with the count, and leaves plai
     await expect(dialog.locator('.confirm-title')).toHaveText('Delete “Dune”?')
     // The counts and what each button does, a whole sentence each.
     await expect(dialog.locator('.confirm-body')).toContainText('It appears in 2 places outside the Library.')
-    await expect(dialog.locator('.confirm-body')).toContainText('Keep plain copies moves it to the Trash too, and leaves a plain copy in each place: its text and the nodes under it, with no tags or properties.')
+    await expect(dialog.locator('.confirm-body')).toContainText('Keep it where it is takes off its tags and its Library entry, and keeps everything else.')
+    await expect(dialog.locator('.confirm-body')).toContainText('It stays in its first place. Each other place gets a copy, with copies of the nodes under it.')
     await expect(dialog.locator('.confirm-body')).toContainText('Undo puts everything back.')
-    // Delete everywhere is the main button, the one Enter presses; Keep
-    // plain copies sits beside it (the answer, 2026-11-14).
+    // Delete everywhere is the main button, the one Enter presses; Keep it
+    // where it is sits beside it (the answers, 2026-11-14 and 2026-12-12).
     await expect(dialog.getByRole('button', { name: 'Delete everywhere' })).toBeFocused()
-    await dialog.getByRole('button', { name: 'Keep plain copies' }).click()
-    await page.waitForTimeout(1500)
-    await expect(page.locator('.block-editor-input', { hasText: /^Dune$/ })).toHaveCount(0)
-
-    // Both places keep a plain "Dune": no link, no drawer.
-    const text = org(ws.dir)
-    expect(text).not.toContain(DUNE)
-    expect(text).toMatch(/\*\*\* Reading list\n\*\*\*\* Dune\n\*\*\* Dune\n\*\*\* Ideas/)
+    await expect(dialog.getByRole('button', { name: 'Keep it where it is' })).toBeVisible()
   } finally {
     await ws.close()
   }
@@ -380,23 +376,6 @@ test('Delete everywhere leaves the node in the Trash under the page it stood on,
     await entry.locator('.trash-entry-line').hover()
     await entry.getByRole('button', { name: 'Restore' }).click()
     await expect.poll(() => org(ws.dir)).toBe(before)
-  } finally {
-    await ws.close()
-  }
-})
-
-test('Keep plain copies leaves the node in the Trash under the Library, its only place', async () => {
-  const ws = await launchWith(SHELF)
-  const { page } = ws
-  try {
-    await gotoSection(page, 'Library')
-    await rowOf(page, 'Dune').click({ button: 'right' })
-    await menuItem(page, 'Delete block').click()
-    await page.locator('.confirm-dialog').getByRole('button', { name: 'Keep plain copies' }).click()
-    await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
-    await gotoSection(page, 'Trash')
-    const entry = page.locator('.trash-entry', { hasText: 'Dune' })
-    await expect(entry.locator('.trash-entry-line')).toHaveText(/Library/)
   } finally {
     await ws.close()
   }
@@ -458,8 +437,9 @@ test('a tagged row a mention names stays in the Library, and the toast says why 
 // step wrote, and leaving it writes nothing back over it (01a1fc2e-e39b).
 const ALPHA = 'ab000000-0000-4000-a000-000000000021'
 const SEEING = 'ab000000-0000-4000-a000-000000000022'
-// Alpha stands in two places in Home, so the Library files it and Keep
-// plain copies is offered.
+// Alpha stands in two places in Home, so the Library files it and Keep it
+// where it is is offered; that button keeps the mention's link
+// (keep-plain-copies.spec.ts), so these cases run Delete everywhere.
 const MENTIONED = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** see [[id:${ALPHA}][Alpha]] here
@@ -469,7 +449,7 @@ ${drawer(SEEING)}*** Ideas
 ${drawer(ALPHA)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}`
 
-for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
+for (const choice of ['Delete everywhere'] as const) {
   test(`undo and redo of ${choice} show the rewritten mention in the open editor, and leaving it keeps it`, async () => {
     const ws = await launchWith(MENTIONED)
     const { page } = ws
@@ -537,7 +517,7 @@ ${drawer(SEEING)}*** Ideas
 ${drawer(ALPHA)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}`
 
-for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
+for (const choice of ['Delete everywhere'] as const) {
   test(`${choice} shows the rewritten mention in an editor open in the side pane, and typing there keeps it`, async () => {
     const ws = await launchWith(MENTIONED_UNDER_NOTES)
     const { page } = ws

@@ -483,27 +483,30 @@ describe('deleting a Library row', () => {
   it('counts what it touches', () => {
     withCtx(ctx => {
       const { alpha } = setUp(ctx)
-      expect(libraryNodeUsage(ctx, alpha)).toEqual({ places: 2, mentions: 1, values: 1 })
+      expect(libraryNodeUsage(ctx, alpha)).toEqual({ places: 2, copies: 1, mentions: 1, values: 1 })
     })
   })
 
-  it('leaves plain text: a copy at each place, mentions as labels, values as plain blocks', () => {
+  it('Keep it where it is: the node stays at home, a copy at the other place, mentions kept, values as plain blocks', () => {
     withCtx(ctx => {
-      const { alpha, holder, shared, mention } = setUp(ctx)
+      const { alpha, holder, own, shared, mention } = setUp(ctx)
       const receipt = dissolveLibraryNode(ctx, alpha)
-      expect(isTrashed(ctx, alpha)).toBe(true)
-      expect(receipt.copies).toHaveLength(2)
-      for (const parent of [HOME, holder]) {
-        const copy = present(getChildren(ctx, parent).find(c => c.block.content === 'Alpha'))
-        expect(copy.block.id).not.toBe(alpha)
-        const kids = getChildren(ctx, copy.block.id)
-        expect(kids.map(k => k.block.content)).toEqual(['own child', 'shared child'])
-        // The shared child is placed under each copy; the own child is copied.
-        expect(present(kids[1]).block.id).toBe(shared)
-      }
-      expect(getBlock(ctx, mention).content).toBe('see Alpha here')
-      // The receipt holds both texts, which an undo and a redo show in an open editor.
-      expect(receipt.mentions).toEqual([{ blockId: mention, before: `see [[id:${alpha}][Alpha]] here`, after: 'see Alpha here' }])
+      // Home keeps the node itself, out of the Library, its rows its own.
+      expect(isTrashed(ctx, alpha)).toBe(false)
+      expect(inLibrary(ctx, alpha)).toBe(false)
+      expect(getChildren(ctx, HOME).some(c => c.block.id === alpha)).toBe(true)
+      expect(getChildren(ctx, alpha).map(k => k.block.id)).toEqual([own, shared])
+      // Holder takes a copy, with a copy of the own child and the shared child placed.
+      expect(receipt.copies).toHaveLength(1)
+      const copy = present(getChildren(ctx, holder).find(c => c.block.content === 'Alpha'))
+      expect(copy.block.id).not.toBe(alpha)
+      const kids = getChildren(ctx, copy.block.id)
+      expect(kids.map(k => k.block.content)).toEqual(['own child', 'shared child'])
+      expect(present(kids[0]).block.id).not.toBe(own)
+      expect(present(kids[1]).block.id).toBe(shared)
+      // The mention keeps its link.
+      expect(getBlock(ctx, mention).content).toBe(`see [[id:${alpha}][Alpha]] here`)
+      expect(receipt.mentions).toEqual([])
       const valueRef = ctx.db
         .prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?')
         .pluck()
@@ -586,7 +589,7 @@ describe('deleting a Library row', () => {
 
   it('an orphan goes without leaving anything', () => {
     withCtx(ctx => {
-      expect(libraryNodeUsage(ctx, LONELY)).toEqual({ places: 0, mentions: 0, values: 0 })
+      expect(libraryNodeUsage(ctx, LONELY)).toEqual({ places: 0, copies: 0, mentions: 0, values: 0 })
       const receipt = dissolveLibraryNode(ctx, LONELY)
       expect(receipt).toEqual({ blockId: LONELY, copies: [], standIns: [], mentions: [], values: [] })
       expect(isTrashed(ctx, LONELY)).toBe(true)

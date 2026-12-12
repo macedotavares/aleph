@@ -49,10 +49,10 @@ Showing 50 of 704, most imported first.
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
+- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 13 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 12 files
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 12 files
-- `hostTimeZone` (function) packages/shared/src/time-zone.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
@@ -75,14 +75,15 @@ Showing 40 of 109, most imported first.
 - `parsePlacementLine` (function) packages/org/src/links.ts, 8 files
 - `HOME_FILE` (const) packages/org/src/folder.ts, 7 files
 - `parseSolePlacementHeading` (function) packages/org/src/links.ts, 6 files
+- `FragmentNode` (interface) packages/org/src/fragment.ts, 5 files
 - `LIBRARY_DIR` (const) packages/org/src/folder.ts, 5 files
 - `parse` (function) packages/org/src/parse.ts, 5 files
-- `FragmentNode` (interface) packages/org/src/fragment.ts, 4 files
 - `PartRead` (interface) packages/org/src/part.ts, 4 files
 - `SerializeData` (interface) packages/org/src/serialize-types.ts, 4 files
 - `buildPropertySlugIndex` (function) packages/org/src/slugify.ts, 4 files
 - `createdOfId` (function) packages/org/src/timestamp.ts, 4 files
 - `normalizeNote` (function) packages/org/src/note.ts, 4 files
+- `parseFragment` (function) packages/org/src/fragment.ts, 4 files
 - `plainOrgBlock` (function) packages/org/src/types.ts, 4 files
 - `yearFile` (function) packages/org/src/folder.ts, 4 files
 - `ANCHOR_FILE` (const) packages/org/src/folder.ts, 3 files
@@ -94,7 +95,6 @@ Showing 40 of 109, most imported first.
 - `headingLevel` (function) packages/org/src/drawer-id.ts, 3 files
 - `libraryFile` (function) packages/org/src/folder.ts, 3 files
 - `monthFile` (function) packages/org/src/folder.ts, 3 files
-- `parseFragment` (function) packages/org/src/fragment.ts, 3 files
 - `parseOrgLink` (function) packages/org/src/links.ts, 3 files
 - `parsePreamble` (function) packages/org/src/parse.ts, 3 files
 - `parsePropertyValues` (function) packages/org/src/property-values.ts, 3 files
@@ -187,14 +187,14 @@ Showing 60 of 1634, most imported first.
 - `effectiveFieldIds` (function) packages/desktop/electron/main/services/tag-lineage.ts, 7 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 7 files
 - `liveAmong` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
+- `reconcileLibraryFilingOf` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `renderFolder` (function) packages/desktop/electron/main/org-sync/sync.ts, 7 files
 - `runSteps` (function) packages/desktop/electron/main/services/write-line.ts, 7 files
 - `soleLinkTarget` (function) packages/desktop/electron/main/services/canonical.ts, 7 files
 - `toPlacement` (function) packages/desktop/electron/main/services/context.ts, 7 files
+- `valueTargets` (function) packages/desktop/electron/main/services/library-filing.ts, 7 files
 - `SettingsRow` (interface) packages/desktop/electron/main/document/reader.ts, 6 files
 - `WriteHold` (class) packages/desktop/electron/main/services/write-hold.ts, 6 files
-- `deferredLabelsFrom` (function) packages/desktop/electron/main/services/labels.ts, 6 files
-- `ensureTagColors` (function) packages/desktop/electron/main/services/tag-colors.ts, 6 files
 
 ## packages/desktop/src
 
