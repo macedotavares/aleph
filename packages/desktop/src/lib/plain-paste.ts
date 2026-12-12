@@ -8,6 +8,7 @@
 
 import { hostTimeZone, isNoView, readRowsClipboardPayload, type BlockWithPlacement, type PastedNode, type RowsClipboardPayload } from '@aleph/shared'
 import { normalizeNote, parseFragment, parseSolePlacementHeading, textFragmentRoots, type FragmentNode, type OrgBlock } from '@aleph/org'
+import { workspaceFormulaOptions } from './formula-text.js'
 
 /** This window's workspace, as its copies name it: what tells a paste of its own rows. */
 let ownWorkspace: string | null = null
@@ -36,7 +37,7 @@ export function pastedNodes(payloadJson: string | null, text: string, asClones: 
     // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
     roots = parseFragment(payload.org, hostTimeZone()).roots
   } else {
-    roots = textFragmentRoots(text, hostTimeZone())
+    roots = textFragmentRoots(text, hostTimeZone(), workspaceFormulaOptions())
     // A heading of Org from elsewhere keeps an ID this workspace lacks.
     if (anyHeading(roots, (n) => n.block.id !== null)) return null
   }

@@ -100,4 +100,27 @@ describe('the live result', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(drawn(chip)).toBe('…')
   })
+
+  it('waits with … while what is typed can’t be read yet, and shows the error to a press and any other error (backlog #1575)', async () => {
+    const chip = opened('costs {=[@} here')
+    const stop = liveFormula(el, chip, ROW, calls)
+    // Opened by a press: its error and its words, which the press came to read.
+    asked[0]?.answer({ value: { kind: 'error', code: '#ERROR!', why: 'parse' } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(drawn(chip)).toBe('#ERROR!')
+    // Typed, still half done: … until it can be read.
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(LINKS_PAUSE_MS)
+    asked[1]?.answer({ value: { kind: 'error', code: '#ERROR!', why: 'parse' } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(drawn(chip)).toBe('…')
+    expect(chip.getAttribute('data-formula-words')).toBeNull()
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(LINKS_PAUSE_MS)
+    asked[2]?.answer({ value: { kind: 'error', code: '#DIV/0!', why: 'division-by-zero' } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(drawn(chip)).toBe('#DIV/0!')
+    expect(chip.getAttribute('data-formula-state')).toBe('error')
+    stop()
+  })
 })

@@ -78,6 +78,17 @@ describe('formulaErrorWords', () => {
     expect(long).toBe('This formula can’t be read from “2 3 4 5 6 7 …”.')
   })
 
+  it('names where a half-typed formula stops, never quoting nothing (backlog #1575)', () => {
+    const words = (text: string) => formulaErrorWords(fail('#ERROR!', 'parse'), detailOf(text))
+    expect(words('=[@')).toBe('This formula stops after “[@”. Finish it there.')
+    expect(words('=SUM(')).toBe('This formula stops after “SUM(”. Finish it there.')
+    expect(words('Total = 1 +')).toBe('This formula stops after “1 +”. Finish it there.')
+    // Its last 12 characters, … before them.
+    expect(words('=SUM(1;2;3;4;5;6')).toBe('This formula stops after “…(1;2;3;4;5;6”. Finish it there.')
+    expect(words('=[@')).not.toMatch(BANNED)
+    expect(words('=[@')).not.toMatch(/“”/u)
+  })
+
   it('says a word typed before [ is no list yet, and how to link one (backlog #1563)', () => {
     expect(formulaErrorWords(fail('#ERROR!', 'parse'), detailOf('=SUM(invoice[Total])'))).toBe(
       '“invoice” isn’t linked to a node or a tag. Type @ and pick it from the list.',

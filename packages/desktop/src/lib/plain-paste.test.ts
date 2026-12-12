@@ -16,6 +16,14 @@ describe('a paste the window builds', () => {
     ])
   })
 
+  it('keeps a formula in a sentence on every line it is pasted in (backlog #1570)', () => {
+    const nodes = pastedNodes(null, '- first {=1+2} apples\n  - second {=2*5} pears\nthird {=3+4}', false)
+    expect(nodes?.map((n) => [n.content, n.children.map((c) => c.content)])).toEqual([
+      ['first {=1+2} apples', ['second {=2*5} pears']],
+      ['third {=3+4}', []],
+    ])
+  })
+
   it('keeps where each of your own rows came from, and marks none of them pasted', () => {
     rememberCopied(payload(''))
     const org = `* Alpha\n${drawer('00000000-0000-0000-0000-0000000000a1').replace(':END:', ':ORIGIN: phone, edited\n:END:')}** Beta\n${drawer('00000000-0000-0000-0000-0000000000b1')}`

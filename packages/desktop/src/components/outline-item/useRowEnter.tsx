@@ -21,6 +21,7 @@ import { localDataService } from '../../services/local-data-service.js'
 import { holdEnterTyping } from '../../lib/enter-hold.js'
 import { useRowsClipboard } from '../../hooks/useRowsClipboard.js'
 import { contentToVisibleText, joinContent, textToContent } from '../../lib/render-links.js'
+import { workspaceFormulaOptions } from '../../lib/formula-text.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
 import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
@@ -351,7 +352,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
       // At the key, from what the window shows (P4): the row's head and first
       // line, and a row for each other line after it, the last holding the
       // tail, with what the row's parent gives a new row, as read ahead.
-      const contents = lines.slice(1).map(textToContent)
+      const contents = lines.slice(1).map((line) => textToContent(line, workspaceFormulaOptions()))
       contents[contents.length - 1] = joinContent(contents[contents.length - 1] ?? '', tail)
       const takes = parentBlockId === null ? undefined : madeUnderKnown(parentBlockId)
       const ids = contents.map(() => ({ blockId: '', placementId: crypto.randomUUID() }))
@@ -367,7 +368,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
         const made = linesEdit({
           row: { ...item, placement },
           list: siblings,
-          content: joinContent(head, textToContent(lines[0] ?? '')),
+          content: joinContent(head, textToContent(lines[0] ?? '', workspaceFormulaOptions())),
           before,
           contents,
           made: ids,
@@ -402,7 +403,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
             // Save the new content for the current block.
             // Joined as pieces, and the pasted lines read as typed text: a
             // code span at a seam stays code, backticks make code (C2).
-            const newCurrentContent = joinContent(head, textToContent(lines[0] ?? ''))
+            const newCurrentContent = joinContent(head, textToContent(lines[0] ?? '', workspaceFormulaOptions()))
             if (newCurrentContent !== item.block.content) {
               const origin = marks.row ? { origin: { before: item.facts?.origin ?? null, after: 'pasted' } } : {}
               await localDataService.updateBlock(item.block.id, newCurrentContent, null, origin)
@@ -410,7 +411,7 @@ export function useRowEnter(props: OutlineItemProps, fromShape: ReturnType<typeo
 
             // Build the list of sibling contents for lines[1..N-1], with tail
             // appended to the last entry.
-            const siblingContents = lines.slice(1).map(textToContent)
+            const siblingContents = lines.slice(1).map((line) => textToContent(line, workspaceFormulaOptions()))
             const lastIdx = siblingContents.length - 1
             siblingContents[lastIdx] = joinContent(siblingContents[lastIdx] ?? '', tail)
 

@@ -17,6 +17,8 @@ export interface ErrorDetail {
   readonly noEquals?: true
   /** `parse`: the text from where parsing stopped. */
   readonly rest?: string
+  /** `parse`: the formula's last characters, where it ends before it is finished (`SUM(`, `[@`; backlog #1575). */
+  readonly unfinished?: string
   /** `parse`: the bare word a `[` follows, typed with no link (backlog #1563). */
   readonly unlinked?: string
   /** `unknown-field`: the first name typed in a field's brackets with no link (FX4). */
@@ -93,6 +95,7 @@ function parseWords(detail: ErrorDetail): string {
   if (detail.noEquals === true) return 'Type = before the formula.'
   if (detail.nothing === true) return 'Type a formula after the = sign.'
   if (detail.unlinked !== undefined) return `“${detail.unlinked}” isn’t linked to a node or a tag. Type @ and pick it from the list.`
+  if (detail.unfinished !== undefined) return `This formula stops after “${detail.unfinished}”. Finish it there.`
   if (detail.rest === undefined) return 'This formula can’t be read.'
   return `This formula can’t be read from “${detail.rest}”.`
 }
@@ -102,6 +105,12 @@ function restOf(text: string, at: number): string {
   const rest = text.slice(at).split(ZWSP).join('').trim()
   const chars = Array.from(rest)
   return chars.length > REST_LENGTH ? `${chars.slice(0, REST_LENGTH).join('')}…` : rest
+}
+
+/** The text from `from` to the end, its last 12 characters at most, … before them when more comes first; no zero-width spaces. */
+function tailOf(text: string, from: number): string {
+  const chars = Array.from(text.slice(from).split(ZWSP).join('').trim())
+  return chars.length > REST_LENGTH ? `…${chars.slice(-REST_LENGTH).join('')}` : chars.join('')
 }
 
 /** The first node of a tree that `pick` names, in reading order; undefined when none does. */
@@ -142,7 +151,10 @@ export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDe
     if (text.slice(parsed.bodyFrom).split(ZWSP).join('').trim() === '') return { nothing: true }
     if (parsed.error === null) return {}
     const unlinked = parsed.error.unlinked
-    return unlinked === undefined ? { rest: restOf(text, parsed.error.at) } : { unlinked }
+    if (unlinked !== undefined) return { unlinked }
+    const rest = restOf(text, parsed.error.at)
+    // Stopped at its end: half typed, so its words name where it stops.
+    return rest === '' ? { unfinished: tailOf(text, parsed.bodyFrom) } : { rest }
   }
   const word = firstOf(parsed.body, nameOf)
   const fieldName = firstOf(parsed.body, fieldNameOf)

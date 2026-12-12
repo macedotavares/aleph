@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone, present } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, formulaOptionsFor, hostTimeZone, present } from '@aleph/shared'
 import { parseFragment, textFragmentRoots } from './fragment.js'
 import { serializeSubtree } from './serialize.js'
 import { emptySerializeData, placementKey } from './serialize-types.js'
@@ -135,7 +135,7 @@ describe('textFragmentRoots', () => {
     nodes.map(n => [n.block.level, n.block.content, n.block.task, levels(n.children)])
 
   it('reads a plain outline as rows, its depth as levels and its task boxes as tasks', () => {
-    const roots = textFragmentRoots('- Packing\n  - [ ] tent\n  - [x] stove\n- Route\n', ZONE)
+    const roots = textFragmentRoots('- Packing\n  - [ ] tent\n  - [x] stove\n- Route\n', ZONE, FILE_FORMULA_OPTIONS)
     expect(levels(roots)).toEqual([
       [1, 'Packing', null, [
         [2, 'tent', 'todo', []],
@@ -145,8 +145,18 @@ describe('textFragmentRoots', () => {
     ])
   })
 
+  it('keeps a formula in a sentence on every line, its body stored at the workspace’s marks (backlog #1570)', () => {
+    const roots = textFragmentRoots('- first {=1+2} apples\n  - second {=sum(1,5;2)} pears\n', ZONE, formulaOptionsFor(','))
+    expect(levels(roots)).toEqual([[1, 'first {=1+2} apples', null, [[2, 'second {=SUM(1.5;2)} pears', null, []]]]])
+    // Plain lines, no list marks, as another app copies them.
+    expect(levels(textFragmentRoots('third {=3+4}\nfourth {=5*5}', ZONE, FILE_FORMULA_OPTIONS))).toEqual([
+      [1, 'third {=3+4}', null, []],
+      [1, 'fourth {=5*5}', null, []],
+    ])
+  })
+
   it('reads Org headings as the file would, the lines before the first as rows ahead of them', () => {
-    const roots = textFragmentRoots('A line before\n** Trip\n*** Tickets\n', ZONE)
+    const roots = textFragmentRoots('A line before\n** Trip\n*** Tickets\n', ZONE, FILE_FORMULA_OPTIONS)
     expect(shape(roots)).toEqual(['A line before', ['Trip', ['Tickets']]])
     expect(roots.map(n => n.block.level)).toEqual([1, 2])
   })

@@ -7,7 +7,7 @@ import type { Database } from 'better-sqlite3'
 import { numbersFromIndex } from '../workspace-settings.js'
 
 /** The workspace's formula options: its numbers settings, as the index records them (a point and `,` until an open records them). */
-function workspaceFormulaOptions(db: Database): FormulaOptions {
+export function workspaceFormulaOptions(db: Database): FormulaOptions {
   return formulaOptionsOfNumbers(numbersFromIndex(db))
 }
 

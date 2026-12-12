@@ -258,6 +258,59 @@ test('at rest a formula shows its name and value, an error its token and words; 
   }
 })
 
+/** Invented rows: a formula row on Home, and one inside a row of its own, opened. */
+const PARENT = 'f2000000-0000-4000-a000-000000000011'
+const NESTED = 'f2000000-0000-4000-a000-000000000012'
+const PRESSES = `${TREE}*** a place for rates
+${drawer(PARENT)}**** Rate =40
+${drawer(NESTED, ':KIND: formula\n')}`
+
+/** Where the caret stands in `id`'s editor: its offset in the text, and whether the editor has the focus. */
+const caretIn = (page: Page, id: string) =>
+  row(page, id)
+    .locator('.block-editor-input')
+    .evaluate((el) => {
+      const sel = getSelection()
+      const anchor = sel?.anchorNode ?? null
+      if (sel === null || sel.rangeCount === 0 || anchor === null || !el.contains(anchor)) return null
+      const pre = document.createRange()
+      pre.selectNodeContents(el)
+      pre.setEnd(anchor, sel.anchorOffset)
+      return { offset: pre.toString().replace(/\u200B/gu, '').length, focused: document.activeElement === el }
+    })
+
+test('a press right of a formula row’s name and value puts the caret at its end, at rest and while editing, nested too (backlog #1574)', async () => {
+  const ws = await launchWith(PRESSES)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await row(page, PARENT).locator('.outline-item-bullet').first().click()
+    for (const [id, text] of [
+      [TOTAL, 'Total =SUM(ABOVE)'],
+      [NESTED, 'Rate =40'],
+    ] as const) {
+      await expect(rest(page, id)).toBeVisible()
+      const shown = present(await rest(page, id).boundingBox())
+      const cell = present(await row(page, id).locator('.block-title-cell').boundingBox())
+      // At rest: just right of the value, and far right in the cell's blank.
+      for (const x of [shown.x + shown.width + 3, cell.x + cell.width - 20]) {
+        await editor(page, 'after the total').click()
+        await page.mouse.click(x, shown.y + shown.height / 2)
+        await expect(rest(page, id)).toHaveCount(0)
+        expect(await caretIn(page, id)).toEqual({ offset: text.length, focused: true })
+      }
+      // While editing: the caret moved to the start, a press right of the formula and its result.
+      await page.keyboard.press('ControlOrMeta+ArrowLeft')
+      expect(await caretIn(page, id)).toEqual({ offset: 0, focused: true })
+      await page.mouse.click(cell.x + cell.width - 20, shown.y + shown.height / 2)
+      expect(await caretIn(page, id)).toEqual({ offset: text.length, focused: true })
+      await page.keyboard.press('Escape')
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
 test('an @ link to a number row: its value faint after the link while editing, and the result follows it', async () => {
   const ws = await launchWith(LOOK(['12.40', '8.15', '23.00']))
   const { page } = ws

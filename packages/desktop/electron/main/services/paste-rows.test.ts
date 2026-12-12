@@ -7,7 +7,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { present, TEMPLATE_KIND, type CopyRowsRequest, type PasteTarget, type RowsClipboardPayload } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, numbersFor, present, TEMPLATE_KIND, type CopyRowsRequest, type PasteTarget, type RowsClipboardPayload } from '@aleph/shared'
+import { writeSettingsToIndex } from '../workspace-settings.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
@@ -263,6 +264,33 @@ describe('a paste of text from outside', () => {
       const milk = present(pasted.rows[0]).blockId
       expect(contents(ctx, milk)).toEqual(['call ~Ana~'])
       expect(ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(milk)).toBe('todo')
+    })
+  })
+})
+
+describe('a formula in a sentence, pasted as text (backlog #1570)', () => {
+  it('keeps its formula in every row, stored at the workspace’s marks, and a load of the saved file reads it again', () => {
+    withCtx(ctx => {
+      writeSettingsToIndex(ctx.db, { ...DEFAULT_WORKSPACE_SETTINGS, numbers: numbersFor(',') }, 1)
+      paste(ctx, null, endOfPlans, '- first {=1+2} apples\n  - second {=sum(1,5;2)} pears\nthird {=3*4}')
+      const [first, third] = rowsUnder(ctx, PLANS).slice(1)
+      expect([present(first)[1], present(third)[1]]).toEqual(['first {=1+2} apples', 'third {=3*4}'])
+      expect(contents(ctx, present(first)[0])).toEqual(['second {=SUM(1.5;2)} pears'])
+      const saved = renderWorkspace(ctx.db).text
+      expect(saved).toContain('**** first {=1+2} apples\n')
+      expect(saved).toContain('***** second {=SUM(1.5;2)} pears\n')
+      const dir = mkdtempSync(join(tmpdir(), 'aleph-paste-rows-load-'))
+      try {
+        const loaded = openDatabase(dir)
+        try {
+          loadWorkspace(loaded, saved)
+          expect(contents({ ...ctx, db: loaded }, PLANS)).toEqual(contents(ctx, PLANS))
+        } finally {
+          loaded.close()
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
     })
   })
 })

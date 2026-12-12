@@ -233,10 +233,10 @@ export function useMarqueeSelection(containerRef: React.RefObject<HTMLDivElement
       additiveBase = null
       pendingToggle = null
       inMarqueeMode = false
-      // A press on a text cell's blank, beside its inline tags, is a press
-      // on its text, or its pill: the row puts the caret there (OutlineItem).
+      // A press on a text cell's blank (beside inline tags, right of a formula
+      // row) is one on its text, or its pill: the row puts the caret there.
       originEditor = (e.target.closest('[contenteditable="true"]')
-        ?? e.target.closest('.block-title-cell.has-inline-tags')?.querySelector('.block-editor-input[contenteditable="true"], [data-pill-widget]')
+        ?? e.target.closest('.block-title-cell:is(.has-inline-tags, .is-formula)')?.querySelector('.block-editor-input[contenteditable="true"], [data-pill-widget]')
         ?? null) as HTMLElement | null
 
       if (originEditor) {

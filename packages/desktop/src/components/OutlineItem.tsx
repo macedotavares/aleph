@@ -523,7 +523,7 @@ function OutlineItemRow(props: OutlineItemProps) {
               morphKey={decoration.motion ? `row:${rowKey}` : null}
               className={content.cellClass}
               taskCount={taskCountLabel}
-              onMouseDown={inlineTags ? onTextCellMouseDown : undefined}
+              onMouseDown={onTextCellMouseDown}
               tint={isPill ? ownTint : isVirtualPill ? soleLinkTint : undefined}
             >
               {decoration.contentCell !== null ? (

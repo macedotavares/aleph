@@ -843,3 +843,84 @@ test('in a page’s title, `{` then `=` opens a formula as in a row: its result 
     expect(workspaceText(ws.dir)).toContain('*** a plain line, budget {=1200*2}\n')
   }, EDITING)
 })
+
+test('text of several lines pasted from outside keeps each line’s formula, as chips and in the file (backlog #1570)', async () => {
+  await withTree(async (page, ws) => {
+    const rowsOf = () => page.locator('.app-main .outline-item-row .block-editor-input')
+    // Two lines into the end of a row: the first joins it, the second makes a row.
+    await ws.app.evaluate(({ clipboard }) => clipboard.writeText(' third {=3+4} plums\nfourth {=5*5} figs'))
+    await editorOf(page, OTHER).click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(chipOf(page, OTHER)).toHaveCount(1)
+    await expect.poll(() => drawn(chipOf(page, OTHER))).toBe('7')
+    const fourth = rowsOf().filter({ hasText: /^fourth/u })
+    await expect(fourth.locator('.inline-formula')).toHaveCount(1)
+    await expect.poll(() => fourth.locator('.inline-formula').evaluate((el) => el.getAttribute('data-formula-value'))).toBe('25')
+    // An indented outline into an empty row: each row its formula, at its depth.
+    await page.keyboard.press('Escape')
+    await fourth.click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('Enter')
+    await ws.app.evaluate(({ clipboard }) => clipboard.writeText('- fifth {=6+6} kiwis\n  - sixth {=7*7} limes'))
+    await page.keyboard.press('ControlOrMeta+v')
+    const sixth = rowsOf().filter({ hasText: /^sixth/u })
+    await expect(sixth.locator('.inline-formula')).toHaveCount(1)
+    await expect.poll(() => sixth.locator('.inline-formula').evaluate((el) => el.getAttribute('data-formula-value'))).toBe('49')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** a plain line third {=3+4} plums\n')
+    const text = workspaceText(ws.dir)
+    expect(text).toContain('*** fourth {=5*5} figs\n')
+    expect(text).toContain('*** fifth {=6+6} kiwis\n')
+    expect(text).toContain('**** sixth {=7*7} limes\n')
+    expect(text).not.toContain('{​=')
+  }, EDITING)
+})
+
+const ONLY = 'f5000000-0000-4000-a000-000000000051'
+const HOLDER = 'f5000000-0000-4000-a000-000000000052'
+const NESTED_ONLY = 'f5000000-0000-4000-a000-000000000053'
+/** Invented rows: a row holding only a formula, and the same inside a row of its own. */
+const FORMULA_ONLY = `${EDITING}*** {=1+2}
+${drawer(ONLY)}*** a holder
+${drawer(HOLDER)}**** {=1+2}
+${drawer(NESTED_ONLY)}`
+
+test('a press right of a row holding only a formula puts the caret after it, nested too (backlog #1574)', async () => {
+  await withTree(async (page) => {
+    await row(page, HOLDER).locator('.outline-item-bullet').first().click()
+    for (const id of [ONLY, NESTED_ONLY]) {
+      await expect.poll(() => drawn(chipOf(page, id))).toBe('3')
+      const chip = present(await chipOf(page, id).boundingBox())
+      const box = present(await editorOf(page, id).boundingBox())
+      for (const x of [chip.x + chip.width + 3, chip.x + chip.width + 60, box.x + box.width - 20]) {
+        await editorOf(page, OTHER).click()
+        await page.mouse.click(x, chip.y + chip.height / 2)
+        expect(await caretIn(page, id)).toEqual({ offset: '{=1+2}'.length, inBody: false, focused: true, open: false })
+      }
+    }
+  }, FORMULA_ONLY)
+})
+
+test('a half-typed [@ shows … while typed; closed, and opened by a press, its words name where it stops (backlog #1575)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('[@')
+    // The row holds no property: the list says so.
+    await expect(picker(page)).toContainText('This node has no properties.')
+    await expect.poll(() => openValue(page, LINE)).toBe('…')
+    await page.waitForTimeout(600)
+    expect(await openValue(page, LINE)).toBe('…')
+    await expect(chipOf(page, LINE)).not.toHaveAttribute('data-formula-words')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    const chip = chipOf(page, LINE)
+    await expect(chip).not.toHaveClass(/is-open/u)
+    await expect(chip).toHaveAttribute('data-formula-state', 'error')
+    await expect(chip).toHaveAttribute('data-formula-words', 'This formula stops after “[@”. Finish it there.')
+    // A press on its token opens it, showing the error and its words.
+    await chip.click()
+    await expect(chip).toHaveClass(/is-open/u)
+    await expect.poll(() => openValue(page, LINE)).toBe('#ERROR!')
+    await expect(chip).toHaveAttribute('data-formula-words', 'This formula stops after “[@”. Finish it there.')
+  }, ASSIST)
+})

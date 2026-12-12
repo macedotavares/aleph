@@ -7,7 +7,7 @@
 // under the nearest shallower one. That is the loader's parent-stack rule
 // (`load.ts`), kept here, pure, so a paste and a load read nesting alike.
 
-import { CODE_KIND, parseOutlineText, pasteIsOrg, present, textToContent, type OutlineNode } from '@aleph/shared'
+import { CODE_KIND, parseOutlineText, pasteIsOrg, present, textToContent, type FormulaOptions, type OutlineNode } from '@aleph/shared'
 import { parse, parsePreamble } from './parse.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { plainOrgBlock, type OrgBlock } from './types.js'
@@ -69,20 +69,21 @@ function readDrawerlessCode(block: OrgBlock): void {
  * Text from outside Aleph as headings: Org when it is Org (its lines before
  * the first heading read as an outline above it), else indented text and
  * Markdown, each line a heading under the line it is indented under. Times
- * read in `zone`. The renderer's plain paste and the main process's paste of
- * rows read text alike.
+ * read in `zone`; a formula in a sentence that isn't Org's reads at
+ * `formulas`, the workspace's marks, as typed text does. The renderer's plain
+ * paste and the main process's paste of rows read text alike.
  */
-export function textFragmentRoots(text: string, zone: string): FragmentNode[] {
+export function textFragmentRoots(text: string, zone: string, formulas: FormulaOptions): FragmentNode[] {
   if (pasteIsOrg(text)) {
     const { roots, preamble } = parseFragment(text, zone)
-    return [...outlineRoots(parseOutlineText(preamble), 1), ...roots]
+    return [...outlineRoots(parseOutlineText(preamble), 1, formulas), ...roots]
   }
-  return outlineRoots(parseOutlineText(text), 1)
+  return outlineRoots(parseOutlineText(text), 1, formulas)
 }
 
-function outlineRoots(nodes: OutlineNode[], level: number): FragmentNode[] {
+function outlineRoots(nodes: OutlineNode[], level: number, formulas: FormulaOptions): FragmentNode[] {
   return nodes.map(n => ({
-    block: plainOrgBlock(textToContent(n.text), level, n.task),
-    children: outlineRoots(n.children, level + 1),
+    block: plainOrgBlock(textToContent(n.text, formulas), level, n.task),
+    children: outlineRoots(n.children, level + 1, formulas),
   }))
 }

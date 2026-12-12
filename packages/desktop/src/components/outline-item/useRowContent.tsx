@@ -866,11 +866,15 @@ export function useRowContent(
   // A press on the cell outside the text and its chips (the blank after the
   // tags, or beside a line the tags pushed down) puts the caret in the text,
   // at the nearest place on that line, else at its end, or a pill row's
-  // right of its pill; the caret never stands after a tag. The marquee takes
-  // a press there as one on the text (`canvasHooks.ts`).
+  // right of its pill; the caret never stands after a tag. A formula row's
+  // cell is one run of lines too: a press right of its name and value, or of
+  // the formula being edited, puts the caret at the formula's end, as a press
+  // right of a text row's words does (backlog #1574). The marquee takes a
+  // press there as one on the text (`canvasHooks.ts`).
+  const cellTakesPress = inlineTags || isFormula
   const onTextCellMouseDown = useCallback(
     (e: ReactMouseEvent<HTMLDivElement>) => {
-      if (!inlineTags || readOnly || e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return
+      if (!cellTakesPress || readOnly || e.defaultPrevented || e.button !== 0 || !(e.target instanceof Element)) return
       if (e.target.closest('.block-tag') !== null) return
       if (pillInCell) {
         const widget = e.currentTarget.querySelector<HTMLElement>('[data-pill-widget]')
@@ -898,7 +902,7 @@ export function useRowContent(
         sel.addRange(end)
       }
     },
-    [inlineTags, pillInCell, readOnly, divRef],
+    [cellTakesPress, pillInCell, readOnly, divRef],
   )
 
   return {
@@ -935,7 +939,7 @@ export function useRowContent(
     liveBlockContent,
     noteSlot,
     onReifyOnTypeRow,
-    onTextCellMouseDown,
+    onTextCellMouseDown: cellTakesPress ? onTextCellMouseDown : undefined,
     openNote,
     openTagInputOnPillTarget,
     pastedAt,

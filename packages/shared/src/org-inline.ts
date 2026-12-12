@@ -35,10 +35,11 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from './org-code.js'
-import { escapeInlineFormulas } from './formula/inline.js'
+import { escapeInlineFormulas, storedInlineBody } from './formula/inline.js'
 import { withoutEscapes } from './formula/stored.js'
 import { inlineFormulaSpans, readInlineFormulaAt } from './link-spans.js'
 import { present } from './present'
+import type { FormulaOptions } from './types/formula.js'
 
 /**
  * The styles, in the order the writer nests them, outermost first. Org reads
@@ -516,9 +517,31 @@ export function codeMarkFor(text: string, mark: OrgCodeMark): OrgCodeMark {
   return mark === '=' && text.startsWith('=') ? '~' : mark
 }
 
-/** `text` with its backtick pairs as code: the editor's rule for what is typed. */
-export function textToContent(text: string): string {
-  return writeInline(backtickPieces(text))
+/**
+ * `text` as the editor reads what is typed or pasted: its backtick pairs as
+ * code, and each whole `{=…}` outside code a formula in a sentence, as the
+ * editor's repair wraps one (`repairInlineFormulas`). A formula's body is
+ * read at `options`, the marks it was typed at, and kept in the stored form
+ * (FX5 2.1, 2.10). Every row of a paste of several lines reads this way
+ * (backlog #1570).
+ */
+export function textToContent(text: string, options: FormulaOptions): string {
+  return writeInline(backtickPieces(text).flatMap((p) => (p.kind === 'text' ? typedFormulaPieces(p.text, options) : [p])))
+}
+
+/** Plain text as its text and the formulas in a sentence it holds whole, each body in the stored form. */
+function typedFormulaPieces(text: string, options: FormulaOptions): InlinePiece[] {
+  const spans = inlineFormulaSpans(text)
+  if (spans.length === 0) return [{ kind: 'text', text }]
+  const out: InlinePiece[] = []
+  let at = 0
+  for (const [start, end] of spans) {
+    if (start > at) out.push({ kind: 'text', text: text.slice(at, start) })
+    out.push({ kind: 'formula', body: storedInlineBody(text.slice(start + 2, end - 1), options) })
+    at = end
+  }
+  if (at < text.length) out.push({ kind: 'text', text: text.slice(at) })
+  return out
 }
 
 /** Org's emphasis marker for a style, and the style a marker makes. */

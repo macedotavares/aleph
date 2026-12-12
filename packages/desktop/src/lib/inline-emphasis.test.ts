@@ -15,7 +15,7 @@ import {
 } from './editor-dom.js'
 import { contentToPlainText, contentToVisibleText, joinContent, textToContent } from './render-links.js'
 import { editor, select, type } from '../../test-support/editor-fixtures.js'
-import { present } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, present } from '@aleph/shared'
 
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
 
@@ -144,7 +144,7 @@ describe('highlight', () => {
 
   it('styles a span when its second closing `=` is typed', () => {
     // Typed, so text: read from the file, `==this=` would be verbatim.
-    const el = editor(textToContent('see ==this='))
+    const el = editor(textToContent('see ==this=', FILE_FORMULA_OPTIONS))
     setCursorAt(el, 11)
     type(el, '=')
     expect(serializeEditorDOM(el)).toBe('see ==this==')

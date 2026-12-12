@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Emphasis, InlinePiece } from './org-code.js'
-import { codeStyles, emphasisClosedAt, emphasisKey, plainInline, readStyled, settleHighlight, writeInline, type InlineSegment } from './org-inline.js'
+import { codeStyles, emphasisClosedAt, emphasisKey, plainInline, readStyled, settleHighlight, textToContent, writeInline, type InlineSegment } from './org-inline.js'
+import { FILE_FORMULA_OPTIONS, formulaOptionsFor } from './formula/canonical.js'
 import { present } from './present.js'
 import { contentPieces } from './row-text.js'
 
@@ -219,6 +220,37 @@ describe('writing a formula in a sentence (FX5)', () => {
     expect(kinds(`a {${ZWSP}=1}+{2}`)).toEqual(['a {=1}+{2}'])
     expect(writeInline([F('"open')])).toBe('{="open}')
     expect(kinds('{="open}')).toEqual(['{="open}'])
+  })
+})
+
+describe('text typed or pasted as a row\'s text (backlog #1570)', () => {
+  const kinds = (written: string) => contentPieces(written).map(p => (p.kind === 'formula' ? `{=${p.body}}` : `${p.kind}:${p.text}`))
+
+  it('reads each whole {=…} as a formula in a sentence, as the editor wraps one', () => {
+    const written = textToContent('a {=1+2} b {=2*5}', FILE_FORMULA_OPTIONS)
+    expect(written).toBe('a {=1+2} b {=2*5}')
+    expect(kinds(written)).toEqual(['text:a ', '{=1+2}', 'text: b ', '{=2*5}'])
+    // With a link in it, and the escapes Emacs needs.
+    const linked = textToContent('we have {=[[id:a][Left]]*2} left, a=.', FILE_FORMULA_OPTIONS)
+    expect(linked).toBe(`we have {=${ZWSP}[[id:a][Left]]*2} left, a=.`)
+    expect(kinds(linked)).toEqual(['text:we have ', '{=[[id:a][Left]]*2}', 'text: left, a=.'])
+  })
+
+  it('stores a body typed at a comma workspace\'s marks as the file keeps it', () => {
+    const written = textToContent('x {=sum(1,5;2)} y', formulaOptionsFor(','))
+    expect(written).toBe('x {=SUM(1.5;2)} y')
+    // Read back and written again, the text stays.
+    expect(textToContent(written, FILE_FORMULA_OPTIONS)).toBe(written)
+  })
+
+  it('keeps as text a {=…} in code, one escaped, and one no } closes', () => {
+    expect(kinds(textToContent('`{=1}` and {=2}', FILE_FORMULA_OPTIONS))).toEqual(['code:{=1}', 'text: and ', '{=2}'])
+    expect(textToContent(`a {${ZWSP}=1} b`, FILE_FORMULA_OPTIONS)).toBe(`a {${ZWSP}=1} b`)
+    expect(textToContent('a {=1 b', FILE_FORMULA_OPTIONS)).toBe('a {=1 b')
+    // A link that starts first keeps its label's {= as label text.
+    const label = textToContent('[[id:a][odd {=x} name]] {=1}', FILE_FORMULA_OPTIONS)
+    expect(label).toBe('[[id:a][odd {=x} name]] {=1}')
+    expect(contentPieces(label).map(p => p.kind)).toEqual(['raw', 'text', 'formula'])
   })
 })
 

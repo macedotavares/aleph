@@ -42,6 +42,7 @@ import {
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { runSteps } from './write-line.js'
+import { workspaceFormulaOptions } from './formula-text.js'
 import { addTag } from './tag-edits.js'
 import { resolveTagForTemplateBlock, syncTagTemplate } from './tag-blocks.js'
 import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
@@ -100,7 +101,7 @@ export function pasteSize(request: PasteRowsRequest): number {
  * top a step, with everything under it, then each pass over them a step.
  */
 export function pasteRowsSteps(ctx: Ctx, request: PasteRowsRequest): WriteSteps<PastedRows> {
-  const { payload, roots } = pastedRoots(request)
+  const { payload, roots } = pastedRoots(ctx.db, request)
   return {
     kind: 'add',
     total: roots.length,
@@ -308,10 +309,14 @@ function redoRestoredRow(ctx: Ctx, row: PasteReceipt['restored'][number]): void 
 // --- the paste -----------------------------------------------------------------
 
 /** What a paste brings: Aleph's payload when the clipboard held it, and the headings it makes rows of. */
-function pastedRoots(request: PasteRowsRequest): { payload: RowsClipboardPayload | null; roots: FragmentNode[] } {
+function pastedRoots(db: Database, request: PasteRowsRequest): { payload: RowsClipboardPayload | null; roots: FragmentNode[] } {
   const payload = readRowsClipboardPayload(request.payload)
-  // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
-  const roots = payload !== null ? parseFragment(payload.org, hostTimeZone()).roots : textFragmentRoots(request.text, hostTimeZone())
+  // The clipboard's times are the Mac's (docs/plans/home-time-zone.md); text
+  // from outside is typed at the workspace's marks.
+  const roots =
+    payload !== null
+      ? parseFragment(payload.org, hostTimeZone()).roots
+      : textFragmentRoots(request.text, hostTimeZone(), workspaceFormulaOptions(db))
   return { payload, roots }
 }
 

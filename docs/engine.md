@@ -1269,7 +1269,11 @@ holds the formula and never its value.
   as the same string. The window's serialiser stores each chip's body by `keptInlineBody`, and `updateBlock`
   stores every row that is no formula, no code and no tag's name by `storedRowText` (`services/formula-text.ts`,
   marks read only when the text holds `{=`), so the MCP and a paste write what the editor writes. Applied
-  twice it equals once at both decimal marks. The rest of a row that holds a formula is written as its next
+  twice it equals once at both decimal marks. Text typed or pasted becomes a row's text by `textToContent(text,
+  options)` (`org-inline.ts`), the editor's rule: backtick pairs as code, then each whole `{=…}` outside code a
+  formula, its body read at the workspace's marks and stored, as the editor's repair wraps one. A paste of
+  several lines, in a row or as rows (`textFragmentRoots`, in the window and in `paste-rows.ts`), reads every
+  line so (backlog #1570); until then each line after a row's own held its `{=…}` escaped, as text. The rest of a row that holds a formula is written as its next
   edit would write it. `LOAD_VERSION` is 39, with three corpus headings holding formulas.
 - **Its plain text** is `{=` + the body with links flattened to their labels + `}` (`inlineFormulaText`,
   `flattenLabel`, `contentToPlainText`). Labels, crumbs, pills, the Graph, the semantic documents and the search
@@ -1296,7 +1300,9 @@ holds the formula and never its value.
   main process can't find in the row's text yet (the save hasn't landed) answers pending and waits; the row's
   next change set makes the cell and names it. While a chip is open its result is a preview,
   `formula_preview({ self, body, inline: true })` with an empty cycle set, as it opens and 300 ms after the last
-  key (`lib/inline-formula-live.ts`); no cell is made until it closes.
+  key (`lib/inline-formula-live.ts`); no cell is made until it closes. A preview after typing that can't be
+  read yet (`[@`, `SUM(`) shows `→ …`, as a formula row's result does; the preview as it opens shows the error
+  and its words (backlog #1575).
 - **The snapshot and the MCP.** A formula is a `text` run whose `s` is its plain text and whose `formula` holds
   the value or the error worked out (`{}` while none), so a row's runs joined still equal its title and an
   older phone draws the text; the version stays 1. The snapshot reads the sentences after the properties,

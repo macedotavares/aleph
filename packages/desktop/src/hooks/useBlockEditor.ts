@@ -47,6 +47,7 @@ import { ringRowBell } from '../lib/row-bell.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { takeInserts } from '../lib/insert-link.js'
 import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
+import { workspaceFormulaOptions } from '../lib/formula-text.js'
 import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -1518,7 +1519,7 @@ export function useBlockEditor({
       const { head, tail } = splitAtCursor(el)
       const firstLine = lines[0] ?? ''
       // Joined as pieces: a code span at the seam stays code (C2).
-      setEditorContent(el, joinContent(head, textToContent(firstLine)))
+      setEditorContent(el, joinContent(head, textToContent(firstLine, workspaceFormulaOptions())))
       void handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
     [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress, flushPendingSave],

@@ -18,7 +18,7 @@ import {
 } from './editor-dom.js'
 import { contentToPlainText, contentToVisibleText, joinContent, renderLinksHTML, textToContent } from './render-links.js'
 import { caretAt, editor, select } from '../../test-support/editor-fixtures.js'
-import { present } from '@aleph/shared'
+import { FILE_FORMULA_OPTIONS, present } from '@aleph/shared'
 
 const Z = '​'
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
@@ -80,7 +80,7 @@ describe('the text a row is measured by', () => {
   })
 
   it('reads pasted text as typed: backticks make code, Org markers stay text', () => {
-    expect(textToContent('run `npm` and ~x~')).toBe(`run ~npm~ and ~${Z}x~`)
+    expect(textToContent('run `npm` and ~x~', FILE_FORMULA_OPTIONS)).toBe(`run ~npm~ and ~${Z}x~`)
   })
 })
 

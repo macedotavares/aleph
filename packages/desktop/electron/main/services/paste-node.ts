@@ -4,6 +4,7 @@
 
 import { randomUUID } from 'node:crypto'
 import {
+  FILE_FORMULA_OPTIONS,
   newBlockId,
   TRAIL_KIND,
   canonicalTagName,
@@ -127,7 +128,8 @@ export function insertNode(ctx: Ctx, node: FragmentNode, parentId: string, key: 
   if (sole !== null) {
     if (isLive(db, sole.uuid) && !ANCHORS.has(sole.uuid))
       return placeNamed(ctx, sole, { parentId, key, isReference: sole.isReference }, run, given !== undefined)
-    block.content = textToContent(flattenOrgLabel(block.content))
+    // The label came from a file: a formula in it is in the stored form already.
+    block.content = textToContent(flattenOrgLabel(block.content), FILE_FORMULA_OPTIONS)
   }
 
   // Rule 3: an ID the index holds, live or trashed, is a copy's; one it
