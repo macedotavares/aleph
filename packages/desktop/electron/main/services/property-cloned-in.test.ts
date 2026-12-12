@@ -1,6 +1,7 @@
 // A property's "Cloned in" leaves out the places it holds inside a tag's
-// Fields container, which "Used by tags" lists (`tag_properties`). A place
-// anywhere else still shows. A row's count still counts those places,
+// Fields container, which "Used by tags" lists (`tag_properties`), and the
+// places it holds under the Properties anchor and a tag's Options and
+// Template containers (backlog #84). A place anywhere else still shows. A row's count still counts those places,
 // which References lists under Used by tags.
 
 import { describe, expect, it } from 'vitest'
@@ -15,6 +16,9 @@ const AREA = 'ee000000-0000-4000-a000-000000000003'
 const TASK_FIELDS = 'ee000000-0000-4000-a000-000000000011'
 const AREA_FIELDS = 'ee000000-0000-4000-a000-000000000031'
 const DUE = 'ef000000-0000-4000-a000-000000000002'
+const PROPERTIES = '00000000-0000-0000-0000-000000000005'
+const TASK_TEMPLATE = 'ee000000-0000-4000-a000-000000000021'
+const TASK_OPTIONS = 'ee000000-0000-4000-a000-000000000041'
 const SHELF = 'ea000000-0000-4000-a000-000000000001'
 
 function heading(level: number, title: string, id: string, extra = ''): string {
@@ -30,6 +34,10 @@ const SOURCE =
   heading(3, 'task', TASK) +
   heading(4, 'Fields', TASK_FIELDS, ':KIND: fields\n') +
   `***** [[ref:${DUE}][due]]\n` +
+  heading(4, 'Template', TASK_TEMPLATE, ':KIND: template\n') +
+  `***** [[ref:${DUE}][due]]\n` +
+  heading(4, 'Options', TASK_OPTIONS, ':KIND: options\n') +
+  `***** [[ref:${DUE}][due]]\n` +
   heading(3, 'area', AREA) +
   heading(4, 'Fields', AREA_FIELDS, ':KIND: fields\n') +
   `***** [[ref:${DUE}][due]]\n` +
@@ -40,16 +48,19 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   return withIndex(SOURCE, fn)
 }
 
-describe('a property in tags\' Fields, in Cloned in', () => {
-  it('leaves out the Fields containers and keeps a place elsewhere', () => {
+describe('a property\'s homes, in Cloned in', () => {
+  it('leaves out the Properties anchor and the Fields, Template and Options containers, and keeps a place elsewhere', () => {
     withCtx((ctx) => {
       const parents = ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(DUE)
-      expect(parents).toEqual(expect.arrayContaining([TASK_FIELDS, AREA_FIELDS, SHELF]))
+      expect(parents).toEqual(expect.arrayContaining([TASK_FIELDS, AREA_FIELDS, SHELF, PROPERTIES, TASK_TEMPLATE, TASK_OPTIONS]))
       const refs = getBlockReferences(ctx, DUE, 50, 0, 50, 0, 50, 0, null)
       const listed = refs.clonedIn.map((c) => c.parent.block.id)
       expect(listed).toContain(SHELF)
       expect(listed).not.toContain(TASK_FIELDS)
       expect(listed).not.toContain(AREA_FIELDS)
+      expect(listed).not.toContain(PROPERTIES)
+      expect(listed).not.toContain(TASK_TEMPLATE)
+      expect(listed).not.toContain(TASK_OPTIONS)
       expect(refs.clonedInTotal).toBe(listed.length)
     })
   })

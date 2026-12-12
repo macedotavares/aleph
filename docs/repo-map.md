@@ -16,7 +16,7 @@ Showing 50 of 704, most imported first.
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 86 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 78 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 45 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 41 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 32 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 31 files
@@ -32,16 +32,16 @@ Showing 50 of 704, most imported first.
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
+- `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 21 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 21 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 20 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 20 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
-- `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 20 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 19 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
+- `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 16 files
-- `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 16 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 14 files

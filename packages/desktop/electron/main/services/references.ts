@@ -26,7 +26,7 @@ import {
 import { canonicalPlaces, namedSections, holdersOf, fieldGroups } from './holders.js'
 import { toBlock, toPlacement, type Ctx, type BlockRow } from './context.js'
 import { rawAll, pluckGet, pluckAll, countOr, rawGet } from './sql-rows.js'
-import { completeRows, IN_FIELDS_SQL } from './complete-rows.js'
+import { completeRows, PROPERTY_HOMES_SQL } from './complete-rows.js'
 import { buildAncestorPaths, pathParentId, pickCanonicalPlacement } from './ancestor-paths.js'
 import { notCode } from './code-blocks.js'
 import { madeHereCount, madeHerePlacements } from './place-pins.js'
@@ -282,7 +282,7 @@ export function getBlockReferences(
   // carries, and surfacing them produces phantom "Cloned in" entries.
   const blockTrashed = countOr(ctx.db, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
 
-  const fieldsParents = new Set(pluckAll<string>(ctx.db, `SELECT parent_id FROM placements WHERE block_id = ? AND ${IN_FIELDS_SQL}`, blockId))
+  const fieldsParents = new Set(pluckAll<string>(ctx.db, `SELECT parent_id FROM placements WHERE block_id = ? AND ${PROPERTY_HOMES_SQL}`, blockId))
   const cloneParentIds: Array<string | null> =
     blockTrashed > 0
       ? []
@@ -302,7 +302,8 @@ export function getBlockReferences(
           // Nor the Library entry, which filing makes
           // (docs/plans/library-home-clones.md, D3).
           .filter((pid) => pid !== LIBRARY_BLOCK_ID)
-          // Nor a tag's Fields, for a property: "Used by tags" lists it.
+          // Nor, for a property, the Properties anchor or a tag's Fields, Options
+          // or Template: "Used by tags" lists those.
           .filter((pid) => pid === null || !fieldsParents.has(pid))
 
   // Dedup parent ids while preserving order.

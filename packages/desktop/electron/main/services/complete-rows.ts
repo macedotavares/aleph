@@ -2,8 +2,8 @@
 // carriers, whether it is a clone, and the rows a list gets back whole
 // (docs/plans/split-placements.md, seam 5).
 
-import { LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, TAGS_BLOCK_ID, type RowFacts, type BlockWithPlacement, type Block } from '@aleph/shared'
-import { FIELDS_KIND } from '@aleph/org'
+import { LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, type RowFacts, type BlockWithPlacement, type Block } from '@aleph/shared'
+import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { countOr, rawAll } from './sql-rows.js'
@@ -61,14 +61,16 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
 }
 
 /**
- * A placement of a property definition under a tag's Fields container: the
- * tag lists it under "Used by tags" (`tag_properties`), so "Cloned in" leaves
- * it out. The row's count keeps it, since References lists it there (the
- * user's decision of 2026-09-30, kept 2026-11-25). Written for `placements`
- * with no alias.
+ * A placement of a property definition that is no place the user made it:
+ * under the Properties anchor, where every definition sits, or under a
+ * tag's Fields, Options or Template container. "Cloned in" leaves these
+ * out ("Used by tags" lists the tag containers). The row's count keeps the
+ * Fields places, since References lists them there (the user's decision of
+ * 2026-09-30, kept 2026-11-25). Written for `placements` with no alias.
  */
-export const IN_FIELDS_SQL = `(block_id IN (SELECT id FROM property_definitions)
-  AND parent_id IN (SELECT id FROM blocks WHERE kind = '${FIELDS_KIND}'))`
+export const PROPERTY_HOMES_SQL = `(block_id IN (SELECT id FROM property_definitions)
+  AND (parent_id = '${PROPERTIES_BLOCK_ID}'
+    OR parent_id IN (SELECT id FROM blocks WHERE kind IN ('${FIELDS_KIND}', '${OPTIONS_KIND}', '${TEMPLATE_KIND}'))))`
 
 /**
  * How many of each block's placements References never lists: its Library

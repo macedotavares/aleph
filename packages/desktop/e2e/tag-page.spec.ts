@@ -197,6 +197,29 @@ test.describe('a property placed in a tag\'s Fields', () => {
   })
 })
 
+test.describe('a property opened from a tag', () => {
+  test('lists no Properties anchor in Cloned in', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoTagsRoot(page)
+      await expand(page, 'task')
+      await expand(page, 'Fields')
+      await rowWithText(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(800)
+      await expect(page.locator('.hoist-title')).toContainText('status')
+
+      const section = page.locator('.references-section', { has: page.locator('.references-heading') })
+      const cloned = section.locator('.references-subsection').filter({ hasText: 'Cloned in' })
+      // The Properties anchor is every property's home, so it never shows.
+      await expect(cloned.locator('.references-entry')).toHaveCount(0)
+      await expect(cloned.filter({ hasText: 'Properties' })).toHaveCount(0)
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
 test.describe('parity case B — a property value is a block', () => {
   test('a value cell offers the same menu a block row offers', async () => {
     // Set by the user on 2026-09-22 as an acceptance test:
