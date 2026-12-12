@@ -1809,27 +1809,31 @@ tags, values, or a link to it.
   where they are. A choice takes no undo step. The tag's Template rows on
   those nodes, and the phone's half, are not built
   (`docs/plans/calendar-tags.md`, parts 3 to 5).
-- **Continuous scrolling** (VZ2, 2026-10-16), a switch in Settings ›
+- **Continuous scrolling** (VZ2, 2026-10-16; its end and folds, #1351, 2026-12-12), a switch in Settings ›
   Calendar, off by default and kept in the workspace's settings: the Calendar's own page is
-  every date in one list, newest first, opening with today's heading under
-  the trail, a week of days ahead above it. Past that week the list holds
-  only the days that exist, each under a line saying how far ahead it is
-  ("In 4 weeks"), and its top offers "Pick a later day…"; a date
-  picked past the week, there or from the trail's picker, has its day made
-  and takes its place among them. Next day from the week's last day grows
-  the list by that day. Every way to a day shows it in the list:
-  a link or a mention, a Date value, a crumb, a day on a month's page, a
-  pin, the graph, the sidebar's Calendar and Cmd+Shift+1 (today), and Back and
-  Forward into a day's view; one list serves them, so a way to another day
-  only scrolls it. Each day is its row, open, in a heading's dress: its name
-  (a click brings it under the trail), its fields, its rows, a + row and
-  its References. A date with no day shows its heading, muted,
-  and a + row; writing there makes the day. Previous day, Today, Next day
-  and the picker sit on the sticky trail's line and count from the day at
-  it, Previous and Next as their chevrons alone, so the path has the room;
-  the trail names the day once its heading has scrolled under. The list
-  grows into the past as it nears its end. A past version (H2) keeps the
-  day's page. Select All covers the day the caret is in, every row of it,
+  its days in one list, newest first, opening with today's heading under
+  the trail. Every date shows from a week before today to a week after it.
+  Past that week ahead the list holds only the days that exist, each under a
+  line saying how far ahead it is ("In 4 weeks"), and its top offers "Pick a
+  later day…". Before the week back it holds the days that exist and the empty
+  dates between them; a run of three or more empty dates shows as one line,
+  "12 days with nothing written, 3–14 September", with "Pick a day…" beside
+  it. The list ends at its oldest day, with "Pick an earlier day…" under it,
+  and its scroll ends with that day under the trail. A date the list doesn't
+  show, picked or stepped to, shows as a day never made, and nothing is
+  written until a row is. Every way to a day shows it in the list: a link or a
+  mention, a Date value, a crumb, a day on a month's page, a pin, the graph,
+  the sidebar's Calendar and Cmd+Shift+1 (today), and Back and Forward into a
+  day's view; one list serves them, so a way to another day only scrolls it.
+  Each day is its row, open, in a heading's dress: its name (a click brings it
+  under the trail), its fields, its rows, a + row and its References. A date
+  with no day shows its heading, muted, and a + row; writing there makes the
+  day. Previous day, Today, Next day and the picker sit on the sticky trail's
+  line and count from the day at it, Previous and Next as their chevrons
+  alone, so the path has the room. A step glides to a day already drawn and
+  lands at once on one further off; a date picked far away fades in. The trail
+  names the day once its heading has scrolled under. A past version (H2) keeps
+  the day's page. Select All covers the day the caret is in, every row of it,
   and no other day; with no caret it selects nothing (§11.4, Cmd+A).
 - **Titles**: "Calendar", "2026", "September 2026", "Friday, 25 September".
   Today's reads as its date too, with a marker beside it, "Today" in the

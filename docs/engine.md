@@ -1920,8 +1920,8 @@ adding such a state. The open drops the blocks the files leave out and makes aga
 links, names or holds as a value, the writer's `isEmptyCalendarSubtree`) is
 gone at the next open, as a load of the files leaves it out (backlog #1350):
 the kept open drops it with what else the last save left out (`org_unwritten`,
-`compactUnwritten`), and a rebuild from the files makes none. The Calendar's list
-then shows its date as a day never made. One the Trash's rows name as their
+`compactUnwritten`), and a rebuild from the files makes none. The continuous calendar
+then shows its date as a day never made, folds it into a run of empty dates, or ends above it when it was the oldest (`docs/plans/continuous-calendar-reach.md`). One the Trash's rows name as their
 place stays, since a load makes it again for them to go back to (`graftTrash`):
 the trash file's render counts it as held (`RenderedTrash.held`). While a
 session runs, a day it made stays, and so does one the swap behind the window

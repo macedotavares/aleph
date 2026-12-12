@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react'
-import { addDays, dateParts, isoOf } from '../lib/day-stream.js'
+import { addDays, dateParts, isoOf, isoOfParts } from '../lib/day-stream.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
 import type { DayStreamHandle } from './DayStream.js'
@@ -11,8 +11,6 @@ import { Button } from './buttons/Button.js'
 // newest first, so the day before is below and the day after above.
 // Previous and Next show their chevrons alone, leaving the path the room
 // (your answer, 2026-10-16); their words are the tooltip and the name.
-
-const pad = (n: number) => String(n).padStart(2, '0')
 
 export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | null> }) {
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
@@ -72,7 +70,7 @@ export function DayControls({ stream }: { stream: RefObject<DayStreamHandle | nu
           selected={pickerSelected}
           onPick={(y, m, d) => {
             closePicker()
-            stream.current?.goTo(`${y}-${pad(m)}-${pad(d)}`)
+            stream.current?.goTo(isoOfParts(y, m, d))
           }}
           onClose={closePicker}
           triggerRef={pickerButtonRef}

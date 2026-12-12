@@ -5,34 +5,16 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { dayBlockId, present } from '@aleph/shared'
+import { dayBlockId } from '@aleph/shared'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { deleteTheEntryForGood, trashBlock } from './trash.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { drawer } from '../test-support/org-headings.js'
+import { MONTHS, dated, madeDay, neverMade, pad } from './calendar-days.js'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first.
 await awayFromMidnight()
-
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** The date `offset` days from today, on the test's clock. */
-function dated(offset: number) {
-  const d = new Date()
-  d.setHours(12, 0, 0, 0)
-  d.setDate(d.getDate() + offset)
-  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), weekday: present(DAYS[d.getDay()]) }
-}
-
-/** A day's name as its heading reads it: "Friday, 16 October", with its year when it is another. */
-function dayName(offset: number): string {
-  const t = dated(offset)
-  const year = t.y === new Date().getFullYear() ? '' : ` ${String(t.y)}`
-  return `${t.weekday}, ${t.d} ${String(MONTHS[t.m - 1])}${year}`
-}
 
 /** A day's datetree heading, `2026-09-25 Friday`. */
 function heading(offset: number): string {
@@ -75,13 +57,6 @@ async function continuous(page: Page): Promise<void> {
   await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
   await expect(page.locator('.day-stream')).toBeVisible()
 }
-
-/** A day the index holds, shown as its row, open as a heading. */
-const madeDay = (page: Page, offset: number) =>
-  page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(offset) }) })
-/** A date with no day: its muted heading and a + row. */
-const neverMade = (page: Page, offset: number) =>
-  page.locator('.day-stream-day.is-empty', { has: page.locator('.day-heading-label', { hasText: dayName(offset) }) })
 
 test('a day emptied of its rows shows as never made after a relaunch, and writing there makes it again with its date’s id', async () => {
   const ws = await launchWith(ORG)

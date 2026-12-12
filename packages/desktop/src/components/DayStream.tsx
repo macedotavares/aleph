@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { memo, useCallback, useId, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay, present } from '@aleph/shared'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
@@ -7,26 +7,27 @@ import { useDayPreload } from '../hooks/useDayPreload.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { VIEW_AGAIN_EVENT, isCalendarDayView, useNavigationContext, type AppView } from '../contexts/NavigationContext.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { useRowList } from '../contexts/RowsModelContext.js'
+import { useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { localDataService } from '../services/local-data-service.js'
+import { trailLine } from '../hooks/useStickyTrail.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { outlineScroller } from '../lib/edge-scroll.js'
 import { MOTION } from '../lib/motion.js'
 import { RANK } from '../lib/visible-rows.js'
 import {
+  FUTURE_DAYS,
   addDays,
   aheadLabel,
   dateParts,
+  dayIndex,
   dayList,
   entryDate,
-  entryIndex,
-  initialRange,
+  entryHolding,
+  foldLabel,
   isoOf,
-  listCount,
-  rangeGrownDown,
-  rangeHolding,
+  isoOfParts,
+  type DayFold,
   type DayList,
-  type DayRange,
 } from '../lib/day-stream.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
 import { Icon } from './Icon.js'
@@ -37,17 +38,23 @@ import { ReferencesSection } from './ReferencesSection.js'
 import { RowWindow, type RowWindowHandle } from './outliner/RowWindow.js'
 import { Button } from './buttons/Button.js'
 
-// The continuous calendar (VZ2, docs/plans/virtualization.md): every date in
+// The continuous calendar (VZ2, docs/plans/virtualization.md): the days in
 // one list, newest first, today's heading under the trail when it opens.
 // Each day is its own row, the one the month's page lists (rule §10),
 // dressed as a heading (`dayHeading`) and open, with its + row and its
 // References after its rows. A date with no day in the file shows
-// as its heading and a + row; writing there makes the day. The list is
-// windowed (`RowWindow`): a day mounts, and loads its rows, as it nears the
-// screen.
+// as its heading and a + row; writing there makes the day. The list holds
+// every date a week either side of today, and past that the days that exist
+// and the empty dates between them, a run of three or more as one fold; it
+// ends at its oldest day (`lib/day-stream.ts`,
+// docs/plans/continuous-calendar-reach.md). The list is windowed
+// (`RowWindow`): a day mounts, and loads its rows, as it nears the screen.
 
 /** A day's height before it is measured: its heading and its + row. */
 const DAY_ESTIMATE_PX = 120
+
+/** A fold's, and the end's, before they are measured: a line and the room around it. */
+const EDGE_ESTIMATE_PX = 48
 
 /**
  * How far past each edge of the view days mount, in pixels: about a screen.
@@ -77,9 +84,11 @@ export interface DayStreamHandle {
   /** The date of the day at the trail's line. */
   current: () => string
   /**
-   * Bring a date's heading under the trail, gliding when it is near. A
-   * date the list doesn't hold, ahead of its week, opens its own page;
-   * `step`, Next day from the list's top, grows the list by that day.
+   * Bring a date's heading under the trail. A date the list shows glides
+   * when it is near and fades when it is far. A date it doesn't show (past
+   * the week ahead, inside a fold, before its end) is revealed: it joins the
+   * list for the session as a day never made, and nothing is written.
+   * `step`, a press of Previous or Next day, never fades.
    */
   goTo: (iso: string, opts?: { step?: boolean }) => void
   /** A day's path from Calendar, its year and month, for a walk from a row in it. */
@@ -94,10 +103,11 @@ interface Anchor {
 }
 
 /**
- * The range, the heights measured and the day the view stood on, kept for
- * the next mount: Back and Forward come back to that day, at that depth.
+ * The dates revealed, the heights measured and the day the view stood on,
+ * kept for the next mount: Back and Forward come back to that day, at that
+ * depth.
  */
-let kept: { range: DayRange; measurements: VirtualItem[]; anchor: Anchor | null } | null = null
+let kept: { shown: ReadonlySet<string>; measurements: VirtualItem[]; anchor: Anchor | null } | null = null
 
 /** How long a glide to a near day runs: the motion language's slow step. */
 const GLIDE_MS = MOTION.flow * 1000
@@ -169,27 +179,32 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   // Each day's date by its block, every copy of a date included.
   const dateOfDay = useMemo(() => new Map((days ?? []).map((d) => [d.blockId, d.iso])), [days])
 
-  const [range, setRange] = useState<DayRange | null>(() => kept?.range ?? null)
-  useEffect(() => {
-    if (days !== null && range === null) setRange(initialRange(today, days.map((d) => d.iso)))
-  }, [days, range, today])
+  // The dates revealed this session: a date the list didn't show, picked or
+  // stepped to, shown as a day never made.
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => kept?.shown ?? new Set())
+  const shownRef = useRef(shown)
+  shownRef.current = shown
 
-  // Every date from a week ahead down, and above them the days further
-  // ahead that exist (your answer, 2026-10-16).
-  const list = useMemo<DayList | null>(() => (range === null ? null : dayList(range, [...byDate.keys()])), [range, byDate])
+  // Every date a week either side of today, the days that exist and the
+  // dates between them past it, the days ahead of the week above (your
+  // answer, 2026-10-16), and the end.
+  const top = useMemo(() => addDays(today, FUTURE_DAYS), [today])
+  const list = useMemo<DayList | null>(
+    () => (days === null ? null : dayList(today, days.map((d) => d.iso), shown)),
+    [days, shown, today],
+  )
+  const ready = list !== null
   const keys = useMemo(() => {
     if (list === null) return []
-    const out: string[] = []
-    const count = listCount(list)
-    for (let i = 0; i < count; i++) {
-      const iso = entryDate(list, i)
-      out.push(byDate.get(iso)?.placementId ?? emptyDayKey(iso))
-    }
-    return out
+    return list.entries.map((entry) => {
+      if (entry.kind === 'fold') return foldKey(entry)
+      if (entry.kind === 'end') return END_KEY
+      return byDate.get(entry.iso)?.placementId ?? emptyDayKey(entry.iso)
+    })
   }, [list, byDate])
   const blockIds = useMemo(
-    () => (list === null ? [] : keys.map((_, i) => byDate.get(entryDate(list, i))?.blockId ?? null)),
-    [list, keys, byDate],
+    () => (list === null ? [] : list.entries.map((entry) => (entry.kind === 'date' ? byDate.get(entry.iso)?.blockId ?? null : null))),
+    [list, byDate],
   )
   // The days are the page's top-level rows in the visible-rows model.
   useRowList([RANK.children], keys)
@@ -213,12 +228,12 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     const span = spanRef.current
     const l = listRef.current
     if (span === null || l === null) return
-    const count = listCount(l)
     const ahead: CalendarDay[] = []
     const mounted = new Set<string>()
     for (let i = span.first - DAY_READ_AHEAD; i <= span.last + DAY_READ_AHEAD; i++) {
-      if (i < 0 || i >= count) continue
-      const day = byDateRef.current.get(entryDate(l, i))
+      const entry = l.entries[i]
+      if (entry?.kind !== 'date') continue
+      const day = byDateRef.current.get(entry.iso)
       if (day === undefined) continue
       if (i >= span.first && i <= span.last) mounted.add(day.blockId)
       else ahead.push(day)
@@ -228,10 +243,10 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     if (ahead.length > 0 || unmounted.length > 0) preload(ahead, unmounted)
   }, [preload])
 
-  /** A date's entry in the list as it is now, or null. */
+  /** The entry holding a date as the list is now: its own, or the fold it is in; null past the list's end. */
   const indexOf = useCallback((iso: string): number | null => {
     const l = listRef.current
-    return l === null ? null : entryIndex(l, iso)
+    return l === null ? null : entryHolding(l, iso)
   }, [])
 
   /** The mounted entry at an index, if it is mounted. */
@@ -240,8 +255,6 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   }, [containerRef])
 
   // Where the view stands, read as it scrolls, so a remount can come back.
-  const rangeRef = useRef(range)
-  rangeRef.current = range
   const anchorRef = useRef<Anchor | null>(null)
   /** Where a jump under way lands, and until when it counts as under way. */
   const aimRef = useRef<{ iso: string; until: number } | null>(null)
@@ -259,6 +272,39 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     }
     return null
   }, [scroller, containerRef])
+
+  // The room under the end, so the furthest scroll puts the oldest day's
+  // heading at the trail's line, where every jump lands a day: Previous and
+  // Next count from the day at the line, and the trail names it.
+  const [endRoom, setEndRoom] = useState(0)
+  const streamRef = useRef<HTMLDivElement>(null)
+  const measureEnd = useCallback(() => {
+    const s = scroller()
+    const l = listRef.current
+    const w = windowRef.current
+    if (s === null || l === null || w === null) return
+    const last = l.entries.length - 1
+    const trail = s.querySelector<HTMLElement>('.sticky-trail')
+    const line = trail === null ? scrollPadding(s) : trailLine(trail, s).line - s.getBoundingClientRect().top
+    const room = Math.max(0, s.clientHeight - line - w.sizeOf(last - 1) - w.sizeOf(last))
+    setEndRoom((prev) => (Math.abs(prev - room) > 0.5 ? room : prev))
+  }, [scroller])
+  /** The span reaches the list's last two entries: the room's measure is current. */
+  const nearEnd = useCallback((last: number): boolean => {
+    const l = listRef.current
+    return l !== null && last >= l.entries.length - 2
+  }, [])
+  useEffect(() => {
+    const s = scroller()
+    const stream = streamRef.current
+    if (s === null) return
+    const observer = new ResizeObserver(measureEnd)
+    observer.observe(s)
+    if (stream !== null) observer.observe(stream)
+    return () => { observer.disconnect() }
+  }, [scroller, measureEnd, ready])
+  useEffect(() => { measureEnd() }, [list, measureEnd])
+
   useEffect(() => {
     const s = scroller()
     if (s === null) return
@@ -269,6 +315,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         frame = 0
         anchorRef.current = readAnchor() ?? anchorRef.current
         readAhead()
+        if (spanRef.current !== null && nearEnd(spanRef.current.last)) measureEnd()
       })
     }
     s.addEventListener('scroll', onScroll, { passive: true })
@@ -276,12 +323,11 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       s.removeEventListener('scroll', onScroll)
       if (frame !== 0) cancelAnimationFrame(frame)
     }
-  }, [scroller, readAnchor, readAhead])
+  }, [scroller, readAnchor, readAhead, measureEnd, nearEnd])
 
   // Kept for the next mount, as the list unmounts.
   useEffect(() => () => {
-    const r = rangeRef.current
-    if (r !== null) kept = { range: r, measurements: windowRef.current?.snapshot() ?? [], anchor: anchorRef.current }
+    if (listRef.current !== null) kept = { shown: shownRef.current, measurements: windowRef.current?.snapshot() ?? [], anchor: anchorRef.current }
   }, [])
   const initialMeasurements = useMemo(() => kept?.measurements, [])
 
@@ -300,7 +346,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
       s.removeEventListener('pointerdown', stop)
       window.removeEventListener('keydown', stop, true)
     }
-  }, [scroller, range])
+  }, [scroller, ready])
 
   /**
    * Holds the entry `offset` pixels above the line, frame after frame while
@@ -376,25 +422,48 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     requestAnimationFrame(frame)
   }, [scroller, entryOf, place, settle, indexOf])
 
-  const jump = useCallback((index: number, iso: string) => {
+  /**
+   * To an entry the list shows: a glide when it is mounted; else at once for
+   * a step, and under a fade for a pick, which may be far, its days loading
+   * as it shows.
+   */
+  const jump = useCallback((index: number, iso: string, step: boolean) => {
     aimRef.current = { iso, until: performance.now() + GLIDE_MS + 200 }
     if (entryOf(index) !== null) {
       if (reducedMotion?.matches === true) place(iso, 0)
       else glide(iso)
       return
     }
-    // Far: the view fades over the jump, and the days around it load as it shows.
-    crossFade(() => { place(iso, 0) })
+    if (step) place(iso, 0)
+    else crossFade(() => { place(iso, 0) })
   }, [entryOf, place, glide, crossFade])
 
-  // A date beyond the range grows it first, then lands once it renders.
-  const pending = useRef<string | null>(null)
+  // A date revealed lands once the list holding it renders: by the glide when
+  // a step's entry is drawn in the same commit, else at once.
+  const pending = useRef<{ iso: string; how: 'step' | 'pick' } | null>(null)
   useLayoutEffect(() => {
-    const iso = pending.current
-    if (iso === null || list === null) return
+    const want = pending.current
+    if (want === null || list === null) return
     pending.current = null
-    place(iso, 0)
-  }, [list, place])
+    const index = dayIndex(list, want.iso)
+    if (want.how === 'step' && index !== null && entryOf(index) !== null && reducedMotion?.matches !== true) glide(want.iso)
+    else place(want.iso, 0)
+  }, [list, place, glide, entryOf])
+
+  /**
+   * A date the list doesn't show joins it for the session, as a day never
+   * made, and the list lands on it: a pick under one fade, a step with none.
+   * Nothing is written.
+   */
+  const reveal = useCallback((iso: string, how: 'step' | 'pick') => {
+    aimRef.current = { iso, until: performance.now() + GLIDE_MS + 200 }
+    const apply = () => {
+      pending.current = { iso, how }
+      setShown((s) => (s.has(iso) ? s : new Set(s).add(iso)))
+    }
+    if (how === 'pick') crossFade(apply)
+    else apply()
+  }, [crossFade])
 
   // Opened anew, the list shows today's heading under the trail; arrived by
   // Back or Forward, the day the view stood on, as deep in it as it was.
@@ -406,7 +475,7 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
   useLayoutEffect(() => {
     // Placed once the days are read: the days ahead of the week come
     // with them, and move every index below them.
-    if (range === null || list === null || days === null || placed.current) return
+    if (list === null || days === null || placed.current) return
     // A day just made (a date picked far ahead) is read again before landing.
     if (landingDayId !== null && !dateOfDay.has(landingDayId) && refreshedFor.current !== landingDayId) {
       refreshedFor.current = landingDayId
@@ -417,19 +486,13 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     handledView.current = view
     const anchor = lastMove !== 'push' ? kept?.anchor ?? null : null
     const land = landingDayId !== null && (lastMove === 'push' || anchor === null) ? dateOfDay.get(landingDayId) ?? null : null
-    // Asked for further back than the list reaches, the list grows to it first.
-    if (land !== null && land < range.bottom) {
-      pending.current = land
-      setRange(rangeHolding(range, land))
-      return
-    }
     const wanted = land !== null ? { iso: land, offset: 0 } : anchor ?? { iso: today, offset: 0 }
-    // A date the list doesn't hold (ahead, between its days) lands on today.
-    const at = entryIndex(list, wanted.iso) !== null ? wanted : { iso: today, offset: 0 }
+    // A date the list doesn't hold (ahead, past its end) lands on today.
+    const at = entryHolding(list, wanted.iso) !== null ? wanted : { iso: today, offset: 0 }
     // A frame on: the outline's container, which finds the scroller, takes
     // its ref after the effects of the rows inside it.
     requestAnimationFrame(() => { place(at.iso, at.offset) })
-  }, [range, list, days, dateOfDay, landingDayId, lastMove, today, place, refresh, view])
+  }, [list, days, dateOfDay, landingDayId, lastMove, today, place, refresh, view])
 
   /**
    * The date of the day at the trail's line; while a jump is under way, the
@@ -441,41 +504,15 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     return readAnchor()?.iso ?? today
   }, [readAnchor, today])
 
-  /**
-   * A date ahead of the week the list doesn't hold: its day, made if
-   * needed as a step makes one, takes its place among the days ahead.
-   */
-  const makeDay = useCallback(async (iso: string) => {
-    const [y, m, d] = dateParts(iso)
-    await localDataService.getOrCreateDate(y, m, d)
-    await refresh()
-    pending.current = iso
-    aimRef.current = { iso, until: performance.now() + GLIDE_MS + 200 }
-    setRange((r) => (r === null ? r : { ...r }))
-  }, [refresh])
-
-  /** A date's heading under the trail: gliding to a mounted one, a fade to a far one. */
+  /** A date's heading under the trail: gliding to a mounted one, a fade to a far pick, a date not shown revealed. */
   const goTo = useCallback((iso: string, opts?: { step?: boolean }) => {
-    const r = rangeRef.current
     const l = listRef.current
-    if (r === null || l === null) return
-    const index = entryIndex(l, iso)
-    if (index !== null) {
-      jump(index, iso)
-      return
-    }
-    // Further back than the list reaches, or Next day from its top: the
-    // list grows to it first.
-    if (iso < r.bottom || (opts?.step === true && iso === addDays(r.top, 1))) {
-      pending.current = iso
-      aimRef.current = { iso, until: performance.now() + GLIDE_MS + 200 }
-      setRange(rangeHolding(r, iso))
-      return
-    }
-    // Ahead of the week, a date the list doesn't hold: its day joins
-    // the days ahead, and the list lands on it.
-    void makeDay(iso)
-  }, [jump, makeDay])
+    if (l === null) return
+    const step = opts?.step === true
+    const index = dayIndex(l, iso)
+    if (index !== null) jump(index, iso, step)
+    else reveal(iso, step ? 'step' : 'pick')
+  }, [jump, reveal])
 
   // A new view while the list shows: a way to a day (a link, a crumb, the
   // graph) lands on it, and the Calendar's own (the sidebar, Today) on
@@ -530,43 +567,50 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
     return () => { window.removeEventListener(VIEW_AGAIN_EVENT, onAgain) }
   }, [goTo])
 
-  // Near the bottom, a year more of the past.
   const onShown = useCallback((first: number, last: number) => {
     spanRef.current = { first, last }
     readAhead()
-    const far = listRef.current?.far.length ?? 0
-    setRange((r) => (r === null ? r : rangeGrownDown(r, last - far)))
-  }, [readAhead])
+    if (nearEnd(last)) measureEnd()
+  }, [readAhead, nearEnd, measureEnd])
+
+  const estimateAt = useCallback(
+    (i: number) => (list?.entries[i]?.kind === 'date' ? DAY_ESTIMATE_PX : EDGE_ESTIMATE_PX),
+    [list],
+  )
 
   const render = useCallback((index: number) => {
-    if (list === null) return null
-    const iso = entryDate(list, index)
-    const day = byDate.get(iso)
-    const shown = day === undefined ? (
-      <EmptyDay iso={iso} today={iso === today} refresh={refresh} />
+    const entry = list?.entries[index]
+    if (list === null || entry === undefined) return null
+    if (entry.kind === 'fold') return <FoldLine fold={entry} onPick={goTo} />
+    if (entry.kind === 'end') return <EndOfDays oldest={entryDate(list, index)} onPick={goTo} />
+    const day = byDate.get(entry.iso)
+    const shownDay = day === undefined ? (
+      <EmptyDay iso={entry.iso} today={entry.iso === today} refresh={refresh} />
     ) : (
-      <StreamDay day={day} today={iso === today} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} onOpen={goTo} />
+      <StreamDay day={day} today={entry.iso === today} onHoist={onHoist} onNavigateAbsolute={onNavigateAbsolute} onOpen={goTo} />
     )
     // A day past the week says how far ahead it is, over its heading.
-    return index < list.far.length ? (
+    return entry.ahead ? (
       <>
-        <div className="day-stream-ahead">{aheadLabel(today, iso)}</div>
-        {shown}
+        <div className="day-stream-ahead">{aheadLabel(today, entry.iso)}</div>
+        {shownDay}
       </>
-    ) : shown
+    ) : shownDay
   }, [list, byDate, today, refresh, onHoist, onNavigateAbsolute, goTo])
 
-  if (range === null || list === null) return null
+  if (list === null) return null
   return (
     // A day stands at the estimate (`--day-estimate`, outliner.css) only if
     // it is skipped before any layout recorded its height.
-    <div className="day-stream" style={{ '--day-estimate': `${DAY_ESTIMATE_PX}px` } as CSSProperties}>
-      <LaterDays after={range.top} onPick={goTo} />
+    <div ref={streamRef} className="day-stream" style={{ '--day-estimate': `${DAY_ESTIMATE_PX}px` } as CSSProperties}>
+      <div className="day-stream-later">
+        <PickDayButton className="day-stream-later-btn" label="Pick a later day…" selected={addDays(top, 1)} onPick={goTo} />
+      </div>
       <RowWindow
         keys={keys}
         blockIds={blockIds}
         render={render}
-        estimate={DAY_ESTIMATE_PX}
+        estimate={estimateAt}
         overscanPx={DAY_OVERSCAN_PX}
         keepPx={DAY_KEEP_PX}
         skipOffscreen
@@ -574,47 +618,119 @@ export function DayStream({ onHoist, onNavigateAbsolute, handle, landingDayId }:
         onShown={onShown}
         handle={windowRef}
       />
+      <div className="day-stream-end-room" style={{ height: endRoom }} aria-hidden="true" />
     </div>
   )
 }
 
+interface PickDayButtonProps {
+  label: string
+  className: string
+  /** The date the picker opens on. */
+  selected: string
+  onPick: (iso: string) => void
+  /** Makes the button a stop the arrows reach, under this key in the list's model. */
+  stopKey?: string
+  describedBy?: string
+  title?: string
+}
+
 /**
- * The list's top: the days further ahead are the picker's (your answer,
- * 2026-10-16), and a date picked there opens its own page.
+ * The text button that opens a date picker, at the list's top, in a fold and
+ * at its end (rule §10: one button). A date picked goes to `onPick`; a picker
+ * opened from the keyboard focuses its day, and Escape gives the focus back.
  */
-function LaterDays({ after, onPick }: { after: string; onPick: (iso: string) => void }) {
+function PickDayButton({ label, className, selected, onPick, stopKey, describedBy, title }: PickDayButtonProps) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const [fromKeys, setFromKeys] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const [y, m, d] = dateParts(addDays(after, 1))
+  const ctx = useOutlinerContext()
+  useRowStop(stopKey, buttonRef)
+  const [y, m, d] = dateParts(selected)
   return (
-    <div className="day-stream-later">
+    <>
       <Button
         variant="text"
         ref={buttonRef}
-        className="day-stream-later-btn"
+        className={`day-stream-pick ${className}`}
+        data-row-stop={stopKey === undefined ? undefined : ''}
+        aria-describedby={describedBy}
+        title={title}
+        // A stop for the arrows: they leave it as they leave an empty day's + row.
+        onKeyDown={(e) => {
+          if (stopKey === undefined || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+          e.preventDefault()
+          if (e.key === 'ArrowUp') ctx.focusPrev()
+          else ctx.focusNext()
+        }}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
+          setFromKeys(e.detail === 0)
           setAnchor((prev) => (prev ? null : rect))
         }}
       >
         <Icon name="calendar_ltr" size={16} />
-        Pick a later day…
+        {label}
       </Button>
       {anchor && (
         <CalendarDatePicker
           anchorRect={anchor}
           selected={new Date(y, m - 1, d)}
+          focusOnOpen={fromKeys}
           onPick={(py, pm, pd) => {
             setAnchor(null)
-            onPick(`${String(py).padStart(4, '0')}-${String(pm).padStart(2, '0')}-${String(pd).padStart(2, '0')}`)
+            onPick(isoOfParts(py, pm, pd))
           }}
           onClose={() => { setAnchor(null) }}
+          onEscape={() => {
+            setAnchor(null)
+            buttonRef.current?.focus({ preventScroll: true })
+          }}
           triggerRef={buttonRef}
         />
       )}
+    </>
+  )
+}
+
+/** A run of dates never made, as one line and the button that picks one of them. */
+const FoldLine = memo(function FoldLine({ fold, onPick }: { fold: DayFold; onPick: (iso: string) => void }) {
+  const id = useId()
+  return (
+    <div className="day-stream-fold">
+      <span id={id} className="day-stream-fold-text">
+        {foldLabel(fold, new Date().getFullYear())}
+      </span>
+      <PickDayButton
+        className="day-stream-fold-btn"
+        label="Pick a day…"
+        title="Pick one of these days"
+        describedBy={id}
+        selected={fold.newest}
+        onPick={onPick}
+        stopKey={foldKey(fold)}
+      />
+    </div>
+  )
+})
+
+/** The list's end, under the oldest day: the picker for the days before it. */
+function EndOfDays({ oldest, onPick }: { oldest: string; onPick: (iso: string) => void }) {
+  return (
+    <div className="day-stream-end">
+      <PickDayButton className="day-stream-earlier-btn" label="Pick an earlier day…" selected={addDays(oldest, -1)} onPick={onPick} stopKey={END_KEY} />
     </div>
   )
 }
+
+/** A fold's key in the list and the model. */
+function foldKey(fold: DayFold): string {
+  return `stop:fold:${fold.oldest}`
+}
+
+/** The end's key in the list and the model. */
+const END_KEY = 'stop:days-end'
 
 /** A date with no day in the file: its key in the list and the model. */
 function emptyDayKey(iso: string): string {

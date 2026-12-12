@@ -26,7 +26,7 @@ const AT_REST: StickyTrail = { stuck: false, titleOut: false, rows: [] }
  * edge draws. A sticky offset counts from inside the scroller's padding. A
  * floating trail takes no room, and its path one line.
  */
-function trailLine(wrap: HTMLElement, scroller: HTMLElement): { top: number; line: number } {
+export function trailLine(wrap: HTMLElement, scroller: HTMLElement): { top: number; line: number } {
   const top =
     scroller.getBoundingClientRect().top +
     (parseFloat(getComputedStyle(scroller).paddingTop) || 0) +

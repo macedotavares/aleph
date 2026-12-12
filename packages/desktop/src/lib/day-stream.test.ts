@@ -1,21 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  FUTURE_DAYS,
-  GROW_DAYS,
-  addDays,
-  aheadLabel,
-  dateAt,
-  dayList,
-  daysBetween,
-  entryDate,
-  entryIndex,
-  initialRange,
-  isoOf,
-  listCount,
-  rangeCount,
-  rangeGrownDown,
-  rangeHolding,
-} from './day-stream.js'
+import { addDays, aheadLabel, dateRangeLabel, dayIndex, dayList, daysBetween, entryDate, entryHolding, foldLabel, isoOf, isoOfParts } from './day-stream.js'
 
 describe('the continuous calendar’s dates', () => {
   it('counts days across a change of the clocks and a leap day', () => {
@@ -43,41 +27,102 @@ describe('the continuous calendar’s dates', () => {
     }
   })
 
-  it('runs every date from a week ahead to a year before the oldest day', () => {
-    const range = initialRange('2026-10-16', ['2026-09-01', '2027-01-10', '2025-03-03'])
-    expect(range).toEqual({ top: addDays('2026-10-16', FUTURE_DAYS), bottom: '2024-03-03' })
-    expect(range.top).toBe('2026-10-23')
-    // With no days, a year before today.
-    expect(initialRange('2026-10-16', []).bottom).toBe('2025-10-16')
+  it('builds the list from a week ahead down, nothing but the dates when no day exists', () => {
+    const list = dayList('2026-10-16', [], new Set())
+    expect(list.entries).toHaveLength(16)
+    expect(list.entries[0]).toEqual({ kind: 'date', iso: '2026-10-23', ahead: false })
+    expect(list.entries[14]).toEqual({ kind: 'date', iso: '2026-10-09', ahead: false })
+    expect(list.entries[15]).toEqual({ kind: 'end' })
+    expect(dayIndex(list, '2026-10-16')).toBe(7)
+    expect(list.folds).toEqual([])
   })
 
-  it('lists the days past the week that exist above every date of the range, newest first', () => {
-    const range = { top: '2026-10-20', bottom: '2026-10-01' }
-    const list = dayList(range, ['2026-10-05', '2026-11-11', '2027-01-02', '2026-11-11', '2026-10-20'])
-    expect(list.far).toEqual(['2027-01-02', '2026-11-11'])
-    expect(rangeCount(range)).toBe(20)
-    expect(listCount(list)).toBe(22)
-    expect(entryDate(list, 0)).toBe('2027-01-02')
-    expect(entryDate(list, 1)).toBe('2026-11-11')
-    expect(entryDate(list, 2)).toBe('2026-10-20')
-    expect(entryDate(list, 6)).toBe('2026-10-16')
-    expect(dateAt(range, 4)).toBe('2026-10-16')
-    expect(entryIndex(list, '2026-11-11')).toBe(1)
-    expect(entryIndex(list, '2026-10-16')).toBe(6)
-    expect(entryIndex(list, '2026-10-01')).toBe(21)
-    // Between the range and a day ahead, and past either end: no entry.
-    expect(entryIndex(list, '2026-10-25')).toBeNull()
-    expect(entryIndex(list, '2026-09-30')).toBeNull()
+  it('folds a run of empty dates before the week back, and ends at the oldest day', () => {
+    const list = dayList('2026-10-16', ['2026-10-01', '2026-09-30', '2026-09-20', '2026-09-18'], new Set())
+    expect(list.entries).toHaveLength(23)
+    expect(list.entries[15]).toEqual({ kind: 'fold', newest: '2026-10-08', oldest: '2026-10-02', count: 7 })
+    expect(entryDate(list, 16)).toBe('2026-10-01')
+    expect(entryDate(list, 17)).toBe('2026-09-30')
+    expect(list.entries[18]).toEqual({ kind: 'fold', newest: '2026-09-29', oldest: '2026-09-21', count: 9 })
+    expect(list.entries.slice(19, 22).map((e) => (e.kind === 'date' ? e.iso : e.kind))).toEqual(['2026-09-20', '2026-09-19', '2026-09-18'])
+    expect(list.entries[22]).toEqual({ kind: 'end' })
+    expect(list.folds).toEqual([15, 18])
+    expect(entryHolding(list, '2026-10-05')).toBe(15)
+    expect(entryHolding(list, '2026-09-25')).toBe(18)
+    expect(entryHolding(list, '2026-09-19')).toBe(20)
+    expect(entryHolding(list, '2026-09-17')).toBeNull()
+    expect(entryHolding(list, '2026-10-17')).toBe(dayIndex(list, '2026-10-17'))
+    expect(dayIndex(list, '2026-10-05')).toBeNull()
+    expect(entryDate(list, 15)).toBe('2026-10-08')
+    expect(entryDate(list, 22)).toBe('2026-09-18')
   })
 
-  it('grows up by a step past its top, and into the past, never to a date the picker names ahead', () => {
-    const range = { top: '2026-10-20', bottom: '2026-10-01' }
-    expect(rangeHolding(range, '2026-10-10')).toBe(range)
-    expect(rangeHolding(range, '2026-10-21').top).toBe('2026-10-21')
-    expect(rangeHolding(range, '2026-01-01').bottom).toBe(addDays('2026-01-01', -GROW_DAYS))
-    const long = { top: '2026-10-20', bottom: '2024-10-20' }
-    expect(rangeGrownDown(long, 10)).toBe(long)
-    expect(rangeGrownDown(long, rangeCount(long) - 5).bottom).toBe(addDays('2024-10-20', -GROW_DAYS))
+  it('starts folding at three empty dates', () => {
+    const two = dayList('2026-10-16', ['2026-10-06'], new Set())
+    expect(two.entries.slice(15).map((e) => (e.kind === 'date' ? e.iso : e.kind))).toEqual(['2026-10-08', '2026-10-07', '2026-10-06', 'end'])
+    const three = dayList('2026-10-16', ['2026-10-05'], new Set())
+    expect(three.entries[15]).toEqual({ kind: 'fold', newest: '2026-10-08', oldest: '2026-10-06', count: 3 })
+    expect(three.entries).toHaveLength(18)
+  })
+
+  it('lists the days past the week ahead that exist above every date of the week, once each', () => {
+    const list = dayList('2026-10-16', ['2026-12-25', '2026-11-11', '2026-11-11', '2026-10-20'], new Set())
+    expect(list.entries.slice(0, 2)).toEqual([
+      { kind: 'date', iso: '2026-12-25', ahead: true },
+      { kind: 'date', iso: '2026-11-11', ahead: true },
+    ])
+    expect(list.entries.filter((e) => e.kind === 'date' && e.iso === '2026-10-20')).toHaveLength(1)
+    expect(entryDate(list, 2)).toBe('2026-10-23')
+    expect(entryDate(list, 16)).toBe('2026-10-09')
+    expect(list.entries[17]).toEqual({ kind: 'end' })
+    expect(list.entries.filter((e) => e.kind === 'date' && e.ahead)).toHaveLength(2)
+  })
+
+  it('splits a fold around a date revealed in it, and lists a revealed date ahead', () => {
+    const among = dayList('2026-10-16', ['2026-10-01'], new Set(['2026-10-05']))
+    expect(among.entries.slice(15).map((e) => (e.kind === 'date' ? e.iso : e.kind === 'fold' ? `fold ${e.count}` : e.kind))).toEqual([
+      'fold 3',
+      '2026-10-05',
+      'fold 3',
+      '2026-10-01',
+      'end',
+    ])
+    const below = dayList('2026-10-16', ['2026-10-01'], new Set(['2026-09-01']))
+    expect(below.entries.slice(15).map((e) => (e.kind === 'date' ? e.iso : e.kind === 'fold' ? `fold ${e.count}` : e.kind))).toEqual([
+      'fold 7',
+      '2026-10-01',
+      'fold 29',
+      '2026-09-01',
+      'end',
+    ])
+    expect(below.entries[16]).toMatchObject({ kind: 'date', iso: '2026-10-01' })
+    const fold = below.entries[17]
+    expect(fold).toEqual({ kind: 'fold', newest: '2026-09-30', oldest: '2026-09-02', count: 29 })
+    const ahead = dayList('2026-10-16', [], new Set(['2026-11-30']))
+    expect(ahead.entries[0]).toEqual({ kind: 'date', iso: '2026-11-30', ahead: true })
+  })
+
+  it('holds the list to the days that exist: a day decades back adds one fold', () => {
+    const list = dayList('2026-10-16', ['1986-10-16'], new Set())
+    expect(list.entries).toHaveLength(18)
+    expect(list.entries[15]).toMatchObject({ kind: 'fold', newest: '2026-10-08', oldest: '1986-10-17' })
+    expect(entryDate(list, 16)).toBe('1986-10-16')
+  })
+
+  it('words a range of dates and a fold', () => {
+    expect(dateRangeLabel('2026-09-03', '2026-09-14', 2026)).toBe('3–14 September')
+    expect(dateRangeLabel('2026-08-28', '2026-09-14', 2026)).toBe('28 August – 14 September')
+    expect(dateRangeLabel('2025-12-30', '2026-01-02', 2026)).toBe('30 December 2025 – 2 January 2026')
+    expect(dateRangeLabel('2024-09-03', '2024-09-14', 2026)).toBe('3–14 September 2024')
+    expect(dateRangeLabel('2024-08-28', '2024-09-14', 2026)).toBe('28 August – 14 September 2024')
+    expect(foldLabel({ kind: 'fold', count: 1204, oldest: '2023-01-01', newest: '2026-04-18' }, 2026)).toBe(
+      '1,204 days with nothing written, 1 January 2023 – 18 April 2026',
+    )
+  })
+
+  it('writes a date from its parts, the year padded to four digits', () => {
+    expect(isoOfParts(987, 1, 2)).toBe('0987-01-02')
+    expect(isoOfParts(2026, 3, 9)).toBe('2026-03-09')
   })
 
   it('says how far ahead a day is', () => {

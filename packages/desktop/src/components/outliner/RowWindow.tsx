@@ -33,6 +33,8 @@ export interface RowWindowHandle {
   offsetOf: (index: number) => number | null
   /** The entries measured so far, to give back as `initialMeasurements` on a remount. */
   snapshot: () => VirtualItem[]
+  /** An entry's height: as measured, else as estimated. */
+  sizeOf: (index: number) => number
 }
 
 /**
@@ -60,8 +62,12 @@ type WindowEntries =
 type RowWindowProps = WindowEntries & {
   /** The entry at `index`, the element the page renders without the window. */
   render: (index: number) => ReactNode
-  /** An entry's height before it is measured; a row's by default. */
-  estimate?: number | undefined
+  /**
+   * An entry's height before it is measured; a row's by default. A function
+   * answers by index, for entries of different kinds (the continuous
+   * calendar's days, its folds and its end).
+   */
+  estimate?: number | ((index: number) => number) | undefined
   /** Entries rendered beyond each edge of the view. */
   overscan?: number | undefined
   /**
@@ -132,7 +138,8 @@ export function RowWindow(props: RowWindowProps) {
   // and lets an edge go only once the range is `keep` entries past it.
   const keptRef = useRef<{ lo: number; hi: number } | null>(null)
   // An entry's height for the distances: measured, else the estimate.
-  const sizeRef = useRef<(index: number) => number>(() => estimate)
+  const estimateOf = useCallback((index: number) => (typeof estimate === 'function' ? estimate(index) : estimate), [estimate])
+  const sizeRef = useRef<(index: number) => number>(estimateOf)
   const rangeExtractor = useCallback(
     (range: Range) => {
       let base = defaultRangeExtractor(range)
@@ -163,7 +170,7 @@ export function RowWindow(props: RowWindowProps) {
   const virtualizer = useVirtualizer({
     count,
     getScrollElement,
-    estimateSize: () => estimate,
+    estimateSize: estimateOf,
     overscan: overscanPx === undefined ? overscan : 0,
     scrollMargin,
     getItemKey: (index) => keyAt(index),
@@ -180,7 +187,7 @@ export function RowWindow(props: RowWindowProps) {
   // the top grows below it, and isn't followed.
   // This is the virtualizer's own rule (3.14), its offset with the
   // adjustments not yet applied, less its condition on the direction.
-  sizeRef.current = (index) => virtualizer.measurementsCache[index]?.size ?? estimate
+  sizeRef.current = (index) => virtualizer.measurementsCache[index]?.size ?? estimateOf(index)
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
     const own = instance as unknown as { getScrollOffset: () => number; scrollAdjustments: number }
     const offset = own.getScrollOffset() + own.scrollAdjustments
@@ -196,7 +203,8 @@ export function RowWindow(props: RowWindowProps) {
   useImperativeHandle(handle, () => ({
     offsetOf: (index) => virtualizer.getOffsetForIndex(index, 'start')?.[0] ?? null,
     snapshot: () => virtualizer.takeSnapshot(),
-  }), [virtualizer])
+    sizeOf: (index) => virtualizer.measurementsCache[index]?.size ?? estimateOf(index),
+  }), [virtualizer, estimateOf])
 
   // The offset, measured as the list mounts and whenever the scroller's
   // content changes height: the title's tags, an opened properties table

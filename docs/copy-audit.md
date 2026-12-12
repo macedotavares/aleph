@@ -665,3 +665,14 @@ Added 2026-12-11 with FX5 (`docs/plans/fx5-formulas-in-a-sentence.md`, step 6), 
 | --- | --- | --- | --- | --- | --- | --- |
 | FS1 | AI apps · the guide | helper | A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Read by an app, not shown in the window. Follows F10, the line on formula nodes. |
 | FS2 | AI apps · read_node’s description | helper | For a sentence that holds formulas, each with its value. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Follows F11’s sentence in the same description. |
+
+## The continuous calendar's end and folds (#1351)
+
+Added 2026-12-12 with #1351 (`docs/plans/continuous-calendar-reach.md`), written with the UX copy skill against the guide. Row 178's "Pick a later day…" moves into the same button and keeps its words.
+
+| # | Where in the app | Kind | String | Component | Source | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| CR1 | Calendar › continuous list › a folded run | label | {n} days with nothing written, {range} | DayStream (`foldLabel`) | [day-stream.ts](../packages/desktop/src/lib/day-stream.ts) | n is 3 or more, with thousands separators; the range "3–14 September", "28 August – 14 September", "30 December 2025 – 2 January 2026", the year only outside this one |
+| CR2 | same | prompt | Pick a day… | DayStream (`FoldLine`) | [DayStream.tsx](../packages/desktop/src/components/DayStream.tsx) | opens the date picker, so it ends in … |
+| CR3 | same | tooltip | Pick one of these days | DayStream (`FoldLine`) | [DayStream.tsx](../packages/desktop/src/components/DayStream.tsx) | a phrase naming the action |
+| CR4 | Calendar › continuous list › its end | prompt | Pick an earlier day… | DayStream (`EndOfDays`) | [DayStream.tsx](../packages/desktop/src/components/DayStream.tsx) | the Inbox's words; "Pick and earlier day…" read as a typo |

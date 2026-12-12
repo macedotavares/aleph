@@ -38,6 +38,9 @@ interface CalendarDatePickerProps {
   // Which days can be picked; the rest are greyed out (a past version's
   // days, 2026-10-18). Every day when absent.
   isDayOpen?: (year: number, month: number, day: number) => boolean
+  // Opened from the keyboard: its selected day takes the focus (else today,
+  // else the month's first open day), so the keys the press began carry on.
+  focusOnOpen?: boolean
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -84,6 +87,7 @@ export function CalendarDatePicker({
   footer,
   keepOnScroll = false,
   isDayOpen,
+  focusOnOpen = false,
 }: CalendarDatePickerProps) {
   const today = new Date()
   const initial = selected ?? today
@@ -104,6 +108,15 @@ export function CalendarDatePicker({
     el.style.top = `${anchorRect.bottom + POPUP_GAP}px`
     return float({ getBoundingClientRect: () => anchorRect }, el).stop
   }, [anchorRect])
+
+  useLayoutEffect(() => {
+    if (!focusOnOpen) return
+    const cell =
+      ref.current?.querySelector<HTMLElement>('.calendar-date-picker-cell.is-selected:not(:disabled)') ??
+      ref.current?.querySelector<HTMLElement>('.calendar-date-picker-cell.is-today:not(:disabled)') ??
+      ref.current?.querySelector<HTMLElement>('.calendar-date-picker-cell:not(.is-empty):not(:disabled)')
+    cell?.focus({ preventScroll: true })
+  }, [focusOnOpen])
 
   useDismiss(ref, onClose, { trigger: triggerRef, closeOnScroll: !keepOnScroll, ...(onEscape ? { onEscape } : {}) })
 

@@ -43,10 +43,10 @@ Showing 50 of 718, most imported first.
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
 - `ChangeSet` (interface) packages/shared/src/types/change-set.ts, 16 files
 - `ValuesMode` (type) packages/shared/src/types/block.ts, 16 files
+- `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 15 files
 - `PropertyDefinition` (interface) packages/shared/src/types/block.ts, 15 files
 - `ReferenceEntry` (interface) packages/shared/src/types/block.ts, 15 files
 - `canonicalTagName` (function) packages/shared/src/tag-name.ts, 15 files
-- `MONTH_NAMES` (const) packages/shared/src/day-label.ts, 14 files
 - `labelOf` (function) packages/shared/src/row-text.ts, 14 files
 - `QUOTE_KIND` (const) packages/shared/src/types/block.ts, 13 files
 - `calendarLabel` (function) packages/shared/src/calendar-names.ts, 13 files
@@ -198,7 +198,7 @@ Showing 60 of 1657, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1824, most imported first.
+Showing 60 of 1825, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 145 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 52 files
