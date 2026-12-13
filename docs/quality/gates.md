@@ -648,6 +648,16 @@ two seconds. Nothing is cached, so it cannot go stale.
   commit hook runs two more jobs for this stage: `readmes` (`pnpm check:readmes`)
   and `repo-map` (`pnpm repo-map --staged`, which stages the map). Held by
   `scripts/quality/context-hooks.test.ts`.
+- **Work in progress reaches GitHub** (a Claude Code hook, since 2026-12-13,
+  `docs/plans/lighter-process.md`, item 3). `.claude/hooks/wip-reminder.mjs` runs
+  after every tool in a cloud session (`CLAUDE_CODE_REMOTE`), at most once a
+  minute: on a `claude/` branch whose checkout has held changed files or commits on
+  no remote for 20 minutes, it tells the session to commit and push, at most once
+  every 20 minutes. A cloud session with two repositories starts above their
+  checkouts; the environment's setup script writes that folder's
+  `.claude/settings.json` from this repository's, pointing at `aleph/.claude/hooks/`,
+  and `findRoot` (`io.mjs`) finds `aleph/` from there (item 4). Held by
+  `scripts/quality/context-hooks.test.ts`.
 - Held by `scripts/quality/find-similar.test.ts`: a function written again under
   other names, with other locals and another type parameter, has the same body
   hash and is reported by `--like`; a changed operator makes another body; a body

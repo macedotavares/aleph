@@ -21,15 +21,22 @@ export async function readInput() {
   }
 }
 
-/** The top folder of the checkout holding `target` (a file or folder, which may not exist yet): the nearest ancestor with a `.git`. */
+/**
+ * The top folder of the checkout holding `target` (a file or folder, which may not exist yet): the nearest ancestor
+ * with a `.git`. With none, a folder that holds Aleph's checkout as `aleph/`: a cloud session with two repositories
+ * starts in the folder above their checkouts (docs/plans/lighter-process.md, item 4).
+ */
 export function findRoot(target) {
-  let dir = path.resolve(target)
+  const start = path.resolve(target)
+  let dir = start
   for (;;) {
     if (fs.existsSync(path.join(dir, '.git'))) return dir
     const up = path.dirname(dir)
-    if (up === dir) return null
+    if (up === dir) break
     dir = up
   }
+  const aleph = path.join(start, 'aleph')
+  return fs.existsSync(path.join(aleph, '.git')) ? aleph : null
 }
 
 /** The folder of the stop gate's state and of each session's list of edited files. */
