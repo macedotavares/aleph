@@ -272,6 +272,18 @@ signatures (the Supabase client and its token-check stub, left from Draft 16,
 went on 2026-12-08 with CH3's dead code). `packages/shared` has no signed-block types. The desktop has no
 key pair, no publish UI, no tRPC client and no resolver.
 
+### Decide first
+
+Asked on 2026-12-13, from the architecture review of that day:
+
+- **The federation's direction**, before N2 fixes the signed block's format:
+  Aleph's own protocol, the AT Protocol's model, or ActivityPub (#1609).
+  Phase 5 builds it; the format is fixed here.
+- **The instance's public face**: a documented HTTP and JSON API for other
+  instances and clients, tRPC for Aleph's own app (#1608), in N3's plan.
+- **A week's multiplayer spike** before N1 to N3 are built in full: two apps,
+  one shared node, a remote edit landing in the row being typed in (#1607).
+
 ### Order
 
 1. Identity (UI: keypair generation flow)
