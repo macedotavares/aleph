@@ -11,3 +11,6 @@ Frozen history, kept for provenance. Nothing here is current guidance.
   live in `TASKS.md`.
 - [`roadmap-shipped.md`](./roadmap-shipped.md): shipped stage write-ups moved
   out of `docs/roadmap.md`.
+- [`decisions.md`](./decisions.md): the roadmap's decisions log, moved here
+  on 2026-12-13. The one file here that grows: a settled question is
+  appended with its date, so it isn't relitigated.

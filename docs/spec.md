@@ -5272,7 +5272,7 @@ FTS5 table with its three triggers.
 | AI | Undecided (§16) |
 | Virtualisation library, and how much is virtualized | Decided 2026-10-09: the page's top-level rows, with `@tanstack/react-virtual` (VZ1, `docs/plans/virtualization.md`) |
 | Functions, archival export | Unscheduled |
-| Which git, when it commits, what it tracks | With versioning (roadmap, Versioning and history) |
+| Which git, when it commits, what it tracks | With versioning (`archive/roadmap-shipped.md`, Versioning and history) |
 | Live reload of outside edits; a single-instance lock | `TASKS.md` |
 | Block-level types; ad-hoc keys on any block and in search | `TASKS.md` |
 | Aleph-managed sync | In no phase |
