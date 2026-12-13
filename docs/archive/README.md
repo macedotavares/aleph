@@ -17,3 +17,7 @@ Frozen history, kept for provenance. Nothing here is current guidance.
 - [`cloud-runs/`](./cloud-runs/): `docs/cloud-runs.md`'s earlier months, one
   file a month, since 2026-12-13. November 2026 holds the first run's list of
   what Linux can't check, which `docs/testing.md` still points at.
+- [`test-audit.md`](./test-audit.md): the test audit's ledger, closed on
+  2026-12-09 and moved here on 2026-12-13. `docs/test-audit.md` stays as a
+  pointer, so the code's comments that cite a section of it by name still
+  lead here. Its open findings are backlog items labelled `ledger:tests`.

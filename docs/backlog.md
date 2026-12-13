@@ -67,6 +67,10 @@ Unscheduled and 7 is Website. 8 is Phase 1 exit (since 2026-12-13,
     2026-12-02 has none, since parking took it out of its area;
   - its apps, any of `app:desktop`, `app:phone`, `app:server`;
   - its flags, `critical` and `ask-first`;
+  - a ledger's finding carries its ledger, `ledger:architecture`,
+    `ledger:design-system`, `ledger:efficiency` or `ledger:tests`. The ledgers
+    are reference since 2026-12-13 (`docs/plans/lighter-process.md`, item 8):
+    what is open in them is these items, so "what's next?" reads no ledger;
   - `in-progress` while it is built, `parked` while it is parked.
 - **Milestone**: its phase. A new item takes Phase 1 unless it waits for a
   later phase. Unscheduled and Website are milestones of their own. While
@@ -148,6 +152,9 @@ you move it to the Inbox.
 - **An `#instruction` row** goes into the doc every session reads
   (`docs/testing.md`, `CLAUDE.md`, or its ledger). It is filed as an issue
   labelled `instruction`, and the commit that writes it closes the issue.
+- **A ledger's new finding** (an audit run, a measure that fails its budget)
+  is filed here as an item with its `ledger:` label; the ledger keeps the
+  measure and how it was taken, and links the item.
 
 ## Working an item, and ticking
 

@@ -1,7 +1,28 @@
 # A lighter process
 
-Draft, 2026-12-13, for the user's review. Nothing changes until the user
-answers.
+Agreed 2026-12-13 at the user's word, "I agree with everything" (backlog
+#1596): items 1 to 4 and 6 to 12 as written, both budgets. Item 5 is still
+the user's call. Where each stands, 2026-12-13:
+
+- **1, 2**: done. The `standing` label, `backlog:check`'s rules 2 and 2b,
+  note #1599, the morning check's prompt. Attaching both repositories to the
+  morning check is the user's step.
+- **3, 4**: done. `.claude/hooks/wip-reminder.mjs`; `findRoot`'s fallback;
+  the environment's setup script writes the settings, proven when a fresh
+  cloud session shows the board at its start.
+- **6, 10, 11, 12**: done, but item 11's count isn't yet in the
+  session-scoreboard hook nor a `start` job in `lefthook.yml`: both are
+  protected files, for the gates session (`docs/quality/gates.md`, The start
+  budget). `pnpm check:start` prints the count meanwhile, and
+  `scripts/quality/start-budget.test.ts` holds both budgets.
+- **7**: done at 671 lines, not 600: what is left of phase 1, and phase 2's
+  shipped stages, stay until they ship or move.
+- **8**: done. Labels `ledger:architecture`, `ledger:design-system`,
+  `ledger:efficiency`, `ledger:tests`; the open findings are items (#172,
+  #1234, #1315 to #1322, #1415, #1491, #1600 to #1603, the test audit's
+  nine); code health has none, its counts fall as the code is worked. The
+  test audit is in `docs/archive/`, a pointer left at its old path.
+- **9**: done. November's runs are `docs/archive/cloud-runs/2026-11.md`.
 
 ## Why
 

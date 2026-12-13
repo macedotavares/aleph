@@ -1,5 +1,7 @@
 # Aleph Efficiency Audit — the ledger
 
+> **Reference since 2026-12-13** (`docs/plans/lighter-process.md`, item 8): its open findings are backlog items labelled `ledger:efficiency`, and "what's next?" reads the backlog alone. This file keeps what was measured and how. EA15's finish-line run at a million blocks (2026-12-03 and 04) measured every gesture; what it missed is E111 to E120, each an item, and E121 and E122's open parts are #1415 and #1491. The findings before it are fixed or folded into those, whatever their headings say.
+
 > **Living document.** Every read and write Aleph makes that its work
 > doesn't need, counted per gesture at four sizes, with its cause and the
 > direction of its fix. The plan and the instrument are

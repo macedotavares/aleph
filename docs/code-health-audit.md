@@ -1,5 +1,7 @@
 # Code health ledger
 
+> **Reference since 2026-12-13** (`docs/plans/lighter-process.md`, item 8): code health ended with CH3, and what is still frozen falls as the code is worked (the user's answer of 2026-12-08), held by the ratchet, so it has no items. "What's next?" reads the backlog alone. This file keeps what was measured and how.
+
 The fourth ledger, beside the architecture audit, the design system and the efficiency audit. It holds the twelve measures of `docs/plans/code-health.md` as one run of `pnpm quality:baseline` (in `packages/desktop`) wrote them. The numbers are in `docs/quality/baseline.json`, which CH1's ratchet compares against. This file is written whole by the script: change nothing here by hand.
 
 Measured: 1,941 TypeScript files, 356,529 lines (180,818 source, 164,010 test, 11,701 tooling), under `packages/` (declaration files, JavaScript, Astro pages and the phone's Swift are left out). The tree is `packages/` at git tree `2e9e188d82be`. Two runs on one tree write the same baseline and the same ledger; only the timings section at the end differs.
