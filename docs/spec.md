@@ -247,7 +247,10 @@ in `library/` (§18.1). From 2026-10-02 (V1, `docs/plans/workspace-vault.md`)
 to EA12a it held one `.org` file. The files are the canonical store for the
 private graph, and they stay valid Org: open them in Emacs, edit them, sync
 the folder with Dropbox or git. A load reads them joined into one text, as
-if they were one file. SQLite is a derived index. Each workspace keeps its
+if they were one file. A Loro document beside them records how edits from
+the user's computers combine, and holds nothing the files can't (since
+2026-10-22, EA13; `docs/engine.md`, Where the truth lives). SQLite is a
+derived index. Each workspace keeps its
 own, and a launch reads the files only when one changed outside Aleph, and
 builds the index again only when a new version of the load arrived (since
 2026-09-30, P1).

@@ -16,6 +16,60 @@ History's versions (`versions.ts`), the idle check (`check.ts`), the files chang
 (`devices.ts`) and the watch (`watch.ts`). They share one context an open makes
 (`context.ts`, `SessionOpen`): a part reads another's through it, and imports none.
 
+## Where the truth lives
+
+The stores a workspace keeps, which of them are the truth, and how they agree (written down
+2026-12-13, `docs/plans/source-of-truth.md`, at the user's answer).
+
+| Store | Where | What it holds | Rebuilt from |
+|---|---|---|---|
+| The org files | the workspace folder (synced) | every block, its place, text and drawer | nothing: they are the record |
+| `.aleph/` copies | the folder | the settings, Graph positions, image widths, the trash file (`trash.org`) | nothing: kept with a copy in the index, reconciled at each open |
+| The document | `document.db` in app data; its base in `.aleph/document/`, each computer's log in `.aleph/devices/` | the same content, in Loro, in 4,096 buckets, with the history of who changed what | a computer's own: the base and the logs. With neither: a seed from the files |
+| The kept index | SQLite in app data | the same content, shaped for queries | a load of the files |
+| History | `history.git` in app data; a bundle a month in `.aleph/history/` | every version of the files | the bundles |
+| Aleph's last writes | `written/` in app data | each file as Aleph last wrote it | the next save |
+| The semantic index | app data | vectors for Related and search by meaning | the index |
+| The phone's snapshot | `.aleph/snapshot.json` | what the phone reads | the index |
+| The phone's captures | `captures/<id>.json` in the folder | captures not yet filed | nothing: they are input until the desktop files them |
+
+Three of these are the truth: the files, the `.aleph/` copies and the document. The captures
+are input still to land. The rest can be thrown away and rebuilt.
+
+1. **What you made is the files.** A load of the files and the `.aleph/` copies rebuilds the
+   index, the semantic index and the snapshot. `kept-index.test.ts` holds the kept index equal
+   to a rebuild.
+2. **How your computers' edits combine is the document.** Every write reaches it as the
+   computer's own operations (`translator.ts`). Another computer's operations arrive by its
+   log, merge in Loro, and are written into the index (`applier.ts`, then `repairs.ts`). The
+   document holds nothing the files and the `.aleph/` copies can't: `document.test.ts` holds
+   its projection equal to the saved files (`reader.ts`).
+3. **One computer writes the files.** The one you're using holds the writer role (`role.ts`).
+   It writes the files, the copies, History and the snapshot. Another computer saves into its
+   log alone.
+4. **The files can be behind.** An edit made on a computer without the role lives in that
+   computer's index, document and log until the writer lands it. A phone capture waits until
+   the desktop files it. In that window the files lack it, so Emacs doesn't show it either.
+5. **An edit made outside Aleph enters through the writer.** The writer's watch reads a
+   changed file by heading against Aleph's last write of it (LR1, EA11). The difference
+   becomes the writer's operations in the document, and reaches the other computers by its
+   log. A computer without the role leaves the file to the writer.
+6. **The document can be rebuilt from the files, but its history can't.** A seed from the files
+   makes a document whose merges agree with any other seed of the same files. Two computers
+   that seed apart are two lineages and merge three ways at a rejoin (`rejoin.ts`).
+
+In one sentence: the org files are the record of what you made, the document is the record of
+how your computers' edits combine, and everything else is derived. The exception is point 4:
+an edit still on its way to the writer.
+
+**A shared node (phase 4)** extends points 2 and 5 (the user's answer of 2026-12-13): its own
+Loro document, on the server, is its record, and each member's files hold a projection of it,
+kept in step as the document changes. An edit to that projection in Emacs enters through the
+member's writer, as any outside edit does, and becomes that member's operations in the shared
+document. What this leaves open (where it lands in a member's files, what a member keeps on
+leaving, whether the server reads the content, whose History holds its versions, how a pending
+edit shows) is phase 4's Decide first in `docs/roadmap.md`.
+
 ## The folder and its files
 
 The workspace is a folder of `.org` files (EA12a, `docs/plans/ea12-the-folder-of-org-files.md`):

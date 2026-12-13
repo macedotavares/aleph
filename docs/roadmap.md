@@ -1475,8 +1475,25 @@ pass's.
   of it on each collaborator's disk, or shared subtrees live outside the org
   file. Either answer amends that rule, so it gets its own decision.
   **Answered for your own devices, 2026-10-22**: a CRDT holds the truth and
-  the org files are its projection (EA13); a subtree shared with another
-  person stays this phase's question.
+  the org files are its projection (EA13). **Answered for a shared node,
+  2026-12-13** (`docs/plans/source-of-truth.md`, `docs/engine.md`, Where the
+  truth lives): its own document is its record, each member's files hold a
+  projection of it, and an edit to that projection in Emacs enters through
+  the member's writer as any outside edit does. What that answer leaves
+  open is the five questions below.
+- **Where a shared node lands in each member's files**: under the node
+  that places it, where the member's Emacs edits and the projection's
+  writes meet in one file, or in a file of its own (`shared/<id>.org`).
+- **What a member keeps on leaving**, or when access is taken away: a
+  private copy, or nothing.
+- **Whether the server can read the content.** If it can't, it stores
+  encrypted operations it can't compact or serve, and the members compact.
+- **Whose History holds a shared node's versions**: each member's, from
+  their projection, or the shared document's own history.
+- **A pending edit.** An edit lives in a member's document until it reaches
+  the server (point 4 of Where the truth lives, per member). The share's
+  indicator shows that state ("not yet sent"), so no one takes their files
+  for the latest.
 - **The author's own devices.** Whether the same machinery becomes sync
   between the author's devices, retiring phase 2's capture files, or the
   capture files stay as the offline path. `TASKS.md`'s "Sync between your

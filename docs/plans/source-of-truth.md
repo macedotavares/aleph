@@ -1,6 +1,8 @@
 # Where the truth lives
 
-Draft, 2026-12-13, for the user's review. Nothing here changes code.
+Agreed 2026-12-13 at the user's word (backlog #1594): the model is the opening section of
+`docs/engine.md`, Where the truth lives; the rewording is in `CLAUDE.md`; question 1 is
+answered (the extension is adopted) and the other five are phase 4's Decide first.
 
 ## Why this page
 

@@ -215,7 +215,7 @@ New capabilities are added as new packages. Nothing is bolted onto existing ones
 
 ---
 
-## The Org Files Are the Source of Truth
+## Where the Truth Lives
 
 How the engine works, area by area, is in `docs/engine.md`: read an area's
 section there before changing it. Each section ends with the rules its area
@@ -226,10 +226,18 @@ large write, devices in step, launch and reload, and the tests for what a
 load can't rebuild). This section holds the rules every session needs.
 
 The workspace is a folder of `.org` files (EA12a, `docs/engine.md`, The folder
-and its files). Together they are the canonical store for the private graph;
-a folder holding `home.org` is a workspace. SQLite is a derived index, one per
-workspace, kept between launches: it must always be what a load of the org
-files would build. Anything the user makes must reach the files.
+and its files): the record of what the user made, readable and editable
+without Aleph; a folder holding `home.org` is a workspace. A Loro document
+beside it (`document.db`, its base and logs in `.aleph/`) records how edits
+from the user's computers combine, and holds nothing the files and their
+copies in `.aleph/` can't. The SQLite index, one per workspace and kept
+between launches, and everything else is derived: a load of the files must
+rebuild it. An edit reaches the files once the computer that writes them
+lands it; until then it lives in its computer's log. Anything the user makes
+must reach the files. How each store works: `docs/engine.md`, Where the
+truth lives (the user's answer of 2026-12-13, `docs/plans/source-of-truth.md`).
+A node shared with other people (phase 4) will be the one exception: its own
+document is its record, and each member's files hold a projection of it.
 
 - **What a load can't rebuild** (graph positions, image widths, settings) is
   kept in the index with a copy in the folder's hidden `.aleph/`, reconciled
@@ -258,7 +266,7 @@ The org files' structure encodes the block hierarchy:
     The folder and its files. Rows go in a day, never straight under the
     Calendar, a year or a month.
 
-The SQLite index exists for fast querying. It is never the source of truth.
+The SQLite index exists for fast querying. It is never the record.
 
 ### Org File Serialization Rules
 
