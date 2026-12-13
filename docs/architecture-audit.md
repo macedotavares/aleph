@@ -12,6 +12,28 @@
 > status-tracked. Update it as items ship — never delete shipped items;
 > mark them `(✅ shipped <date> <commit>)`.
 
+## Rule §10 in practice
+
+Moved here from `CLAUDE.md` on 2026-12-13 (`docs/plans/lighter-process.md`, item 6), where
+the rule itself stays.
+
+- Before writing a new component for a "special case," look for the
+  existing row primitive (`OutlineItem`, `BlockRowShell`, etc.) and
+  check whether a decoration on the existing row, keyed off block kind
+  or context, is sufficient.
+- If yes (default): extend the row primitive. The affordance surfaces
+  automatically wherever that block kind appears.
+- If genuinely no (functionally impossible — e.g. a chart over a
+  result set): document the exception in the commit message and keep
+  the deviation local.
+- When touching code near a duplicated renderer, consolidate it (or
+  file a concrete follow-up) rather than building next to it.
+- Specializations are wrappers/decorators, not replacements.
+
+This applies just as strongly to references sections, value fields,
+embeds, and any surface that displays blocks. They are
+outline-everything candidates by default.
+
 Last full audit: 2026-05-08. Targeted re-audit + remediation
 2026-05-21 (V10 / R11: clone-pill rendering cascade) — pill logic
 extracted to `usePillModeEditor`, both `OutlineItem` and

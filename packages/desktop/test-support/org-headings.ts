@@ -1,5 +1,5 @@
 // Writing a fixture's org text, in tests: a block's property drawer and its
-// heading, as Aleph writes them (CLAUDE.md, Org File Serialization Rules, 1).
+// heading, as Aleph writes them (docs/engine.md, The file's four rules, 1).
 // Pure, so the main process's unit tests and the e2e specs both import it.
 // Reading what Aleph wrote back is `org-text.ts`.
 

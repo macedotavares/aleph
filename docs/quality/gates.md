@@ -403,7 +403,7 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
 
 **The override.** A change to a protected file goes through the user, who
 delegated the routine ones on 2026-12-07: the gates session (started with the
-override) makes the changes CLAUDE.md names (moved code on known edges, a count
+override) makes these changes (moved code on known edges, a count
 that stays or falls, a ceiling raise equal to the import lines a repoint adds) and the `ratchet:` commit for
 them, and a sub-agent hands such a change to it, because the permission check
 refuses a sub-agent's write to a gate file. Anything that worsens the code
@@ -648,6 +648,16 @@ two seconds. Nothing is cached, so it cannot go stale.
   commit hook runs two more jobs for this stage: `readmes` (`pnpm check:readmes`)
   and `repo-map` (`pnpm repo-map --staged`, which stages the map). Held by
   `scripts/quality/context-hooks.test.ts`.
+- **The start budget** (since 2026-12-13, `docs/plans/lighter-process.md`, items 6
+  and 11). `CLAUDE.md` stays at 200 lines or fewer, and what a session reads at its
+  start, `CLAUDE.md` with what the SessionStart hooks print, at 12,000 tokens or
+  fewer (four characters a token). `pnpm check:start` runs the hooks and prints the
+  count; `scripts/quality/start-budget.test.ts` holds the lines, and the tokens
+  with an allowance of 3,000 for the hooks. A rule joins `CLAUDE.md` only with the
+  check that holds it, or a line saying why none can be written. Still to wire,
+  by the user or the gates session (protected files): the count in the
+  scoreboard's output (`session-scoreboard.mjs`) and a `start` job in
+  `lefthook.yml` on a change to `CLAUDE.md`.
 - **Work in progress reaches GitHub** (a Claude Code hook, since 2026-12-13,
   `docs/plans/lighter-process.md`, item 3). `.claude/hooks/wip-reminder.mjs` runs
   after every tool in a cloud session (`CLAUDE_CODE_REMOTE`), at most once a

@@ -25,6 +25,7 @@
     "find-similar": "tsx scripts/quality/find-similar.ts",
     "repo-map": "tsx scripts/quality/repo-map.ts",
     "check:readmes": "tsx scripts/quality/check-readmes.ts",
+    "check:start": "tsx scripts/quality/start-budget.ts",
     "test:inventory": "tsx scripts/quality/test-inventory.ts"
   },
   "devDependencies": {

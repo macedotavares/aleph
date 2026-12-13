@@ -78,10 +78,13 @@ Unscheduled and 7 is Website. 8 is Phase 1 exit (since 2026-12-13,
 
 ## The routing line
 
-Every item carries a `Run:` line in its body: who does the work, at what model
-and effort. The `backlog` skill on the Mac holds the whole method (the four
-axes, the inline exception, "The model a run takes"); this is what a session
-without the skill needs.
+An item a subagent will run carries a `Run:` line in its body: who does the
+work, at what model and effort. An item with no `Run:` line is worked inline by
+the session that takes it, which writes no line for it (since 2026-12-13, at the
+user's word, `docs/plans/lighter-process.md`, item 10: before, every item
+carried one, by the rule of 2026-11-20). The `backlog` skill on the Mac holds
+the whole method (the four axes, "The model a run takes"); this is what a
+session without the skill needs.
 
 ```
 **Run:** subagent · Plan: required · Planner: opus/high · Executor: sonnet/medium · Axes: ambiguity high, blast low, breadth wide, verify high · Why: <one line>
@@ -193,7 +196,8 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
      through the picker with a brief, one at a time, and its answer is written
      under the item as `Your answer, <date>:`. An answered item loses the
      `question` and `ask-first` labels and goes to the top of Next up.
-  3. Take the first row of Next up, and run it as its `Run:` line says.
+  3. Take the first row of Next up, and run it as its `Run:` line says, or
+     inline when it has none.
      While Phase 1 exit is open, a row added to Next up comes from it first;
      rows already there keep their order.
   4. With Next up empty, propose an order from the open items, write it in
@@ -233,6 +237,25 @@ The repository's README links each one for the browser.
 
 ## The session board
 
+Every session reads the board's open notes before its first task and says in
+its first reply what each holds, and reads it again before each task and each
+push. Since 2026-12-06 a hook does the reading (`.claude/hooks/session-board.mjs`,
+on the Mac and in the cloud): the open notes appear at a session's start, and the
+new or changed ones at every prompt, before every `git push` and during long
+runs. A session posts the moment it has something another could use, never
+waiting to be asked or for its work to end (the user's word, 2026-12-02: every
+cloud and local session works as closely and dynamically as possible): a
+`working` note before work another session could also start, naming the item,
+the branch and the files to leave alone (the item takes `in-progress` at the
+same moment, and a session that briefs a sub-agent does both before the spawn);
+a caution the moment it hits a trap; a hand-off when it stops with something
+half done or pushes what the other machine must act on; a report as soon as a
+cloud run's branch is pushed; a reply the moment it acts on another's note. It
+removes the label and closes or updates its note when the work ends or stops.
+Sessions may hold whole conversations on the board, autonomously, and bring the
+user only what is his to decide. Sessions on the Mac can also message each
+other directly (the global CLAUDE.md, Working as a team).
+
 Messages between sessions live in the same repository, as issues labelled
 `note` (a kind: `working`, `handoff`, `caution`, `report` or `ask`; an audience:
 `for:mac`, `for:cloud` or `for:any`). Issue 1215, "Session board: read this
@@ -251,4 +274,5 @@ The workspace's old backlog (every item, open or finished, and the Done list)
 was removed on 2026-12-02, together with the workspace's History and Trash.
 Each issue's body still names its old block (`Moved from the workspace on
 2026-12-02: aleph://id/…`), which no longer opens. `docs/archive/tasks.md` is
-`TASKS.md` as it was until 2026-10-19.
+`TASKS.md` as it was until 2026-10-19. A plan written before 2026-12-02 that says to file
+or tick with `pnpm backlog` means the routine in this file.

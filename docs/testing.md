@@ -24,6 +24,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 
    Never plain `pnpm test` or `vitest run`: that runs the whole suite with
    no guard (below, Memory).
+   Coverage is `pnpm test:guarded <files> --coverage`, off otherwise.
 3. **The full unit suite: once a stage, at its end, after asking the user.**
    `pnpm test:guarded --full` runs it on one worker. Never two full runs in
    a row. Beside it, before the stage's tag, the packaged-app spec
