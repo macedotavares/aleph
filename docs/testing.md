@@ -131,8 +131,9 @@ The specs press `ControlOrMeta` where the Mac's Cmd is meant: Cmd on the
 Mac, Ctrl on Linux, as the app reads them. A new spec does the same.
 
 **What Linux can't check.** The specs of these run on the Mac. The first
-run's 68 failures of this kind are listed by test in `docs/cloud-runs.md`, so
-a later run reports only what's new.
+run's 68 failures of this kind are listed by test in
+`docs/archive/cloud-runs/2026-11.md` (the first run), so a later run reports
+only what's new.
 
 - The key names the app shows: Linux shows its own, not ⌘ ⌥ ⇧.
 - Keys the two systems read otherwise: Cmd+arrows go to a line's ends on the
@@ -155,7 +156,8 @@ a later run reports only what's new.
   refused), so the build has none of them.
 
 **The results reach the Mac through git.** A cloud session commits on its
-branch and pushes it. Each run is a row in `docs/cloud-runs.md`: the date,
+branch and pushes it. Each run is a row in `docs/cloud-runs.md`, which keeps
+the current month (earlier months are in `docs/archive/cloud-runs/`): the date,
 the commit, what ran, how long it took, what passed, and each failure with
 whether it is Linux's alone. A result holds for its commit: after a merge or
 a change, run it again. The Mac's session merges the branch

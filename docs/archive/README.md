@@ -14,3 +14,6 @@ Frozen history, kept for provenance. Nothing here is current guidance.
 - [`decisions.md`](./decisions.md): the roadmap's decisions log, moved here
   on 2026-12-13. The one file here that grows: a settled question is
   appended with its date, so it isn't relitigated.
+- [`cloud-runs/`](./cloud-runs/): `docs/cloud-runs.md`'s earlier months, one
+  file a month, since 2026-12-13. November 2026 holds the first run's list of
+  what Linux can't check, which `docs/testing.md` still points at.
