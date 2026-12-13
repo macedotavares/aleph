@@ -209,8 +209,11 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
   below finds it.
 - **The check** (`pnpm backlog:check` in `packages/desktop`) runs at the start of "what's
   next?" and before a push: it lists open items a commit in `main` names with
-  `Closes`, open notes older than two days, `in-progress` items with no
-  recent activity, and rows of Next up whose issue is closed.
+  `Closes`, open notes older than two days (a `standing` note excepted: it
+  waits on the condition its body names), the standing note "Scheduled
+  runs" with no comment in 26 hours (every scheduled task comments there at
+  each run), `in-progress` items with no recent activity, and rows of Next
+  up whose issue is closed.
 
 ## Searches
 

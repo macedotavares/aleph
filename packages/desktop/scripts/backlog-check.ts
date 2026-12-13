@@ -11,6 +11,7 @@ interface Issue {
   body: string | null
   updated_at: string
   state: string
+  comments: number
   labels: Array<{ name: string }>
   pull_request?: unknown
 }
@@ -48,9 +49,24 @@ for (const i of items) {
   if (sha) problems.push(`#${i.number} is open, and ${sha} in main closes it: close it with its Status`)
 }
 
-// 2. Notes: open only while someone must act on them.
+// 2. Notes: open only while someone must act on them. A `standing` note names the
+// condition that ends it, and stays open until that condition is met.
 for (const n of notes) {
-  if (age(n) > 2) problems.push(`note #${n.number} is ${Math.floor(age(n))} days old: close it, or act on it`)
+  if (!has(n, 'standing') && age(n) > 2) problems.push(`note #${n.number} is ${Math.floor(age(n))} days old: close it, or act on it`)
+}
+
+// 2b. Every scheduled task comments on the standing note "Scheduled runs" at each run,
+// success or failure: a silence past 26 hours means one stopped reporting.
+const runs = notes.find((n) => has(n, 'standing') && n.title.startsWith('Scheduled runs'))
+if (!runs) problems.push('there is no open standing note "Scheduled runs"')
+else {
+  const last =
+    runs.comments > 0 ? (gh(`repos/${REPO}/issues/${runs.number}/comments?per_page=1&page=${runs.comments}`) as Array<{ created_at: string }>)[0] : undefined
+  const hours = last ? (Date.now() - Date.parse(last.created_at)) / 3_600_000 : Infinity
+  if (hours > 26)
+    problems.push(
+      `note #${runs.number} (Scheduled runs) has no report for ${Number.isFinite(hours) ? `${Math.floor(hours)} hours` : 'ever'}: a scheduled task stopped reporting`,
+    )
 }
 
 // 3. In-progress items nobody has touched.
