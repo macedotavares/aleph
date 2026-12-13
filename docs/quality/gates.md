@@ -657,7 +657,7 @@ two seconds. Nothing is cached, so it cannot go stale.
   check that holds it, or a line saying why none can be written. Still to wire,
   by the user or the gates session (protected files): the count in the
   scoreboard's output (`session-scoreboard.mjs`) and a `start` job in
-  `lefthook.yml` on a change to `CLAUDE.md`.
+  `lefthook.yml` on a change to `CLAUDE.md` (backlog #1606).
 - **Work in progress reaches GitHub** (a Claude Code hook, since 2026-12-13,
   `docs/plans/lighter-process.md`, item 3). `.claude/hooks/wip-reminder.mjs` runs
   after every tool in a cloud session (`CLAUDE_CODE_REMOTE`), at most once a

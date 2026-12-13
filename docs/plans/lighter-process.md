@@ -2,7 +2,7 @@
 
 Agreed 2026-12-13 at the user's word, "I agree with everything" (backlog
 #1596): items 1 to 4 and 6 to 12 as written, both budgets. Item 5 is still
-the user's call. Where each stands, 2026-12-13:
+the user's call, asked on #1605. Where each stands, 2026-12-13:
 
 - **1, 2**: done. The `standing` label, `backlog:check`'s rules 2 and 2b,
   note #1599, the morning check's prompt. Attaching both repositories to the
@@ -13,7 +13,7 @@ the user's call. Where each stands, 2026-12-13:
 - **6, 10, 11, 12**: done, but item 11's count isn't yet in the
   session-scoreboard hook nor a `start` job in `lefthook.yml`: both are
   protected files, for the gates session (`docs/quality/gates.md`, The start
-  budget). `pnpm check:start` prints the count meanwhile, and
+  budget), filed as #1606. `pnpm check:start` prints the count meanwhile, and
   `scripts/quality/start-budget.test.ts` holds both budgets.
 - **7**: done at 671 lines, not 600: what is left of phase 1, and phase 2's
   shipped stages, stay until they ship or move.
