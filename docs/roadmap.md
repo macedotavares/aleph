@@ -154,13 +154,17 @@ file for the first time, and this is the rule they answer to.
 at the level of Things, iA Writer and the Mac's own apps, and the
 single-player feature set complete.
 
-**Exit.** The author's call, from daily use, after the queue. No release
-happens in this phase; that is phase 3's. Each `[ASK FIRST]` item from the
-comparison with other tools has its decision, taken 2026-10-08 and 09: it
-joined this phase, waits for a later one, or is parked
-([Gaps against other tools](#gaps-against-other-tools-2026-10-07)). The
-ones that joined are the queue's DT1 to VZ2, and seven small items beside
-it. Related blocks (RB1) joined after them on 2026-10-16.
+**Exit.** When the Phase 1 exit milestone is closed and two weeks of daily
+use have added nothing that loses what you made or breaks a daily gesture
+(since 2026-12-13, at the author's word, `docs/plans/phase-1-exit.md`). The
+milestone holds the items of five tests: nothing you made is lost, changed
+or misplaced; the gestures used every day work; the budgets pass at 100,000
+blocks; the full suites pass on main; two weeks of daily use add nothing to
+the first two. A new item joins it only if it fails the first or the second.
+A million blocks stays the target, measured between stages, outside the
+exit. The exit runs beside phase 3's N1 to N3: the server's work goes ahead
+in the cloud while the Mac works the exit. No release happens in this
+phase; that is phase 3's.
 
 **Scope.**
 - Interaction polish: the rest of U1's plan

@@ -36,7 +36,8 @@ gh api -X PATCH $B/issues/12 -f state=closed -f state_reason=completed
 ```
 
 The milestones are numbered in order: 1 to 5 are Phase 1 to Phase 5, 6 is
-Unscheduled and 7 is Website.
+Unscheduled and 7 is Website. 8 is Phase 1 exit (since 2026-12-13,
+`docs/plans/phase-1-exit.md`): the items that end phase 1, until it closes.
 
 ## An item
 
@@ -68,7 +69,10 @@ Unscheduled and 7 is Website.
   - its flags, `critical` and `ask-first`;
   - `in-progress` while it is built, `parked` while it is parked.
 - **Milestone**: its phase. A new item takes Phase 1 unless it waits for a
-  later phase. Unscheduled and Website are milestones of their own.
+  later phase. Unscheduled and Website are milestones of their own. While
+  Phase 1 exit is open, a new item takes it only when it loses, changes or
+  misplaces what the user made, or breaks a gesture used every day (tests 1
+  and 2 of `docs/plans/phase-1-exit.md`); anything else takes Phase 1.
 - **Closed** as completed when it ships. Closed as not planned when it is
   dropped, with a `Claude, <date>:` comment saying why.
 
@@ -190,6 +194,8 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
      under the item as `Your answer, <date>:`. An answered item loses the
      `question` and `ask-first` labels and goes to the top of Next up.
   3. Take the first row of Next up, and run it as its `Run:` line says.
+     While Phase 1 exit is open, a row added to Next up comes from it first;
+     rows already there keep their order.
   4. With Next up empty, propose an order from the open items, write it in
      once agreed, and start the first.
 - **Questions live only on their issues.** A question for you is an issue with
@@ -213,6 +219,7 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
 | Waiting on you | `is:open label:question,ask-first` |
 | Open bugs | `is:open label:bug -label:parked` |
 | Phone | `is:open label:"app:phone" -label:parked` |
+| Phase 1 exit | `is:open milestone:"Phase 1 exit"` |
 | Phase 1 | `is:open milestone:"Phase 1"` |
 | Shipped this week | `is:closed reason:completed closed:>=<Monday's date>` |
 

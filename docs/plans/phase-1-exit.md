@@ -1,7 +1,11 @@
 # Phase 1's exit
 
-Draft, 2026-12-13, for the user's review. Nothing in the backlog changes
-until the user answers.
+Agreed 2026-12-13 at the user's word (backlog #1595). The answers: these five
+tests; a million blocks stays out of the exit (test 3 at 100,000); the exit
+runs beside N1 to N3, which keeps the roadmap's order; a milestone, "Phase 1
+exit" (number 8). Each item's body was read before it moved, and the moves
+below are made. #34 stays in test 2 with a check for the Mac (its comment of
+2026-12-13).
 
 ## Why
 
