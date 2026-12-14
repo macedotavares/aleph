@@ -7,6 +7,10 @@ exit" (number 8). Each item's body was read before it moved, and the moves
 below are made. #34 stays in test 2 with a check for the Mac (its comment of
 2026-12-13).
 
+**Amended 2026-12-14, at the author's word:** the exit no longer runs beside N1 to
+N3. Server work waits until every bug fix and improvement to current
+functionality is done (`docs/roadmap.md`, The plan).
+
 ## Why
 
 Phase 1's exit is "the author's call, from daily use, after the queue"

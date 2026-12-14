@@ -203,10 +203,15 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
      through the picker with a brief, one at a time, and its answer is written
      under the item as `Your answer, <date>:`. An answered item loses the
      `question` and `ask-first` labels and goes to the top of Next up.
+     A question that only unblocks server work (milestones 3 to 5, such as the
+     federation's direction) is not asked until the local backlog is done.
   3. Take the first row of Next up, and run it as its `Run:` line says, or
      inline when it has none.
      While Phase 1 exit is open, a row added to Next up comes from it first;
-     rows already there keep their order.
+     rows already there keep their order. Server work (milestones 3 to 5)
+     never enters Next up while an open bug or improvement to current
+     functionality exists (the author's word, 2026-12-14; `docs/roadmap.md`,
+     The plan).
   4. With Next up empty, propose an order from the open items, write it in
      once agreed, and start the first.
 - **Questions live only on their issues.** A question for you is an issue with

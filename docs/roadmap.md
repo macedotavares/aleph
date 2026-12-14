@@ -91,18 +91,27 @@ Decided with the plan (2026-09-29):
 - The phone app is native SwiftUI.
 - Generative AI is parked. No phase plans it, and the spec keeps §16 as
   undecided.
+- **Amended 2026-12-14, at the author's word:** server work (phase 3's N1 to N3
+  and what follows, phase 4, phase 5) starts only after every bug fix and
+  improvement to current functionality is done. Local single player has to be
+  right for the author's own use first, and for other users'. This reverses
+  the 2026-11-19 and 2026-12-01 orders that put N1 to N3 and the shared node
+  ahead of the local backlog. The backlog's open bugs and improvements to
+  existing features rank above every server item (`docs/backlog.md`, Next up).
 
-## Where things stand (2026-12-13)
+## Where things stand (2026-12-14)
 
-- **1 — Local single player**: every stage shipped by 2026-12-11; the exit is the
-  Phase 1 exit milestone, worked beside N1 to N3 (Phase 1, Exit).
+- **1 — Local single player**: every stage shipped by 2026-12-11. The open work
+  is the backlog's bugs and improvements to current functionality, led by the
+  Phase 1 exit milestone. Nothing in phases 3 to 5 starts until it is done.
 - **2 — Mobile companion**: V2 and M1 to M5 shipped (search over the snapshot);
   M6 to M8 follow phase 4's shared node.
-- **3 — Publishing and release**: N1 to N3 next, built once for publishing and
-  sharing; N4 to N6 and R1 keep their place.
-- **4 — Multiplayer**: its first slice, a shared node, follows N3; its Decide
-  first is open.
-- **5 — Federation**: a Decide first list only.
+- **3 — Publishing and release**: held until the local backlog is done. Then N1
+  to N3 come first, built once for publishing and sharing; N4 to N6 and R1 keep
+  their place.
+- **4 — Multiplayer**: held. Its first slice, a shared node, follows N3; its
+  Decide first is open.
+- **5 — Federation**: held. A Decide first list only.
 
 What's next is the backlog's Next up (`docs/backlog.md`). Each stage ships as its
 own PR with a planning pass first. **Don't batch stages.**
@@ -155,9 +164,9 @@ or misplaced; the gestures used every day work; the budgets pass at 100,000
 blocks; the full suites pass on main; two weeks of daily use add nothing to
 the first two. A new item joins it only if it fails the first or the second.
 A million blocks stays the target, measured between stages, outside the
-exit. The exit runs beside phase 3's N1 to N3: the server's work goes ahead
-in the cloud while the Mac works the exit. No release happens in this
-phase; that is phase 3's.
+exit. Since 2026-12-14 no server work runs beside the exit: N1 to N3 wait
+until the local backlog is done (the plan's amendment of that date). No
+release happens in this phase; that is phase 3's.
 
 **Stages, all shipped** by 2026-12-11: U2 to U3c, T7, T9, P1 to P5, S1 to S5,
 C1 to C3, TR1 to TR3 (removed in TQ0), H1 and H2, DT1 to DT4, E1, E2, K1, K2,
@@ -168,8 +177,9 @@ rationale are in [`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md)
 
 **What is left of it**, beside the exit:
 - **VZ3**, rows windowed inside a day
-  ([`plans/virtualization.md`](./plans/virtualization.md)), after phase 2's M6
-  to M8; the attempt of 2026-10-19 is on the branch `vz3-nested-windows`.
+  ([`plans/virtualization.md`](./plans/virtualization.md)). It is local work, so
+  it comes before any server stage (2026-12-14); the attempt of 2026-10-19 is
+  on the branch `vz3-nested-windows`.
 - **RB2**, only if RB1's evaluation asks for it
   ([`plans/related-blocks.md`](./plans/related-blocks.md)).
 - **A million blocks**, EA's target: every gesture a quarter second or less,
@@ -180,9 +190,11 @@ rationale are in [`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md)
   time travel (H3); the backlog's `parked` label holds each with what brings it
   back.
 
-**The order from here** (set 2026-11-19 and 2026-12-01, at the author's word):
-phase 3's N1 to N3, then phase 4's shared node, then phase 2's M6, M7 and M8,
-then VZ3. The exit runs beside N1 to N3.
+**The order from here** (reset 2026-12-14, at the author's word; the orders of
+2026-11-19 and 2026-12-01 are replaced): first the backlog's bugs and
+improvements to current functionality, with the Phase 1 exit milestone and VZ3
+among them. Then phase 3's N1 to N3, phase 4's shared node, and phase 2's M6, M7
+and M8, which need the shared node.
 
 ## Phase 2 — Mobile companion
 
@@ -263,6 +275,10 @@ its author, served at a public URL, and embeddable by other Aleph users
 (spec §9). The first public release ships with it. The stages below are the
 skeleton from the former Part 2; the phase gets its own planning pass when
 it starts.
+
+**Held (2026-12-14, at the author's word):** nothing here starts until every
+bug fix and improvement to current functionality is done. The Decide first
+questions below (#1607 to #1609) are not asked until then.
 
 ### Where it starts
 
@@ -509,9 +525,13 @@ what's built.
 **Goal**: two or more people editing the same blocks. Spec §9.6 names the
 mechanism, a CRDT (Yjs or Automerge), and nothing more is planned.
 
-**Moved ahead, 2026-11-19, at the author's word.** The first slice starts
-once EA15 ships (and, since 2026-12-01, phase 1's FX), ahead of phase 2's
-M6 to M8 and VZ3: someone signed in to
+**Held, 2026-12-14, at the author's word:** the slice below starts only after
+every bug fix and improvement to current functionality is done, which replaces
+the 2026-11-19 move ahead.
+
+**Moved ahead, 2026-11-19, at the author's word (timing replaced by the hold
+above).** The first slice started once EA15 ships (and, since 2026-12-01,
+phase 1's FX), ahead of phase 2's M6 to M8 and VZ3: someone signed in to
 an Aleph instance shares a node's link with someone who has an account
 there, and both edit it live, the same node in both apps. Its bar is the
 author's: top-tier from the start, Google Docs level, with Workflowy the
