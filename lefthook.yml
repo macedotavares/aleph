@@ -48,6 +48,10 @@ pre-commit:
       run: node scripts/quality/hooks/gitleaks.mjs --staged
     ratchet:
       run: pnpm check:ratchet --staged --skip-rises
+    # What a session reads at its start: CLAUDE.md within 200 lines, the whole start within 12,000 tokens.
+    start:
+      glob: 'CLAUDE.md'
+      run: pnpm check:start
 
 # The message is known only here, so the commit's raises are judged here: a
 # number that rose needs a first line that starts with `ratchet:`.

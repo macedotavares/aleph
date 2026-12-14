@@ -654,10 +654,11 @@ two seconds. Nothing is cached, so it cannot go stale.
   fewer (four characters a token). `pnpm check:start` runs the hooks and prints the
   count; `scripts/quality/start-budget.test.ts` holds the lines, and the tokens
   with an allowance of 3,000 for the hooks. A rule joins `CLAUDE.md` only with the
-  check that holds it, or a line saying why none can be written. Still to wire,
-  by the user or the gates session (protected files): the count in the
-  scoreboard's output (`session-scoreboard.mjs`) and a `start` job in
-  `lefthook.yml` on a change to `CLAUDE.md` (backlog #1606).
+  check that holds it, or a line saying why none can be written. The scoreboard
+  hook (`session-scoreboard.mjs`) prints CLAUDE.md's lines and tokens at each start
+  (the whole count runs every start hook, the scoreboard among them, so it stays in
+  `pnpm check:start`), and a `start` job in `lefthook.yml` runs `pnpm check:start`
+  on a change to `CLAUDE.md` (backlog #1606).
 - **Work in progress reaches GitHub** (a Claude Code hook, since 2026-12-13,
   `docs/plans/lighter-process.md`, item 3). `.claude/hooks/wip-reminder.mjs` runs
   after every tool in a cloud session (`CLAUDE_CODE_REMOTE`), at most once a
