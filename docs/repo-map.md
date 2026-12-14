@@ -243,6 +243,7 @@ Showing 60 of 1825, most imported first.
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `AppView` (type) packages/desktop/src/contexts/NavigationContext.tsx, 9 files
 - `ExpansionDepthBoundary` (function) packages/desktop/src/contexts/ExpansionDepthContext.tsx, 9 files
+- `MOTION` (const) packages/desktop/src/lib/motion.ts, 9 files
 - `PROPERTY_DEFINITIONS_TOPIC` (const) packages/desktop/src/services/data-version-bridge.ts, 9 files
 - `PickerItem` (interface) packages/desktop/src/components/picker/PickerPopover.tsx, 9 files
 - `PickerPopover` (function) packages/desktop/src/components/picker/PickerPopover.tsx, 9 files
@@ -256,7 +257,6 @@ Showing 60 of 1825, most imported first.
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 9 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
 - `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 8 files
-- `MOTION` (const) packages/desktop/src/lib/motion.ts, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
 - `editAtKey` (function) packages/desktop/src/services/outline-edit.ts, 8 files

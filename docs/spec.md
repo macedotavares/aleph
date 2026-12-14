@@ -1849,7 +1849,9 @@ tags, values, or a link to it.
   as the rows under the day, every level down, on a log curve to the
   calendar's busiest day, 2px tall, none for a day with no rows (since
   2026-11-13; the index keeps each day's count, migration v27). The
-  sidebar's "Go to Today" shows when you are elsewhere.
+  sidebar's "Go to Today" shows when you are elsewhere. Previous day and Next
+  day land the day at once and count from the day the last press asked for. A
+  press while the page fades ends the fade.
 - **Only days hold rows.** Typing under the Calendar, a year or a month is
   refused ("Cannot create blocks directly under Calendar. Use the calendar
   to navigate to a day.").

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import type { ActivityVia } from '@aleph/shared'
+import type { ActivityVia, CalendarPath } from '@aleph/shared'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
 import { resultSolePlace } from '../lib/paths.js'
 import { parseSoleLink } from '../lib/render-links.js'
@@ -241,16 +241,21 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
   )
 
   // A day to the next, or Today: the view cross-fades, as a section
-  // switch does (`crossFade`), and the new day arrives whole.
+  // switch does (`crossFade`), and the new day arrives whole. A step's page
+  // is read ahead by the caller and fades with no wait, so the next step can
+  // cut the fade and land at once (docs/plans/day-page-steps.md, #1502).
   const navigateToDate = useCallback(
-    (path: { dayId: string; monthId: string; yearId: string }) => {
+    (path: CalendarPath, opts?: { step?: boolean }) => {
       const newStack = [rootId, path.yearId, path.monthId]
-      crossFade(() => {
-        setHoistStack(newStack)
-        setPathFrom(0)
-        setHoistedBlockId(path.dayId)
-        navigateToBlock(path.dayId, newStack, 0, 'day')
-      })
+      crossFade(
+        () => {
+          setHoistStack(newStack)
+          setPathFrom(0)
+          setHoistedBlockId(path.dayId)
+          navigateToBlock(path.dayId, newStack, 0, 'day')
+        },
+        opts?.step === true ? { step: true } : undefined,
+      )
     },
     [rootId, navigateToBlock, crossFade],
   )

@@ -14,6 +14,7 @@ import { closeWindow } from '../lib/ipc.js'
 import { historyScope } from '../lib/history-scope.js'
 import { reportActivity } from '../services/activity.js'
 import { splitRowSpan } from '../hooks/useRowFocusLog.js'
+import { MOTION } from '../lib/motion.js'
 import { usePrefetchPage } from '../hooks/usePrefetchPage.js'
 import { createViewGate, RevealGateProvider } from './RevealGate.js'
 
@@ -83,9 +84,13 @@ interface NavigationContextValue {
    * view to the new one once the new one has loaded. For a switch made
    * outside this context, the Calendar's day navigation. An `update` that
    * returns a promise holds the fade until it settles: a list's layout
-   * switched in View… (docs/plans/document-view.md).
+   * switched in View… (docs/plans/document-view.md). A `step` (a day's
+   * Previous and Next) fades with no wait: its page is read ahead by the
+   * caller, so the fade never arms the view gate, and a step that comes
+   * while a fade runs, or within `slow` of the last step's landing, cuts the
+   * fade and lands at once (docs/plans/day-page-steps.md, #1502).
    */
-  crossFade: (update: () => void | Promise<void>) => void
+  crossFade: (update: () => void | Promise<void>, opts?: { step?: boolean }) => void
   /**
    * Tabs (W1, docs/plans/tabs-and-windows.md): a view per tab, each with
    * its own Back and Forward and the places it remembers in each section.
@@ -382,23 +387,51 @@ export function NavigationProvider({
   // switch, waits for the new view's lists through the view gate, then
   // fades the picture into it: the new view arrives whole, in one step.
   // Only the main column takes part (`.app-main`, named while a fade runs;
-  // primitives.css), and the page under the fade takes clicks. A hoist and
+  // primitives.css), and takes no pointer while a fade runs: the layout
+  // beneath answers a press there (a day's buttons hand it over,
+  // `useCalendarDayNav`). A hoist and
   // an unhoist keep their morph and don't fade. A switch into or out of the
   // graph fades as any other does: the old view's picture holds the canvas,
   // a fixed child of the main column (TASKS.md, 2026-10-18). A switch
   // under the Settings window doesn't fade: a fade's pictures draw above the whole
   // window, so they covered it, and its frosted glass can't blur a picture
   // of its own. Behind it the view switches at once (TASKS.md, 2026-10-08).
+  //
+  // A navigation lands as soon as its data is read, and no animation waits in
+  // front of it: a day's step (`step`) is read ahead by its caller, so its
+  // fade never arms the gate, and the next step cuts the running fade and
+  // lands at once (design-system, motion rule 2; #1502).
   const viewGate = useMemo(() => createViewGate(), [])
   const fading = useRef<{ skipTransition: () => void } | null>(null)
-  const crossFade = useCallback((update: () => void | Promise<void>) => {
+  // The switches whose callback has not run: a transition that is skipped
+  // still runs its callback, late, so a switch applied early is marked done
+  // and its callback applies nothing.
+  const waiting = useRef<Array<{ update: () => void | Promise<void>; done: boolean }>>([])
+  const lastStep = useRef(-Infinity)
+  const crossFade = useCallback((update: () => void | Promise<void>, opts?: { step?: boolean }) => {
     const start = (document as { startViewTransition?: StartViewTransition }).startViewTransition
     if (!fade || typeof start !== 'function' || document.querySelector('.settings-pane') !== null) {
       void update()
       return
     }
-    fading.current?.skipTransition()
+    const step = opts?.step === true
     const root = document.documentElement
+    if (step && (fading.current !== null || performance.now() - lastStep.current < MOTION.flow * 1000)) {
+      // A chain: the older switches first, in order, then this one, at once.
+      for (const entry of waiting.current) {
+        if (entry.done) continue
+        entry.done = true
+        void flushSync(entry.update)
+      }
+      waiting.current = []
+      fading.current?.skipTransition()
+      fading.current = null
+      root.classList.remove('view-fading')
+      void flushSync(update)
+      lastStep.current = performance.now()
+      return
+    }
+    fading.current?.skipTransition()
     // The pictures draw above the whole window: cut at the sidebar's edge,
     // so the graph, a full-window layer of the main column, never shows over
     // the sidebar while a fade runs (your Inbox, 2026-11-13). Read here, as
@@ -407,7 +440,17 @@ export function NavigationProvider({
     const sidebar = document.querySelector('aside.sidebar')?.getBoundingClientRect()
     root.style.setProperty('--fade-left', `${Math.max(0, sidebar?.right ?? 0)}px`)
     root.classList.add('view-fading')
+    const entry = { update, done: false }
+    waiting.current.push(entry)
     const transition = start.call(document, async () => {
+      if (entry.done) return
+      entry.done = true
+      waiting.current = waiting.current.filter((e) => e !== entry)
+      if (step) {
+        void flushSync(update)
+        lastStep.current = performance.now()
+        return
+      }
       const ready = viewGate.arm()
       const pending = flushSync(update)
       if (pending !== undefined) await pending

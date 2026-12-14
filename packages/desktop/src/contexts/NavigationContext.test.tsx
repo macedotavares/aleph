@@ -3,7 +3,7 @@
 // Library or Pinned, and no section remembers it, so the sidebar's
 // Library still opens the Library after a link opened a tagged node.
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { act, render } from '@testing-library/react'
 import {
   DAYS_BLOCK_ID,
@@ -23,6 +23,18 @@ import { localDataService } from '../services/local-data-service.js'
 // The activity log's reports, caught here.
 const reports = vi.hoisted(() => [] as ActivityReport[])
 vi.mock('../services/activity.js', () => ({ reportActivity: (r: ActivityReport) => { reports.push(r) } }))
+// The view gate's `arm`, counted: a step's fade never arms it (docs/plans/day-page-steps.md).
+const gate = vi.hoisted(() => ({ arm: vi.fn() }))
+vi.mock('./RevealGate.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./RevealGate.js')>()
+  return {
+    ...actual,
+    createViewGate: () => {
+      const real = actual.createViewGate()
+      return { ...real, arm: () => { gate.arm(); return real.arm() } }
+    },
+  }
+})
 import { NavigationProvider, jumpPathFrom, jumpPlace, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
 import { useKeptTabs } from '../hooks/useKeptTabs.js'
 
@@ -538,5 +550,116 @@ describe('a closed tab reopened (backlog #141)', () => {
     act(() => { nav().reopenTab() })
     await flush()
     expect(nav().view).toMatchObject({ type: 'block', blockId: 'people' })
+  })
+})
+
+// A day's step fades with no wait and is cut by the next one; a plain switch
+// keeps its gate (docs/plans/day-page-steps.md, decisions 3 to 5; #1502).
+describe('crossFade', () => {
+  interface Started {
+    callback: () => void | Promise<void>
+    skipTransition: Mock
+    finish: () => void
+  }
+  let started: Started[]
+
+  beforeEach(() => {
+    started = []
+    gate.arm.mockClear()
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((callback: () => void | Promise<void>) => {
+        let finish = () => {}
+        const finished = new Promise<void>((resolve) => { finish = resolve })
+        const transition = { callback, skipTransition: vi.fn(), finished, finish }
+        started.push(transition)
+        return transition
+      }),
+    })
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'startViewTransition')
+    document.documentElement.classList.remove('view-fading')
+    vi.restoreAllMocks()
+  })
+
+  const fading = () => document.documentElement.classList.contains('view-fading')
+  /** The fake frame: the browser has taken the old picture and runs the callback. */
+  const frame = (at: number) => act(async () => { await present(started[at]).callback() })
+  const finish = (at: number) => act(async () => { present(started[at]).finish() })
+
+  it('fades a step with no wait: the update runs in the callback, and the view gate is never armed', async () => {
+    const { nav } = mount()
+    const ran: number[] = []
+    act(() => { nav().crossFade(() => { ran.push(1) }, { step: true }) })
+    expect(started).toHaveLength(1)
+    expect(fading()).toBe(true)
+    expect(ran).toEqual([])
+    await frame(0)
+    expect(ran).toEqual([1])
+    expect(gate.arm).not.toHaveBeenCalled()
+  })
+
+  it('still arms the view gate for a plain switch', async () => {
+    const { nav } = mount()
+    act(() => { nav().crossFade(() => {}) })
+    await frame(0)
+    expect(gate.arm).toHaveBeenCalledTimes(1)
+  })
+
+  it('cuts the running fade for a step: the update runs at once, with no new transition and no fade left on the page', async () => {
+    const { nav } = mount()
+    const ran: number[] = []
+    act(() => { nav().crossFade(() => { ran.push(1) }, { step: true }) })
+    await frame(0)
+    act(() => { nav().crossFade(() => { ran.push(2) }, { step: true }) })
+    expect(present(started[0]).skipTransition).toHaveBeenCalledTimes(1)
+    expect(started).toHaveLength(1)
+    expect(ran).toEqual([1, 2])
+    expect(fading()).toBe(false)
+  })
+
+  it('applies a step whose callback has not run before the next one, in order, and the late callback runs nothing', async () => {
+    const { nav } = mount()
+    const ran: number[] = []
+    act(() => { nav().crossFade(() => { ran.push(1) }, { step: true }) })
+    act(() => { nav().crossFade(() => { ran.push(2) }, { step: true }) })
+    expect(ran).toEqual([1, 2])
+    expect(started).toHaveLength(1)
+    await frame(0)
+    expect(ran).toEqual([1, 2])
+  })
+
+  it('lands a step at once within the fade’s length of the last step’s landing, and fades one after it', async () => {
+    const now = vi.spyOn(performance, 'now')
+    const { nav } = mount()
+    const ran: number[] = []
+    now.mockReturnValue(1000)
+    act(() => { nav().crossFade(() => { ran.push(1) }, { step: true }) })
+    await frame(0)
+    await finish(0)
+    expect(fading()).toBe(false)
+    now.mockReturnValue(1100)
+    act(() => { nav().crossFade(() => { ran.push(2) }, { step: true }) })
+    expect(started).toHaveLength(1)
+    expect(ran).toEqual([1, 2])
+    now.mockReturnValue(1100 + 300)
+    act(() => { nav().crossFade(() => { ran.push(3) }, { step: true }) })
+    expect(started).toHaveLength(2)
+    expect(fading()).toBe(true)
+  })
+
+  it('keeps both of two plain switches in a row, in order, the second skipping the first', async () => {
+    const { nav } = mount()
+    const ran: number[] = []
+    act(() => { nav().crossFade(() => { ran.push(1) }) })
+    act(() => { nav().crossFade(() => { ran.push(2) }) })
+    expect(present(started[0]).skipTransition).toHaveBeenCalledTimes(1)
+    expect(started).toHaveLength(2)
+    await frame(0)
+    await frame(1)
+    expect(ran).toEqual([1, 2])
   })
 })

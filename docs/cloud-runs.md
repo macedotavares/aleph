@@ -25,6 +25,59 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-14, the day page's Previous and Next land at once and a press counts from the day the last one asked for (#1502)
+
+Branch `claude/trusting-bell-j2qh2p`, from e5e0b37 (the plan) to the commit
+that carries this row. The machine: the cloud's container, Linux, Node 24
+first on the `PATH`, the Linux build in the scratchpad under xvfb. The
+probe (`audit/day-steps.spec.ts`) was written and typechecked here and not
+run: its numbers are the Mac's.
+
+- **At HEAD (e5e0b37's build), `e2e/day-page-steps.spec.ts`**, 42 s: 3 of 4
+  fail, the single press passes as the plan says. Test 1 (three presses 60
+  ms apart) lands on the day before, "Sunday, 13 December" for "Friday, 11
+  December"; test 2 (the answers 150 ms late) fails on the same
+  landing; test 3 (Today after a step still waiting) fails with the late
+  answer landing on the third day back, "Friday, 11 December", after Today.
+  The millisecond bound (`onTheMac(200)`) is Infinity here, so test 1 fails on
+  the day landed, not on the time, and its count of fades was not reached.
+  Test 3's set-up needed a wait for the fade to end between its first two
+  presses (`faded`): without it, a press in the 56 ms after the title flips
+  counts from the day before and is lost at HEAD too (suspect 1).
+- **Unit, at HEAD:** `useCalendarDayNav.test.tsx` 9 of its new step cases (the two hand-over cases came later) and
+  `NavigationContext.test.tsx` 4 of its 6 `crossFade` cases fail (the two
+  that hold today's plain path pass), 13 failed and 40 passed in all.
+- **After the change:** the new spec 4 of 4, 13 s. Unit: the four files
+  the plan names (`useCalendarDayNav`, `NavigationContext`, `useCalendarDays`,
+  `day-stream`) 69 passed, in seconds. `pnpm typecheck` exit 0. The nine
+  guard specs of the plan's step 8 (the new one with `view-fade`,
+  `history-view`, `section-shortcuts`, `calendar-reach`, `continuous-calendar`,
+  `page-layouts`, `document-view`, `map`), one worker, 5.9 min: 59 passed, 5
+  failed, the same 5 at HEAD's build.
+- **A finding the plan did not have:** a press during a fade is lost,
+  on this Chromium, because the column named for the fade is left out of
+  hit testing (`elementFromPoint` at the Previous day button returns the
+  layout beneath from 50 ms to 340 ms after the press; no `pointer-events`
+  on the column or the pictures changes it). The first change failed e2e
+  test 1 on it. `useCalendarDayNav` now hands such a press to the day button
+  under it. A first version of that hand-over also took presses aimed at the
+  Settings window while a fade ran, and failed
+  `continuous-calendar.spec.ts` › "turned on from a day's page" 2 runs in 3
+  (passing 3 of 3 at HEAD); it now takes only a press the layout itself took,
+  and the spec passes 5 of 5. The Mac checks whether the column is dead
+  there too (the probe's first run).
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `document-view.spec.ts` › "a paragraph is its row's editor…"
+  (`Meta+ArrowLeft` goes by word on Linux, the key names Linux reads
+  otherwise); `map.spec.ts` › the four listed under 2026-11 (the built-in
+  world is not in the cloud's build). All five fail the same at HEAD's build.
+- **To check on the Mac:** the probe, before (a build of acd8a10) and after,
+  on `small` and `grown`; and that the main column takes no pointer during a
+  fade there as here.
+
 ## 2026-12-11, a value's node the open makes again keeps its name (#64)
 
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,

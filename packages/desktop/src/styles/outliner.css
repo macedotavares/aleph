@@ -5049,8 +5049,10 @@ span.file-chip-thumb {
 
 /* Views cross-fade (D45; `crossFade` in contexts/NavigationContext.tsx).
    Only the main column takes part, named while a fade runs: the sidebar and
-   the titlebar switch at once, as ambient state does. The page under the
-   fade takes clicks. The root takes no part, so nothing else is pictured. */
+   the titlebar switch at once, as ambient state does. The column named for
+   the fade takes no pointer while it runs (the layout beneath answers a
+   press), so a day's buttons hand a press over (`useCalendarDayNav`). The
+   root takes no part, so nothing else is pictured. */
 :root {
   view-transition-name: none;
 }

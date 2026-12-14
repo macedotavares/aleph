@@ -386,4 +386,11 @@ None that block the work. The design follows the user's report: transitions kept
 
 ## Status
 
-Planned 2026-12-14. Not started.
+Planned 2026-12-14. Built the same day in the cloud: the e2e and unit tests pass on Linux, and the probe's before and after numbers are owed by the Mac (step 1), so the item stays open.
+
+Where the build differs from what is written above:
+
+- **A press during a fade is lost, so the plan's "the page under the fade takes clicks" (and `outliner.css`'s and `NavigationContext.tsx`'s comments) was wrong.** Measured on the Linux build: the column named `main-view` is left out of hit testing for the fade's whole length, whatever `pointer-events` it or the pictures carry. A day's buttons hand such a press to the button under it (`useFadeHandOver` in `useCalendarDayNav.ts`), and only one the layout itself took (an overlay's press is its own: the Settings window). Unit tests hold both. The Mac's probe says whether the column is dead there as well.
+- `useCalendarDayNav.ts` holds two helpers beside the hook, `usePastDays` and `useFadeHandOver`, so the hook stays under the 100-line gate.
+- E2e test 3 waits for each fade to end (`faded`) between its first two presses, since at HEAD a press in the frames after the title flips counts from the day before and is lost.
+- `docs/quality/test-inventory.json` is not regenerated here: the cloud's clone is shallow and its dates would be wrong. The Mac runs `pnpm test:inventory`.

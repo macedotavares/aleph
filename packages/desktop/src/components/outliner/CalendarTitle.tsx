@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react'
-import { calendarLabel, MONTH_NAMES, readMonthHeading } from '@aleph/shared'
+import { calendarLabel, MONTH_NAMES, readMonthHeading, type CalendarPath } from '@aleph/shared'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
 import { useCalendarDayNav } from '../../hooks/useCalendarDayNav.js'
@@ -25,7 +25,7 @@ interface CalendarTitleProps {
   hoistedBlockId: string
   hoistStack: string[]
   rootId: string
-  onNavigateToDate?: (path: { dayId: string; monthId: string; yearId: string }) => void
+  onNavigateToDate?: (path: CalendarPath, opts?: { step?: boolean }) => void
 }
 
 /** Format the calendar title for the hoisted block. */
@@ -39,7 +39,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
   const viewOptions = usePageViewOptions()
   const currentDate = useDayDate(isDay ? hoistedBlockId : null)
 
-  const { navigateByOffset, navigateToToday, navigateToDate, inPast, pastDays, pastPrev, pastNext, pastToday, goToPastDay } = useCalendarDayNav(
+  const { step, navigateToToday, navigateToDate, inPast, pastDays, pastPrev, pastNext, pastToday, goToPastDay } = useCalendarDayNav(
     currentDate,
     onNavigateToDate,
   )
@@ -171,8 +171,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
               className="calendar-nav-btn"
               disabled={inPast && pastPrev === undefined}
               onClick={() => {
-                if (inPast) goToPastDay(pastPrev)
-                else void navigateByOffset(-1)
+                void step(-1)
               }}
             >
               Previous day
@@ -181,7 +180,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           <Button
             className="calendar-nav-btn calendar-nav-today"
             onClick={() => {
-              if (inPast) goToPastDay(isoOf(new Date()))
+              if (inPast) void goToPastDay(isoOf(new Date()))
               else void navigateToToday()
             }}
             disabled={isViewingToday || (inPast && !pastToday)}
@@ -193,8 +192,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
               className="calendar-nav-btn"
               disabled={inPast && pastNext === undefined}
               onClick={() => {
-                if (inPast) goToPastDay(pastNext)
-                else void navigateByOffset(1)
+                void step(1)
               }}
             >
               Next day
@@ -218,7 +216,7 @@ export function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateTo
           {...(inPast ? { isDayOpen: (y: number, m: number, d: number) => pastDays?.has(isoOf(new Date(y, m - 1, d))) === true } : {})}
           onPick={(y, m, d) => {
             closePicker()
-            if (inPast) goToPastDay(isoOf(new Date(y, m - 1, d)))
+            if (inPast) void goToPastDay(isoOf(new Date(y, m - 1, d)))
             else void navigateToDate(y, m, d)
           }}
           onClose={closePicker}
