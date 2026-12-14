@@ -1,0 +1,51 @@
+// Holds CLAUDE.md's "Critical paths that must have tests": each path that is built names the
+// test files that hold it, and each path not yet built is watched, so the phase that builds it
+// is told to add its tests. The mapping comes from the 2026-12-03 test audit's section 2
+// (docs/archive/test-audit.md).
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const claudeMd = readFileSync(path.join(root, 'CLAUDE.md'), 'utf8').replace(/\s+/g, ' ')
+const main = 'packages/desktop/electron/main'
+
+/** A built path: the words CLAUDE.md uses for it, and the test files that hold it. */
+const BUILT: { words: string; tests: string[] }[] = [
+  { words: 'block promotion and demotion', tests: [`${main}/services/library-filing.test.ts`, `${main}/services/library-home.test.ts`] },
+  { words: 'version creation and pruning', tests: [`${main}/history/workspace-history.test.ts`] },
+  { words: 'orphan detachment on trash', tests: [`${main}/services/trash-view.test.ts`, `${main}/services/value-parity.test.ts`] },
+  { words: 'embed edit propagation', tests: [`${main}/services/template-copies.test.ts`, `${main}/services/code-blocks.test.ts`] },
+  {
+    words: "org files' sync into the index",
+    tests: [`${main}/org-sync/kept-index.test.ts`, `${main}/org-sync/org-writer.test.ts`, `${main}/org-sync/clone-repairs.test.ts`],
+  },
+  { words: "related blocks' ranking", tests: [`${main}/services/related.test.ts`, `${main}/semantic/related-vector.test.ts`] },
+]
+
+/** A path not built yet: the words CLAUDE.md uses, and the file name that would show its first code. */
+const NOT_BUILT: { words: string; sign: RegExp }[] = [
+  { words: 'publishing and unpublishing', sign: /publish/i },
+  { words: 'block signing and verification', sign: /signature|signing|ed25519/i },
+  { words: 'handle resolution', sign: /handle/i },
+]
+
+const sourceFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sourceFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]))
+
+describe('CLAUDE.md critical paths', () => {
+  it.each(BUILT)('$words: CLAUDE.md names it and its test files exist', ({ words, tests }) => {
+    expect(claudeMd.toLowerCase()).toContain(words)
+    for (const file of tests) expect(existsSync(path.join(root, file)), file).toBe(true)
+  })
+
+  it.each(NOT_BUILT)('$words: still not built, or its tests join BUILT', ({ words, sign }) => {
+    expect(claudeMd.toLowerCase()).toContain(words)
+    const hits = sourceFiles(path.join(root, 'packages/api/src'))
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+      .filter((f) => sign.test(path.basename(f)))
+    expect(hits, `packages/api now holds code for "${words}": add its test files to BUILT in this file`).toEqual([])
+  })
+})

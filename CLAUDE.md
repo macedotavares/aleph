@@ -7,16 +7,16 @@ the check that holds it, or a line saying why none can be written (since 2026-12
 
 ## The documents
 
-- `docs/spec.md` is the original *what*, the app as built at its last refresh: what
+- `docs/spec.md` is the original _what_, the app as built at its last refresh: what
   is built, the roadmap, the plans and the backlog are current. A divergence is a bug
   only when the behaviour is worse. Update the spec in the commit that changes what
   it describes; never justify a change by "the spec says so".
-- `docs/roadmap.md` is *in what order and why*: five phases, worked in order (local
+- `docs/roadmap.md` is _in what order and why_: five phases, worked in order (local
   single player, a mobile companion, publishing and the first public release,
   multiplayer, the Aleph Federation Network). A stage's rationale is written next to
   it: never reorder silently. Answer a phase's or stage's "Decide first" before
   writing its code.
-- The backlog, the issues of `macedotavares/aleph-backlog`, is *what's open*.
+- The backlog, the issues of `macedotavares/aleph-backlog`, is _what's open_.
 - `docs/engine.md` is how the engine works, area by area, with each area's rules and
   the tests that hold them. An area's new rule goes there, not here.
 
@@ -48,20 +48,20 @@ must act on; a reply when you act on a note. Its rules: the issue, `docs/backlog
 
 ## Before you change X, read Y
 
-| Before you… | Read or run |
-|---|---|
-| change saving, loading, a reload, devices in step, History, kept lists, searches, the Graph, the semantic index or row gestures | that area's section in `docs/engine.md` |
-| touch block rendering | `docs/architecture-audit.md` (rule §10's ledger) |
-| add a visual primitive, or any UI | `docs/design-system.md`; the plan lists the UI's states and the motion each takes |
-| add a read or write path, a background job, or work per row or per write | `docs/efficiency-audit.md`; measure with `pnpm efficiency` |
-| add a lint rule, a suppression or a dependency | `docs/quality/gates.md`; a dependency gets its line in `docs/dependencies.md` in its commit |
-| write a helper, a formatter, a path function or a parser | `pnpm find-similar <words>`, the area in `docs/repo-map.md` |
-| add a file to a code folder | its three-line `README.md` (`pnpm check:readmes`) |
-| split, move or rename code | grep its callers, and the test files |
-| delete, loosen or repeat a test | the tests its area names in `docs/engine.md`, and `pnpm test:inventory` |
-| run a test, build the app, or touch the app the user has open | `docs/testing.md` |
-| write a string a person reads | `docs/voice-and-words.md`, with the UX copy skill it names |
-| build a feature | its spec section, as background, and its plan |
+| Before you…                                                                                                                     | Read or run                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| change saving, loading, a reload, devices in step, History, kept lists, searches, the Graph, the semantic index or row gestures | that area's section in `docs/engine.md`                                                     |
+| touch block rendering                                                                                                           | `docs/architecture-audit.md` (rule §10's ledger)                                            |
+| add a visual primitive, or any UI                                                                                               | `docs/design-system.md`; the plan lists the UI's states and the motion each takes           |
+| add a read or write path, a background job, or work per row or per write                                                        | `docs/efficiency-audit.md`; measure with `pnpm efficiency`                                  |
+| add a lint rule, a suppression or a dependency                                                                                  | `docs/quality/gates.md`; a dependency gets its line in `docs/dependencies.md` in its commit |
+| write a helper, a formatter, a path function or a parser                                                                        | `pnpm find-similar <words>`, the area in `docs/repo-map.md`                                 |
+| add a file to a code folder                                                                                                     | its three-line `README.md` (`pnpm check:readmes`)                                           |
+| split, move or rename code                                                                                                      | grep its callers, and the test files                                                        |
+| delete, loosen or repeat a test                                                                                                 | the tests its area names in `docs/engine.md`, and `pnpm test:inventory`                     |
+| run a test, build the app, or touch the app the user has open                                                                   | `docs/testing.md`                                                                           |
+| write a string a person reads                                                                                                   | `docs/voice-and-words.md`, with the UX copy skill it names                                  |
+| build a feature                                                                                                                 | its spec section, as background, and its plan                                               |
 
 ## The gates
 
@@ -87,15 +87,13 @@ capabilities are new packages; nothing is bolted onto existing ones.
 
 The workspace is a folder of `.org` files: the record of what the user made,
 readable and editable without Aleph; a folder holding `home.org` is a workspace. A
-Loro document beside it (`document.db`, its base and logs in `.aleph/`) records how
-edits from the user's computers combine, and holds nothing the files and their
-copies in `.aleph/` can't. The SQLite index, one per workspace and kept between
-launches, and everything else is derived: a load of the files must rebuild it. An
-edit reaches the files once the computer that writes them lands it; until then it
-lives in its computer's log. Anything the user makes must reach the files. A node
-shared with other people (phase 4) will be the one exception: its own document is
-its record, and each member's files hold a projection of it. How each store works:
-`docs/engine.md`, Where the truth lives.
+Loro document beside it records how edits from the user's computers combine and holds
+nothing the files and their `.aleph/` copies can't. The SQLite index and everything
+else is derived: a load of the files must rebuild it. Anything the user makes must
+reach the files; until the computer that writes them lands an edit, it lives in that
+computer's log. A shared node (phase 4) will be the one exception: its own document
+is its record, and each member's files hold a projection. The stores and how they
+agree: `docs/engine.md`, Where the truth lives.
 
 - **What a load can't rebuild** (graph positions, image widths, settings) is kept
   in the index with a copy in the folder's hidden `.aleph/`, reconciled at every open.
@@ -103,9 +101,8 @@ its record, and each member's files hold a projection of it. How each store work
   a trail) is a block in the file. Transient view state (collapse, scroll, window)
   stays out of it. The Library's view is the exception: it lives in the settings.
 - **The folder syncs.** Never put a `.git`, a lock file or a live database in it.
-- **Headings are the hierarchy**: nesting is parent and child, sequence is sibling
-  order, an `:ID:` is a block's stable address. Rows go in a day, never straight
-  under the Calendar, a year or a month (`docs/engine.md`, The folder and its files).
+- **Headings are the hierarchy**; an `:ID:` is a block's stable address. Rows go in a
+  day, never straight under the Calendar, a year or a month (`docs/engine.md`).
 - **The file's four rules** (`docs/engine.md`): 1, every block heading carries a
   property drawer, its `:ID:` from `newBlockId`; 2, a placement line (one link) stays
   bare; 3, one heading per `:ID:` across the folder, links elsewhere; 4, the file
@@ -166,25 +163,21 @@ feature you remove: types, routes, services, hooks, components, migration refere
 creation and pruning, orphan detachment on trash, embed edit propagation,
 publishing and unpublishing, block signing and verification, handle resolution, the
 org files' sync into the index, related blocks' ranking, and every tRPC procedure
-that writes.
+that writes. `scripts/quality/critical-paths.test.ts` names the test files of each
+built path and fails when code for an unbuilt one appears in `packages/api`.
 
 ## Tests and builds
 
 `docs/testing.md` is the routine every session and subagent follows: read it before
-running a test, building the app or touching the app the user has open. Its hard rules:
+running a test, building the app or touching the app the user has open. Three rules
+carry the most weight:
 
 - A change lands with the tests that hold it: a bug with one that fails before the
   fix, behaviour the user sees with an e2e spec.
 - Unit tests: only the files a change touches, `pnpm test:guarded <files>` in
   `packages/desktop`, never plain `pnpm test`. The full suite once a stage, after asking.
-- E2E against a build in your scratchpad (`E2E_APP`), with `env -u
-  ELECTRON_RUN_AS_NODE`. Never package into `release/` while the user's Aleph runs.
-  Stop a test's app by its pid.
-- A red run on GitHub is taken first by the first session that meets it.
-- Checks can run in the cloud; every timing runs on the Mac (`docs/cloud-runs.md`).
-- A new gesture joins the efficiency catalogue and gets its budget in the same commit.
-- The user's own Aleph, and their iPhone, are rebuilt at the end of the work by the
-  session that did it, never by a subagent.
+- Never package into `release/` while the user's Aleph runs: e2e runs against a build
+  in your scratchpad (`E2E_APP`), with `env -u ELECTRON_RUN_AS_NODE`.
 
 ## Your notes stay out of the repo
 
