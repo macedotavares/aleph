@@ -2,11 +2,11 @@
  "counts": {
   "org": 36,
   "shared": 58,
-  "main": 305,
+  "main": 306,
   "renderer": 180,
-  "e2e": 302,
-  "quality": 13,
-  "other": 26
+  "e2e": 308,
+  "quality": 15,
+  "other": 28
  },
  "testFiles": {
   "packages/api/src/services/blocks.test.ts": {
@@ -26,6 +26,29 @@
    "fakeClock": false,
    "firstCommit": "eb161624 2026-05-05",
    "lastCommit": "eb161624 2026-05-05",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/audit/day-steps.spec.ts": {
+   "area": "other",
+   "lines": 286,
+   "tests": 1,
+   "titles": [
+    "the day page steps"
+   ],
+   "imports": [
+    "packages/desktop/audit/harness.ts",
+    "packages/desktop/audit/targets.ts",
+    "packages/desktop/src/lib/day-stream.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 4,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "e6cc02f9 2026-12-14",
+   "lastCommit": "e6cc02f9 2026-12-14",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -704,13 +727,48 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/calendar-reach.spec.ts": {
+   "area": "e2e",
+   "lines": 364,
+   "tests": 10,
+   "titles": [
+    "past the week back, the list holds the days that exist and folds a run of empty dates into one line",
+    "the scroll ends with the oldest day under the trail, ‘Pick an earlier day…’ under its rows",
+    "a date picked in a fold shows as never made and writes nothing; writing there makes the day with its date’s id",
+    "‘Pick an earlier day…’ opens a date before the oldest day as never made, and the list ends under it",
+    "a date picked and left unwritten drops out when the next date is revealed",
+    "Previous day steps into a fold one date at a time, and Next day comes back",
+    "a date picked past the week ahead shows among the days ahead and makes no day",
+    "the arrows reach a fold’s button; Enter opens its picker on a day, Escape brings the focus back",
+    "Previous day never fades, and three quick presses land on the third day back (#1502)",
+    "a fold’s line, its button and the end’s button stand on one line, from the pixels, in both themes"
+   ],
+   "imports": [
+    "packages/desktop/e2e/calendar-days.ts",
+    "packages/desktop/e2e/ink.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
+    "packages/desktop/test-support/org-headings.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 11,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "9d8a459a 2026-12-12",
+   "lastCommit": "799d1d50 2026-12-12",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/calendar-stays.spec.ts": {
    "area": "e2e",
-   "lines": 194,
-   "tests": 3,
+   "lines": 220,
+   "tests": 4,
    "titles": [
     "on a month’s page a day takes no drag, and a day’s row still moves to another day",
     "on a year’s page a month dragged into a day takes no drag, and nothing moves",
+    "on a year’s page a row dragged to the nest line of a collapsed month shows the not-allowed line, and nothing moves",
     "Tab, Cmd+Shift+↓ and a paste on a selected day ring and change nothing; so do a paste and Enter on a month’s page"
    ],
    "imports": [
@@ -725,7 +783,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "cd4dd99f 2026-12-09",
-   "lastCommit": "cd4dd99f 2026-12-09",
+   "lastCommit": "f7545941 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -1036,6 +1094,30 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/collapsed-nest-drop.spec.ts": {
+   "area": "e2e",
+   "lines": 64,
+   "tests": 1,
+   "titles": [
+    "a row dropped one indent right of a collapsed row lands as its last child, the row stays collapsed, and undo takes it back"
+   ],
+   "imports": [
+    "packages/desktop/e2e/rows.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts",
+    "packages/desktop/test-support/org-text.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f7545941 2026-12-12",
+   "lastCommit": "f7545941 2026-12-12",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/command-palette.spec.ts": {
    "area": "e2e",
    "lines": 236,
@@ -1139,7 +1221,7 @@
   },
   "packages/desktop/e2e/continuous-calendar.spec.ts": {
    "area": "e2e",
-   "lines": 699,
+   "lines": 623,
    "tests": 16,
    "titles": [
     "the setting turns the Calendar into one list of days, newest first, today at the line",
@@ -1148,7 +1230,7 @@
     "ahead, every day for a week, then the days that exist under how far ahead they are",
     "a date picked past the week takes its place among the days ahead, in the list",
     "every way to a day opens it in the list: a link, a crumb, its name, a link in the list",
-    "Next day from the week’s last day grows the list by a day",
+    "Next day from the week’s last day shows the day after it",
     "a row opened from a day walks the calendar path, and Back lands on the day",
     "↓ walks from a day’s last row into the day below",
     "a row dragged into another day moves there; between two days it stays",
@@ -1160,6 +1242,7 @@
     "Select All covers the caret’s day and no other; with no caret it selects nothing"
    ],
    "imports": [
+    "packages/desktop/e2e/calendar-days.ts",
     "packages/desktop/e2e/workspace.ts",
     "packages/desktop/test-support/away-from-midnight.ts",
     "packages/desktop/test-support/org-headings.ts",
@@ -1171,7 +1254,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe6cf661 2026-10-16",
-   "lastCommit": "f8704fe3 2026-12-09",
+   "lastCommit": "9d8a459a 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -1345,6 +1428,34 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/day-page-steps.spec.ts": {
+   "area": "e2e",
+   "lines": 221,
+   "tests": 4,
+   "titles": [
+    "three quick presses of Previous day land three days back, with one fade at most",
+    "presses count from the day the last one asked for, while the main process is slow to answer",
+    "Today after a step still waiting stays on today",
+    "a single press still fades, and the day arrives whole"
+   ],
+   "imports": [
+    "packages/desktop/e2e/calendar-days.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
+    "packages/desktop/test-support/on-the-mac.ts",
+    "packages/desktop/test-support/org-headings.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 5,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "e6cc02f9 2026-12-14",
+   "lastCommit": "e6cc02f9 2026-12-14",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/day-year.spec.ts": {
    "area": "e2e",
    "lines": 49,
@@ -1504,6 +1615,33 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/document-export.spec.ts": {
+   "area": "e2e",
+   "lines": 222,
+   "tests": 6,
+   "titles": [
+    "Export page as Markdown writes the page as the document reads, to the file chosen",
+    "Export page as Word writes headings in Word’s styles",
+    "a search node’s results export as the view reads them, a paragraph each",
+    "the File menu’s Export entry runs the same export, and closing the dialog writes nothing",
+    "Export page as PDF prints the page in its print stylesheet: the document, none of the window",
+    "a long page prints whole: the window of rows the screen draws is open for the PDF"
+   ],
+   "imports": [
+    "packages/desktop/e2e/rows.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "57933a2f 2026-12-12",
+   "lastCommit": "57933a2f 2026-12-12",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/document-view.spec.ts": {
    "area": "e2e",
    "lines": 224,
@@ -1582,12 +1720,13 @@
   },
   "packages/desktop/e2e/empty-days.spec.ts": {
    "area": "e2e",
-   "lines": 117,
+   "lines": 92,
    "tests": 1,
    "titles": [
     "a day emptied of its rows shows as never made after a relaunch, and writing there makes it again with its date’s id"
    ],
    "imports": [
+    "packages/desktop/e2e/calendar-days.ts",
     "packages/desktop/e2e/trash.ts",
     "packages/desktop/e2e/workspace.ts",
     "packages/desktop/test-support/away-from-midnight.ts",
@@ -1600,7 +1739,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "44aec315 2026-12-12",
-   "lastCommit": "44aec315 2026-12-12",
+   "lastCommit": "9d8a459a 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -2005,6 +2144,29 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/formula-bullet-weight.spec.ts": {
+   "area": "e2e",
+   "lines": 54,
+   "tests": 1,
+   "titles": [
+    "the formula bullet’s strokes weigh what the field glyphs’ do, in both themes"
+   ],
+   "imports": [
+    "packages/desktop/e2e/ink.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 1,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "ce9bdb15 2026-12-12",
+   "lastCommit": "ce9bdb15 2026-12-12",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/formula-fields.spec.ts": {
    "area": "e2e",
    "lines": 676,
@@ -2043,8 +2205,8 @@
   },
   "packages/desktop/e2e/formula-in-a-sentence.spec.ts": {
    "area": "e2e",
-   "lines": 845,
-   "tests": 22,
+   "lines": 926,
+   "tests": 25,
    "titles": [
     "at rest a sentence shows its formula’s value in place, and the file and the editor keep the formula",
     "a focus and a blur of the row write nothing to the file",
@@ -2067,7 +2229,10 @@
     "a word typed before [ with no link says how to link a list (backlog #1563)",
     "an open formula over a tag previews what it shows closed, whichever row is picked; the tag is listed once, first (backlog #1567)",
     "a page whose title holds a formula shows its value there, opens on a press, and the file keeps the formula",
-    "in a page’s title, `{` then `=` opens a formula as in a row: its result shows as it is typed, and the file never holds it half-typed (backlog #1565)"
+    "in a page’s title, `{` then `=` opens a formula as in a row: its result shows as it is typed, and the file never holds it half-typed (backlog #1565)",
+    "text of several lines pasted from outside keeps each line’s formula, as chips and in the file (backlog #1570)",
+    "a press right of a row holding only a formula puts the caret after it, nested too (backlog #1574)",
+    "a half-typed [@ shows … while typed; closed, and opened by a press, its words name where it stops (backlog #1575)"
    ],
    "imports": [
     "packages/desktop/e2e/ink.ts",
@@ -2077,11 +2242,11 @@
    ],
    "mocks": [],
    "walk": false,
-   "fixedWaits": 3,
+   "fixedWaits": 4,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6f674161 2026-12-11",
-   "lastCommit": "c445882b 2026-12-11",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -2156,13 +2321,14 @@
   },
   "packages/desktop/e2e/formula-rows.spec.ts": {
    "area": "e2e",
-   "lines": 426,
-   "tests": 9,
+   "lines": 479,
+   "tests": 10,
    "titles": [
     "= on an empty line makes a formula at the key, kept in capitals; Backspace on = makes it plain, and undo makes it again",
     "Enter in a formula makes a plain row below and leaves it whole; Backspace at the start of that row rings and joins nothing",
     "in a formula / and # are characters, and @ after an operator opens the formula picker",
     "at rest a formula shows its name and value, an error its token and words; a click shows the formula and its result; a number it reads changes it; a relaunch keeps it",
+    "a press right of a formula row’s name and value puts the caret at its end, at rest and while editing, nested too (backlog #1574)",
     "an @ link to a number row: its value faint after the link while editing, and the result follows it",
     "a comma decimal mark reads 12,40, and shows results and an open formula in its marks",
     "a formula’s page title, with a comma mark, shows the formula in its marks, keeps what is typed with a point, types # as a character and follows a change of mark",
@@ -2181,7 +2347,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "52521516 2026-12-09",
-   "lastCommit": "1cff1b1e 2026-12-11",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -5778,6 +5944,29 @@
    "fakeClock": false,
    "firstCommit": "5317659e 2026-11-22",
    "lastCommit": "e3194989 2026-12-08",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/e2e/side-pane-edge.spec.ts": {
+   "area": "e2e",
+   "lines": 78,
+   "tests": 1,
+   "titles": [
+    "the side pane’s edge tints on its inner side only, as the sidebar’s does, at every height, in both themes"
+   ],
+   "imports": [
+    "packages/desktop/e2e/ink.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 3,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "ce9bdb15 2026-12-12",
+   "lastCommit": "ce9bdb15 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -10024,7 +10213,7 @@
   },
   "packages/desktop/electron/main/long-reload.test.ts": {
    "area": "main",
-   "lines": 522,
+   "lines": 526,
    "tests": 9,
    "titles": [
     "a change of many headings made outside Aleph > lands in slices, the event loop turning between them, and the index is what a load of the folder builds",
@@ -10059,7 +10248,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "01db9177 2026-11-22",
-   "lastCommit": "e1faf0d8 2026-12-09",
+   "lastCommit": "57fb2bb9 2026-12-12",
    "frozenLint": {
     "@typescript-eslint/no-dynamic-delete": 1
    },
@@ -14304,6 +14493,31 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/electron/main/services/document-export.test.ts": {
+   "area": "main",
+   "lines": 86,
+   "tests": 4,
+   "titles": [
+    "exporting a node > reads its rows as a tree of text, tasks, code and clones with their rows",
+    "exporting a node > writes Markdown with headings by depth and Word with its styles",
+    "exporting a node > reads a search node as its results, one paragraph each",
+    "fileSafe > names a file from a title, with nothing a file system refuses"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/services/context.ts",
+    "packages/desktop/electron/main/services/document-export.ts",
+    "packages/desktop/test-support/with-index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "57933a2f 2026-12-12",
+   "lastCommit": "57933a2f 2026-12-12",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/electron/main/services/favorites.test.ts": {
    "area": "main",
    "lines": 39,
@@ -16209,8 +16423,8 @@
   },
   "packages/desktop/electron/main/services/paste-rows.test.ts": {
    "area": "main",
-   "lines": 529,
-   "tests": 27,
+   "lines": 557,
+   "tests": 28,
    "titles": [
     "a copy > writes a row in full, and what lives elsewhere as placement lines",
     "a copy > writes a web link into the HTML as a link, and into the text as Org writes it",
@@ -16225,6 +16439,7 @@
     "a paste of text from outside > reads Org: an ID the index holds is a copy, one it lacks is kept",
     "a paste of text from outside > turns a link to a node this workspace lacks into its label",
     "a paste of text from outside > reads indentation and Markdown as rows with depth, and task boxes",
+    "a formula in a sentence, pasted as text (backlog #1570) > keeps its formula in every row, stored at the workspace’s marks, and a load of the saved file reads it again",
     "a pasted drawer > reads its fields as a load of the saved files reads them",
     "a cut, pasted > moves the rows back in with their IDs, and a mention of them still resolves",
     "a cut, pasted > places a cut clone again",
@@ -16257,6 +16472,7 @@
     "packages/desktop/electron/main/services/tag-tasks.ts",
     "packages/desktop/electron/main/services/trash.ts",
     "packages/desktop/electron/main/services/views.ts",
+    "packages/desktop/electron/main/workspace-settings.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -16265,7 +16481,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d9cf73f7 2026-10-07",
-   "lastCommit": "21e1266a 2026-12-10",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20323,8 +20539,8 @@
   },
   "packages/desktop/src/contexts/NavigationContext.test.tsx": {
    "area": "renderer",
-   "lines": 542,
-   "tests": 37,
+   "lines": 665,
+   "tests": 43,
    "titles": [
     "jumpPathFrom > shows no path for a node anywhere in the outline",
     "jumpPathFrom > keeps the frame of a year, a month or a day, and of a tag's or a property's page",
@@ -20362,7 +20578,13 @@
     "the tabs kept across launches (backlog #141) > moves a kept page on a day up its path where no day is made (a past version)",
     "the tabs kept across launches (backlog #141) > opens on Today with nothing kept, and keeps nothing for a window that keeps no tabs",
     "a closed tab reopened (backlog #141) > comes back where it stood, with its page and its way back, the last closed first",
-    "a closed tab reopened (backlog #141) > does nothing with no tab closed, and moves a page whose node went meanwhile up its path"
+    "a closed tab reopened (backlog #141) > does nothing with no tab closed, and moves a page whose node went meanwhile up its path",
+    "crossFade > fades a step with no wait: the update runs in the callback, and the view gate is never armed",
+    "crossFade > still arms the view gate for a plain switch",
+    "crossFade > cuts the running fade for a step: the update runs at once, with no new transition and no fade left on the page",
+    "crossFade > applies a step whose callback has not run before the next one, in order, and the late callback runs nothing",
+    "crossFade > lands a step at once within the fade’s length of the last step’s landing, and fades one after it",
+    "crossFade > keeps both of two plain switches in a row, in order, the second skipping the first"
    ],
    "imports": [
     "packages/desktop/src/contexts/NavigationContext.tsx",
@@ -20375,6 +20597,11 @@
      "module": "../services/activity.js",
      "kind": "own",
      "file": "packages/desktop/src/services/activity.ts"
+    },
+    {
+     "module": "./RevealGate.js",
+     "kind": "own",
+     "file": "packages/desktop/src/contexts/RevealGate.tsx"
     }
    ],
    "walk": false,
@@ -20382,7 +20609,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e05a11df 2026-10-06",
-   "lastCommit": "44aec315 2026-12-12",
+   "lastCommit": "e6cc02f9 2026-12-14",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20488,10 +20715,21 @@
   },
   "packages/desktop/src/hooks/useCalendarDayNav.test.tsx": {
    "area": "renderer",
-   "lines": 31,
-   "tests": 1,
+   "lines": 290,
+   "tests": 12,
    "titles": [
-    "a past version's days > a read that fails is logged, and no day is offered"
+    "the buttons count from the day the last press asked for > asks for the three days before when Previous day is pressed three times before any answer",
+    "the buttons count from the day the last press asked for > lands only the last day when the answers come in order, once, as a step",
+    "the buttons count from the day the last press asked for > lands only the last day when it is answered first",
+    "the buttons count from the day the last press asked for > counts from the shown day once it has caught up",
+    "the buttons count from the day the last press asked for > counts from the day a Back came to, with nothing in flight",
+    "the buttons count from the day the last press asked for > lands only Today when it comes after a step, whichever answers last",
+    "the buttons count from the day the last press asked for > reads the page of a step ahead before it lands, and a jump with none",
+    "the buttons count from the day the last press asked for > logs a failed answer, and the next step counts from the shown day",
+    "a past version's days > a read that fails is logged, and no day is offered",
+    "a past version's days > two steps back count from the day the first asked for, and only the last lands",
+    "a press while a fade runs > is handed to the day button under it when the layout took it, since the fading column takes no pointer",
+    "a press while a fade runs > is left alone with no fade running, off the button, on an overlay, or when it hit the button itself"
    ],
    "imports": [
     "packages/desktop/src/hooks/useCalendarDayNav.ts",
@@ -20507,6 +20745,11 @@
      "module": "../contexts/HistoryContext.js",
      "kind": "own",
      "file": "packages/desktop/src/contexts/HistoryContext.tsx"
+    },
+    {
+     "module": "./usePrefetchPage.js",
+     "kind": "own",
+     "file": "packages/desktop/src/hooks/usePrefetchPage.ts"
     }
    ],
    "walk": false,
@@ -20514,7 +20757,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "837aecec 2026-12-08",
-   "lastCommit": "837aecec 2026-12-08",
+   "lastCommit": "e6cc02f9 2026-12-14",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -21447,14 +21690,19 @@
   },
   "packages/desktop/src/lib/day-stream.test.ts": {
    "area": "renderer",
-   "lines": 94,
-   "tests": 6,
+   "lines": 139,
+   "tests": 11,
    "titles": [
     "the continuous calendar’s dates > counts days across a change of the clocks and a leap day",
     "the continuous calendar’s dates > reads a local date as the user’s clock shows it",
-    "the continuous calendar’s dates > runs every date from a week ahead to a year before the oldest day",
-    "the continuous calendar’s dates > lists the days past the week that exist above every date of the range, newest first",
-    "the continuous calendar’s dates > grows up by a step past its top, and into the past, never to a date the picker names ahead",
+    "the continuous calendar’s dates > builds the list from a week ahead down, nothing but the dates when no day exists",
+    "the continuous calendar’s dates > folds a run of empty dates before the week back, and ends at the oldest day",
+    "the continuous calendar’s dates > starts folding at three empty dates",
+    "the continuous calendar’s dates > lists the days past the week ahead that exist above every date of the week, once each",
+    "the continuous calendar’s dates > splits a fold around a date revealed in it, and lists a revealed date ahead",
+    "the continuous calendar’s dates > holds the list to the days that exist: a day decades back adds one fold",
+    "the continuous calendar’s dates > words a range of dates and a fold",
+    "the continuous calendar’s dates > writes a date from its parts, the year padded to four digits",
     "the continuous calendar’s dates > says how far ahead a day is"
    ],
    "imports": [
@@ -21466,7 +21714,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe6cf661 2026-10-16",
-   "lastCommit": "e46ab2d1 2026-12-03",
+   "lastCommit": "9d8a459a 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -22684,7 +22932,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "71e516e0 2026-10-05",
-   "lastCommit": "f8e04094 2026-12-09",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -22727,7 +22975,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a5677a82 2026-10-09",
-   "lastCommit": "b2082843 2026-12-07",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -22813,12 +23061,13 @@
   },
   "packages/desktop/src/lib/inline-formula-live.test.ts": {
    "area": "renderer",
-   "lines": 103,
-   "tests": 3,
+   "lines": 126,
+   "tests": 4,
    "titles": [
     "the live result > asks as the chip opens, with the row as THIS and the inline flag, and paints the answer",
     "the live result > asks again once the typing pauses, and drops an older answer",
-    "the live result > asks nothing for an empty body, shows pending while unanswered or too long, and paints nothing once stopped"
+    "the live result > asks nothing for an empty body, shows pending while unanswered or too long, and paints nothing once stopped",
+    "the live result > waits with … while what is typed can’t be read yet, and shows the error to a press and any other error (backlog #1575)"
    ],
    "imports": [
     "packages/desktop/src/lib/editor-dom.ts",
@@ -22834,7 +23083,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "376e36b7 2026-12-11",
-   "lastCommit": "376e36b7 2026-12-11",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -23470,10 +23719,11 @@
   },
   "packages/desktop/src/lib/plain-paste.test.ts": {
    "area": "renderer",
-   "lines": 79,
-   "tests": 6,
+   "lines": 87,
+   "tests": 7,
    "titles": [
     "a paste the window builds > reads an indented outline as rows, a box and rows under them kept, each marked pasted",
+    "a paste the window builds > keeps a formula in a sentence on every line it is pasted in (backlog #1570)",
     "a paste the window builds > keeps where each of your own rows came from, and marks none of them pasted",
     "a paste the window builds > takes a copy of this workspace’s own rows, their IDs left to fresh ones",
     "a paste the window builds > leaves a cut, another workspace’s rows, clones, tags and links to the main process",
@@ -23490,7 +23740,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "531d1cbc 2026-10-26",
-   "lastCommit": "2349c26f 2026-12-08",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -25376,6 +25626,35 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/export/src/export.test.ts": {
+   "area": "other",
+   "lines": 139,
+   "tests": 10,
+   "titles": [
+    "readDocument > reads a row with rows as a heading at its depth and one with none as a paragraph",
+    "readDocument > keeps a heading a heading however deep it goes",
+    "toMarkdown > writes the title, headings by depth, paragraphs, tasks, code, quotes and notes",
+    "toMarkdown > stops at six #s for headings deeper than five levels",
+    "toMarkdown > writes marks and links, escaping what Markdown would read as structure",
+    "toMarkdown > fences code with more backticks than the code holds",
+    "toMarkdown > writes a figure as an image link to its address",
+    "toDocx > writes the title, headings by depth and paragraphs as styled paragraphs",
+    "toDocx > keeps tasks, code lines, quotes and notes",
+    "toDocx > gives a heading past six levels the sixth style"
+   ],
+   "imports": [
+    "packages/export/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "57933a2f 2026-12-12",
+   "lastCommit": "57933a2f 2026-12-12",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/org/src/aliases.test.ts": {
    "area": "org",
    "lines": 81,
@@ -25681,8 +25960,8 @@
   },
   "packages/org/src/fragment.test.ts": {
    "area": "org",
-   "lines": 153,
-   "tests": 13,
+   "lines": 163,
+   "tests": 14,
    "titles": [
     "parseFragment > nests by stars, the shallowest headings as roots wherever they start",
     "parseFragment > puts a heading that skips a level under the nearest shallower one",
@@ -25696,6 +25975,7 @@
     "serializeSubtree > round-trips through parseFragment",
     "serializeSubtree > writes a child that is its own ancestor as a link",
     "textFragmentRoots > reads a plain outline as rows, its depth as levels and its task boxes as tasks",
+    "textFragmentRoots > keeps a formula in a sentence on every line, its body stored at the workspace’s marks (backlog #1570)",
     "textFragmentRoots > reads Org headings as the file would, the lines before the first as rows ahead of them"
    ],
    "imports": [
@@ -25710,7 +25990,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "1445269f 2026-10-07",
-   "lastCommit": "4bbbe910 2026-12-07",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -27182,8 +27462,8 @@
   },
   "packages/shared/src/formula/words.test.ts": {
    "area": "shared",
-   "lines": 121,
-   "tests": 13,
+   "lines": 132,
+   "tests": 14,
    "titles": [
     "the picker’s descriptions (FX3) > describe every function",
     "the picker’s descriptions (FX3) > describe every word but THIS, and TRUE and FALSE",
@@ -27193,6 +27473,7 @@
     "formulaErrorWords > says nothing after the = sign",
     "formulaErrorWords > says a missing = sign",
     "formulaErrorWords > quotes the text from where parsing stopped, 12 characters at most",
+    "formulaErrorWords > names where a half-typed formula stops, never quoting nothing (backlog #1575)",
     "formulaErrorWords > says a word typed before [ is no list yet, and how to link one (backlog #1563)",
     "formulaErrorWords > names the first unknown word",
     "formulaErrorWords > names the property’s words for each FX4 why",
@@ -27213,7 +27494,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "93259b08 2026-12-09",
-   "lastCommit": "8065a029 2026-12-11",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -27376,8 +27657,8 @@
   },
   "packages/shared/src/org-inline.test.ts": {
    "area": "shared",
-   "lines": 268,
-   "tests": 16,
+   "lines": 300,
+   "tests": 19,
    "titles": [
     "reading emphasis as Org 9.8.7 reads it > %s",
     "reading emphasis as Org 9.8.7 reads it > reads as plain text without markers",
@@ -27393,10 +27674,14 @@
     "writing a formula in a sentence (FX5) > leaves highlight out of it, as out of a link, and the reader joins the two sides",
     "writing a formula in a sentence (FX5) > keeps a {=…} held as text a text, with a zero-width space between its { and =",
     "writing a formula in a sentence (FX5) > writes a body that would end early, or never, as the text it is",
+    "text typed or pasted as a row's text (backlog #1570) > reads each whole {=…} as a formula in a sentence, as the editor wraps one",
+    "text typed or pasted as a row's text (backlog #1570) > stores a body typed at a comma workspace's marks as the file keeps it",
+    "text typed or pasted as a row's text (backlog #1570) > keeps as text a {=…} in code, one escaped, and one no } closes",
     "a closing marker typed at the caret > closes an emphasis by Org’s rule",
     "a closing marker typed at the caret > closes a highlight on its second `=`"
    ],
    "imports": [
+    "packages/shared/src/formula/canonical.ts",
     "packages/shared/src/org-code.ts",
     "packages/shared/src/org-inline.ts",
     "packages/shared/src/present.ts",
@@ -27408,7 +27693,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a5677a82 2026-10-09",
-   "lastCommit": "17b9415c 2026-12-11",
+   "lastCommit": "18b6d197 2026-12-12",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -28833,8 +29118,8 @@
   },
   "scripts/quality/context-hooks.test.ts": {
    "area": "quality",
-   "lines": 166,
-   "tests": 12,
+   "lines": 264,
+   "tests": 18,
    "titles": [
     "new-file-reminder > reminds a session that creates a file in ${folder}/, and does not refuse",
     "new-file-reminder > reminds for a .tsx file too",
@@ -28846,8 +29131,14 @@
     "session-scoreboard > is silent when the scoreboard fails",
     "session-scoreboard > is silent on any other event",
     "session-scoreboard > gives the real repository its scoreboard",
+    "wip-reminder > says to commit and push once a changed file has waited 20 minutes, and not again within the next 20",
+    "wip-reminder > counts a commit on no remote as work GitHub lacks",
+    "wip-reminder > forgets the wait once the work is pushed",
+    "wip-reminder > is silent on the Mac, and on a branch that is not a claude/ branch",
+    "wip-reminder > finds Aleph's checkout from the folder above it, where a cloud session with two repositories starts",
     "the settings wiring > runs the scoreboard at the session start",
-    "the settings wiring > runs the reminder before a Write"
+    "the settings wiring > runs the reminder before a Write",
+    "the settings wiring > runs the work-in-progress reminder after every tool"
    ],
    "imports": [],
    "mocks": [],
@@ -28856,7 +29147,26 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "cfe39c96 2026-12-08",
-   "lastCommit": "cfe39c96 2026-12-08",
+   "lastCommit": "30c8f0ad 2026-12-13",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "scripts/quality/critical-paths.test.ts": {
+   "area": "quality",
+   "lines": 51,
+   "tests": 2,
+   "titles": [
+    "CLAUDE.md critical paths > $words: CLAUDE.md names it and its test files exist",
+    "CLAUDE.md critical paths > $words: still not built, or its tests join BUILT"
+   ],
+   "imports": [],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "acd8a10f 2026-12-14",
+   "lastCommit": "acd8a10f 2026-12-14",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -29078,6 +29388,30 @@
    "fakeClock": false,
    "firstCommit": "d849db07 2026-12-07",
    "lastCommit": "d849db07 2026-12-07",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "scripts/quality/start-budget.test.ts": {
+   "area": "quality",
+   "lines": 42,
+   "tests": 5,
+   "titles": [
+    "CLAUDE.md > stays at ${MAX_LINES} lines or fewer",
+    "CLAUDE.md > leaves the start hooks their share of the session's start",
+    "startFindings > is empty within both budgets",
+    "startFindings > names a CLAUDE.md past its lines",
+    "startFindings > counts the hooks' text with CLAUDE.md against the tokens"
+   ],
+   "imports": [
+    "scripts/quality/start-budget-lib.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "1c92b98d 2026-12-13",
+   "lastCommit": "1c92b98d 2026-12-13",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -30981,7 +31315,7 @@
     "packages/desktop/electron/main/services/value-parity.test.ts",
     "packages/desktop/electron/main/statement-scans.test.ts"
    ],
-   "otherImporters": 2,
+   "otherImporters": 4,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/block-search.ts": {
@@ -31124,7 +31458,7 @@
     "packages/desktop/electron/main/services/views.test.ts",
     "packages/desktop/electron/main/statement-scans.test.ts"
    ],
-   "otherImporters": 8,
+   "otherImporters": 9,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/clippings.ts": {
@@ -31277,6 +31611,7 @@
     "packages/desktop/electron/main/services/date-values.test.ts",
     "packages/desktop/electron/main/services/day-rows.test.ts",
     "packages/desktop/electron/main/services/days-kept.test.ts",
+    "packages/desktop/electron/main/services/document-export.test.ts",
     "packages/desktop/electron/main/services/favorites.test.ts",
     "packages/desktop/electron/main/services/field-defaults.test.ts",
     "packages/desktop/electron/main/services/field-formula.test.ts",
@@ -31379,7 +31714,7 @@
     "packages/desktop/electron/main/services/write-line.test.ts",
     "packages/desktop/electron/main/statement-scans.test.ts"
    ],
-   "otherImporters": 153,
+   "otherImporters": 155,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/date-values.ts": {
@@ -31431,6 +31766,13 @@
     "packages/desktop/electron/main/statement-scans.test.ts"
    ],
    "otherImporters": 5,
+   "onlyTests": false
+  },
+  "packages/desktop/electron/main/services/document-export.ts": {
+   "tests": [
+    "packages/desktop/electron/main/services/document-export.test.ts"
+   ],
+   "otherImporters": 1,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/entries-window.ts": {
@@ -32183,7 +32525,7 @@
     "packages/desktop/electron/main/services/value-labels.test.ts",
     "packages/desktop/electron/main/services/views.test.ts"
    ],
-   "otherImporters": 10,
+   "otherImporters": 11,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/search-rank.ts": {
@@ -32257,7 +32599,7 @@
     "packages/desktop/electron/main/services/views.test.ts",
     "packages/desktop/electron/main/statement-scans.test.ts"
    ],
-   "otherImporters": 15,
+   "otherImporters": 16,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/selection-fields.ts": {
@@ -33094,6 +33436,7 @@
     "packages/desktop/electron/main/services/connection-formula.test.ts",
     "packages/desktop/electron/main/services/formula-text.test.ts",
     "packages/desktop/electron/main/services/library-view.test.ts",
+    "packages/desktop/electron/main/services/paste-rows.test.ts",
     "packages/desktop/electron/main/services/sidebar.test.ts",
     "packages/desktop/electron/main/workspace-files.test.ts",
     "packages/desktop/electron/main/workspace-settings.test.ts",
@@ -33314,7 +33657,7 @@
     "packages/desktop/src/contexts/NavigationContext.test.tsx",
     "packages/desktop/src/lib/side-tabs.test.ts"
    ],
-   "otherImporters": 38,
+   "otherImporters": 39,
    "onlyTests": false
   },
   "packages/desktop/src/contexts/OutlinerContext.tsx": {
@@ -33616,6 +33959,7 @@
   },
   "packages/desktop/src/lib/day-stream.ts": {
    "tests": [
+    "packages/desktop/audit/day-steps.spec.ts",
     "packages/desktop/src/lib/day-stream.test.ts"
    ],
    "otherImporters": 4,
@@ -33752,7 +34096,7 @@
    "tests": [
     "packages/desktop/src/lib/formula-text.test.ts"
    ],
-   "otherImporters": 7,
+   "otherImporters": 10,
    "onlyTests": false
   },
   "packages/desktop/src/lib/formula-values.ts": {
@@ -34357,7 +34701,7 @@
     "packages/desktop/src/hooks/useWorkspaceReloadToast.test.ts",
     "packages/desktop/src/lib/toast.test.ts"
    ],
-   "otherImporters": 15,
+   "otherImporters": 16,
    "onlyTests": false
   },
   "packages/desktop/src/lib/trigger-query.ts": {
@@ -34547,6 +34891,13 @@
   "packages/embeddings/src/onnx-embedder.ts": {
    "tests": [
     "packages/embeddings/src/onnx-embedder.test.ts"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
+  "packages/export/src/index.ts": {
+   "tests": [
+    "packages/export/src/export.test.ts"
    ],
    "otherImporters": 1,
    "onlyTests": false
@@ -34928,6 +35279,7 @@
     "packages/shared/src/formula/slot.test.ts",
     "packages/shared/src/formula/stored.test.ts",
     "packages/shared/src/formula/words.test.ts",
+    "packages/shared/src/org-inline.test.ts",
     "packages/shared/src/row-text.test.ts"
    ],
    "otherImporters": 4,
@@ -35075,6 +35427,7 @@
   },
   "packages/shared/src/index.ts": {
    "tests": [
+    "packages/desktop/audit/day-steps.spec.ts",
     "packages/desktop/audit/gestures.spec.ts",
     "packages/desktop/audit/large-write.spec.ts",
     "packages/desktop/audit/library-filter.spec.ts",
@@ -35094,11 +35447,13 @@
     "packages/desktop/e2e/bullet-halo.spec.ts",
     "packages/desktop/e2e/bullet-states.spec.ts",
     "packages/desktop/e2e/button-ink.spec.ts",
+    "packages/desktop/e2e/calendar-reach.spec.ts",
     "packages/desktop/e2e/calendar-stays.spec.ts",
     "packages/desktop/e2e/calendar-tags.spec.ts",
     "packages/desktop/e2e/chrome-and-row-metrics.spec.ts",
     "packages/desktop/e2e/clipping-row.spec.ts",
     "packages/desktop/e2e/code-blocks.spec.ts",
+    "packages/desktop/e2e/collapsed-nest-drop.spec.ts",
     "packages/desktop/e2e/command-palette.spec.ts",
     "packages/desktop/e2e/connect-trail.spec.ts",
     "packages/desktop/e2e/connections.spec.ts",
@@ -35108,6 +35463,7 @@
     "packages/desktop/e2e/date-value-link.spec.ts",
     "packages/desktop/e2e/datetree-names.spec.ts",
     "packages/desktop/e2e/day-bars.spec.ts",
+    "packages/desktop/e2e/day-page-steps.spec.ts",
     "packages/desktop/e2e/day-year.spec.ts",
     "packages/desktop/e2e/drawn-caret.spec.ts",
     "packages/desktop/e2e/empty-days.spec.ts",
@@ -35118,6 +35474,7 @@
     "packages/desktop/e2e/fields-picker.spec.ts",
     "packages/desktop/e2e/fixed-options-picker.spec.ts",
     "packages/desktop/e2e/foreign-pages.spec.ts",
+    "packages/desktop/e2e/formula-bullet-weight.spec.ts",
     "packages/desktop/e2e/formula-in-a-sentence.spec.ts",
     "packages/desktop/e2e/formula-picker.spec.ts",
     "packages/desktop/e2e/formula-pointing.spec.ts",
@@ -35180,6 +35537,7 @@
     "packages/desktop/e2e/serif-titles.spec.ts",
     "packages/desktop/e2e/settings-appearance.spec.ts",
     "packages/desktop/e2e/settings-resize-corner.spec.ts",
+    "packages/desktop/e2e/side-pane-edge.spec.ts",
     "packages/desktop/e2e/side-pane-tabs.spec.ts",
     "packages/desktop/e2e/sidebar-pins.spec.ts",
     "packages/desktop/e2e/sidebar-return.spec.ts",
@@ -35581,7 +35939,7 @@
     "packages/site/test/reader.test.ts",
     "packages/site/test/tokens.test.ts"
    ],
-   "otherImporters": 623,
+   "otherImporters": 626,
    "onlyTests": false
   },
   "packages/shared/src/ipc-arguments.ts": {
@@ -35817,7 +36175,7 @@
     "packages/shared/src/formula/stored.test.ts",
     "packages/shared/src/formula/words.test.ts"
    ],
-   "otherImporters": 22,
+   "otherImporters": 23,
    "onlyTests": false
   },
   "packages/shared/src/types/keymap.ts": {
@@ -36074,6 +36432,13 @@
    "otherImporters": 1,
    "onlyTests": false
   },
+  "scripts/quality/start-budget-lib.ts": {
+   "tests": [
+    "scripts/quality/start-budget.test.ts"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
   "scripts/quality/supply-chain-lib.ts": {
    "tests": [
     "scripts/quality/supply-chain.test.ts"
@@ -36303,6 +36668,7 @@
    ],
    "specs": [
     "packages/desktop/e2e/at-key.spec.ts",
+    "packages/desktop/e2e/calendar-reach.spec.ts",
     "packages/desktop/e2e/map.spec.ts",
     "packages/desktop/e2e/seeded-apart-rejoin.spec.ts"
    ],
@@ -36829,9 +37195,13 @@
    "service": "calendarDates.getOrCreateDate",
    "serviceFile": "packages/desktop/electron/main/services/calendar-dates.ts",
    "tests": [
+    "packages/desktop/audit/day-steps.spec.ts",
     "packages/desktop/electron/main/services/activity-channels.test.ts"
    ],
-   "specs": [],
+   "specs": [
+    "packages/desktop/e2e/calendar-reach.spec.ts",
+    "packages/desktop/e2e/day-page-steps.spec.ts"
+   ],
    "calledByIpc": true
   },
   {
@@ -38219,14 +38589,8 @@
   }
  ],
  "classSelectors": {
-  "looked": 513,
+  "looked": 517,
   "missing": [
-   {
-    "class": "block-properties-section",
-    "specs": [
-     "packages/desktop/e2e/document-view.spec.ts"
-    ]
-   },
    {
     "class": "pack-05",
     "specs": [
