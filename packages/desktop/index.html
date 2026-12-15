@@ -19,6 +19,14 @@
     <title>Aleph</title>
   </head>
   <body>
+    <!-- The glass's base (tokens.css, --overlay-blur): the page's surface under whatever a frosted surface
+         reads, so the sidebar's see-through strip frosts as the page does. -->
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <filter id="aleph-glass-base" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feFlood style="flood-color: var(--surface)" result="base" />
+        <feComposite in="SourceGraphic" in2="base" operator="over" />
+      </filter>
+    </svg>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -363,8 +363,18 @@
      4.7:1 toned; over a white block in the dark theme, 1.6:1 and 4.6:1;
      over the plain page the glass is within a few steps of untoned. What
      shows through is softer in colour: the contrast step mutes it, the
-     saturation lift gives some back. */
-  --overlay-blur: saturate(180%) blur(24px) contrast(0.4) brightness(1.8);
+     saturation lift gives some back.
+
+     The filter ends with `#aleph-glass-base` (index.html): the sidebar
+     and the title bar stand on the window's own material, which the page
+     paints nothing of, so a blur of what lies there came out part
+     transparent and the sharp text showed through it, unfrosted (the
+     Settings window's rail over the sidebar, 2026-12-15, #1616). The filter
+     lays the page's surface under the blurred backdrop, so it is opaque
+     wherever the glass reads it, and a page that was opaque is unchanged. It
+     goes last: first in the chain it left the sharp text showing (measured,
+     both themes: 66 levels of edge left, against 0 to 2 last). */
+  --overlay-blur: saturate(180%) blur(24px) contrast(0.4) brightness(1.8) url(#aleph-glass-base);
   /* A hairline on glass (design-system D96): the ink at a share, so a
      divider inside a frosted surface lightens or darkens what the blur
      shows through, as the tint does, where `--rule` is a solid colour that
@@ -692,7 +702,7 @@
        materials do: the backdrop's range is pressed to a dark grey band, so
        a white image under a menu reads mid-dark and its text stays legible
        (the light block has the trade). */
-    --overlay-blur: saturate(180%) blur(24px) contrast(0.5) brightness(0.5);
+    --overlay-blur: saturate(180%) blur(24px) contrast(0.5) brightness(0.5) url(#aleph-glass-base);
 
   /* The swatches' dark side is Carbon's dark categorical set. Measured
      (WCAG, text on `--surface`): most hold 4.5:1 and up; purple, teal and
@@ -721,7 +731,7 @@
           materials do: the backdrop's range is pressed to a dark grey band, so
           a white image under a menu reads mid-dark and its text stays legible
           (the light block has the trade). */
-      --overlay-blur: saturate(180%) blur(24px) contrast(0.5) brightness(0.5);
+      --overlay-blur: saturate(180%) blur(24px) contrast(0.5) brightness(0.5) url(#aleph-glass-base);
 
     --tint-soft: 42%;
     --tint-press: 26%;
