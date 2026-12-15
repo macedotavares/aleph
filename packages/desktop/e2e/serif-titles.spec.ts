@@ -113,6 +113,7 @@ test('titles and day headings are set in Source Serif at their pinned optical si
     await page.locator('.outline-item-add-row').first().click()
     await page.keyboard.press('Escape')
     await page.keyboard.press('ControlOrMeta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     // The face is gone from Appearance; the text size and the page width stay.
     await expect(page.getByRole('radiogroup', { name: 'Text size' })).toBeVisible()
     await expect(page.getByRole('radiogroup', { name: 'Page width' })).toBeVisible()

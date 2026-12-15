@@ -130,6 +130,7 @@ test('a theme switch fades the whole window at once over slow, and the native th
   const { page } = ws
   try {
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await page.getByRole('radio', { name: 'Light' }).click()
     await settled(ws, 'light')
     await page.waitForTimeout(300)

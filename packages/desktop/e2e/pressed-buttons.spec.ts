@@ -201,6 +201,7 @@ test.describe('the pressed look', () => {
         // The pane applies the saved theme as it opens, so the theme under test is chosen in the pane, as a person does.
         await page.locator('.sidebar-settings').click()
         await expect(page.locator('.settings-pane')).toBeVisible()
+        await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
         await page.getByRole('radio', { name: theme === 'light' ? 'Light' : 'Dark' }).click()
         await page.waitForTimeout(900)
         await page.locator('.sidebar-settings').click()

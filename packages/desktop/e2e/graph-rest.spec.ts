@@ -82,6 +82,7 @@ test('a colour dragged in Settings while the Graph is hidden costs it nothing, a
 
     await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     const strip = page.getByRole('slider', { name: 'Accent hue' })
     await strip.scrollIntoViewIfNeeded()
     const box = present((await strip.boundingBox()))

@@ -190,10 +190,12 @@ test('a second window sees what the first writes', async () => {
     // Settings say so; set back in the first, the second follows.
     const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'))
     await second.getByRole('button', { name: 'Settings', exact: true }).click()
+    await second.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await second.getByRole('radio', { name: 'Dark' }).click()
     await expect.poll(() => theme(second)).toBe('dark')
     await expect.poll(() => theme(page)).toBe('dark')
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
     await page.getByRole('radio', { name: 'Light' }).click()
     await expect.poll(() => theme(page)).toBe('light')

@@ -36,6 +36,7 @@ test('a segmented control stands as tall as a dropdown, and its mark slides to a
   const { page } = ws
   try {
     await page.keyboard.press('ControlOrMeta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     const width = page.getByRole('radiogroup', { name: 'Page width' })
     await expect(width).toBeVisible()
     // Its own height: the pane scales in as it opens, which a box measured

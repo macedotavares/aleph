@@ -29,6 +29,7 @@ async function resolved(page: Page, token: string): Promise<string> {
 async function openSettings(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
+  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
 }
 
 /** A press on a strip, this far along it. */
@@ -244,6 +245,7 @@ test.describe('settings appearance', () => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       const pane = page.locator('.settings-pane')
       await expect(pane).toBeVisible()
+      await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
 
       // The theme moved here: three states, system included.
       await expect(page.getByRole('radio', { name: 'Auto' })).toBeVisible()

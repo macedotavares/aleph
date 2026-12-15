@@ -32,6 +32,7 @@ test('the editors check spelling only once the switch is on, and keep it across 
 
     await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await page.getByRole('switch', { name: 'Spellcheck' }).click()
     await page.keyboard.press('Escape')
     await expect(editor(page, PLAN)).toHaveAttribute('spellcheck', 'true')

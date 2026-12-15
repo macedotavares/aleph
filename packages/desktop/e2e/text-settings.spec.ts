@@ -36,6 +36,7 @@ test('the text size and the page width change at once, and stay', async () => {
     expect(await style(page, '.block-editor-input', 'font-size')).toBe('15px')
 
     await page.keyboard.press('ControlOrMeta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await choose(page, 'Text size', 'Large')
     await choose(page, 'Page width', 'Wide')
     await page.keyboard.press('Escape')

@@ -291,6 +291,7 @@ test('a word the spell checker marks takes the band as the words around it do', 
   try {
     await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+,')
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await page.getByRole('switch', { name: 'Spellcheck' }).click()
     await page.keyboard.press('Escape')
     // Every word made up, so every word marked: the checker reads a row once it's focused.

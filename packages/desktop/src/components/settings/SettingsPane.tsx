@@ -47,7 +47,13 @@ type SectionId = SettingsSectionId
 // accent icons at its size, filled for the section in view, its selected
 // fill and weight, no hover wash. Fluent draws no 16px dark_theme: the next
 // size up.
-const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; icon: (active: boolean) => ReactElement }> = [
+interface Section {
+  id: SectionId
+  label: string
+  icon: (active: boolean) => ReactElement
+}
+// A non-empty list: the window opens on its first entry.
+const SECTIONS: readonly [Section, ...Section[]] = [
   { id: 'workspace', label: 'Workspace', icon: (on) => <Icon name="notebook" size={16} filled={on} /> },
   { id: 'appearance', label: 'Appearance', icon: (on) => <Icon name="dark_theme" size={20} filled={on} /> },
   { id: 'sidebar', label: 'Sidebar', icon: (on) => <Icon name="panel_left" size={16} filled={on} /> },
@@ -79,7 +85,7 @@ const CONTROLS = [
 ]
 
 export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?: SettingsAt | null }) {
-  const [section, setSection] = useState<SectionId>(at?.section ?? 'appearance')
+  const [section, setSection] = useState<SectionId>(at?.section ?? SECTIONS[0].id)
   const paneRef = useRef<HTMLDivElement>(null)
   useOverlayLeave(paneRef)
 
