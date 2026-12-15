@@ -7,7 +7,11 @@ share action sends to Aleph from any app, and Handoff passes the open node
 between the computer and the phone. Your answer: Desktop and Phone.
 
 **Status: planned 2026-12-09** (cloud, `claude/ecstatic-hamilton-n6gj8c`).
-Not built. Three questions come before code.
+Not built. **Parked 2026-12-15** until you ask for it again (#129). When it comes back,
+every part works on the Mac, Windows, Linux and Android alike (your word,
+2026-12-15: too hard before Aleph has contributors on each system), so the
+parts below, written Mac first, are planned again for all four. Questions 2
+and 3 still come before code.
 
 ## What exists
 
@@ -90,6 +94,8 @@ Not built. Three questions come before code.
 
 1. **Order**: the Mac first (parts 1 to 5), with Windows and Linux after the
    first public release? Or each system's equivalent with each part?
+   **Answered 2026-12-15:** each system's equivalent with each part, Android
+   included.
 2. **What Spotlight lists**: pages only, as planned, or every row? Every row
    finds more, but a million rows is a large index for the system to keep.
 3. **The capture link from Shortcuts**: always the capture window to land
