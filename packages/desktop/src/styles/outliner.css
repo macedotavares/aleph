@@ -6223,31 +6223,29 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
      popup belongs to; the inline style wins over it and over the floor. */
   z-index: 1000;
   max-height: 240px;
-  overflow-y: auto;
   min-width: 220px;
   max-width: 360px;
   padding: 4px;
+  /* The field stands above the list and only the list scrolls, as a menu's
+     does (D87), so no row ever passes under the field's glass (#1615). */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .picker-body {
   display: flex;
   flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  flex: 1;
+}
+
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   gap: 2px;
-}
-
-.picker-search-box {
-  /* Stays put while the list scrolls under it. */
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin-bottom: 4px;
-}
-
-/* The drawn caret (D47) comes after the field in its box, and the box
-   stacks at 1 to stay over the list: on no layer of its own, the caret
-   painted under the field and never showed. */
-.picker-search-box > .drawn-caret {
-  z-index: 1;
 }
 
 .picker-item {

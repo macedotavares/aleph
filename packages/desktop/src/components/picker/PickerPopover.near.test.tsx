@@ -17,7 +17,9 @@ async function open(items: PickerItem[]) {
   document.body.appendChild(anchor)
   render(<PickerPopover anchorEl={anchor} load={async () => items} onPick={onPick} onClose={() => {}} />)
   // The first load answers at once.
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0))
+  })
   const input = present(document.querySelector<HTMLInputElement>('.picker-search'))
   const active = () => document.querySelector('.picker-item.is-active')?.textContent ?? null
   return { onPick, input, active }
@@ -29,8 +31,8 @@ describe('a picker and the rows a typo found', () => {
       { id: 'a', label: 'Lusomar' },
       { id: 'b', label: 'Lusomar SA', near: true },
     ])
-    const rows = [...document.querySelectorAll('.picker-body > *')].map((el) => el.textContent)
-    expect(rows).toEqual(['', 'Lusomar', NEAR_LABEL, 'Lusomar SA'])
+    const rows = [...document.querySelectorAll('.picker-list > *')].map((el) => el.textContent)
+    expect(rows).toEqual(['Lusomar', NEAR_LABEL, 'Lusomar SA'])
     expect(active()).toBe('Lusomar')
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
@@ -71,7 +73,12 @@ describe('where the keyboard starts', () => {
   it('in the @ menu, on the Create row when only near rows show', () => {
     const hit = (id: string, near?: string[]) => ({ block: { id, content: id }, ...(near ? { near } : {}) }) as unknown as BlockWithPlacement
     expect(firstMentionRow([{ result: hit('Marta', ['marta']), label: 'Marta' }])).toBe(-1)
-    expect(firstMentionRow([{ result: hit('Ana'), label: 'Ana' }, { result: hit('Ane', []), label: 'Ane' }])).toBe(0)
+    expect(
+      firstMentionRow([
+        { result: hit('Ana'), label: 'Ana' },
+        { result: hit('Ane', []), label: 'Ane' },
+      ]),
+    ).toBe(0)
     // A date typed in words is a row found as typed.
     expect(firstMentionRow([{ result: null, label: 'Friday, 30 October', day: { y: 2026, m: 10, d: 30 } }])).toBe(0)
   })

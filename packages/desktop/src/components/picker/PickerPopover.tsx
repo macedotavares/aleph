@@ -129,42 +129,46 @@ export function PickerPopover({
           className="picker-search"
           value={query}
           placeholder={placeholder}
-          onChange={(e) => { setQuery(e.target.value) }}
+          onChange={(e) => {
+            setQuery(e.target.value)
+          }}
           onKeyDown={onKeyDown}
         />
-        {items !== null && list.length === 0 && (
-          <EmptyState size="list" className="picker-empty">{typeof emptyText === 'function' ? emptyText(answered) : emptyText}</EmptyState>
-        )}
-        {list.map((item, index) => {
-          const selected = isSelected?.(item) ?? false
-          const label = item.near === true && list[index - 1]?.near !== true
-          return (
-            <Fragment key={item.id}>
-              {label && <div className="global-search-group-label picker-near-label">{NEAR_LABEL}</div>}
-              <button
-                type="button"
-                data-picker-index={index}
-                className={`picker-item${index === active ? ' is-active' : ''}${
-                  selected ? ' is-selected' : ''
-                }${item.muted ? ' is-muted' : ''}`}
-                title={item.title}
-                aria-selected={selected}
-                onMouseEnter={() => { setActive(index) }}
-                onMouseDown={(e) => {
-                  // Keep focus in the search box, so a toggling picker can
-                  // take several picks in a row.
-                  e.preventDefault()
-                  onPick(item)
-                }}
-              >
-                <span className="picker-item-content">{item.content ?? item.label}</span>
-                {selected && (
-                  <Icon name="checkmark" size={16} className="picker-item-check" />
-                )}
-              </button>
-            </Fragment>
-          )
-        })}
+        <div className="picker-list overlay-scroll">
+          {items !== null && list.length === 0 && (
+            <EmptyState size="list" className="picker-empty">
+              {typeof emptyText === 'function' ? emptyText(answered) : emptyText}
+            </EmptyState>
+          )}
+          {list.map((item, index) => {
+            const selected = isSelected?.(item) ?? false
+            const label = item.near === true && list[index - 1]?.near !== true
+            return (
+              <Fragment key={item.id}>
+                {label && <div className="global-search-group-label picker-near-label">{NEAR_LABEL}</div>}
+                <button
+                  type="button"
+                  data-picker-index={index}
+                  className={`picker-item${index === active ? ' is-active' : ''}${selected ? ' is-selected' : ''}${item.muted ? ' is-muted' : ''}`}
+                  title={item.title}
+                  aria-selected={selected}
+                  onMouseEnter={() => {
+                    setActive(index)
+                  }}
+                  onMouseDown={(e) => {
+                    // Keep focus in the search box, so a toggling picker can
+                    // take several picks in a row.
+                    e.preventDefault()
+                    onPick(item)
+                  }}
+                >
+                  <span className="picker-item-content">{item.content ?? item.label}</span>
+                  {selected && <Icon name="checkmark" size={16} className="picker-item-check" />}
+                </button>
+              </Fragment>
+            )
+          })}
+        </div>
       </div>
     </PortaledAutocomplete>
   )
