@@ -3,8 +3,8 @@
   "org": 36,
   "shared": 58,
   "main": 306,
-  "renderer": 180,
-  "e2e": 308,
+  "renderer": 179,
+  "e2e": 311,
   "quality": 15,
   "other": 28
  },
@@ -1430,13 +1430,14 @@
   },
   "packages/desktop/e2e/day-page-steps.spec.ts": {
    "area": "e2e",
-   "lines": 221,
-   "tests": 4,
+   "lines": 240,
+   "tests": 5,
    "titles": [
     "three quick presses of Previous day land three days back, with one fade at most",
     "presses count from the day the last one asked for, while the main process is slow to answer",
     "Today after a step still waiting stays on today",
-    "a single press still fades, and the day arrives whole"
+    "a single press still fades, and the day arrives whole",
+    "with a side pane open, three presses 100 ms apart still land three days back (#1618)"
    ],
    "imports": [
     "packages/desktop/e2e/calendar-days.ts",
@@ -1448,11 +1449,11 @@
    ],
    "mocks": [],
    "walk": false,
-   "fixedWaits": 5,
+   "fixedWaits": 6,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e6cc02f9 2026-12-14",
-   "lastCommit": "e6cc02f9 2026-12-14",
+   "lastCommit": "0b9f5d2f 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -2351,6 +2352,28 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/glass-over-sidebar.spec.ts": {
+   "area": "e2e",
+   "lines": 49,
+   "tests": 1,
+   "titles": [
+    "the Settings window's glass blurs the sidebar's rows under it, ${scheme}"
+   ],
+   "imports": [
+    "packages/desktop/e2e/ink.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 1,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "3cc11d56 2026-12-15",
+   "lastCommit": "3cc11d56 2026-12-15",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/global-search.spec.ts": {
    "area": "e2e",
    "lines": 342,
@@ -2632,7 +2655,7 @@
   },
   "packages/desktop/e2e/graph-rest.spec.ts": {
    "area": "e2e",
-   "lines": 111,
+   "lines": 112,
    "tests": 2,
    "titles": [
     "leaving the Graph while its layout settles stops it, and coming back goes on from there",
@@ -2650,7 +2673,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2bff91df 2026-10-22",
-   "lastCommit": "f1f83922 2026-12-08",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -4463,6 +4486,30 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/e2e/picker-search-stays.spec.ts": {
+   "area": "e2e",
+   "lines": 100,
+   "tests": 2,
+   "titles": [
+    "the picker scrolls its list under no part of the search field",
+    "the picker keeps its size and its field in place as the results narrow (#1619)"
+   ],
+   "imports": [
+    "packages/desktop/e2e/rows.ts",
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 2,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c9a74680 2026-12-15",
+   "lastCommit": "c6865afd 2026-12-15",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/e2e/pill-backspace.spec.ts": {
    "area": "e2e",
    "lines": 93,
@@ -4651,7 +4698,7 @@
   },
   "packages/desktop/e2e/pressed-buttons.spec.ts": {
    "area": "e2e",
-   "lines": 386,
+   "lines": 387,
    "tests": 4,
    "titles": [
     "the pressed look > Bold in the formatting toolbar, and the sidebar Settings, in both themes",
@@ -4672,7 +4719,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b2ce6f57 2026-12-09",
-   "lastCommit": "1c90c2b6 2026-12-09",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -5711,7 +5758,7 @@
   },
   "packages/desktop/e2e/segmented-control.spec.ts": {
    "area": "e2e",
-   "lines": 63,
+   "lines": 64,
    "tests": 1,
    "titles": [
     "a segmented control stands as tall as a dropdown, and its mark slides to a pick, at once under reduced motion"
@@ -5726,7 +5773,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d804a679 2026-10-24",
-   "lastCommit": "f58ada31 2026-12-07",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -5854,7 +5901,7 @@
   },
   "packages/desktop/e2e/serif-titles.spec.ts": {
    "area": "e2e",
-   "lines": 138,
+   "lines": 139,
    "tests": 1,
    "titles": [
     "titles and day headings are set in Source Serif at their pinned optical sizes, as heavy as Geist was, and Settings offers no face"
@@ -5871,13 +5918,13 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "9e162879 2026-11-23",
-   "lastCommit": "6052a51b 2026-12-08",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/e2e/settings-across-windows.spec.ts": {
    "area": "e2e",
-   "lines": 96,
+   "lines": 97,
    "tests": 1,
    "titles": [
     "a setting changed in one window shows in the other at once"
@@ -5892,13 +5939,13 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7c47e5ed 2026-10-10",
-   "lastCommit": "6052a51b 2026-12-08",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/e2e/settings-appearance.spec.ts": {
    "area": "e2e",
-   "lines": 351,
+   "lines": 353,
    "tests": 9,
    "titles": [
     "settings appearance > a tint applies at once and stays through a close and a relaunch; Revert and Use defaults take it back",
@@ -5921,7 +5968,28 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a3f4dcc7 2026-10-01",
-   "lastCommit": "75fa38e2 2026-12-08",
+   "lastCommit": "c42cc590 2026-12-15",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/e2e/settings-opens-first.spec.ts": {
+   "area": "e2e",
+   "lines": 19,
+   "tests": 1,
+   "titles": [
+    "the Settings window opens on the first row of its rail"
+   ],
+   "imports": [
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/org-headings.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c42cc590 2026-12-15",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -6105,7 +6173,7 @@
   },
   "packages/desktop/e2e/spellcheck.spec.ts": {
    "area": "e2e",
-   "lines": 54,
+   "lines": 55,
    "tests": 1,
    "titles": [
     "the editors check spelling only once the switch is on, and keep it across a relaunch"
@@ -6120,7 +6188,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6e514cae 2026-10-10",
-   "lastCommit": "5418a175 2026-12-09",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -6228,7 +6296,7 @@
   },
   "packages/desktop/e2e/tabs-and-windows.spec.ts": {
    "area": "e2e",
-   "lines": 361,
+   "lines": 363,
    "tests": 8,
    "titles": [
     "a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × closes",
@@ -6252,7 +6320,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0d49ff7b 2026-10-09",
-   "lastCommit": "f8704fe3 2026-12-09",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -6640,7 +6708,7 @@
   },
   "packages/desktop/e2e/tag-wave.spec.ts": {
    "area": "e2e",
-   "lines": 310,
+   "lines": 311,
    "tests": 3,
    "titles": [
     "adding a tag sweeps its colour over the text once, a wrapped block as one",
@@ -6658,7 +6726,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "95e947f2 2026-10-04",
-   "lastCommit": "6052a51b 2026-12-08",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -6824,7 +6892,7 @@
   },
   "packages/desktop/e2e/text-settings.spec.ts": {
    "area": "e2e",
-   "lines": 56,
+   "lines": 57,
    "tests": 1,
    "titles": [
     "the text size and the page width change at once, and stay"
@@ -6839,13 +6907,13 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f477e855 2026-10-09",
-   "lastCommit": "6052a51b 2026-12-08",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/e2e/theme-switch.spec.ts": {
    "area": "e2e",
-   "lines": 220,
+   "lines": 221,
    "tests": 1,
    "titles": [
     "a theme switch fades the whole window at once over slow, and the native theme follows under its cover"
@@ -6860,7 +6928,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b98b871b 2026-11-13",
-   "lastCommit": "8b4dae41 2026-12-07",
+   "lastCommit": "c42cc590 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -7862,14 +7930,15 @@
   },
   "packages/desktop/e2e/window-controls.spec.ts": {
    "area": "e2e",
-   "lines": 157,
+   "lines": 155,
    "tests": 3,
    "titles": [
     "the window’s controls stand at the top right, clear of the titlebar and the side pane’s ×",
     "the sidebar makes room for traffic lights on the Mac alone",
-    "the settings window’s controls take the look and the place the system gives the main window’s"
+    "the settings window closes from one × at its page’s top right, and can’t be dragged under the main window’s controls"
    ],
    "imports": [
+    "packages/desktop/e2e/ink.ts",
     "packages/desktop/e2e/workspace.ts",
     "packages/desktop/test-support/org-headings.ts",
     "packages/shared/src/index.ts"
@@ -19976,29 +20045,6 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
-  "packages/desktop/src/components/WindowControls.test.tsx": {
-   "area": "renderer",
-   "lines": 42,
-   "tests": 3,
-   "titles": [
-    "WindowControls > draws the Mac’s lights, close first and the two that don’t apply after it",
-    "WindowControls > draws %s with minimize and zoom disabled first and close last",
-    "WindowControls > closes from its close button, in every look"
-   ],
-   "imports": [
-    "packages/desktop/src/components/WindowControls.tsx",
-    "packages/shared/src/index.ts"
-   ],
-   "mocks": [],
-   "walk": false,
-   "fixedWaits": 0,
-   "raisedLimits": 0,
-   "fakeClock": false,
-   "firstCommit": "42067470 2026-12-01",
-   "lastCommit": "b2082843 2026-12-07",
-   "frozenLint": {},
-   "frozenLintTotal": 0
-  },
   "packages/desktop/src/components/WorkspaceMenu.test.tsx": {
    "area": "renderer",
    "lines": 170,
@@ -20254,7 +20300,7 @@
   },
   "packages/desktop/src/components/picker/PickerPopover.near.test.tsx": {
    "area": "renderer",
-   "lines": 78,
+   "lines": 85,
    "tests": 5,
    "titles": [
     "a picker and the rows a typo found > lists them under a label after the rest, the keyboard on the first row found as typed",
@@ -20275,7 +20321,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f7b5250e 2026-10-27",
-   "lastCommit": "b2082843 2026-12-07",
+   "lastCommit": "c9a74680 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20715,8 +20761,8 @@
   },
   "packages/desktop/src/hooks/useCalendarDayNav.test.tsx": {
    "area": "renderer",
-   "lines": 290,
-   "tests": 12,
+   "lines": 304,
+   "tests": 13,
    "titles": [
     "the buttons count from the day the last press asked for > asks for the three days before when Previous day is pressed three times before any answer",
     "the buttons count from the day the last press asked for > lands only the last day when the answers come in order, once, as a step",
@@ -20729,6 +20775,7 @@
     "a past version's days > a read that fails is logged, and no day is offered",
     "a past version's days > two steps back count from the day the first asked for, and only the last lands",
     "a press while a fade runs > is handed to the day button under it when the layout took it, since the fading column takes no pointer",
+    "a press while a fade runs > is handed over at the press, with no click after it, as with a side pane open",
     "a press while a fade runs > is left alone with no fade running, off the button, on an overlay, or when it hit the button itself"
    ],
    "imports": [
@@ -20757,7 +20804,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "837aecec 2026-12-08",
-   "lastCommit": "e6cc02f9 2026-12-14",
+   "lastCommit": "0b9f5d2f 2026-12-15",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -33546,13 +33593,6 @@
    "otherImporters": 1,
    "onlyTests": false
   },
-  "packages/desktop/src/components/WindowControls.tsx": {
-   "tests": [
-    "packages/desktop/src/components/WindowControls.test.tsx"
-   ],
-   "otherImporters": 1,
-   "onlyTests": false
-  },
   "packages/desktop/src/components/WorkspaceMenu.tsx": {
    "tests": [
     "packages/desktop/src/components/WorkspaceMenu.test.tsx"
@@ -33578,7 +33618,7 @@
    "tests": [
     "packages/desktop/src/components/buttons/Button.test.tsx"
    ],
-   "otherImporters": 52,
+   "otherImporters": 53,
    "onlyTests": false
   },
   "packages/desktop/src/components/buttons/SegmentedControl.tsx": {
@@ -35514,6 +35554,7 @@
     "packages/desktop/e2e/pdf-annotation.spec.ts",
     "packages/desktop/e2e/phone-capture.spec.ts",
     "packages/desktop/e2e/phone-snapshot.spec.ts",
+    "packages/desktop/e2e/picker-search-stays.spec.ts",
     "packages/desktop/e2e/pill-fill.spec.ts",
     "packages/desktop/e2e/pill-modified-enter.spec.ts",
     "packages/desktop/e2e/pill-row-box.spec.ts",
@@ -35792,7 +35833,6 @@
     "packages/desktop/electron/main/writer-role.test.ts",
     "packages/desktop/src/components/LongWriteGate.test.tsx",
     "packages/desktop/src/components/SearchSetupPanel.save.test.tsx",
-    "packages/desktop/src/components/WindowControls.test.tsx",
     "packages/desktop/src/components/WorkspaceMenu.test.tsx",
     "packages/desktop/src/components/WorkspaceOpening.test.tsx",
     "packages/desktop/src/components/WorkspaceSetup.test.tsx",
@@ -38589,7 +38629,7 @@
   }
  ],
  "classSelectors": {
-  "looked": 517,
+  "looked": 519,
   "missing": [
    {
     "class": "pack-05",
@@ -38601,6 +38641,12 @@
     "class": "the-site-own-style",
     "specs": [
      "packages/desktop/e2e/keep-page.spec.ts"
+    ]
+   },
+   {
+    "class": "window-controls",
+    "specs": [
+     "packages/desktop/e2e/window-controls.spec.ts"
     ]
    }
   ]

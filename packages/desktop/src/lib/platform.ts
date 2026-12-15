@@ -16,8 +16,7 @@ export type WindowControlsLook = 'lights' | 'captions' | 'rounds'
  * electron/main/platform.ts): the Mac's traffic lights at the top left;
  * Windows' caption buttons and Linux's round ones at the top right, where
  * Electron's overlay puts them. On `<html>` as `data-window-controls`
- * (main.tsx), for what makes room for the lights; `WindowControls` draws the
- * settings window's in the same look.
+ * (main.tsx), for what makes room for the lights.
  */
 export const WINDOW_CONTROLS: WindowControlsLook = IS_MAC ? 'lights' : IS_WINDOWS ? 'captions' : 'rounds'
 

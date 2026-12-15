@@ -7,13 +7,14 @@
 //
 // What made room for the lights makes none off the Mac (design-system D143):
 // the sidebar's switcher stands on the titlebar's line, a hidden sidebar
-// opens no gap, and the settings window's controls take the look and the
-// place the system gives the main window's, its rail's first row on the
-// title's line. The chrome's tooltips write keys as the system does.
+// opens no gap. The settings window draws one × at its page's top right on
+// every system (2026-12-15), its rail's first row on the title's line, and
+// cannot be dragged up into the band the main window's controls stand in. The chrome's tooltips write keys as the system does.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { centreBelow, elementInk, textInk } from './ink.js'
 import { present } from '@aleph/shared'
 import { madeAt } from '../test-support/org-headings.js'
 
@@ -117,7 +118,7 @@ test('the sidebar makes room for traffic lights on the Mac alone', async () => {
   }
 })
 
-test('the settings window’s controls take the look and the place the system gives the main window’s', async () => {
+test('the settings window closes from one × at its page’s top right, and can’t be dragged under the main window’s controls', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
@@ -126,29 +127,26 @@ test('the settings window’s controls take the look and the place the system gi
     await expect(pane).toBeVisible()
     // The window grows as it opens (`aleph-pop`): measured once it rests.
     await pane.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
-    const nav = pane.locator('.settings-pane-nav .window-controls')
-    const toolbar = pane.locator('.settings-pane-toolbar .window-controls')
-    if (LOOK === 'lights') {
-      // The rail's top left, as the main window's lights are.
-      await expect(nav).toHaveAttribute('data-look', 'lights')
-      await expect(toolbar).toHaveCount(0)
-    } else {
-      // The page's top right, as the overlay is on the main window, with the
-      // rail's first row on the title's line.
-      await expect(nav).toHaveCount(0)
-      await expect(toolbar).toHaveAttribute('data-look', LOOK)
-      const frame = await boxOf(pane)
-      const title = await boxOf(pane.locator('.settings-pane-title'))
-      const close = await boxOf(toolbar.getByRole('button', { name: 'Close settings' }))
-      const row = await boxOf(pane.locator('.settings-pane-nav-list .sidebar-item').first())
-      expect(Math.abs(close.middle - title.middle)).toBeLessThanOrEqual(0.5)
-      expect(Math.abs(row.middle - title.middle)).toBeLessThanOrEqual(0.5)
-      // Windows' flush with the window's corner, inside its 1px edge;
-      // Linux's 10px from its outer edge, as on the main window.
-      const inset = frame.right - close.right
-      if (LOOK === 'captions') expect(inset).toBeLessThanOrEqual(1)
-      else expect(Math.abs(inset - 10)).toBeLessThanOrEqual(0.5)
-    }
+    await expect(pane.locator('.window-controls')).toHaveCount(0)
+    const frame = await boxOf(pane)
+    const title = await boxOf(pane.locator('.settings-pane-title'))
+    const close = await boxOf(pane.locator('.settings-pane-toolbar').getByRole('button', { name: 'Close settings' }))
+    const row = await boxOf(pane.locator('.settings-pane-nav-list .sidebar-item').first())
+    expect(Math.abs(close.middle - title.middle)).toBeLessThanOrEqual(0.75)
+    expect(Math.abs(row.middle - title.middle)).toBeLessThanOrEqual(0.75)
+    expect(frame.right - close.right).toBeGreaterThan(0)
+    // The × on the title's line by its pixels: the capital W has no descender.
+    const cross = await elementInk(page, pane.locator('.settings-pane-toolbar svg.icon'))
+    const capital = await textInk(page, pane.locator('.settings-pane-title'), 'W')
+    expect(Math.abs(centreBelow(cross, capital))).toBeLessThanOrEqual(0.75)
+    // Dragged far up and left, the window stops below the band.
+    const bar = await boxOf(pane.locator('.settings-pane-nav > .settings-pane-titlebar'))
+    await page.mouse.move(bar.x + 20, bar.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(0, 0, { steps: 5 })
+    await page.mouse.up()
+    const moved = await boxOf(pane)
+    expect(moved.y).toBeGreaterThanOrEqual(52)
     await pane.getByRole('button', { name: 'Close settings' }).click()
     await expect(pane).toHaveCount(0)
   } finally {

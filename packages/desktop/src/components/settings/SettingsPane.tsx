@@ -6,8 +6,7 @@ import { createPortal } from 'react-dom'
 import { useAppearance } from '../../hooks/useAppearance.js'
 import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
 import { Icon } from '../Icon.js'
-import { WindowControls } from '../WindowControls.js'
-import { WINDOW_CONTROLS } from '../../lib/platform.js'
+import { Button } from '../buttons/Button.js'
 import { AppearanceSection } from './AppearanceSection.js'
 import { StorageSection } from './StorageSection.js'
 import { AboutSection } from './AboutSection.js'
@@ -152,6 +151,11 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
     const start = pane.getBoundingClientRect()
     const fromX = e.clientX
     const fromY = e.clientY
+    // `--chrome-band` is a calc(), so its height is measured on a probe.
+    const probe = document.body.appendChild(document.createElement('div'))
+    probe.style.cssText = 'position:fixed;visibility:hidden;height:var(--chrome-band)'
+    const band = probe.offsetHeight
+    probe.remove()
     const bar = e.currentTarget
     bar.setPointerCapture(e.pointerId)
     const onMove = (ev: PointerEvent) => {
@@ -159,8 +163,10 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
         Math.max(start.x + ev.clientX - fromX, 8),
         window.innerWidth - start.width - 8,
       )
+      // Never into the band at the window's top: the main window's own
+      // controls stand there (the Mac's lights, the overlay's buttons).
       const top = Math.min(
-        Math.max(start.y + ev.clientY - fromY, 8),
+        Math.max(start.y + ev.clientY - fromY, band),
         window.innerHeight - 40,
       )
       pane.style.left = `${left}px`
@@ -186,13 +192,9 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
       aria-label="Settings"
     >
       <nav className="settings-pane-nav" aria-label="Settings sections">
-        {/* The Mac's lights at the rail's top left; elsewhere the controls
-            stand at the page's top right, as the main window's do (D143). */}
-        <div className="settings-pane-titlebar" onPointerDown={onTitlebarPointerDown}>
-          {WINDOW_CONTROLS === 'lights' && <WindowControls onClose={onClose} closeLabel="Close settings" />}
-        </div>
-        {/* The rows scroll under the title bar, which stays, the lights on
-            it (2026-11-18). */}
+        {/* The rail's title bar holds nothing but the drag; the close × stands at the page's top right. */}
+        <div className="settings-pane-titlebar" onPointerDown={onTitlebarPointerDown} />
+        {/* The rows scroll under the title bar, which stays (2026-11-18). */}
         <div className="settings-pane-nav-list">
           {SECTIONS.map(({ id, label, icon }) => (
             <button
@@ -211,7 +213,9 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
       <div className="settings-pane-main">
         <div className="settings-pane-titlebar settings-pane-toolbar" onPointerDown={onTitlebarPointerDown}>
           <h2 className="settings-pane-title">{title}</h2>
-          {WINDOW_CONTROLS !== 'lights' && <WindowControls onClose={onClose} closeLabel="Close settings" />}
+          <Button variant="ghost" size="chrome" iconOnly aria-label="Close settings" title="Close settings" onClick={onClose}>
+            <Icon name="dismiss" size={16} />
+          </Button>
         </div>
         <div className="settings-pane-content">
           {section === 'workspace' ? (

@@ -129,6 +129,6 @@ describe('window chrome metrics', () => {
     const offMac = ":root[data-window-controls]:not([data-window-controls='lights'])"
     expect(rule(CSS, `${offMac} .sidebar-titlebar`)).toMatch(/height:\s*calc\(\(var\(--chrome-band\) - 32px\) \/ 2\)/)
     expect(rule(CSS, `${offMac} .app-layout--sidebar-hidden .main-traffic-gap`)).toMatch(/width:\s*0;/)
-    expect(rule(PRIMITIVES, `${offMac} .settings-pane-nav > .settings-pane-titlebar`)).toMatch(/height:\s*calc\(\(var\(--chrome-band\) - 2px - 32px\) \/ 2\)/)
+    expect(rule(PRIMITIVES, '.settings-pane-nav > .settings-pane-titlebar')).toMatch(/height:\s*calc\(\(var\(--chrome-band\) - 2px - 32px\) \/ 2\)/)
   })
 })
