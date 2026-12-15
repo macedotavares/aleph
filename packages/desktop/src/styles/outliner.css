@@ -6222,10 +6222,14 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
      `position: fixed` plus left/top. `z-index` records which layer this
      popup belongs to; the inline style wins over it and over the floor. */
   z-index: 1000;
-  max-height: 240px;
-  min-width: 220px;
-  max-width: 360px;
-  padding: 4px;
+  /* One size, whatever the list holds (#1619): the popover shrank and grew
+     with its results as you typed, and moved the field with it. It is held
+     to the room the window has (`float` reads the cap and lowers it). */
+  width: 380px;
+  max-width: calc(100vw - 2 * var(--space-6));
+  height: 320px;
+  max-height: 320px;
+  padding: var(--space-4);
   /* The field stands above the list and only the list scrolls, as a menu's
      does (D87), so no row ever passes under the field's glass (#1615). */
   display: flex;
@@ -6239,6 +6243,11 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   gap: 4px;
   min-height: 0;
   flex: 1;
+}
+
+.picker-search-box {
+  /* The field keeps its 32 px as the list under it grows (#1619). */
+  flex: none;
 }
 
 .picker-list {
@@ -6255,7 +6264,7 @@ body[data-clause-dragging] .search-clause-drag-handle:hover {
   background: transparent;
   border: none;
   text-align: left;
-  padding: 4px 8px;
+  padding: var(--space-3) var(--space-4);
   font-size: var(--type-caption-size);
   cursor: pointer;
   border-radius: var(--radius-sm);

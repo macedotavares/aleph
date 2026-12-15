@@ -69,3 +69,32 @@ test('the picker scrolls its list under no part of the search field', async () =
     await ws.close()
   }
 })
+
+test('the picker keeps its size and its field in place as the results narrow (#1619)', async () => {
+  const ws = await launchWith(MANY)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await rowWithText(page, 'Moving row').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+    const popover = page.locator('.picker-popover')
+    await expect(popover).toBeVisible()
+    await expect(page.locator('.picker-item').nth(3)).toBeVisible()
+    const field = page.locator('.picker-search-box')
+    await page.waitForTimeout(400)
+    const before = { popover: present(await popover.boundingBox()), field: present(await field.boundingBox()) }
+    await page.keyboard.type('Row number 07')
+    await expect(page.locator('.picker-item')).toHaveCount(1)
+    await page.waitForTimeout(300)
+    const after = { popover: present(await popover.boundingBox()), field: present(await field.boundingBox()) }
+    expect(after.popover.width).toBeCloseTo(before.popover.width, 0)
+    expect(after.popover.height).toBeCloseTo(before.popover.height, 0)
+    expect(after.popover.y).toBeCloseTo(before.popover.y, 0)
+    expect(after.field.y).toBeCloseTo(before.field.y, 0)
+    // Roomy by default: a 380 px popover, a 32 px field.
+    expect(before.popover.width).toBeGreaterThanOrEqual(379)
+    expect(before.field.height).toBeGreaterThanOrEqual(31.5)
+  } finally {
+    await ws.close()
+  }
+})
