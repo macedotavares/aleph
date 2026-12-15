@@ -16,11 +16,14 @@ type OnNavigateToDate = (path: CalendarPath, opts?: { step?: boolean }) => void
  * pictures carry). A press on a day's button then lands on the layout, and
  * is lost. It is handed to the button under it, so the next step can cut
  * the fade, and only a press the layout itself took (docs/plans/day-page-steps.md, #1502).
+ * It is read at the press, not at the click: with a side pane open the layout
+ * got the press and no click followed (measured 2026-12-15, #1618), so a
+ * chain of presses lost its second and third.
  */
 function useFadeHandOver(on: boolean): void {
   useEffect(() => {
     if (!on) return
-    const handOver = (e: MouseEvent) => {
+    const handOver = (e: PointerEvent) => {
       if (!document.documentElement.classList.contains('view-fading')) return
       // Only a press that fell through the column to a layout above it: one
       // on an overlay (the Settings window, a menu) is that overlay's own.
@@ -33,9 +36,9 @@ function useFadeHandOver(on: boolean): void {
         return
       }
     }
-    window.addEventListener('click', handOver, true)
+    window.addEventListener('pointerdown', handOver, true)
     return () => {
-      window.removeEventListener('click', handOver, true)
+      window.removeEventListener('pointerdown', handOver, true)
     }
   }, [on])
 }

@@ -266,6 +266,9 @@ describe('a press while a fade runs', () => {
     document.body.replaceChildren()
   })
 
+  const pressAt = (target: Element, x: number, y: number) => {
+    target.dispatchEvent(new MouseEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }))
+  }
   const clickAt = (target: Element, x: number, y: number) => {
     target.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y, bubbles: true }))
   }
@@ -273,16 +276,27 @@ describe('a press while a fade runs', () => {
   it('is handed to the day button under it when the layout took it, since the fading column takes no pointer', () => {
     const { pressed, layout } = withButton()
     document.documentElement.classList.add('view-fading')
-    clickAt(layout, 150, 65)
+    pressAt(layout, 150, 65)
     expect(pressed).toHaveBeenCalledTimes(1)
+  })
+
+  it('is handed over at the press, with no click after it, as with a side pane open', () => {
+    const { pressed, layout } = withButton()
+    document.documentElement.classList.add('view-fading')
+    pressAt(layout, 150, 65)
+    pressAt(layout, 150, 65)
+    expect(pressed).toHaveBeenCalledTimes(2)
   })
 
   it('is left alone with no fade running, off the button, on an overlay, or when it hit the button itself', () => {
     const { pressed, button, layout, overlay } = withButton()
-    clickAt(layout, 150, 65)
+    pressAt(layout, 150, 65)
     document.documentElement.classList.add('view-fading')
-    clickAt(layout, 500, 500)
-    clickAt(overlay, 150, 65)
+    pressAt(layout, 500, 500)
+    pressAt(overlay, 150, 65)
+    clickAt(layout, 150, 65)
+    expect(pressed).not.toHaveBeenCalled()
+    pressAt(button, 150, 65)
     expect(pressed).not.toHaveBeenCalled()
     clickAt(button, 150, 65)
     expect(pressed).toHaveBeenCalledTimes(1)

@@ -219,3 +219,22 @@ test('a single press still fades, and the day arrives whole', async () => {
     await ws.close()
   }
 })
+
+test('with a side pane open, three presses 100 ms apart still land three days back (#1618)', async () => {
+  const ws = await openToday()
+  try {
+    const { page } = ws
+    await tapInvokes(ws.app, 'steps', { record: ['get_or_create_date'] })
+    await page.locator('.block-editor-input', { hasText: 'a row today' }).click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
+    await expect(page.locator('.app-main--side')).toBeVisible()
+    for (let i = 0; i < 3; i++) {
+      await pressAt(page, 'Previous day')
+      if (i < 2) await page.waitForTimeout(100)
+    }
+    await expect.poll(() => title(page)).toContain(dayName(-3))
+    expect(await asked(ws)).toEqual([dayKey(-1), dayKey(-2), dayKey(-3)])
+  } finally {
+    await ws.close()
+  }
+})
