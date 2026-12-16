@@ -28,7 +28,7 @@ import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, hideBlockField } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { formulaCandidates, formulaFits } from './formula-candidates.js'
-import { formulaFieldCandidates, type FormulaFieldOf } from './formula-field-candidates.js'
+import { formulaFieldAnswer, formulaFieldCandidates, type FormulaFieldOf } from './formula-field-candidates.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { searchResultIds } from './search.js'
 import { getSearchQuery } from './search-queries.js'
@@ -182,6 +182,29 @@ describe('the properties a field’s brackets offer', () => {
     expect(names(await formulaFieldCandidates(ctx, NOTE1, 'this', 'q'))).toEqual(['Qty'])
     expect(names(await formulaFieldCandidates(ctx, ROW, linkTo(INVOICE), 'MA'))).toEqual(['Made'])
     expect(await formulaFieldCandidates(ctx, ROW, linkTo(INVOICE), 'zz')).toEqual([])
+  })
+
+  it('after PARENT and ANCESTOR: the node found above, its own with their values after `[@`; none there, why (#1576)', async () => {
+    const ctx = await opened()
+    const under = createBlock(ctx, '', null, INV1, 'zz').block.id
+    const own = await formulaFieldAnswer(ctx, { self: under, of: 'parent', own: true, query: '' })
+    expect(names(own.fields)).toEqual(['Price', 'Qty', 'Total', 'Note', 'Made'])
+    expect(shown(own.fields)).toMatchObject({ Price: num(12), Qty: num(3) })
+    const tagged = await formulaFieldAnswer(ctx, { self: under, of: { ancestor: { tag: INVOICE } }, own: true, query: 'pr' })
+    expect(names(tagged.fields)).toEqual(['Price'])
+    // Above the formula row under Home: Home alone, then Root, which is no level.
+    expect(await formulaFieldAnswer(ctx, { self: ROW, of: { ancestor: { levels: 3 } }, own: true, query: '' })).toEqual({
+      fields: [],
+      missing: 'Fewer than 3 levels are above this node. Use a smaller count.',
+    })
+    expect(await formulaFieldAnswer(ctx, { self: ROW, of: { ancestor: { tag: INVOICE } }, own: true, query: '' })).toEqual({
+      fields: [],
+      missing: 'No node above this one carries #invoice. Tag one, or move this node under one.',
+    })
+    // A count worked out: any property.
+    expect(names(await formulaFieldCandidates(ctx, ROW, { ancestor: null }, '', true))).toContain('Price')
+    // In a property's own formula each holder's parent differs: every property.
+    expect(names(await formulaFieldCandidates(ctx, TOTAL_FORMULA, 'parent', '', true))).toEqual(['Made', 'Note', 'Price', 'Qty', 'Total'])
   })
 
   it('in a property’s own formula, CHILDREN and ABOVE offer every property, as any node’s rows may hold any', async () => {

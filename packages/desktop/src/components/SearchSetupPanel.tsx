@@ -6,9 +6,10 @@ import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
 import { useSearchDraft } from '../hooks/useSearchDraft.js'
 import { useSearchConstraints } from '../hooks/useSearchConstraints.js'
 import { useClauseDrag } from '../hooks/useClauseDrag.js'
+import { useThisDayNote } from '../hooks/useThisDayNote.js'
 import { gettingReadyLine } from '../lib/meaning-status.js'
 import { SPRING } from '../lib/motion.js'
-import { NEW_CLAUSES, nextDraftId, type ClauseDraft, type Combinator, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
+import { NEW_CLAUSES, draftHoldsThisDay, nextDraftId, type ClauseDraft, type Combinator, type PanelDraft, type QuerySource } from '../lib/search-draft.js'
 import { DisclosureToggle } from './DisclosureToggle.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { SearchClauseRow } from './SearchClauseRow.js'
@@ -38,10 +39,14 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
   const { draft, setDraft, updateClause, reorderClauses, removeClause, addClause } = useSearchDraft(blockId, source, definitions)
   const constraints = useSearchConstraints(draft, setDraft, definitions)
   const drag = useClauseDrag(reorderClauses)
+  // "This day" is a search node's: a view's filter (`source`) doesn't offer it (#1587, D9).
+  const offersThisDay = source === undefined
+  const thisDayNote = useThisDayNote(blockId, offersThisDay && draftHoldsThisDay(draft))
 
   const body = (
     <SearchSetupBody
       draft={draft}
+      thisDay={{ offered: offersThisDay, note: thisDayNote }}
       constraints={constraints}
       drag={drag}
       edits={{ updateClause, removeClause, addClause }}
@@ -62,6 +67,8 @@ interface SearchSetupBodyProps {
   draft: PanelDraft
   constraints: ReturnType<typeof useSearchConstraints>
   drag: ReturnType<typeof useClauseDrag>
+  /** Whether the clauses offer "This day", and whether the search sits on no day to read it from. */
+  thisDay: { offered: boolean; note: boolean }
   edits: {
     updateClause: (id: string, patch: Partial<ClauseDraft>) => void
     removeClause: (id: string) => void
@@ -70,7 +77,7 @@ interface SearchSetupBodyProps {
 }
 
 /** The panel's markup: the combinator, the clause rows and the "+" buttons. */
-function SearchSetupBody({ draft, constraints, drag, edits }: SearchSetupBodyProps) {
+function SearchSetupBody({ draft, constraints, drag, thisDay, edits }: SearchSetupBodyProps) {
   const { propertyById, allowedTags, allowedPropertyIds, effectiveDefinitions, validateTagChange, setCombinator, combinatorError } = constraints
   const { updateClause, removeClause, addClause } = edits
   const noPropertyToAdd = allowedPropertyIds !== null && effectiveDefinitions.length === 0
@@ -113,6 +120,7 @@ function SearchSetupBody({ draft, constraints, drag, edits }: SearchSetupBodyPro
                   onDragStart={() => { drag.beginDragging(clause.id) }}
                   onDragEnd={drag.endDragging}
                   onDragOverPosition={(position) => { drag.dragOverClause(clause.id, position) }}
+                  offersThisDay={thisDay.offered}
                 />
               </motion.div>
             ))}
@@ -134,6 +142,11 @@ function SearchSetupBody({ draft, constraints, drag, edits }: SearchSetupBodyPro
               ))}
             </div>
             {draft.clauses.some((c) => c.kind === 'meaning') && <SemanticIndexNote />}
+            {thisDay.note && (
+              <EmptyState size="list" className="search-setup-empty search-setup-this-day">
+                “This day” reads the date of the day a search sits on. This one sits on no day, so it lists nothing until it, or a copy of it, sits on one.
+              </EmptyState>
+            )}
           </div>
   )
 }

@@ -274,6 +274,20 @@ describe('a formula in a sentence', () => {
     expect(await fresh(list)).toEqual(facts(ctx, list))
   })
 
+  it('reads its row’s parent, and hears the row moved (#1576)', async () => {
+    const { ctx, step } = await session()
+    const first = made(ctx, '3', 'y1')
+    const second = made(ctx, '40', 'y2')
+    const said = made(ctx, 'one more is {=PARENT+1}', 'a', first)
+    step()
+    const key = inlineCellKey(said, 'PARENT+1')
+    expect(facts(ctx, said)).toEqual({ [key]: num(4) })
+    movePlacement(ctx, db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(said) as string, second, 'a')
+    expect(step()).toContain(key)
+    expect(facts(ctx, said)).toEqual({ [key]: num(41) })
+    expect(await fresh(said)).toEqual({ [key]: num(41) })
+  })
+
   it('reads its row’s properties as THIS', async () => {
     const { ctx, keeper, step } = await session()
     updateBlock(ctx, INV1, `Invoice 1 comes to {=${P}*${Q}}`, null)

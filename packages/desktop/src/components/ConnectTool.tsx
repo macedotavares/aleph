@@ -6,6 +6,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useTrailAnswer } from '../hooks/useTrailAnswer.js'
 import { useKeptTrails } from '../hooks/useTrails.js'
 import { blockTitleText } from '../lib/render-links.js'
+import { useShownText } from '../hooks/useShownText.js'
 import { showToast } from '../lib/toast.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -113,5 +114,6 @@ function keptOf(trails: TrailRecord[], path: TrailPath): TrailRecord | null {
 /** A block's title, as its page's reads. */
 function useTitle(blockId: string): string {
   const { block } = useBlock(blockId)
-  return block ? blockTitleText(block).trim() || 'Untitled' : ''
+  const shown = useShownText()
+  return block ? shown(block.id, blockTitleText(block), block.content).trim() || 'Untitled' : ''
 }

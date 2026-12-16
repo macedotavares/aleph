@@ -9,12 +9,15 @@ import { localDataService, rawLocalDataService } from '../../services/local-data
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { NO_INLINE_FORMULAS } from '../../lib/inline-formula-dom.js'
 import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
+import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
+import { useFieldChipOpening } from '../../hooks/useFieldChipOpening.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
 import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
 import { equalsMakesFormula, shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
+import { useShownLinks } from '../../hooks/useShownText.js'
 import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
 import { useSearchBlocks } from '../../hooks/useSearchBlocks.js'
 import { firstActive } from '../../lib/near-rows.js'
@@ -245,6 +248,8 @@ export function useRowEditor(
   })
 
   useAutoRenamePills(divRef, item.block.id)
+  // A pill to a row whose text holds a formula shows the formula's value (#1641).
+  useShownLinks(divRef, item.block.content)
   // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code, tag's name or property's name (#1580).
   const { onInlineFormulaKeyDown, inlineAssist } = useInlineFormulas({
     divRef,
@@ -256,6 +261,8 @@ export function useRowEditor(
   })
   // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.
   const { formulaAssist: rowAssist, onFormulaKeyDown } = useFormulaAssist(divRef, item.block.id, isFormula && decoration.editors && !ctx.readOnly)
+  // A reference's chip opens in place on a double press (backlog #1640).
+  useFieldChipOpening(divRef, decoration.editors && !ctx.readOnly)
   // A sentence's open formula has the popups a formula row has: one row holds one or the other.
   const formulaAssist = rowAssist ?? inlineAssist
 
@@ -421,7 +428,8 @@ export function useRowEditor(
       // The mention and tag popups first, then the surface's own, then the
       // editor. A property value's saved-value suggestions sat exactly here
       // before the fold: behind an open mention list, ahead of plain typing.
-      if (onFormulaKeyDown(e) || onInlineFormulaKeyDown(e) || (divRef.current !== null && fieldChipKeyDown(divRef.current, e))) return
+      const el = divRef.current
+      if ((el !== null && fieldChipOpenKeyDown(el, e)) || onFormulaKeyDown(e) || onInlineFormulaKeyDown(e) || (el !== null && fieldChipKeyDown(el, e))) return
       if (fieldPickerEnabled && e.key === 'Escape') fieldPicker.dismiss()
       if (handlePopupKeys(e)) return
       if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return

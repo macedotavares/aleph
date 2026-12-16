@@ -109,8 +109,11 @@ class InlineCell implements KeptF {
     const lists = [...r.lists]
     const holders = [...r.holders]
     const defs = [...r.defs]
-    if (r.clock || r.whole.size > 0 || lists.length + holders.length + defs.length > 0) {
-      this.read = { values, lists, whole: r.whole.size === 0 ? NO_SET : r.whole, clock: r.clock, holders, defs }
+    // A read of the tree above counts as something else: the cell keeps it, or forgets what moves it (#1576).
+    if (r.clock || r.whole.size > 0 || lists.length + holders.length + defs.length > 0 || r.ancestry !== undefined) {
+      const tree =
+        r.ancestry === undefined ? {} : { ancestry: { placed: [...r.ancestry.placed], tagged: [...r.ancestry.tagged], lineage: [...r.ancestry.lineage] } }
+      this.read = { values, lists, whole: r.whole.size === 0 ? NO_SET : r.whole, clock: r.clock, holders, defs, ...tree }
     } else this.read = values.length === 1 ? (values[0] ?? NONE) : values
   }
 }

@@ -1,7 +1,8 @@
 // A search clause's date takes the Date value's picker (2026-10-12): a time
 // beside the day where the clause compares with a moment, none for "on";
 // and the live Today and Now, from buttons in the picker or the bare words
-// typed, where the quick picks used to be. A day picked stays put.
+// typed, where the quick picks used to be. A day picked stays put. A search
+// node's clause also takes This day (#1587).
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -50,7 +51,7 @@ test("a Date field's clause takes a time, and the live Today and Now, from the p
 
     // A time beside the day.
     let picker = await openPicker(page, clause)
-    await expect(picker.locator('.date-value-picker-live')).toHaveText(['Today', 'Now'])
+    await expect(picker.locator('.date-value-picker-live')).toHaveText(['Today', 'Now', 'This day'])
     await picker.locator('.date-value-picker-time').fill('14:00')
     await picker.locator('.date-value-picker-time').press('Enter')
     await expect(chip).toHaveText('Tuesday, 20 October, 14:00')
@@ -92,7 +93,8 @@ test('Created, Edited and Done: a time for before and after, none for "on", and 
     await expect(chip).toHaveText('Thursday, 1 October')
 
     let picker = await openPicker(page, clause)
-    await expect(picker.locator('.date-value-picker-live')).toHaveCount(0)
+    // Before and after take This day alone (#1587): a day on a page can be past.
+    await expect(picker.locator('.date-value-picker-live')).toHaveText(['This day'])
     await picker.locator('.date-value-picker-time').fill('09:30')
     await picker.locator('.date-value-picker-time').press('Enter')
     await expect(chip).toHaveText('Thursday, 1 October, 09:30')
@@ -104,7 +106,7 @@ test('Created, Edited and Done: a time for before and after, none for "on", and 
     await expect.poll(() => queryOf(ws)).toContain('"op":"on","date":"2026-10-01"')
     picker = await openPicker(page, clause)
     await expect(picker.locator('.date-value-picker-time')).toHaveCount(0)
-    await expect(picker.locator('.date-value-picker-live')).toHaveText(['Today'])
+    await expect(picker.locator('.date-value-picker-live')).toHaveText(['Today', 'This day'])
   } finally {
     await ws.close()
   }

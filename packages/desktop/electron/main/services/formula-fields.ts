@@ -61,6 +61,15 @@ export interface Reads {
   /** The nodes whose properties it read, and the definitions. */
   holders: Iterable<string>
   defs: Iterable<string>
+  /** What its reads of the nodes above walked (#1576, `formula-ancestors.ts`); absent when it read none. */
+  ancestry?: Ancestry
+}
+
+/** What a read of the nodes above walked: a move of `placed`, a tag on `tagged`, a change to `lineage` makes it run again (#1576, D13). */
+export interface Ancestry {
+  readonly placed: Iterable<string>
+  readonly tagged: Iterable<string>
+  readonly lineage: Iterable<string>
 }
 
 const NONE: readonly string[] = []
@@ -125,7 +134,7 @@ export class KeptCell implements KeptF {
     if (r === null) return
     const own = cellKeyParts(this.id)?.holder
     const holders = [...r.holders].filter((h) => h !== own)
-    if (r.clock || r.whole.size > 0 || !isEmpty(r.lists) || holders.length > 0) {
+    if (r.clock || r.whole.size > 0 || !isEmpty(r.lists) || holders.length > 0 || r.ancestry !== undefined) {
       this.rest = { ...r, holders, defs: NONE }
       return
     }

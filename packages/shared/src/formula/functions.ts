@@ -399,8 +399,18 @@ function logical(call: FormulaCall, all: boolean): FormulaValue {
 /** The functions by name, in capitals. */
 export const FORMULA_FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map(DEFINITIONS.map((f) => [f.name, f]))
 
-/** The signatures, for the picker and the signature hint (FX3). */
-export const FORMULA_SIGNATURES: readonly FormulaSignature[] = DEFINITIONS.map(({ name, args, gives }) => ({ name, args, gives }))
+/**
+ * ANCESTOR's signature (#1576): the picker offers it with the functions and
+ * the hint shows it, though it is parsed as a reference (`parse.ts`), so it
+ * has no `run`. Its argument is a count of levels or a tag.
+ */
+const ANCESTOR_SIGNATURE: FormulaSignature = { name: 'ANCESTOR', args: [{ name: 'levels or tag', slot: 'value', takes: 'level' }], gives: 'value' }
+
+/** The signatures, for the picker and the signature hint (FX3); ANCESTOR's among them. */
+export const FORMULA_SIGNATURES: readonly FormulaSignature[] = [...DEFINITIONS.map(({ name, args, gives }) => ({ name, args, gives })), ANCESTOR_SIGNATURE]
+
+/** The signatures by name, in capitals: what a call's arguments take, for the caret's place. */
+export const FORMULA_SIGNATURE_OF: ReadonlyMap<string, FormulaSignature> = new Map(FORMULA_SIGNATURES.map((f) => [f.name, f]))
 
 /** How many arguments a function takes: at least, and at most (Infinity for a repeated one). */
 export function arity(f: FormulaSignature): [number, number] {

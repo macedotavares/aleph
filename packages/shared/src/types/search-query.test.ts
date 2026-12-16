@@ -3,13 +3,16 @@ import {
   DEFAULT_SEARCH_LIMIT,
   emptySearchQuery,
   holdsMeaningClause,
+  holdsThisDay,
   isThisNode,
   keptByRetest,
   meaningTexts,
   meaningUnderNot,
   readsClock,
+  resolveThisDay,
   resolveThisNodes,
   tagFilterParts,
+  THIS_DAY,
   THIS_NODE,
   THIS_NODE_LABELS,
   THIS_PARENT,
@@ -137,6 +140,45 @@ describe('the node a search names as this one', () => {
 
   it('leaves a clause with no relation or values as it is', () => {
     expect(resolveThisNodes(text, resolve, 'missing')).toBe(text)
+  })
+})
+
+describe('a clause on the day the search sits on (#1587)', () => {
+  const dueThisDay: FilterNode = { kind: 'property', key: 'due', op: 'eq', values: [{ type: 'date', raw: '', dateConstant: THIS_DAY }] }
+  const createdThisDay: FilterNode = { kind: 'time', field: 'created', op: 'before', date: THIS_DAY }
+
+  it('is found in a field clause, a time clause and under every kind of group', () => {
+    expect(holdsThisDay(dueThisDay)).toBe(true)
+    expect(holdsThisDay(createdThisDay)).toBe(true)
+    expect(holdsThisDay({ kind: 'all', children: [text, { kind: 'not', child: dueThisDay }] })).toBe(true)
+    expect(holdsThisDay({ kind: 'any', children: [text, { kind: 'all', children: [createdThisDay] }] })).toBe(true)
+    expect(holdsThisDay({ kind: 'all', children: [text, dateNow, onToday, dateFixed] })).toBe(false)
+  })
+
+  it('names the day’s date in each clause, and with no day matches nothing there', () => {
+    const tree: FilterNode = { kind: 'all', children: [text, dueThisDay, { kind: 'not', child: createdThisDay }, dateNow] }
+    expect(resolveThisDay(tree, '2026-03-04')).toEqual({
+      kind: 'all',
+      children: [
+        text,
+        { kind: 'property', key: 'due', op: 'eq', values: [{ type: 'date', raw: '2026-03-04' }] },
+        { kind: 'not', child: { kind: 'time', field: 'created', op: 'before', date: '2026-03-04' } },
+        dateNow,
+      ],
+    })
+    expect(resolveThisDay(tree, null)).toEqual({
+      kind: 'all',
+      children: [text, { kind: 'any', children: [] }, { kind: 'not', child: { kind: 'any', children: [] } }, dateNow],
+    })
+    // The tree it was given is left as it was.
+    expect(JSON.stringify(tree)).toContain(THIS_DAY)
+  })
+
+  it('is kept by a re-test and reads no clock', () => {
+    expect(keptByRetest(dueThisDay)).toBe(true)
+    expect(keptByRetest(createdThisDay)).toBe(true)
+    expect(readsClock(dueThisDay)).toBe(false)
+    expect(readsClock(createdThisDay)).toBe(false)
   })
 })
 

@@ -12,10 +12,11 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { test } from '@playwright/test'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { invokeIn, openSession, saveRun, type Session } from './harness.js'
+import { pageSteps } from './page-steps.js'
 import { findTargets } from './targets.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'run'
@@ -304,6 +305,24 @@ test('the gestures', async () => {
         .click()
       await s.page.keyboard.press('Meta+ArrowRight')
     }
+    /**
+     * The open page scrolled to its end until `row` shows. The list draws
+     * only the rows near the screen, so a row at the end of a long day is
+     * in the page only once the day is scrolled to it, and leaves it when
+     * the list scrolls back.
+     */
+    const atEnd = async (row: Locator, what: string) => {
+      const deadline = Date.now() + 60_000
+      while ((await row.count()) === 0) {
+        if (Date.now() > deadline) throw new Error(`${what} never showed`)
+        await s.page.evaluate(() => {
+          let el = document.querySelector<HTMLElement>('.app-main .outline-item-row')
+          while (el !== null && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
+          if (el !== null) el.scrollTop = el.scrollHeight
+        })
+        await pause(s.page, 250)
+      }
+    }
     /** Until the caret's row reads exactly `text`: a paste lands after its key, and a key pressed before then lands first. */
     const caretIn = (text: string) =>
       s.page.waitForFunction(t => document.activeElement?.classList.contains('block-editor-input') === true && document.activeElement.textContent === t, text, { timeout: 60_000 })
@@ -333,17 +352,7 @@ test('the gestures', async () => {
         await paste(Array.from({ length: 1000 }, (_, i) => String(i + 1)).join('\n'))
         await s.quiet()
         // A paste this long leaves no caret, and its last row off screen: the day scrolled to its end shows it.
-        const last = s.page.locator('.app-main .outline-item-row[data-placement-id] .block-editor-input', { hasText: /^1000$/ })
-        const deadline = Date.now() + 60_000
-        while ((await last.count()) === 0) {
-          if (Date.now() > deadline) throw new Error('the row 1000 never showed')
-          await s.page.evaluate(() => {
-            let el = document.querySelector<HTMLElement>('.app-main .outline-item-row')
-            while (el !== null && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement
-            if (el !== null) el.scrollTop = el.scrollHeight
-          })
-          await pause(s.page, 250)
-        }
+        await atEnd(s.page.locator('.app-main .outline-item-row[data-placement-id] .block-editor-input', { hasText: /^1000$/ }), 'the row 1000')
         await endOfRow('1000')
         await s.page.keyboard.press('Enter')
         await caretIn('')
@@ -530,10 +539,14 @@ test('the gestures', async () => {
         // The day first, so the sum is worked out and kept before the number it reads changes.
         await s.page.keyboard.press('Escape')
         await openUrl(s, `aleph://id/${t.day.id}`)
+        // The sum is the day's last row, below FX2's two thousand pasted rows in a whole run.
         const sum = s.page.locator(`.app-main .outline-item-row[data-row-block-id="${fx().sum}"] .formula-rest`).first()
-        await sum.waitFor({ timeout: 120_000 })
+        await pause(s.page, 1500)
+        await atEnd(sum, 'the sum over the tag')
         await s.quiet()
-        console.log(`the sum over the tag's property: ${(await sum.innerText()).trim()}`)
+        // The list may scroll back while it settles: scrolled to the end again, the sum is read where it is drawn.
+        await atEnd(sum, 'the sum over the tag')
+        console.log(`the sum over the tag's property: ${(await sum.innerText({ timeout: 10_000 })).trim()}`)
         await onInvoice()
         await endOfValue(fx().price)
       },
@@ -708,7 +721,12 @@ test('the gestures', async () => {
       const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
       for (let i = 0; i < 3 && (await row.locator(':scope > .task-checkbox[aria-checked="false"]').count()) === 0; i++) await s.page.keyboard.press('Meta+Enter')
     }
-    await step('Tick done, a selection', () => s.page.locator('[data-action="selection.tick-done"]').click(), {
+    // The name has no comma: the budget tool splits AUDIT_ONLY on commas (backlog #1590).
+    await step('Tick done on a selection', async () => {
+      await s.page.locator('[data-action="selection.tick-done"]').click()
+      // Both rows ticked: the two tasks the set-up made read done.
+      await s.page.waitForFunction(() => document.querySelectorAll('.app-main .task-checkbox[aria-checked="true"]').length >= 2, null, { timeout: 60_000 })
+    }, {
       prepare: async () => {
         await onDay()
         await openTask('audit task one')
@@ -757,6 +775,9 @@ test('the gestures', async () => {
       },
     })
     await step('Remove tag from a selection', () => s.page.keyboard.press('Enter'), { prepare: () => pickerOpen('selection.remove-tag', '') })
+
+    // Page layouts, a calendar level's tag and an export (backlog #1590).
+    await pageSteps({ s, t, step, call, only: ONLY, openUrl, pause })
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.
@@ -848,6 +869,14 @@ test('the gestures', async () => {
         await step('cancel the tag deleted', () => s.page.keyboard.press('Escape'), { max: 600_000 })
         await pause(s.page, 2000)
         await s.restart()
+        // The window keeps what it learned of the Notebook's rows for its
+        // session, and the run's first steps had shown it. A started window
+        // has not, and leaving the Graph for the Notebook asked again for
+        // each of its rows (15 calls at both sizes, backlog #1629): the
+        // Notebook is shown once here, so the steps below meet the window as
+        // the run left it.
+        await gotoSection(s.page, 'Notebook')
+        await s.quiet()
       }
     } catch (err) {
       failed.push('a second computer')

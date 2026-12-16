@@ -10,6 +10,7 @@ import { FORMULA_SIGNATURES } from './functions.js'
 const LINKS: Readonly<Record<Exclude<FormulaTakes, 'any'>, ReadonlySet<FormulaCellKind>>> = {
   number: new Set(['number', 'date', 'formula']),
   test: new Set(['boolean', 'number', 'formula']),
+  level: new Set(['number', 'formula']),
 }
 
 /** What the functions give that a place takes, by what it takes. */
@@ -17,12 +18,15 @@ const GIVES: Readonly<Record<FormulaTakes, ReadonlySet<FormulaSignature['gives']
   number: new Set(['number', 'date', 'value']),
   test: new Set(['boolean', 'number', 'value']),
   any: new Set(['number', 'date', 'boolean', 'value']),
+  level: new Set(['number', 'value']),
 }
 
 /** The words, each with the places it fits. */
 const WORDS: ReadonlyArray<{ readonly name: string; readonly fits: (slot: FormulaSlotShape) => boolean }> = [
   { name: 'ABOVE', fits: (slot) => slot.shape !== 'value' },
   { name: 'CHILDREN', fits: (slot) => slot.shape !== 'value' },
+  // The node above stands where a link stands, so it fits every place (#1576).
+  { name: 'PARENT', fits: () => true },
   { name: 'FALSE', fits: (slot) => slot.shape !== 'list' && slot.takes !== 'number' },
   { name: 'TRUE', fits: (slot) => slot.shape !== 'list' && slot.takes !== 'number' },
 ]
@@ -76,20 +80,22 @@ export function fieldCellKind(type: PrimitiveType, setBy: FieldSetBy | null): Fo
   return type === 'free' ? 'text' : type
 }
 
-/** A tag stands for the nodes that carry it, where a list is taken (FX4 2.13, 2.15). */
+/** A tag stands for the nodes that carry it, where a list is taken (FX4 2.13, 2.15), and names the nearest carrier in ANCESTOR's argument (#1576). */
 function tagFit(slot: FormulaSlotShape): FormulaFitAs | null {
-  return slot.shape === 'value' ? null : 'link'
+  return slot.shape === 'value' && slot.takes !== 'level' ? null : 'link'
 }
 
-/** Whether a function's result fits `slot`. */
+/** Whether a function's result fits `slot`. ANCESTOR stands where a link stands, so it fits every place (#1576). */
 function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
+  if (f.name === 'ANCESTOR') return true
   return slot.shape !== 'list' && GIVES[slot.takes].has(f.gives)
 }
 
 /**
  * The functions and words that fit `slot` and start with `word`, case aside:
  * an exact name first, then the functions in alphabetical order, then the
- * words. `THIS` is never given; FX4 builds its one use.
+ * words. `THIS` is never given; FX4 builds its one use. ANCESTOR comes with
+ * the functions.
  */
 export function wordCandidates(word: string, slot: FormulaSlotShape | null): FormulaWordCandidate[] {
   if (slot === null) return []

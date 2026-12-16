@@ -15,6 +15,8 @@ import { useExpansionDepth, MAX_EXPANSION_DEPTH } from '../../contexts/Expansion
 import { useReferencesContext } from '../../contexts/ReferencesContext.js'
 import { useNavigationContext } from '../../contexts/NavigationContext.js'
 import { isDrawnTemplate, tagSlotKind, withTagSlots } from '../../lib/tag-slots.js'
+import { withDrawnRows } from '../../lib/drawn-rows.js'
+import { madeBeforeSave, useDrawnRowsAbove, useDrawnTemplate } from '../../hooks/useDrawnTemplate.js'
 import { useListFilter } from '../../contexts/ListFilterContext.js'
 import { useChildren } from '../../hooks/useChildren.js'
 import { useSearchQuery } from '../../hooks/useSearchQuery.js'
@@ -66,6 +68,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     isProcessing,
     isPropertyDefinition,
     isUnnamedDefinition,
+    role,
     rowKey,
     stateCollapsed,
   } = fromShape
@@ -101,7 +104,10 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
         const text = divRef.current ? serializeEditorDOM(divRef.current) : ''
         // Create binds by the row's name, so the name has to be saved first;
         // the typing run is committed now so it undoes before the pick does.
-        if (choice === null) await rawLocalDataService.updateBlock(item.block.id, text, null)
+        if (choice === null) {
+          await madeBeforeSave(item.block.id)
+          await rawLocalDataService.updateBlock(item.block.id, text, null)
+        }
         flushTextEdit()
         let bound: BoundFieldRow | null = null
         await historyStore.batch(
@@ -213,20 +219,39 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   const hadChildrenRef = useRef(false)
   // Search nodes derive their visible children from the filter; we still
   // call useChildren above so hook order stays stable across renders.
+  // The rows the day above draws from no block: a search among them is run for it and kept nowhere (part 4).
+  const drawnAbove = useDrawnRowsAbove()
+  const drawnSearch = isSearchKind && drawnAbove.some((r) => r.placement.id === item.placement?.id)
   const { query: searchQuery } = useSearchQuery(isSearchKind ? item.block.id : '')
   const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
   // The row and everything under it: while the user works in there, a
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
-  const { items: searchChildren, loading: searchLoading } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef })
+  const { items: searchChildren, loading: searchLoading } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, unkept: drawnSearch })
   // A surface that leaves `children` out of its slots shows none, and the
   // row has nothing to open: a date value links to its day
   // (docs/plans/clones-pills-links.md, decision 6).
   // An open tag's rows end in its Template, drawn while it has none
   // (docs/plans/tag-page-config-only.md), once its rows have loaded.
+  // A day draws the Template rows of its level's tag from no block
+  // (docs/plans/calendar-tags.md, part 3), and its rows, drawn or copied,
+  // draw theirs: each list takes the rows drawn under it, where their copies
+  // would stand.
+  const drawsOwn = role.role === 'calendar' && role.depth === 'day'
+  const drawnOwn = useDrawnTemplate(drawsOwn ? item.block.id : null)
+  const drawnRows = drawsOwn ? drawnOwn : drawnAbove
+  const drawnHere = useMemo(
+    () => (drawnRows.length === 0 ? 0 : drawnRows.filter((r) => r.placement.parentId === item.block.id).length),
+    [drawnRows, item.block.id],
+  )
   const tagRows = useMemo(
-    () => (isLiveTag && decoration.editors && !childrenLoading ? withTagSlots(item.block.id, storedChildren) : storedChildren),
-    [isLiveTag, decoration.editors, childrenLoading, item.block.id, storedChildren],
+    () =>
+      isLiveTag && decoration.editors && !childrenLoading
+        ? withTagSlots(item.block.id, storedChildren)
+        : drawnHere === 0 || childrenLoading || !readsChildren
+          ? storedChildren
+          : withDrawnRows(item.block.id, storedChildren, drawnRows),
+    [isLiveTag, decoration.editors, childrenLoading, readsChildren, item.block.id, storedChildren, drawnRows, drawnHere],
   )
   const children = !decoration.belowSlots.includes('children') ? NO_ROWS : isSearchKind ? searchChildren : tagRows
   // A field's own rows sit under the setting they belong to, drawn there
@@ -248,7 +273,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   const childCount =
     !decoration.belowSlots.includes('children') || isSearchKind || (readsChildren && !childrenLoading)
       ? children.length
-      : (rowFacts?.children ?? children.length)
+      : (rowFacts?.children ?? children.length) + drawnHere
   const hasChildren = childCount > 0
   // A tag's `Fields` lists the fields it inherits first (T7), so it has
   // something under it even with no bindings of its own.
@@ -421,6 +446,9 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
     closePortal,
     collapsed,
     definitionMode,
+    drawnHere,
+    drawnRows,
+    drawsOwn,
     ensureExpanded,
     fieldPicker,
     fieldPickerEnabled,

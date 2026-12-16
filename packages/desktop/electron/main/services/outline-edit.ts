@@ -8,7 +8,7 @@
 // row somewhere other than where the window put it: the window then reads
 // its lists again, and the row goes back.
 
-import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
+import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type DrawnOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
@@ -25,6 +25,7 @@ import { applyChildTags, childTagsUnder } from './tag-children.js'
 import { lineageOf } from './tag-lineage.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { copyRowsAt } from './paste-rows.js'
+import { makeDrawnCopy } from './drawn-template.js'
 import { setBlockKind } from './search.js'
 
 export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer {
@@ -32,7 +33,7 @@ export function applyOutlineEdit(ctx: Ctx, edit: OutlineEdit): OutlineEditAnswer
 }
 
 /** What an op does to its row, in the words a large write's progress takes; any other op changes it. */
-const KIND_OF: Partial<Record<OutlineOp['kind'], LongWriteKind>> = { create: 'add', trash: 'delete', restore: 'restore', move: 'move' }
+const KIND_OF: Partial<Record<OutlineOp['kind'], LongWriteKind>> = { create: 'add', drawn: 'add', trash: 'delete', restore: 'restore', move: 'move' }
 
 /**
  * What an edit does to its rows: what most of its ops do, the earlier kind
@@ -185,6 +186,11 @@ function applyOp(ctx: Ctx, op: OutlineOp): TaskStateChange | RemovedRow | null {
     copyRowsAt(ctx, op)
     return null
   }
+  // A row a calendar node drew, made its copy ahead of the gesture on it (./drawn-template.ts).
+  if (op.kind === 'drawn') {
+    makeDrawnCopy(ctx, op)
+    return null
+  }
   applyWrite(ctx, op)
   return null
 }
@@ -200,7 +206,7 @@ function applyTask(ctx: Ctx, op: TaskOp): TaskStateChange {
   return change
 }
 
-function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp>): void {
+function applyWrite(ctx: Ctx, op: Exclude<OutlineOp, TaskOp | UnwrapOp | CopyOp | DrawnOp>): void {
   switch (op.kind) {
     case 'move':
       applyMove(ctx, op); return

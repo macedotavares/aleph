@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useId, useState, type KeyboardEvent, type RefObject } from 'react'
 import { FormulaAssist, type FormulaAssistSnapshot } from '../lib/formula-assist.js'
+import { FIELD_OPEN_EVENT } from '../lib/formula-field-open.js'
 import { FormulaPointing } from '../lib/formula-pointing.js'
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
@@ -154,6 +155,10 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
       pointing.detach()
       store.blur()
     }
+    // A reference's chip opened in place opens the picker on it, as a typed `[` does (backlog #1640).
+    const onFieldOpen = () => {
+      store.read(true)
+    }
     const stopAria = store.subscribe(() => {
       editorAria(el, store.getSnapshot(), handle.ids)
     })
@@ -161,6 +166,7 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
     document.addEventListener('selectionchange', onSelection)
     el.addEventListener('focus', onFocus)
     el.addEventListener('blur', onBlur)
+    el.addEventListener(FIELD_OPEN_EVENT, onFieldOpen)
     if (document.activeElement === el) onFocus()
     return () => {
       pointing.detach()
@@ -168,6 +174,7 @@ export function useFormulaAssist(divRef: RefObject<HTMLDivElement | null>, self:
       document.removeEventListener('selectionchange', onSelection)
       el.removeEventListener('focus', onFocus)
       el.removeEventListener('blur', onBlur)
+      el.removeEventListener(FIELD_OPEN_EVENT, onFieldOpen)
       stopAria()
       editorAria(el, CLOSED, handle.ids)
       store.dispose()
@@ -206,17 +213,23 @@ export function assistOpenFormula(chip: HTMLElement, host: HTMLElement, self: st
   const onSelection = () => {
     if (document.activeElement === host) read(false)
   }
+  // A reference's chip opened in place in the body (backlog #1640).
+  const onFieldOpen = () => {
+    read(true)
+  }
   const stopAria = store.subscribe(() => {
     editorAria(host, store.getSnapshot(), handle.ids)
   })
   window.addEventListener('input', onInput)
   document.addEventListener('selectionchange', onSelection)
+  host.addEventListener(FIELD_OPEN_EVENT, onFieldOpen)
   pointing.attach()
   read(false)
   return () => {
     pointing.detach()
     window.removeEventListener('input', onInput)
     document.removeEventListener('selectionchange', onSelection)
+    host.removeEventListener(FIELD_OPEN_EVENT, onFieldOpen)
     stopAria()
     editorAria(host, CLOSED, handle.ids)
     store.dispose()

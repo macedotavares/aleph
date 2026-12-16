@@ -48,12 +48,12 @@ import {
   retestBlocks,
   searchLimit,
   searchNodeAndAbove,
-  thisNodesOf,
   walkSql,
   type CompiledQuery,
   type MeaningResolution,
   type SearchMatch,
 } from './search.js'
+import { searchHere } from './search-here.js'
 
 /**
  * Rows kept past a query's limit: a node's read drops itself and the blocks
@@ -189,6 +189,12 @@ export class SearchKeeper implements SearchesPort {
    */
   private readonly aboveOf = new Map<string, Set<string>>()
   private readonly nodesBelow = new Map<string, Set<string>>()
+  /**
+   * Each asking node whose query reads "this day", and the day it read, both
+   * ways (#1587): a day's heading rewritten changes the date its nodes read.
+   */
+  private readonly dayOfNode = new Map<string, string>()
+  private readonly nodesOnDay = new Map<string, Set<string>>()
   /** One more each time the index is built again, which drops the runs out. */
   private generation = 0
   private clock = 0
@@ -225,11 +231,13 @@ export class SearchKeeper implements SearchesPort {
    * A query by meaning lists as many as its root clause's count at most.
    */
   async ids(ctx: Ctx, nodeId: string, query: SearchQuery): Promise<string[] | null> {
-    const filter = thisNodesOf(ctx, nodeId, query).filter
-    if (filter === null || filter === undefined) {
+    const here = searchHere(ctx, nodeId, query)
+    const filter = here.query.filter
+    if (filter === null) {
       this.register(nodeId, null)
       return null
     }
+    this.placeDay(nodeId, here.dayId)
     const limit = Math.min(searchLimit(query), meaningCut(filter) ?? Infinity)
     const key = `${limit} ${JSON.stringify(filter)}`
     this.register(nodeId, key)
@@ -347,6 +355,7 @@ export class SearchKeeper implements SearchesPort {
     for (const id of changes.queries) if (this.keyOf.has(id)) now.add(id)
     for (const id of changes.lists) if (id !== null && this.keyOf.has(id)) now.add(id)
     for (const id of changes.places) for (const node of this.nodesBelow.get(id) ?? []) now.add(node)
+    for (const id of changes.blocks) for (const node of this.nodesOnDay.get(id) ?? []) now.add(node)
   }
 
   /** The rows under the blocks a write moved, or too many of them to list. */
@@ -510,6 +519,7 @@ export class SearchKeeper implements SearchesPort {
     if (was !== undefined) dropFrom(this.nodesOf, was, nodeId)
     if (key === null) {
       this.keyOf.delete(nodeId)
+      this.placeDay(nodeId, null)
       return
     }
     this.keyOf.set(nodeId, key)
@@ -521,6 +531,19 @@ export class SearchKeeper implements SearchesPort {
     for (const id of this.aboveOf.get(nodeId) ?? []) if (!above.has(id)) dropFrom(this.nodesBelow, id, nodeId)
     for (const id of above) setOf(this.nodesBelow, id).add(nodeId)
     this.aboveOf.set(nodeId, new Set(above))
+  }
+
+  /** The day the node's query read "this day" from at its last ask, or none. */
+  private placeDay(nodeId: string, dayId: string | null): void {
+    const was = this.dayOfNode.get(nodeId)
+    if (was === dayId) return
+    if (was !== undefined) dropFrom(this.nodesOnDay, was, nodeId)
+    if (dayId === null) {
+      this.dayOfNode.delete(nodeId)
+      return
+    }
+    this.dayOfNode.set(nodeId, dayId)
+    setOf(this.nodesOnDay, dayId).add(nodeId)
   }
 
   /** The nodes asking for a kept query, into `into`. */

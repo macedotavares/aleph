@@ -45,6 +45,14 @@ describe('formulaShown', () => {
     expect(shown.text).toBe('#DIV/0!')
     expect(shown.error).toEqual({ code: '#DIV/0!', words: 'This formula divides by zero.' })
   })
+
+  it('shows a node missing above with its token and the count it names (#1576)', () => {
+    expect(formulaShown(fail('#REF!', 'no-ancestor'), DOT, { levels: 5 }).error).toEqual({
+      code: '#REF!',
+      words: 'Fewer than 5 levels are above this node. Use a smaller count.',
+    })
+    expect(formulaShown(fail('#NUM!', 'not-a-level'), DOT).text).toBe('#NUM!')
+  })
 })
 
 describe('keptShownText', () => {

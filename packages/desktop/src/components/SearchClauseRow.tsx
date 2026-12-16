@@ -1,12 +1,12 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, nodesApply, parseDateValue, rankByWords, present } from '@aleph/shared'
+import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, canonicalTagName, foldValueText, displayTagName, isNearMatch, isThisNode, nodesApply, rankByWords, present } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue, ValuesMode } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { DateValuePicker, type LiveDate } from './DateValuePicker.js'
-import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
+import { DateClauseValue } from './DateClauseValue.js'
+import type { LiveDate } from './DateValuePicker.js'
 import { ChipPicker } from './picker/ChipPicker.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -141,6 +141,8 @@ interface SearchClauseRowProps {
   onDragStart?: () => void
   onDragEnd?: () => void
   onDragOverPosition?: (position: 'above' | 'below') => void
+  /** A search node's clause takes "This day", the date of the day the search sits on; a view's filter doesn't (#1587). */
+  offersThisDay?: boolean
 }
 
 export function SearchClauseRow({
@@ -157,6 +159,7 @@ export function SearchClauseRow({
   onDragStart,
   onDragEnd,
   onDragOverPosition,
+  offersThisDay = false,
 }: SearchClauseRowProps) {
   const rowRef = useRef<HTMLDivElement>(null)
 
@@ -243,6 +246,7 @@ export function SearchClauseRow({
           propertyById={propertyById}
           onChange={onChange}
           formatPropertyName={formatPropertyName}
+          offersThisDay={offersThisDay}
         />
       ) : clause.kind === 'relation' ? (
         <RelationClauseEditor index={index} clause={clause} onChange={onChange} />
@@ -259,7 +263,7 @@ export function SearchClauseRow({
       ) : clause.kind === 'origin' ? (
         <OriginClauseEditor clause={clause} onChange={onChange} />
       ) : (
-        <TimeClauseEditor clause={clause} onChange={onChange} />
+        <TimeClauseEditor clause={clause} onChange={onChange} offersThisDay={offersThisDay} />
       )}
       <RemoveButton onClick={onRemove} title="Remove clause" />
     </div>
@@ -820,13 +824,17 @@ function OriginClauseEditor({
 function TimeClauseEditor({
   clause,
   onChange,
+  offersThisDay,
 }: {
   clause: Extract<ClauseDraft, { kind: 'time' }>
   onChange: (patch: Partial<ClauseDraft>) => void
+  offersThisDay: boolean
 }) {
+  // "This day" goes with on, before and after: a day on a page can be past (#1587).
+  const thisDay: LiveDate[] = offersThisDay ? ['this-day'] : []
   const value: TypedValue | null =
-    clause.date === 'today'
-      ? { type: 'date', raw: '', dateConstant: 'today' }
+    clause.date === 'today' || clause.date === 'this-day'
+      ? { type: 'date', raw: '', dateConstant: clause.date }
       : clause.date
         ? { type: 'date', raw: clause.date }
         : null
@@ -876,10 +884,10 @@ function TimeClauseEditor({
       ) : (
         <DateClauseValue
           value={value}
-          constants={clause.op === 'on' ? ['today'] : []}
+          constants={clause.op === 'on' ? ['today', ...thisDay] : thisDay}
           withTime={clause.op !== 'on'}
-          onChange={(v) => { onChange({ date: v?.dateConstant === 'today' ? 'today' : v?.raw ?? '' }) }}
-          onSetConstant={() => { onChange({ date: 'today' }) }}
+          onChange={(v) => { onChange({ date: v?.dateConstant === 'today' || v?.dateConstant === 'this-day' ? v.dateConstant : v?.raw ?? '' }) }}
+          onSetConstant={(c) => { onChange({ date: c }) }}
         />
       )}
     </div>
@@ -896,12 +904,14 @@ function PropertyClauseEditor({
   propertyById,
   onChange,
   formatPropertyName,
+  offersThisDay,
 }: {
   clause: Extract<ClauseDraft, { kind: 'property' }>
   definitions: PropertyDefinition[]
   propertyById: Map<string, PropertyDefinition>
   onChange: (patch: Partial<ClauseDraft>) => void
   formatPropertyName: (name: string) => string
+  offersThisDay: boolean
 }) {
   const def = propertyById.get(clause.propertyId)
   const propType: PrimitiveType = def?.type ?? 'free'
@@ -984,6 +994,7 @@ function PropertyClauseEditor({
             propType={propType}
             value={clause.values[0] ?? null}
             onChange={(v) => { onChange({ values: v ? [v] : [] }) }}
+            offersThisDay={offersThisDay}
           />
         ) : (
           <ValuePicker
@@ -1111,17 +1122,19 @@ function SingleValueEditor({
   propType,
   value,
   onChange,
+  offersThisDay,
 }: {
   propType: PrimitiveType
   value: TypedValue | null
   onChange: (v: TypedValue | null) => void
+  offersThisDay: boolean
 }) {
   const setRaw = (raw: string) => {
     if (raw === '') onChange(null)
     else onChange({ type: propType, raw })
   }
 
-  const setDateConstant = (c: 'today' | 'now') => {
+  const setDateConstant = (c: LiveDate) => {
     onChange({ type: propType, raw: '', dateConstant: c })
   }
 
@@ -1129,6 +1142,7 @@ function SingleValueEditor({
     return (
       <DateClauseValue
         value={value}
+        constants={['today', 'now', ...(offersThisDay ? (['this-day'] as const) : [])]}
         onChange={onChange}
         onSetConstant={setDateConstant}
       />
@@ -1170,85 +1184,5 @@ function SingleValueEditor({
       placeholder="value"
       onChange={(e) => { setRaw(e.target.value) }}
     />
-  )
-}
-
-// A clause's date (2026-10-12): the Date value's picker (`DateValuePicker`),
-// one point, the time beside the day where the clause compares with a
-// moment, and the live Today and Now it can take, which used to be pills
-// beside it. `raw` is a Date value's point, `YYYY-MM-DD` or
-// `YYYY-MM-DDTHH:MM`, so it compares with `bpv.value` as text; the chip
-// names it as a cell does.
-function DateClauseValue({
-  value,
-  onChange,
-  onSetConstant,
-  constants = ['today', 'now'],
-  withTime = true,
-}: {
-  value: TypedValue | null
-  onChange: (v: TypedValue | null) => void
-  onSetConstant: (c: LiveDate) => void
-  // The live values offered in the picker.
-  constants?: LiveDate[]
-  // A time beside the day: off for a whole day ("on").
-  withTime?: boolean
-}) {
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
-  const isConstant = value?.dateConstant != null
-  const point = value?.raw ? parseDateValue(value.raw) : null
-
-  const openPicker = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    setPickerAnchor((prev) => (prev ? null : rect))
-  }
-  const closePicker = () => { setPickerAnchor(null) }
-
-  const triggerLabel = isConstant
-    ? value.dateConstant
-    : point !== null
-      ? dateValueLabel(point)
-      : value?.raw || 'Pick a date'
-
-  return (
-    <div className="search-clause-single-value date-property-row">
-      {isConstant || value?.raw ? (
-        // A chosen value, a day, a moment or the live "today", is the
-        // clause's one value chip, as a value list's are (2026-10-11).
-        <span className="search-clause-chip">
-          {triggerLabel}
-          <button
-            className="search-clause-chip-remove"
-            aria-label="Remove"
-            onClick={() => { onChange(null) }}
-          >
-            <Icon name="dismiss" size={12} />
-          </button>
-        </span>
-      ) : null}
-      <DatePickerTrigger
-        triggerRef={triggerRef}
-        onClick={openPicker}
-        emptyLabel={isConstant || value?.raw ? null : 'Pick a date'}
-        title="Pick a date"
-      />
-      {pickerAnchor && (
-        <DateValuePicker
-          anchorRect={pickerAnchor}
-          value={point !== null ? { start: withTime ? point.start : { ...point.start, time: null }, end: null } : null}
-          single
-          withTime={withTime}
-          live={constants}
-          onLive={onSetConstant}
-          onWrite={(v) => {
-            const start = withTime ? v.start : { ...v.start, time: null }
-            onChange({ type: 'date', raw: formatDateValue({ start, end: null }) })
-          }}
-          onClose={closePicker}
-          triggerRef={triggerRef}
-        />
-      )}
-    </div>
   )
 }

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { present, type BlockWithPlacement, type ListWindow } from '@aleph/shared'
-import { fitEdit, heldOf, heldWhole, indexOf, isWhole, keepWithin, missing, readsFor, readsOf, rowAt, runAt, withWindows, type HeldList } from './held-list.js'
+import { firstRunOf, fitEdit, heldOf, heldWhole, indexOf, isWhole, keepWithin, missing, readsFor, readsOf, rowAt, runAt, withWindows, type HeldList } from './held-list.js'
 
 function row(n: number): BlockWithPlacement {
   return {
@@ -22,6 +22,16 @@ const win = (start: number, count: number, length: number): ListWindow => ({ sta
 const twoRuns = (): HeldList => withWindows(heldOf(win(100, 100, 1_000)), [win(500, 50, 1_000)])
 
 describe('a list held as runs', () => {
+  it('counts the rows that open a list held as its first rows and a run further on', () => {
+    const opened = withWindows(heldOf(win(0, 100, 1_000)), [win(900, 100, 1_000)])
+    expect(firstRunOf(opened)).toBe(100)
+    // With rows drawn ahead of them, the run ends that much further down.
+    expect(firstRunOf(opened, 2)).toBe(102)
+    expect(firstRunOf(heldOf(win(0, 100, 1_000)))).toBeNull()
+    expect(firstRunOf(twoRuns())).toBeNull()
+    expect(firstRunOf(heldWhole(rows(0, 9)))).toBeNull()
+  })
+
   it('answers rows by their index in the list, and indexes by placement', () => {
     const h = twoRuns()
     expect(h.runs).toEqual([[100, 100], [500, 50]])

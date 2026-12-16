@@ -1,3 +1,5 @@
+import { makeDrawn } from '../services/drawn-edits.js'
+import { drawnEntry } from '../lib/drawn-rows.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { rawLocalDataService } from '../services/local-data-service.js'
@@ -16,6 +18,8 @@ export function useBlockNote(blockId: string) {
   const pending = useRef<string | null>(null)
 
   const persist = useCallback(async (note: string): Promise<string> => {
+    // A row its day draws from no block: its copy first (`drawn-edits.ts`).
+    if (drawnEntry(blockId) !== undefined) await makeDrawn([blockId])
     const stored = await rawLocalDataService.setBlockNote(blockId, note)
     bump()
     return stored

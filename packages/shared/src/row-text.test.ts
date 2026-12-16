@@ -3,7 +3,7 @@ import { formulaOptionsFor } from './formula/canonical.js'
 import { inlineFormulaSamples } from './formula/inline-samples.js'
 import { ZWSP } from './org-code.js'
 import { writeInline } from './org-inline.js'
-import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces, storedInlineText, typedPieces } from './row-text.js'
+import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces, shownPlainText, storedInlineText, typedPieces } from './row-text.js'
 
 // A row's text as every surface reads it (E1), the phone's snapshot among
 // them (M2): the desktop reads it once, and the phone draws the pieces.
@@ -93,6 +93,20 @@ describe('a row’s text, read', () => {
     expect(contentToPlainText(`Trip: {=${ZWSP}[[id:${ANA}][Flights]]+[[id:b][Hotel]]} so far`)).toBe('Trip: {=Flights+Hotel} so far')
     expect(blockTitleText({ content: `*Left* {=[[id:${ANA}][Left]]}`, kind: null })).toBe('Left {=Left}')
     expect(contentToPlainText('~{=1}~ and `{=2}`')).toBe('~{=1}~ and `{=2}`')
+  })
+
+  it('as a surface naming the row shows it: each formula by the value given for its body, its text where none is (#1641)', () => {
+    const values: Record<string, string> = { [`[[id:${ANA}][Left]]*2`]: '24' }
+    const shown = (content: string) => shownPlainText(content, (body) => values[body] ?? null)
+    expect(shown(`we have {=${ZWSP}[[id:${ANA}][Left]]*2} left`)).toBe('we have 24 left')
+    expect(shown('a share {=1/0} of 30 and {=2}')).toBe('a share {=1/0} of 30 and {=2}')
+    expect(shown(`*Left* [[id:${ANA}][Ana]] and ~{=1}~`)).toBe(contentToPlainText(`*Left* [[id:${ANA}][Ana]] and ~{=1}~`))
+    const asked: string[] = []
+    shownPlainText('no formula here', (body) => {
+      asked.push(body)
+      return null
+    })
+    expect(asked).toEqual([])
   })
 
   it('as a label: a formula by its name, or by its text after the = when it has none', () => {

@@ -12,8 +12,9 @@
 // words ("turn into"), but not a second `/`: `/etc/hosts` is a path.
 //
 // In a formula no menu opens (FX3, docs/plans/fx3-picking-and-pointing.md
-// 2.1): `/` divides, `#` starts an error's token, and `@` belongs to the
-// formula picker, which finds it with `formulaAtQuery`.
+// 2.1): `/` divides, and `@` belongs to the formula picker, which finds it
+// with `formulaAtQuery`; so does a `#` where a tag fits (#1576), which the
+// picker answers with the tags alone.
 
 import { deleteTagQuery, getCursorOffset, holdCaretBesideIsland, setCursorAt } from './editor-dom.js'
 import { present } from '@aleph/shared'
@@ -51,7 +52,12 @@ function opensTag(text: string, index: number, boundaries: ReadonlySet<number>):
 const NO_BOUNDARIES: ReadonlySet<number> = new Set()
 
 /** Where the last `mark` in `text` that `opens` stands, or -1. */
-function lastOpening(text: string, mark: string, boundaries: ReadonlySet<number>, opens: (text: string, index: number, boundaries: ReadonlySet<number>) => boolean): number {
+function lastOpening(
+  text: string,
+  mark: string,
+  boundaries: ReadonlySet<number>,
+  opens: (text: string, index: number, boundaries: ReadonlySet<number>) => boolean,
+): number {
   let at = text.lastIndexOf(mark)
   while (at !== -1 && !opens(text, at, boundaries)) at = text.lastIndexOf(mark, at - 1)
   return at
@@ -66,12 +72,7 @@ function lastOpening(text: string, mark: string, boundaries: ReadonlySet<number>
  * though the pill's label precedes it. `formula`: the text is a formula's,
  * where no menu opens.
  */
-export function findTriggerQuery(
-  text: string,
-  cursor: number,
-  boundaries: ReadonlySet<number> = NO_BOUNDARIES,
-  formula = false,
-): TriggerQuery | null {
+export function findTriggerQuery(text: string, cursor: number, boundaries: ReadonlySet<number> = NO_BOUNDARIES, formula = false): TriggerQuery | null {
   if (formula) return null
   const before = text.slice(0, cursor)
   const hashIdx = lastOpening(before, '#', boundaries, opensTag)
@@ -95,6 +96,8 @@ export function findTriggerQuery(
 export interface FormulaAtQuery {
   index: number
   query: string
+  /** Typed after a `#`: the tags alone (#1576). */
+  tags?: true
 }
 
 /** Characters an `@`'s query in a formula never holds: past one, the `@` is done. */
@@ -107,12 +110,13 @@ const FORMULA_AT_ENDS = /[();"[\]]/u
  * between it and the caret. Its query may span words, as the mention menu's.
  * A link in the text is its `[[…]]`, so an `@` right after one follows `]`.
  */
-export function formulaAtQuery(text: string, caret: number, separator: ';' | ','): FormulaAtQuery | null {
+export function formulaAtQuery(text: string, caret: number, separator: ';' | ',', mark: '@' | '#' = '@'): FormulaAtQuery | null {
   const before = text.slice(0, caret)
-  const index = lastOpening(before, '@', NO_BOUNDARIES, (t, i) => i === 0 || !/[\p{L}\p{N}]/u.test(present(t[i - 1])))
+  const index = lastOpening(before, mark, NO_BOUNDARIES, (t, i) => i === 0 || !/[\p{L}\p{N}]/u.test(present(t[i - 1])))
   if (index === -1) return null
   const query = before.slice(index + 1)
-  return FORMULA_AT_ENDS.test(query) || query.includes(separator) ? null : { index, query }
+  if (FORMULA_AT_ENDS.test(query) || query.includes(separator)) return null
+  return mark === '#' ? { index, query, tags: true } : { index, query }
 }
 
 /**

@@ -1809,9 +1809,21 @@ tags, values, or a link to it.
   beside its name. Nothing is written for a day until a property is
   filled; the day's heading in the file carries no tag. The Tags page
   counts and lists those days. Choosing None leaves the filled values
-  where they are. A choice takes no undo step. The tag's Template rows on
-  those nodes, and the phone's half, are not built
-  (`docs/plans/calendar-tags.md`, parts 3 to 5).
+  where they are. A choice takes no undo step. **A day shows the rows of
+  its tag's Template** where their copies would stand, and writes none of
+  them (backlog #1586, 2026-12-16). A change to one makes its copy, with the
+  rows above it in the Template, in one undo step: typing in it, a tick, a
+  row added beside or under it, a move, a tag, a property. Opening its page
+  makes the copy too. Deleting one keeps it out of that day for good
+  (`:TEMPLATE_DELETED:`). A row written below them leaves them drawn. A
+  search in the Template is drawn too, and lists its results for the day
+  while the day is on screen: results are kept for no day, and a new match
+  joins about a second after you stop writing. A clause on This day (§6.7)
+  lists each day its own: the search reads the date of the day that draws it
+  (backlog #1587). Changed on a day, it becomes
+  that day's own search node. Choosing None takes the drawn rows away and
+  leaves the copies. A year's and a month's Template rows, and the phone's half,
+  are not built (`docs/plans/calendar-tags.md`).
 - **Continuous scrolling** (VZ2, 2026-10-16; its end and folds, #1351, 2026-12-12), a switch in Settings ›
   Calendar, off by default and kept in the workspace's settings: the Calendar's own page is
   its days in one list, newest first, opening with today's heading under
@@ -1932,14 +1944,20 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 - **Property**: by the field's type. Free takes is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, against a day,
-  a moment (a day and a time), the live Today or the live Now: "is" matches
+  a moment (a day and a time), the live Today or the live Now, or This day,
+  the date of the Calendar day the search sits on, the nearest day above it
+  (backlog #1587): "is" matches
   a value the day or the moment falls in, "<" one that starts before it,
   ">" one that ends after it; against a moment, a value with no time runs
   from its day's start to its end, and Now is the moment the search runs.
   The date comes from the Date value's picker (§5.5), one point: a day and
   a time, "Type a date", and Today and Now buttons, which the bare words
   ("today", "hoje", "now", "agora") also give; a day picked on the grid
-  stays put (2026-10-12). Boolean takes is, is set, is empty. A field
+  stays put (2026-10-12). A search node's picker adds This day, which "this
+  day" and "este dia" also give; a view's filter offers no This day. A
+  search on no day (a tag's Template on its own page, a page outside the
+  Calendar) finds nothing for a clause on This day, and its panel says so.
+  Boolean takes is, is set, is empty. A field
   matches as Notion and Airtable match a filter (2026-11-13): "is not"
   takes a row whose field is empty, and so does a Boolean's "is false",
   which its cell draws as an unticked box; every other comparison needs a
@@ -1993,7 +2011,9 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   times are never in the future: "after today" would find nothing, and
   "before today" all but today (2026-10-11). The date comes from the same
   picker as a Date field's clause, a time beside the day for before and
-  after, none for "on", and Today offered with "on" (2026-10-12).
+  after, none for "on", and Today offered with "on" (2026-10-12). This day
+  goes with on, before and after: a day on a page can lie in the past
+  (backlog #1587).
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.
@@ -2046,7 +2066,7 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4; formulas in a sentence built, FX5)
+### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4; formulas in a sentence built, FX5; the nodes above built, #1576)
 
 A formula is a node of kind `formula` whose text works out a value from numbers and other nodes, written with
 `=` first, as a spreadsheet writes it: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`,
@@ -2061,7 +2081,8 @@ and in an empty property value (below, Properties); a page's title keeps `=` as 
 with a task box or a row directly under a property's definition. The row's
 bullet becomes an `=` mark. A formula row can't be made a task. Enter anywhere in a formula starts a new plain
 row and leaves the formula whole, and a merge that would cut or join a formula rings the bell and changes nothing.
-Links are made by picking or pointing (below); `/` and `#` type as characters inside a formula, and the @ menu doesn't open there.
+Links are made by picking or pointing (below); `/` types as a character inside a formula, and so does `#`
+except where a tag fits (a list's place, ANCESTOR's), where it opens the tags alone; the @ menu doesn't open there.
 
 **What it reads.**
 
@@ -2070,9 +2091,19 @@ Links are made by picking or pointing (below); `/` and `#` type as characters in
 - `THIS`, `CHILDREN` and `ABOVE` read the rows around the formula, in their order in the file whatever a view
   hides: a node's rows, its children, and the rows before the formula in its first place. A link to a node with
   rows stands for those rows where a list is taken, and a search node's rows are its results.
-- Sixteen functions: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `ABS`, `IF`, `AND`, `OR`, `NOT`,
-  `IFERROR`, `SUMIF`, `COUNTIF` and `TODAY`. Function names are English.
-- `[@Price]` reads THIS node's Price, and `list[Total]` a property across a list's rows (below, Properties).
+- `PARENT` and `ANCESTOR(…)` read a node above the formula (#1576, `docs/plans/formula-ancestors.md`), and
+  stand where a link to it would stand: one value where one is taken (its value), its rows where a list is
+  taken, and its properties through brackets. Each step up is the node's first place, its oldest that isn't
+  in the Library, the Favorites or the Trash; Root is no level, and a walk stops after 100 levels.
+  `ANCESTOR(2)` counts levels, 1 being the parent; `ANCESTOR([[#meeting]])` finds the nearest node above
+  carrying #meeting or a tag that extends it. A value with no place of its own reads from its first holder.
+  The value follows a move, a trash, a restore, a tag added or taken off and a change of Extends.
+- Seventeen functions: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `ABS`, `IF`, `AND`, `OR`, `NOT`,
+  `IFERROR`, `SUMIF`, `COUNTIF`, `TODAY` and `ANCESTOR`. Function names are English.
+- `[@Price]` reads THIS node's Price (it is `THIS[@Price]` written short), `[[Some row]][@Price]` and
+  `PARENT[@Price]` one node's own Price, and `list[Total]` a property across a list's rows (below,
+  Properties). After a link, PARENT or ANCESTOR, `[Total]` with no `@` follows the link's rule: one node's
+  value where one value is taken, its rows' where a list is.
 - A formula never sums itself. A formula that reads itself through other formulas is `#REF!` on each of them.
 
 **What it shows.** At rest, the row shows its name and its value (`Yearly  11 580`), or the value alone when it
@@ -2098,7 +2129,7 @@ carried in the snapshot (`docs/formats/snapshot-and-captures.md`); it edits none
 value next to its text, and a search's Kind choice has "a formula".
 
 **Picking.** (FX3, 2026-12-10, `docs/plans/fx3-picking-and-pointing.md`.) Typing a word in a formula, such as
-`=SU` or `=1+Gro`, opens a list under it of the functions, the words (`CHILDREN`, `ABOVE`, `TRUE`, `FALSE`) and
+`=SU` or `=1+Gro`, opens a list under it of the functions, the words (`CHILDREN`, `ABOVE`, `PARENT`, `TRUE`, `FALSE`) and
 the nodes that fit the place under the caret; what doesn't fit is hidden. A number place offers numbers, dates
 and formulas, and a node with rows as `SUM(node)`; a test place offers booleans, numbers and formulas; a list
 place (`SUMIF`'s) offers nodes with rows and search nodes; any other place offers every node. A formula is never
@@ -2137,11 +2168,16 @@ formula, as a spreadsheet's calculated column works out each row.
   and a property with several values gives its first. A property in the Trash shows `#REF!`, a name typed
   in brackets with no link `#NAME?`, a property's own formula read as a value `#VALUE!`, and `[@Total]` in
   Total's own formula `#REF!` as a cycle. On screen each reference is one chip with no bracket and no `@`:
-  THIS and the property, or the list (or CHILDREN, ABOVE) and the property; the text and the file keep the
-  brackets. The caret crosses a chip in one press, and Backspace or Delete takes it whole.
-- *Picking.* Inside a property's brackets (`[@`, or `[` after a list) a list headed Properties offers the
-  node's properties, or the list's, each with its value where it has one; Enter, Tab or a `]` typed on a
-  name the list holds puts in its link. Where a list is taken the picker offers tags too, under Tags, each
+  THIS and the property, or the list (or CHILDREN, ABOVE, PARENT, `ANCESTOR(meeting)`) and the property;
+  the text and the file keep the
+  brackets. An arrow against a chip, or a press on it, selects it as an image's chip is selected, the caret
+  hidden; a further arrow moves past it, Esc steps out, and Backspace or Delete takes it whole, beside it or
+  selected. A chip is one target, its names open no node; Enter with it selected, or a double press on it,
+  opens it in place as its text with the picker on it, and a pick swaps the property in one undo step.
+- *Picking.* Inside a property's brackets (`[@`, or `[` after a list, PARENT or ANCESTOR) a list headed
+  Properties offers the node's properties, or the list's, each with its value where it has one; Enter, Tab
+  or a `]` typed on a name the list holds puts in its link, with its `@` where the brackets read one node's
+  own property. With no node above to read, the list says why in the error's words. Where a list is taken the picker offers tags too, under Tags, each
   with how many nodes carry it.
 - *Elsewhere.* Show on a list shows a computed value and a formula value's result beside each row; Sort and
   Group leave a property set by a formula out. `read_node` gives the value worked out, `tags_and_properties`
@@ -2171,8 +2207,12 @@ formula, as a spreadsheet's calculated column works out each row.
   both.
 - *The file.* The heading holds the formula in the stored form (above) and no result, with a zero-width space
   wherever Org would read a marker as markup, so plain Emacs reads the heading as text and links, each link
-  followable. A label, a crumb, a pill, the Graph and search read the formula's text: `{=Left*2}`. Search
-  finds the row by its words and the formula's, never by its value.
+  followable. A link's stored label and search read the formula's text: `{=Left*2}`. Search finds the row by
+  its words and the formula's, never by its value.
+- *Where the row is named* (#1641). A link's pill, a row that is one link, the link picker's rows, a search's
+  results, the crumbs, a tab's title, the sidebar's names and the Graph's labels show the row as it shows
+  itself at rest, each formula as its value, its error's token or `…` while pending, and follow a new value
+  with no reload. The file's labels keep the formula.
 - *Elsewhere.* `read_node` lists each formula in a node's text with its value or error; a text written with
   `{=…}` through the MCP is stored in the stored form. The phone draws each formula as its value or error's
   token, worked out by the Mac and carried in the snapshot.
@@ -2183,7 +2223,7 @@ binding of a property; every value of a property with several values; pointing a
 finding a row by its formula's value; a value on labels away from the row (a link pill to it, a crumb, a
 tab's title); a link to the row yielding its values; following a formula's links on the phone. Later,
 outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
-`UNIQUE`, `XLOOKUP`, the text and date functions, `PARENT`, `SIBLINGS`, number formats per formula, keeping a value
+`UNIQUE`, `XLOOKUP`, the text and date functions, `SIBLINGS`, number formats per formula, keeping a value
 as a plain row, the MCP making formulas, and scripts (a sandboxed JavaScript function called from formulas,
 decided once formulas ship). The instance never evaluates a formula: evaluation is the client's.
 

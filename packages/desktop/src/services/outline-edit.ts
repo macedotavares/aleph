@@ -11,6 +11,7 @@ import { historyStore } from './history/history-store.js'
 import type { Command } from './history/types.js'
 import { rawLocalDataService } from './local-data-service.js'
 import { ringRowBell } from '../lib/row-bell.js'
+import { drawnAhead, drawnCommand } from './drawn-edits.js'
 
 export interface AtKey extends EditLanding {
   /** The undo step's label. */
@@ -48,6 +49,9 @@ export interface AtKey extends EditLanding {
 export function editAtKey(made: AtKey): boolean {
   // A move under a new parent fills a field from the row above; its token
   // names that fill for the undo (docs/plans/field-from-parent.md).
+  // A gesture on a row a day draws from no block makes its copy first (`drawn-edits.ts`).
+  const ahead = drawnAhead(made.edit.ops)
+  if (ahead !== null) made = { ...made, edit: { ops: [...ahead.ops, ...made.edit.ops] }, rows: new Map([...ahead.rows, ...(made.rows ?? [])]) }
   const edit = withFillTokens(made.edit, () => crypto.randomUUID())
   const seq = bridgeLandEdit(edit.ops, made.lists, { ...made, ...(made.rows !== undefined ? { made: made.rows } : {}) })
   if (seq === null) return false
@@ -183,6 +187,8 @@ function commandOf(op: OutlineOp): Command {
         kind: 'pasteRows',
         receipt: { created: op.made.map(({ blockId, placementId }) => ({ blockId, placementId })), placed: [], restored: [], replaced: null, tagBlocks: [] },
       }
+    case 'drawn':
+      return drawnCommand(op)
     case 'unwrap':
       return {
         kind: 'convertToClone',

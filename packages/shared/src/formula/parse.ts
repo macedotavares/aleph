@@ -8,7 +8,7 @@
 
 import { linkSpans } from '../link-spans.js'
 import { ZWSP_RE } from '../org-code.js'
-import type { FormulaBinaryOp, FormulaLinkNode, FormulaNode, FormulaOptions, FormulaWord, FormulaWordNode, ParsedFormula } from '../types/formula.js'
+import type { FormulaBinaryOp, FormulaNode, FormulaOptions, FormulaOwnerNode, FormulaWord, FormulaWordNode, ParsedFormula } from '../types/formula.js'
 import { FormulaSyntaxError, lexFormula, readFormulaLink, type Token } from './lex.js'
 import { present } from '../present'
 
@@ -29,7 +29,10 @@ const BINARY: Readonly<Record<string, number>> = {
 const PERCENT = 60
 const PREFIX = 70
 
-export const FORMULA_WORDS: ReadonlySet<FormulaWord> = new Set(['THIS', 'CHILDREN', 'ABOVE'])
+export const FORMULA_WORDS: ReadonlySet<FormulaWord> = new Set(['THIS', 'CHILDREN', 'ABOVE', 'PARENT'])
+
+/** The call that names a node above THIS (#1576): parsed as a reference, so a field's brackets may follow it. */
+export const ANCESTOR = 'ANCESTOR'
 
 /** Where the formula starts in a row's text: its name and the offset after its `=`; null when the text holds none. */
 export function splitFormula(text: string): { readonly name: string | null; readonly bodyFrom: number } | null {
@@ -102,20 +105,21 @@ class Parser {
     return left
   }
 
-  /** `[@[link]]` or `[@Name]` after its opening: the field of this row that the link or the name names. */
+  /** `[@[link]]` or `[@Name]` after its opening: the field of this row that the link or the name names, `THIS[@…]` written short. */
   private thisField(from: number): FormulaNode {
     const of: FormulaWordNode = { kind: 'word', word: 'THIS', from, to: from }
-    return this.fieldIn(of, from)
+    return this.fieldIn(of, from, true)
   }
 
-  /** A field's brackets after their opening: a link, or a name typed with no link (FX4), then `]`. */
-  private fieldIn(of: FormulaLinkNode | FormulaWordNode, from: number): FormulaNode {
+  /** A field's brackets after their opening: a link, or a name typed with no link (FX4), then `]`; `own` after `[@`. */
+  private fieldIn(of: FormulaOwnerNode, from: number, own: boolean): FormulaNode {
     const inner = this.next()
     if (inner.t !== 'link' && (inner.t !== 'field-name' || inner.name === '')) throw new FormulaSyntaxError(inner.from)
     const close = this.next()
     if (close.t !== ']') throw new FormulaSyntaxError(close.from)
-    if (inner.t === 'field-name') return { kind: 'field-name', of, name: inner.name, from, to: close.to }
-    return { kind: 'field', of, field: inner.link, from, to: close.to }
+    const mark = own ? { own: true as const } : {}
+    if (inner.t === 'field-name') return { kind: 'field-name', of, name: inner.name, from, to: close.to, ...mark }
+    return { kind: 'field', of, field: inner.link, from, to: close.to, ...mark }
   }
 
   private prefix(): FormulaNode {
@@ -159,25 +163,31 @@ class Parser {
     }
   }
 
-  /** `of[field link]` or `of[Name]`, when a `[` follows. */
-  private fieldAfter(of: FormulaLinkNode | FormulaWordNode): FormulaNode {
-    if (this.peek().t !== '[') return of
+  /** `of[field link]` or `of[Name]`, when a `[` follows; `of[@…]`, one node's own, after an owner that names one node (#1576). */
+  private fieldAfter(of: FormulaOwnerNode): FormulaNode {
+    const open = this.peek().t
+    const one = of.kind !== 'word' || (of.word !== 'CHILDREN' && of.word !== 'ABOVE')
+    if (open !== '[' && (open !== '[@' || !one)) return of
     this.next()
-    return this.fieldIn(of, of.from)
+    return this.fieldIn(of, of.from, open === '[@')
   }
 
   private call(name: string, from: number): FormulaNode {
     this.next() // (
+    const { args, to } = this.args()
+    if (name.toUpperCase() === ANCESTOR) return this.fieldAfter({ kind: 'ancestor', args, from, to })
+    return { kind: 'call', name, args, from, to }
+  }
+
+  /** A call's arguments after its `(`, and where its `)` ends. */
+  private args(): { args: FormulaNode[]; to: number } {
     const args: FormulaNode[] = []
-    if (this.peek().t === ')') {
-      const close = this.next()
-      return { kind: 'call', name, args, from, to: close.to }
-    }
+    if (this.peek().t === ')') return { args, to: this.next().to }
     for (;;) {
       const at = this.peek()
       args.push(at.t === 'sep' || at.t === ')' ? { kind: 'missing', from: at.from, to: at.from } : this.expr(0))
       const after = this.next()
-      if (after.t === ')') return { kind: 'call', name, args, from, to: after.to }
+      if (after.t === ')') return { args, to: after.to }
       if (after.t !== 'sep') throw new FormulaSyntaxError(after.from)
     }
   }

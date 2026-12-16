@@ -35,6 +35,8 @@ export const RANK = {
   references: 30,
   /** The fields a tag inherits, before its own. */
   inherited: 40,
+  /** The Template rows a day draws, above a long list held in part (`lib/drawn-rows.ts`). */
+  drawn: 45,
   /** The children. */
   children: 50,
   /** An empty outline's add row. */

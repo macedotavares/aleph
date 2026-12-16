@@ -31,7 +31,7 @@ export async function searchBlockItems(
       return {
         id: h.block.id,
         label: title,
-        content: <SuggestionRow title={title} tags={h.tags} ancestors={h.ancestors} heldIn={h.heldIn} />,
+        content: <SuggestionRow title={title} id={h.block.id} content={h.block.content} tags={h.tags} ancestors={h.ancestors} heldIn={h.heldIn} />,
         // Found by what was typed may have meant (S5): under the picker's label.
         ...(h.near !== undefined ? { near: true } : {}),
       }

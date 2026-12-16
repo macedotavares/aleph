@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { AncestorEntry } from '@aleph/shared'
 import { crumbsToFold } from '../lib/crumb-fold.js'
 import { pathCrumbs } from '../lib/paths.js'
+import { useShownText } from '../hooks/useShownText.js'
 import { ContextMenu } from './ContextMenu.js'
 import { Icon } from './Icon.js'
 import { SECTION_ICON_BEARING, SectionIcon } from './SectionIcon.js'
@@ -170,7 +171,8 @@ export function EntryPath({
   /** The Trash names the Library when it was the entry's only place. */
   libraryAlone?: boolean
 }) {
-  const crumbs = pathCrumbs(ancestors, { libraryAlone })
+  const shown = useShownText()
+  const crumbs = pathCrumbs(ancestors, { libraryAlone, shown })
   if (crumbs.length === 0) return null
   return (
     <CrumbPath compact>

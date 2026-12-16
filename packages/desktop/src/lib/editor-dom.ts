@@ -843,7 +843,7 @@ function outsideIslands(node: Node, offset: number, el: HTMLElement): Range {
 }
 
 /** The atoms of a row's editor: a pill, a chip, a web link, a formula's chip while closed. */
-const ATOMIC_ISLANDS = `.inline-link, .file-chip, .web-link, .auto-link, .inline-formula:not(.is-open), .${FIELD_CHIP_CLASS}`
+const ATOMIC_ISLANDS = `.inline-link, .file-chip, .web-link, .auto-link, .inline-formula:not(.is-open), .${FIELD_CHIP_CLASS}:not(.is-open)`
 
 /** The pill, chip or web link that `node` sits inside, when it is one of
  *  `root`'s islands, the outermost (a reference's chip holds pills); null
@@ -1904,7 +1904,7 @@ function locateVisibleOffset(
         // double-count characters and land the caret inside the pill,
         // where it's invisible (contentEditable=false).
         const parent = node.parentNode as HTMLElement | null
-        if (parent && parent !== root && (parent.classList?.contains('inline-link') || parent.closest?.('.web-link, .auto-link') != null)) {
+        if (parent && parent !== root && parent.closest?.('.inline-link, .web-link, .auto-link') != null) {
           return NodeFilter.FILTER_REJECT
         }
         return NodeFilter.FILTER_ACCEPT
@@ -1934,8 +1934,8 @@ function locateVisibleOffset(
   return { node: root, offset: root.childNodes.length }
 }
 
-/** A formula's chip while closed, and a reference's chip: islands. */
-const CLOSED_CHIP = `.${FORMULA_CHIP_CLASS}:not(.is-open), .${FIELD_CHIP_CLASS}`
+/** A formula's chip and a reference's chip while closed: islands. */
+const CLOSED_CHIP = `.${FORMULA_CHIP_CLASS}:not(.is-open), .${FIELD_CHIP_CLASS}:not(.is-open)`
 
 /**
  * An offset `at` into the text of an open chip's mark, `{=` or `}`, moved

@@ -10,6 +10,10 @@
 // - a link to a tag: the tag's, in binding order;
 // - a link to a search node or a node with rows, and CHILDREN and ABOVE:
 //   the properties of the first 200 rows, the most common first.
+// - PARENT and ANCESTOR(…) (#1576): the node found above THIS, its own
+//   properties where one value is taken (`own`), its rows' where a list is;
+//   none there, the words of the error the formula would show; in a
+//   property's own formula, every property, since each node's parent differs.
 // THIS and a single node give each property's value there, as the formula
 // would read it (`fieldsNow`), kept nowhere. Each read is a few statements
 // whatever the workspace's size; a tag's bindings come from the lineage's
@@ -18,11 +22,19 @@
 // names (`OWN_DEFS`), and the slots of the 20 offered with those their
 // formulas link.
 
-import { rankByWords, type FormulaCaret, type FormulaFieldCandidate, type PrimitiveType } from '@aleph/shared'
+import {
+  ancestorMissingWords,
+  rankByWords,
+  type FormulaAncestorBy,
+  type FormulaCaret,
+  type FormulaFieldAnswer,
+  type FormulaFieldCandidate,
+  type PrimitiveType,
+} from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { BINDING_TAGS } from './formula-fields.js'
 import { listKindOf } from './formula-tag-lists.js'
-import { firstPlace } from './formula-world.js'
+import { firstPlace, readAncestor } from './formula-world.js'
 import { searchResultIds } from './search.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import type { Ctx } from './context.js'
@@ -123,8 +135,17 @@ const DEFS_ALL = `SELECT pd.id, b.content, pd.type FROM property_definitions pd 
  * typed in them, up to 20, each with its value on the node the brackets
  * read where that is one node.
  */
-export async function formulaFieldCandidates(ctx: Ctx, self: string, of: FormulaFieldOf, query: string): Promise<FormulaFieldCandidate[]> {
-  const source = await sourceOf(ctx, self, of)
+export async function formulaFieldCandidates(ctx: Ctx, self: string, of: FormulaFieldOf, query: string, own = false): Promise<FormulaFieldCandidate[]> {
+  return [...(await formulaFieldAnswer(ctx, { self, of, own, query })).fields]
+}
+
+/** The properties a field's brackets offer, as `formulaFieldCandidates` gives them, with the words for a node above that isn't there (#1576). */
+export async function formulaFieldAnswer(
+  ctx: Ctx,
+  { self, of, own, query }: { self: string; of: FormulaFieldOf; own: boolean; query: string },
+): Promise<FormulaFieldAnswer> {
+  const source = await sourceOf(ctx, self, of, own)
+  if (source !== null && 'missing' in source) return { fields: [], missing: source.missing }
   const defs = source === null ? allDefs(ctx) : source.defs
   const ranked = rankByWords(defs, query.trim(), (d) => d.name, 0)
     .slice(0, CANDIDATES)
@@ -139,14 +160,16 @@ export async function formulaFieldCandidates(ctx: Ctx, self: string, of: Formula
           [holder],
           ranked.map((d) => d.id),
         )[0]
-  return ranked.map((d, i): FormulaFieldCandidate => {
-    const value = values?.[i]
-    return value === undefined ? d : { ...d, value }
-  })
+  return {
+    fields: ranked.map((d, i): FormulaFieldCandidate => {
+      const value = values?.[i]
+      return value === undefined ? d : { ...d, value }
+    }),
+  }
 }
 
 /** Whose properties the brackets read, in order; null where no node's are known, so every property is offered. */
-async function sourceOf(ctx: Ctx, self: string, of: FormulaFieldOf): Promise<Source | null> {
+async function sourceOf(ctx: Ctx, self: string, of: FormulaFieldOf, own: boolean): Promise<Source | { missing: string } | null> {
   const [column, holder, held] = statement(ctx.db, SOURCE, { raw: true }).get({ self }) as [string | null, string | null, string | null]
   const named = (defs: readonly string[]): Source => ({ defs: namedDefs(ctx, defs), holder: null })
   if (column !== null) {
@@ -158,7 +181,27 @@ async function sourceOf(ctx: Ctx, self: string, of: FormulaFieldOf): Promise<Sou
   if (of === 'this') return { defs: ownDefs(ctx, node).filter((d) => d.id !== held), holder: node }
   if (of === 'children') return named(commonDefs(ctx, rowIds(ctx, node)))
   if (of === 'above') return named(commonDefs(ctx, rowsAbove(ctx, node)))
-  return linked(ctx, of.link)
+  if (typeof of === 'object' && 'link' in of) return own ? { defs: ownDefs(ctx, of.link), holder: of.link } : linked(ctx, of.link)
+  return above(ctx, node, of === 'parent' ? { levels: 1 } : of.ancestor, own)
+}
+
+/**
+ * After PARENT or ANCESTOR(…) (#1576): the node found above `node`, its own
+ * where `own`, else as a link to it; none there, the words of the formula's
+ * error; null, so any property, for a count worked out and for no tag.
+ */
+async function above(ctx: Ctx, node: string, by: FormulaAncestorBy | null, own: boolean): Promise<Source | { missing: string } | null> {
+  if (by === null) return null
+  const found = readAncestor(ctx.db, node, by).found
+  if ('node' in found) return own ? { defs: ownDefs(ctx, found.node), holder: found.node } : linked(ctx, found.node)
+  if (found.none === 'top') return { missing: ancestorMissingWords('no-ancestor', { levels: 'levels' in by ? by.levels : null }) }
+  if (found.none === 'untagged' && 'tag' in by) return { missing: ancestorMissingWords('untagged', { tag: tagName(ctx, by.tag) }) }
+  return null
+}
+
+/** A tag block's name, as a formula's link to it is labelled. */
+function tagName(ctx: Ctx, id: string): string {
+  return (statement(ctx.db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | undefined) ?? ''
 }
 
 /** A link's node: a tag's bindings, a list's rows' properties, or one node's own with its values. */

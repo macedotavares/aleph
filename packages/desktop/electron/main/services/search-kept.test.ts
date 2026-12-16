@@ -10,7 +10,8 @@
 // is held by fixed cases with their answers written out: the Shape clause by
 // shape-search.test.ts, the Task clause by task-search.test.ts, the Text
 // clause by text-search.test.ts, a clause naming this node by
-// this-node.test.ts, the Part of clause by part-of.test.ts, and the Tag
+// this-node.test.ts, a clause on the day it sits on by this-day.test.ts,
+// the Part of clause by part-of.test.ts, and the Tag
 // clause, a tag another extends among them, by tag-inheritance.test.ts's "a
 // child's blocks are the parent's".
 
@@ -20,13 +21,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { present, type FilterNode, type SearchQuery, type SemanticHit } from '@aleph/shared'
-import { DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DAY, DAY_ROW, DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renameTag } from './tag-edits.js'
+import { getOrCreateDate } from './calendar-dates.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'
 import { createPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
@@ -124,6 +126,11 @@ const QUERIES: Array<[name: string, filter: FilterNode, limit?: number | undefin
   ['tasks by meaning', { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'meaning', text: 'tasks' }] }],
   ['by meaning or open', { kind: 'any', children: [{ kind: 'meaning', text: 'rows', count: 2 }, { kind: 'task', state: 'todo' }] }, 4],
   ['by meaning, two at most', { kind: 'meaning', text: 'tasks' }, 2],
+  // The day the search sits on (#1587): resolved to its date before the query
+  // is kept, so a re-test keeps it as any date does.
+  ['due on this day', { kind: 'property', key: 'deadline', op: 'eq', values: [{ type: 'date', raw: '', dateConstant: 'this-day' }] }, undefined, DAY],
+  ['due before this day', { kind: 'property', key: 'deadline', op: 'lt', values: [{ type: 'date', raw: '', dateConstant: 'this-day' }] }, undefined, DAY],
+  ['created on this day', { kind: 'time', field: 'created', op: 'on', date: 'this-day' }, 3, DAY],
 ]
 
 /** The texts the queries by meaning ask for. */
@@ -187,6 +194,12 @@ function session(): {
   updatePropertyDefinition(ctx, PART_OF, { partOf: true })
   const parts = ['A whole', 'A part', 'A part of a part', 'A last part'].map((text) => createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME)).block.id)
   for (let i = 1; i < parts.length; i++) partOfValue(ctx, present(parts[i]), present(parts[i - 1]))
+  // A Date field, its values on the fixture's day, across it, and after it;
+  // a scenario makes a field named "due" of its own.
+  const due = createPropertyDefinition(ctx, 'deadline', 'date', false).id
+  for (const [holder, value] of [[STEP, '2026-09-30'], [DETAIL, '2026-09-29/2026-10-01'], [PROJECT, '2026-10-01'], [DAY_ROW, '2026-09-30T09:00']] as const) {
+    addPropertyValue(ctx, { id: fieldRowId(holder, due), blockId: holder, propertyId: due }, value, null)
+  }
   const queries: typeof QUERIES = [
     ...QUERIES,
     ['part of the whole', { kind: 'relation', relation: 'part-of', target: present(parts[0]) }],
@@ -382,6 +395,22 @@ describe('a search node\'s kept results', () => {
     removePropertyValue(ctx, value.id)
     await check('the value taken away')
     expect((await executeSearchQuery(ctx, id, query)).map((r) => r.block.id)).not.toContain(row)
+  })
+
+  // #1587: a node reading the day it sits on is named when that day's
+  // heading changes (a reload of a file written outside Aleph, which the app
+  // itself refuses) and when it moves to another day.
+  it('follow a search reading this day through its day\'s heading changed outside Aleph, and its node moved to another day', async () => {
+    const { ctx, nodes, check } = session()
+    await check('asked')
+    db.prepare("UPDATE blocks SET content = '2026-09-29 Tuesday' WHERE id = ?").run(DAY)
+    await check('heading changed')
+    const [, id] = present(nodes.find(([name]) => name === 'due on this day'))
+    const placement = db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(id) as string
+    const next = getOrCreateDate(ctx, 2026, 10, 1).dayId
+    movePlacement(ctx, placement, next, 'z0')
+    await check('moved')
+    expect((await executeSearchQuery(ctx, id, present(nodes.find(([name]) => name === 'due on this day'))[2])).map((r) => r.block.id).sort()).toEqual([DETAIL, PROJECT].sort())
   })
 
   it('names at midnight the nodes whose query reads the clock, and runs them again', async () => {

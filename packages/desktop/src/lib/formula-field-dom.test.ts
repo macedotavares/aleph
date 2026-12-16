@@ -13,6 +13,7 @@ const PRICE = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a01', 'Unit price'
 const QTY = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a02', 'Quantity')
 const TOTAL = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a03', 'Total')
 const INVOICE = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a04', 'invoice')
+const MEETING = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a05', 'meeting')
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -57,8 +58,37 @@ describe('a formula’s text as parts', () => {
   })
 })
 
+describe('the nodes above as owners (#1576)', () => {
+  it('draws PARENT and the ANCESTOR call as the owner, and marks a node’s own', () => {
+    expect(shape(`=PARENT[@${PRICE}]*2`)).toEqual(['=', 'parent:PARENT[@Unit price]', '*2'])
+    expect(shape(`=ANCESTOR(${MEETING})[@${TOTAL}]+7`)).toEqual(['=', 'ancestor:ANCESTOR(meeting)[@Total]', '+7'])
+    const [parent] = fields(`=PARENT[@${PRICE}]`)
+    expect(parent).toMatchObject({ of: 'parent', own: true, owner: 'PARENT', lead: '[@' })
+    const [rows] = fields(`=SUM(PARENT[${TOTAL}])`)
+    expect(rows).toMatchObject({ of: 'parent', own: false, lead: '[' })
+    const [call] = fields(`=ANCESTOR(${MEETING})[@${TOTAL}]`)
+    expect(call?.owner).toMatchObject([
+      { kind: 'text', text: 'ANCESTOR(' },
+      { kind: 'link', label: 'meeting' },
+      { kind: 'text', text: ')' },
+    ])
+    const chip = appendFieldChip(document.createElement('div'), present(call), appendPill)
+    expect(chip.dataset['fieldOf']).toBe('ancestor')
+    expect(chip.hasAttribute('data-field-own')).toBe(true)
+    expect(appendFieldChip(document.createElement('div'), present(rows), appendPill).hasAttribute('data-field-own')).toBe(false)
+  })
+})
+
 describe('the chip', () => {
-  const samples = [`=[@${PRICE}]`, `=${INVOICE}[${TOTAL}]`, `=CHILDREN[${TOTAL}]`, `=THIS[${PRICE}]`]
+  const samples = [
+    `=[@${PRICE}]`,
+    `=${INVOICE}[${TOTAL}]`,
+    `=CHILDREN[${TOTAL}]`,
+    `=THIS[${PRICE}]`,
+    `=PARENT[@${PRICE}]`,
+    `=ANCESTOR(${MEETING})[@${TOTAL}]`,
+    `=ANCESTOR(2)[${TOTAL}]`,
+  ]
 
   it('is built alike from its HTML and in the DOM, its text the part’s, its written text the reference’s', () => {
     for (const text of samples) {

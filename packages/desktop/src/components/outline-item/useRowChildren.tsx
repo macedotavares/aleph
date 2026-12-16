@@ -1,11 +1,12 @@
 // The rows under this one: listing, windowing, settings rows and drawing a child.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
 import { countTasks } from '../../lib/task.js'
+import { firstRunOf } from '../../lib/held-list.js'
 import { entryRowKeys, viewEntries } from '../../lib/view-rows.js'
 import { useOwnRowsArrive } from '../../lib/definition-rows.js'
 import { useCallback, useMemo } from 'react'
 import { ShowMoreRows } from '../ShowMoreRows.js'
-import { LIST_FIRST_WINDOW, FIELDS_KIND, present, type Block, type BlockWithPlacement, type TagContainerKind } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, FIELDS_KIND, type Block, type BlockWithPlacement, type TagContainerKind } from '@aleph/shared'
 import { isDrawnTemplate } from '../../lib/tag-slots.js'
 import { AddBlockRow } from '../AddBlockRow.js'
 import { typeHeldKeysInto } from '../../lib/held-keys.js'
@@ -50,9 +51,8 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
   // EA10, §4): the press for the rows between stands between them. Counted
-  // among the rows drawn here, less a field's own drawn under its settings.
-  const heldFirstRun =
-    tabs === null && moreChildren > 0 && childrenHeld.runs.length > 1 && present(childrenHeld.runs[0])[0] === 0 ? present(childrenHeld.runs[0])[1] : null
+  // among the rows drawn here, less a field's own drawn under its settings, with the rows a day draws ahead of them (`lib/drawn-rows.ts`).
+  const heldFirstRun = tabs === null && moreChildren > 0 ? firstRunOf(childrenHeld, fromStructure.drawnHere) : null
   const firstRun =
     heldFirstRun === null || listedChildren === children ? heldFirstRun : children.slice(0, heldFirstRun).filter((c) => listedChildren.includes(c)).length
   // The setting a field's own rows are drawn under, while they are drawn (`under` is null with none).
@@ -78,7 +78,7 @@ export function useRowChildren(props: OutlineItemProps, fromShape: ReturnType<ty
         stopKey={moreKey}
         count={Math.min(moreChildren, LIST_FIRST_WINDOW)}
         onShow={() => {
-          const from = firstRun ?? storedChildren.length
+          const from = firstRun === null ? storedChildren.length : firstRun - fromStructure.drawnHere
           void wantChildren(from, from + LIST_FIRST_WINDOW - 1, [[0, Number.MAX_SAFE_INTEGER]])
         }}
       />

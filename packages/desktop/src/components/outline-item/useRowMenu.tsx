@@ -2,6 +2,7 @@
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
 import { useCallback, useRef, useState } from 'react'
 import { recordMorphOrigin } from '../../lib/hoist-morph.js'
+import { openingRow } from '../../hooks/useDrawnTemplate.js'
 import type { KeptPageRef } from '@aleph/shared'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { chipPageId } from '../../lib/file-nodes.js'
@@ -87,7 +88,9 @@ export function useRowMenu(
     (id: string, ancestors: string[]) => {
       // The sidebar's rows open their node as a jump, with no flight (R4).
       if (decoration.sidebar !== true) recordMorphOrigin(`title:${id}`, (divRef.current ?? pillSlotRef.current)?.closest('.block-title-cell'))
-      ;(rowGestures?.onBulletHoist ?? onHoist)(id, ancestors)
+      openingRow(id, () => {
+        ;(rowGestures?.onBulletHoist ?? onHoist)(id, ancestors)
+      })
     },
     [rowGestures, onHoist, decoration.sidebar, divRef, pillSlotRef],
   )

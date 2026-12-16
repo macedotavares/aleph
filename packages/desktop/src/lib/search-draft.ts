@@ -11,7 +11,7 @@ import type {
   TimeField,
   TypedValue,
 } from '@aleph/shared'
-import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, tagFilterParts, present } from '@aleph/shared'
+import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, THIS_DAY, tagFilterParts, present } from '@aleph/shared'
 
 // ---------------------------------------------------------------------------
 // Draft model (UI-flat) ↔ FilterNode (recursive AST)
@@ -172,6 +172,11 @@ function propertyInner(c: DraftOf<'property'>, keyById: (id: string) => string |
   const key = keyById(c.propertyId) ?? c.unresolvedKey
   if (!key) return null
   return { kind: 'property', key, op: c.op, values: c.values }
+}
+
+/** Whether a clause of the draft compares a date with "this day" (#1587). */
+export function draftHoldsThisDay(draft: PanelDraft): boolean {
+  return draft.clauses.some((c) => (c.kind === 'time' ? c.date === THIS_DAY : c.kind === 'property' && c.values.some((v) => v.dateConstant === THIS_DAY)))
 }
 
 export function draftToQuery(d: PanelDraft, keyById: (id: string) => string | undefined): SearchQuery {

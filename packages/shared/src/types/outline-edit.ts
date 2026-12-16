@@ -6,8 +6,9 @@
 // edit found it, or when a write would break an invariant, and the window
 // puts its lists back.
 
-import type { BlockKind, RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
+import type { BlockKind, BlockWithPlacement, RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
 import type { RowFacts } from './row-facts.js'
+import type { SearchQuery } from './search.js'
 
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {
@@ -242,7 +243,63 @@ export interface UnwrapOp {
   at: number
 }
 
-export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp | CopyOp
+/**
+ * A Template row a calendar node draws from no block, made its copy
+ * (docs/plans/calendar-tags.md, part 3): the row `sourceId` of the Template
+ * of the tag `nodeId`'s level gives it, written under `parentId` (the node,
+ * or a copy under it) at `position`, with the ids the window drew it under
+ * and the time `at`. A gesture that changes a drawn row carries one ahead of
+ * its own ops, for the row and for each drawn row it stands on. The main
+ * process refuses it where the node's level gives no such row, the node
+ * keeps the row out, or a copy of it stands there already.
+ */
+export interface DrawnOp {
+  kind: 'drawn'
+  nodeId: string
+  sourceId: string
+  blockId: string
+  placementId: string
+  parentId: string
+  position: string
+  at: number
+}
+
+/**
+ * A Template row a calendar node draws: the row `sourceId` as its copy would
+ * read back, under ids of the read's own, which the window replaces with the
+ * ids it keeps for the pair of node and row. Its parent is the node, a copy
+ * under it, or another row of the same answer.
+ */
+export interface DrawnRow {
+  sourceId: string
+  row: BlockWithPlacement
+  /**
+   * A search row's query, the Template search's own (part 4): the window
+   * runs it while the row is on screen (`execute_drawn_search`), and the
+   * main process keeps no results for it.
+   */
+  query?: SearchQuery
+}
+
+/**
+ * The rows a calendar node draws from no block (`get_drawn_template`,
+ * docs/plans/calendar-tags.md, part 3): the rows of the Template of the tag
+ * its level gives it that it holds no copy of and has not kept out, each
+ * where the copying would put it. Null from the read for a node whose level
+ * gives no tag, and for one that carries the tag as its own, whose copies
+ * are written.
+ */
+export interface DrawnTemplate {
+  nodeId: string
+  rows: DrawnRow[]
+  /**
+   * What the answer was read from: a change set naming one of these blocks or
+   * lists makes the window read it again.
+   */
+  reads: { blocks: string[]; lists: string[] }
+}
+
+export type OutlineOp = MoveOp | ReifyOp | CreateOp | TextOp | TrashOp | TaskOp | NoteOp | RestoreOp | UnwrapOp | CopyOp | DrawnOp
 
 /**
  * What the main process answers an edit with: for each op, in order, what

@@ -23,6 +23,13 @@ describe('canonicalFormula', () => {
     expect(canonicalFormula('=round(1.5, 0)', DOT)).toBe('=ROUND(1.5; 0)')
   })
 
+  it('writes PARENT and ANCESTOR in capitals, the tag’s link as typed (#1576)', () => {
+    const meeting = formatOrgLink('m1', 'meeting')
+    expect(canonicalFormula('=parent[@Unit price]*2', DOT)).toBe('=PARENT[@Unit price]*2')
+    expect(canonicalFormula(`=ancestor(${meeting})[@Date]+7`, DOT)).toBe(`=ANCESTOR(${meeting})[@Date]+7`)
+    expect(canonicalFormula('=Ancestor(2)', DOT)).toBe('=ANCESTOR(2)')
+  })
+
   it('leaves a text that does not lex, or holds no formula, as it is', () => {
     expect(canonicalFormula('=sum(1 # 2)', DOT)).toBe('=sum(1 # 2)')
     expect(canonicalFormula('just text, sum', DOT)).toBe('just text, sum')

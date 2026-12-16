@@ -53,13 +53,19 @@ import { Button } from './buttons/Button.js'
 // and the live values it can take (`live`): "Today" and "Now" buttons, and
 // the bare words typed ("today", "hoje", "now", "agora"), give the day or
 // the moment that moves with the clock; a day picked on the grid stays put.
+// A search node's clause also takes "This day" (#1587): the date of the
+// Calendar day the search sits on.
 
 type End = 'start' | 'end'
-export type LiveDate = 'today' | 'now'
+export type LiveDate = 'today' | 'now' | 'this-day'
 
-const LIVE_WORDS: Record<LiveDate, RegExp> = { today: /^(today|hoje)$/i, now: /^(now|agora)$/i }
-const LIVE_LABELS: Record<LiveDate, string> = { today: 'Today', now: 'Now' }
-const LIVE_GUESSES: Record<LiveDate, string> = { today: 'Today, whichever day it is', now: 'Now, whenever the search runs' }
+const LIVE_WORDS: Record<LiveDate, RegExp> = { today: /^(today|hoje)$/i, now: /^(now|agora)$/i, 'this-day': /^(this day|este dia)$/i }
+const LIVE_LABELS: Record<LiveDate, string> = { today: 'Today', now: 'Now', 'this-day': 'This day' }
+const LIVE_GUESSES: Record<LiveDate, string> = {
+  today: 'Today, whichever day it is',
+  now: 'Now, whenever the search runs',
+  'this-day': 'This day, where the search sits',
+}
 
 const REPEAT_UNITS: ReadonlyArray<[RepeatUnit, string, string]> = [
   ['d', 'day', 'days'],
@@ -292,7 +298,7 @@ export function DateValuePicker({
       {repeatDraft !== null && (
         <RepeatRow repeat={repeatDraft} onChange={setRepeat} onRemove={() => { setRepeat(null) }} onEnter={finish} />
       )}
-      <div className="date-value-picker-actions">
+      <div className={`date-value-picker-actions${single ? ' is-single' : ''}`}>
         {!draft?.end && !single && (
           <Button variant="text" className="date-value-picker-add-end" onClick={addEnd}>
             + End

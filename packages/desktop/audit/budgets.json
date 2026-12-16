@@ -117,6 +117,104 @@
         "renders": 0
       }
     },
+    "choose a card layout": {
+      "ceiling": {
+        "calls": 27,
+        "trips": 22,
+        "statements": 3544,
+        "files": 2,
+        "bytes": 169941,
+        "renders": 724
+      },
+      "grown": {
+        "bytes": 298831
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14): the file holding the day the rows were made on, which is 170 KB at the small size and 299 KB at the grown one, where that day's file is larger."
+      }
+    },
+    "choose a card layout, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "choose a tab": {
+      "ceiling": {
+        "calls": 3,
+        "trips": 2,
+        "statements": 23,
+        "files": 0,
+        "bytes": 0,
+        "renders": 121
+      }
+    },
+    "+ Add tab": {
+      "ceiling": {
+        "calls": 30,
+        "trips": 24,
+        "statements": 3617,
+        "files": 2,
+        "bytes": 170185,
+        "renders": 719
+      },
+      "grown": {
+        "bytes": 299085
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14): the file holding the day the rows were made on, which is 170 KB at the small size and 299 KB at the grown one, where that day's file is larger."
+      }
+    },
+    "+ Add tab, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "choose a Calendar level tag": {
+      "ceiling": {
+        "calls": 9,
+        "trips": 10,
+        "statements": 10133,
+        "files": 1,
+        "bytes": 1460,
+        "renders": 216
+      },
+      "grown": {
+        "statements": 27770
+      },
+      "grows": {
+        "statements": "A day's tag reaches every day, past ones included (backlog #59), and the kept graph checks each day's place in its year and month: 632 checks of a day at 9,847 blocks and 2,144 at 28,397, the grown copy holding about three times the days. The count follows the number of days."
+      }
+    },
+    "choose a Calendar level tag, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "export a 260-row page": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 536,
+        "files": 0,
+        "bytes": 0,
+        "renders": 196
+      }
+    },
     "Repeat the last tag": {
       "ceiling": {
         "calls": 20,
@@ -1202,6 +1300,40 @@
       },
       "grows": {
         "statements": "The picker lists up to 40 nodes the word matches, each with its path, read a statement a level above it (E99): the grown copy's matches sit deeper, and its word, matched by more rows, takes the newest-first walk."
+      }
+    },
+    "Tick done on a selection": {
+      "ceiling": {
+        "calls": 16,
+        "trips": 12,
+        "statements": 2045,
+        "files": 2,
+        "bytes": 130826,
+        "renders": 4962
+      },
+      "grown": {
+        "calls": 22,
+        "trips": 16,
+        "statements": 5211,
+        "bytes": 267873,
+        "renders": 977
+      },
+      "grows": {
+        "calls": "The page open after the tick reads again what it shows: the grown run's day makes 4 reads of its rows' windows and 8 of blocks where the small run's makes 2 and 4, and one read each of references, related nodes and unlinked mentions that the small run makes none of.",
+        "trips": "The page open after the tick reads again what it shows: the grown run's day makes 4 reads of its rows' windows and 8 of blocks where the small run's makes 2 and 4, and one read each of references, related nodes and unlinked mentions that the small run makes none of.",
+        "statements": "The save after a tick checks every row of the file it writes against the trash and the placements (491 and 490 statements at the grown size, none at the small one); the grown copy's day file is 268 KB where the small one's is 131 KB.",
+        "bytes": "A save writes its whole file (your answer of 2026-11-14): the file holding the day the tasks were made on, 131 KB at the small size and 268 KB at the grown one.",
+        "renders": "The renders follow which rows the day shows when the tick lands, and the busiest day differs between the sizes. The other selection gestures split the same way (Set property on a selection: 5,235 renders at the small size, 1,112 at the grown one); the ceiling is the larger."
+      }
+    },
+    "Tick done on a selection, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
       }
     },
     "a live reload": {

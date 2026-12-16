@@ -23,6 +23,7 @@ import { useScrollingFlag } from "../hooks/useScrollingFlag.js";
 import { Button } from './buttons/Button.js'
 import { EmptyState } from './EmptyState.js'
 import { contentToPlainText } from '../lib/render-links.js'
+import { useShownText } from '../hooks/useShownText.js'
 import { present } from '@aleph/shared'
 
 // The Trash (TV1, docs/plans/trash-view.md): every trashed block, newest
@@ -73,8 +74,9 @@ export function TrashView() {
   const [asking, setAsking] = useState<{ ids: string[]; all: boolean; label: string } | null>(
     null,
   );
+  const shownOf = useShownText();
   const askAbout = (t: TrashEntry) =>
-    { setAsking({ ids: t.ids, all: false, label: contentToPlainText(t.entry.block.content) || "Untitled" }) };
+    { setAsking({ ids: t.ids, all: false, label: shownOf(t.entry.block.id, contentToPlainText(t.entry.block.content), t.entry.block.content) || "Untitled" }) };
   const { bump } = useDataVersion();
   // What goes in or out of the trash lands its list, and an entry's block
   // changed or moved its row (EA6), or a node its text links to changed

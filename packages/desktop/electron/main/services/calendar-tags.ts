@@ -102,6 +102,22 @@ function namedLevelTags(db: Database): NamedLevelTag[] {
   return levelTags(db).map((t) => ({ ...t, name: (nameOf.get(TAGS_BLOCK_ID, t.tagId) as string | undefined) ?? null }))
 }
 
+/** Whether any level's setting names a tag: with none, no node carries a level's tag, and a read asks the index nothing. */
+function namesLevelTags(db: Database): boolean {
+  return levelTags(db).length > 0
+}
+
+/**
+ * The tag the days' level gives the day `blockId`, by its name of the moment;
+ * null for a node that is no day, for a day no level tags, and for one that
+ * carries the tag as its own.
+ */
+export function dayTagOf(db: Database, blockId: string): string | null {
+  if (!namesLevelTags(db)) return null
+  const tag = (statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? AND implied = 1', { pluck: true }).get(blockId) as string | undefined) ?? null
+  return tag !== null && depthOf(db, blockId) === 3 ? tag : null
+}
+
 /** Whether `blockId` is a tag block some level's setting names, live or in the Trash. */
 export function isCalendarTag(db: Database, blockId: string): boolean {
   return levelTags(db).some((t) => t.tagId === blockId)

@@ -81,7 +81,7 @@ import type {
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
 import * as selectionIpc from '../lib/selection-ipc.js'
-import { getCalendarTags } from '../lib/calendar-ipc.js'
+import { getCalendarTags, getDrawnTemplate } from '../lib/calendar-ipc.js'
 import { createFieldFormula, readFormulaValues } from '../lib/formula-ipc.js'
 import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
@@ -211,6 +211,7 @@ export interface LocalDataService {
   /** The tag every new clipping takes (Settings › PDFs), or null. */
   getClippingsTag(): Promise<ClippingsTag | null>
   getCalendarTags(): ReturnType<typeof getCalendarTags>
+  getDrawnTemplate(nodeId: string): ReturnType<typeof getDrawnTemplate>
   setClippingsTag(tagId: string | null): Promise<void>
   /** One of Aleph's own roles (CLAUDE.md, rule 12) given to a tag alone, or to none. */
   setOwnTagRole(role: OwnTagRole, tagId: string | null): Promise<void>
@@ -607,6 +608,7 @@ class ElectronLocalDataService implements LocalDataService {
   setTagChildTag(tagId: string, childId: string | null) { return ipc.setTagChildTag(tagId, childId) }
   getClippingsTag() { return ipc.getClippingsTag() }
   getCalendarTags() { return getCalendarTags() }
+  getDrawnTemplate(nodeId: string) { return getDrawnTemplate(nodeId) }
   setClippingsTag(tagId: string | null) { return ipc.setClippingsTag(tagId) }
   setOwnTagRole(role: OwnTagRole, tagId: string | null) { return ipc.setOwnTagRole(role, tagId) }
   recordActivityEvent(report: ActivityReport) { return ipc.recordActivityEvent(report) }
@@ -821,19 +823,17 @@ export const rawLocalDataService: LocalDataService = new ElectronLocalDataServic
 // default service surface for application code — components and hooks import
 // `localDataService` and get history for free.
 import { RecordedLocalDataService } from './history/recorded-data-service.js'
+import { makingDrawnRows } from './drawn-writes.js'
 import { setRawForRecord } from './history/record.js'
 import { historyStore } from './history/history-store.js'
 import { endTextEditOn } from './history/text-edit-coalesce.js'
 import { present } from '@aleph/shared'
 
-export const localDataService: LocalDataService = new RecordedLocalDataService(
-  rawLocalDataService,
-)
+export const localDataService: LocalDataService = makingDrawnRows(new RecordedLocalDataService(rawLocalDataService))
 
-// Wire singletons so history replay and `record*` helpers can call the raw
-// backend directly.
+// History replay calls the raw backend; a `record*` helper's write makes a drawn row's copy first.
 historyStore.setRawService(rawLocalDataService)
-setRawForRecord(rawLocalDataService)
+setRawForRecord(makingDrawnRows(rawLocalDataService))
 
 /**
  * How long writes must pause before the search nodes on screen run again. A

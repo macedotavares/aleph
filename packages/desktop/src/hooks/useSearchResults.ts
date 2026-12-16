@@ -3,6 +3,7 @@ import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { keptByRetest } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { linkTargetsOf, useShowBlocks, useTopicVersion, useTravelLanding } from '../contexts/DataVersion.js'
+import { GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { historyScope } from '../lib/history-scope.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -56,6 +57,16 @@ function answeredRun(listKey: string, at: string): BlockWithPlacement[] | undefi
   return last.rows
 }
 
+/** The version a node's results are read at: its search topic's, and for an unkept search the settle that follows a pause in writing too. */
+function useRunVersion(blockId: string, unkept: boolean): number {
+  const named = useTopicVersion(`search:${blockId}`)
+  const settled = useTopicVersion(unkept ? GRAPH_SETTLED_TOPIC : `search:${blockId}`)
+  return unkept ? named + settled : named
+}
+
+/** `name`, the window's check of a kept search, and null for an unkept one. */
+const unlessUnkept = (unkept: boolean | undefined, name: string | null): string | null => (unkept === true ? null : name)
+
 interface SearchResultsOptions {
   /**
    * The search node on screen. While the last click or focus landed inside
@@ -63,6 +74,13 @@ interface SearchResultsOptions {
    * the next click or focus outside.
    */
   holdWithin?: RefObject<HTMLElement | null>
+  /**
+   * A search row a day draws from no block (docs/plans/calendar-tags.md,
+   * part 4): the main process keeps no results for it and names it in no
+   * change set, so it runs again once writing pauses, and the window's
+   * check leaves it alone.
+   */
+  unkept?: boolean
 }
 
 /**
@@ -81,9 +99,9 @@ interface SearchResultsOptions {
 export function useSearchResults(
   blockId: string,
   query: SearchQuery | null,
-  { holdWithin }: SearchResultsOptions = {},
+  { holdWithin, unkept }: SearchResultsOptions = {},
 ) {
-  const searchVersion = useTopicVersion(`search:${blockId}`)
+  const searchVersion = useRunVersion(blockId, unkept === true)
   // The rows shown, and the list they are for.
   const [list, setList] = useState<{ key: string; items: BlockWithPlacement[] }>({ key: '', items: [] })
   const [loading, setLoading] = useState(query !== null)
@@ -189,9 +207,9 @@ export function useSearchResults(
   // while rows are held under the hand, nor for a query the main process
   // names once writing pauses, one that reads the clock.
   useShownCheck(
-    query !== null && !loading && held.current.size === 0 && query.filter !== null && query.filter !== undefined && keptByRetest(query.filter)
+    unlessUnkept(unkept, query !== null && !loading && held.current.size === 0 && query.filter !== null && query.filter !== undefined && keptByRetest(query.filter)
       ? `the results of the search node ${blockId}`
-      : null,
+      : null),
     () => localDataService.executeSearchQuery(blockId, query ?? { filter: null }),
     items,
   )

@@ -8,9 +8,10 @@ ongoing projects). Taken off, the tag leaves its fields and Template rows
 behind.
 
 **Status: parts 1 and 2 built 2026-12-12** (the setting, the implied tag,
-the properties on days, Settings › Calendar's three rows). Parts 3, 4 and 5
-(the Template's rows drawn on calendar nodes, its searches run on screen,
-the phone) are not built: see What is built, at the end. Planned 2026-12-09
+the properties on days, Settings › Calendar's three rows), **part 3 built
+2026-12-16 for days** (the Template's rows drawn on a day) and **part 4**
+(its searches run while the day is on screen). Part 5 (the phone) is not
+built: see What is built, at the end. Planned 2026-12-09
 (cloud, `claude/ecstatic-hamilton-n6gj8c`).
 
 ## Your answers so far (2026-11-20)
@@ -191,24 +192,64 @@ The first seven change what you see against the plan's words.
 10. **A real tag row of the same name stands alone.** The index holds one
     row a node and tag name, real or implied.
 
-## What is built (2026-12-12)
+## Settled while building part 3 (2026-12-16)
 
-Parts 1 and 2. The engine's description is `docs/engine.md`, The Calendar's
-level tags. The tests: `calendar-tags.test.ts`,
-`document/devices-calendar-tags.test.ts`,
-`org-sync/reload-calendar-tags.test.ts`, `e2e/calendar-tags.spec.ts`.
+What part 3's words left open, taken from the design a fresh build would
+choose. The first two wait for your word.
+
+1. **Days only.** A row straight under a year or a month is read as a
+   month or a day by its place, in Aleph and in the files. A year's or a
+   month's Template rows have nowhere to be written until that changes,
+   which is a change to the files' format. Not built: your call.
+2. **A drawn row carries its copy's ids.** The plan named the drawn rows
+   `unwritten:calendar-template:<node>:<row>`. The window gives each one
+   the ids its copy will take. The copy then lands in the drawn row's
+   place with nothing redrawn and the caret kept, which the plan's "in
+   place, with no motion" and the first-frame rule for rows both ask.
+3. **One undo takes back the gesture and the copy it made**, whatever
+   the gesture: typing, Enter, Tab, a tick, a move, a delete, a tag, a
+   property, a paste.
+4. **Opening a drawn row's page makes its copy**, as an undo step. A page
+   shows a block.
+5. **Which rows are made with a row.** The row, the drawn rows it stands
+   under, and the drawn rows above it in its list. A row you put among
+   drawn rows makes those before its place and the one after it. A delete
+   makes its row alone.
+6. **A deleted drawn row passes through the Trash.** Its copy is made and
+   trashed in one step, as a deleted copy is on any tagged node, so the
+   Trash lists it and an undo brings it back.
+7. **The main process answers which rows a day draws** by running the
+   Template's copying for that day and rolling it back. One rule then
+   decides the copies and the drawn rows. The cost is one pass over the
+   day's own rows, each time the day is read.
+8. **A long day** (read in parts) shows its drawn rows as a group above
+   its rows.
+9. **A day carrying the tag from its level** is the node its copies
+   belong to, so a copy deleted under it is recorded on the day.
+
+10. **A drawn search's results follow your writing a second late.** No
+    result is kept for a drawn search, so nothing tells the window when a
+    new row starts to match. It runs again when a row it lists changes,
+    when the Template search's query changes, and once you have stopped
+    writing for a second. A search kept like any other updates at once.
+11. **"This node" in a Template search** is the day, on a drawn search and
+    on its copy alike.
+
+## What is built (2026-12-16)
+
+Parts 1 to 4, for days. The engine's description is `docs/engine.md`, The
+Calendar's level tags. The tests: `calendar-tags.test.ts`,
+`drawn-template.test.ts`, `document/devices-calendar-tags.test.ts`,
+`org-sync/reload-calendar-tags.test.ts`, `src/services/drawn-edits.test.ts`,
+`e2e/calendar-tags.spec.ts`, `e2e/calendar-template.spec.ts`. Part 4's
+efficiency step is `audit/day-template-search.spec.ts`, its numbers in
+`docs/efficiency-audit.md`. The budget for
+"choose a Calendar level's tag" is in the catalogue (#1590).
 
 Still to build:
 
-- **Part 3**, the Template's rows drawn on calendar nodes. The window has
-  no way today to draw a tree of rows from no block: a tag's page draws one
-  placeholder row. This part adds that to the visible-rows model, with each
-  row gesture making the copy.
-- **Part 4**, the Template's searches run while their day is on screen,
-  with its efficiency step.
+- **A year's and a month's Template rows** (item 1 above).
 - **Part 5**, the phone.
-- **The budget** for "choose a Calendar level's tag" in the efficiency
-  catalogue: the gesture is not in `audit/gestures.spec.ts` yet.
 
 ## Not in this plan
 

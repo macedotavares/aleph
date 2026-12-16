@@ -537,6 +537,7 @@ export class RecordedLocalDataService implements LocalDataService {
   }
   getClippingsTag() { return this.raw.getClippingsTag() }
   getCalendarTags() { return this.raw.getCalendarTags() }
+  getDrawnTemplate(nodeId: string) { return this.raw.getDrawnTemplate(nodeId) }
   getTagChildTag(tagId: string) { return this.raw.getTagChildTag(tagId) }
   async setTagChildTag(tagId: string, childId: string | null) {
     const before = (await this.raw.getTagChildTag(tagId))?.tagId ?? null

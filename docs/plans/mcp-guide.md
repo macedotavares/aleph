@@ -245,12 +245,12 @@ Each entry gives the name, its title, its inputs (required ones marked *) and it
     What the search node finds: one condition, or several joined, as Aleph keeps it in the file.
     - {"kind":"all","children":[…]}: every condition holds. "any": at least one. {"kind":"not","child":{…}}: the condition fails.
     - {"kind":"tag","tags":["book"],"op":"has-any"}: by tag. op: has-any (the default), has-all, exists (any tag), not-exists (no tag). A tag includes the tags that extend it.
-    - {"kind":"property","key":"Status","op":"eq","values":["Active"]}: by a property's value. op: eq (is), neq (is not, or empty), has-any (is one of), has-all, exists (holds a value), not-exists (empty), lt, lte, gt, gte (numbers and dates). A value: text, a number, an option's name, a date as YYYY-MM-DD or YYYY-MM-DDTHH:MM, "today" or "now" (they move with the clock), or {"node": id}.
+    - {"kind":"property","key":"Status","op":"eq","values":["Active"]}: by a property's value. op: eq (is), neq (is not, or empty), has-any (is one of), has-all, exists (holds a value), not-exists (empty), lt, lte, gt, gte (numbers and dates). A value: text, a number, an option's name, a date as YYYY-MM-DD or YYYY-MM-DDTHH:MM, "today" or "now" (they move with the clock), "this-day" (the date of the day the search node sits on), or {"node": id}.
     - {"kind":"relation","relation":"child-of","target":id}: by where a node sits or what it links. relation: child-of, parent-of, descendant-of, ancestor-of, links-to, linked-from, references (links, places and values naming the target), part-of (along part-of properties; "depth" for how many steps, left out for the whole chain), made-at (written at a location, or one inside it). target: an id; "this" for the node the search node sits under; "this-parent" for that node's parent.
     - {"kind":"text","text":"seed trays"}: every word, each the start of a word, in the text, other names or note. "exact": true for the words in that order.
     - {"kind":"meaning","text":"winter planting","count":25}: the count nodes closest in meaning among what the other conditions allow. Never inside not.
     - {"kind":"task","state":"open"}: open, done, or any.
-    - {"kind":"time","field":"created","op":"within","days":7}: "field": created, edited, or done (when a task was ticked). op: on, before or after a "date" (YYYY-MM-DD; YYYY-MM-DDTHH:MM with before and after; "today" with on), or within the last "days".
+    - {"kind":"time","field":"created","op":"within","days":7}: "field": created, edited, or done (when a task was ticked). op: on, before or after a "date" (YYYY-MM-DD; YYYY-MM-DDTHH:MM with before and after; "today" with on; "this-day" with on, before and after), or within the last "days".
     - {"kind":"shape","shape":"multi-placed"}: in two or more places. "children": has child nodes.
     - {"kind":"block-kind","is":"search"}: search, code, quote, trail, link, number or date.
     - {"kind":"origin","from":"app"}: written outside Aleph's own typing: elsewhere, pasted, phone or app. "edited": "yes" or "no", whether the person edited it since.
@@ -272,7 +272,7 @@ A thrown `AppError.invalidInput` reaches the app as `isError: true`, with this t
   ```
 - The lines a search error can hold:
   - `“{value}” is none of {property}’s options: {first 10, comma-separated}.`
-  - `“{value}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today or now.`
+  - `“{value}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today, now or this-day.`
   - `a meaning condition can’t sit inside not.`
   - `“{kind}” is no kind of condition: all, any, not, tag, property, relation, text, meaning, task, time, shape, block-kind, origin.`
   - `{key} takes one of: {list}.`
@@ -330,7 +330,7 @@ export function queryForApp(ctx: Ctx, filter: FilterNode | null): unknown
 - **property**: `key` matches a definition by name, case aside, and the definition's exact name is stored. `op` is one of `PropertyOp`. Each value becomes a `TypedValue` with `type` from the definition:
   - a string or a number becomes `raw`;
   - for a fixed-options property, the text must be one of its options;
-  - `"today"` or `"now"` on a date becomes `dateConstant`;
+  - `"today"`, `"now"` or `"this-day"` (#1587) on a date becomes `dateConstant`;
   - a date is checked against `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`;
   - on a boolean, `true`, `false`, `yes` and `no` become `'true'` or `'false'`;
   - `{node}` resolves the id (the same rule as `nodeRef`), and becomes `refBlockId` with `raw` set to `flattenOrgLabel` of the node's content.
@@ -338,7 +338,7 @@ export function queryForApp(ctx: Ctx, filter: FilterNode | null): unknown
 - **text**: non-empty `text`, optional boolean `exact`.
 - **meaning**: non-empty `text`. `count` is 1 to 200, 25 by default. It is refused under `not` (`meaningUnderNot`).
 - **task**: `state` is `open` (stored `todo`), `done` or `any`.
-- **time**: `field`, `op`, and `date` or `days` as `FilterNode` defines them. `today` goes with `on` only.
+- **time**: `field`, `op`, and `date` or `days` as `FilterNode` defines them. `today` goes with `on` only; `this-day` (#1587) with `on`, `before` and `after`.
 - **shape**: one of `ShapeFilter`.
 - **block-kind**: one of `KIND_FILTERS`.
 - **origin**: one of `ORIGIN_FILTERS`, optional `edited`.
@@ -346,7 +346,7 @@ export function queryForApp(ctx: Ctx, filter: FilterNode | null): unknown
 
 `queryForApp` maps back:
 - a value with `refBlockId` → `{"node": id}`;
-- `dateConstant` → `"today"` or `"now"`;
+- `dateConstant` → `"today"`, `"now"` or `"this-day"`;
 - other values → `raw`;
 - task state `todo` → `open`.
 

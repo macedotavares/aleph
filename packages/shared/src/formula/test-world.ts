@@ -4,8 +4,10 @@
 // carriers, which stand as its rows (FX4); a node without a field reads it
 // as empty, as a node without the property does. With `across`, a list's
 // rows, or a field across them, are read at once, as a column (FX4 step 7).
+// A node's `parent` and `tags` (tag ids) give ANCESTOR its tree (#1576); a
+// tag is a node with `carriers`, and `extends` names the tags below each.
 
-import type { FormulaColumn, FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
+import type { FormulaAncestor, FormulaAncestorBy, FormulaColumn, FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
 import { approxAdd } from './numbers.js'
 import { evaluateText } from './evaluate.js'
 import { EMPTY, ERRORS, num, text } from './values.js'
@@ -19,6 +21,10 @@ export interface TestNode {
   /** A tag's nodes, which a link to it yields where a list is taken (FX4 2.13). */
   readonly carriers?: readonly string[]
   readonly gone?: true
+  /** The node it sits under in its first place; none at the top. */
+  readonly parent?: string
+  /** The tags it carries, by their nodes' ids. */
+  readonly tags?: readonly string[]
 }
 
 export interface TestWorldSpec {
@@ -27,6 +33,8 @@ export interface TestWorldSpec {
   readonly today?: string
   /** Lists, and fields across them, read at once, as columns. */
   readonly across?: true
+  /** The tags that extend each tag, by id: ANCESTOR by a tag stops at a carrier of any. */
+  readonly extends?: Readonly<Record<string, readonly string[]>>
 }
 
 /** Counts of what the evaluator asked the world, for tests that count rather than time. */
@@ -70,6 +78,29 @@ function asValue(v: FormulaValue | number | string | undefined): FormulaValue {
   return v
 }
 
+/** The node above `node` that `by` names, in the spec's tree. */
+function ancestorIn(spec: TestWorldSpec, node: string, by: FormulaAncestorBy): FormulaAncestor {
+  const nodes = spec.nodes ?? {}
+  const names = 'tag' in by ? tagNames(spec, by.tag) : null
+  if (names !== null && 'none' in names) return names
+  const hit = (at: string, level: number) => (names === null ? 'levels' in by && level === by.levels : (nodes[at]?.tags ?? []).some((t) => names.has(t)))
+  let at = node
+  for (let level = 1; ; level++) {
+    const up = nodes[at]?.parent
+    if (up === undefined) return { none: names === null ? 'top' : 'untagged' }
+    at = up
+    if (hit(at, level)) return { node: at }
+  }
+}
+
+/** A tag's name and those extending it; why none when the node is no live tag. */
+function tagNames(spec: TestWorldSpec, tag: string): ReadonlySet<string> | { none: 'not-a-tag' | 'gone' } {
+  const node = spec.nodes?.[tag]
+  if (node?.carriers === undefined) return { none: 'not-a-tag' }
+  if (node.gone === true) return { none: 'gone' }
+  return new Set([tag, ...(spec.extends?.[tag] ?? [])])
+}
+
 export const DOT: FormulaOptions = { decimalMark: '.', separator: ',' }
 
 export function testWorld(
@@ -103,6 +134,7 @@ export function testWorld(
     },
     above: (id) => nodes[id]?.above ?? [],
     field: (id, field) => asValue(nodes[id]?.fields?.[field]),
+    ancestor: (node, by) => ancestorIn(spec, node, by),
   }
   if (spec.across === true) {
     world.across = (of, field) => {

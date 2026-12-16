@@ -64,6 +64,7 @@ import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, 
 import { Pass } from './formula-pass.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
+import { KeptAncestors } from './formula-ancestors.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx, FieldsAcross } from './context.js'
@@ -99,6 +100,8 @@ export class FormulaKeeper implements KeeperReads {
   private readonly byValue = new Readers()
   private readonly byList = new Readers()
   private readonly byClock = new Set<string>()
+  /** Who reads the nodes above them (#1576). */
+  private readonly ancestors = new KeptAncestors()
   /** The properties read, and the cells of the properties set by a formula (FX4). */
   private readonly fields = new KeptFields()
   /** The lists' computed property columns (FX4 2.13). */
@@ -238,7 +241,7 @@ export class FormulaKeeper implements KeeperReads {
   }
 
   /** What the keeper holds, counted: for tests and the perf run, which hold a preview to keeping nothing. */
-  sizes(): { formulas: number; lists: number; cells: number; byValue: number; byList: number; fieldCells: number; columns: number; inlineCells: number } {
+  sizes() {
     return {
       formulas: this.formulas.size,
       lists: this.kept.all.size,
@@ -248,6 +251,7 @@ export class FormulaKeeper implements KeeperReads {
       fieldCells: this.fields.count(),
       columns: this.columns.count(),
       inlineCells: this.inline.size(),
+      ancestors: this.ancestors.size,
     }
   }
 
@@ -264,6 +268,7 @@ export class FormulaKeeper implements KeeperReads {
     const now = rows.length > 0 ? this.takeFormulaRows(ctx, rows, pass) : new Map<string, FormulaRead>()
     const named = [...new Set([...changes.blocks, ...changes.places])]
     const { cells, again } = this.takeNamed(changes, named, pass)
+    this.ancestors.take(changes, (id) => pass.mark(id))
     for (const f of this.inline.take(ctx.db, named, new Set(changes.places), (id) => pass.mark(id))) this.setReads(f, null)
     const defs = this.fields.take(ctx.db, changes, rows, now, (id) => pass.mark(id))
     this.columns.dropDefs(this.kept.all.values(), defs, (f) => {
@@ -750,7 +755,7 @@ export class FormulaKeeper implements KeeperReads {
     }
     if (this.inCycle.delete(key)) this.columns.cycle(column, rows)
     const f = this.columns.entryOf(key)
-    if (f.reads === reads.union) this.indexMore(f, reads.added)
+    if (f.reads === reads.union) this.index(f.id, reads.added, true)
     else this.setReads(f, reads.union)
   }
 
@@ -821,6 +826,7 @@ export class FormulaKeeper implements KeeperReads {
     this.byValue.clear()
     this.byList.clear()
     this.byClock.clear()
+    this.ancestors.clear()
     this.direct.clear()
     this.fields.reset()
     this.columns.reset()
@@ -909,31 +915,23 @@ export class FormulaKeeper implements KeeperReads {
     if (this.inCycle.delete(f.id)) value = CYCLE
     f.value = world.pending ? null : value
     f.stale = false
-    this.setReads(f, { values: new Set([...values, ...world.values]), lists: world.lists, whole: world.whole, clock, holders: world.holders, defs: world.defs })
+    this.setReads(f, world.readsOf(values, clock))
   }
 
   private setReads(f: KeptF, reads: Reads | null): void {
-    const was = f.reads
-    if (was !== null) {
-      for (const id of was.values) this.byValue.remove(id, f.id)
-      for (const id of was.lists) this.byList.remove(id, f.id)
-      if (was.clock) this.byClock.delete(f.id)
-      this.fields.index(f.id, was, false)
-    }
+    if (f.reads !== null) this.index(f.id, f.reads, false)
     f.reads = reads
-    if (reads === null) return
-    for (const id of reads.values) this.byValue.add(id, f.id)
-    for (const id of reads.lists) this.byList.add(id, f.id)
-    if (reads.clock) this.byClock.add(f.id)
-    this.fields.index(f.id, reads, true)
+    if (reads !== null) this.index(f.id, reads, true)
   }
 
-  /** Reads added to those `f` holds (a column's batch of rows), indexed alone. */
-  private indexMore(f: KeptF, added: Reads): void {
-    for (const id of added.values) this.byValue.add(id, f.id)
-    for (const id of added.lists) this.byList.add(id, f.id)
-    if (added.clock) this.byClock.add(f.id)
-    this.fields.index(f.id, added, true)
+  /** `id`'s reads indexed in the reverse maps, or let go with `add` false: a column's batch of rows adds its own alone. */
+  private index(id: string, reads: Reads, add: boolean): void {
+    const keep = add ? 'add' : 'remove'
+    for (const node of reads.values) this.byValue[keep](node, id)
+    for (const node of reads.lists) this.byList[keep](node, id)
+    if (reads.clock) this.byClock[add ? 'add' : 'delete'](id)
+    if (reads.ancestry !== undefined) this.ancestors.index(id, reads.ancestry, add)
+    this.fields.index(id, reads, add)
   }
 
   /** A list's computed column marked stale: every row worked out again when it is next read, its reads replaced as they are. */

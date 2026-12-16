@@ -26,6 +26,9 @@ export type FormulaWhy =
   | 'field-gone' // a property read whose definition is in the Trash (FX4)
   | 'unknown-field' // a name in a field's brackets that links no property (FX4)
   | 'per-node' // a property's own formula, linked or read for a value: it has a value per node, none of its own (FX4)
+  | 'no-ancestor' // PARENT or ANCESTOR(n) past the top (#1576)
+  | 'untagged' // ANCESTOR(tag) with no node above carrying it (#1576)
+  | 'not-a-level' // ANCESTOR(n) with n below 1 or not whole (#1576)
 
 /** A value a formula yields or reads. A list is never a value: it exists only as an argument. */
 export type FormulaValue =
@@ -37,8 +40,8 @@ export type FormulaValue =
   | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy }
   | { readonly kind: 'empty' }
 
-/** The positional words: the formula's own node, its rows, and the rows before it. */
-export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE'
+/** The positional words: the formula's own node, its rows, the rows before it, and the node it sits under (#1576). */
+export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE' | 'PARENT'
 
 export type FormulaBinaryOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>='
 
@@ -63,18 +66,22 @@ export type FormulaNode =
   /** A web or file link, which names no block. */
   | (Span & { readonly kind: 'other-link' })
   | (Span & { readonly kind: 'word'; readonly word: FormulaWord })
-  /** `of[field]`, or `[@field]` for `THIS[field]`. */
+  /** `of[field]`, or `of[@field]` for one node's own (`own`); `[@field]` is `THIS[@field]` written short. */
   | (Span & {
       readonly kind: 'field'
-      readonly of: FormulaLinkNode | FormulaWordNode
+      readonly of: FormulaOwnerNode
       readonly field: FormulaLink
+      readonly own?: true
     })
   /** `of[Name]` or `[@Name]` typed with no link: the name as typed, trimmed (FX4). It links no property. */
   | (Span & {
       readonly kind: 'field-name'
-      readonly of: FormulaLinkNode | FormulaWordNode
+      readonly of: FormulaOwnerNode
       readonly name: string
+      readonly own?: true
     })
+  /** `ANCESTOR(levels or tag)`: the node that many levels above THIS, or the nearest carrying the tag (#1576). It stands where a link stands. */
+  | (Span & { readonly kind: 'ancestor'; readonly args: readonly FormulaNode[] })
   | (Span & { readonly kind: 'call'; readonly name: string; readonly args: readonly FormulaNode[] })
   /** An argument left empty: `ROUND(2.5;)`. */
   | (Span & { readonly kind: 'missing' })
@@ -91,6 +98,9 @@ export type FormulaNode =
 
 export type FormulaLinkNode = Extract<FormulaNode, { kind: 'link' }>
 export type FormulaWordNode = Extract<FormulaNode, { kind: 'word' }>
+export type FormulaAncestorNode = Extract<FormulaNode, { kind: 'ancestor' }>
+/** What a field's brackets may follow: a link, a positional word, or ANCESTOR(…). */
+export type FormulaOwnerNode = FormulaLinkNode | FormulaWordNode | FormulaAncestorNode
 
 /** A formula row's text, parsed. */
 export interface ParsedFormula {
@@ -147,9 +157,17 @@ export interface FormulaWorld {
    * `value` and `field`.
    */
   across?(of: string | null, field: string | null): FormulaColumn | null
+  /** The node above `node` that `by` names, each step its first place (#1576): `levels` up, or the nearest carrying the tag block `tag`'s tag or one below it by Extends. */
+  ancestor(node: string, by: FormulaAncestorBy): FormulaAncestor
   /** Today, in the workspace's zone (`YYYY-MM-DD`). */
   readonly today: string
 }
+
+/** How ANCESTOR finds its node: a count of levels up, or a tag's block. */
+export type FormulaAncestorBy = { readonly levels: number } | { readonly tag: string }
+
+/** The node ANCESTOR found, or why none: the top reached, no carrier of the tag above, a link that is no tag's block, the tag gone. */
+export type FormulaAncestor = { readonly node: string } | { readonly none: 'top' | 'untagged' | 'not-a-tag' | 'gone' }
 
 /** A list's rows, or a field across them, as `FormulaWorld.across` gives them: an item a row, and its numbers at once. */
 export interface FormulaColumn {
@@ -196,11 +214,21 @@ export interface FormulaReads {
  */
 export type KeptFormula = { readonly value: FormulaValue } | { readonly pending: true }
 
+/**
+ * A node whose text holds a formula in its sentence, as a surface naming it
+ * reads it (backlog #1641, `read_sentences`): its text as the index keeps it,
+ * and the values of its formulas by their cells' keys.
+ */
+export interface SentenceText {
+  readonly text: string
+  readonly values: Readonly<Record<string, KeptFormula>>
+}
+
 /** What a function's argument takes: one value, a list, or either (a link standing for a value or its rows). */
 export type FormulaSlot = 'value' | 'list' | 'either'
 
-/** What a place must yield (FX3, docs/plans/fx3-picking-and-pointing.md 2.2): a number, a test, or any value. */
-export type FormulaTakes = 'number' | 'test' | 'any'
+/** What a place must yield (FX3, docs/plans/fx3-picking-and-pointing.md 2.2): a number, a test, or any value; `level`, ANCESTOR's count or tag (#1576). */
+export type FormulaTakes = 'number' | 'test' | 'any' | 'level'
 
 /** A function's signature, which the picker and the signature hint read (FX3). */
 export interface FormulaSignature {
@@ -235,9 +263,15 @@ export interface FormulaCaret {
    * Set while the caret is inside a property's brackets with no link in them
    * yet (FX4, docs/plans/fx4-formulas-in-fields.md 2.15): whose properties
    * they read (`[@` and `THIS[` are this node's), and the name typed so far,
-   * trimmed.
+   * trimmed. `own`: they read one node's own properties (`[@`, `THIS[`, or a
+   * node's `[` where one value is taken), so the pick writes the `@` (#1576).
+   * An ANCESTOR's owner is null when its argument isn't one literal count or one link.
    */
-  readonly field: { readonly of: 'this' | { readonly link: string } | 'children' | 'above'; readonly word: string } | null
+  readonly field: {
+    readonly of: 'this' | { readonly link: string } | 'children' | 'above' | 'parent' | { readonly ancestor: FormulaAncestorBy | null }
+    readonly word: string
+    readonly own: boolean
+  } | null
 }
 
 /** One piece of a function's signature as the hint writes it, `IF(test; then; [else])` (FX3 2.6). */

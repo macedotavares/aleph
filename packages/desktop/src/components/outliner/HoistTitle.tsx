@@ -5,6 +5,7 @@ import { motion } from 'motion/react'
 import { isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { tween } from '../../lib/motion.js'
 import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
+import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
 import { morphOrigin } from '../../lib/hoist-morph.js'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useBlockDecoration } from '../../hooks/useBlockDecoration.js'
@@ -317,7 +318,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
             spellCheck={spellcheck && !isCode}
             onKeyDown={(e) => {
               // A formula in the title takes its keys first (FX5 2.21).
-              if (!onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
+              if (!fieldChipOpenKeyDown(e.currentTarget, e) && !onInlineFormulaKeyDown(e) && !fieldChipKeyDown(e.currentTarget, e)) handleKeyDown(e)
             }}
             onInput={handleInput}
             onFocus={handleFocus}

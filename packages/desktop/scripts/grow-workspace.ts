@@ -7,7 +7,11 @@
 // The grown workspace is the source with its content repeated: the
 // Library's rows and the calendar's year are copied, each copy with ids of
 // its own and its year one further back (2025, 2024, …), until the
-// workspace holds about `--blocks` blocks. A copy's links, clones, field
+// workspace holds about `--blocks` blocks. The year copied is the one
+// holding the most blocks, and the copies start below the calendar's
+// earliest year: a copy that took a year the source holds would give the
+// Calendar two headings of one year, which no save can render a file at a
+// time, so every save would render the folder whole (backlog #1633). A copy's links, clones, field
 // values and day placements point into the same copy; what it points at
 // outside them (Home, the tags, the fields and their options, the
 // attachments) is the source's, shared. So the grown workspace has the
@@ -76,11 +80,14 @@ interface Grown {
   base: number
   libraryBlocks: number
   yearBlocks: number
+  /** The year copied: the calendar's year holding the most blocks. */
   year: number
+  /** The calendar's earliest year: the copies take the years below it. */
+  earliest: number
 }
 
 /** `lines` grown by `size.copies` copies, or by as many as reach `size.blocks`. */
-function grow(lines: string[], size: { copies: number } | { blocks: number }): Grown {
+export function grow(lines: string[], size: { copies: number } | { blocks: number }): Grown {
   /** The line of the first heading at `lvl` whose text is `text`, from `start`. */
   function headingAt(lvl: number, text: string, start = 0): number {
     const i = lines.findIndex((l, n) => n >= start && level(l) === lvl && l.slice(lvl + 1).trim() === text)
@@ -112,10 +119,19 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
   const years = lines
     .map((l, i) => ({ l, i }))
     .filter(({ l, i }) => i > calendar && i < calendarEnd && level(l) === 3)
-  const yearAt = present(years.at(-1)).i
-  const year = Number(present(lines[yearAt]).slice(4).trim())
-  if (!Number.isInteger(year)) throw new Error(`the calendar's last year is not a year: ${String(lines[yearAt])}`)
+  const yearOf = (at: number): number => {
+    const y = Number(present(lines[at]).slice(4).trim())
+    if (!Number.isInteger(y)) throw new Error(`a year of the calendar is not a year: ${String(lines[at])}`)
+    return y
+  }
+  // The year holding the most blocks, the last of equals: the calendar's proportions.
+  let yearAt = present(years[0]).i
+  for (const { i } of years) if (blocks(lines.slice(i, subtreeEnd(i))) >= blocks(lines.slice(yearAt, subtreeEnd(yearAt)))) yearAt = i
+  const year = yearOf(yearAt)
   const yearRows = lines.slice(yearAt, subtreeEnd(yearAt))
+  // The copies go below every year the calendar holds, ahead of them all.
+  const firstYearAt = present(years[0]).i
+  const earliest = Math.min(...years.map(({ i }) => yearOf(i)))
 
   const base = blocks(lines)
   const perCopy = blocks(libraryRows) + blocks(yearRows)
@@ -123,7 +139,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
   const defined = new Set([...libraryRows, ...yearRows].filter(l => l.startsWith(':ID: ')).map(l => l.slice(5).trim()))
 
   function copyRows(rows: string[], copy: number, shiftYear: boolean): string[] {
-    const to = year - copy
+    const to = earliest - copy
     return rows.map(line => {
       let next = line.replace(UUID, id => (defined.has(id) ? copyId(copy, id) : id))
       if (!shiftYear || level(line) === 0) return next
@@ -141,7 +157,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
   const grown: string[] = []
   const libraryEnd = subtreeEnd(library)
   for (let i = 0; i < lines.length; i++) {
-    if (i === yearAt) {
+    if (i === firstYearAt) {
       // The older years first, as the calendar orders them.
       for (let c = n; c >= 1; c--) grown.push(...copyRows(yearRows, c, true))
     }
@@ -150,7 +166,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
     }
     grown.push(present(lines[i]))
   }
-  return { lines: grown, copies: n, defined, base, libraryBlocks: blocks(libraryRows), yearBlocks: blocks(yearRows), year }
+  return { lines: grown, copies: n, defined, base, libraryBlocks: blocks(libraryRows), yearBlocks: blocks(yearRows), year, earliest }
 }
 
 interface Options {
@@ -199,7 +215,7 @@ function growFolder(opts: Options): number {
 
   console.log(
     `${from}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
-      `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}` +
+      `${grown.copies} copies, ${grown.earliest - grown.copies} to ${grown.earliest - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}` +
       (longList === null ? '' : `; and "A long list", a page of ${longList} rows in ${HOME_FILE}`),
   )
   return grown.copies

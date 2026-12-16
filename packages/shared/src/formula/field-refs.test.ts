@@ -9,6 +9,8 @@ const PRICE = formatOrgLink('a', 'Unit price')
 const QTY = formatOrgLink('b', 'Quantity')
 const TOTAL = formatOrgLink('c', 'Total')
 const INVOICE = formatOrgLink('d', 'invoice')
+const MEETING = formatOrgLink('e', 'meeting')
+const DATE = formatOrgLink('f', 'Date')
 
 /** The references of a formula row's text, each as the text it spans and its kind. */
 function refs(text: string): Array<[string, FieldRef['of']]> {
@@ -51,6 +53,15 @@ const SAMPLES = [
   `=[@Unit price]`,
   `=[@${PRICE}`,
   `=[@${PRICE}]*(`,
+  `=PARENT[@${PRICE}]`,
+  `=SUM(PARENT[${TOTAL}])`,
+  `=ANCESTOR(2)[@${PRICE}]`,
+  `=ANCESTOR(${MEETING})[@${DATE}]+7`,
+  `=SUM(ANCESTOR(${MEETING})[${TOTAL}])`,
+  `=${INVOICE}[@${PRICE}]`,
+  `=THIS[@${PRICE}]`,
+  `=ANCESTOR(1+1)[@${PRICE}]`,
+  `=ANCESTOR(1 + 1)[@${PRICE}]`,
 ]
 
 describe('formulaFieldRefs', () => {
@@ -60,7 +71,7 @@ describe('formulaFieldRefs', () => {
       [`[@${QTY}]`, 'this'],
     ])
     const [first] = formulaFieldRefs(`=[@${PRICE}]`, 1, DOT)
-    expect(first).toEqual({ from: 1, to: 4 + PRICE.length, of: 'this', owner: null, open: [1, 3], field: [3, 3 + PRICE.length] })
+    expect(first).toEqual({ from: 1, to: 4 + PRICE.length, of: 'this', own: true, owner: null, open: [1, 3], field: [3, 3 + PRICE.length] })
   })
 
   it('finds a list, a word and THIS as owners', () => {
@@ -74,6 +85,23 @@ describe('formulaFieldRefs', () => {
     const [word] = formulaFieldRefs(`=THIS[${PRICE}]`, 1, DOT)
     expect(word?.owner).toEqual([1, 5])
     expect(word?.open).toEqual([5, 6])
+  })
+
+  it('finds PARENT and ANCESTOR as owners, and `[@` after one node as its own (#1576)', () => {
+    const own = (text: string) => formulaFieldRefs(text, 1, DOT).map((r) => [text.slice(r.from, r.to), r.of, r.own])
+    expect(own(`=PARENT[@${PRICE}]`)).toEqual([[`PARENT[@${PRICE}]`, 'parent', true]])
+    expect(own(`=SUM(parent[${TOTAL}])`)).toEqual([[`parent[${TOTAL}]`, 'parent', false]])
+    expect(own(`=ANCESTOR(2)[@${PRICE}]`)).toEqual([[`ANCESTOR(2)[@${PRICE}]`, 'ancestor', true]])
+    expect(own(`=ANCESTOR(${MEETING})[@${DATE}]+7`)).toEqual([[`ANCESTOR(${MEETING})[@${DATE}]`, 'ancestor', true]])
+    expect(own(`=${INVOICE}[@${PRICE}]`)).toEqual([[`${INVOICE}[@${PRICE}]`, 'list', true]])
+    expect(own(`=THIS[@${PRICE}]`)).toEqual([[`THIS[@${PRICE}]`, 'this', true]])
+    expect(own(`=THIS[${PRICE}]`)).toEqual([[`THIS[${PRICE}]`, 'this', true]])
+    // A count worked out, spaced too, as the parser reads it.
+    expect(own(`=ANCESTOR(1 + 1)[@${PRICE}]`)).toEqual([[`ANCESTOR(1 + 1)[@${PRICE}]`, 'ancestor', true]])
+    // After another call, none: no chip says THIS where the formula reads something else.
+    expect(own(`=SUM(2)[@${PRICE}]`)).toEqual([])
+    const [ancestor] = formulaFieldRefs(`=ANCESTOR(2)[@${PRICE}]`, 1, DOT)
+    expect(ancestor?.owner).toEqual([1, 12])
   })
 
   it('finds no reference where the tokens do not touch, a string holds them, or no link names the property', () => {

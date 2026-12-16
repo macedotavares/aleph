@@ -1611,12 +1611,12 @@ export function DataVersionProvider({
   // Expose the landing to the service-layer bridge so non-React code can
   // land edits and change sets too. Runs once per Provider mount.
   useEffect(() => {
-    setBumpBridge({ bump, hear, notify, landEdit, settleEdit, editRows })
+    setBumpBridge({ bump, hear, notify, landEdit, settleEdit, editRows, shownList })
     return () => {
       setBumpBridge(null)
       clearPauses()
     }
-  }, [bump, hear, notify, landEdit, settleEdit, editRows, clearPauses])
+  }, [bump, hear, notify, landEdit, settleEdit, editRows, shownList, clearPauses])
 
   return (
     <DataVersionContext.Provider value={{

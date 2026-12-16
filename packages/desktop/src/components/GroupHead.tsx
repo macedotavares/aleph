@@ -1,5 +1,8 @@
+import { useRef } from 'react'
 import type { BlockWithPlacement, ViewGroup } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
+import { useInlineFormulas } from '../hooks/useInlineFormulas.js'
+import { useShownLinks } from '../hooks/useShownText.js'
 import { listingRow } from '../lib/decoration.js'
 import { renderLinksHTML } from '../lib/render-links.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -48,6 +51,18 @@ function NodeHead({
 }) {
   const { block } = useBlock(nodeId)
   const shown = block?.content ?? label
+  // Its formulas show their values, and its links what their nodes show (#1641), as the row does.
+  const headRef = useRef<HTMLButtonElement>(null)
+  useInlineFormulas({
+    divRef: headRef,
+    blockId: nodeId,
+    content: shown,
+    facts: undefined,
+    on: block?.kind !== 'formula' && block?.kind !== 'code',
+    editable: false,
+    assist: false,
+  })
+  useShownLinks(headRef, shown)
   // The node's row here is the head, in no place of the tree: its key is
   // the group's, so it never shares a row's selection or motion.
   const item: BlockWithPlacement = {
@@ -84,6 +99,7 @@ function NodeHead({
         task: false,
         contentCell: (
           <button
+            ref={headRef}
             type="button"
             className="view-group-head"
             onClick={() => {

@@ -501,6 +501,92 @@ the record holds no implied tag, each derives it); `org-sync/reload-calendar-tag
 `e2e/calendar-tags.spec.ts` (Settings › Calendar, the day's page, the files, a relaunch on
 the kept index).
 
+### The Template rows a day draws
+
+A day whose level has a tag shows the rows of that tag's Template, and of the Templates of
+the tags it extends, where their copies would stand, and holds no block for any of them
+(backlog #1586, `docs/plans/calendar-tags.md`, part 3). Days only: a row straight under a
+year or a month would be read as a month or a day (Where the truth lives, rows go in a day).
+
+- **Which rows** is the main process's answer, `get_drawn_template`
+  (`services/drawn-template.ts`, `drawnTemplateOf`). It runs the Template's own copying
+  (`broadcastTemplate`) for that one day inside a savepoint, reads the rows it made
+  (`getChildUnder`), and rolls back: the drawn rows are the rows the copying would write, so
+  the order, the nesting, the declines and the copies already made follow one rule. The
+  answer names what it read (`reads`: the day, the Templates' rows, the lists), and a change
+  set naming any of it reads the answer again (`useDrawnTemplate`, the topic `drawn:<day>`).
+  The cost is one pass over the day's own rows and the Template's, a day on screen. With no
+  tag on the days' level a day asks nothing.
+- **The ids.** The window gives each drawn row the block id and the placement id its copy
+  will take, one pair a day and Template row while the window lives (`lib/drawn-rows.ts`).
+  A drawn row is in no list the main process reads. It is drawn while the answer names it
+  and the list it stands in holds no row of its ids. The visible-rows model takes the drawn
+  rows merged into each list by position (`withDrawnRows`, in `usePageRows` for the day's
+  page and `useRowStructure` for a day's row and the rows under a drawn row), so the copy,
+  landing under the same ids, takes the drawn row's place with nothing remounted and the
+  caret kept. A long day read in parts shows its drawn rows as a group above the window
+  (`RANK.drawn`).
+- **A gesture makes the copy.** An edit at the key naming a drawn row gets `drawn` ops ahead
+  of its own (`DrawnOp`; `drawnAhead` in `services/drawn-edits.ts`, called by `editAtKey`):
+  one for the row, for each drawn row it stands under, and for the drawn rows above it in
+  its list, so the Template's order holds while some rows are written and some drawn. A row
+  placed among drawn rows makes those before its place and the one after it. The op lands
+  as a row made (`applyOutlineOps`, `drawnRowMade`) and the main process writes it through
+  the copying's own writer (`makeDrawnCopy`, `copyTemplateRow`), marked `:TEMPLATE_TAG:`
+  and `:TEMPLATE_SOURCE:`, refusing a row the day's tag doesn't give, a second copy, a
+  declined row and a parent that is no copy of the source's parent. Its undo is the undo of
+  a row's making (`trash` with `made`), which takes the copy away for good, and the row is
+  drawn again.
+- **The other writes.** A write that goes the main process's way makes the copy first
+  (`makingDrawnRows` in `services/drawn-writes.ts`, a wrapper over the data service and the
+  `record*` helpers with the list of writes that name a row), in one undo step with the
+  write (`historyStore.batch`). Typing and a note call `makeDrawn` before their save, and
+  typing's copy joins the typing's undo step. A drawn row's page opens once its copy is made
+  (`openingRow`).
+- **A row written below the drawn rows** makes none of them: a day you write in keeps its
+  Template rows drawn (`placed` in `drawn-edits.ts`).
+- **A search in the Template** is drawn like its other rows (part 4). The answer carries
+  its query, the Template search's own (`DrawnRow.query`), and the data service's wrapper
+  answers the drawn row's two reads while it has no copy (`drawnSearchRead` in
+  `drawn-writes.ts`): `getSearchQuery` from the drawn row, and `executeSearchQuery` through
+  `execute_drawn_search` (`drawnSearchResults`), which is `executeSearchQuery` with
+  `DrawnAt`: run whole, as if the search stood under the block the drawn row stands
+  under (`DrawnAt.under`: "this node" is that block, and it and the blocks above it are
+  never listed), its "this day" the day that draws it (`DrawnAt.day`, #1587), in
+  the Template search's view, with nothing asked of the kept searches (`ctx.searches`). So
+  a thousand days of one Template search cost nothing until a day is on screen. No change
+  set names a search nobody keeps: the row reads again when a change set names a result it
+  shows, when the Template search's query changes (the hook compares `drawnQueries` at each
+  read), and once writing has paused for a second (`GRAPH_SETTLED_TOPIC`; `unkept` in
+  `useSearchResults`, which also leaves it out of the window's check). A change to the
+  search on a day (its name, its query, its view) makes its copy, with the query
+  (`copyTemplateRow`), a search node of the day's own, kept like any other.
+- **A delete** makes the row's copy alone and trashes it, which records the decline
+  (`:TEMPLATE_DELETED:` on the day, `template-declines.ts`): `templateTargetOf` takes a day
+  carrying the tag from its level as the node its copies belong to.
+
+**Rules.** A drawn search is never asked of `ctx.searches`: a read of a drawn row's
+results goes through `DrawnAt`. A new write that names a row by its block or placement joins `NAMES_A_ROW`
+(`drawn-writes.ts`), or a drawn row reaches the main process under ids it holds no row for
+and is refused. A new op of `OutlineOp` says in `namedBy` (`drawn-edits.ts`) which rows it
+names and where it places. Nothing writes a drawn row but a gesture on it.
+
+**Tests.** `drawn-template.test.ts` (the answer writes nothing; no month, year or own-tag
+day; a copy writes the day and reads back as the window landed it; a nested row; a second
+copy refused; undo; the decline; a lineage's rows; a seeded walk of makings, deletes, undos
+and own rows over four days, each Template row in one state after every step, the index
+equal to a load's; a drawn search's query, its results with the keeper never asked, and its
+copy a kept search node); `src/services/drawn-edits.test.ts` (the kept ids, the merge by
+position, which rows an edit makes, the wrapped writes, a refusal, typing's step, a page
+opened); `e2e/calendar-template.spec.ts` (drawn rows and untouched files, typing as one
+undo step, a relaunch on the kept index, Enter, a tick, a delete, a load of the files, the
+tag taken off, a page opened, a drawn search listing its results, catching a new one up
+and becoming the day's own); `org-sync/kept-index-calendar-tags.test.ts` (the kept index equal to a rebuild after a
+tag chosen, a copy made and the copy deleted); `history/restore.test.ts` (a day restored keeps its level's
+tag, takes a tag of its own back, and gets the level's tag back where the version held
+none of its own). The cost of a day opened: `audit/day-template-search.spec.ts`
+(`docs/efficiency-audit.md`, A day that draws a Template search).
+
 ## The phone's snapshot and captures
 
 The phone reads the graph from `.aleph/snapshot.json`, which the desktop builds on a
@@ -1097,10 +1183,29 @@ waits for a keeper (a node's holders, a page's Unlinked mentions) reads in the w
 line's turn too (`inLine`): the keeper can answer while a large write of your own is in
 its slices.
 
+What a query reads from where its search node sits is named before the query is keyed
+and compiled (`searchHere` in `services/search-here.ts`): "this node" and "this node's
+parent" by the blocks above the node, and "this day" (backlog #1587,
+`docs/plans/day-search-clause.md`) by the date of the nearest Calendar day at or above
+the block the node sits under, walked through first places (`thisDayOf`, at most 100
+steps). With no day above, the clause becomes an empty Any and matches nothing; one left
+unresolved that reaches the SQL anyway (a view's filter edited outside Aleph) matches
+nothing too. The kept key holds the day's date, so two days' copies of one Template
+search are two kept queries, each kept by re-test as any literal date. The keeper
+records the day each asking node read (`dayOfNode`, `nodesOnDay`) and names the node
+when a change set's `blocks` holds that day: a day's heading rewritten outside Aleph
+changes the date it reads. A move of the node, or of a row above it, is named as any
+move above a node is. "Is" on a Date field with one day or moment starts from the
+holders of the values on that day (`DATE_HOLDERS_ON_DAY_SQL`, migration v38's two
+indexes), never from every holder of the field.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Kept searches** (`search-kept.test.ts`): a new clause kind joins
-  `keptByRetest` in `@aleph/shared` and the test's queries. A clause that
+  `keptByRetest` in `@aleph/shared` and the test's queries. A clause value read
+  from where the search sits resolves in `services/search-here.ts` before the
+  query is keyed, and the keeper names the node when what it read changes
+  (`this-node.test.ts`, `this-day.test.ts`). A clause that
   reads the node a value names joins `valueReadsOf`. A re-test builds no list
   from the tables (`statement-scans.test.ts`); a count a query reads is kept
   in `services/kept-counts.ts` (`kept-counts.test.ts`). Which fields name a node is
@@ -1264,10 +1369,26 @@ or auto-linked address is read in it, so `=2 *3* 4` keeps its stars (`formulaTex
 `lib/formula-field-dom.ts`). The chip wraps the ordinary pills and keeps the brackets as hidden text, so
 caret offsets, the save, the picker and a rename's labels read the reference as spelled. After each input and
 each insert, `repairFieldChips` (`lib/formula-field-edit.ts`) draws a scope again from its text when its
-chips no longer match it, the caret put back; `fieldChipKeyDown` takes ← and → across a chip in one press, and
-Backspace and Delete remove it whole through the editor's insert path, so it saves and undoes as typing.
-Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.test.ts`, the formula cases of
-`editor-dom.test.ts` and `selection-atoms.test.ts`, and `e2e/formula-field-chips.spec.ts`.
+chips no longer match it, the caret put back; `fieldChipKeyDown` takes ← and → against a chip, and
+Backspace and Delete beside it remove it whole through the editor's insert path, so it saves and undoes as
+typing. **A chip is selected as an image's chip is** (backlog #1642, `lib/formula-field-select.ts`): ← or →
+against it, or a single press on it, sets `data-selected` on it and leaves the caret parked beside it, hidden;
+the selected chip's keys come before every other key of the editor (`fieldChipOpenKeyDown` asks
+`selectedFieldChipKeyDown` first): a further arrow puts the caret beside it on its side, Enter opens it,
+Backspace and Delete remove it whole through the insert, Esc puts the caret after it, and any other key steps
+out and is the editor's. The state lives in the DOM alone: a press, the caret leaving its side
+(`followSelectedFieldChip` at each change of the selection), the blur and a draw of the editor clear it, and
+no text changes, so nothing is saved for it.
+A chip opens in place (backlog #1640, `lib/formula-field-open.ts`) on a double press, or Enter with it
+selected: its class and attributes change, its text does not, so nothing is saved; the caret stands after its
+opening bracket and `FIELD_OPEN_EVENT` has the picker read as a typed `[`. A pick replaces the property the
+brackets hold after the caret (`fieldOpen`, `formula-assist.ts`) through the insert, one undo step, and the
+repair closes the changed chip first (`settleOpenFieldChip`); Enter, Esc, the caret leaving it and the blur
+close it as it stands. While open, the caret's offsets count its characters one by one. Its pills take no
+pointer: a chip's names open no node.
+Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.test.ts`,
+`formula-field-open.test.ts`, `formula-field-select.test.ts`, the formula cases of `editor-dom.test.ts`, `selection-atoms.test.ts` and
+`formula-assist.test.ts`, and `e2e/formula-field-chips.spec.ts`.
 
 **Formulas in properties** (FX4, `docs/plans/fx4-formulas-in-fields.md`). A property's value can be worked
 out by a formula, as a spreadsheet's calculated column works out each row: a value that is a formula, a
@@ -1417,9 +1538,36 @@ holds the formula and never its value.
   line so (backlog #1570); until then each line after a row's own held its `{=…}` escaped, as text. The rest of a row that holds a formula is written as its next
   edit would write it. `LOAD_VERSION` is 39, with three corpus headings holding formulas.
 - **Its plain text** is `{=` + the body with links flattened to their labels + `}` (`inlineFormulaText`,
-  `flattenLabel`, `contentToPlainText`). Labels, crumbs, pills, the Graph, the semantic documents and the search
-  words read this, so none of them is rewritten at a recalculation. Search finds the row by its words and the
-  formula's own words, never by its value.
+  `flattenLabel`, `contentToPlainText`). The stored labels (`[[id:…][we have {=Left*2} left]]`), the Graph's kept
+  labels, the semantic documents and the search words hold this, so none of them is rewritten at a
+  recalculation. Search finds the row by its words and the formula's own words, never by its value.
+- **What a surface naming the row shows** (backlog #1641, `lib/shown-text.ts`): the row's text with each formula
+  as its value, its error's token or `…` while pending (`shownPlainText` in `row-text.ts`, each value by
+  `inlineValueText`, the closed chip's own rule), and as its text for an empty result. Every surface that names
+  another row goes through the one function, `shownText(id, text, subscribe, content?)`: a link's pill in a row,
+  a title, a row that is one link and a group's head (`useShownLinks`, `lib/shown-links.ts`), the link picker's
+  and the pickers' rows and their paths (`SuggestionRow`, `pathCrumbs`), a search's results, the crumbs, a tab's
+  title, the node tabs, the sidebar's names, the trail tool's titles, the Trash's question and the Library's
+  toast, and the Graph's labels (`GraphNames`, `relabel`). A text with no `{=` is returned as it is, with nothing
+  read or heard. A surface holding the node's text passes it; a label alone is matched to its node's text read
+  by `read_sentences` (`services/sentence-texts.ts`: one statement and one call to the keeper for every node
+  asked before the next microtask), kept for the window's life and read again at `block:<id>`. A label that is
+  no longer its node's plain text (a label of its own, an older name) shows as it is. The values are the
+  window's store's, held and heard, so a value that changes draws again wherever it shows, with no list read.
+- **The stored label keeps the formula** (#1641's decision). A pill's label is its node's plain text (the
+  file's rule since FX5 2.8, kept in step by auto-rename and the main process's relabel), and a value is never
+  written into it: a pill draws its value by CSS from `data-shown`, its label hidden in
+  `.inline-link-label`, so its text, the editor's write, the caret's offsets (`locateVisibleOffset` counts a
+  pill's inner span as the pill) and auto-rename's comparison all read the label. No file changes. A pill inside
+  a formula (a formula row, an open chip) shows its label as written there; a value that is a plain row in a
+  view's shown fields (`RowDetails`), a search clause's values and the formula picker's rows keep the text,
+  since they carry no node to read; the phone's snapshot waits for an iOS build.
+- **A clone reads as its first place** (backlog #1644). A node placed twice draws each place as a pill
+  (`PillWidget`), from its own text by `renderLinksHTML`, so its formulas are closed chips there too. The pill
+  paints them as a row's editor does, through `useInlineFormulas` read-only (no caret, no opening), the same
+  hook a group's head uses, so every place of the node, a pill linking it and a sole-link row show one text.
+  Until then nothing painted a pill's chips, and a clone showed the formula's text with its references' chips
+  (`pill-formula-value.test.tsx`, `e2e/formula-clone.spec.ts`).
 - **The cells.** `KeptInline` (`services/formula-inline.ts`, behind the keeper's `entry`, `take`, `valuesOf`,
   `reset` and `sizes`) holds a cell for each formula a reader asks for, made at the first read of a window's
   list or of the snapshot and kept until its row's text drops it or the keeper is rebuilt; no scan of the
@@ -1472,6 +1620,41 @@ holds the formula and never its value.
   a write naming nothing a formula reads, none; equal counts at 100,000 and 1,000,000 blocks; the snapshot's
   read of 10,000 sentences in slices whose longest turn is under 11 ms.
 
+**The nodes above** (#1576, `docs/plans/formula-ancestors.md`). `PARENT` and `ANCESTOR(n | tag)` find a node
+above the formula and stand where a link to it stands; `node[@Field]` reads one node's own property.
+
+- **The language.** `PARENT` is a word and `ANCESTOR` a call, both parsed as a reference
+  (`{ kind: 'ancestor', by }`, `FormulaAncestorBy` `{ levels }` or `{ tag }`); the evaluator asks
+  `FormulaWorld.ancestor(node, by)`, which answers `{ node }` or `{ none }` with `top`, `untagged`,
+  `not-a-tag` or `gone`, each its error and words (`formula/words.ts`, `ancestorMissingWords`). A level
+  count that isn't a whole number of 1 or more is `#NUM!` before any read. `[@Price]` is `THIS[@Price]`
+  written short; after a link, PARENT or ANCESTOR, `[@Price]` reads that node's own property and `[Price]`
+  follows the link's rule (one value where one is taken, its rows' where a list is).
+- **One statement** (`formula-world.ts`, `readAncestor`, `CHAIN`): a recursive read that steps up a node's
+  first place (its oldest placement whose parent is neither the Library, the Favorites nor in the Trash),
+  stops at Root, which is no level, and at the guard of `ANCESTOR_LEVELS` (100). A tag is found by the
+  node's tags against the tag and the tags at or below it by Extends, read once in the same statement. A
+  value with no place of its own (a property's value, a formula value) walks from its first holder.
+- **What a read records** (`Ancestry`: `placed`, `tagged`, `lineage`) and what stales it: the keeper's
+  `KeptAncestors` (`formula-ancestors.ts`) indexes each formula's walk; a change set's `places` naming a node
+  walked (a move, a trash or a restore, which names the node's children), `tags` naming a node checked, or
+  `blocks`, `places` and `formulaTags` naming a tag of the lineage (a rename, a trash, a move, an Extends
+  changed) mark the formula stale. A change set naming none of them costs Map lookups and no statement.
+- **A computed column's batch** (`formula-field-columns.ts`, `batchChains`): `ancestorReadsOf(body)`
+  (`formula/tree.ts`) names the reads a property's formula makes with a literal count or tag, and
+  `readAncestorsOf` reads every row's chain of a batch in one statement, sharing a parent's chain among its
+  children (`first(...) AS MATERIALIZED`). The rows' evaluations answer from that map (`RowEvaluating.chains`).
+  A column hears the union of its rows' walks, so a move of any carrier stales the whole column.
+- **The picker.** `formula_fields` answers `{ fields, missing? }`: after `PARENT[` or `ANCESTOR(…)[` the found
+  node's own properties with `@`, or the error's words with no node to read. `#` where a tag fits
+  (`TAG_FIT`: a list's place, ANCESTOR's) opens the tags alone; elsewhere it types as a character.
+- **The chip** (`field-refs.ts`, `formula-field-dom.ts`): PARENT and `ANCESTOR(…)` own a reference as THIS
+  does, `data-field-of` `parent` or `ancestor`, `data-field-own` where the reference reads one node's own.
+- **Efficiency** (`docs/efficiency-audit.md`, Formulas reading the nodes above them): a PARENT read costs what
+  a link's does; a tag read one statement more; a digit or a row move no reader holds, none; a page move,
+  a tag added or an Extends changed under 1,000 tag readers 25 to 39 ms; a column of 100,000 carriers
+  2.4 µs a row more than with a link; equal counts at 100,000 and 1,000,000 blocks.
+
 The rules this area keeps, and the tests that hold them:
 
 - **A new thing a formula reads joins the world and the keeper's take**: a kind of row, a place, a list or a
@@ -1480,12 +1663,22 @@ The rules this area keeps, and the tests that hold them:
   from scratch after each write (number rows, formulas reading links, `CHILDREN`, `ABOVE` and search nodes,
   clones, moves, trash and restore, text edits, a cycle made and broken), with ids that share hashes. A write
   that names nothing a formula reads runs no statement there.
+- **A formula that reads the tree is held by the walk with moves, tags and Extends**
+  (`formula-ancestors.test.ts`: two seeds of 200 steps moving, trashing, restoring, tagging and changing
+  Extends under PARENT, `ANCESTOR(n)` and `ANCESTOR(tag)` readers, each step's values equal to a keeper
+  built from scratch; the chain read's skips and its one statement; `formula-ancestors-columns.test.ts`, a
+  column's chains in one statement a batch at every size).
 - **The kept columns hold no id strings and no text** (`formula-kept.test.ts`, `formula-perf.test.ts` through
   `test:perf`): a change in what a list holds per row meets 2.4's 64 bytes a row. A row's text is read from
   its block when a formula asks for it, and the aggregates read none (`formula-fields.test.ts`, a row's text;
   `formula-columns.test.ts`; `formula-rows-asked.test.ts`).
 - **A node's label goes through `labelOf`** (`row-text.test.ts`, `formula-lines.test.ts`, the writer's and the
   document's walks, `load-version.test.ts`).
+- **A surface naming another row shows it through `shownText`** (#1641), and a new one joins it there; no surface
+  works a formula's value into a name of its own, and none writes one into a label (`shown-text.test.ts`: one
+  call for a thousand labels, a new value with nothing read, a label of its own as it is; `shown-links.test.ts`:
+  the pill's text, the editor's write and the caret's offset keep the label; `sentence-texts.test.ts`, one
+  statement; `graph-names.test.ts`; `row-text.test.ts`; `e2e/formula-shown-links.spec.ts`).
 - **The stored form is one form** (`stored.test.ts`: each heading's escape finds no span in Aleph's scanner,
   parse trees equal before and after; `formula-text.test.ts`: `updateBlock` and `applyText` with `rowKind`
   store it; `canonical.test.ts`, `shown.test.ts`, `words.test.ts`, `row-value.test.ts`).
@@ -1620,8 +1813,13 @@ progress, levels, the finish), `installLayoutLocal` (`layout-local.ts`: a
 drag's hold, a neighbourhood's settle, a local graph's open and the map's,
 tuning, a switch's reflow, the rest while hidden) and `installSnapshot`
 (`snapshot.ts`: the probes' snapshot, the picture a scene leaves). The
-same folder holds `run.ts`, and the card and the tooltip
-(`GraphControls.tsx`, `GraphTooltip.tsx`). The effect creates the run,
+same folder holds `run.ts`, the card and the tooltip
+(`GraphControls.tsx`, `GraphTooltip.tsx`), and the progress badge
+(`LayingOutBadge.tsx`). The badge holds the layout's percent itself and
+hands its setter to the run, so a step of a whole layout draws the badge
+alone: about 190 steps on a first layout of the 28,000-block budget
+workspace drew the whole view and its card each, 3,843 renders, and draw
+536 since (backlog #1629, `LayingOutBadge.test.tsx`). The effect creates the run,
 installs each concern in that order, and returns their cleanups in
 reverse. An installer writes its slots onto the run before any of its
 statements runs, and calls the others' through `run.`. A concern
@@ -1704,7 +1902,9 @@ runs it through the same services in one transaction and refuses it whole when
 the window's rows were stale. A rule returns null for anything it can't make
 exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
 rule to the main process's read over a random walk: a gesture or a write path a
-rule reaches joins it. A Duplicate of rows a plain copy leaves (tags, fields,
+rule reaches joins it. A row a day draws from no block is made by a `drawn` op ahead
+of the gesture's own (The Calendar's level tags, The Template rows a day draws),
+held by `drawn-template.test.ts`'s walk. A Duplicate of rows a plain copy leaves (tags, fields,
 dates, a view) goes as one copy op (`copyEdit`, `CopyOp`), which the main process
 runs through the paste's own code (`copyRowsAt` in `paste-rows.ts`) with the
 window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).

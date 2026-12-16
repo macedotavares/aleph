@@ -14,7 +14,8 @@ import { trashBlock } from '../services/trash.js'
 import type { WorkspaceHistory } from './workspace-history.js'
 import { getBlockView, setBlockView } from '../services/views.js'
 import { applyRestoreReceipt, nodeVersions, restoreVersion, subtreeIds } from './restore.js'
-import { present } from '@aleph/shared'
+import { dayBlockId, present } from '@aleph/shared'
+import { settingsFromIndex, writeSettingsToIndex } from '../workspace-settings.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -313,5 +314,58 @@ ${drawer(BUDGET)}`)
     restoreVersion(live, version.db, FILM)
     expect(live.db.prepare('SELECT COUNT(*) FROM block_hidden_fields WHERE block_id = ?').pluck().get(FILM)).toBe(0)
     expect(getBlockView(live.db, FILM)).toMatchObject({ sort: null, groupPropertyId: null, hideDone: true, showPath: false })
+  })
+})
+
+// A tag for every day (backlog #59, docs/plans/calendar-tags.md): no version
+// holds the tag a level gives, so a restore brings back the day's own tags
+// alone and settles the level's tag by the setting of the moment.
+describe('Restore, a day whose level has a tag', () => {
+  const ENTRY = 'r0000000-0000-4000-a000-0000000000e1'
+  const NOTE = 'r0000000-0000-4000-a000-0000000000e2'
+  const DAY = dayBlockId(2026, 10, 8)
+  const dated = (own: boolean, note = 'A note') =>
+    `${ROOT}${HOME}** Calendar
+${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
+**** 2026-10 October
+***** 2026-10-08 Thursday${own ? '  :entry:' : ''}
+****** ${note}
+${drawer(NOTE)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** entry
+${drawer(ENTRY)}`
+  /** `index`, its settings naming #entry for every day before the load, as an open's index holds them. */
+  function indexWithDayTag(text: string): Ctx {
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db)
+    seedIfNeeded(db)
+    writeSettingsToIndex(db, { ...settingsFromIndex(db), calendarTags: { year: null, month: null, day: ENTRY } }, 0)
+    loadWorkspace(db, text)
+    return { db, requestOrgSync: () => {} }
+  }
+  const tagRows = (ctx: Ctx) => ctx.db.prepare('SELECT tag, implied FROM block_tags WHERE block_id = ?').all(DAY)
+
+  it('keeps the level’s tag on the day, and puts the text back', () => {
+    const version = indexWithDayTag(dated(false))
+    const live = indexWithDayTag(dated(false, 'A note, changed'))
+    expect(tagRows(live)).toEqual([{ tag: 'entry', implied: 1 }])
+    restoreVersion(live, version.db, DAY)
+    expect(text(live, NOTE)).toBe('A note')
+    expect(tagRows(live)).toEqual([{ tag: 'entry', implied: 1 }])
+  })
+
+  it('makes the tag the day’s own again where the version held it so', () => {
+    const version = indexWithDayTag(dated(true))
+    const live = indexWithDayTag(dated(false))
+    restoreVersion(live, version.db, DAY)
+    expect(tagRows(live)).toEqual([{ tag: 'entry', implied: 0 }])
+  })
+
+  it('gives the day the level’s tag back where the version held no tag of its own', () => {
+    const version = indexWithDayTag(dated(false))
+    const live = indexWithDayTag(dated(true))
+    expect(tagRows(live)).toEqual([{ tag: 'entry', implied: 0 }])
+    restoreVersion(live, version.db, DAY)
+    expect(tagRows(live)).toEqual([{ tag: 'entry', implied: 1 }])
   })
 })

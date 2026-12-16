@@ -10,6 +10,7 @@ import { catalogAction } from '../../lib/action-catalog.js'
 import { eventMatches } from '../../lib/keymap.js'
 import { readActions } from '../../lib/action-registry.js'
 import { type ViewAhead } from '../../contexts/DataVersion.js'
+import { useShownText } from '../../hooks/useShownText.js'
 
 /** The key a tag's Fields list's + row takes the caret under: a field's pick sends it there. */
 export const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId}`
@@ -179,8 +180,10 @@ export const offersOnAPin = (id: string): boolean => id !== 'delete'
  * opening the node. It stands in the row's content cell, as a view's group
  * head does, so the row keeps its bullet, its menu and its rows.
  */
-export function SidebarName({ label, onOpen }: { label: string; onOpen: (e: ReactMouseEvent) => void }) {
-  const shown = label.trim() || 'Untitled'
+export function SidebarName({ label, node, onOpen }: { label: string; node: { id: string; content: string }; onOpen: (e: ReactMouseEvent) => void }) {
+  // A formula in the node's sentence shows its value (#1641).
+  const shownOf = useShownText()
+  const shown = shownOf(node.id, label, node.content).trim() || 'Untitled'
   return (
     <button type="button" className="sidebar-row-name" title={shown} onClick={onOpen}>
       {shown}

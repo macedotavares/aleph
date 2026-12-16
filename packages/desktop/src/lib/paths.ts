@@ -5,6 +5,9 @@ import { FAVORITES_BLOCK_ID,
 import { formatBlockLabel } from './calendar.js'
 import { ANCHOR_LABELS } from '@aleph/shared'
 
+/** What a surface shows for a node it names by `text` (`useShownText`). */
+type ShownText = (id: string, text: string, content?: string) => string
+
 // The one rule for what a path names (docs/plans/library-out-of-paths.md):
 // the path above a page, a References entry's path, and the path under a
 // search or picker result all read it.
@@ -37,18 +40,24 @@ export interface PathCrumb {
  * through a page with no other place. A path that is the Library alone, a
  * node the Library holds itself, draws nothing.
  *
+ * `shown`: what a crumb shows for its node (`useShownText`, backlog #1641),
+ * each formula in its sentence as its value; its text as written without.
+ *
  * `libraryAlone`: a path that is the Library alone names it. The Trash's
  * own rule (the user's answer of 2026-11-15): an entry says where it was
  * deleted from, and where Restore puts it back.
  */
-export function pathCrumbs(ancestors: AncestorEntry[], { libraryAlone = false }: { libraryAlone?: boolean } = {}): PathCrumb[] {
+export function pathCrumbs(
+  ancestors: AncestorEntry[],
+  { libraryAlone = false, shown = (_id, text) => text }: { libraryAlone?: boolean; shown?: ShownText } = {},
+): PathCrumb[] {
   const crumbs = ancestors.flatMap((a, index) =>
     isLeftOutOfPath(a.blockId)
       ? []
       : [{
           index,
           blockId: a.blockId,
-          label: ANCHOR_LABELS[a.blockId] ?? (formatBlockLabel(a.content, ancestors.slice(0, index)).trim() || '…'),
+          label: ANCHOR_LABELS[a.blockId] ?? (shown(a.blockId, formatBlockLabel(a.content, ancestors.slice(0, index)), a.content).trim() || '…'),
         }],
   )
   const onlyLibrary = crumbs.length === 1 && present(crumbs[0]).blockId === LIBRARY_BLOCK_ID

@@ -26,7 +26,9 @@ export type TagOp = Extract<PropertyOp, 'has-any' | 'has-all' | 'exists' | 'not-
 // `dateConstant`, the SQL compiler resolves it at query time and the
 // `raw` field is ignored. Using a constant keeps a saved search "live" —
 // `due-date < today` keeps working tomorrow without rewriting the query.
-export type DateConstant = 'now' | 'today'
+/** "This day" (#1587): the date of the Calendar day a search node sits on, resolved by its place before the query compiles (desktop services/search-here.ts). */
+export const THIS_DAY = 'this-day'
+export type DateConstant = 'now' | 'today' | typeof THIS_DAY
 
 export interface TypedValue {
   type: PrimitiveType
@@ -239,6 +241,47 @@ export function resolveThisNodes(
   }
 }
 
+/** Whether a clause in the tree compares a date with "this day" (#1587). */
+export function holdsThisDay(node: FilterNode): boolean {
+  switch (node.kind) {
+    case 'all':
+    case 'any':
+      return node.children.some(holdsThisDay)
+    case 'not':
+      return holdsThisDay(node.child)
+    case 'property':
+      return node.values.some((v) => v.dateConstant === THIS_DAY)
+    case 'time':
+      return node.date === THIS_DAY
+    default:
+      return false
+  }
+}
+
+/**
+ * The tree with each "this day" named by `iso`, the date of the day the
+ * search sits on (#1587). With no day (`iso` null), each such clause matches
+ * nothing: an empty Any, as a missing "this node" does.
+ */
+export function resolveThisDay(node: FilterNode, iso: string | null): FilterNode {
+  switch (node.kind) {
+    case 'all':
+    case 'any':
+      return { ...node, children: node.children.map((c) => resolveThisDay(c, iso)) }
+    case 'not':
+      return { ...node, child: resolveThisDay(node.child, iso) }
+    case 'property':
+      if (!node.values.some((v) => v.dateConstant === THIS_DAY)) return node
+      if (iso === null) return { kind: 'any', children: [] }
+      return { ...node, values: node.values.map((v) => (v.dateConstant === THIS_DAY ? { type: v.type, raw: iso } : v)) }
+    case 'time':
+      if (node.date !== THIS_DAY) return node
+      return iso === null ? { kind: 'any', children: [] } : { ...node, date: iso }
+    default:
+      return node
+  }
+}
+
 /** A meaning clause's window when it names none: the N closest blocks. */
 export const MEANING_DEFAULT_COUNT = 25
 
@@ -305,7 +348,8 @@ export function keptByRetest(node: FilterNode): boolean {
     case 'time':
       return node.op !== 'within' && node.date !== 'today'
     case 'property':
-      return node.values.every((v) => v.dateConstant === undefined)
+      // "This day" names a fixed date once resolved (#1587).
+      return node.values.every((v) => v.dateConstant === undefined || v.dateConstant === THIS_DAY)
     default:
       return true
   }
@@ -327,7 +371,7 @@ export function readsClock(node: FilterNode): boolean {
     case 'time':
       return node.op === 'within' || node.date === 'today'
     case 'property':
-      return node.values.some((v) => v.dateConstant !== undefined)
+      return node.values.some((v) => v.dateConstant === 'today' || v.dateConstant === 'now')
     default:
       return false
   }

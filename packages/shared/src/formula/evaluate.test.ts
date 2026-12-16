@@ -401,3 +401,70 @@ describe('what an evaluation read', () => {
     expect(counts.value).toBe(100_001)
   })
 })
+
+describe('the nodes above (#1576)', () => {
+  // An invented invoice with its own Total and two lines with theirs; a
+  // meeting two levels above a task; the Calendar's day above a row.
+  const tree: TestWorldSpec = {
+    self: 'line1',
+    nodes: {
+      cal: { value: 'Calendar' },
+      day: { value: date('2026-12-18'), parent: 'cal' },
+      inv: { value: 'Invoice 7', parent: 'day', rows: ['line1', 'line2'], fields: { price: 12, total: 450 }, tags: ['invoice'] },
+      line1: { value: 'Line one', parent: 'inv', fields: { total: 300, hours: 3 } },
+      line2: { value: 'Line two', parent: 'inv', fields: { total: 180 } },
+      count: { value: 2 },
+      words: { value: 'two' },
+      invoice: { value: 'invoice', carriers: ['inv'] },
+      bill: { value: 'bill', carriers: [] },
+      meeting: { value: 'meeting', carriers: [] },
+      gone: { value: 'gone', carriers: [], gone: true },
+    },
+    extends: { bill: ['invoice'] },
+  }
+  const both = (formula: string, spec: TestWorldSpec = tree): string => {
+    const one = value(formula, spec)
+    expect(value(formula, { ...spec, across: true }), formula).toBe(one)
+    return one
+  }
+
+  it('reads the parent’s own property, and a node’s own after any owner', () => {
+    expect(both(`=PARENT[@${L('price')}]`)).toBe('12')
+    expect(both(`=[@${L('hours')}]*PARENT[@${L('price')}]`)).toBe('36')
+    expect(both(`=THIS[@${L('hours')}]`)).toBe('3')
+    expect(both(`=${L('inv')}[@${L('total')}]`)).toBe('450')
+  })
+
+  it('counts levels up from THIS, and reads a node above as a link reads it', () => {
+    expect(both('=ANCESTOR(2)')).toBe('2026-12-18')
+    expect(both('=ANCESTOR(1)&""')).toBe('"Invoice 7"')
+    expect(both('=PARENT&""')).toBe('"Invoice 7"')
+    expect(both(`=ANCESTOR(${L('count')})`)).toBe('2026-12-18')
+  })
+
+  it('reads the parent’s rows where a list is taken, THIS left out', () => {
+    expect(both(`=COUNTA(PARENT)`)).toBe('1')
+    expect(both(`=SUM(PARENT[${L('total')}])`)).toBe('180')
+  })
+
+  it('follows the link’s rule for [Field] with no @ (ASK FIRST 1, answer A)', () => {
+    expect(both(`=PARENT[${L('total')}]`)).toBe('450')
+    expect(both(`=SUM(PARENT[@${L('total')}])`)).toBe('450')
+  })
+
+  it('finds the nearest carrier of a tag, or of one that extends it', () => {
+    expect(both(`=ANCESTOR(${L('invoice')})[@${L('price')}]`)).toBe('12')
+    expect(both(`=ANCESTOR(${L('bill')})[@${L('price')}]`)).toBe('12')
+  })
+
+  it('says why no node is there', () => {
+    expect(both('=ANCESTOR(4)')).toBe('#REF! no-ancestor')
+    expect(both('=PARENT', { ...tree, self: 'cal' })).toBe('#REF! no-ancestor')
+    expect(both(`=ANCESTOR(${L('meeting')})`)).toBe('#REF! untagged')
+    for (const n of ['0', '-1', '1.5']) expect(both(`=ANCESTOR(${n})`)).toBe('#NUM! not-a-level')
+    expect(both('=ANCESTOR()')).toBe('#ERROR! arguments')
+    expect(both('=ANCESTOR(1;2)')).toBe('#ERROR! arguments')
+    expect(both(`=ANCESTOR(${L('words')})`)).toBe('#VALUE! not-a-number')
+    expect(both(`=ANCESTOR(${L('gone')})`)).toBe('#REF! trashed')
+  })
+})

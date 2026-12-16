@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { GraphDelta } from '@aleph/shared'
 import { GRAPH_CHUNK, GRAPH_NODE_WORDS, present } from '@aleph/shared'
 import { GRAPH_SETTLED_MS, localDataService, onGraphDelta } from '../services/local-data-service.js'
-import { useTopicVersion } from '../contexts/DataVersion.js'
+import { DataVersionContext, useTopicVersion } from '../contexts/DataVersion.js'
+import { shownText, subscribeShownText } from '../lib/shown-text.js'
 import { GraphNames } from '../lib/graph-names.js'
 import { HeldGraph, heldRecords, shapeOf, type GraphShape } from '../lib/held-graph.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -26,7 +27,10 @@ export function useGraphData(shown = true) {
   const [data, setData] = useState<GraphShape | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [names] = useState(() => new GraphNames(slots => localDataService.graphNames(slots)))
+  const { subscribe } = useContext(DataVersionContext)
+  // A label holding a formula in its node's sentence shows its value (#1641).
+  const [names] = useState(() => new GraphNames(slots => localDataService.graphNames(slots), undefined, (id, label) => shownText(id, label, subscribe)))
+  useEffect(() => subscribeShownText(() => { names.relabel() }), [names])
   const copyRef = useRef<GraphCopy | null>(null)
   const shownRef = useRef(shown)
   shownRef.current = shown

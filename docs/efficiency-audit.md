@@ -4274,6 +4274,162 @@ steps' results put into the last whole runs; no other entry of `audit/budgets.js
 moved, and `--read` names the same 93 failures as before them (#1491), none of them
 FX5's.
 
+**What a surface naming a sentence shows** (#1641, `lib/shown-text.ts`). A name with
+no `{=` costs a `includes` and reads nothing, so a plain row, a plain pill and a list
+of plain names do no new work. A label holding `{=` whose node's text the surface
+doesn't hold is read by `read_sentences`: every label asked before the next microtask
+in one call, one statement for them all (`sentence-texts.test.ts`) and one call to
+the keeper's `inlineFacts`, a list's own path; a thousand labels make one call
+(`shown-text.test.ts`). The node's text is kept for the window's life and read again
+at `block:<id>`; its values are the window's store's, so a value that changes reads
+no list and no label again. A row holding `{=` (in its text or a pill's label) gets
+one more observer of its nodes, which paints its pills; no render.
+
+## Formulas reading the nodes above them (#1576), measured (2026-12-16)
+
+[The plan](plans/formula-ancestors.md) lets a formula read the nodes above it:
+`PARENT`, `ANCESTOR(n)` and `ANCESTOR(tag)`, each one recursive statement up the
+nodes' first places (`formula-world.ts`), each read's walk kept in the keeper's
+reverse maps (`formula-ancestors.ts`). Its targets (the plan's section 8) hold at
+100,000 blocks and at a million alike.
+
+**The keeper** (`services/formula-perf-ancestors.test.ts`, `ALEPH_PERF=1`, on the Mac,
+2026-12-16; picked up by `pnpm test:perf formula-perf`): a workspace of projects,
+tasks under them five levels deep and filler, tagged #project, #area and #task. Each
+line's statements, and its time, the fastest of its tries.
+
+| Line | 100,000 blocks | 1,000,000 blocks | Target |
+|---|---|---|---|
+| A formula row `=PARENT+k` typed again and worked out | 3 statements, 0.16 ms | 3 statements, 0.11 ms | a link's (3) plus 1, plus 0.1 ms |
+| The same row reading a link to the parent | 3 statements, 0.13 ms | 3 statements, 0.12 ms | — |
+| The same row reading a link to the project | 3 statements, 0.12 ms | 3 statements, 0.12 ms | — |
+| `=ANCESTOR(#project)+k`, the tag 5 levels up | 4 statements, 0.15 ms | 4 statements, 0.15 ms | a link's (3) plus 1, plus 0.2 ms |
+| A digit typed in a row no walk holds | 0 statements | 0 statements | 0 |
+| A row moved (Tab) that no walk holds | 0 statements | 0 statements | 0 |
+| A page moved with 1,000 `ANCESTOR(#project)` readers under it | 1,001 statements, 28.1 ms | 1,001 statements, 38.6 ms | 60 ms, equal statements |
+| #project added to a node those 1,000 readers walk past | 1,005 statements, 26.1 ms | 1,005 statements, 27.6 ms | the same |
+| Extends changed on #project | 1,002 statements, 24.6 ms | 1,002 statements, 25.9 ms | the same |
+| The keeper's heap for 10,000 readers each walking 5 levels | 79.5 bytes a node walked | 81.2 bytes a node walked | 100 bytes |
+
+The statements are equal at both sizes for the same writes (the file's third test).
+A `PARENT` read costs what the link's does since the chain statement replaces the
+link's own read of its target.
+
+**A property set by a formula** over 100,000 carriers, `=ANCESTOR(#project)*2`
+against the same column with a link in its place: 259 ms with the link, 497 ms with
+ANCESTOR, 2.38 µs a row more (target 3 µs). Each batch of the column reads its rows'
+chains in one statement, and a parent's chain is read once for all its children
+(`first(...) AS MATERIALIZED`); before that sharing the line was 5 µs. The phone's
+snapshot reads computed values from the keeper's columns (`snapshot-computed.ts`), so
+its cost a node is the column's; it was not measured on its own.
+
+**Known limit.** A column hears the union of its rows' walks, so moving any one
+carrier stales the whole column, which a take works out again in the keeper's 8 ms
+slices.
+
+## A day that draws a Template search (#1586, part 4), measured (2026-12-16)
+
+[The plan](plans/calendar-tags.md) draws a level tag's Template on each day from no
+block, a search among its rows included. A drawn search is kept nowhere: it runs
+whole on the main process while its day is on screen (`drawnSearchResults`), and
+again about a second after writing pauses.
+
+**The probe** (`audit/day-template-search.spec.ts`, on the Mac under the measuring
+lock, the build's model set aside, 2026-12-16): a folder grown to 102,597 blocks
+with `pnpm grow-workspace`, a tag whose Template holds a plain row and a search for
+a word some 4,500 blocks hold, chosen for every day in Settings › Calendar; the day
+opened is the busiest, 14 rows. For scale: a frame is 16 ms, a wait reads as slow
+from about 100 ms, and the budgets' ceiling for one hold of the main process is
+250 ms.
+
+| Step | Felt | Longest hold | Statements | What the Template adds |
+|---|---|---|---|---|
+| The day opened, no tag on the level | 161 ms | 16 ms | 329 in 7 ms | — |
+| A day with a Template search, opened | 177 ms | 32 ms | 356 in 36 ms | `get_drawn_template` 6 ms, `execute_drawn_search` 29 ms |
+| The same day opened again | 180 ms | 31 ms | 331 in 36 ms | `get_drawn_template` 3 ms, `execute_drawn_search` 28 ms |
+| The drawn search opened on its 200 first results | about 110 ms and the probe's own 500 ms wait | 14 ms | 880 in 3 ms | none: the rows are those the first run answered |
+| A row written below the drawn rows | the row lands as any row; the search follows a second later | 74 ms | 1,172 in 103 ms | `get_drawn_template` 2 ms, `execute_drawn_search` twice, 43 ms each |
+| The Calendar opened, a tag on every day | 159 ms | 13 ms | 64 in 3 ms | nothing: no day is asked what it draws until it is on screen |
+
+A day's open costs 16 ms more with a Template search, one frame, and the hold stays
+under two frames. The drawn rows themselves cost one call of 3 to 6 ms (a savepoint,
+the broadcast for the one day, a rollback).
+
+**Findings.**
+
+- **The run grows with the workspace.** Its largest statement, the read of every
+  block the search may list, took 17.6 ms of the 29 at 102,597 blocks. A search on a
+  common word would hold the main process near 250 ms at a million blocks, where a
+  kept search runs on the search thread. Not measured at a million. The remedy is the
+  drawn run moved to the search thread, unkept.
+- **A write runs the drawn search twice** after it pauses, 86 ms in all, where once
+  would do: the settle that follows a write is told twice.
+- That step also shows one `execute_search_query` of 85 ms, most of it waiting behind
+  the two runs. Its caller was not traced; the measured day holds two search nodes of
+  its own.
+
+The step is in no budget yet: `audit/budgets.json` takes a step with a
+`pnpm test:budgets --set` run.
+
+## A day that lists what is due on it (#1587), measured (2026-12-16)
+
+[The plan](plans/day-search-clause.md) lets a search clause compare a date with "this
+day", the date of the Calendar day the search sits on. It is named before the query is
+keyed: a walk up the search's first places to the nearest day (a couple of indexed
+lookups a level), and, for a drawn search, the day that draws it. "Is" on a Date field
+with one day starts from the holders of the values on that day
+(`DATE_HOLDERS_ON_DAY_SQL`, migration v38's two indexes), so it reads the few values on
+its day and never every holder of the field.
+
+**The probe** (`audit/day-template-search.spec.ts`, steps 7 and 8, on the Mac under the
+measuring lock, the build's model set aside, 2026-12-16): a folder grown to 100,645
+blocks with `pnpm grow-workspace`; a Date field, `audit-due`, held by 2,000 new rows,
+their values spread over the 400 days around the measured day, 5 on it; a third
+Template row, a search whose due is this day, with part 4's text search turned into a
+plain row so the drawn run counted is the due search's alone. The day is the busiest,
+7 rows. For scale: a frame is 16 ms, a wait reads as slow from about 100 ms, and the
+budgets' ceiling for one hold of the main process is 250 ms.
+
+| Step | Felt | Longest hold | Statements | The due search |
+|---|---|---|---|---|
+| A day with a Template search (part 4's step, this run) | 164 ms | 27 ms | 877 in 39 ms | none: part 4's text search, `execute_drawn_search` 24 ms |
+| A day with a due-on-this-day Template search, opened | 148 ms | 30 ms | 898 in 30 ms | `execute_drawn_search` 5.4 ms |
+| The same search kept on the day, opened | 155 ms | 19 ms | 927 in 28 ms | `execute_search_query` 1.5 ms, its run on the search thread |
+
+The due search costs a fifth of part 4's text search, and no statement of the run is
+among a step's five slowest. The candidate's query plan reads `idx_bpv_date_day` and
+`idx_bpv_date_range` and scans no table whole (`this-day.test.ts`).
+
+**Finding, older than this item.** Part 4's step "a row written on the day" held the
+main process 523 ms in this run, past the 250 ms ceiling, where part 4's run measured
+74 ms. The same probe on the commit before #1587's feature (023e30f9, a folder grown
+alike) held it 518 ms: whole reads of `blocks` (67 ms) and `placements` (39 ms) after
+the first write of the session, which no search makes.
+
+**Traced 2026-12-16 (#1633): the grown folder.** The app's code is the same in both
+runs. The source workspace had
+gained a day in 2027, and `pnpm grow-workspace` copied the calendar's last year, a year
+back each copy: 2027's three blocks became 2026, 2025 and on, and the copy named 2026
+sat beside the source's 2026. A Calendar with two headings of one year is a shape the
+writer can't render a file at a time (`file-scope.ts`, `yearNode`), so from the save
+that the day tag's choice wrote, every save rendered the folder whole on the main
+process (the log's "everything rendered: a file a render alone can't scope", 490 to
+530 ms), and every idle check found the files apart and rendered them whole again.
+Part 4's folder, grown before that day was added, held each year once. The grow now
+copies the year holding the most blocks into the years below the calendar's earliest,
+so no year is held twice (`test-support/grow-workspace.test.ts`).
+
+The probe at HEAD (e60ff952), the same build on both folders, 2026-12-16:
+
+| Folder | Blocks | "A row written on the day": longest hold | Statements | Whole reads |
+|---|---|---|---|---|
+| Grown before the fix (2026 twice) | 100,650 | 527 ms | 4,434 in 258 ms | 6 |
+| Grown after the fix | 101,683 | 65 ms | 2,054 in 103 ms | 0 |
+
+On the fixed folder every save of the run rendered its own files (24 to 61 ms on the
+main process, the day tag's save in the jobs process), and no idle check found the files
+apart.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)
