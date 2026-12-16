@@ -1765,8 +1765,13 @@ progress, levels, the finish), `installLayoutLocal` (`layout-local.ts`: a
 drag's hold, a neighbourhood's settle, a local graph's open and the map's,
 tuning, a switch's reflow, the rest while hidden) and `installSnapshot`
 (`snapshot.ts`: the probes' snapshot, the picture a scene leaves). The
-same folder holds `run.ts`, and the card and the tooltip
-(`GraphControls.tsx`, `GraphTooltip.tsx`). The effect creates the run,
+same folder holds `run.ts`, the card and the tooltip
+(`GraphControls.tsx`, `GraphTooltip.tsx`), and the progress badge
+(`LayingOutBadge.tsx`). The badge holds the layout's percent itself and
+hands its setter to the run, so a step of a whole layout draws the badge
+alone: about 190 steps on a first layout of the 28,000-block budget
+workspace drew the whole view and its card each, 3,843 renders, and draw
+536 since (backlog #1629, `LayingOutBadge.test.tsx`). The effect creates the run,
 installs each concern in that order, and returns their cleanups in
 reverse. An installer writes its slots onto the run before any of its
 statements runs, and calls the others' through `run.`. A concern

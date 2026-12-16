@@ -10,11 +10,11 @@ import { useLocalGraph, useLocalShape } from '../hooks/useLocalGraph.js'
 import { useShowInGraph } from '../hooks/useShowInGraph.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import type { LocalWhy } from '../lib/graph-local.js'
-import { tokenMs } from '../lib/css-tokens.js'
 import { seedPlaces, type MapScene, type ShownScene } from '../lib/graph-seeds.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import { GraphControls } from './graph-view/GraphControls.js'
 import { GraphTooltip } from './graph-view/GraphTooltip.js'
+import { LayingOutBadge, type SetLayingOut } from './graph-view/LayingOutBadge.js'
 import { createRun, type GraphRun } from './graph-view/run.js'
 import { installCamera } from './graph-view/camera.js'
 import { installDrag } from './graph-view/drag.js'
@@ -146,19 +146,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
   // A whole layout under way, for the badge: how far it has come in percent,
   // once it has run `LAYING_OUT_AFTER_MS`; null otherwise (EA14d, part 4).
-  const [layingOut, setLayingOut] = useState<number | null>(null)
-  // What the badge shows of it: the last percent, fading out over `quick`
-  // once the layout ends (motion rule 4).
-  const [layingOutShown, setLayingOutShown] = useState<{ percent: number; leaving: boolean } | null>(null)
-  useEffect(() => {
-    if (layingOut !== null) {
-      setLayingOutShown({ percent: layingOut, leaving: false })
-      return
-    }
-    setLayingOutShown(shown => (shown === null ? null : { ...shown, leaving: true }))
-    const timer = window.setTimeout(() => setLayingOutShown(null), tokenMs('--motion-quick'))
-    return () => window.clearTimeout(timer)
-  }, [layingOut])
+  // The badge holds it (graph-view/LayingOutBadge.tsx), so a step of the
+  // layout draws the badge alone.
+  const layingOutRef = useRef<SetLayingOut | null>(null)
+  const setLayingOut = useCallback<SetLayingOut>((value) => {
+    layingOutRef.current?.(value)
+  }, [])
   const handleZoomToFit = () => {
     fitToViewportRef.current?.()
   }
@@ -274,7 +267,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       uninstallLabels()
       uninstallFrames()
     }
-  }, [graph, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames])
+  }, [graph, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames, setLayingOut])
 
   // A colour picked while the graph is open tints the scene again, the
   // layout untouched. The build effect tints what it makes itself, so a
@@ -318,9 +311,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       {graph && (
         <div className="graph-stats">
           {graph.slots.length} nodes · {graph.source.length} edges
-          {layingOutShown !== null && (
-            <span className={`graph-stats-laying-out${layingOutShown.leaving ? ' is-leaving' : ''}`}> · Laying out {layingOutShown.percent}%</span>
-          )}
+          <LayingOutBadge setterRef={layingOutRef} />
         </div>
       )}
       <GraphControls
