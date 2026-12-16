@@ -229,6 +229,35 @@ function writeCopies(db: Database, plan: CopyPlan, tag: string, now: number): vo
 }
 
 /**
+ * One copy of the Template row `from.sourceId`, a row directly under
+ * `from.sourceParent` in the Template of `from.tag`, written with the ids and the place `at` gives it and none
+ * of the rows under it: a row a calendar node drew, made on a gesture
+ * (./drawn-template.ts). It is written as the broadcast writes a copy, its
+ * kind, its query and its question with it. False where the row seeds
+ * nothing (`readSource`).
+ */
+export function copyTemplateRow(
+  db: Database,
+  from: { tag: string; sourceParent: string; sourceId: string },
+  at: { blockId: string; placementId: string; parentId: string; position: string },
+  now: number,
+): boolean {
+  const row = readSource(db, from.sourceParent).find(r => r.id === from.sourceId)
+  if (row === undefined) return false
+  const plan: CopyPlan = {
+    now,
+    blocks: [[at.blockId, row.content, row.id, row.code, row.code === CODE_KIND ? row.header : null, row.clipPlace, row.clipDocument]],
+    placements: [[at.placementId, at.blockId, at.parentId, at.position]],
+    backfill: [],
+    renumber: [],
+    searches: row.code === 'search' ? [[at.blockId, row.id]] : [],
+    trails: row.code === TRAIL_KIND ? [[at.blockId, row.id]] : [],
+  }
+  writeCopies(db, plan, from.tag, now)
+  return true
+}
+
+/**
  * Make every block in `targets` carry a copy of the Template rows under
  * `sourceParent`, the copies marked with `tag`, the tag they came from.
  * Copies a block has are kept (matched by `template_source_id` under the

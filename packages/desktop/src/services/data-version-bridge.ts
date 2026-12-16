@@ -29,6 +29,8 @@ export interface LandingBridge {
   settleEdit: (seq: number, ok: boolean) => void
   /** The rows an edit made at the key moved, took away or made, by placement, as it found them. */
   editRows: (seq: number) => ReadonlyMap<string, BlockWithPlacement> | undefined
+  /** The rows a list on screen holds, by its key; undefined for a list no row shows. */
+  shownList: (parentKey: string) => readonly BlockWithPlacement[] | undefined
 }
 
 let bridge: LandingBridge | null = null
@@ -64,6 +66,11 @@ export function bridgeSettleEdit(seq: number, ok: boolean): void {
 /** The rows an edit made at the key moved, took away or made, by placement. */
 export function bridgeEditRows(seq: number): ReadonlyMap<string, BlockWithPlacement> | undefined {
   return bridge?.editRows(seq)
+}
+
+/** The rows a list on screen holds, by its key (`listKey`); undefined for a list no row shows. */
+export function bridgeShownList(parentKey: string): readonly BlockWithPlacement[] | undefined {
+  return bridge?.shownList(parentKey)
 }
 
 // The last change set heard, and the bumps waiting for one not heard yet.

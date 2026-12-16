@@ -57,6 +57,15 @@ export function indexOf(h: HeldList, placementId: string): number {
   return -1
 }
 
+/**
+ * How many rows open a list held as its first rows and a run further on,
+ * with `ahead` rows drawn before them; null when it is held any other way.
+ */
+export function firstRunOf(h: HeldList, ahead = 0): number | null {
+  const first = h.runs[0]
+  return h.runs.length > 1 && first?.[0] === 0 ? first[1] + ahead : null
+}
+
 /** The run that holds `index`: its first index, its rows, and whether it reaches the list's start and end. */
 export interface HeldRun {
   start: number

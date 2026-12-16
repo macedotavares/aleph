@@ -4,7 +4,7 @@ import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { usePropertyDefinitionMode, usePropertyDefinitionSetBy } from '../contexts/PropertyDefinitionsContext.js'
 import { definitionRows } from '../lib/definition-rows.js'
 import { isWhole } from '../lib/held-list.js'
-import { withTagSlots } from '../lib/tag-slots.js'
+import { usePageDrawnRows } from './useDrawnTemplate.js'
 import { useBlock } from './useBlock.js'
 import { useChildren } from './useChildren.js'
 import { useSearchQuery } from './useSearchQuery.js'
@@ -59,14 +59,13 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
   // user works anywhere on it.
   const { items: searchItems, loading: searchLoading } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
   useNewResultsLook(isSearchKind ? hoistedBlockId : null, searchItems, searchLoading)
-  // A tag's page ends its rows in its Template, drawn while it has none
-  // (docs/plans/tag-page-config-only.md), once its rows have loaded.
   const onTagPage = hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID
-  const tagItems = useMemo(
-    () => (onTagPage && !storedLoading ? withTagSlots(hoistedBlockId, storedItems) : storedItems),
-    [onTagPage, storedLoading, hoistedBlockId, storedItems],
-  )
-  const pageItems = isSearchKind ? searchItems : tagItems
+  // A long list held in part (EA10): the page's rows go through the window
+  // by the list's length, and the scroll reads the rows it reaches.
+  const partial = !isSearchKind && !onTagPage && !isWhole(held)
+  // Its own rows with those it draws from no block: a tag's Template, a day's Template rows (`usePageDrawnRows`).
+  const drawnRows = usePageDrawnRows({ id: hoistedBlockId, hoistStack, isSearchKind, onTagPage, partial, loading: storedLoading }, storedItems)
+  const pageItems = isSearchKind ? searchItems : drawnRows.items
   // A definition's page draws its own rows under its settings, under the
   // title (`TitleSettingsRows`), and hides its search while Values isn't
   // Nodes: the list leaves them out (`lib/definition-rows.ts`).
@@ -81,9 +80,6 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
     return new Set(pageItems.filter((row) => !listed.has(row)).map((row) => row.block.id))
   }, [items, pageItems])
   const loading = isSearchKind ? false : storedLoading
-  // A long list held in part (EA10): the page's rows go through the window
-  // by the list's length, and the scroll reads the rows it reaches.
-  const partial = !isSearchKind && !onTagPage && !isWhole(held)
   const heldRef = useRef(held)
   heldRef.current = held
 
@@ -117,6 +113,7 @@ export function usePageRows({ hoistedBlockId, hoistStack, listsCalendar, orphans
     readAround,
     pageItems,
     items,
+    drawnRows,
     drawnElsewhere,
     loading,
     partial,

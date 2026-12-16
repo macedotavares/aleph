@@ -40,6 +40,7 @@ beforeEach(() => {
     landEdit: vi.fn(() => 7),
     settleEdit: vi.fn<LandingBridge['settleEdit']>(),
     editRows: vi.fn(() => undefined),
+    shownList: () => undefined,
   }
   setBumpBridge(bridge)
   vi.spyOn(console, 'warn').mockImplementation(() => {})

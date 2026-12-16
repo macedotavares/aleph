@@ -178,6 +178,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_tag_color: on('tagId', x => ({ color: x['color'] })),
   get_clippings_tag: READ,
   get_calendar_tags: READ,
+  get_drawn_template: READ,
   set_clippings_tag: on('tagId'),
   set_own_tag_role: on('tagId', x => ({ role: x['role'] })),
   get_tag_child_tag: READ,

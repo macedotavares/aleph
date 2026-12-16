@@ -1809,9 +1809,15 @@ tags, values, or a link to it.
   beside its name. Nothing is written for a day until a property is
   filled; the day's heading in the file carries no tag. The Tags page
   counts and lists those days. Choosing None leaves the filled values
-  where they are. A choice takes no undo step. The tag's Template rows on
-  those nodes, and the phone's half, are not built
-  (`docs/plans/calendar-tags.md`, parts 3 to 5).
+  where they are. A choice takes no undo step. **A day shows the rows of
+  its tag's Template** where their copies would stand, and writes none of
+  them (backlog #1586, 2026-12-16). A change to one makes its copy, with the
+  rows above it in the Template, in one undo step: typing in it, a tick, a
+  row added beside or under it, a move, a tag, a property. Opening its page
+  makes the copy too. Deleting one keeps it out of that day for good
+  (`:TEMPLATE_DELETED:`). Choosing None takes the drawn rows away and leaves
+  the copies. A year's and a month's Template rows, and the phone's half,
+  are not built (`docs/plans/calendar-tags.md`).
 - **Continuous scrolling** (VZ2, 2026-10-16; its end and folds, #1351, 2026-12-12), a switch in Settings ›
   Calendar, off by default and kept in the workspace's settings: the Calendar's own page is
   its days in one list, newest first, opening with today's heading under

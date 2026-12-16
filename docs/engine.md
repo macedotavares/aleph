@@ -501,6 +501,67 @@ the record holds no implied tag, each derives it); `org-sync/reload-calendar-tag
 `e2e/calendar-tags.spec.ts` (Settings › Calendar, the day's page, the files, a relaunch on
 the kept index).
 
+### The Template rows a day draws
+
+A day whose level has a tag shows the rows of that tag's Template, and of the Templates of
+the tags it extends, where their copies would stand, and holds no block for any of them
+(backlog #1586, `docs/plans/calendar-tags.md`, part 3). Days only: a row straight under a
+year or a month would be read as a month or a day (Where the truth lives, rows go in a day).
+
+- **Which rows** is the main process's answer, `get_drawn_template`
+  (`services/drawn-template.ts`, `drawnTemplateOf`). It runs the Template's own copying
+  (`broadcastTemplate`) for that one day inside a savepoint, reads the rows it made
+  (`getChildUnder`), and rolls back: the drawn rows are the rows the copying would write, so
+  the order, the nesting, the declines and the copies already made follow one rule. The
+  answer names what it read (`reads`: the day, the Templates' rows, the lists), and a change
+  set naming any of it reads the answer again (`useDrawnTemplate`, the topic `drawn:<day>`).
+  The cost is one pass over the day's own rows and the Template's, a day on screen. With no
+  tag on the days' level a day asks nothing.
+- **The ids.** The window gives each drawn row the block id and the placement id its copy
+  will take, one pair a day and Template row while the window lives (`lib/drawn-rows.ts`).
+  A drawn row is in no list the main process reads. It is drawn while the answer names it
+  and the list it stands in holds no row of its ids. The visible-rows model takes the drawn
+  rows merged into each list by position (`withDrawnRows`, in `usePageRows` for the day's
+  page and `useRowStructure` for a day's row and the rows under a drawn row), so the copy,
+  landing under the same ids, takes the drawn row's place with nothing remounted and the
+  caret kept. A long day read in parts shows its drawn rows as a group above the window
+  (`RANK.drawn`).
+- **A gesture makes the copy.** An edit at the key naming a drawn row gets `drawn` ops ahead
+  of its own (`DrawnOp`; `drawnAhead` in `services/drawn-edits.ts`, called by `editAtKey`):
+  one for the row, for each drawn row it stands under, and for the drawn rows above it in
+  its list, so the Template's order holds while some rows are written and some drawn. A row
+  placed among drawn rows makes those before its place and the one after it. The op lands
+  as a row made (`applyOutlineOps`, `drawnRowMade`) and the main process writes it through
+  the copying's own writer (`makeDrawnCopy`, `copyTemplateRow`), marked `:TEMPLATE_TAG:`
+  and `:TEMPLATE_SOURCE:`, refusing a row the day's tag doesn't give, a second copy, a
+  declined row and a parent that is no copy of the source's parent. Its undo is the undo of
+  a row's making (`trash` with `made`), which takes the copy away for good, and the row is
+  drawn again.
+- **The other writes.** A write that goes the main process's way makes the copy first
+  (`makingDrawnRows` in `services/drawn-writes.ts`, a wrapper over the data service and the
+  `record*` helpers with the list of writes that name a row), in one undo step with the
+  write (`historyStore.batch`). Typing and a note call `makeDrawn` before their save, and
+  typing's copy joins the typing's undo step. A drawn row's page opens once its copy is made
+  (`openingRow`).
+- **A delete** makes the row's copy alone and trashes it, which records the decline
+  (`:TEMPLATE_DELETED:` on the day, `template-declines.ts`): `templateTargetOf` takes a day
+  carrying the tag from its level as the node its copies belong to.
+
+**Rules.** A new write that names a row by its block or placement joins `NAMES_A_ROW`
+(`drawn-writes.ts`), or a drawn row reaches the main process under ids it holds no row for
+and is refused. A new op of `OutlineOp` says in `namedBy` (`drawn-edits.ts`) which rows it
+names and where it places. Nothing writes a drawn row but a gesture on it.
+
+**Tests.** `drawn-template.test.ts` (the answer writes nothing; no month, year or own-tag
+day; a copy writes the day and reads back as the window landed it; a nested row; a second
+copy refused; undo; the decline; a lineage's rows; a seeded walk of makings, deletes, undos
+and own rows over four days, each Template row in one state after every step, the index
+equal to a load's); `src/services/drawn-edits.test.ts` (the kept ids, the merge by
+position, which rows an edit makes, the wrapped writes, a refusal, typing's step, a page
+opened); `e2e/calendar-template.spec.ts` (drawn rows and untouched files, typing as one
+undo step, a relaunch on the kept index, Enter, a tick, a delete, a load of the files, the
+tag taken off, a page opened).
+
 ## The phone's snapshot and captures
 
 The phone reads the graph from `.aleph/snapshot.json`, which the desktop builds on a
@@ -1744,7 +1805,9 @@ runs it through the same services in one transaction and refuses it whole when
 the window's rows were stale. A rule returns null for anything it can't make
 exactly, and the gesture goes the way above. `outline-edit.test.ts` holds each
 rule to the main process's read over a random walk: a gesture or a write path a
-rule reaches joins it. A Duplicate of rows a plain copy leaves (tags, fields,
+rule reaches joins it. A row a day draws from no block is made by a `drawn` op ahead
+of the gesture's own (The Calendar's level tags, The Template rows a day draws),
+held by `drawn-template.test.ts`'s walk. A Duplicate of rows a plain copy leaves (tags, fields,
 dates, a view) goes as one copy op (`copyEdit`, `CopyOp`), which the main process
 runs through the paste's own code (`copyRowsAt` in `paste-rows.ts`) with the
 window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).

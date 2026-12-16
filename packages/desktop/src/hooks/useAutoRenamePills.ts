@@ -1,3 +1,4 @@
+import { drawnEntry } from '../lib/drawn-rows.js'
 import { useContext, useEffect } from 'react'
 import { DataVersionContext } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
@@ -41,7 +42,8 @@ export function useAutoRenamePills(
     // so this side-effect doesn't enter the user's undo stack — the user
     // didn't perform the edit; the auto-rename is a passive sync.
     const persistContainingContent = () => {
-      if (!containingBlockId) return
+      // A row its day draws from no block follows its Template row's text, and is written by no upkeep.
+      if (!containingBlockId || drawnEntry(containingBlockId) !== undefined) return
       const canonical = serializeEditorDOM(el)
       void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => { bump() }).catch((e: unknown) => { console.error('[pills] saving a renamed pill failed', e) })
     }

@@ -1130,7 +1130,7 @@ export function applyOutlineOps(
   for (const op of ops) {
     if (op.kind === 'move') applyMove(op, held)
     else if (op.kind === 'reify') applyReify(op, held)
-    else if (op.kind === 'create') applyCreate(op, held)
+    else if (op.kind === 'create' || op.kind === 'drawn') applyCreate(op, held)
     else if (op.kind === 'text') applyText(op, held)
     else if (op.kind === 'trash') applyTrash(op, held)
     else if (op.kind === 'task') applyTask(op, held)
@@ -1464,7 +1464,7 @@ function placedBy(ops: readonly OutlineOp[]): Array<{ into: string | null; place
   return ops.flatMap((op) =>
     op.kind === 'copy'
       ? op.made.map((m) => ({ into: m.parentId, placementId: m.placementId }))
-      : [{ into: op.kind === 'move' ? op.to.parentId : op.kind === 'restore' || op.kind === 'create' ? op.parentId : null, placementId: 'placementId' in op ? op.placementId : null }],
+      : [{ into: op.kind === 'move' ? op.to.parentId : op.kind === 'restore' || op.kind === 'create' || op.kind === 'drawn' ? op.parentId : null, placementId: 'placementId' in op ? op.placementId : null }],
   )
 }
 

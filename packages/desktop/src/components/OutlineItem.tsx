@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { isDrawnTemplate } from '../lib/tag-slots.js'
 import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
+import { DrawnRowsProvider } from '../hooks/useDrawnTemplate.js'
 import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
 import { TaskCheckbox } from './TaskCheckbox.js'
 import { BlockTitleText } from './BlockTitleText.js'
@@ -448,7 +449,7 @@ function OutlineItemRow(props: OutlineItemProps) {
           arrives: valuesArrive,
         }
 
-  return (
+  const row = (
     <ListFilterContext.Provider value={filterHere}>
       <BlockRowShell
         {...(isSearchKind ? { itemRef: searchRegionRef } : {})}
@@ -946,6 +947,8 @@ function OutlineItemRow(props: OutlineItemProps) {
       />
     </ListFilterContext.Provider>
   )
+  // A day's rows take the Template rows it draws from no block (docs/plans/calendar-tags.md, part 3).
+  return structure.drawsOwn ? <DrawnRowsProvider value={structure.drawnRows}>{row}</DrawnRowsProvider> : row
 }
 
 // --- the row, memoized ----------------------------------------------------------

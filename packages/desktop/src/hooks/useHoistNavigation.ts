@@ -1,3 +1,4 @@
+import { openingRow } from './useDrawnTemplate.js'
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ActivityVia, CalendarPath } from '@aleph/shared'
 import { morphOrigin, recordMorphOrigin, rekeyMorphOrigin } from '../lib/hoist-morph.js'
@@ -280,7 +281,9 @@ export function useHoistNavigation({ rootId, initialHoistId, initialHoistStack, 
       // In the continuous calendar a row's walk runs through its day's year
       // and month, which the list leaves out of the page (VZ2).
       const above = within !== null && within.length > 0 ? (dayStreamRef.current?.pathTo(present(within[0])) ?? null) : null
-      void hoist(blockId, within === null ? [] : above !== null ? [...above, ...within] : [...hoistStackRef.current, hoistedRef.current, ...within])
+      const path = within === null ? [] : above !== null ? [...above, ...within] : [...hoistStackRef.current, hoistedRef.current, ...within]
+      // A row its day draws from no block: its copy first, the page then has a block to show.
+      openingRow(blockId, () => void hoist(blockId, path))
     },
     [hoist, dayStreamRef],
   )

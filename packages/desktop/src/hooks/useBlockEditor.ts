@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
+import { makeDrawn } from '../services/drawn-edits.js'
+import { drawnEntry } from '../lib/drawn-rows.js'
 import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   caretInInlineCode,
@@ -243,6 +245,8 @@ export function useBlockEditor({
         // A typing save: a rename's labels wait for the edit to end
         // (`settleLabels`, docs/plans/other-names.md).
         labelsDeferred.current = true
+        // A row its day draws from no block: its copy first, undone with the typing (`drawn-edits.ts`).
+        if (drawnEntry(blockId) !== undefined) await makeDrawn([blockId], { typing: blockId, live: content })
         const stored = await rawLocalDataService.updateBlock(blockId, formulaRef.current?.kept(content) ?? content, null, { labelsLater: true })
         outsideStored.current(stored.content)
       } catch (err) {
@@ -317,6 +321,7 @@ export function useBlockEditor({
       void (async () => {
         savesInFlight.current++
         try {
+          if (drawnEntry(blockId) !== undefined) await makeDrawn([blockId], { live: content })
           const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true, origin })
           outsideStored.current(stored.content)
         } finally {

@@ -40,6 +40,7 @@ beforeEach(() => {
     landEdit: vi.fn(() => 7),
     settleEdit: vi.fn<LandingBridge['settleEdit']>(),
     editRows: vi.fn(() => undefined),
+    shownList: () => undefined,
   }
   setBumpBridge(bridge)
   record = vi.spyOn(historyStore, 'recordStep')
