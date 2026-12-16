@@ -2,7 +2,7 @@
 
 Plan for `macedotavares/aleph-backlog#1576`. Planned 2026-12-16 on `claude/trusting-bell-j2qh2p` at c6865af (equal to `main`), root `package.json` version 0.1.74, `LOAD_VERSION` 40. Planner: Opus, high effort, in a cloud session, in place of the routing line's Fable, which was unavailable (it needed usage credits). Nothing was changed while planning but this file; a read-only probe of the statement the plan adds ran in the scratchpad (section 8).
 
-Two answers are the user's (ASK FIRST, section 6). Steps 0 to 4 and 6 are the same for every answer; step 1 applies the first answer and step 5 the second. Every string in this plan is a draft: `docs/voice-and-words.md` says a cloud session drafts none and hands them to a session on the Mac, which passes them through the ux-writing skill before step 5.
+Two answers were the user's (ASK FIRST, section 6), both given on 2026-12-16: 1, A, the link's rule; 2, yes, `#` opens the tags. The user accepted D2 and D3 the same day. Step 1 applies the first answer and step 5 the second. Every string in this plan is a draft: `docs/voice-and-words.md` says a cloud session drafts none and hands them to a session on the Mac, which passes them through the ux-writing skill before step 5.
 
 The examples are invented: an `#invoice` tag with Unit price and Quantity, a `#meeting` tag with a Date, a `#project` with a Rate.
 
@@ -161,7 +161,7 @@ Each is settled unless section 6 asks it. The first nine are the item's leans.
 
 **D9. The stored form (lean 9): confirmed.** `PARENT` and `ANCESTOR` in capitals, English only; the canonical rewrite capitalises them as it does every word and function. A tag argument is a link to the tag's block, `ANCESTOR([[id:…][meeting]])`; the link is by id, so a rename keeps it, and the label follows as every link's does. `THIS[@F]`, `PARENT[@F]`, `ANCESTOR(…)[@F]` and `L[@F]` are new valid text; `[@F]` stays the short form of `THIS[@F]`, and the file keeps whichever was typed. `CHILDREN[@F]` and `ABOVE[@F]` stay a syntax error: neither names one node.
 
-**D10. `[F]` without `@` after `PARENT` and `ANCESTOR`:** the link's rule today, by section 6's ASK FIRST 1 (recommended A). Under every answer the picker writes the unmistakable spelling: `@` wherever the brackets read one node's own property (a place that takes one value), no `@` only where a list is taken.
+**D10. `[F]` without `@` after `PARENT` and `ANCESTOR`:** the link's rule today (section 6's ASK FIRST 1: A, your answer of 2026-12-16). Under every answer the picker writes the unmistakable spelling: `@` wherever the brackets read one node's own property (a place that takes one value), no `@` only where a list is taken.
 
 **D11. The grammar.**
 - `PARENT` joins `FormulaWord` and `FORMULA_WORDS`: a bare word, a positional word like `THIS`.
@@ -234,7 +234,9 @@ The value or properties read on the node found travel as today, through `values`
 
 ---
 
-## 6. ASK FIRST
+## 6. ASK FIRST (answered 2026-12-16)
+
+Both answered by the user on 2026-12-16: question 1, **A, the link's rule**, after the worked example of an invoice whose own Total is 450 and whose lines' Totals are 300 and 180 (`=PARENT[Total]` 450, `=SUM(PARENT[Total])` 480); question 2, **yes**. The sections below are kept as they were asked.
 
 ### 1. What `PARENT[Total]` means, with no `@`
 
@@ -518,6 +520,8 @@ Found while planning, for the main session:
 
 ## 15. Open questions
 
-1. ASK FIRST 1, what `PARENT[Total]` means with no `@`: A (the link's rule), B (strict everywhere, with a rewrite of your formulas) or C (strict for the new words only). Recommended: A.
-2. ASK FIRST 2, `#` for a tag in a formula: yes or no. Recommended: yes.
-3. Two of the item's leans are replaced, for you to object to if you disagree: D2 (`PARENT` in a value that is a formula is the holder's parent, since THIS is already the holder) and D3 (no second argument until #1620 builds node places).
+None left. Answered 2026-12-16 by the user:
+
+1. ASK FIRST 1, what `PARENT[Total]` means with no `@`: **A, the link's rule.**
+2. ASK FIRST 2, `#` for a tag in a formula: **yes.**
+3. The two replaced leans, D2 (`PARENT` in a value that is a formula is the holder's parent) and D3 (no second argument until #1620 builds node places): **accepted.**
