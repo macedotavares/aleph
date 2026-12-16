@@ -4734,13 +4734,6 @@ span.file-chip-thumb {
   opacity: 1;
 }
 
-/* A page's cover runs under the bar from the pane's top (D164): the bar has
-   something to sit on at rest, as over the Graph and the Map, so it carries
-   its material while the cover is there, and its buttons keep their ground. */
-.app-layout:has(.app-main:not(.app-main--side) .page-cover) .main-titlebar::before {
-  opacity: 1;
-}
-
 /* The sticky trail holds under the buttons: the band takes its line, one
    band, and what the browser scrolls to stops under it. A trail with
    controls takes the room under them too. */
@@ -5255,7 +5248,7 @@ span.file-chip-thumb {
 
 .app-main-inner {
   /* The room above a page's first line, named so a page's cover can pull up
-     over it to the pane's top (`.page-cover-place`). */
+     over it to the title bar's edge (`.page-cover-place`). */
   --main-inner-top: 16px;
   padding: var(--main-inner-top) 24px 48px 24px;
   /* The page's width, a text setting (E2). */
@@ -8570,19 +8563,20 @@ button.day-heading-label:hover {
   max-width: calc(100% - 96px - 2 * var(--space-1) - var(--space-3));
 }
 
-/* A page's cover (D164): a band at the page's top, flush against the
-   pane's, under the frosted title bar, bled from the page's column to the
-   main column's width (`PageCover`), the picture cropped to fill it, the
-   page's path and title under it. Its place pulls up by the pane's top
-   inset and takes it again, so a page with no cover sits where it always
-   did; with a cover the place grows by the band, 30% of the window's
-   height within 120 and 280 px below the title bar. The band clips as the
+/* A page's cover (D164): a band at the page's top, flush against the title
+   bar's bottom edge and never under it (the pane's own top in the side
+   pane), bled from the page's column to the main column's width
+   (`PageCover`), the picture cropped to fill it, the page's path and title
+   under it. Its place pulls up to the bar's edge and takes that room
+   again, so a page with no cover sits where it always did; with a cover
+   the place grows by the band, 30% of the window's height within 120 and
+   280 px. The band clips as the
    place opens and closes (motion rule 4: `base` to open, `quick` to close,
    at once when the page opens and under reduced motion). The band holds
    the sunken tint until the picture has decoded. Its tools show at its
    bottom right under the pointer, and while one has focus. */
 .page-cover-place {
-  --cover-inset: calc(var(--chrome-inset) + var(--main-inner-top));
+  --cover-inset: calc(var(--chrome-inset) - var(--chrome-band) + var(--main-inner-top));
   --cover-height: clamp(120px, 30vh, 280px);
   position: relative;
   height: var(--cover-inset);
@@ -8595,7 +8589,7 @@ button.day-heading-label:hover {
 }
 
 .page-cover-place[data-open] {
-  height: calc(var(--cover-inset) + var(--cover-height));
+  height: calc(var(--cover-height) + var(--main-inner-top));
 }
 
 .page-cover-place[data-settled] {
@@ -8617,7 +8611,7 @@ button.day-heading-label:hover {
   top: 0;
   right: 0;
   left: 0;
-  height: calc(var(--chrome-inset) + var(--cover-height));
+  height: var(--cover-height);
   background: var(--surface-sunken);
 }
 

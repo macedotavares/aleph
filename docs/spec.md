@@ -973,9 +973,9 @@ The workspace is a tree, and a graph, of blocks. A block has:
   Picked from the Settings emoji panel by Add icon beside View, a click on
   the icon, Icon… in a row's menu or "Add icon…" in the palette; Remove
   takes it away. Written as `:ICON:`. **A cover**, a picture in a band
-  at the page's top, flush under the title bar, its path and title under
-  it, across the main column, 30% of the window's height within 120 and
-  280 px below the bar, cropped to fill it: chosen with Add cover
+  at the page's top, flush against the title bar's bottom edge, its path
+  and title under it, across the main column, 30% of the window's height
+  within 120 and 280 px, cropped to fill it: chosen with Add cover
   beside Add icon or "Add cover…" in the palette, or an image dropped on
   the title or the band, copied into the folder's `assets/`; Change cover
   and Remove under the pointer. Written as `:COVER: [[file:assets/…]]`.

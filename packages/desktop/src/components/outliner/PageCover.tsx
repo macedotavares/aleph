@@ -11,12 +11,12 @@ import { Button } from '../buttons/Button.js'
 import { Icon } from '../Icon.js'
 
 // A page's cover (docs/plans/page-icons-and-covers.md, design-system D164):
-// a band at the page's top, flush against the pane's (under the frosted
-// title bar), across the main column from the sidebar's edge to the
+// a band at the page's top, flush against the title bar's bottom edge and
+// never under it, across the main column from the sidebar's edge to the
 // window's, the picture cropped to fill it; the page's path and title under
 // it. Under the pointer, Change cover and Remove at its bottom right. Its
-// place takes the pane's top inset whether or not there is a cover, so the
-// page below sits where it always does; the place grows by the band's height
+// place takes the room from the bar's edge to the page's first line whether
+// or not there is a cover, so the page below sits where it always does; the place grows by the band's height
 // when a cover comes and shrinks when it goes (a CSS transition, at once
 // when the page opens). The picture fades in once decoded, the band holding
 // its tint until then, and a new one cross-fades over the old. An image
@@ -79,7 +79,7 @@ function CoverPicture({ path }: { path: string }) {
   )
 }
 
-/** The cover at a page's top, when it has one; its place, the pane's top inset, when it has none. */
+/** The cover at a page's top, when it has one; its place, the room above the page's first line, when it has none. */
 export function PageCover({ blockId }: { blockId: string }) {
   const { block } = useBlock(blockId)
   const actions = useCoverActions()

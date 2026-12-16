@@ -101,7 +101,7 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           onHoistFocused={hoistFocusedBlock}
           onUnhoist={unhoistOneLevel}
         >
-          {/* A node's page opens with its cover, flush against the pane's top, its path under it, directly above the title (your word, 2026-12-16). */}
+          {/* A node's page opens with its cover, flush against the title bar's bottom edge, its path under it, directly above the title (your word, 2026-12-16). */}
           {hoistTitled && <PageCover key={`cover:${hoistedBlockId}`} blockId={hoistedBlockId} />}
           {/* A past page's bar first, above its path (your Inbox, 2026-10-18). */}
           {historyOpen && <HistoryBar />}

@@ -31,7 +31,7 @@ const mainRow = (page: Page, id: string): Locator => main(page).locator(`.outlin
 const band = (page: Page): Locator => main(page).locator('.page-cover')
 const picture = (page: Page): Locator => band(page).locator('.page-cover-picture').last()
 
-/** The opacity of the title bar's frosted band (`.main-titlebar::before`). */
+/** The opacity of the title bar's frosted band (`.main-titlebar::before`): the bar is clear while nothing is under it. */
 const barBand = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const bar = document.querySelector('.main-titlebar')
@@ -120,17 +120,20 @@ test('a cover from the file chooser opens above the title across the main column
         return crumbs.getBoundingClientRect().top - scroller.getBoundingClientRect().top - parseFloat(getComputedStyle(scroller).paddingTop)
       })
     const bare = await crumbsAt()
-    // Its empty place pulls up to the pane's top and takes the same room again: what follows sits where it always did.
+    // Its empty place pulls up to the title bar's edge and takes the same room again: what follows sits where it always did.
     const place = await page.evaluate(() => {
       const scroller = document.querySelector<HTMLElement>('.app-main:not(.app-main--side)')
       const at = scroller?.querySelector('.page-cover-place')
-      if (!scroller || !at) throw new Error('no place')
+      const bar = document.querySelector('.main-titlebar')
+      if (!scroller || !at || !bar) throw new Error('no place')
       const top = scroller.getBoundingClientRect().top + scroller.clientTop
+      const barBottom = parseFloat(getComputedStyle(bar, '::before').height)
       const box = at.getBoundingClientRect()
-      return { top: box.top - top, height: box.height, inset: parseFloat(getComputedStyle(scroller).paddingTop) + 16 }
+      return { top: box.top - top, barBottom, height: box.height, room: parseFloat(getComputedStyle(scroller).paddingTop) + 16 - barBottom }
     })
-    expect(Math.abs(place.top)).toBeLessThan(1)
-    expect(place.height).toBeCloseTo(place.inset, 0)
+    expect(place.barBottom).toBeGreaterThan(20)
+    expect(Math.abs(place.top - place.barBottom)).toBeLessThan(1)
+    expect(place.height).toBeCloseTo(place.room, 0)
     await chooserAnswers(ws, [dawn])
     await main(page).locator('.hoist-title-wrapper').hover()
     await main(page).locator('.page-add-cover').click()
@@ -142,26 +145,28 @@ test('a cover from the file chooser opens above the title across the main column
     await expect.poll(() => drawerOf(ws, TRIP)).toContain(':COVER: [[file:assets/dawn.png]]')
     await expect(main(page).locator('.page-add-cover')).toHaveCount(0)
 
-    // Flush against the pane's top, under the title bar, 30% of the window's
-    // height within 120 and 280 px below the bar, from the sidebar's edge to
-    // the main column's right edge; the page's path under it, directly above
-    // the title.
+    // Flush against the title bar's bottom edge, never under it, 30% of the
+    // window's height within 120 and 280 px, from the sidebar's edge to the
+    // main column's right edge; the page's path under it, directly above the
+    // title.
     const geometry = await page.evaluate(() => {
       const scroller = document.querySelector<HTMLElement>('.app-main:not(.app-main--side)')
       const cover = scroller?.querySelector('.page-cover')
       const crumbs = scroller?.querySelector('.breadcrumb-bar')
       const title = scroller?.querySelector('.hoist-title-wrapper')
       const sidebar = document.querySelector('.sidebar')
-      if (!scroller || !cover || !crumbs || !title) throw new Error('no band, path or title')
+      const bar = document.querySelector('.main-titlebar')
+      if (!scroller || !cover || !crumbs || !title || !bar) throw new Error('no band, path, title or bar')
       const b = cover.getBoundingClientRect()
       const s = scroller.getBoundingClientRect()
       const c = crumbs.getBoundingClientRect()
       return {
         top: b.top - (s.top + scroller.clientTop),
+        barBottom: parseFloat(getComputedStyle(bar, '::before').height),
         scrolled: scroller.scrollTop,
         left: b.left,
         right: b.right,
-        belowBar: b.height - parseFloat(getComputedStyle(scroller).paddingTop),
+        height: b.height,
         bottom: b.bottom,
         crumbsTop: c.top,
         crumbsBottom: c.bottom,
@@ -172,15 +177,15 @@ test('a cover from the file chooser opens above the title across the main column
       }
     })
     expect(geometry.scrolled).toBe(0)
-    expect(Math.abs(geometry.top)).toBeLessThan(1)
-    expect(geometry.belowBar).toBeCloseTo(Math.min(280, Math.max(120, geometry.windowHeight * 0.3)), 0)
+    expect(Math.abs(geometry.top - geometry.barBottom)).toBeLessThan(1)
+    expect(geometry.height).toBeCloseTo(Math.min(280, Math.max(120, geometry.windowHeight * 0.3)), 0)
     expect(geometry.bottom).toBeLessThanOrEqual(geometry.crumbsTop)
     expect(geometry.crumbsBottom).toBeLessThanOrEqual(geometry.titleTop)
     expect(geometry.titleTop - geometry.crumbsBottom).toBeLessThan(24)
     expect(Math.abs(geometry.left - geometry.sidebarRight)).toBeLessThan(2)
     expect(Math.abs(geometry.right - geometry.mainRight)).toBeLessThan(1)
-    // The title bar carries its frosted band over the cover, at rest.
-    await expect.poll(() => barBand(page)).toBe('1')
+    // Nothing is under the title bar at rest: it stays clear.
+    expect(await barBand(page)).toBe('0')
     await page.mouse.move(10, 880)
     await expect(band(page).locator('.page-cover-tools')).toHaveCSS('opacity', '0')
     await page.screenshot({ path: 'test-results/page-covers-band.png' })
@@ -198,8 +203,6 @@ test('a cover from the file chooser opens above the title across the main column
     await band(page).getByRole('button', { name: 'Remove' }).click()
     await expect(band(page)).toHaveCount(0)
     await expect.poll(crumbsAt).toBeCloseTo(bare, 0)
-    // With nothing under it, the bar is clear again.
-    await expect.poll(() => barBand(page)).toBe('0')
     await expect.poll(() => drawerOf(ws, TRIP)).not.toContain(':COVER:')
 
     // Undo brings each back in turn; redo takes them forward again.

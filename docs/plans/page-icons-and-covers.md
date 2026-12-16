@@ -41,16 +41,14 @@ Part 3a, as built (design-system D164): `set_node_cover` beside the icon's
 channel, the main process's own chooser (`aleph:pick_cover`, one picture,
 copied into `assets/` as an attachment is), History's `setNodeCover` step,
 and `PageCover`, which `Outliner` mounts first on a node's page: a band
-flush against the pane's top, under the title bar, the page's path and
-title under it (your word of 2026-12-16: "The cover must be flush against
-the top, and the breadcrumb directly above the title"), bled from the
+flush against the title bar's bottom edge, the page's path and title under
+it (your words of 2026-12-16: "The cover must be flush against the top,
+and the breadcrumb directly above the title", then "flush against the
+bottom of the title bar, not partially obscured by it"), bled from the
 page's column to the main column by measure (`.app-main` may take no
-containment, so no container query). Its place pulls up by the pane's top
-inset and takes it again, so a page with none sits as it did; it grows by
-the band in a CSS transition of its height. The title bar carries its
-frosted band while a cover is under it, as over the Graph and the Map: the
-bar's buttons sat on the bare picture without it (your note of the same
-day). Add cover
+containment, so no container query). Its place pulls up to the bar's edge
+and takes that room again, so a page with none sits as it did; it grows by
+the band in a CSS transition of its height. The bar stays clear at rest. Add cover
 beside Add icon (Fluent's `image`, added to the set); Change cover and
 Remove at the band's bottom right; "Add cover…", "Change cover…" and
 "Remove cover" in the palette; an image dropped on the title or the band
@@ -134,10 +132,11 @@ Tabs layout's tabs. The Graph's labels, the sort and the search use the name
 alone. A click on the icon on its page opens the emoji panel, which gains
 Remove in its footer.
 
-**The cover.** A band across the page's top, flush against the pane's under
-the title bar, the main column's full width and 30% of the window's height
-(at least 120 px, at most 280) below the bar, the page's path and title
-under it, the path directly above the title (your word of 2026-12-16). Add cover opens the file chooser for an image; an image
+**The cover.** A band across the page's top, flush against the title bar's
+bottom edge and never under it, the main column's full width and 30% of
+the window's height (at least 120 px, at most 280), the page's path and
+title under it, the path directly above the title (your words of
+2026-12-16). Add cover opens the file chooser for an image; an image
 file dropped on the title or the band sets the cover, or replaces it. Under
 the pointer, three ghost buttons at the band's bottom right: Change cover
 (the file chooser again), Reposition, Remove. Reposition lets you drag the
