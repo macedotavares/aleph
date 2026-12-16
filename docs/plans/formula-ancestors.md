@@ -513,7 +513,7 @@ Known limits, accepted: the error's words name the first `PARENT` or `ANCESTOR` 
 
 Found while planning, for the main session:
 - #1620's body says `[[Node]][Field]` reads across rows, so nothing reads one node's own property. The evaluator reads a node's own property where one value is taken (section 3), and the picker offers it for a node with no rows. #1620's plan starts from that.
-- #1562's plan names its design-system row D154; D154 to D157 have been used since, so it becomes D158.
+- #1562's plan names its design-system row D154; D154 to D157 have been used since, so it becomes D159.
 - `docs/plans/programmability.md`, fourth round, says `[@Price]` is `THIS[Price]` written short; the answer of 2026-12-15 makes it `THIS[@Price]`. A plan is history; spec §6.8 gets the current rule in step 8.
 
 ---
