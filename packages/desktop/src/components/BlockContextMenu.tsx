@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
 import { ContextMenu } from './ContextMenu.js'
 import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
@@ -110,125 +110,180 @@ export interface BlockMenuEntry {
 
 type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
 
+/** Entries the menu draws together, a divider between one group and the next. */
+type MenuGroup = BlockMenuEntry[]
+
+/**
+ * A block's menu entries by the part of the menu that draws them (backlog
+ * #1625, docs/plans/row-menu-columns.md), each part's groups in order and a
+ * group with no entry left out.
+ *
+ * The groups, by theme (your ask, 2026-10-09, the menu had grown too long
+ * to scan): the pill under the pointer, and a web link's own (`lead`, across
+ * the menu, first); what the block holds, what it is and where it sits
+ * (`change`, the left column); where to see it (`see`, the right column);
+ * the surface's own entries, and Delete (`end`, across the menu, last).
+ */
+export interface BlockMenuLayout {
+  lead: MenuGroup[]
+  change: MenuGroup[]
+  see: MenuGroup[]
+  end: MenuGroup[]
+}
+
+type Add = (id: string, label: string, run: (() => void | Promise<void>) | undefined, extra?: Partial<BlockMenuEntry>) => void
+
+export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
+  const groups = (...fills: Array<(add: Add) => void>): MenuGroup[] =>
+    fills.flatMap((fill) => {
+      const group: MenuGroup = []
+      fill((id, label, run, extra = {}) => {
+        if (run && p.offers?.(id) !== false) group.push({ id, label, run: () => void run(), ...extra })
+      })
+      return group.length > 0 ? [group] : []
+    })
+  const many = (n: number | undefined): n is number => n !== undefined && n > 1
+  return {
+    lead: groups(
+      // The pill the menu opened on: its label, and the row's fields it can fill.
+      (add) => {
+        if (!p.onEditLinkLabel) return
+        add('edit-label', 'Edit label', p.onEditLinkLabel)
+        p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, e.label, e.run) })
+      },
+      // A web link's row: its link's own, together (your Inbox of 2026-11-17).
+      (add) => { for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.label, item.onSelect) },
+    ),
+    change: groups(
+      // What the block holds.
+      (add) => {
+        add('add-tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
+        add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote, { keys: 'Alt+Enter' })
+        add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox, { keys: 'Mod+Enter' })
+        add('attach-file', 'Attach file…', p.onAttachFile)
+        add('other-names', 'Other names…', p.onOtherNames)
+      },
+      // What it is.
+      (add) => {
+        add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
+        add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
+        add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
+        add('turn-into-text', 'Turn into text', p.onTurnIntoText)
+        add('language', 'Language…', p.onPickLanguage)
+      },
+      // Where it sits.
+      (add) => {
+        add('move-to', many(p.batchCount) ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
+        add('bring-back', 'Bring back on…', p.onBringBack)
+        add('duplicate', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate, { keys: 'Mod+D' })
+        add('wrap', many(p.batchCount) ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
+        add('unwrap', 'Unwrap', p.onUnwrap)
+      },
+    ),
+    see: groups((add) => {
+      add('view', 'View…', p.onView)
+      // The modifier a click opens it with, from a link, a pill or a bullet's
+      // double click: Cmd a new tab, Shift the other pane (W1, W3).
+      add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab, { clickKeys: 'Mod' })
+      add('open-to-side', 'Open to the side', p.onOpenToSide, { clickKeys: 'Shift' })
+      add('open-in-main-view', 'Open in main view', p.onOpenInMainView, { clickKeys: 'Shift' })
+      add('pin', 'Pin to sidebar', p.onPin)
+      add('unpin', 'Unpin from sidebar', p.onUnpin)
+      add('show-in-graph', 'Show in graph', p.onShowInGraph)
+      add('connect', 'Connect…', p.onConnect)
+      add('history', 'History', p.onShowHistory)
+      add('copy-link', 'Copy link', p.onCopyLink)
+    }),
+    end: groups(
+      // The surface's own.
+      (add) => {
+        for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect, extra.content === undefined ? {} : { content: extra.content })
+      },
+      (add) => { add('delete', p.deleteLabel ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete }) },
+    ),
+  }
+}
+
+/** Groups in order, `'divider'` between one and the next. */
+function withDividers(groups: MenuGroup[]): Array<BlockMenuEntry | 'divider'> {
+  return groups.flatMap((group, i) => (i === 0 ? group : ['divider' as const, ...group]))
+}
+
 /**
  * A block's menu entries, in order, `'divider'` between the groups: the one
  * list the right-click menu draws and the palette and `/` read (K1,
  * docs/plans/command-palette.md), so an entry added here reaches all three.
- *
- * The groups, by theme (your ask, 2026-10-09, the menu had grown too long
- * to scan): the pill under the pointer; what the block holds (a tag, a
- * note, a checkbox, a file, its other names); what it is (the kinds); where
- * it sits (Move to…, Duplicate); where to see it (its list's view, a tab or
- * pane, the sidebar, the graph, its history); the surface's own entries;
- * and Delete. A group with no entry draws no divider.
+ * The menu draws it in parts (`blockMenuLayout`); the order is the same.
  */
 export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider'> {
-  const out: Array<BlockMenuEntry | 'divider'> = []
-  const add = (id: string, label: string, run: (() => void | Promise<void>) | undefined, extra: Partial<BlockMenuEntry> = {}) => {
-    if (run && p.offers?.(id) !== false) out.push({ id, label, run: () => void run(), ...extra })
-  }
-  const group = (fill: () => void) => {
-    const at = out.length
-    fill()
-    if (out.length > at) out.push('divider')
-  }
-  // The pill the menu opened on: its label, and the row's fields it can fill.
-  group(() => {
-    if (!p.onEditLinkLabel) return
-    add('edit-label', 'Edit label', p.onEditLinkLabel)
-    p.setFieldEntries?.forEach((e, i) => { add(`set-field-${i}`, e.label, e.run) })
-  })
-  // A web link's row: its link's own, together (your Inbox of 2026-11-17).
-  group(() => {
-    for (const item of p.linkItems ?? []) add(`link-${item.label}`, item.label, item.onSelect)
-  })
-  // What the block holds.
-  group(() => {
-    add(
-      'add-tag',
-      p.addTagMultiCount && p.addTagMultiCount > 1 ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag',
-      p.onAddTag,
-    )
-    add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote, { keys: 'Alt+Enter' })
-    add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox, { keys: 'Mod+Enter' })
-    add('attach-file', 'Attach file…', p.onAttachFile)
-    add('other-names', 'Other names…', p.onOtherNames)
-  })
-  // What it is.
-  group(() => {
-    add('turn-into-search', 'Turn into search node', p.onTurnIntoSearch)
-    add('turn-into-plain', 'Turn into plain block', p.onTurnIntoPlain)
-    add('turn-into-code', 'Turn into code block', p.onTurnIntoCode)
-    add('turn-into-text', 'Turn into text', p.onTurnIntoText)
-    add('language', 'Language…', p.onPickLanguage)
-  })
-  // Where it sits.
-  group(() => {
-    add('move-to', p.batchCount && p.batchCount > 1 ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
-    add('bring-back', 'Bring back on…', p.onBringBack)
-    add(
-      'duplicate',
-      p.batchCount !== undefined && p.batchCount > 1 ? `Duplicate ${p.batchCount} blocks` : 'Duplicate',
-      p.onDuplicate,
-      { keys: 'Mod+D' },
-    )
-    add('wrap', p.batchCount !== undefined && p.batchCount > 1 ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
-    add('unwrap', 'Unwrap', p.onUnwrap)
-  })
-  // Where to see it.
-  group(() => {
-    add('view', 'View…', p.onView)
-    // The modifier a click opens it with, from a link, a pill or a bullet's
-    // double click: Cmd a new tab, Shift the other pane (W1, W3).
-    add('open-in-new-tab', 'Open in new tab', p.onOpenInNewTab, { clickKeys: 'Mod' })
-    add('open-to-side', 'Open to the side', p.onOpenToSide, { clickKeys: 'Shift' })
-    add('open-in-main-view', 'Open in main view', p.onOpenInMainView, { clickKeys: 'Shift' })
-    add('pin', 'Pin to sidebar', p.onPin)
-    add('unpin', 'Unpin from sidebar', p.onUnpin)
-    add('show-in-graph', 'Show in graph', p.onShowInGraph)
-    add('connect', 'Connect…', p.onConnect)
-    add('history', 'History', p.onShowHistory)
-    add('copy-link', 'Copy link', p.onCopyLink)
-  })
-  // The surface's own.
-  group(() => {
-    for (const extra of p.extraItems ?? []) add(`extra-${extra.label}`, extra.label, extra.onSelect, extra.content === undefined ? {} : { content: extra.content })
-  })
-  add('delete', p.deleteLabel ?? 'Delete block', p.onDelete, { destructive: true, disabled: !p.canDelete })
-  if (out.at(-1) === 'divider') out.pop()
-  return out
+  const { lead, change, see, end } = blockMenuLayout(p)
+  return withDividers([...lead, ...change, ...see, ...end])
 }
 
 // Floating menu shown on right-click of a block row. Wraps the generic
 // ContextMenu primitive so positioning, outside-click, and Escape are
 // handled uniformly across the app.
+//
+// It draws in two columns when the block has entries on both sides (backlog
+// #1625): what changes it on the left, where to see it on the right, each
+// entry in the same column every time. What is under the pointer leads
+// across both, and the surface's own entries and Delete close across both.
 export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextMenuProps) {
+  const { lead, change, see, end } = blockMenuLayout(entryProps)
+  const rows = (groups: MenuGroup[]) =>
+    withDividers(groups).map((entry, i) =>
+      entry === 'divider' ? <Divider key={`divider-${i}`} /> : <EntryRow key={entry.id} entry={entry} onClose={onClose} />,
+    )
+  const body: Array<{ part: string; node: ReactNode }> = []
+  if (lead.length > 0) body.push({ part: 'lead', node: rows(lead) })
+  if (change.length > 0 && see.length > 0) {
+    body.push({
+      part: 'columns',
+      node: (
+        <div className="block-context-menu-columns">
+          <div className="block-context-menu-column">{rows(change)}</div>
+          <div className="block-context-menu-column">{rows(see)}</div>
+        </div>
+      ),
+    })
+  } else if (change.length + see.length > 0) {
+    body.push({ part: 'list', node: rows([...change, ...see]) })
+  }
+  if (end.length > 0) body.push({ part: 'end', node: rows(end) })
   return (
     <ContextMenu x={x} y={y} onClose={onClose} className="block-context-menu">
-      {blockMenuEntries(entryProps).map((entry, i) =>
-        entry === 'divider' ? (
-          <div key={`divider-${i}`} className="block-context-menu-divider" />
-        ) : (
-          <button
-            key={entry.id}
-            className={`block-context-menu-item${entry.destructive ? ' destructive' : ''}`}
-            disabled={entry.disabled}
-            onMouseDown={(e) => { e.preventDefault() }}
-            onClick={() => {
-              if (entry.disabled) return
-              entry.run()
-              onClose()
-            }}
-          >
-            <span className="block-context-menu-label">{entry.content ?? entry.label}</span>
-            {/* Its key, as the palette lists it, or the modifier a click
-                takes to open a node elsewhere (2026-11-19). */}
-            {(entry.keys ?? entry.clickKeys) !== undefined && (
-              <span className="block-context-menu-shortcut">{formatKeys(present((entry.keys ?? entry.clickKeys)))}</span>
-            )}
-          </button>
-        ),
-      )}
+      {body.map(({ part, node }, i) => (
+        <Fragment key={part}>
+          {i > 0 && <Divider />}
+          {node}
+        </Fragment>
+      ))}
     </ContextMenu>
+  )
+}
+
+function Divider() {
+  return <div className="block-context-menu-divider" />
+}
+
+function EntryRow({ entry, onClose }: { entry: BlockMenuEntry; onClose: () => void }) {
+  return (
+    <button
+      className={`block-context-menu-item${entry.destructive ? ' destructive' : ''}`}
+      disabled={entry.disabled}
+      onMouseDown={(e) => { e.preventDefault() }}
+      onClick={() => {
+        if (entry.disabled) return
+        entry.run()
+        onClose()
+      }}
+    >
+      <span className="block-context-menu-label">{entry.content ?? entry.label}</span>
+      {/* Its key, as the palette lists it, or the modifier a click
+          takes to open a node elsewhere (2026-11-19). */}
+      {(entry.keys ?? entry.clickKeys) !== undefined && (
+        <span className="block-context-menu-shortcut">{formatKeys(present((entry.keys ?? entry.clickKeys)))}</span>
+      )}
+    </button>
   )
 }

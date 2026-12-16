@@ -3683,6 +3683,16 @@ Unwrap · Delete block
 / Delete N blocks / Remove from search. The browser's own context menu
 never appears.
 
+It draws in two columns (backlog #1625, 2026-12-16,
+`docs/plans/row-menu-columns.md`): what changes the block on the left (what
+it holds, what it is, where it sits), where to see it on the right (View…,
+the Open entries, Pin, Show in graph, Connect…, History, Copy link), each
+entry always in its column. A pill's or a web link's own entries lead
+across both columns, and the surface's own entries and Delete close across
+both. A menu with entries on one side only, and any menu in a window under
+560 px wide, is one column. The palette and `/` list the entries in the
+same order as before.
+
 **Bring back on…** (backlog #128, 2026-12-09) opens the date picker on
 today, the days before it closed. The day picked gets the row as its last
 row, its page made if it has none, and the row stays where it was: one node

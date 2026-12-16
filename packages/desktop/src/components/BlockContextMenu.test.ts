@@ -1,9 +1,12 @@
 // The row menu's entries as a surface offers them (`RowGestures.menuOffers`):
 // quick capture's window keeps what the row holds and Delete, and a group
-// left empty draws no divider.
+// left empty draws no divider. Then the parts the menu draws them in: two
+// columns when the block has entries on both sides (backlog #1625).
 
+import { createElement } from 'react'
+import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { blockMenuEntries } from './BlockContextMenu.js'
+import { BlockContextMenu, blockMenuEntries, blockMenuLayout } from './BlockContextMenu.js'
 
 const run = () => {}
 const every = {
@@ -55,5 +58,50 @@ describe('the row menu on a surface that offers some of it', () => {
 
   it('leaves no divider at the end when Delete is not offered', () => {
     expect(ids(blockMenuEntries({ ...every, offers: (id) => id === 'note' }))).toEqual(['note'])
+  })
+})
+
+describe('the parts the row menu draws its entries in', () => {
+  const groupIds = (groups: ReturnType<typeof blockMenuLayout>['change']) => groups.map((group) => group.map((e) => e.id))
+
+  it('puts what changes the block on the left, where to see it on the right, and Delete last', () => {
+    const { lead, change, see, end } = blockMenuLayout({ ...every, onEditLinkLabel: run, extraItems: [{ label: 'Restore', onSelect: run }] })
+    expect(groupIds(lead)).toEqual([['edit-label']])
+    expect(groupIds(change)).toEqual([
+      ['add-tag', 'note', 'checkbox', 'attach-file', 'other-names'],
+      ['turn-into-search', 'turn-into-code'],
+      ['move-to', 'bring-back', 'duplicate', 'wrap', 'unwrap'],
+    ])
+    expect(groupIds(see)).toEqual([['open-in-new-tab', 'pin', 'show-in-graph', 'history', 'copy-link']])
+    expect(groupIds(end)).toEqual([['extra-Restore'], ['delete']])
+  })
+
+  it('keeps the one list in the order it had, for the palette and `/`', () => {
+    const p = { ...every, onEditLinkLabel: run, extraItems: [{ label: 'Restore', onSelect: run }] }
+    const { lead, change, see, end } = blockMenuLayout(p)
+    const flat = [...lead, ...change, ...see, ...end].flatMap((group, i) => [...(i === 0 ? [] : ['|']), ...group.map((e) => e.id)])
+    expect(ids(blockMenuEntries(p))).toEqual(flat)
+  })
+
+  const drawn = (props: Parameters<typeof blockMenuEntries>[0]) => {
+    render(createElement(BlockContextMenu, { x: 10, y: 10, onClose: run, ...props }))
+    const menu = document.querySelector('.block-context-menu')
+    const column = (n: number) =>
+      [...(menu?.querySelectorAll(`.block-context-menu-column:nth-child(${n}) .block-context-menu-label`) ?? [])].map((el) => el.textContent)
+    return { columns: menu?.querySelectorAll('.block-context-menu-column').length, left: column(1), right: column(2) }
+  }
+
+  it('draws two columns when the block has entries on both sides', () => {
+    const { columns, left, right } = drawn(every)
+    expect(columns).toBe(2)
+    expect(left).toEqual(expect.arrayContaining(['Add tag', 'Turn into search node', 'Move to…', 'Duplicate']))
+    expect(right).toEqual(['Open in new tab', 'Pin to sidebar', 'Show in graph', 'History', 'Copy link'])
+    // Delete is in neither: it closes the menu across both.
+    expect([...left, ...right]).not.toContain('Delete block')
+  })
+
+  it('draws one column when the surface offers one side only', () => {
+    const offers = (id: string) => ['add-tag', 'note', 'checkbox', 'attach-file', 'delete'].includes(id)
+    expect(drawn({ ...every, offers }).columns).toBe(0)
   })
 })
