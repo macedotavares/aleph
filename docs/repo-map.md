@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 737, most imported first.
+Showing 50 of 739, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
@@ -18,14 +18,14 @@ Showing 50 of 737, most imported first.
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 47 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
-- `CODE_KIND` (const) packages/shared/src/types/block.ts, 33 files
+- `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
 - `Block` (interface) packages/shared/src/types/block.ts, 30 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
-- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 28 files
+- `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
-- `contentToPlainText` (function) packages/shared/src/row-text.ts, 25 files
+- `contentToPlainText` (function) packages/shared/src/row-text.ts, 26 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 23 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1673, most imported first.
+Showing 60 of 1674, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 147 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 124 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 148 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 125 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 53 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 40 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -198,7 +198,7 @@ Showing 60 of 1673, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1878, most imported first.
+Showing 60 of 1887, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 53 files
@@ -227,6 +227,7 @@ Showing 60 of 1878, most imported first.
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 13 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
+- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 12 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
@@ -257,7 +258,6 @@ Showing 60 of 1878, most imported first.
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
-- `DataVersionContext` (const) packages/desktop/src/contexts/DataVersion.tsx, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 - `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
 

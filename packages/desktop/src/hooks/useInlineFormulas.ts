@@ -30,7 +30,7 @@ import { assistOpenFormula, pickerKeyDown, useAssistHandle, type FormulaAssistHa
 type Subscribe = (topic: string, callback: () => void) => () => void
 
 interface InlineFormulasInput {
-  divRef: RefObject<HTMLDivElement | null>
+  divRef: RefObject<HTMLElement | null>
   blockId: string
   /** The row's text as the index keeps it: a draw that changes it paints again. */
   content: string

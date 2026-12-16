@@ -2113,6 +2113,17 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   user-select: none;
 }
 
+/* A link to a row whose text holds a formula in its sentence shows that row
+   as the row shows itself at rest, each formula as its value (backlog #1641,
+   design-system D162): the label stays the pill's text, hidden, and the text
+   with the values is drawn in its place, at once (motion rules 1 and 6). */
+.inline-link[data-shown] > .inline-link-label {
+  display: none;
+}
+.inline-link[data-shown]::after {
+  content: attr(data-shown);
+}
+
 .inline-link:hover {
   /* The hairline fills in on hover — the same signal, one step louder. */
   border-bottom-color: var(--link-tint, var(--accent));

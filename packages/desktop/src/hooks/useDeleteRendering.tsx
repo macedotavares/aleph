@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useContext, useRef, useState } from 'react'
+import { shownText } from '../lib/shown-text.js'
 import type { ReactNode } from 'react'
 import { LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, type Placement, type TagUsage, canonicalTagName, displayTagName } from '@aleph/shared'
 import { TagName } from '../components/TagName.js'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { PickerPopover, type PickerItem } from '../components/picker/PickerPopover.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
+import { DataVersionContext, useDataVersion } from '../contexts/DataVersion.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { maybeCollapseWrapper } from '../lib/wrapper-collapse.js'
 import {
@@ -55,6 +56,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
   confirmDialog: ReactNode
 } {
   const { bump } = useDataVersion()
+  const { subscribe } = useContext(DataVersionContext)
   // Set when the user asked to delete a tag and has not yet answered for it.
   const [pendingTagDelete, setPendingTagDelete] = useState<{ tag: string; usage: TagUsage } | null>(null)
   const { requestDissolve, confirmDialog: libraryDialog } = useLibraryDissolve()
@@ -71,7 +73,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
       onDeleted?.()
     }
     if (r.placement.parentId === LIBRARY_BLOCK_ID) {
-      const outcome = await requestDissolve([r.blockId], [contentToPlainText(r.content)], async (everywhere) => {
+      const outcome = await requestDissolve([r.blockId], [shownText(r.blockId, contentToPlainText(r.content), subscribe, r.content)], async (everywhere) => {
         await historyStore.batch('delete-block', () => recordDissolveLibraryNode(r.blockId, everywhere), r.blockId)
         refresh()
       })
@@ -83,7 +85,7 @@ export function useDeleteRendering(onDeleted?: () => void): {
     }, r.blockId)
     refresh()
     return 'deleted'
-  }, [bump, onDeleted, requestDissolve])
+  }, [bump, onDeleted, requestDissolve, subscribe])
 
   // A tag in use can go to another in its place (docs/plans/tag-deletion.md,
   // Replace with another tag): picked here, the confirm replaces.

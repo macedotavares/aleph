@@ -17,6 +17,7 @@ import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
 import { equalsMakesFormula, shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
+import { useShownLinks } from '../../hooks/useShownText.js'
 import { asWebAddress, parseSoleLink } from '../../lib/render-links.js'
 import { useSearchBlocks } from '../../hooks/useSearchBlocks.js'
 import { firstActive } from '../../lib/near-rows.js'
@@ -247,6 +248,8 @@ export function useRowEditor(
   })
 
   useAutoRenamePills(divRef, item.block.id)
+  // A pill to a row whose text holds a formula shows the formula's value (#1641).
+  useShownLinks(divRef, item.block.content)
   // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code, tag's name or property's name (#1580).
   const { onInlineFormulaKeyDown, inlineAssist } = useInlineFormulas({
     divRef,

@@ -3,15 +3,18 @@ import type { AncestorEntry, ValueHolder } from '@aleph/shared'
 import { matchRanges } from '@aleph/shared'
 import { matchLineStart } from '../lib/match-line.js'
 import { pathCrumbs } from '../lib/paths.js'
+import { useShownText } from '../hooks/useShownText.js'
 import { TagChip } from './TagChip.js'
 
-function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undefined): string {
+type ShownText = ReturnType<typeof useShownText>
+
+function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undefined, shown: ShownText): string {
   // The rule every path follows (`lib/paths.ts`): no Library, no Pinned. A
   // field's value with no place of its own names its node and its field.
   const labels =
     heldIn === undefined
-      ? pathCrumbs(ancestors).map((c) => c.label)
-      : [...pathCrumbs(heldIn.path).map((c) => c.label), heldIn.field]
+      ? pathCrumbs(ancestors, { shown }).map((c) => c.label)
+      : [...pathCrumbs(heldIn.path, { shown }).map((c) => c.label), heldIn.field]
   if (labels.length === 0) return ''
   const joined = labels.join(' › ')
   if (joined.length <= 60) return joined
@@ -26,6 +29,9 @@ function buildBreadcrumb(ancestors: AncestorEntry[], heldIn: ValueHolder | undef
 
 interface SuggestionRowProps {
   title: string
+  /** The node the title names, and its text when the row holds it: a formula in its sentence shows its value (#1641). */
+  id?: string | undefined
+  content?: string | undefined
   /** Beside the title in the faint ink: a node's main name, on a row of another of its names. */
   aside?: string | undefined
   tags?: string[] | undefined
@@ -77,8 +83,10 @@ function marked(title: string, query: string, near: readonly string[]): ReactNod
  * whose highlight moves, or that narrows to fewer rows, draws its rows'
  * buttons and keeps their text.
  */
-export const SuggestionRow = memo(function SuggestionRow({ title, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
-  const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn)
+export const SuggestionRow = memo(function SuggestionRow({ title: named, id, content, aside, tags = [], ancestors = [], heldIn, highlight, near = [], value, detail, valueName }: SuggestionRowProps) {
+  const shown = useShownText()
+  const title = id === undefined ? named : shown(id, named, content)
+  const breadcrumb = detail ?? buildBreadcrumb(ancestors, heldIn, shown)
   const hasMeta = tags.length > 0 || breadcrumb.length > 0
   const titleLine = (
     <span className="suggestion-row-title">

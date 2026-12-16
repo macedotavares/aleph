@@ -12,12 +12,18 @@ import type {
   FormulaPreview,
   FormulaSlotShape,
   KeptFormula,
+  SentenceText,
 } from '@aleph/shared'
 import { invoke } from './ipc.js'
 
 /** Each id's value as a link to it yields it: a formula's kept result or pending, any other node's own. */
 export async function readFormulaValues(ids: string[]): Promise<Record<string, KeptFormula>> {
   return invoke<Record<string, KeptFormula>>('read_formula_values', { ids })
+}
+
+/** Each of `ids` whose text holds a formula in its sentence: its text and its formulas' values (#1641). One left out holds none. */
+export async function readSentences(ids: string[]): Promise<Record<string, SentenceText>> {
+  return invoke<Record<string, SentenceText>>('read_sentences', { ids })
 }
 
 /** The nodes that fit `slot` for what is typed (`query`, empty for `@` alone), up to 20, with their values; never `self` or a formula reading it. `tags`: the tags alone, for a `#` (#1576). */

@@ -224,7 +224,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
           void openResult(r, e)
         }}
       >
-        <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} highlight={query} near={r.near} />
+        <SuggestionRow title={text} id={r.block.id} content={r.block.content} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} highlight={query} near={r.near} />
       </button>
     )
   }

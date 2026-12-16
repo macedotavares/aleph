@@ -4274,6 +4274,17 @@ steps' results put into the last whole runs; no other entry of `audit/budgets.js
 moved, and `--read` names the same 93 failures as before them (#1491), none of them
 FX5's.
 
+**What a surface naming a sentence shows** (#1641, `lib/shown-text.ts`). A name with
+no `{=` costs a `includes` and reads nothing, so a plain row, a plain pill and a list
+of plain names do no new work. A label holding `{=` whose node's text the surface
+doesn't hold is read by `read_sentences`: every label asked before the next microtask
+in one call, one statement for them all (`sentence-texts.test.ts`) and one call to
+the keeper's `inlineFacts`, a list's own path; a thousand labels make one call
+(`shown-text.test.ts`). The node's text is kept for the window's life and read again
+at `block:<id>`; its values are the window's store's, so a value that changes reads
+no list and no label again. A row holding `{=` (in its text or a pill's label) gets
+one more observer of its nodes, which paints its pills; no render.
+
 ## Formulas reading the nodes above them (#1576), measured (2026-12-16)
 
 [The plan](plans/formula-ancestors.md) lets a formula read the nodes above it:

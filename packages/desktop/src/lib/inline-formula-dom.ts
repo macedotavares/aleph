@@ -141,7 +141,7 @@ export function chipKey(blockId: string, chip: HTMLElement): string | null {
 }
 
 /** Set `name` on `el` to `value`, or take it away for null, touching the DOM only when it changes. */
-function setAttr(el: HTMLElement, name: string, value: string | null): void {
+export function setAttr(el: HTMLElement, name: string, value: string | null): void {
   if (el.getAttribute(name) === value) return
   if (value === null) el.removeAttribute(name)
   else el.setAttribute(name, value)
@@ -157,6 +157,11 @@ function paintOf(stored: string, kept: KeptFormula | undefined): { state: string
   // An empty result shows the formula's text, faint, as a surface with no painter does.
   if (shown.text === '') return { state: 'empty', value: null, words: null, name: null }
   return { state: 'value', value: shown.text, words: null, name: shown.text }
+}
+
+/** What a closed chip draws in its place for `kept`, as plain text: the value, `…` while pending, an error's token; null for an empty result, which shows the formula's text. */
+export function inlineValueText(stored: string, kept: KeptFormula | undefined): string | null {
+  return paintOf(stored, kept).value
 }
 
 /**

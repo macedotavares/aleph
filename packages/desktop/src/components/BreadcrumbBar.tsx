@@ -14,6 +14,7 @@ import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useSticky
 import { ANCHOR_LABELS } from '@aleph/shared'
 import { anchorSection } from '../lib/sections.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
+import { useShownText } from '../hooks/useShownText.js'
 import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
@@ -91,7 +92,8 @@ function Crumb({ blockId, rootId, calendarLevel, yearShown = false, isTag = fals
   const block = shown ?? today
   const raw = block?.content.trim() || '…'
 
-  const label = crumbLabel({ blockId, rootId, calendarLevel, yearShown, isTag, block, raw })
+  const shownOf = useShownText()
+  const label = shownOf(blockId, crumbLabel({ blockId, rootId, calendarLevel, yearShown, isTag, block, raw }), block?.content)
 
   if (absent) return <CrumbItem label={label} absent />
   return <CrumbItem label={label} section={blockId === rootId ? anchorSection(rootId) : null} onClick={onClick} />

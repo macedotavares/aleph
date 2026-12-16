@@ -30,6 +30,7 @@ import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '..
 import { rawLocalDataService } from '../services/local-data-service.js'
 import { commitTagName } from '../services/tag-names.js'
 import { useAutoRenamePills } from './useAutoRenamePills.js'
+import { useShownLinks } from './useShownText.js'
 import { useDeferredLabels } from './useDeferredLabels.js'
 import { useShownAtTheMarks } from './useFormulaRow.js'
 import { useInlineFormulas } from './useInlineFormulas.js'
@@ -143,6 +144,8 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   useSaveOnUnmount(blockId, { saveTimer, pendingSave, save: saveContent, settleLabels })
 
   useAutoRenamePills(ref, blockId)
+  // A pill to a row whose text holds a formula shows the formula's value (#1641).
+  useShownLinks(ref, block?.content ?? '')
   // A reference's chip opens in place on a double press (backlog #1640).
   useFieldChipOpening(ref, !isCode)
 

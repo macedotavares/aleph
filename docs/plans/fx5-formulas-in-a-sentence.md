@@ -9,7 +9,7 @@ All paths are from the repository root, `/Users/migueltavares/Documents/claude/a
 **Non-goals.**
 
 - Search by a formula's value (section 6; the same holds for FX2 and FX4 today).
-- A value on labels away from the row: a link pill to the row, a crumb, the sidebar, a tab's title show the formula's text.
+- A value on labels away from the row: a link pill to the row, a crumb, the sidebar, a tab's title show the formula's text. (Lifted by backlog #1641, 2026-12-16: they show the value; the stored labels keep the formula. `docs/engine.md`, Formulas in a sentence.)
 - A link to a row holding formulas yields the row's text as written, to another formula. Working the values into it is later.
 - "Keep the value as plain text" (the seventh round left it for later).
 - Formulas in a note, a tag's name, a search node's query, a code block, or inside a formula row.

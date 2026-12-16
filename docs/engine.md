@@ -1530,9 +1530,30 @@ holds the formula and never its value.
   line so (backlog #1570); until then each line after a row's own held its `{=…}` escaped, as text. The rest of a row that holds a formula is written as its next
   edit would write it. `LOAD_VERSION` is 39, with three corpus headings holding formulas.
 - **Its plain text** is `{=` + the body with links flattened to their labels + `}` (`inlineFormulaText`,
-  `flattenLabel`, `contentToPlainText`). Labels, crumbs, pills, the Graph, the semantic documents and the search
-  words read this, so none of them is rewritten at a recalculation. Search finds the row by its words and the
-  formula's own words, never by its value.
+  `flattenLabel`, `contentToPlainText`). The stored labels (`[[id:…][we have {=Left*2} left]]`), the Graph's kept
+  labels, the semantic documents and the search words hold this, so none of them is rewritten at a
+  recalculation. Search finds the row by its words and the formula's own words, never by its value.
+- **What a surface naming the row shows** (backlog #1641, `lib/shown-text.ts`): the row's text with each formula
+  as its value, its error's token or `…` while pending (`shownPlainText` in `row-text.ts`, each value by
+  `inlineValueText`, the closed chip's own rule), and as its text for an empty result. Every surface that names
+  another row goes through the one function, `shownText(id, text, subscribe, content?)`: a link's pill in a row,
+  a title, a row that is one link and a group's head (`useShownLinks`, `lib/shown-links.ts`), the link picker's
+  and the pickers' rows and their paths (`SuggestionRow`, `pathCrumbs`), a search's results, the crumbs, a tab's
+  title, the node tabs, the sidebar's names, the trail tool's titles, the Trash's question and the Library's
+  toast, and the Graph's labels (`GraphNames`, `relabel`). A text with no `{=` is returned as it is, with nothing
+  read or heard. A surface holding the node's text passes it; a label alone is matched to its node's text read
+  by `read_sentences` (`services/sentence-texts.ts`: one statement and one call to the keeper for every node
+  asked before the next microtask), kept for the window's life and read again at `block:<id>`. A label that is
+  no longer its node's plain text (a label of its own, an older name) shows as it is. The values are the
+  window's store's, held and heard, so a value that changes draws again wherever it shows, with no list read.
+- **The stored label keeps the formula** (#1641's decision). A pill's label is its node's plain text (the
+  file's rule since FX5 2.8, kept in step by auto-rename and the main process's relabel), and a value is never
+  written into it: a pill draws its value by CSS from `data-shown`, its label hidden in
+  `.inline-link-label`, so its text, the editor's write, the caret's offsets (`locateVisibleOffset` counts a
+  pill's inner span as the pill) and auto-rename's comparison all read the label. No file changes. A pill inside
+  a formula (a formula row, an open chip) shows its label as written there; a value that is a plain row in a
+  view's shown fields (`RowDetails`), a search clause's values and the formula picker's rows keep the text,
+  since they carry no node to read; the phone's snapshot waits for an iOS build.
 - **The cells.** `KeptInline` (`services/formula-inline.ts`, behind the keeper's `entry`, `take`, `valuesOf`,
   `reset` and `sizes`) holds a cell for each formula a reader asks for, made at the first read of a window's
   list or of the snapshot and kept until its row's text drops it or the keeper is rebuilt; no scan of the
@@ -1639,6 +1660,11 @@ The rules this area keeps, and the tests that hold them:
   `formula-columns.test.ts`; `formula-rows-asked.test.ts`).
 - **A node's label goes through `labelOf`** (`row-text.test.ts`, `formula-lines.test.ts`, the writer's and the
   document's walks, `load-version.test.ts`).
+- **A surface naming another row shows it through `shownText`** (#1641), and a new one joins it there; no surface
+  works a formula's value into a name of its own, and none writes one into a label (`shown-text.test.ts`: one
+  call for a thousand labels, a new value with nothing read, a label of its own as it is; `shown-links.test.ts`:
+  the pill's text, the editor's write and the caret's offset keep the label; `sentence-texts.test.ts`, one
+  statement; `graph-names.test.ts`; `row-text.test.ts`; `e2e/formula-shown-links.spec.ts`).
 - **The stored form is one form** (`stored.test.ts`: each heading's escape finds no span in Aleph's scanner,
   parse trees equal before and after; `formula-text.test.ts`: `updateBlock` and `applyText` with `rowKind`
   store it; `canonical.test.ts`, `shown.test.ts`, `words.test.ts`, `row-value.test.ts`).

@@ -214,6 +214,16 @@ export interface FormulaReads {
  */
 export type KeptFormula = { readonly value: FormulaValue } | { readonly pending: true }
 
+/**
+ * A node whose text holds a formula in its sentence, as a surface naming it
+ * reads it (backlog #1641, `read_sentences`): its text as the index keeps it,
+ * and the values of its formulas by their cells' keys.
+ */
+export interface SentenceText {
+  readonly text: string
+  readonly values: Readonly<Record<string, KeptFormula>>
+}
+
 /** What a function's argument takes: one value, a list, or either (a link standing for a value or its rows). */
 export type FormulaSlot = 'value' | 'list' | 'either'
 

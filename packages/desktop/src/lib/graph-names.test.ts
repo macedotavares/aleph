@@ -119,4 +119,22 @@ describe('GraphNames', () => {
     expect(m.reads.map(r => r.length)).toEqual([5_000, 5_000, 2_000])
     expect(store.id(11_999)).toBe('id11999')
   })
+
+  it('shows a label as its node shows it, and tells the slots holding a formula when that changes (#1641)', async () => {
+    const m = main()
+    m.names.set(0, ['id0', 'we have {=Left} left'])
+    m.names.set(1, ['id1', 'a plain name'])
+    let value = '12'
+    const store = new GraphNames(m.read, undefined, (_id, label) => label.replace('{=Left}', value))
+    const told: number[][] = []
+    store.onForget((slots) => told.push([...slots]))
+    await store.want([0, 1])
+    expect(store.label(0)).toBe('we have 12 left')
+    expect(store.label(1)).toBe('a plain name')
+    value = '30'
+    store.relabel()
+    expect(told).toEqual([[0]])
+    expect(store.label(0)).toBe('we have 30 left')
+    expect(m.reads).toHaveLength(1)
+  })
 })

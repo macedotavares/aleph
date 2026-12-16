@@ -424,7 +424,7 @@ export function SelectionMentionAutocomplete({
           <Fragment key={r.block.id}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
             <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onSelect(r.block.id) }}>
-              <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
+              <SuggestionRow title={text} id={r.block.id} content={r.block.content} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
             </PopupRow>
           </Fragment>
         )
@@ -493,7 +493,7 @@ export function MentionAutocomplete({
           <Fragment key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
             <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onPick(row) }}>
-              <SuggestionRow title={row.shown ?? row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
+              <SuggestionRow title={row.shown ?? row.label} id={row.mainName === undefined ? r?.block.id : undefined} content={r?.block.content} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
             </PopupRow>
           </Fragment>
         )

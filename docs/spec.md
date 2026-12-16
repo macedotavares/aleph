@@ -2206,8 +2206,12 @@ formula, as a spreadsheet's calculated column works out each row.
   both.
 - *The file.* The heading holds the formula in the stored form (above) and no result, with a zero-width space
   wherever Org would read a marker as markup, so plain Emacs reads the heading as text and links, each link
-  followable. A label, a crumb, a pill, the Graph and search read the formula's text: `{=Left*2}`. Search
-  finds the row by its words and the formula's, never by its value.
+  followable. A link's stored label and search read the formula's text: `{=Left*2}`. Search finds the row by
+  its words and the formula's, never by its value.
+- *Where the row is named* (#1641). A link's pill, a row that is one link, the link picker's rows, a search's
+  results, the crumbs, a tab's title, the sidebar's names and the Graph's labels show the row as it shows
+  itself at rest, each formula as its value, its error's token or `…` while pending, and follow a new value
+  with no reload. The file's labels keep the formula.
 - *Elsewhere.* `read_node` lists each formula in a node's text with its value or error; a text written with
   `{=…}` through the MCP is stored in the stored form. The phone draws each formula as its value or error's
   token, worked out by the Mac and carried in the snapshot.

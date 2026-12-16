@@ -160,6 +160,7 @@ export function useRowShape(props: OutlineItemProps) {
                 shapedDecoration.contentLabel ??
                 (isLiveTag ? displayTagName(liveBlock?.content ?? item.block.content) : blockTitleText(liveBlock ?? item.block))
               }
+              node={liveBlock ?? item.block}
               onOpen={openFromName}
             />
           ),

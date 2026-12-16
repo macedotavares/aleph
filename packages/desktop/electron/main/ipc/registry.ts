@@ -91,6 +91,7 @@ import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
 import * as tagFieldSettings from '../services/tag-field-settings.js'
 import * as rowFacts from '../services/row-facts.js'
+import * as sentenceTexts from '../services/sentence-texts.js'
 import * as tagClippings from '../services/tag-clippings.js'
 import * as calendarTags from '../services/calendar-tags.js'
 import * as drawnTemplate from '../services/drawn-template.js'
@@ -201,6 +202,8 @@ const UNCHECKED: Record<string, Handler> = {
   list_calendar_days: (c) => calendarBlocks.calendarDays(c),
   // Each id's value as a link to it yields it, a formula's kept (FX2).
   read_formula_values: (c, x) => formulaKept.readFormulaValues(c, a<string[]>(x, 'ids')),
+  // The nodes a label names whose text holds a formula, with its values (#1641).
+  read_sentences: (c, x) => sentenceTexts.readSentences(c, a<string[]>(x, 'ids')),
   // The formula picker's nodes, pointing's fits, a highlighted candidate's sum (FX3).
   formula_candidates: (c, x) => formulaCandidates.formulaCandidates(c, a(x, 'self'), a(x, 'query'), a<FormulaSlotShape>(x, 'slot'), x.tags === true),
   formula_fits: (c, x) => formulaCandidates.formulaFits(c, a(x, 'self'), a<FormulaSlotShape>(x, 'slot'), a<string[]>(x, 'ids')),

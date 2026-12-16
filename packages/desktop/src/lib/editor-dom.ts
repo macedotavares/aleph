@@ -1904,7 +1904,7 @@ function locateVisibleOffset(
         // double-count characters and land the caret inside the pill,
         // where it's invisible (contentEditable=false).
         const parent = node.parentNode as HTMLElement | null
-        if (parent && parent !== root && (parent.classList?.contains('inline-link') || parent.closest?.('.web-link, .auto-link') != null)) {
+        if (parent && parent !== root && parent.closest?.('.inline-link, .web-link, .auto-link') != null) {
           return NodeFilter.FILTER_REJECT
         }
         return NodeFilter.FILTER_ACCEPT

@@ -271,6 +271,19 @@ export function contentToPlainText(content: string): string {
 }
 
 /**
+ * A row's text as a surface naming it shows it (backlog #1641): its plain
+ * text (`contentToPlainText`), each formula in its sentence drawn by
+ * `valueOf(body)`, and as its text where that gives null. With no formula it
+ * is the plain text.
+ */
+export function shownPlainText(content: string, valueOf: (body: string) => string | null): string {
+  if (content.includes('\n') || !content.includes('{=')) return flattenLabel(content)
+  return tokenize(content)
+    .map((t) => (t.type === 'formula' ? (valueOf(t.body) ?? inlineFormulaText(t.body)) : plainToken(t)))
+    .join('')
+}
+
+/**
  * The label a node goes by, the one rule for every place that names one
  * (FX2, docs/plans/fx2-formula-rows.md 2.1): a code block by its first line
  * with text (`codeTitle`); a formula by its name, `Rent` for `Rent =800`, or

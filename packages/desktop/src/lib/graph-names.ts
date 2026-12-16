@@ -9,6 +9,11 @@
 // A change set that names a slot's label, or gives the slot to another
 // node, forgets it (`forget`), and a read already out for it is read again.
 // It keeps the last `most` slots read or used, the oldest let go first.
+//
+// A label is shown as its node shows it (`shown`, backlog #1641): a formula
+// in the node's sentence as its value. When what those show changes
+// (`relabel`), their slots are told as a forget tells them, and measured
+// again from the label held.
 
 import type { GraphNames as NamesAnswer } from '@aleph/shared'
 
@@ -32,9 +37,13 @@ export class GraphNames {
   /** The read each slot out waits on. */
   private readonly out = new Map<number, Promise<void>>()
 
+  /** The held slots whose label holds a formula in a sentence. */
+  private readonly sentences = new Set<number>()
+
   constructor(
     private readonly read: (slots: number[]) => Promise<NamesAnswer>,
     private readonly most = 50_000,
+    private readonly shown: (id: string, label: string) => string = (_id, label) => label,
   ) {}
 
   id(slot: number): string | undefined {
@@ -42,7 +51,14 @@ export class GraphNames {
   }
 
   label(slot: number): string | undefined {
-    return this.held.get(slot)?.label
+    const name = this.held.get(slot)
+    return name === undefined ? undefined : this.shown(name.id, name.label)
+  }
+
+  /** What the labels holding a formula show may have changed: their slots are told, to be measured again. */
+  relabel(): void {
+    const slots = [...this.sentences].filter((slot) => this.held.has(slot))
+    if (slots.length > 0) for (const listener of this.listeners) listener(slots)
   }
 
   /** Whether a read found no node at the slot: the copy is behind, and its next part forgets it. */
@@ -106,8 +122,11 @@ export class GraphNames {
               return
             }
             const id = answer.ids[i] ?? null
+            const label = answer.labels[i] ?? ''
             if (id === null) this.missing.add(slot)
-            else this.held.set(slot, { id, label: answer.labels[i] ?? '' })
+            else this.held.set(slot, { id, label })
+            if (id !== null && label.includes('{=')) this.sentences.add(slot)
+            else this.sentences.delete(slot)
           })
         }
         slots = again

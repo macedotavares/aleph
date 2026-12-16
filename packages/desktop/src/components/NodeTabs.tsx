@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
+import { useShownText } from '../hooks/useShownText.js'
 import { Icon } from './Icon.js'
 import { Button } from './buttons/Button.js'
 import { TabStrip } from './TabBar.js'
@@ -37,7 +38,11 @@ function tabTitle(tab: NodeTab): string {
 }
 
 export function NodeTabs({ nodeId, tabs, chosenId, onChoose, onAdd, children }: NodeTabsProps) {
-  const strip: NodeTab[] = tabs.map((t) => ({ id: t.block.id, title: contentToPlainText(t.block.content).trim() || 'Untitled' }))
+  const shown = useShownText()
+  const strip: NodeTab[] = tabs.map((t) => ({
+    id: t.block.id,
+    title: shown(t.block.id, contentToPlainText(t.block.content), t.block.content).trim() || 'Untitled',
+  }))
   return (
     <div className="node-tabs" data-tabs-of={nodeId}>
       <TabStrip
