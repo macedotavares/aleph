@@ -12,7 +12,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 Showing 50 of 734, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
-- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 97 files
+- `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 80 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 47 files
@@ -24,6 +24,7 @@ Showing 50 of 734, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 30 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 28 files
+- `SearchQuery` (interface) packages/shared/src/types/search.ts, 25 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 25 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
@@ -37,7 +38,6 @@ Showing 50 of 734, most imported first.
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 21 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 20 files
-- `SearchQuery` (interface) packages/shared/src/types/search.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1667, most imported first.
+Showing 60 of 1668, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 146 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 123 files
@@ -154,6 +154,7 @@ Showing 60 of 1667, most imported first.
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
 - `createBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 10 files
 - `fieldRowId` (function) packages/desktop/electron/main/services/tag-fields.ts, 10 files
+- `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 10 files
 - `readNames` (function) packages/desktop/electron/main/services/names.ts, 10 files
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
@@ -162,7 +163,6 @@ Showing 60 of 1667, most imported first.
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 9 files
-- `getSearchQuery` (function) packages/desktop/electron/main/services/search-queries.ts, 9 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
@@ -198,7 +198,7 @@ Showing 60 of 1667, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1861, most imported first.
+Showing 60 of 1863, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 53 files

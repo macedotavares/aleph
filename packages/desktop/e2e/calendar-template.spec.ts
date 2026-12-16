@@ -233,3 +233,57 @@ test('a deleted drawn row comes back with undo, drawn again, and the file as it 
     await ws.close()
   }
 })
+
+// Part 4: a search in the day's Template is drawn like its other rows, and
+// runs for the day while the day is on screen.
+const SEARCH = 'cd000000-0000-4000-a000-000000000004'
+const QUERY = '{"filter":{"kind":"text","text":"plumber"}}'
+const ORG_WITH_SEARCH = ORG.replace('*** a home row\n', '*** a home row\n*** Call the plumber\n*** Water the plants\n').replace(
+  `***** Tomorrow\n${drawer(TOMORROW)}`,
+  `***** Tomorrow\n${drawer(TOMORROW)}***** Plumbing\n${drawer(SEARCH, `:KIND: search\n:QUERY: ${QUERY}\n`)}`,
+)
+
+test('a search in the day’s Template is drawn, lists its results while the day shows, and becomes the day’s own when changed', async () => {
+  const ws = await launchWith(ORG_WITH_SEARCH)
+  const page = ws.page
+  try {
+    await gotoSection(page, 'Calendar')
+    await expect(page.locator('.block-editor-input', { hasText: 'written today' })).toBeVisible()
+    const before = workspaceText(ws.dir)
+    await chooseDayTag(page, 'entry')
+    await expect.poll(() => rowTexts(page)).toEqual(['Highlights', 'Tomorrow', 'Plumbing', 'written today'])
+
+    // Opened, it lists what its query finds, and nothing is written.
+    await editorWithText(page, 'Plumbing').click()
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
+    await expect.poll(() => rowTexts(page)).toEqual(['Highlights', 'Tomorrow', 'Plumbing', 'Call the plumber', 'written today'])
+    expect(workspaceText(ws.dir)).toBe(before)
+
+    // A row written that the query finds joins the results once writing pauses, with no result kept for the day.
+    await editorWithText(page, 'written today').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('the plumber came')
+    await expect.poll(async () => (await rowTexts(page)).filter((t) => t === 'the plumber came').length, { timeout: 8000 }).toBe(2)
+    await expect.poll(() => workspaceText(ws.dir)).toContain('the plumber came')
+    // The day's own row is written, and the Template's rows stay drawn.
+    const typed = workspaceText(ws.dir)
+    expect(typed).not.toContain(':TEMPLATE_SOURCE:')
+
+    // Renamed, it is a search node of the day's own, written with its query, and still lists its results.
+    await editorWithText(page, 'Plumbing').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' today')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('Plumbing today')
+    const day = readFileSync(fileHolding(ws.dir, today()), 'utf8')
+    expect(day).toContain(`:TEMPLATE_SOURCE: ${SEARCH}`)
+    expect(day).toContain(':KIND: search')
+    expect(day).toContain(`:QUERY: ${QUERY}`)
+    await expect.poll(() => rowTexts(page)).toEqual(expect.arrayContaining(['Plumbing today', 'Call the plumber']))
+    await expect.poll(async () => (await rowTexts(page)).filter((t) => t === 'the plumber came').length).toBe(2)
+    // The Template's search keeps its name.
+    expect(workspaceText(ws.dir)).toMatch(/\*{5} Plumbing\n/)
+  } finally {
+    await ws.close()
+  }
+})

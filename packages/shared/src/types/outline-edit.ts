@@ -8,6 +8,7 @@
 
 import type { BlockKind, BlockWithPlacement, RemovedRow, TaskFieldSnapshot, TaskState, TaskStateChange } from './block.js'
 import type { RowFacts } from './row-facts.js'
+import type { SearchQuery } from './search.js'
 
 /** Where a placement stands: its parent (null for the roots) and its position there. */
 export interface OutlineSlot {
@@ -272,6 +273,12 @@ export interface DrawnOp {
 export interface DrawnRow {
   sourceId: string
   row: BlockWithPlacement
+  /**
+   * A search row's query, the Template search's own (part 4): the window
+   * runs it while the row is on screen (`execute_drawn_search`), and the
+   * main process keeps no results for it.
+   */
+  query?: SearchQuery
 }
 
 /**

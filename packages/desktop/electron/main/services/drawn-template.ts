@@ -17,13 +17,15 @@
 // or keeps out (`:TEMPLATE_DELETED:`). `makeDrawnCopy` writes one of them
 // for good, under the ids the window drew it with.
 
-import type { BlockWithPlacement, DrawnOp, DrawnRow, DrawnTemplate } from '@aleph/shared'
+import type { BlockWithPlacement, DrawnOp, DrawnRow, DrawnTemplate, SearchQuery } from '@aleph/shared'
 import { TEMPLATE_KIND } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { dayTagOf } from './calendar-tags.js'
 import { getChildUnder } from './child-rows.js'
 import { keepingOwnWrappers } from './clones.js'
 import { AppError, type Ctx } from './context.js'
+import { readSearchResults } from './search.js'
+import { getSearchQuery } from './search-queries.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
 import { lineageOf } from './tag-lineage.js'
 import { broadcastTemplate, copyTemplateRow } from './template-broadcast.js'
@@ -92,7 +94,8 @@ export function drawnTemplateOf(ctx: Ctx, nodeId: string): DrawnTemplate | null 
       for (const m of made) {
         const row: BlockWithPlacement | null = getChildUnder(quiet, m.parentId, m.id)
         if (row === null) continue
-        rows.push({ sourceId: m.sourceId, row })
+        const query = row.block.kind === 'search' ? getSearchQuery(quiet, m.sourceId) : null
+        rows.push({ sourceId: m.sourceId, row, ...(query !== null ? { query } : {}) })
         parents.add(m.parentId)
       }
       const madeIds = new Set(made.map((m) => m.id))
@@ -160,4 +163,15 @@ export function makeDrawnCopy(ctx: Ctx, op: DrawnOp): void {
   const at = { blockId: op.blockId, placementId: op.placementId, parentId: op.parentId, position: op.position }
   if (!copyTemplateRow(db, { tag: source.of.tag, sourceParent: source.parent, sourceId: op.sourceId }, at, op.at)) return refuse('The row seeds nothing')
   ctx.requestOrgSync()
+}
+
+/**
+ * The results of a search row a day draws (part 4): the Template search
+ * `sourceId`, run whole with `query` as if it stood under `under`, in the
+ * Template search's view. Asked while the row is on screen and never kept:
+ * a thousand days of one Template search cost nothing until one is looked
+ * at, and a day looked at costs one run, then one each time writing pauses.
+ */
+export function drawnSearchResults(ctx: Ctx, sourceId: string, under: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
+  return readSearchResults(ctx, sourceId, query, under)
 }

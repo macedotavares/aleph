@@ -16,8 +16,10 @@ import { getOrCreateDate } from './services/calendar-dates.js'
 import { createBlock } from './services/block-edits.js'
 import { getChildren } from './services/child-rows.js'
 import { deleteRendering } from './services/delete-rendering.js'
-import { drawnTemplateOf } from './services/drawn-template.js'
+import { drawnSearchResults, drawnTemplateOf } from './services/drawn-template.js'
 import { applyOutlineEdit } from './services/outline-edit.js'
+import { executeSearchQuery } from './services/search.js'
+import { getSearchQuery } from './services/search-queries.js'
 import { addTag } from './services/tag-edits.js'
 import { setTagExtends } from './services/tag-extends.js'
 import type { Ctx } from './services/context.js'
@@ -409,6 +411,59 @@ describe('the Template rows a day draws (#1586, part 3)', () => {
       // The walk met each kind.
       for (const [kind, n] of Object.entries(counts)) expect(n, kind).toBeGreaterThan(5)
     })
+    expectIndexIsALoad()
+  })
+})
+
+// A search in the day's Template (part 4): drawn like any row, its query the
+// Template search's, its results run whole while it is looked at and kept
+// nowhere; the copy a change makes is a search node of the day's own, kept
+// like any other.
+describe('a search row a day draws (#1586, part 4)', () => {
+  const SEARCH = 'fe000000-0000-4000-a000-000000000009'
+  const QUERY = { filter: { kind: 'text', text: 'plumber' } } as const
+  const WITH_SEARCH = ORG.replace(
+    h(2, 'Home', '00000000-0000-0000-0000-000000000008'),
+    h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+      h(3, 'Call the plumber', 'fb000000-0000-4000-a000-000000000001') +
+      h(3, 'The plumber’s invoice', 'fb000000-0000-4000-a000-000000000002') +
+      h(3, 'Water the plants', 'fb000000-0000-4000-a000-000000000003'),
+  ).replace(h(5, 'Tomorrow', SECOND), h(5, 'Tomorrow', SECOND) + h(5, 'Plumbing', SEARCH, `:KIND: search\n:QUERY: ${JSON.stringify(QUERY)}\n`))
+
+  it('draws the search with the Template’s query, runs it whole for the day, and keeps nothing', async () => {
+    writeFolderText(folder, WITH_SEARCH)
+    const s = createWorkspaceSession(join(root, 'app'), 'build-1')
+    s.open({ path: join(folder, 'home.org'), dir: folder, status: 'ready' as const })
+    try {
+      const ctx = present(s.getCtx())
+      const id = theDay(ctx)
+      const drawn = present(drawnTemplateOf(ctx, id))
+      const search = present(drawn.rows.find((r) => r.sourceId === SEARCH))
+      expect(search.row.block.kind).toBe('search')
+      expect(search.query).toEqual(QUERY)
+      expect(drawn.rows.filter((r) => r.query !== undefined)).toHaveLength(1)
+      const keeper = vi.spyOn(present(ctx.searches), 'ids')
+      const results = await drawnSearchResults(ctx, SEARCH, id, present(search.query))
+      expect(results.map((r) => r.block.content).sort()).toEqual(['Call the plumber', 'The plumber’s invoice'])
+      // Run whole, with no result kept for it, and nothing written.
+      expect(keeper).not.toHaveBeenCalled()
+      expect(present(ctx.searches).heldCount(SEARCH)).toBeNull()
+      expect(getChildren(ctx, id)).toEqual([])
+
+      // Its copy is a search node of the day's own, with the query, kept like any other.
+      const op = drawnOp(drawn, SEARCH, id)
+      applyOutlineEdit(ctx, { ops: [op] })
+      expect(getSearchQuery(ctx, op.blockId)).toEqual(QUERY)
+      const own = await executeSearchQuery(ctx, op.blockId, QUERY)
+      expect(own.map((r) => r.block.content).sort()).toEqual(['Call the plumber', 'The plumber’s invoice'])
+      expect(keeper).toHaveBeenCalledOnce()
+      expect(present(drawnTemplateOf(ctx, id)).rows.map((r) => r.sourceId)).not.toContain(SEARCH)
+    } finally {
+      s.close()
+    }
+    const text = calendarText()
+    expect(text).toContain(':KIND: search')
+    expect(text).toContain(`:TEMPLATE_SOURCE: ${SEARCH}`)
     expectIndexIsALoad()
   })
 })

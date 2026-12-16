@@ -28,6 +28,12 @@ function waits(e: DrawnEntry): boolean {
   return bridgeShownList(listKey(e.row.placement.parentId))?.some((r) => r.placement.id === e.row.placement.id) !== true
 }
 
+/** Whether `id` names a drawn row that still waits for its copy. */
+function waitsById(id: string): boolean {
+  const e = drawnEntry(id)
+  return e !== undefined && waits(e)
+}
+
 /** The rows to make, each after the row it stands under and the rows above it. */
 function gather(): { add: (e: DrawnEntry, above: boolean) => void; placed: (parentId: string | null, position: string) => void; out: DrawnEntry[] } {
   const out: DrawnEntry[] = []
@@ -47,14 +53,14 @@ function gather(): { add: (e: DrawnEntry, above: boolean) => void; placed: (pare
     seen.add(e.row.block.id)
     out.push(e)
   }
-  // A row put among drawn rows: those before its place, and the one right
-  // after it, so the row stays where it was put between them.
+  // A row put above a drawn row: the drawn rows before its place, and the
+  // one right after it, so the row stays where it was put between them. A
+  // row put below every drawn row makes none: they keep their place above.
   const placed = (parentId: string | null, position: string): void => {
     if (parentId === null) return
-    for (const sibling of drawnUnder(parentId)) {
-      add(sibling, false)
-      if (sibling.row.placement.position >= position) break
-    }
+    const siblings = drawnUnder(parentId).filter(waits)
+    const next = siblings.findIndex((s) => s.row.placement.position >= position)
+    for (const sibling of next === -1 ? [] : siblings.slice(0, next + 1)) add(sibling, false)
   }
   return { add, placed, out }
 }
@@ -203,7 +209,7 @@ function afterDrawn(ids: Iterable<string>, how: Making, run: () => unknown): unk
 }
 
 // The data service's wrapper (`drawn-writes.ts`) makes its copies through here.
-setDrawnMaker(afterDrawn)
+setDrawnMaker({ after: afterDrawn, waits: waitsById })
 
 /** The copies in the undo history: attached to the typing of `typing`, or recorded as a step; the step, when it is one of its own. */
 function recorded(ahead: DrawnAhead, typing: string | undefined): ReturnType<typeof historyStore.recordStep> {

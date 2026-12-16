@@ -543,11 +543,29 @@ year or a month would be read as a month or a day (Where the truth lives, rows g
   write (`historyStore.batch`). Typing and a note call `makeDrawn` before their save, and
   typing's copy joins the typing's undo step. A drawn row's page opens once its copy is made
   (`openingRow`).
+- **A row written below the drawn rows** makes none of them: a day you write in keeps its
+  Template rows drawn (`placed` in `drawn-edits.ts`).
+- **A search in the Template** is drawn like its other rows (part 4). The answer carries
+  its query, the Template search's own (`DrawnRow.query`), and the data service's wrapper
+  answers the drawn row's two reads while it has no copy (`drawnSearchRead` in
+  `drawn-writes.ts`): `getSearchQuery` from the drawn row, and `executeSearchQuery` through
+  `execute_drawn_search` (`drawnSearchResults`), which is `executeSearchQuery` with
+  `drawnUnder`: run whole, as if the search stood under the block the drawn row stands
+  under ("this node" is that block, and it and the blocks above it are never listed), in
+  the Template search's view, with nothing asked of the kept searches (`ctx.searches`). So
+  a thousand days of one Template search cost nothing until a day is on screen. No change
+  set names a search nobody keeps: the row reads again when a change set names a result it
+  shows, when the Template search's query changes (the hook compares `drawnQueries` at each
+  read), and once writing has paused for a second (`GRAPH_SETTLED_TOPIC`; `unkept` in
+  `useSearchResults`, which also leaves it out of the window's check). A change to the
+  search on a day (its name, its query, its view) makes its copy, with the query
+  (`copyTemplateRow`), a search node of the day's own, kept like any other.
 - **A delete** makes the row's copy alone and trashes it, which records the decline
   (`:TEMPLATE_DELETED:` on the day, `template-declines.ts`): `templateTargetOf` takes a day
   carrying the tag from its level as the node its copies belong to.
 
-**Rules.** A new write that names a row by its block or placement joins `NAMES_A_ROW`
+**Rules.** A drawn search is never asked of `ctx.searches`: a read of a drawn row's
+results goes through `drawnUnder`. A new write that names a row by its block or placement joins `NAMES_A_ROW`
 (`drawn-writes.ts`), or a drawn row reaches the main process under ids it holds no row for
 and is refused. A new op of `OutlineOp` says in `namedBy` (`drawn-edits.ts`) which rows it
 names and where it places. Nothing writes a drawn row but a gesture on it.
@@ -556,11 +574,17 @@ names and where it places. Nothing writes a drawn row but a gesture on it.
 day; a copy writes the day and reads back as the window landed it; a nested row; a second
 copy refused; undo; the decline; a lineage's rows; a seeded walk of makings, deletes, undos
 and own rows over four days, each Template row in one state after every step, the index
-equal to a load's); `src/services/drawn-edits.test.ts` (the kept ids, the merge by
+equal to a load's; a drawn search's query, its results with the keeper never asked, and its
+copy a kept search node); `src/services/drawn-edits.test.ts` (the kept ids, the merge by
 position, which rows an edit makes, the wrapped writes, a refusal, typing's step, a page
 opened); `e2e/calendar-template.spec.ts` (drawn rows and untouched files, typing as one
 undo step, a relaunch on the kept index, Enter, a tick, a delete, a load of the files, the
-tag taken off, a page opened).
+tag taken off, a page opened, a drawn search listing its results, catching a new one up
+and becoming the day's own); `org-sync/kept-index-calendar-tags.test.ts` (the kept index equal to a rebuild after a
+tag chosen, a copy made and the copy deleted); `history/restore.test.ts` (a day restored keeps its level's
+tag, takes a tag of its own back, and gets the level's tag back where the version held
+none of its own). The cost of a day opened: `audit/day-template-search.spec.ts`
+(`docs/efficiency-audit.md`, A day that draws a Template search).
 
 ## The phone's snapshot and captures
 

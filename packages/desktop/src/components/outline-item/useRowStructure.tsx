@@ -219,12 +219,15 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   const hadChildrenRef = useRef(false)
   // Search nodes derive their visible children from the filter; we still
   // call useChildren above so hook order stays stable across renders.
+  // The rows the day above draws from no block: a search among them is run for it and kept nowhere (part 4).
+  const drawnAbove = useDrawnRowsAbove()
+  const drawnSearch = isSearchKind && drawnAbove.some((r) => r.placement.id === item.placement?.id)
   const { query: searchQuery } = useSearchQuery(isSearchKind ? item.block.id : '')
   const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
   // The row and everything under it: while the user works in there, a
   // result that stops matching stays until they move on.
   const searchRegionRef = useRef<HTMLDivElement>(null)
-  const { items: searchChildren, loading: searchLoading } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef })
+  const { items: searchChildren, loading: searchLoading } = useSearchResults(item.block.id, safeQuery, { holdWithin: searchRegionRef, unkept: drawnSearch })
   // A surface that leaves `children` out of its slots shows none, and the
   // row has nothing to open: a date value links to its day
   // (docs/plans/clones-pills-links.md, decision 6).
@@ -236,7 +239,6 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   // would stand.
   const drawsOwn = role.role === 'calendar' && role.depth === 'day'
   const drawnOwn = useDrawnTemplate(drawsOwn ? item.block.id : null)
-  const drawnAbove = useDrawnRowsAbove()
   const drawnRows = drawsOwn ? drawnOwn : drawnAbove
   const drawnHere = useMemo(
     () => (drawnRows.length === 0 ? 0 : drawnRows.filter((r) => r.placement.parentId === item.block.id).length),

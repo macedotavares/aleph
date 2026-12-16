@@ -4316,6 +4316,50 @@ its cost a node is the column's; it was not measured on its own.
 carrier stales the whole column, which a take works out again in the keeper's 8 ms
 slices.
 
+## A day that draws a Template search (#1586, part 4), measured (2026-12-16)
+
+[The plan](plans/calendar-tags.md) draws a level tag's Template on each day from no
+block, a search among its rows included. A drawn search is kept nowhere: it runs
+whole on the main process while its day is on screen (`drawnSearchResults`), and
+again about a second after writing pauses.
+
+**The probe** (`audit/day-template-search.spec.ts`, on the Mac under the measuring
+lock, the build's model set aside, 2026-12-16): a folder grown to 102,597 blocks
+with `pnpm grow-workspace`, a tag whose Template holds a plain row and a search for
+a word some 4,500 blocks hold, chosen for every day in Settings › Calendar; the day
+opened is the busiest, 14 rows. For scale: a frame is 16 ms, a wait reads as slow
+from about 100 ms, and the budgets' ceiling for one hold of the main process is
+250 ms.
+
+| Step | Felt | Longest hold | Statements | What the Template adds |
+|---|---|---|---|---|
+| The day opened, no tag on the level | 161 ms | 16 ms | 329 in 7 ms | — |
+| A day with a Template search, opened | 177 ms | 32 ms | 356 in 36 ms | `get_drawn_template` 6 ms, `execute_drawn_search` 29 ms |
+| The same day opened again | 180 ms | 31 ms | 331 in 36 ms | `get_drawn_template` 3 ms, `execute_drawn_search` 28 ms |
+| The drawn search opened on its 200 first results | about 110 ms and the probe's own 500 ms wait | 14 ms | 880 in 3 ms | none: the rows are those the first run answered |
+| A row written below the drawn rows | the row lands as any row; the search follows a second later | 74 ms | 1,172 in 103 ms | `get_drawn_template` 2 ms, `execute_drawn_search` twice, 43 ms each |
+| The Calendar opened, a tag on every day | 159 ms | 13 ms | 64 in 3 ms | nothing: no day is asked what it draws until it is on screen |
+
+A day's open costs 16 ms more with a Template search, one frame, and the hold stays
+under two frames. The drawn rows themselves cost one call of 3 to 6 ms (a savepoint,
+the broadcast for the one day, a rollback).
+
+**Findings.**
+
+- **The run grows with the workspace.** Its largest statement, the read of every
+  block the search may list, took 17.6 ms of the 29 at 102,597 blocks. A search on a
+  common word would hold the main process near 250 ms at a million blocks, where a
+  kept search runs on the search thread. Not measured at a million. The remedy is the
+  drawn run moved to the search thread, unkept.
+- **A write runs the drawn search twice** after it pauses, 86 ms in all, where once
+  would do: the settle that follows a write is told twice.
+- That step also shows one `execute_search_query` of 85 ms, most of it waiting behind
+  the two runs. Its caller was not traced; the measured day holds two search nodes of
+  its own.
+
+The step is in no budget yet: `audit/budgets.json` takes a step with a
+`pnpm test:budgets --set` run.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

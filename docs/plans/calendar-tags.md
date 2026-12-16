@@ -9,9 +9,9 @@ behind.
 
 **Status: parts 1 and 2 built 2026-12-12** (the setting, the implied tag,
 the properties on days, Settings › Calendar's three rows), **part 3 built
-2026-12-16 for days** (the Template's rows drawn on a day). Parts 4 and 5
-(its searches run on screen, the phone) are not built: see What is built,
-at the end. Planned 2026-12-09
+2026-12-16 for days** (the Template's rows drawn on a day) and **part 4**
+(its searches run while the day is on screen). Part 5 (the phone) is not
+built: see What is built, at the end. Planned 2026-12-09
 (cloud, `claude/ecstatic-hamilton-n6gj8c`).
 
 ## Your answers so far (2026-11-20)
@@ -227,20 +227,28 @@ choose. The first two wait for your word.
 9. **A day carrying the tag from its level** is the node its copies
    belong to, so a copy deleted under it is recorded on the day.
 
+10. **A drawn search's results follow your writing a second late.** No
+    result is kept for a drawn search, so nothing tells the window when a
+    new row starts to match. It runs again when a row it lists changes,
+    when the Template search's query changes, and once you have stopped
+    writing for a second. A search kept like any other updates at once.
+11. **"This node" in a Template search** is the day, on a drawn search and
+    on its copy alike.
+
 ## What is built (2026-12-16)
 
-Parts 1 to 3, for days. The engine's description is `docs/engine.md`, The
+Parts 1 to 4, for days. The engine's description is `docs/engine.md`, The
 Calendar's level tags. The tests: `calendar-tags.test.ts`,
 `drawn-template.test.ts`, `document/devices-calendar-tags.test.ts`,
 `org-sync/reload-calendar-tags.test.ts`, `src/services/drawn-edits.test.ts`,
-`e2e/calendar-tags.spec.ts`, `e2e/calendar-template.spec.ts`. The budget for
+`e2e/calendar-tags.spec.ts`, `e2e/calendar-template.spec.ts`. Part 4's
+efficiency step is `audit/day-template-search.spec.ts`, its numbers in
+`docs/efficiency-audit.md`. The budget for
 "choose a Calendar level's tag" is in the catalogue (#1590).
 
 Still to build:
 
 - **A year's and a month's Template rows** (item 1 above).
-- **Part 4**, the Template's searches run while their day is on screen,
-  with its efficiency step.
 - **Part 5**, the phone.
 
 ## Not in this plan

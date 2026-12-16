@@ -1815,8 +1815,12 @@ tags, values, or a link to it.
   rows above it in the Template, in one undo step: typing in it, a tick, a
   row added beside or under it, a move, a tag, a property. Opening its page
   makes the copy too. Deleting one keeps it out of that day for good
-  (`:TEMPLATE_DELETED:`). Choosing None takes the drawn rows away and leaves
-  the copies. A year's and a month's Template rows, and the phone's half,
+  (`:TEMPLATE_DELETED:`). A row written below them leaves them drawn. A
+  search in the Template is drawn too, and lists its results for the day
+  while the day is on screen: results are kept for no day, and a new match
+  joins about a second after you stop writing. Changed on a day, it becomes
+  that day's own search node. Choosing None takes the drawn rows away and
+  leaves the copies. A year's and a month's Template rows, and the phone's half,
   are not built (`docs/plans/calendar-tags.md`).
 - **Continuous scrolling** (VZ2, 2026-10-16; its end and folds, #1351, 2026-12-12), a switch in Settings ›
   Calendar, off by default and kept in the workspace's settings: the Calendar's own page is

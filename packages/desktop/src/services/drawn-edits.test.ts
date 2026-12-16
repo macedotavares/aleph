@@ -7,15 +7,16 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { listKey, present, type BlockWithPlacement, type DrawnOp, type DrawnTemplate, type OutlineOp } from '@aleph/shared'
-import { dropDrawnTemplate, drawnEntry, drawnUnder, takeDrawnTemplate, withDrawnRows } from '../lib/drawn-rows.js'
+import { dropDrawnTemplate, drawnEntry, drawnQueries, drawnUnder, takeDrawnTemplate, withDrawnRows } from '../lib/drawn-rows.js'
 import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
 import { drawnAhead, makeDrawn } from './drawn-edits.js'
 import { NAMES_A_ROW, makingDrawnRows } from './drawn-writes.js'
 import type { LocalDataService } from './local-data-service.js'
 import { historyStore } from './history/history-store.js'
 
-const mocks = vi.hoisted(() => ({ apply: vi.fn() }))
+const mocks = vi.hoisted(() => ({ apply: vi.fn(), drawnSearch: vi.fn() }))
 vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply } }))
+vi.mock('../lib/calendar-ipc.js', () => ({ executeDrawnSearch: mocks.drawnSearch }))
 
 const DAY = 'day'
 const AT = Date.UTC(2026, 9, 1, 9)
@@ -64,6 +65,7 @@ beforeEach(() => {
   closed = 0
   stopHearing = historyStore.onStepClosed(() => closed++)
   mocks.apply.mockReset()
+  mocks.drawnSearch.mockReset()
   mocks.apply.mockResolvedValue({ receipts: [] })
   historyStore.clear()
 })
@@ -145,10 +147,23 @@ describe('a gesture on a drawn row', () => {
     expect(sources(drawnAhead([trash], AT)?.ops ?? [])).toEqual(['third'])
   })
 
-  it('a row put among drawn rows makes those before its place and the one after it', () => {
+  it('a row put among drawn rows makes those before its place and the one after it, and a row put below them all makes none', () => {
     draw()
-    const create: OutlineOp = { kind: 'create', blockId: 'new', placementId: 'p-new', parentId: DAY, position: 'a0V', content: '', at: AT, task: null }
-    expect(sources(drawnAhead([create], AT)?.ops ?? [])).toEqual(['first', 'second'])
+    const create = (position: string): OutlineOp => ({
+      kind: 'create',
+      blockId: 'new',
+      placementId: 'p-new',
+      parentId: DAY,
+      position,
+      content: '',
+      at: AT,
+      task: null,
+    })
+    expect(sources(drawnAhead([create('a0V')], AT)?.ops ?? [])).toEqual(['first', 'second'])
+    // Above them all: the first, which then keeps its place under the row.
+    expect(sources(drawnAhead([create('Zz')], AT)?.ops ?? [])).toEqual(['first'])
+    // Below them all: the day's own row is written, and the Template's rows stay drawn.
+    expect(drawnAhead([create('a5')], AT)).toBeNull()
   })
 })
 
@@ -220,5 +235,48 @@ describe('a write that goes the main process’s way', () => {
     // Checked by the compiler: a name the service drops stops this file building.
     const names: ReadonlyArray<keyof LocalDataService> = NAMES_A_ROW
     expect(new Set(names).size).toBe(names.length)
+  })
+})
+
+describe('a search row a day draws (part 4)', () => {
+  const QUERY = { filter: { kind: 'text', text: 'plumber' } } as const
+  const search = (calls: string[]) =>
+    makingDrawnRows({
+      getSearchQuery: (id: string) => {
+        calls.push(`getSearchQuery ${id}`)
+        return Promise.resolve(null)
+      },
+      executeSearchQuery: (id: string, _query: unknown) => {
+        calls.push(`executeSearchQuery ${id}`)
+        return Promise.resolve([])
+      },
+    })
+  /** The day's rows, its third a search with the Template search's query. */
+  function drawSearch(): BlockWithPlacement {
+    const rows = takeDrawnTemplate(DAY, { ...TEMPLATE, rows: TEMPLATE.rows.map((r) => (r.sourceId === 'third' ? { ...r, query: QUERY } : r)) })
+    return present(rows[3])
+  }
+
+  it('reads its query from the row it came with, and runs it for the day with nothing asked of the kept searches', async () => {
+    const row = drawSearch()
+    mocks.drawnSearch.mockResolvedValue(['a result'])
+    const calls: string[] = []
+    const s = search(calls)
+    expect(await s.getSearchQuery(row.block.id)).toEqual(QUERY)
+    expect(await s.executeSearchQuery(row.block.id, QUERY)).toEqual(['a result'])
+    expect(mocks.drawnSearch).toHaveBeenCalledWith('third', DAY, QUERY)
+    expect(calls).toEqual([])
+    expect(drawnQueries(DAY)).toEqual(new Map([[row.block.id, JSON.stringify(QUERY)]]))
+  })
+
+  it('is a search node like any other once its copy stands in the list, and so is every other row', async () => {
+    const row = drawSearch()
+    lists.set(listKey(DAY), [row])
+    const calls: string[] = []
+    const s = search(calls)
+    await s.getSearchQuery(row.block.id)
+    await s.executeSearchQuery(row.block.id, QUERY)
+    await s.getSearchQuery('other')
+    expect(calls).toEqual([`getSearchQuery ${row.block.id}`, `executeSearchQuery ${row.block.id}`, 'getSearchQuery other'])
   })
 })

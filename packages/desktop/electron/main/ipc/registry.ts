@@ -213,6 +213,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
   get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),
   get_drawn_template: (c, x) => drawnTemplate.drawnTemplateOf(c, a(x, 'nodeId')),
+  execute_drawn_search: (c, x) => drawnTemplate.drawnSearchResults(c, a(x, 'sourceId'), a(x, 'under'), a<SearchQuery>(x, 'query')),
   set_clippings_tag: (c, x) => {
     tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId'))
   },

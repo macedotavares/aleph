@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { DAYS_BLOCK_ID, type BlockWithPlacement } from '@aleph/shared'
 import { useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
-import { dropDrawnTemplate, drawnEntry, takeDrawnTemplate, withDrawnRows } from '../lib/drawn-rows.js'
+import { dropDrawnTemplate, drawnEntry, drawnQueries, takeDrawnTemplate, withDrawnRows } from '../lib/drawn-rows.js'
 import { historyScope } from '../lib/history-scope.js'
 import { withTagSlots } from '../lib/tag-slots.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
+import { bridgeNotify } from '../services/data-version-bridge.js'
 import { makeDrawn } from '../services/drawn-edits.js'
 import { localDataService } from '../services/local-data-service.js'
 
@@ -54,7 +55,11 @@ export function useDrawnTemplate(dayId: string | null): readonly BlockWithPlacem
     let live = true
     void localDataService.getDrawnTemplate(id).then((template) => {
       if (!live) return
+      const before = drawnQueries(id)
       const rows = takeDrawnTemplate(id, template)
+      // A drawn search whose Template search changed its query reads it again (part 4).
+      const asked = [...drawnQueries(id)].filter(([row, query]) => before.has(row) && before.get(row) !== query).map(([row]) => `search:${row}`)
+      if (asked.length > 0) bridgeNotify(asked)
       setRead({ id, rows, blocks: template?.reads.blocks ?? [id], lists: template?.reads.lists ?? [id] })
     })
     return () => {

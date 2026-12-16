@@ -1,4 +1,4 @@
-import { newBlockId, type BlockWithPlacement, type DrawnTemplate } from '@aleph/shared'
+import { newBlockId, type BlockWithPlacement, type DrawnTemplate, type SearchQuery } from '@aleph/shared'
 
 // The Template rows a calendar node draws from no block (backlog #1586,
 // docs/plans/calendar-tags.md, part 3). The main process answers which rows
@@ -17,6 +17,8 @@ export interface DrawnEntry {
   nodeId: string
   sourceId: string
   row: BlockWithPlacement
+  /** A search row's query, the Template search's own (part 4). */
+  query?: SearchQuery
 }
 
 const ids = new Map<string, { blockId: string; placementId: string }>()
@@ -48,12 +50,13 @@ export function takeDrawnTemplate(nodeId: string, template: DrawnTemplate | null
   forget(nodeId)
   if (template === null || template.rows.length === 0) return NONE
   const mine = new Map(template.rows.map((r) => [r.row.block.id, idsOf(nodeId, r.sourceId)]))
-  const entries = template.rows.map(({ sourceId, row }): DrawnEntry => {
+  const entries = template.rows.map(({ sourceId, row, query }): DrawnEntry => {
     const own = idsOf(nodeId, sourceId)
     const parentId = row.placement.parentId === null ? null : (mine.get(row.placement.parentId)?.blockId ?? row.placement.parentId)
     return {
       nodeId,
       sourceId,
+      ...(query !== undefined ? { query } : {}),
       row: { ...row, block: { ...row.block, id: own.blockId }, placement: { ...row.placement, id: own.placementId, blockId: own.blockId, parentId } },
     }
   })
@@ -63,6 +66,11 @@ export function takeDrawnTemplate(nodeId: string, template: DrawnTemplate | null
     byId.set(e.row.placement.id, e)
   }
   return entries.map((e) => e.row)
+}
+
+/** The queries of the search rows `nodeId` draws, each as text, by the row's block id: what a later read is compared with. */
+export function drawnQueries(nodeId: string): Map<string, string> {
+  return new Map((byNode.get(nodeId) ?? []).flatMap((e) => (e.query === undefined ? [] : [[e.row.block.id, JSON.stringify(e.query)] as const])))
 }
 
 /** The node's rows are off screen: nothing of it is drawn. */

@@ -1220,14 +1220,14 @@ const systemBlockExclusionSql = (calendar: string) => `
  * first place's parent, and that block's. A search node with no parent finds
  * nothing for such a clause.
  */
-export function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery): SearchQuery {
+export function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery, drawnUnder?: string): SearchQuery {
   if (query.filter === null || query.filter === undefined) return query
   const parentOf = (id: string): string | null =>
     (ctx.db
       .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid LIMIT 1')
       .pluck()
       .get(id) as string | undefined) ?? null
-  const here = parentOf(blockId)
+  const here = drawnUnder ?? parentOf(blockId)
   const resolve = (which: ThisNode): string | null =>
     which === THIS_NODE ? here : here === null ? null : parentOf(here)
   // An id no block has: the clause matches nothing.
@@ -1506,11 +1506,11 @@ const lastRead = new WeakMap<Ctx['db'], Promise<unknown>>()
  * the one asked before it, then for its turn, and reads in the write line's
  * turn (`inLine`), a large write of your own never half made under it.
  */
-export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
+export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery, drawnUnder?: string): Promise<BlockWithPlacement[]> {
   const before = lastRead.get(ctx.db) ?? Promise.resolve()
   const read = before
     .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
-    .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query)))
+    .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query, drawnUnder)))
   lastRead.set(ctx.db, read.catch(() => { /* why: the next read waits on this one however it ends; its caller has the rejection. */ }))
   return read
 }
@@ -1521,16 +1521,16 @@ export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery)
  * each. Results have no order of their own in the file, so they arrive in
  * the view's. With paths on, each carries the path a References entry
  * shows: where the node lives, past its Library entry or pin
- * (docs/plans/library-out-of-paths.md, §3).
+ * (docs/plans/library-out-of-paths.md, §3). `drawnUnder`: a search row a day
+ * draws from no block (./drawn-template.ts), `blockId` the Template search it
+ * shows and `drawnUnder` the block it stands under: run whole, never kept.
  */
-export async function executeSearchQuery(
-  ctx: Ctx,
-  blockId: string,
-  query: SearchQuery,
-): Promise<BlockWithPlacement[]> {
-  const kept = await ctx.searches?.ids(ctx, blockId, query)
+export async function executeSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery, drawnUnder?: string): Promise<BlockWithPlacement[]> {
+  const kept = drawnUnder === undefined ? await ctx.searches?.ids(ctx, blockId, query) : null
   const results =
-    kept === undefined || kept === null ? await matchSearchQuery(ctx, blockId, thisNodesOf(ctx, blockId, query)) : searchRows(ctx, kept)
+    kept === undefined || kept === null
+      ? await matchSearchQuery(ctx, drawnUnder ?? blockId, thisNodesOf(ctx, blockId, query, drawnUnder))
+      : searchRows(ctx, kept)
   // Each row whole, with what it draws (EA6's facts): the node reads its list
   // again where a change set names it (EA8), so a row reads nothing as it
   // mounts. A result is never edited as a reference, so the rule that
