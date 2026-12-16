@@ -1,4 +1,4 @@
-# A page's icon and cover, custom emoji, and a card's picture
+# A page's icon and cover, and a card's picture
 
 Backlog macedotavares/aleph-backlog#12 (a node's icon), #94 (a page's cover,
 filed as a banner) and #1649 (a card's picture), planned once at your word of
@@ -10,18 +10,55 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: planned, not built.** Its Decide first is yours to answer before
-code. Written by the session, at opus: the items' routing line names a fable
-planner, which this account could not run on 2026-12-16 (no usage credits).
+**Status: planned, not built.** Three of its questions are still yours to
+answer (Decide first, below). Written by the session, at opus: the items'
+routing line names a fable planner, which this account could not run on
+2026-12-16 (no usage credits).
+
+## Decided (your answers of 2026-12-16)
+
+- **No custom emoji.** "I don't need workspace-specific emoji. We can reuse
+  the regular ones from the setting panel." The icon is an emoji from the
+  emoji panel, nothing else.
+- **A cover comes from a file or a drop.** "No colors or gradients. Files and
+  drops only for now. Images from Workspace's assets later." Add cover opens
+  the file chooser; an image dropped on the page's header sets or replaces
+  the cover. Paste, an image already in the workspace and anything from the
+  web are later.
+- **A card's picture comes from the node's cover or from a property.** First
+  "Only the cover", then: "We need to allow picking a field as the source.
+  Thinking about #persons' photo for instance." View… › Picture chooses: the
+  cover (the default), a property holding an image, or none.
+- **No icon on a tag, a property or a Calendar node.** "No icons for tags or
+  properties or calendar nodes." A tag, a property's definition, a year, a
+  month and a day take no icon. They take no cover either, by the same rule
+  (yours to change).
+
+## Decide first
+
+Your answers of 2026-12-16 left these; each has the recommendation the plan
+is built on.
+
+1. **Where a cover's position is kept** (Reposition, the image moved up or
+   down in its band). Recommended: as an image's width is, in the index with
+   a copy in `.aleph/`, out of the file. A new image starts centred.
+2. **The icon at the title's start.** It draws "as if typed", but it is not
+   text. Recommended: it stands before the editor as a button: the caret
+   never enters it, Backspace at the start leaves it, a click opens the
+   panel with Remove. An emoji you type at the start stays text.
+3. **Titles that start with an emoji today.** Recommended: they stay as they
+   are; this plan converts nothing.
 
 ## What exists
 
-- **Pictures in the folder**: a file pasted, dropped or picked goes into
-  `assets/`, and a row's text links it, `[[file:assets/NAME][LABEL]]`
+- **Pictures in the folder**: a file dropped or picked goes into `assets/`,
+  and a row's text links it, `[[file:assets/NAME][LABEL]]`
   (`services/assets.ts`, `@aleph/shared` `types/assets.ts`). Rename file…
   renames the file and every link to it (`services/asset-links.ts`). An edit
-  never deletes bytes. An image's width is kept out of the file, in the index
-  with a copy in `.aleph/image-widths.json` (`services/asset-widths.ts`).
+  never deletes bytes; "Clean up unused attachments" is its own command (A3,
+  `docs/plans/attachments.md`). An image's width is kept out of the file, in
+  the index with a copy in `.aleph/image-widths.json`
+  (`services/asset-widths.ts`).
 - **The emoji panel** (`components/settings/EmojiPanel.tsx`,
   `docs/plans/emoji-panel.md`): search in six languages, categories as tabs,
   Recent, a skin tone; `onPick(emoji)`. Settings › Workspace is its one user.
@@ -31,60 +68,15 @@ planner, which this account could not run on 2026-12-16 (no usage credits).
   main process (`placeInView`, `viewDetails` in `services/views.ts`) and
   drawn by `RowDetails`; the card is the child's own `OutlineItem` dressed by
   `ListLayoutContext` (rule §10).
+- **An image as a property's value**: a file node (a row whose whole text is
+  one file link, `FileNode`) or a value written as a file link; Keep page's
+  Picture is one such property.
 - **The page's title** (`outliner/HoistTitle.tsx`): its View button at the top
   right, shown under the pointer; the chip line and Properties under it.
-- **Pills and links** draw through `PillWidget.tsx`; crumbs through
-  `Crumbs.tsx`; a file node (a row whose whole text is one file link) through
-  its chip (`FileNode`).
-- **Aleph's own names** carry `:ALEPH_ROLE:` (rule 12, `docs/engine.md`, Names
-  Aleph relies on); Keep page's Picture field is one, holding an image.
+- **Pills and links** draw through `PillWidget.tsx`, crumbs through
+  `Crumbs.tsx`.
 - **The phone** reads `.aleph/snapshot.json` (`packages/mobile`,
   `Snapshot.swift`) and draws no picture from `assets/` today.
-
-## Decide first
-
-Each has a recommendation; your answer replaces it.
-
-1. **What "custom emoji" means.**
-   (a) An image you upload as one page's icon, as Notion's icon picker's
-   Upload tab. (b) A set of named custom emoji for the workspace, each an
-   image: picked as any page's icon from the panel's own tab, and typed in
-   text as `:name:`. **Recommended: (b)**, built in two parts: as icons
-   first (part 3), in text after (part 4). (a) is what (b) does when you add
-   an image from the icon picker: it joins the set under the name you give.
-2. **What a cover can come from.** A file you choose; an image pasted or
-   dropped on the page's header; an image already in the workspace (a picker
-   over the workspace's images); Aleph's own colours and gradients, drawn
-   with no file. An image from the web (Unsplash, a link) would reach a
-   service outside your Mac, which needs a sentence of its own and a key.
-   **Recommended:** the first four; the web left out of this plan.
-3. **Add cover's first step.** Notion sets a random gallery cover at once.
-   **Recommended:** Add cover opens the picker on its Colours tab, and one
-   click sets one; nothing is set before you pick.
-4. **Where a cover's position is kept** (Reposition, the image moved up or
-   down in its band). **Recommended:** as an image's width is: in the index,
-   with a copy in `.aleph/`, out of the file. A new image starts centred.
-5. **A card's picture.** Sources: none; the node's cover; the first image in
-   the node (its own text, then its rows of the first level, in your order);
-   a property holding an image (Keep page's Picture is one). **Recommended:**
-   the setting is View… › Picture, kept as `:CARD_PICTURE:`; its default is
-   the cover, so a card shows nothing new until its node has one, and the
-   other sources are one click away. The picture fills a band 3:2 to the
-   card's width, cropped at its centre; "Fit" shows it whole instead.
-6. **Icons on tags.** A tag is a node, so its page can take an icon, shown
-   where the tag's node shows (its page, Tags, a pill of the node).
-   **Recommended:** the tag's chip on a row keeps its colour and shows no
-   icon, so rows stay quiet; an icon in the chip is a later question.
-7. **A day's page.** **Recommended:** a day, a month and a year take no icon
-   and no cover in this plan: their titles are dates, and the continuous
-   Calendar would carry a cover per day.
-8. **The icon at the title's start.** It draws "as if typed", but it is not
-   text. **Recommended:** it stands before the editor as a button: the caret
-   never enters it, Backspace at the start leaves it, a click opens the panel
-   (with Remove). An emoji you type at the start stays text.
-9. **Titles that start with an emoji today.** **Recommended:** they stay as
-   they are; this plan converts nothing. (A "Use 🌱 as the icon" entry is in
-   Not in this plan.)
 
 ## What you see
 
@@ -93,30 +85,33 @@ beside View, at its top right: Add icon (Fluent's `emoji`, in the committed
 set) and Add cover (Fluent's `image`, added to the set), each only while the
 page has none. They take no room. The command palette offers "Add icon…" and
 "Add cover…" for the page in front, and a row's menu "Icon…" for its node,
-opening the panel at the row. Image and video nodes offer neither.
+opening the panel at the row. Image and video nodes, tags, properties and
+Calendar nodes offer neither.
 
-**The icon.** It draws before the node's name at the name's size, on its
-first line, the text's gap after it, wherever the name shows: the page's
+**The icon.** An emoji, drawn before the node's name at the name's size, on
+its first line, the text's gap after it, wherever the name shows: the page's
 title, the node's rows in every place, pills and links to it, crumbs, the
 sidebar's pins, window tabs, ⌘F's results, References' paths, cards, the
-Tabs layout's tabs. The Graph's labels and the row's sort and search use the
-name alone. A click on the icon on its page opens the panel, which gains
-Remove in its footer and, under (b), a Custom tab: the set's images, and Add
-custom emoji… (an image file and a name).
+Tabs layout's tabs. The Graph's labels, the sort and the search use the name
+alone. A click on the icon on its page opens the emoji panel, which gains
+Remove in its footer.
 
 **The cover.** A band across the page's top, the main column's full width
 and 30% of the window's height (at least 120 px, at most 280), the title
-under it as now. Under the pointer, three ghost buttons at its bottom right:
-Change cover, Reposition, Remove. Reposition lets you drag the image up or
-down in its band, with Save position and Cancel; Esc cancels. Paste or drop
-an image on the band to replace it. The picker: Colours, Gradients, In this
-workspace, From a file. Colours and gradients are drawn by CSS from tokens,
-in both themes.
+under it as now. Add cover opens the file chooser for an image; an image
+file dropped on the title or the band sets the cover, or replaces it. Under
+the pointer, three ghost buttons at the band's bottom right: Change cover
+(the file chooser again), Reposition, Remove. Reposition lets you drag the
+image up or down in its band, with Save position and Cancel; Esc cancels.
+A drop that is not an image is refused, with the reason in a toast.
 
-**A card's picture.** With Picture set in View… (Cards only, after Layout's
-row), each card shows its picture in a band at its top, above the bullet and
-text. A card with no picture from its source shows none, and its text starts
-at the top as now.
+**A card's picture.** View… gains Picture, after Layout's row and only under
+Cards: Cover, then each property holding an image on at least one of the
+list's rows (a #person's Photo), then None. Each card shows its picture in a
+band at its top, above the bullet and text, 3:2 to the card's width and
+cropped at its centre; Fit, beside the choice, shows it whole. A card whose
+node has no cover, or no image in the property, shows no band, its text
+starting at the top as now.
 
 ## The file
 
@@ -129,60 +124,48 @@ Emacs, where `C-c C-o` follows a link in a drawer.
 :PROPERTIES:
 :ID: 01aa0000-…
 :ICON: 🧭
-:COVER: [[file:assets/cover-river-bend.jpg]]
+:COVER: [[file:assets/river-bend.jpg]]
 :END:
-*** Launch checklist
+*** Team
 :PROPERTIES:
 :ID: 01aa0001-…
-:ICON: [[file:assets/emoji/blue-rocket.png][:blue-rocket:]]
-:COVER: gradient dusk
 :LAYOUT: cards
-:CARD_PICTURE: first fit
+:CARD_PICTURE: photo fit
 :END:
 ```
 
-- `:ICON:` holds an emoji (a toned one as its sequence) or, under (b), a
-  custom emoji as a link to its image labelled `:name:`.
-- `:COVER:` holds a file link, or `colour <name>` or `gradient <name>`, names
-  from Aleph's palette. A name this build doesn't know reads as no cover and
-  is written back unchanged.
-- `:CARD_PICTURE:` is a view key beside `:LAYOUT:`: `cover`, `first`, `none`
-  or a field's drawer key (`prop@<id>` for one in the trash, as `:SORT:`
-  names it), then `fit` when it fits. Absent means the default.
-- **Custom emoji** live in `assets/emoji/`, one image each, named for the
-  emoji (`blue-rocket.png`), downscaled to 128 px on its long side as it is
-  added. In text (part 4) one is the same link, `[[file:…][:blue-rocket:]]`:
-  Emacs shows `:blue-rocket:` as the link's text, and since the line ends in
-  `]]`, never as a tag. An image link whose label is `:word:` draws as an
-  emoji, at the text's size, anywhere; any other stays a chip.
-- **Rename and clean-up.** Rename file… relinks drawer values too: a cover
-  and a custom emoji follow their file. "Clean up unused attachments" (A3,
-  `docs/plans/attachments.md`) counts a drawer's link as a use. Renaming a
-  custom emoji in the panel is Rename file… on its image, the label
-  following.
+- `:ICON:` holds one emoji, a toned one as its sequence.
+- `:COVER:` holds a file link into `assets/`. The file is the image you chose
+  or dropped, copied into `assets/` as an attachment is, under its own name.
+- `:CARD_PICTURE:` is a view key beside `:LAYOUT:`: `none`, or a property's
+  drawer key (`prop@<id>` for one in the trash, as `:SORT:` names it), then
+  `fit` when it fits. Absent means the cover, cropped.
+- **Rename and clean-up.** Rename file… relinks a cover's link in a drawer
+  too, and "Clean up unused attachments" counts it as a use.
 - **Travels with the heading**: History's versions, the trash file, a copy of
   rows (`serializeSubtree`) and a paste. A paste into another workspace keeps
-  the keys; a file not there draws as a missing picture, as an attachment's
-  does.
-- **Image and video nodes**: a key found on one is kept in the file and drawn
-  nowhere.
+  the keys; a cover whose file is not there draws as a missing picture, as an
+  attachment's does.
+- **Nodes that take neither** (image and video nodes, tags, properties,
+  Calendar nodes): a key found on one, written by hand, is kept in the file
+  and drawn nowhere.
 
 ## Types, index and services
 
-- **Shared first** (`@aleph/shared`): `NodeIcon` (`{ emoji }` or `{ custom:
-  { path, name } }`), `NodeCover` (`{ path }`, `{ colour }`, `{ gradient }`),
-  their parse and format helpers beside `parseViewLayout`; `Block.icon` and
-  `Block.cover`, null when unset; `BlockView.cardPicture`
-  (`{ source: 'cover' | 'first' | 'none' | 'field', propertyId, fit }`).
+- **Shared first** (`@aleph/shared`): `Block.icon` (the emoji, or null) and
+  `Block.cover` (`{ path }`, or null), their parse and format helpers beside
+  `parseViewLayout`; `BlockView.cardPicture` (`{ source: 'cover' | 'none' |
+  'field', propertyId, fit }`); `ViewPlace.picture`, a card's image path.
 - **Index**: a migration adds `icon` and `cover` to `blocks` and
   `card_picture` to `block_views`; a load fills them from the drawer, and the
   kept index equals a rebuild. Cover positions get a table beside image
   widths, keyed by block and path, with `.aleph/cover-positions.json`.
 - **Services** (`electron/main/services/node-looks.ts`): set and clear an
-  icon and a cover, each one undo step that History keeps; add a custom
-  emoji (copy, downscale through Electron's `nativeImage`, name);
-  `placeInView` works a card's picture out with its fields, in the same
-  pass, as `ViewPlace.picture`. IPC channels check their paths as every
+  icon and a cover, each one undo step that History keeps; a cover from a
+  file copies it into `assets/` through the attachments' own save; refused
+  on the nodes that take neither. `placeInView` works a card's picture out
+  with its fields, in the same pass. View…'s list of properties holding an
+  image comes with `viewFieldIds`. IPC channels check their paths, as every
   channel does (#123).
 - **Renderer**: `useNodeLook(id)` for the page header; the icon is a
   decoration of the name wherever it is drawn (`BlockTitleText`, the pill,
@@ -193,20 +176,21 @@ Emacs, where `C-c C-o` follows a link in a drawer.
 
 ## The phone
 
-The snapshot carries each node's `icon` and `cover`. The phone draws an
-emoji icon before the name in rows, a page's title and pills (part 6); a
-custom emoji and a cover read their image from the folder's `assets/`, the
-first pictures the phone reads there, at the cover's size on a node page.
-The page header has room: the title is the page's first line today, and the
-cover takes the band above it. Cards stay the outline on the phone.
+The snapshot carries each node's `icon` and `cover`. The phone draws the icon
+before the name in rows, a page's title and pills (part 5). A cover reads its
+image from the folder's `assets/`, the first picture the phone reads there, at
+the band's size on a node page. The page header has room: the title is the
+page's first line today, and the cover takes the band above it. Cards stay
+the outline on the phone.
 
 ## States and motion
 
 | State | What happens | Rule, token |
 | --- | --- | --- |
 | Hovering the title | Add icon and Add cover show beside View | 6, `quick` |
-| The panel or the cover picker opening and closing | The overlay's pop | the overlay's pop |
+| The emoji panel opening and closing | The overlay's pop | the overlay's pop |
 | An icon picked or removed | It shows or goes before the name at once, in every place on screen in the same commit; the name moves with it, no travel | 6, instant |
+| An image dragged over the title or the band | The band, or a band's outline where none is, takes the drop's tint | 6, `quick` |
 | A cover added | Its band opens over `base`, pushing the title and rows down; the picture fades in at `base` once decoded, the band holding its tint until then | 4, `base`; 5 |
 | A cover removed | The picture fades at `quick` while its band closes on the same tween, pulling the page up | 4, `quick` |
 | A cover changed | The new picture cross-fades over the old at `base` | 4, `base` |
@@ -217,48 +201,46 @@ cover takes the band above it. Cards stay the outline on the phone.
 | Reduced motion | Bands open and close at once; fades stay, at `quick` | 7 |
 
 Every button is the design system's ghost `Button` with a Fluent icon; no new
-primitive. New tokens: the cover's colours and gradients, each with a dark
-variant, named in the design system's row for the build.
+primitive and no new token.
 
 ## Efficiency
 
 - An icon and a cover are read with their block: no new statement per row,
   per pill or per crumb.
 - A card's picture comes with its list, in the statements that read its
-  fields: one for covers, one for the first image of every card, one for a
-  property's values. `placeInView`'s statement count for 500 cards stays
-  flat in the card count.
+  fields: one for the covers, one for a property's values. `placeInView`'s
+  statement count for 500 cards stays flat in the card count.
 - Pictures are big. A cover draws one image at the column's width. A list of
-  cards may draw hundreds: part 5 starts with a probe of 300 cards each
-  holding a 12-megapixel photo, measuring memory and the longest frame with
-  plain `loading="lazy" decoding="async"` images. Thumbnails (card-sized
-  WebP copies in the app's cache, never in the folder) are built only if
-  the probe shows they are needed, and then off the main process's thread.
-- A custom emoji is 128 px at most, so a page of them decodes small.
+  cards may draw hundreds (a #person per card, each with a photo): part 4
+  starts with a probe of 300 cards each holding a 12-megapixel photo,
+  measuring memory and the longest frame with plain `loading="lazy"
+  decoding="async"` images. Thumbnails (card-sized copies in the app's cache,
+  never in the folder) are built only if the probe shows they are needed,
+  and then off the main process's thread.
 
 ## Tests
 
 - `packages/org`: `:ICON:`, `:COVER:` and `:CARD_PICTURE:` parse and
-  serialize, in the drawer's order, written only when set; the Emacs test
-  (a plain Org reader sees each value).
-- `@aleph/shared`: the parse and format helpers, a name this build doesn't
-  know kept verbatim.
+  serialize, in the drawer's order, written only when set; the Emacs test (a
+  plain Org reader sees each value).
+- `@aleph/shared`: the parse and format helpers.
 - Main services: set and clear as one undo step each; a load rebuilds the
   columns and the kept index equals a rebuild; Rename file… relinks a cover
-  and a custom emoji in a drawer; the clean-up counts them as uses; an image
-  node refuses an icon and a cover; `placeInView`'s picture for each source,
-  a field in the trash included, and its statement count flat from 50 to
+  in a drawer; the clean-up counts it as a use; the nodes that take neither
+  refuse both; `placeInView`'s picture from the cover and from a property, a
+  property in the trash included, and its statement count flat from 50 to
   500 cards.
 - E2E (`e2e/page-icons.spec.ts`, `e2e/page-covers.spec.ts`,
   `e2e/page-layouts.spec.ts`): an icon picked on a page shows in its rows, a
   pill, a crumb, the sidebar's pin and a tab, and leaves with Remove; Sort by
-  text and ⌘F ignore it; the caret never enters it; a custom emoji added and
-  picked; a cover from each source, repositioned and kept after a relaunch,
-  removed; undo of each; a card's picture from each source; both themes'
-  screenshots, and the icon's ink against the name's capitals measured from
-  the pixels (`e2e/ink.ts`).
+  text and ⌘F ignore it; the caret never enters it; a tag, a day and an image
+  node offer no icon; a cover from the file chooser (stubbed) and from a
+  drop, repositioned and kept after a relaunch, changed and removed; undo of
+  each; a card's picture from the cover and from a person's Photo; both
+  themes' screenshots, and the icon's ink against the name's capitals
+  measured from the pixels (`e2e/ink.ts`).
 - The phone (`AlephTests`): the snapshot's `icon` and `cover` decode, and a
-  row draws its emoji icon.
+  row draws its icon.
 
 ## Parts, in order
 
@@ -266,27 +248,23 @@ Each part is a commit that ships alone.
 
 1. **The file and the index**: types, parse and serialize, the migration,
    load and save, rename and clean-up. No UI.
-2. **An emoji icon**: Add icon, the panel with Remove, Icon…, the palette;
+2. **The icon**: Add icon, the emoji panel with Remove, Icon…, the palette;
    drawn in every place the name shows.
-3. **Custom emoji as icons**: `assets/emoji/`, Add custom emoji…, the panel's
-   Custom tab.
-4. **Custom emoji in text**: an image link labelled `:word:` draws as an
-   emoji; typing `:` and a word offers the set, as the emoji panel's search
-   does.
-5. **The cover**: the band, its picker, paste and drop, Reposition, Remove,
-   the colours and gradients.
-6. **A card's picture**: the probe, View… › Picture, `:CARD_PICTURE:`, the
-   sources.
-7. **The phone**: emoji icons, then covers and custom emoji read from
-   `assets/`.
+3. **The cover**: the band, Add cover's file chooser, the drop, Change cover,
+   Reposition, Remove.
+4. **A card's picture**: the probe, View… › Picture, `:CARD_PICTURE:`, the
+   cover and a property as sources.
+5. **The phone**: icons, then covers read from `assets/`.
 
 ## Not in this plan
 
-- A cover or an icon from the web (Unsplash, a link).
+- Custom emoji, and an image as an icon (your answer of 2026-12-16).
+- A cover from a paste, from an image already in the workspace (next, at your
+  word), from colours or gradients, or from the web.
+- A card's picture from the first image in its node.
+- An icon or a cover on a tag, a property or a Calendar node, and an icon in
+  the Graph's labels.
 - "Use 🌱 as the icon" for a title that starts with an emoji.
-- An icon in a tag's chip, and in the Graph's labels.
-- A day's, a month's or a year's icon or cover.
-- Animated custom emoji: a GIF draws its first frame.
 - Icons and covers on a published page (phase 3), and in the MCP's and the
   API's tools.
 - The phone's Cards layout, with the document view's part 5.
