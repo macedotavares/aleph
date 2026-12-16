@@ -271,6 +271,27 @@ const newTabId = () => `tab-${++tabCount}`
 /** The closed tabs Cmd+Opt+T can bring back, the oldest let go past it. */
 const CLOSED_KEPT = 20
 
+/**
+ * The longest a fade holds the window on its old picture while the update
+ * runs, the view gate's wait included: past it the fade goes ahead and the
+ * view lands when it is ready. A backstop far beyond the gate's 300 ms, so no
+ * update holds the window frozen as a layout's switch did for 4 s, Chromium's
+ * own limit (backlog #1646).
+ */
+export const FADE_HOLD_MS = 1000
+
+/** Settles with `work`, or after `ms` if it has not by then. */
+function atMost(work: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(resolve, ms)
+    const done = () => {
+      window.clearTimeout(timer)
+      resolve()
+    }
+    work.then(done, done)
+  })
+}
+
 /** The view a block opens in: its home path, as a jump opens it. */
 export function blockView(blockId: string, fullPath: string[], pathFrom: number): AppView | null {
   if (fullPath.length === 0) {
@@ -453,9 +474,12 @@ export function NavigationProvider({
       }
       const ready = viewGate.arm()
       const pending = flushSync(update)
-      if (pending !== undefined) await pending
-      viewGate.settle()
-      await ready
+      const landed = async () => {
+        if (pending !== undefined) await pending
+        viewGate.settle()
+        await ready
+      }
+      await atMost(landed(), FADE_HOLD_MS)
     })
     fading.current = transition
     const done = () => {

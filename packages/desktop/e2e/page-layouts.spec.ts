@@ -175,6 +175,63 @@ test('Cards in View…: a grid of closed cards with their fields; a click on a c
   }
 })
 
+// A layout's switch fades the list into its new dress and gives the window
+// back: its wait looked on animation frames, which a view transition holds
+// until its update settles, so every switch froze the window for 4 s,
+// Chromium's limit (backlog #1646). The fade is over well inside that, each
+// way: the save, the wait for the new dress (300 ms at most) and the fade's
+// 280 ms.
+test('each Layout in View… fades in and gives the window back within 1.5 s of the press', async () => {
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await openShelf(page)
+    const viewPanel = page.locator('.view-panel-body').first()
+    const held = async (label: 'Outline' | 'Document' | 'Tabs' | 'Cards'): Promise<number> => {
+      if (!(await viewPanel.isVisible())) await page.locator('.page-view-button').click()
+      // The fade's start and end, kept on the root as it runs.
+      await page.evaluate(() => {
+        const root = document.documentElement
+        delete root.dataset['fadeFrom']
+        delete root.dataset['fadeTo']
+        new MutationObserver((_, watch) => {
+          const on = root.classList.contains('view-fading')
+          if (on && root.dataset['fadeFrom'] === undefined) root.dataset['fadeFrom'] = String(performance.now())
+          if (!on && root.dataset['fadeFrom'] !== undefined) {
+            root.dataset['fadeTo'] = String(performance.now())
+            watch.disconnect()
+          }
+        }).observe(root, { attributes: true, attributeFilter: ['class'] })
+      })
+      await viewPanel
+        .getByRole('radio', { name: label })
+        .or(viewPanel.locator('button', { hasText: label }))
+        .first()
+        .click()
+      await page.waitForFunction(() => document.documentElement.dataset['fadeTo'] !== undefined, null, { timeout: 15_000 })
+      return page.evaluate(() => {
+        const { fadeFrom, fadeTo } = document.documentElement.dataset
+        return Math.round(Number(fadeTo) - Number(fadeFrom))
+      })
+    }
+    const dressed = (cls: string) => main(page).locator(`.outline-item.${cls}`)
+    for (const [label, cls] of [
+      ['Document', 'doc-row'],
+      ['Cards', 'card-row'],
+      ['Tabs', 'tab-panel-row'],
+      ['Outline', null],
+    ] as const) {
+      const ms = await held(label)
+      expect(ms, `${label}: the window held for ${String(ms)} ms`).toBeLessThan(1500)
+      if (cls !== null) await expect(dressed(cls).first()).toBeVisible()
+      else await expect(rowOf(page, LOOSE)).toBeVisible()
+    }
+    await expect.poll(() => drawerOf(ws, SHELF)).not.toContain(':LAYOUT:')
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a card dragged onto the right half of the next lands after it, in the file', async () => {
   const ws = await launchWith(withLayout('cards'))
   try {

@@ -25,6 +25,46 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-16, a layout's switch froze the window for 4 s (#1646)
+
+Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb, a build before the
+fix and one after.
+
+- **The probe** (a scratch spec, not kept: a page of 1,000 rows, a third of
+  them tasks, each with a field, a quarter with a row under it; each View…
+  change timed from the press to the end of its fade, with the renderer's
+  long tasks and the main process's holds). Before: every Layout change
+  (Cards, Document, Tabs, Outline) held the window 4,064 to 4,107 ms, while
+  the work in it was 64 to 244 ms of long tasks; Sort and Group, which run no
+  fade, settled in 137 to 500 ms. After: Layout 592 to 717 ms, fade
+  included; Sort and Group unchanged. The main process held 30 to 90 ms at
+  most, before and after.
+- **The cause:** a view transition draws no frame while its update runs, and
+  the layout's wait for its rows' new dress looked on animation frames
+  (`layoutShown`, then in `ViewPanel.tsx`). Measured alone in the build: a
+  frame asked for inside the update came at 4,025 ms, when Chromium gave the
+  transition up; a 50 ms timer came at 52 ms.
+- **At the build before the fix:** the new test of `e2e/page-layouts.spec.ts`
+  fails, "Document: the window held for 4044 ms". Unit: the new
+  `layout-shown.test.ts` 4 of 4 fail, and the new `NavigationContext.test.tsx`
+  case "lets the window go at FADE_HOLD_MS…" fails without the bound.
+- **After the fix:** unit `layout-shown.test.ts` and `NavigationContext.test.tsx`
+  49 passed. E2E, one worker, 5.1 min (`page-layouts`, `document-view`,
+  `view-fade`, `views`, `view-panel-layout`, `view-options-in-line`): 53
+  passed, 2 failed, both the cloud's.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `document-view.spec.ts` › "a paragraph is its row's
+  editor…" (`Meta+ArrowLeft`, listed above); `view-options-in-line.spec.ts` ›
+  "the grow and the shrink…" (it leaves pages with `Meta+Shift+.`, which Linux
+  reads otherwise, so the long list's row is not on the Notebook to open).
+- **To check on the Mac:** the new test of `page-layouts.spec.ts` on the
+  Mac's build, and a layout's switch in your Aleph on a long page.
+
 ## 2026-12-16, the row menu in two columns (#1625)
 
 Branch `claude/trusting-bell-j2qh2p`, from 3e30c27b to the commit that

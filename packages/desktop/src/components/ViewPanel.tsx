@@ -18,6 +18,7 @@ import { LibraryFilterRow, useLibraryFilter } from './LibraryFilter.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 import type { QuerySource } from '../lib/search-draft.js'
 import { Button } from './buttons/Button.js'
+import { layoutShown } from '../lib/layout-shown.js'
 
 // "View…" (V1, docs/plans/views.md): how the list under a block shows.
 // Sort by its text, its times or a field, either way; group by a field;
@@ -65,39 +66,10 @@ const LAYOUTS = [
   { id: 'cards', label: 'Cards' },
 ] as const
 
-/** The class the rows under a list take in each layout; none for the outline. */
-const LAYOUT_DRESS: Record<(typeof LAYOUTS)[number]['id'], string | null> = { outline: null, document: 'doc-row', tabs: 'tab-panel-row', cards: 'card-row' }
-
 const COMPLETED = [
   { id: 'show', label: 'Show' },
   { id: 'hide', label: 'Hide' },
 ] as const
-
-/** How long a layout's switch waits for its rows before the fade goes ahead: the view gate's cap. */
-const LAYOUT_WAIT_MS = 300
-
-/**
- * Settles once the rows under `listId` show in `layout`, or at the cap: the
- * cross-fade holds the old picture until then, so the list arrives whole in
- * its new dress (docs/plans/document-view.md, States and motion).
- */
-function layoutShown(listId: string, layout: string): Promise<void> {
-  const shown = () => {
-    const row = document.querySelector(`.app-main .outline-item-row[data-parent-block-id="${CSS.escape(listId)}"]`)
-    if (row === null) return true
-    const item = row.closest('.outline-item')
-    const dress = LAYOUT_DRESS[layout as keyof typeof LAYOUT_DRESS] ?? null
-    return Object.values(LAYOUT_DRESS).every((c) => c === null || item?.classList.contains(c) === (c === dress))
-  }
-  const from = performance.now()
-  return new Promise((resolve) => {
-    const look = () => {
-      if (shown() || performance.now() - from > LAYOUT_WAIT_MS) resolve()
-      else requestAnimationFrame(look)
-    }
-    requestAnimationFrame(look)
-  })
-}
 
 /** A sort's key in the select: one of the three, or `field:<id>`. */
 function sortValue(view: BlockView): string {
