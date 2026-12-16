@@ -4734,6 +4734,13 @@ span.file-chip-thumb {
   opacity: 1;
 }
 
+/* A page's cover runs under the bar from the pane's top (D164): the bar has
+   something to sit on at rest, as over the Graph and the Map, so it carries
+   its material while the cover is there, and its buttons keep their ground. */
+.app-layout:has(.app-main:not(.app-main--side) .page-cover) .main-titlebar::before {
+  opacity: 1;
+}
+
 /* The sticky trail holds under the buttons: the band takes its line, one
    band, and what the browser scrolls to stops under it. A trail with
    controls takes the room under them too. */

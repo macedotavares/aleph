@@ -31,6 +31,13 @@ const mainRow = (page: Page, id: string): Locator => main(page).locator(`.outlin
 const band = (page: Page): Locator => main(page).locator('.page-cover')
 const picture = (page: Page): Locator => band(page).locator('.page-cover-picture').last()
 
+/** The opacity of the title bar's frosted band (`.main-titlebar::before`). */
+const barBand = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const bar = document.querySelector('.main-titlebar')
+    return bar === null ? '' : getComputedStyle(bar, '::before').opacity
+  })
+
 const drawerOf = (ws: Workspace, blockId: string): string => {
   const text = workspaceText(ws.dir)
   const at = text.indexOf(`:ID: ${blockId}`)
@@ -172,6 +179,8 @@ test('a cover from the file chooser opens above the title across the main column
     expect(geometry.titleTop - geometry.crumbsBottom).toBeLessThan(24)
     expect(Math.abs(geometry.left - geometry.sidebarRight)).toBeLessThan(2)
     expect(Math.abs(geometry.right - geometry.mainRight)).toBeLessThan(1)
+    // The title bar carries its frosted band over the cover, at rest.
+    await expect.poll(() => barBand(page)).toBe('1')
     await page.mouse.move(10, 880)
     await expect(band(page).locator('.page-cover-tools')).toHaveCSS('opacity', '0')
     await page.screenshot({ path: 'test-results/page-covers-band.png' })
@@ -189,6 +198,8 @@ test('a cover from the file chooser opens above the title across the main column
     await band(page).getByRole('button', { name: 'Remove' }).click()
     await expect(band(page)).toHaveCount(0)
     await expect.poll(crumbsAt).toBeCloseTo(bare, 0)
+    // With nothing under it, the bar is clear again.
+    await expect.poll(() => barBand(page)).toBe('0')
     await expect.poll(() => drawerOf(ws, TRIP)).not.toContain(':COVER:')
 
     // Undo brings each back in turn; redo takes them forward again.

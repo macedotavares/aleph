@@ -36,8 +36,8 @@ the `PATH`, the Linux build in the scratchpad under xvfb.
   flush against the pane's top under the title bar, its picture decoded,
   from the sidebar's edge to the main column's right edge, 30% of the
   window's height below the bar, the page's path under it and directly
-  above the title, and is in the drawer; the path is back where it was
-  once it goes; Change cover and Remove under the pointer; undo and redo, one
+  above the title, the title bar frosted over it, and is in the drawer;
+  the path is back where it was and the bar clear once it goes; Change cover and Remove under the pointer; undo and redo, one
   step each; a page under it has none. An image dropped on the title sets
   it, one on the band replaces it, a text file is refused with its toast,
   and the palette's "Remove cover" and "Add cover…" act on the page.

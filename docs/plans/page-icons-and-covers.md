@@ -47,7 +47,10 @@ the top, and the breadcrumb directly above the title"), bled from the
 page's column to the main column by measure (`.app-main` may take no
 containment, so no container query). Its place pulls up by the pane's top
 inset and takes it again, so a page with none sits as it did; it grows by
-the band in a CSS transition of its height. Add cover
+the band in a CSS transition of its height. The title bar carries its
+frosted band while a cover is under it, as over the Graph and the Map: the
+bar's buttons sat on the bare picture without it (your note of the same
+day). Add cover
 beside Add icon (Fluent's `image`, added to the set); Change cover and
 Remove at the band's bottom right; "Add cover…", "Change cover…" and
 "Remove cover" in the palette; an image dropped on the title or the band
