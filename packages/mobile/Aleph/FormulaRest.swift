@@ -16,6 +16,11 @@ struct FormulaRest: View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             if let name = formula.name {
                 Text(name).foregroundStyle(Ink.ink)
+                if formula.error == nil {
+                    // The faint `=` the Mac draws between a name and its value (backlog #1511); no screen reader reads it.
+                    Spacer().frame(width: space2)
+                    Text("=").foregroundStyle(Ink.faint).accessibilityHidden(true)
+                }
                 Spacer().frame(width: space3)
             }
             if let error = formula.error {
