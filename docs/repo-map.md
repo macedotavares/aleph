@@ -24,7 +24,7 @@ Showing 50 of 734, most imported first.
 - `Block` (interface) packages/shared/src/types/block.ts, 30 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 28 files
-- `SearchQuery` (interface) packages/shared/src/types/search.ts, 25 files
+- `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 25 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
@@ -135,7 +135,7 @@ Showing 5 of 5, most imported first.
 
 Showing 60 of 1668, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 146 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 147 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 123 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 53 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 40 files
@@ -198,12 +198,12 @@ Showing 60 of 1668, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1863, most imported first.
+Showing 60 of 1864, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 53 files
+- `Icon` (function) packages/desktop/src/components/Icon.tsx, 49 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 49 files
-- `Icon` (function) packages/desktop/src/components/Icon.tsx, 48 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 46 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 41 files
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 30 files

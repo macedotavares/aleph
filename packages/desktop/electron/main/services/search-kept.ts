@@ -48,12 +48,12 @@ import {
   retestBlocks,
   searchLimit,
   searchNodeAndAbove,
-  thisNodesOf,
   walkSql,
   type CompiledQuery,
   type MeaningResolution,
   type SearchMatch,
 } from './search.js'
+import { thisNodesOf } from './search-here.js'
 
 /**
  * Rows kept past a query's limit: a node's read drops itself and the blocks

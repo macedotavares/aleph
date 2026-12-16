@@ -1,12 +1,11 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, nodesApply, parseDateValue, rankByWords, present } from '@aleph/shared'
+import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, canonicalTagName, foldValueText, displayTagName, isNearMatch, isThisNode, nodesApply, rankByWords, present } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue, ValuesMode } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { DateValuePicker, type LiveDate } from './DateValuePicker.js'
-import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
+import { DateClauseValue } from './DateClauseValue.js'
 import { ChipPicker } from './picker/ChipPicker.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { OutlineItem } from './OutlineItem.js'
@@ -1170,85 +1169,5 @@ function SingleValueEditor({
       placeholder="value"
       onChange={(e) => { setRaw(e.target.value) }}
     />
-  )
-}
-
-// A clause's date (2026-10-12): the Date value's picker (`DateValuePicker`),
-// one point, the time beside the day where the clause compares with a
-// moment, and the live Today and Now it can take, which used to be pills
-// beside it. `raw` is a Date value's point, `YYYY-MM-DD` or
-// `YYYY-MM-DDTHH:MM`, so it compares with `bpv.value` as text; the chip
-// names it as a cell does.
-function DateClauseValue({
-  value,
-  onChange,
-  onSetConstant,
-  constants = ['today', 'now'],
-  withTime = true,
-}: {
-  value: TypedValue | null
-  onChange: (v: TypedValue | null) => void
-  onSetConstant: (c: LiveDate) => void
-  // The live values offered in the picker.
-  constants?: LiveDate[]
-  // A time beside the day: off for a whole day ("on").
-  withTime?: boolean
-}) {
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
-  const isConstant = value?.dateConstant != null
-  const point = value?.raw ? parseDateValue(value.raw) : null
-
-  const openPicker = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    setPickerAnchor((prev) => (prev ? null : rect))
-  }
-  const closePicker = () => { setPickerAnchor(null) }
-
-  const triggerLabel = isConstant
-    ? value.dateConstant
-    : point !== null
-      ? dateValueLabel(point)
-      : value?.raw || 'Pick a date'
-
-  return (
-    <div className="search-clause-single-value date-property-row">
-      {isConstant || value?.raw ? (
-        // A chosen value, a day, a moment or the live "today", is the
-        // clause's one value chip, as a value list's are (2026-10-11).
-        <span className="search-clause-chip">
-          {triggerLabel}
-          <button
-            className="search-clause-chip-remove"
-            aria-label="Remove"
-            onClick={() => { onChange(null) }}
-          >
-            <Icon name="dismiss" size={12} />
-          </button>
-        </span>
-      ) : null}
-      <DatePickerTrigger
-        triggerRef={triggerRef}
-        onClick={openPicker}
-        emptyLabel={isConstant || value?.raw ? null : 'Pick a date'}
-        title="Pick a date"
-      />
-      {pickerAnchor && (
-        <DateValuePicker
-          anchorRect={pickerAnchor}
-          value={point !== null ? { start: withTime ? point.start : { ...point.start, time: null }, end: null } : null}
-          single
-          withTime={withTime}
-          live={constants}
-          onLive={onSetConstant}
-          onWrite={(v) => {
-            const start = withTime ? v.start : { ...v.start, time: null }
-            onChange({ type: 'date', raw: formatDateValue({ start, end: null }) })
-          }}
-          onClose={closePicker}
-          triggerRef={triggerRef}
-        />
-      )}
-    </div>
   )
 }

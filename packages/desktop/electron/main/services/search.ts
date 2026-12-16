@@ -3,9 +3,9 @@
 // turns a filter into a list of `BlockWithPlacement` rows for the
 // outliner to render as children of the search node.
 
-import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
+import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
 import { holderPartOfSql } from './tag-field-settings.js'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, holdsMeaningClause, meaningUnderNot, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -24,6 +24,7 @@ import { liveAmong } from './library-filing.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, fieldAboveArm, fieldCountSql, ownFieldsBelowArm, rowsAboveArm, rowsBelowArm } from './node-places.js'
 import { statement } from '../db/statements.js'
 import { getSearchQuery } from './search-queries.js'
+import { thisNodesOf } from './search-here.js'
 import { assertKindChangeAllowed, followKindChange } from './block-kind-change.js'
 
 // ---------------------------------------------------------------------------
@@ -1213,26 +1214,6 @@ const systemBlockExclusionSql = (calendar: string) => `
            )
            AND b.id NOT IN (SELECT id FROM property_definitions)
            AND COALESCE(b.kind, '') NOT IN (${CONTAINER_KINDS.map(quote).join(', ')})`
-
-/**
- * The query with "this node" and "this node's parent" (FD2,
- * docs/plans/fields.md) named by the blocks the search node sits under: its
- * first place's parent, and that block's. A search node with no parent finds
- * nothing for such a clause.
- */
-export function thisNodesOf(ctx: Ctx, blockId: string, query: SearchQuery, drawnUnder?: string): SearchQuery {
-  if (query.filter === null || query.filter === undefined) return query
-  const parentOf = (id: string): string | null =>
-    (ctx.db
-      .prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY rowid LIMIT 1')
-      .pluck()
-      .get(id) as string | undefined) ?? null
-  const here = drawnUnder ?? parentOf(blockId)
-  const resolve = (which: ThisNode): string | null =>
-    which === THIS_NODE ? here : here === null ? null : parentOf(here)
-  // An id no block has: the clause matches nothing.
-  return { ...query, filter: resolveThisNodes(query.filter, resolve, '00000000-0000-0000-0000-000000000000') }
-}
 
 /** How many results a query lists, at most. */
 export function searchLimit(query: SearchQuery): number {
