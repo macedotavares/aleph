@@ -1472,6 +1472,41 @@ holds the formula and never its value.
   a write naming nothing a formula reads, none; equal counts at 100,000 and 1,000,000 blocks; the snapshot's
   read of 10,000 sentences in slices whose longest turn is under 11 ms.
 
+**The nodes above** (#1576, `docs/plans/formula-ancestors.md`). `PARENT` and `ANCESTOR(n | tag)` find a node
+above the formula and stand where a link to it stands; `node[@Field]` reads one node's own property.
+
+- **The language.** `PARENT` is a word and `ANCESTOR` a call, both parsed as a reference
+  (`{ kind: 'ancestor', by }`, `FormulaAncestorBy` `{ levels }` or `{ tag }`); the evaluator asks
+  `FormulaWorld.ancestor(node, by)`, which answers `{ node }` or `{ none }` with `top`, `untagged`,
+  `not-a-tag` or `gone`, each its error and words (`formula/words.ts`, `ancestorMissingWords`). A level
+  count that isn't a whole number of 1 or more is `#NUM!` before any read. `[@Price]` is `THIS[@Price]`
+  written short; after a link, PARENT or ANCESTOR, `[@Price]` reads that node's own property and `[Price]`
+  follows the link's rule (one value where one is taken, its rows' where a list is).
+- **One statement** (`formula-world.ts`, `readAncestor`, `CHAIN`): a recursive read that steps up a node's
+  first place (its oldest placement whose parent is neither the Library, the Favorites nor in the Trash),
+  stops at Root, which is no level, and at the guard of `ANCESTOR_LEVELS` (100). A tag is found by the
+  node's tags against the tag and the tags at or below it by Extends, read once in the same statement. A
+  value with no place of its own (a property's value, a formula value) walks from its first holder.
+- **What a read records** (`Ancestry`: `placed`, `tagged`, `lineage`) and what stales it: the keeper's
+  `KeptAncestors` (`formula-ancestors.ts`) indexes each formula's walk; a change set's `places` naming a node
+  walked (a move, a trash or a restore, which names the node's children), `tags` naming a node checked, or
+  `blocks`, `places` and `formulaTags` naming a tag of the lineage (a rename, a trash, a move, an Extends
+  changed) mark the formula stale. A change set naming none of them costs Map lookups and no statement.
+- **A computed column's batch** (`formula-field-columns.ts`, `batchChains`): `ancestorReadsOf(body)`
+  (`formula/tree.ts`) names the reads a property's formula makes with a literal count or tag, and
+  `readAncestorsOf` reads every row's chain of a batch in one statement, sharing a parent's chain among its
+  children (`first(...) AS MATERIALIZED`). The rows' evaluations answer from that map (`RowEvaluating.chains`).
+  A column hears the union of its rows' walks, so a move of any carrier stales the whole column.
+- **The picker.** `formula_fields` answers `{ fields, missing? }`: after `PARENT[` or `ANCESTOR(…)[` the found
+  node's own properties with `@`, or the error's words with no node to read. `#` where a tag fits
+  (`TAG_FIT`: a list's place, ANCESTOR's) opens the tags alone; elsewhere it types as a character.
+- **The chip** (`field-refs.ts`, `formula-field-dom.ts`): PARENT and `ANCESTOR(…)` own a reference as THIS
+  does, `data-field-of` `parent` or `ancestor`, `data-field-own` where the reference reads one node's own.
+- **Efficiency** (`docs/efficiency-audit.md`, Formulas reading the nodes above them): a PARENT read costs what
+  a link's does; a tag read one statement more; a digit or a row move no reader holds, none; a page move,
+  a tag added or an Extends changed under 1,000 tag readers 25 to 39 ms; a column of 100,000 carriers
+  2.4 µs a row more than with a link; equal counts at 100,000 and 1,000,000 blocks.
+
 The rules this area keeps, and the tests that hold them:
 
 - **A new thing a formula reads joins the world and the keeper's take**: a kind of row, a place, a list or a
@@ -1480,6 +1515,11 @@ The rules this area keeps, and the tests that hold them:
   from scratch after each write (number rows, formulas reading links, `CHILDREN`, `ABOVE` and search nodes,
   clones, moves, trash and restore, text edits, a cycle made and broken), with ids that share hashes. A write
   that names nothing a formula reads runs no statement there.
+- **A formula that reads the tree is held by the walk with moves, tags and Extends**
+  (`formula-ancestors.test.ts`: two seeds of 200 steps moving, trashing, restoring, tagging and changing
+  Extends under PARENT, `ANCESTOR(n)` and `ANCESTOR(tag)` readers, each step's values equal to a keeper
+  built from scratch; the chain read's skips and its one statement; `formula-ancestors-columns.test.ts`, a
+  column's chains in one statement a batch at every size).
 - **The kept columns hold no id strings and no text** (`formula-kept.test.ts`, `formula-perf.test.ts` through
   `test:perf`): a change in what a list holds per row meets 2.4's 64 bytes a row. A row's text is read from
   its block when a formula asks for it, and the aggregates read none (`formula-fields.test.ts`, a row's text;

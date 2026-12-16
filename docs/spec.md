@@ -2046,7 +2046,7 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4; formulas in a sentence built, FX5)
+### 6.8 Formulas (phase 1, FX; formula rows built, FX2; picking and pointing built, FX3; formulas in properties built, FX4; formulas in a sentence built, FX5; the nodes above built, #1576)
 
 A formula is a node of kind `formula` whose text works out a value from numbers and other nodes, written with
 `=` first, as a spreadsheet writes it: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`,
@@ -2061,7 +2061,8 @@ and in an empty property value (below, Properties); a page's title keeps `=` as 
 with a task box or a row directly under a property's definition. The row's
 bullet becomes an `=` mark. A formula row can't be made a task. Enter anywhere in a formula starts a new plain
 row and leaves the formula whole, and a merge that would cut or join a formula rings the bell and changes nothing.
-Links are made by picking or pointing (below); `/` and `#` type as characters inside a formula, and the @ menu doesn't open there.
+Links are made by picking or pointing (below); `/` types as a character inside a formula, and so does `#`
+except where a tag fits (a list's place, ANCESTOR's), where it opens the tags alone; the @ menu doesn't open there.
 
 **What it reads.**
 
@@ -2070,9 +2071,19 @@ Links are made by picking or pointing (below); `/` and `#` type as characters in
 - `THIS`, `CHILDREN` and `ABOVE` read the rows around the formula, in their order in the file whatever a view
   hides: a node's rows, its children, and the rows before the formula in its first place. A link to a node with
   rows stands for those rows where a list is taken, and a search node's rows are its results.
-- Sixteen functions: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `ABS`, `IF`, `AND`, `OR`, `NOT`,
-  `IFERROR`, `SUMIF`, `COUNTIF` and `TODAY`. Function names are English.
-- `[@Price]` reads THIS node's Price, and `list[Total]` a property across a list's rows (below, Properties).
+- `PARENT` and `ANCESTOR(…)` read a node above the formula (#1576, `docs/plans/formula-ancestors.md`), and
+  stand where a link to it would stand: one value where one is taken (its value), its rows where a list is
+  taken, and its properties through brackets. Each step up is the node's first place, its oldest that isn't
+  in the Library, the Favorites or the Trash; Root is no level, and a walk stops after 100 levels.
+  `ANCESTOR(2)` counts levels, 1 being the parent; `ANCESTOR([[#meeting]])` finds the nearest node above
+  carrying #meeting or a tag that extends it. A value with no place of its own reads from its first holder.
+  The value follows a move, a trash, a restore, a tag added or taken off and a change of Extends.
+- Seventeen functions: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `ABS`, `IF`, `AND`, `OR`, `NOT`,
+  `IFERROR`, `SUMIF`, `COUNTIF`, `TODAY` and `ANCESTOR`. Function names are English.
+- `[@Price]` reads THIS node's Price (it is `THIS[@Price]` written short), `[[Some row]][@Price]` and
+  `PARENT[@Price]` one node's own Price, and `list[Total]` a property across a list's rows (below,
+  Properties). After a link, PARENT or ANCESTOR, `[Total]` with no `@` follows the link's rule: one node's
+  value where one value is taken, its rows' where a list is.
 - A formula never sums itself. A formula that reads itself through other formulas is `#REF!` on each of them.
 
 **What it shows.** At rest, the row shows its name and its value (`Yearly  11 580`), or the value alone when it
@@ -2098,7 +2109,7 @@ carried in the snapshot (`docs/formats/snapshot-and-captures.md`); it edits none
 value next to its text, and a search's Kind choice has "a formula".
 
 **Picking.** (FX3, 2026-12-10, `docs/plans/fx3-picking-and-pointing.md`.) Typing a word in a formula, such as
-`=SU` or `=1+Gro`, opens a list under it of the functions, the words (`CHILDREN`, `ABOVE`, `TRUE`, `FALSE`) and
+`=SU` or `=1+Gro`, opens a list under it of the functions, the words (`CHILDREN`, `ABOVE`, `PARENT`, `TRUE`, `FALSE`) and
 the nodes that fit the place under the caret; what doesn't fit is hidden. A number place offers numbers, dates
 and formulas, and a node with rows as `SUM(node)`; a test place offers booleans, numbers and formulas; a list
 place (`SUMIF`'s) offers nodes with rows and search nodes; any other place offers every node. A formula is never
@@ -2137,11 +2148,13 @@ formula, as a spreadsheet's calculated column works out each row.
   and a property with several values gives its first. A property in the Trash shows `#REF!`, a name typed
   in brackets with no link `#NAME?`, a property's own formula read as a value `#VALUE!`, and `[@Total]` in
   Total's own formula `#REF!` as a cycle. On screen each reference is one chip with no bracket and no `@`:
-  THIS and the property, or the list (or CHILDREN, ABOVE) and the property; the text and the file keep the
+  THIS and the property, or the list (or CHILDREN, ABOVE, PARENT, `ANCESTOR(meeting)`) and the property;
+  the text and the file keep the
   brackets. The caret crosses a chip in one press, and Backspace or Delete takes it whole.
-- *Picking.* Inside a property's brackets (`[@`, or `[` after a list) a list headed Properties offers the
-  node's properties, or the list's, each with its value where it has one; Enter, Tab or a `]` typed on a
-  name the list holds puts in its link. Where a list is taken the picker offers tags too, under Tags, each
+- *Picking.* Inside a property's brackets (`[@`, or `[` after a list, PARENT or ANCESTOR) a list headed
+  Properties offers the node's properties, or the list's, each with its value where it has one; Enter, Tab
+  or a `]` typed on a name the list holds puts in its link, with its `@` where the brackets read one node's
+  own property. With no node above to read, the list says why in the error's words. Where a list is taken the picker offers tags too, under Tags, each
   with how many nodes carry it.
 - *Elsewhere.* Show on a list shows a computed value and a formula value's result beside each row; Sort and
   Group leave a property set by a formula out. `read_node` gives the value worked out, `tags_and_properties`
@@ -2183,7 +2196,7 @@ binding of a property; every value of a property with several values; pointing a
 finding a row by its formula's value; a value on labels away from the row (a link pill to it, a crumb, a
 tab's title); a link to the row yielding its values; following a formula's links on the phone. Later,
 outside FX: `LET`, `LAMBDA`, `FILTER`, `SORT`,
-`UNIQUE`, `XLOOKUP`, the text and date functions, `PARENT`, `SIBLINGS`, number formats per formula, keeping a value
+`UNIQUE`, `XLOOKUP`, the text and date functions, `SIBLINGS`, number formats per formula, keeping a value
 as a plain row, the MCP making formulas, and scripts (a sandboxed JavaScript function called from formulas,
 decided once formulas ship). The instance never evaluates a formula: evaluation is the client's.
 

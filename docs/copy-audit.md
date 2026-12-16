@@ -666,6 +666,22 @@ Added 2026-12-11 with FX5 (`docs/plans/fx5-formulas-in-a-sentence.md`, step 6), 
 | FS1 | AI apps · the guide | helper | A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Read by an app, not shown in the window. Follows F10, the line on formula nodes. |
 | FS2 | AI apps · read_node’s description | helper | For a sentence that holds formulas, each with its value. | connection-tools | [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | Follows F11’s sentence in the same description. |
 
+## Formulas reading the nodes above them (#1576)
+
+Added 2026-12-16 with #1576 (`docs/plans/formula-ancestors.md`, section 7), written with the UX copy skill against the guide. The final pass changed three of the plan’s drafts, each saying why in its notes. A tag in the Trash reads F22’s words, a link in ANCESTOR’s brackets that names no tag reads as a count, and the phone draws the values the Mac works out and holds no string of its own.
+
+| # | Where in the app | Kind | String | Component | Source | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| FA1 | Formula picker · the word PARENT | helper | This formula’s parent | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Beside “This formula’s children” (CHILDREN). |
+| FA2 | Formula picker · the function ANCESTOR | helper | Finds a node above this formula, by a count of levels or a tag | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The functions’ shape, a verb first. The draft said “above this one”, which reads as the node in the list. |
+| FA3 | Formula · ANCESTOR’s signature | label | ANCESTOR(levels or tag) | formula/functions | [functions.ts](../packages/shared/src/formula/functions.ts) | Above the line while the caret is in its brackets, as `SUM(number; …)`. |
+| FA4 | Formula · PARENT, or ANCESTOR(1), at the top | error | #REF! This node has no parent. Move it under another node. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The draft named no next step. |
+| FA5 | Formula · ANCESTOR(n) past the top | error | #REF! Fewer than {n} levels are above this node. Use a smaller count. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The draft “Nothing is {n} levels above this node.” said what failed and no next step. |
+| FA6 | Formula · ANCESTOR with a worked-out count, past the top | error | #REF! Fewer levels are above this node than ANCESTOR counts. Use a smaller count. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | FA5 when the count is an expression. |
+| FA7 | Formula · ANCESTOR(tag), no node above carries it | error | #REF! No node above this one carries #{tag}. Tag one, or move this node under one. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | As drafted. “the tag” where the tag has no label. |
+| FA8 | Formula · ANCESTOR’s count isn’t a level | error | #NUM! ANCESTOR takes a whole number of levels, 1 or more: 1 is the parent. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Says what it takes, since the count is the thing to change. |
+| FA9 | Formula picker · after `PARENT[` or `ANCESTOR(…)[` with no node to read | empty state | The error’s words: FA4 to FA7 | formula/FormulaPicker | [FormulaPicker.tsx](../packages/desktop/src/components/FormulaPicker.tsx) | No token: the list says why it holds no property. |
+
 ## The continuous calendar's end and folds (#1351)
 
 Added 2026-12-12 with #1351 (`docs/plans/continuous-calendar-reach.md`), written with the UX copy skill against the guide. Row 178's "Pick a later day…" moves into the same button and keeps its words.

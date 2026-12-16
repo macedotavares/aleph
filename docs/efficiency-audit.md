@@ -4274,6 +4274,48 @@ steps' results put into the last whole runs; no other entry of `audit/budgets.js
 moved, and `--read` names the same 93 failures as before them (#1491), none of them
 FX5's.
 
+## Formulas reading the nodes above them (#1576), measured (2026-12-16)
+
+[The plan](plans/formula-ancestors.md) lets a formula read the nodes above it:
+`PARENT`, `ANCESTOR(n)` and `ANCESTOR(tag)`, each one recursive statement up the
+nodes' first places (`formula-world.ts`), each read's walk kept in the keeper's
+reverse maps (`formula-ancestors.ts`). Its targets (the plan's section 8) hold at
+100,000 blocks and at a million alike.
+
+**The keeper** (`services/formula-perf-ancestors.test.ts`, `ALEPH_PERF=1`, on the Mac,
+2026-12-16; picked up by `pnpm test:perf formula-perf`): a workspace of projects,
+tasks under them five levels deep and filler, tagged #project, #area and #task. Each
+line's statements, and its time, the fastest of its tries.
+
+| Line | 100,000 blocks | 1,000,000 blocks | Target |
+|---|---|---|---|
+| A formula row `=PARENT+k` typed again and worked out | 3 statements, 0.16 ms | 3 statements, 0.11 ms | a link's (3) plus 1, plus 0.1 ms |
+| The same row reading a link to the parent | 3 statements, 0.13 ms | 3 statements, 0.12 ms | — |
+| The same row reading a link to the project | 3 statements, 0.12 ms | 3 statements, 0.12 ms | — |
+| `=ANCESTOR(#project)+k`, the tag 5 levels up | 4 statements, 0.15 ms | 4 statements, 0.15 ms | a link's (3) plus 1, plus 0.2 ms |
+| A digit typed in a row no walk holds | 0 statements | 0 statements | 0 |
+| A row moved (Tab) that no walk holds | 0 statements | 0 statements | 0 |
+| A page moved with 1,000 `ANCESTOR(#project)` readers under it | 1,001 statements, 28.1 ms | 1,001 statements, 38.6 ms | 60 ms, equal statements |
+| #project added to a node those 1,000 readers walk past | 1,005 statements, 26.1 ms | 1,005 statements, 27.6 ms | the same |
+| Extends changed on #project | 1,002 statements, 24.6 ms | 1,002 statements, 25.9 ms | the same |
+| The keeper's heap for 10,000 readers each walking 5 levels | 79.5 bytes a node walked | 81.2 bytes a node walked | 100 bytes |
+
+The statements are equal at both sizes for the same writes (the file's third test).
+A `PARENT` read costs what the link's does since the chain statement replaces the
+link's own read of its target.
+
+**A property set by a formula** over 100,000 carriers, `=ANCESTOR(#project)*2`
+against the same column with a link in its place: 259 ms with the link, 497 ms with
+ANCESTOR, 2.38 µs a row more (target 3 µs). Each batch of the column reads its rows'
+chains in one statement, and a parent's chain is read once for all its children
+(`first(...) AS MATERIALIZED`); before that sharing the line was 5 µs. The phone's
+snapshot reads computed values from the keeper's columns (`snapshot-computed.ts`), so
+its cost a node is the column's; it was not measured on its own.
+
+**Known limit.** A column hears the union of its rows' walks, so moving any one
+carrier stales the whole column, which a take works out again in the keeper's 8 ms
+slices.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

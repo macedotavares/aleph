@@ -328,6 +328,8 @@ The plan searches `uq_placements_block_parent` for each step (the query plan say
 
 **If the move line misses**, step 3 adds the fallback: before a take works out its stale formulas, those whose parse holds an ancestor read with a literal count or a tag link have their chains read 256 to a statement (`readAncestorsOf`), and their evaluations answer from that. The probe puts 1,000 chains at about 6 ms that way. It is left out of the first build because it adds lines to `formula-kept.ts`, which has none to spare.
 
+**Measured on the Mac** (2026-12-16, `ALEPH_PERF=1`, `services/formula-perf-ancestors.test.ts`; the section in `docs/efficiency-audit.md` has the table). Every line held at both sizes, with equal statements: `PARENT` 3 statements, the same as a link (0.16 and 0.11 ms); `ANCESTOR(#project)` 4, one more than a link (0.15 ms); a digit and an unheld move, none; the page move 28.1 and 38.6 ms, the tag added 26.1 and 27.6 ms, Extends 24.6 and 25.9 ms, each about 1,000 statements; the heap 79.5 and 81.2 bytes a node walked; the column 2.38 µs a row more than with a link, once a parent's chain was shared among its children (5 µs before). The snapshot line reads the same columns and was not measured on its own. The fallback for the move line was not needed.
+
 **The rules this keeps** (`docs/efficiency-audit.md`): no statement reads a table whole; a write that names nothing a formula reads runs none; the counts are equal at 100,000 and 1,000,000 blocks.
 
 ---
@@ -525,3 +527,17 @@ None left. Answered 2026-12-16 by the user:
 1. ASK FIRST 1, what `PARENT[Total]` means with no `@`: **A, the link's rule.**
 2. ASK FIRST 2, `#` for a tag in a formula: **yes.**
 3. The two replaced leans, D2 (`PARENT` in a value that is a formula is the holder's parent) and D3 (no second argument until #1620 builds node places): **accepted.**
+
+---
+
+## 16. As built (2026-12-16)
+
+Built as planned, steps 0 to 8, in five commits on main. What differs:
+
+- **The perf lines** live in a file of their own, `services/formula-perf-ancestors.test.ts`, which `pnpm test:perf formula-perf` picks up. The two files section 8 named are near the file-length ceiling.
+- **The chain statement shares a parent's chain** among its children (`first(...) AS MATERIALIZED`, the tag's state read once), which brought the column from 5 µs a row more to 2.4 µs. Stop condition 4 did not fire.
+- **Stop condition 5 did not fire**: the keeper's walk, two seeds of 200 steps (and once 1,000) with moves, trashes, restores, tags and Extends, kept every value equal to a keeper built from scratch.
+- **`THIS[` now writes `[@`** after a pick, since `[@Price]` is `THIS[@Price]` written short (D9).
+- **A column hears the union of its rows' walks**: moving any one carrier stales the whole column, worked out again in the keeper's slices. Accepted as a known limit; a finer index per row is a follow-up if a column's take shows in a profile.
+- **The chip's owner** for ANCESTOR is found by matching its brackets across the formula's tokens, so `ANCESTOR(1+1)[@Price]` draws as the parser reads it.
+- **The words** passed the UX copy skill with three changes from section 7 (`docs/copy-audit.md`, FA1 to FA9).

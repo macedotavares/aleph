@@ -5,8 +5,9 @@
 // list's. A pick or a typed `]` makes the chip; ← and → cross it in one
 // press, Backspace and Delete take it whole, undo brings it back; a
 // selection's band covers it once; a copy carries the text form and a paste
-// draws chips again; a rename follows into its label. A formula's text is
-// drawn as typed, its stars kept. The chip's label stands on the row's
+// draws chips again; a rename follows into its label. PARENT and
+// `ANCESTOR(…)` own a chip as THIS does (#1576), each taken whole by
+// Backspace. A formula's text is drawn as typed, its stars kept. The chip's label stands on the row's
 // baseline, its THIS on its capitals, the row keeps its height, and its
 // ground is --accent-wash, in both themes.
 
@@ -21,6 +22,7 @@ import {
   SALE_FORMULA,
   SALE_PRICE,
   SALE_QTY,
+  SALE_TAG,
   SALE_TOTAL,
   SALES,
   computedOn,
@@ -235,6 +237,34 @@ test('a property renamed on its own page: the chip’s label follows, and the fi
   })
 })
 
+const TAG_LINK = `[[id:${SALE_TAG}][invoice]]`
+const ABOVE_FORMULA = `=PARENT[@${PRICE_LINK}]+ANCESTOR(${TAG_LINK})[@${QTY_LINK}]`
+
+test('PARENT[@price] and ANCESTOR(invoice)[@quantity] are one chip each, their owners drawn, and Backspace takes each whole', async () => {
+  await withWorkspace(withTotal(ABOVE_FORMULA), async (page, ws) => {
+    await openDefinition(page, 'total')
+    await expect(chipsIn(page)).toHaveCount(2)
+    const parent = formulaEditor(page).locator('.formula-field[data-field-of="parent"]')
+    const ancestor = formulaEditor(page).locator('.formula-field[data-field-of="ancestor"]')
+    await expect(parent).toHaveAttribute('data-field-own', '')
+    await expect(ancestor).toHaveAttribute('data-field-own', '')
+    await expect(parent.locator('.formula-field-of')).toHaveText('PARENT')
+    await expect(ancestor.locator('.formula-field-of')).toHaveText(/^ANCESTOR\(invoice\)$/u)
+    await expect(formulaEditor(page)).toHaveText(/^=PARENT\[@price\]\+ANCESTOR\(invoice\)\[@quantity\]\u200B?$/u)
+    await editTotal(page)
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => typedText(page)).toBe('=PARENT[@price]+')
+    await expect.poll(() => file(ws.dir)).toContain(`**** =PARENT[@${PRICE_LINK}]+\n`)
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => typedText(page)).toBe('=')
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => focusedChips(page)).toBe(2)
+    await expect.poll(() => file(ws.dir)).toContain(`**** ${ABOVE_FORMULA}\n`)
+  })
+})
+
 test('a formula’s text is drawn as typed: stars around a reference stay, with no emphasis', async () => {
   await withWorkspace(withTotal(`=[@${PRICE_LINK}] *[@${QTY_LINK}]* [@${PRICE_LINK}]`), async (page) => {
     await openDefinition(page, 'total')
@@ -268,6 +298,8 @@ const PIXELS =
   heading(3, 'X10', X10, ':TYPE: number\n:MULTI: false\n') +
   heading(3, 'total', INKED, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
   heading(4, `=[@[[id:${X10}][X10]]]+10`, id(72), ':KIND: formula\n')
+/** The same, its reference owned by PARENT (#1576). */
+const PARENT_PIXELS = PIXELS.replace(`=[@[[id:${X10}][X10]]]+10`, `=PARENT[@[[id:${X10}][X10]]]+10`)
 
 const centre = (ink: Ink) => (ink.top + ink.bottom) / 2
 
@@ -319,5 +351,28 @@ test('a chip’s label stands on the row’s baseline, its THIS on its capitals,
     const asText = present(await row.boundingBox()).height
     console.log(`the row's height with a chip, and with text: ${withChip.toFixed(2)}, ${asText.toFixed(2)} px`)
     expect(Math.abs(withChip - asText)).toBeLessThanOrEqual(0.5)
+  })
+})
+
+test('a PARENT chip’s label stands on the row’s baseline and PARENT on its capitals, in both themes', async () => {
+  await withWorkspace(PARENT_PIXELS, async (page) => {
+    await openDefinition(page, 'total')
+    const chip = formulaEditor(page).locator('.formula-field[data-field-of="parent"]')
+    await expect(chip).toBeVisible()
+    const pill = chip.locator('.inline-link')
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await page.waitForTimeout(300)
+      const dy = (await textInk(page, pill, '10')).bottom - (await textInk(page, formulaEditor(page), '+10')).bottom
+      console.log(`a PARENT chip's label against the row's digits, ${theme}: ${dy.toFixed(2)} px`)
+      expect(Math.abs(dy), `${theme}: ${dy.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+      const owner = await textInk(page, chip.locator('.formula-field-of'), 'PARENT')
+      const caps = await textInk(page, pill, 'X10')
+      const dm = centre(owner) - centre(caps)
+      console.log(`PARENT against the label's capitals, ${theme}: ${dm.toFixed(2)} px`)
+      expect(Math.abs(dm), `${theme}: ${dm.toFixed(2)} px`).toBeLessThanOrEqual(0.75)
+    }
   })
 })
