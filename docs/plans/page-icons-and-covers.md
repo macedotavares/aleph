@@ -10,10 +10,9 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: planned, not built.** Three of its questions are still yours to
-answer (Decide first, below). Written by the session, at opus: the items'
-routing line names a fable planner, which this account could not run on
-2026-12-16 (no usage credits).
+**Status: planned, its questions answered, not built.** Written by the
+session, at opus: the items' routing line names a fable planner, which this
+account could not run on 2026-12-16 (no usage credits).
 
 ## Decided (your answers of 2026-12-16)
 
@@ -33,21 +32,14 @@ routing line names a fable planner, which this account could not run on
   properties or calendar nodes." A tag, a property's definition, a year, a
   month and a day take no icon. They take no cover either, by the same rule
   (yours to change).
-
-## Decide first
-
-Your answers of 2026-12-16 left these; each has the recommendation the plan
-is built on.
-
-1. **Where a cover's position is kept** (Reposition, the image moved up or
-   down in its band). Recommended: as an image's width is, in the index with
-   a copy in `.aleph/`, out of the file. A new image starts centred.
-2. **The icon at the title's start.** It draws "as if typed", but it is not
-   text. Recommended: it stands before the editor as a button: the caret
-   never enters it, Backspace at the start leaves it, a click opens the
-   panel with Remove. An emoji you type at the start stays text.
-3. **Titles that start with an emoji today.** Recommended: they stay as they
-   are; this plan converts nothing.
+- **A cover's position is kept as an image's width is** ("yes, those defaults
+  hold", for the last three): Reposition's place is in the index with a copy
+  in `.aleph/`, out of the file; a new image starts centred.
+- **The icon is a button before the title's editor**: the caret never enters
+  it, Backspace at the start leaves it, a click opens the panel with Remove.
+  An emoji you type at the start stays text.
+- **Titles that start with an emoji today stay as they are**: nothing is
+  converted.
 
 ## What exists
 
