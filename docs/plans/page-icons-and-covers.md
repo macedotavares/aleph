@@ -10,7 +10,7 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: parts 1 and 2 built (2026-12-16), parts 3 to 5 to come.** Written by the
+**Status: parts 1, 2 and 3a built (2026-12-16); Reposition (3b), 4 and 5 to come.** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
 
@@ -26,7 +26,7 @@ undo step. `:CARD_PICTURE:` and the cover's position come with parts 4
 and 3.
 
 Part 2, as built (design-system D163): `list_node_icons` and
-`set_node_icon` (through their own `lib/looks-ipc.ts` and `services/node-icons.ts`, beside the data service, whose files are at their ceilings), a change set's `looks` global (an icon set, cleared or
+`set_node_icon` (through their own `lib/looks-ipc.ts` and `services/node-looks.ts`, beside the data service, whose files are at their ceilings), a change set's `looks` global (an icon set, cleared or
 landing with its row), History's `setNodeIcon` step, and the renderer's one
 map of icons (`NodeIconsContext`, read again on the `looks` topic, in
 `LooksProvider` with the tag colours). Drawn by `RowLead` in a row,
@@ -36,6 +36,26 @@ icon, the icon itself, Icon… in a row's menu and the palette's "Add icon…"
 or "Change icon…". Held by `services/node-looks.test.ts`,
 `lib/link-icons.test.ts` and `e2e/page-icons.spec.ts`. The link's line
 runs under its icon, which reads as part of the mention.
+
+Part 3a, as built (design-system D164): `set_node_cover` beside the icon's
+channel, the main process's own chooser (`aleph:pick_cover`, one picture,
+copied into `assets/` as an attachment is), History's `setNodeCover` step,
+and `PageCover`, which `Outliner` mounts first on a node's page: a band
+flush against the pane's top, under the title bar, the page's path and
+title under it (your word of 2026-12-16: "The cover must be flush against
+the top, and the breadcrumb directly above the title"), bled from the
+page's column to the main column by measure (`.app-main` may take no
+containment, so no container query). Its place pulls up by the pane's top
+inset and takes it again, so a page with none sits as it did; it grows by
+the band in a CSS transition of its height. Add cover
+beside Add icon (Fluent's `image`, added to the set); Change cover and
+Remove at the band's bottom right; "Add cover…", "Change cover…" and
+"Remove cover" in the palette; an image dropped on the title or the band
+(`useFileDrop`'s `cover` target, `data-cover-drop`), the first picture
+among the files, a drop with none refused in a toast. Held by
+`services/node-looks.test.ts`, the shared walk and
+`e2e/page-covers.spec.ts`. Part 3b, Reposition, keeps the picture's place
+in a table beside image widths with `.aleph/cover-positions.json`.
 
 ## Decided (your answers of 2026-12-16)
 
@@ -111,9 +131,10 @@ Tabs layout's tabs. The Graph's labels, the sort and the search use the name
 alone. A click on the icon on its page opens the emoji panel, which gains
 Remove in its footer.
 
-**The cover.** A band across the page's top, the main column's full width
-and 30% of the window's height (at least 120 px, at most 280), the title
-under it as now. Add cover opens the file chooser for an image; an image
+**The cover.** A band across the page's top, flush against the pane's under
+the title bar, the main column's full width and 30% of the window's height
+(at least 120 px, at most 280) below the bar, the page's path and title
+under it, the path directly above the title (your word of 2026-12-16). Add cover opens the file chooser for an image; an image
 file dropped on the title or the band sets the cover, or replaces it. Under
 the pointer, three ghost buttons at the band's bottom right: Change cover
 (the file chooser again), Reposition, Remove. Reposition lets you drag the

@@ -179,6 +179,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_tag_color: on('tagId', x => ({ color: x['color'] })),
   list_node_icons: READ,
   set_node_icon: on('id', x => ({ icon: x['icon'] })),
+  set_node_cover: on('id', x => ({ path: x['path'] })),
   get_clippings_tag: READ,
   get_calendar_tags: READ,
   get_drawn_template: READ,

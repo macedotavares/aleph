@@ -972,10 +972,14 @@ The workspace is a tree, and a graph, of blocks. A block has:
   pass it by (since 2026-12-16, `docs/plans/page-icons-and-covers.md`).
   Picked from the Settings emoji panel by Add icon beside View, a click on
   the icon, Icon… in a row's menu or "Add icon…" in the palette; Remove
-  takes it away. Written as `:ICON:`. **A cover**, a picture from the
-  folder's `assets/`, written as `:COVER: [[file:assets/…]]` (its band on
-  the page is part 3). Neither on a tag, a field, a Calendar node, or an
-  image or video node.
+  takes it away. Written as `:ICON:`. **A cover**, a picture in a band
+  at the page's top, flush under the title bar, its path and title under
+  it, across the main column, 30% of the window's height within 120 and
+  280 px below the bar, cropped to fill it: chosen with Add cover
+  beside Add icon or "Add cover…" in the palette, or an image dropped on
+  the title or the band, copied into the folder's `assets/`; Change cover
+  and Remove under the pointer. Written as `:COVER: [[file:assets/…]]`.
+  Neither on a tag, a field, a Calendar node, or an image or video node.
 - **Where it was made**, when Settings › Places is on (since 2026-11-16,
   `docs/plans/where-made.md`; this Mac's, off until turned on): a row you
   make links to the finest place it was made in, `:MADE_AT: [[id:…]]`, a

@@ -26,6 +26,7 @@ import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../../hooks/useAttachFiles.js'
 import { PageViewButton } from '../PageViewButton.js'
 import { AddIconButton, TitleIcon } from './TitleIcon.js'
+import { AddCoverButton } from './PageCover.js'
 import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
 import { getCursorOffset, linkifyAfterInput, selectAllContents, setCursorAtEnd } from '../../lib/editor-dom.js'
 import { ringRowBell } from '../../lib/row-bell.js'
@@ -230,6 +231,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskCmdEnterRef,
     taskPrefixRef,
   })
+  // Where the page's icon and cover are the user's to add and change.
+  const coverable = hasMenu && !isCode && takesIcon && decoration.editors
   // Where the row offers Duplicate, Put under a new row and Unwrap: not on a
   // Library entry, a tag, a definition or a calendar label.
   const copyable =
@@ -258,6 +261,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     <motion.div
       ref={setWrapper}
       className="hoist-title-wrapper"
+      // An image dropped on the title sets the page's cover (`useFileDrop`).
+      data-cover-drop={coverable ? blockId : undefined}
       initial={flying ? false : { opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
@@ -397,7 +402,13 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         // corner for its tools.
         <PageViewButton blockId={blockId} view={block?.view} />
       )}
-      {hasMenu && !isCode && takesIcon && decoration.editors && <AddIconButton blockId={blockId} />}
+      {coverable && (
+        // Add icon and Add cover, beside View while the page has neither.
+        <div className="page-title-adds">
+          <AddIconButton blockId={blockId} />
+          <AddCoverButton blockId={blockId} cover={block?.cover != null} />
+        </div>
+      )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}
       {otherNames.length > 0 && (
         // The node's other names (docs/plans/other-names.md); a click opens

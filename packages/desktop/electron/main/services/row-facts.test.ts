@@ -166,7 +166,8 @@ function wrongEntries(ctx: Ctx): string[] {
   for (const [label, entries] of lists) {
     for (const e of entries) {
       const id = e.block.id
-      const { view: _view, ...block } = getBlock(ctx, id)
+      // A node's look is read with the node alone: a row draws its icon from the window's one map of icons (docs/plans/page-icons-and-covers.md).
+      const { view: _view, icon: _icon, cover: _cover, ...block } = getBlock(ctx, id)
       const { templateTag: _tag, view: _own, ...carried } = e.block
       const want = {
         block,

@@ -232,6 +232,7 @@ const api = {
     ipcRenderer.invoke('aleph:save_asset', name, bytes),
   pickAttachments: (): Promise<Array<{ relPath: string; fileName: string }>> =>
     ipcRenderer.invoke('aleph:pick_attachments'),
+  pickCover: (): Promise<{ relPath: string; fileName: string } | null> => ipcRenderer.invoke('aleph:pick_cover'),
   assetStorageStats: (): Promise<unknown> => ipcRenderer.invoke('aleph:asset_storage_stats'),
   trashUnusedAssets: (names: string[]): Promise<TrashedAssets> => ipcRenderer.invoke('aleph:trash_unused_assets', names),
   revealAssets: (relPaths: string[]): Promise<void> => ipcRenderer.invoke('aleph:reveal_assets', relPaths),

@@ -84,7 +84,7 @@ export interface TrashedAssets {
 }
 
 /** The extensions a row draws in place as an image; anything else is a chip. */
-const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'heic', 'avif'])
+export const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'heic', 'avif'])
 
 export function isImageFileName(name: string): boolean {
   const dot = name.lastIndexOf('.')

@@ -17,6 +17,7 @@ import { ReferencesSection } from './ReferencesSection.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { OutlinerInner } from './outliner/OutlinerInner.js'
 import { HoistTitle } from './outliner/HoistTitle.js'
+import { PageCover } from './outliner/PageCover.js'
 import { CalendarTitle } from './outliner/CalendarTitle.js'
 import { MadeInLine, PageViewCard, PageViewLine, SectionTitle } from './outliner/PageLines.js'
 import { DayStream, type DayStreamHandle } from './DayStream.js'
@@ -80,6 +81,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
 
   // Whether the page's title offers View…: a section's, a hoisted node's, a
   // day's; a year and a month list the calendar.
+  // Whether the page is titled by its node (`HoistTitle`), which takes a cover above it.
+  const hoistTitled = title ? hoistedBlockId !== rootId : showHoistTitle
   const pageTakesView = Boolean(title) || (showCalendarTitle ? calendarDepth === 3 : showHoistTitle)
 
   // Per-view collapse storage key. Each section root (calendar/library/
@@ -98,6 +101,8 @@ export function Outliner({ rootId, initialHoistId, initialHoistStack, initialPat
           onHoistFocused={hoistFocusedBlock}
           onUnhoist={unhoistOneLevel}
         >
+          {/* A node's page opens with its cover, flush against the pane's top, its path under it, directly above the title (your word, 2026-12-16). */}
+          {hoistTitled && <PageCover key={`cover:${hoistedBlockId}`} blockId={hoistedBlockId} />}
           {/* A past page's bar first, above its path (your Inbox, 2026-10-18). */}
           {historyOpen && <HistoryBar />}
           <BreadcrumbBar

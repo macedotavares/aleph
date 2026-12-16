@@ -853,6 +853,7 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
     case 'setTagFieldSetting':
       return cmd.propertyId
     case 'setNodeIcon':
+    case 'setNodeCover':
       return cmd.id
     case 'setTagColor':
     case 'setDateValue':

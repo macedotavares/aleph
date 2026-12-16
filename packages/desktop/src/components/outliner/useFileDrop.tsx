@@ -6,6 +6,7 @@ import { saveFilesAsAssets } from '../../lib/attachments.js'
 import { appendFileChip } from '../../lib/editor-dom.js'
 import { useDataVersion } from '../../contexts/DataVersion.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
+import { useCoverActions } from '../../hooks/useCoverActions.js'
 
 // Files dragged from the OS onto the outline (A2 follow-up, 2026-10-02,
 // docs/plans/attachments.md). One geometric controller on the canvas, the
@@ -18,7 +19,11 @@ import { useCollapseContext } from '../../contexts/CollapseContext.js'
 //                                 rule; the drop makes one new sibling row
 //                                 per file, there;
 //   - empty space and the + row → the rule under the last row; the drop
-//                                 adds one row per file at the bottom.
+//                                 adds one row per file at the bottom;
+//   - a page's title or cover   → the cover's band, or the title where
+//                                 none is, takes the drop-on box; the drop's
+//                                 first picture becomes the page's cover
+//                                 (docs/plans/page-icons-and-covers.md).
 //
 // Row reordering is mouse-event based, so the two drags never meet: only a
 // drag carrying Files engages this. A property-value row is a plain row
@@ -51,6 +56,8 @@ type DropTarget =
   // `onAttachFiles`): an empty field's +, the outline's +. The drop hands
   // the saved files to the row through an `aleph:attach-files` event.
   | { kind: 'attach'; row: HTMLElement; box: { left: number; top: number; width: number; height: number } }
+  // A page's title or its cover's band (`data-cover-drop`, its node's id).
+  | { kind: 'cover'; blockId: string; box: { left: number; top: number; width: number; height: number } }
 
 /** The row's content editor, when it is visible — a typed cell (a date, a
  *  boolean) keeps a hidden one that nothing should append to. */
@@ -83,6 +90,16 @@ function rowTarget(row: HTMLElement, clientY: number): DropTarget | null {
   return { kind: 'row', blockId, parentBlockId, row, box }
 }
 
+/** A page's title or cover under the pointer: the band shows the drop, or the title where the page has none. */
+function coverTarget(el: Element | null, container: HTMLElement): DropTarget | null {
+  const place = el?.closest<HTMLElement>('[data-cover-drop]') ?? null
+  const blockId = place?.getAttribute('data-cover-drop') ?? null
+  if (place === null || blockId === null) return null
+  const band = container.querySelector<HTMLElement>(`.page-cover[data-cover-drop="${CSS.escape(blockId)}"]`)
+  const rect = (band ?? place).getBoundingClientRect()
+  return { kind: 'cover', blockId, box: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } }
+}
+
 /** The rule under the outline's last row — the bottom-insert target. */
 function endTarget(container: HTMLElement): DropTarget {
   const rows = container.querySelectorAll<HTMLElement>('.outline-item-row:not(.outline-item-add-row)')
@@ -109,6 +126,7 @@ export function useFileDrop({
   const targetRef = useRef<DropTarget | null>(null)
   const { bump } = useDataVersion()
   const { ensureExpanded } = useCollapseContext()
+  const cover = useCoverActions()
   const hoistRef = useRef(hoistedBlockId)
   hoistRef.current = hoistedBlockId
 
@@ -123,6 +141,8 @@ export function useFileDrop({
 
     const resolve = (e: DragEvent): DropTarget | null => {
       const el = e.target instanceof Element ? e.target : null
+      const onCover = coverTarget(el, container)
+      if (onCover !== null) return onCover
       const row = el?.closest<HTMLElement>('.outline-item-row') ?? null
       if (row && !row.classList.contains('outline-item-add-row')) {
         const t = rowTarget(row, e.clientY)
@@ -158,6 +178,10 @@ export function useFileDrop({
       const files = Array.from(e.dataTransfer.files)
       if (files.length === 0) return
       e.preventDefault()
+      if (t.kind === 'cover') {
+        void cover.drop(t.blockId, files)
+        return
+      }
 
       void (async () => {
         const saved = await saveFilesAsAssets(files)
@@ -235,7 +259,7 @@ export function useFileDrop({
       container.removeEventListener('dragleave', onDragLeave)
       container.removeEventListener('drop', onDrop)
     }
-  }, [containerRef, set, bump, ensureExpanded])
+  }, [containerRef, set, bump, ensureExpanded, cover])
 
   return target
 }
@@ -245,7 +269,7 @@ export function useFileDrop({
 export function FileDropOverlay({ target }: { target: DropTarget | null }) {
   if (target === null) return null
   return createPortal(
-    target.kind === 'row' || target.kind === 'attach' ? (
+    target.kind === 'row' || target.kind === 'attach' || target.kind === 'cover' ? (
       <div
         className="outliner-dnd-drop-on"
         style={{

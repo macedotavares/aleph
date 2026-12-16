@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { setNodeIcon } from '../services/node-icons.js'
+import { setNodeIcon } from '../services/node-looks.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { LOOKS_TOPIC } from '../lib/land-changes.js'
 

@@ -5129,8 +5129,11 @@ span.file-chip-thumb {
 .app-main {
   /* Reserve space for the fixed sidebar with padding (not margin) so the
      inner wrapper's auto margins center it inside the *remaining* width
-     between the sidebar's right edge and the window's right edge. */
-  padding-left: calc(var(--sidebar-width, 220px) + 24px);
+     between the sidebar's right edge and the window's right edge. The gap
+     beside the sidebar is named so a page's cover can bleed back over it
+     (`PageCover`'s measure). */
+  --main-gutter: 24px;
+  padding-left: calc(var(--sidebar-width, 220px) + var(--main-gutter));
   /* Full window height, with the chrome offset as PADDING rather than a
      margin. The two look identical at rest — content still starts at
      --chrome-inset — but padding lives inside the scrollport, so content
@@ -5244,7 +5247,10 @@ span.file-chip-thumb {
 }
 
 .app-main-inner {
-  padding: 16px 24px 48px 24px;
+  /* The room above a page's first line, named so a page's cover can pull up
+     over it to the pane's top (`.page-cover-place`). */
+  --main-inner-top: 16px;
+  padding: var(--main-inner-top) 24px 48px 24px;
   /* The page's width, a text setting (E2). */
   max-width: var(--page-width);
   min-width: 0;
@@ -8527,26 +8533,110 @@ button.day-heading-label:hover {
   font-size: calc(var(--type-title-size) * 0.9);
 }
 
-/* Add icon, beside View at the title's top right (D69's corner): shown
-   under the pointer as View is, and kept while its panel is open. */
-.hoist-title-wrapper > .page-add-icon {
+/* Add icon and Add cover, beside View at the title's top right (D69's
+   corner), each while the page has none: shown under the pointer as View
+   is, and kept while one has focus or its panel is open. */
+.hoist-title-wrapper > .page-title-adds {
   position: absolute;
   top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
   right: calc(32px + var(--space-1));
+  display: flex;
+  gap: var(--space-1);
   opacity: 0;
   transition: opacity var(--motion-quick) var(--ease-out);
 }
 
-.hoist-title-wrapper:not(:has(> .page-view-button)) > .page-add-icon {
+.hoist-title-wrapper:not(:has(> .page-view-button)) > .page-title-adds {
   right: 0;
 }
 
-.hoist-title-wrapper:hover > .page-add-icon,
-.hoist-title-wrapper > .page-add-icon:focus-visible,
-.hoist-title-wrapper > .page-add-icon[aria-expanded='true'] {
+.hoist-title-wrapper:hover > .page-title-adds,
+.hoist-title-wrapper > .page-title-adds:has(:focus-visible, [aria-expanded='true']) {
   opacity: 1;
 }
 
-.hoist-title-wrapper:has(> .page-add-icon) > .hoist-title-morph {
+.hoist-title-wrapper:has(> .page-title-adds > :only-child) > .hoist-title-morph {
   max-width: calc(100% - 64px - var(--space-1) - var(--space-3));
+}
+
+.hoist-title-wrapper:has(> .page-title-adds > :nth-child(2)) > .hoist-title-morph {
+  max-width: calc(100% - 96px - 2 * var(--space-1) - var(--space-3));
+}
+
+/* A page's cover (D164): a band at the page's top, flush against the
+   pane's, under the frosted title bar, bled from the page's column to the
+   main column's width (`PageCover`), the picture cropped to fill it, the
+   page's path and title under it. Its place pulls up by the pane's top
+   inset and takes it again, so a page with no cover sits where it always
+   did; with a cover the place grows by the band, 30% of the window's
+   height within 120 and 280 px below the title bar. The band clips as the
+   place opens and closes (motion rule 4: `base` to open, `quick` to close,
+   at once when the page opens and under reduced motion). The band holds
+   the sunken tint until the picture has decoded. Its tools show at its
+   bottom right under the pointer, and while one has focus. */
+.page-cover-place {
+  --cover-inset: calc(var(--chrome-inset) + var(--main-inner-top));
+  --cover-height: clamp(120px, 30vh, 280px);
+  position: relative;
+  height: var(--cover-inset);
+  margin-top: calc(-1 * var(--cover-inset));
+  overflow: hidden;
+}
+
+.page-cover-place:not([data-open]) {
+  pointer-events: none;
+}
+
+.page-cover-place[data-open] {
+  height: calc(var(--cover-inset) + var(--cover-height));
+}
+
+.page-cover-place[data-settled] {
+  transition: height var(--motion-quick) var(--ease-out);
+}
+
+.page-cover-place[data-settled][data-open] {
+  transition-duration: var(--motion-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-cover-place[data-settled] {
+    transition: none;
+  }
+}
+
+.page-cover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(var(--chrome-inset) + var(--cover-height));
+  background: var(--surface-sunken);
+}
+
+.page-cover-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.overlay-surface.page-cover-tools {
+  position: absolute;
+  right: var(--space-6);
+  bottom: var(--space-4);
+  z-index: 1;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  opacity: 0;
+  animation: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.page-cover:hover .page-cover-tools,
+.page-cover-tools:focus-within {
+  opacity: 1;
 }

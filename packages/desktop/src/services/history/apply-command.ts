@@ -2,7 +2,7 @@ import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, present, type TextOp } from '@aleph/shared'
 import { mirrorBlockTexts, setBlockDomContent, setNoteDomContent } from './dom-writes.js'
-import { setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
+import { setNodeCover as writeNodeCover, setNodeIcon as writeNodeIcon } from '../../lib/looks-ipc.js'
 
 type Dir = 'undo' | 'redo'
 type Rebase = (blockId: string, content: string) => void
@@ -244,9 +244,12 @@ const HANDLERS: Handlers = {
   setTagColor: async (svc, cmd, dir) => {
     await svc.setTagColor(cmd.tagId, dir === 'undo' ? cmd.before : cmd.after)
   },
-  // The icon's own channel (`lib/looks-ipc.ts`), beside the data service's.
+  // The look's own channel (`lib/looks-ipc.ts`), beside the data service's.
   setNodeIcon: async (_svc, cmd, dir) => {
     await writeNodeIcon(cmd.id, dir === 'undo' ? cmd.before : cmd.after)
+  },
+  setNodeCover: async (_svc, cmd, dir) => {
+    await writeNodeCover(cmd.id, dir === 'undo' ? cmd.before : cmd.after)
   },
   setDateValue: async (svc, cmd, dir) => {
     const repeat = cmd.repeat === undefined ? undefined : dir === 'undo' ? { before: cmd.repeat.after, after: cmd.repeat.before } : cmd.repeat

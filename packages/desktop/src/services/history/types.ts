@@ -143,6 +143,8 @@ export type Command =
   | { kind: 'setTagColor'; tagId: string; before: string; after: string }
   /** A node's icon set, changed or taken away (docs/plans/page-icons-and-covers.md). */
   | { kind: 'setNodeIcon'; id: string; before: string | null; after: string | null }
+  /** A node's cover set, changed or taken away: a picture's path in `assets/`, or null. */
+  | { kind: 'setNodeCover'; id: string; before: string | null; after: string | null }
   // A Date value picked (docs/plans/datetime.md, DT1): its value strings,
   // '' for none. Undo writes the one it had; the old stamp's repeater stays,
   // unless the pick set one (DT4), which undo puts back as it was.

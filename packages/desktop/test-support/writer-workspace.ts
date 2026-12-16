@@ -50,7 +50,7 @@ import { setTagChildTag } from '../electron/main/services/tag-children.js'
 import { replaceTag } from '../electron/main/services/tag-replace.js'
 import { restoreLabels, settleLabels } from '../electron/main/services/labels.js'
 import { makeMainName, setOtherNames } from '../electron/main/services/other-names.js'
-import { setNodeIcon } from '../electron/main/services/node-looks.js'
+import { setNodeCover, setNodeIcon } from '../electron/main/services/node-looks.js'
 import { setTagExtends } from '../electron/main/services/tag-extends.js'
 import { setTagFieldSetting } from '../electron/main/services/tag-field-settings.js'
 import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
@@ -188,6 +188,17 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('icon changed')
       setNodeIcon(ctx, PROJECT, null)
       check('icon cleared')
+    },
+  ],
+  [
+    'after a cover set, changed and cleared',
+    (ctx, check) => {
+      setNodeCover(ctx, PROJECT, 'assets/ridge-at-dawn.jpg')
+      check('cover set')
+      setNodeCover(ctx, PROJECT, 'assets/river bend.png')
+      check('cover changed')
+      setNodeCover(ctx, PROJECT, null)
+      check('cover cleared')
     },
   ],
   [

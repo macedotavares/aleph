@@ -215,10 +215,13 @@ const UNCHECKED: Record<string, Handler> = {
   set_tag_color: (c, x) => {
     tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color'))
   },
-  // A node's icon (docs/plans/page-icons-and-covers.md).
+  // A node's icon and cover (docs/plans/page-icons-and-covers.md).
   list_node_icons: (c) => nodeLooks.listNodeIcons(c.db),
   set_node_icon: (c, x) => {
     nodeLooks.setNodeIcon(c, a(x, 'id'), a<string | null>(x, 'icon'))
+  },
+  set_node_cover: (c, x) => {
+    nodeLooks.setNodeCover(c, a(x, 'id'), a<string | null>(x, 'path'))
   },
   get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
   get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),

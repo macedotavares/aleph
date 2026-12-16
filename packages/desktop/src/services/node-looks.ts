@@ -1,0 +1,49 @@
+// A node's look (docs/plans/page-icons-and-covers.md): its icon read through
+// its own channel (`lib/looks-ipc.ts`), and its icon or its cover set or
+// taken away as one undo step, which replays through the same channel
+// (History's `setNodeIcon` and `setNodeCover`).
+
+import { isImageFileName, type NodeIconEntry } from '@aleph/shared'
+import { historyStore } from './history/index.js'
+import { rawLocalDataService } from './local-data-service.js'
+import { saveFilesAsAssets } from '../lib/attachments.js'
+import { listNodeIcons as readIcons, pickCover, setNodeCover as writeCover, setNodeIcon as writeIcon } from '../lib/looks-ipc.js'
+
+/** Every node's icon that draws, by its node. */
+export function listNodeIcons(): Promise<NodeIconEntry[]> {
+  return readIcons()
+}
+
+/** A node's icon, one emoji, or none with null: one undo step, none when it was already so. */
+export async function setNodeIcon(id: string, icon: string | null): Promise<void> {
+  const before = (await rawLocalDataService.getBlock(id)).icon ?? null
+  if (before === icon) return
+  await writeIcon(id, icon)
+  historyStore.run({ kind: 'setNodeIcon', id, before, after: icon }, id)
+}
+
+/** A node's cover, a picture in `assets/`, or none with null: one undo step, none when it was already so. */
+export async function setNodeCover(id: string, path: string | null): Promise<void> {
+  const before = (await rawLocalDataService.getBlock(id)).cover?.path ?? null
+  if (before === path) return
+  await writeCover(id, path)
+  historyStore.run({ kind: 'setNodeCover', id, before, after: path }, id)
+}
+
+/** A cover from the file chooser: false when nothing was chosen. */
+export async function chooseCover(id: string): Promise<boolean> {
+  const saved = await pickCover()
+  if (saved === null) return false
+  await setNodeCover(id, saved.relPath)
+  return true
+}
+
+/** A cover from files dropped on the page: the first picture among them; false when none is one. */
+export async function coverFromFiles(id: string, files: readonly File[]): Promise<boolean> {
+  const picture = files.find((f) => isImageFileName(f.name))
+  if (picture === undefined) return false
+  const [saved] = await saveFilesAsAssets([picture])
+  if (saved === undefined) return false
+  await setNodeCover(id, saved.relPath)
+  return true
+}

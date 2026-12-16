@@ -94,6 +94,7 @@ declare global {
       openUrl(url: string): Promise<void>
       saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
       pickAttachments(): Promise<SavedAsset[]>
+      pickCover(): Promise<SavedAsset | null>
       assetStorageStats(): Promise<AssetStorageStats>
       trashUnusedAssets(names: string[]): Promise<TrashedAssets>
       revealAssets(relPaths: string[]): Promise<void>

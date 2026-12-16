@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTopicVersion } from './DataVersion.js'
-import { listNodeIcons } from '../services/node-icons.js'
+import { listNodeIcons } from '../services/node-looks.js'
 import { LOOKS_TOPIC } from '../lib/land-changes.js'
 
 // Every node's icon, fetched once for the whole app

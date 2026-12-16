@@ -25,6 +25,37 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-16, a page's cover (#94, part 3a of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb.
+
+- `e2e/page-covers.spec.ts`: 2 of 2 pass. With no cover, the page's place
+  for one takes no room. A cover from Add cover's chooser (stubbed) opens
+  flush against the pane's top under the title bar, its picture decoded,
+  from the sidebar's edge to the main column's right edge, 30% of the
+  window's height below the bar, the page's path under it and directly
+  above the title, and is in the drawer; the path is back where it was
+  once it goes; Change cover and Remove under the pointer; undo and redo, one
+  step each; a page under it has none. An image dropped on the title sets
+  it, one on the band replaces it, a text file is refused with its toast,
+  and the palette's "Remove cover" and "Add cover…" act on the page.
+- `e2e/page-icons.spec.ts`: 2 of 2 pass again, with Add icon now in the
+  title's group beside Add cover.
+- Unit: `walk-paths` (the shared walk now sets, changes and clears a
+  cover), `services/node-looks.test.ts`, History's `history-store` and
+  `touched`, `row-facts` (61), and the 64 files that import the shared
+  walk (`test-support/writer-workspace.ts`): 57 pass; `row-facts` failed
+  for the icon's scenario and the cover's, since part 2 (a listing's row
+  carries no look, which the test now leaves out as it does a view), and
+  `search-kept`, `tag-lineage-kept` and `outline-edit` time out at 5 s
+  in this container, as they do on the last commit without this change.
+- Found on the way: the cover and the page's View card both keyed on the
+  page's id among one list of siblings, which left stale covers behind
+  that the window's check caught (`lib/shown-check.ts`); the cover's key is
+  its own.
+
 ## 2026-12-16, a node's icon (#12, part 2 of the icons and covers)
 
 Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
