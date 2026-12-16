@@ -4393,7 +4393,31 @@ among a step's five slowest. The candidate's query plan reads `idx_bpv_date_day`
 main process 523 ms in this run, past the 250 ms ceiling, where part 4's run measured
 74 ms. The same probe on the commit before #1587's feature (023e30f9, a folder grown
 alike) held it 518 ms: whole reads of `blocks` (67 ms) and `placements` (39 ms) after
-the first write of the session, which no search makes. Not traced further here.
+the first write of the session, which no search makes.
+
+**Traced 2026-12-16 (#1633): the grown folder.** The app's code is the same in both
+runs. The source workspace had
+gained a day in 2027, and `pnpm grow-workspace` copied the calendar's last year, a year
+back each copy: 2027's three blocks became 2026, 2025 and on, and the copy named 2026
+sat beside the source's 2026. A Calendar with two headings of one year is a shape the
+writer can't render a file at a time (`file-scope.ts`, `yearNode`), so from the save
+that the day tag's choice wrote, every save rendered the folder whole on the main
+process (the log's "everything rendered: a file a render alone can't scope", 490 to
+530 ms), and every idle check found the files apart and rendered them whole again.
+Part 4's folder, grown before that day was added, held each year once. The grow now
+copies the year holding the most blocks into the years below the calendar's earliest,
+so no year is held twice (`test-support/grow-workspace.test.ts`).
+
+The probe at HEAD (e60ff952), the same build on both folders, 2026-12-16:
+
+| Folder | Blocks | "A row written on the day": longest hold | Statements | Whole reads |
+|---|---|---|---|---|
+| Grown before the fix (2026 twice) | 100,650 | 527 ms | 4,434 in 258 ms | 6 |
+| Grown after the fix | 101,683 | 65 ms | 2,054 in 103 ms | 0 |
+
+On the fixed folder every save of the run rendered its own files (24 to 61 ms on the
+main process, the day tag's save in the jobs process), and no idle check found the files
+apart.
 
 ## How this ledger plugs into the plans
 
