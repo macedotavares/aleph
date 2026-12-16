@@ -4,6 +4,7 @@ import { parseSoleFileLink, renderLinksHTML } from '../lib/render-links.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useKeyboardRowSelection } from '../hooks/useKeyboardRowSelection.js'
 import { useShownLinks } from '../hooks/useShownText.js'
+import { useInlineFormulas } from '../hooks/useInlineFormulas.js'
 import { isModKey, typesCharacter } from '../lib/keys.js'
 import { keepVerticalGoal, verticalGoalX } from '../lib/caret-lines.js'
 import { pillCaretSlot } from '../lib/drawn-caret.js'
@@ -199,6 +200,9 @@ export function PillWidget({
   const pillRef = useRef<HTMLSpanElement>(null)
   // A link to a row whose text holds a formula shows the formula's value (#1641).
   useShownLinks(pillRef, content)
+  // A clone's own text: each formula in its sentence shows its value, as at the
+  // row's first place (#1644). The pill paints its chips and never opens them.
+  useInlineFormulas({ divRef: pillRef, blockId, content, facts: undefined, on: true, editable: false, assist: false })
   const [slot, setSlot] = useState<Slot>('selected')
   // Read-only pills (no `onAddText`) have no typable slot — the caret
   // gaps before/after the pill would falsely advertise an insertion

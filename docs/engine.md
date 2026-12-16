@@ -1562,6 +1562,12 @@ holds the formula and never its value.
   a formula (a formula row, an open chip) shows its label as written there; a value that is a plain row in a
   view's shown fields (`RowDetails`), a search clause's values and the formula picker's rows keep the text,
   since they carry no node to read; the phone's snapshot waits for an iOS build.
+- **A clone reads as its first place** (backlog #1644). A node placed twice draws each place as a pill
+  (`PillWidget`), from its own text by `renderLinksHTML`, so its formulas are closed chips there too. The pill
+  paints them as a row's editor does, through `useInlineFormulas` read-only (no caret, no opening), the same
+  hook a group's head uses, so every place of the node, a pill linking it and a sole-link row show one text.
+  Until then nothing painted a pill's chips, and a clone showed the formula's text with its references' chips
+  (`pill-formula-value.test.tsx`, `e2e/formula-clone.spec.ts`).
 - **The cells.** `KeptInline` (`services/formula-inline.ts`, behind the keeper's `entry`, `take`, `valuesOf`,
   `reset` and `sizes`) holds a cell for each formula a reader asks for, made at the first read of a window's
   list or of the snapshot and kept until its row's text drops it or the keeper is rebuilt; no scan of the
