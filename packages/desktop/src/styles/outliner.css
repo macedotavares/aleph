@@ -432,6 +432,50 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   flex-shrink: 0;
 }
 
+/* Two columns (backlog #1625, docs/plans/row-menu-columns.md): what changes
+   the block on the left, where to see it on the right. Both as wide as the
+   wider needs, a rule down the middle of the gap between them; what leads
+   and what closes the menu runs across both. */
+.block-context-menu-columns {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: calc(2 * var(--space-2) + 1px);
+  align-items: start;
+}
+
+.block-context-menu-columns::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: var(--rule);
+}
+
+.block-context-menu-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A window too narrow for two: the right column under the left, a divider
+   between them, as one list draws. */
+@media (max-width: 560px) {
+  .block-context-menu-columns {
+    grid-template-columns: 1fr;
+  }
+  .block-context-menu-columns::before {
+    content: none;
+  }
+  .block-context-menu-column + .block-context-menu-column {
+    border-top: 1px solid var(--rule);
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+  }
+}
+
 .block-editor-input {
   flex: 1;
   outline: none;

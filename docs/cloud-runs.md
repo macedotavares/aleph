@@ -25,6 +25,40 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-16, the row menu in two columns (#1625)
+
+Branch `claude/trusting-bell-j2qh2p`, from 3e30c27b to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first
+on the `PATH`, the Linux build in the scratchpad under xvfb, and a second
+build of 3e30c27b beside it.
+
+- **At 3e30c27b's build:** the new test of `e2e/row-menu-groups.spec.ts`
+  fails at its first check (no columns); the groups test, with its list
+  brought up to date, passes. A plain row's menu at 1280 × 720 is 200 × 702
+  px and scrolls, 565 px of its 692 shown.
+- **After the change:** `row-menu-groups.spec.ts` 2 of 2, 7 s. The same
+  menu is 373 × 451 px with nothing to scroll, at 1280 × 720 and at
+  1440 × 900. Unit: `BlockContextMenu.test.ts` 8 passed. `pnpm typecheck`
+  exit 0.
+- **The specs that open the row menu**, one worker, 7.9 min (`open-elsewhere`,
+  `overlay-surface`, `corners`, `calendar-title-menu`, `title-row`,
+  `tag-page`, `right-click-caret`, `disabled-hover`, `features`,
+  `tags-and-properties`, `property-value-editing`, `trash-view`,
+  `quick-capture`, `wrap-rows`, `sidebar-pins`): 86 passed, 5 failed.
+  Each of the 5 is listed under 2026-11 as the cloud's, and `corners`
+  fails the same way at 3e30c27b's build.
+
+Sorted:
+
+- **Any machine:** none.
+- **The cloud's:** `open-elsewhere.spec.ts` › the two of Linux's key names;
+  `quick-capture.spec.ts` › "a draft lands at the end of today on Enter…"
+  (the Mac's Dock) and "the global key is held…" (key names);
+  `corners.spec.ts` › "a field, a button, a chip, a menu…" (drawing at 1×:
+  the row menu's corner cuts 5.00 px against 4.14, at 3e30c27b too).
+- **To check on the Mac:** `row-menu-groups.spec.ts` and `corners.spec.ts`
+  on the Mac's build, with a look at the menu in both themes.
+
 ## 2026-12-14, the day page's Previous and Next land at once and a press counts from the day the last one asked for (#1502)
 
 Branch `claude/trusting-bell-j2qh2p`, from e5e0b37 (the plan) to the commit
