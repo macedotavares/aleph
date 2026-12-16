@@ -16,11 +16,13 @@
 // typed: a reference again as a chip, anything else as text and links.
 //
 // The chip is one target: its pills take no pointer, so a press anywhere on
-// it is the text's (the caret beside it) and opens no node; their
-// `data-link-id` stays, so a rename still follows into the label.
+// it is the chip's and opens no node; their `data-link-id` stays, so a
+// rename still follows into the label. A single press selects the chip, as
+// an image's chip takes it (#1642, `formula-field-select.ts`).
 
 import { appendBodyPiece, setCursorBesideChip } from './editor-dom.js'
 import { appendFieldChip, FIELD_CHIP_CLASS, formulaTextParts, holdsFormulaText, isFieldChip, writtenText } from './formula-field-dom.js'
+import { clearFieldChipSelection, selectedFieldChipKeyDown, selectFieldChip } from './formula-field-select.js'
 import { FORMULA_CHIP_CLASS } from './inline-formula-dom.js'
 
 /** Sent on the editor as a chip opens: the formula's picker reads it as a typed key (`useFormulaAssist`). */
@@ -31,7 +33,7 @@ const OPENED_AS = 'data-field-opened'
 const OPEN_BODY = `.${FORMULA_CHIP_CLASS}.is-open > .formula-body`
 const ZWSP_RE = /\u200B/gu
 
-/** A reference's chip at rest: one press of an arrow crosses it, Backspace takes it whole. */
+/** A reference's chip at rest: an arrow against it selects it, Backspace takes it whole. */
 export const isClosedFieldChip = (node: Node): boolean => isFieldChip(node) && !(node as HTMLElement).classList.contains(OPEN)
 
 /** The open chip in `el`, if one is: one at a time. */
@@ -52,6 +54,7 @@ export function openFieldChip(el: HTMLElement, chip: HTMLElement): void {
   const other = openFieldChipIn(el)
   if (other !== null && other !== chip) closeFieldChip(other, null)
   if (document.activeElement !== el) el.focus()
+  clearFieldChipSelection(el)
   chip.removeAttribute('contenteditable')
   chip.classList.add(OPEN)
   chip.setAttribute(OPENED_AS, writtenText(chip))
@@ -129,8 +132,9 @@ export function followFieldSelection(el: HTMLElement): void {
   else if (edge !== null) closeFieldChip(open, edge === 'start' ? 'left' : 'right')
 }
 
-/** The editor's blur: an open chip closes where it stands. */
+/** The editor's blur: an open chip closes where it stands, and a selected one steps out. */
 export function closeFieldChipsIn(el: HTMLElement): void {
+  clearFieldChipSelection(el)
   const open = openFieldChipIn(el)
   if (open !== null) closeFieldChip(open, null)
 }
@@ -159,11 +163,16 @@ interface Keys {
 }
 
 /**
- * The keys that open and cancel, asked before the picker's: Enter with a
- * chip selected opens it; Esc closes an open chip as it stands, the caret
+ * The keys that open and cancel, asked before the picker's: a selected
+ * chip's keys first (#1642: Enter opens it); Enter with a selection holding
+ * a chip alone opens it; Esc closes an open chip as it stands, the caret
  * after it, and the picker with it. True when the key was taken.
  */
 export function fieldChipOpenKeyDown(el: HTMLElement, e: Keys): boolean {
+  const openIfHere = (chip: HTMLElement) => {
+    if (opensIn(el, chip)) openFieldChip(el, chip)
+  }
+  if (selectedFieldChipKeyDown(el, e, openIfHere)) return true
   if (e.altKey || e.metaKey || e.ctrlKey || e.nativeEvent?.isComposing === true) return false
   const open = openFieldChipIn(el)
   if (open !== null && e.key === 'Escape') {
@@ -196,20 +205,30 @@ export function openFieldChipKeyDown(el: HTMLElement, e: Keys): boolean {
 }
 
 /**
- * The presses on the chips in `el`: a double press anywhere on one opens it.
- * A single press is the text's: its pills take no pointer (outliner.css), so
- * it puts the caret beside the chip and opens no node. Modified presses and
- * presses on a chip that can't open here stay the editor's. The function
- * that stops listening.
+ * The presses on the chips in `el`, as on an image's chip: a single press
+ * anywhere on one selects it, the editor focused and the caret parked after
+ * it (#1642); a double press opens it. Its pills take no pointer
+ * (outliner.css), so no press opens a node. Any other press clears the
+ * selected chip. Modified presses and presses on a chip that can't open
+ * here stay the editor's. The function that stops listening.
  */
 export function fieldChipPresses(el: HTMLElement): () => void {
   const onPress = (e: MouseEvent) => {
-    if (e.detail < 2 || e.button !== 0 || e.shiftKey || e.metaKey || e.altKey || e.ctrlKey) return
+    clearFieldChipSelection(el)
+    if (e.button !== 0 || e.shiftKey || e.metaKey || e.altKey || e.ctrlKey) return
     const chip = e.target instanceof Element ? e.target.closest<HTMLElement>(`.${FIELD_CHIP_CLASS}`) : null
     if (chip === null || !isClosedFieldChip(chip) || !opensIn(el, chip)) return
     e.preventDefault()
-    e.stopPropagation()
-    openFieldChip(el, chip)
+    if (e.detail >= 2) {
+      e.stopPropagation()
+      openFieldChip(el, chip)
+      return
+    }
+    // The press is the chip's: the editor takes the focus whatever the
+    // browser would make of a press on an element that takes no caret.
+    if (document.activeElement !== el) el.focus()
+    setCursorBesideChip(chip, 'right')
+    selectFieldChip(el, chip)
   }
   el.addEventListener('mousedown', onPress, true)
   return () => {

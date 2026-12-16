@@ -2170,9 +2170,10 @@ formula, as a spreadsheet's calculated column works out each row.
   Total's own formula `#REF!` as a cycle. On screen each reference is one chip with no bracket and no `@`:
   THIS and the property, or the list (or CHILDREN, ABOVE, PARENT, `ANCESTOR(meeting)`) and the property;
   the text and the file keep the
-  brackets. The caret crosses a chip in one press, and Backspace or Delete takes it whole. A chip is one
-  target, its names open no node; a double press on it, or Enter with it selected, opens it in place as its
-  text with the picker on it, and a pick swaps the property in one undo step.
+  brackets. An arrow against a chip, or a press on it, selects it as an image's chip is selected, the caret
+  hidden; a further arrow moves past it, Esc steps out, and Backspace or Delete takes it whole, beside it or
+  selected. A chip is one target, its names open no node; Enter with it selected, or a double press on it,
+  opens it in place as its text with the picker on it, and a pick swaps the property in one undo step.
 - *Picking.* Inside a property's brackets (`[@`, or `[` after a list, PARENT or ANCESTOR) a list headed
   Properties offers the node's properties, or the list's, each with its value where it has one; Enter, Tab
   or a `]` typed on a name the list holds puts in its link, with its `@` where the brackets read one node's

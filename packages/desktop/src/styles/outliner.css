@@ -723,6 +723,13 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .formula-field-mark {
   font-size: 0;
 }
+/* Selected (backlog #1642): an image chip's selected ring (D40), a 2px
+   accent ring a hairline off the chip, the caret hidden beside it
+   (global.css). It comes and goes at once (motion rule 6). */
+.formula-field[data-selected='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 /* The chip is one target (backlog #1640): its pills take no pointer, show no
    hairline and open no node; a press is the text's, a double press opens the
    chip in place. */

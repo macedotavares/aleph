@@ -159,15 +159,19 @@ describe('fieldChipKeyDown', () => {
     return { el, chip: present(chips(el)[0]) }
   }
 
-  it('← and → cross the chip in one press', () => {
+  it('← and → against the chip select it, the caret where it stood (#1642)', () => {
     const { el, chip } = withChip()
     setCursorBesideChip(chip, 'right')
     const left = key('ArrowLeft')
     expect(fieldChipKeyDown(el, left)).toBe(true)
     expect(left.preventDefault).toHaveBeenCalled()
-    expect(beforeCaret(el)).toBe('=')
-    expect(fieldChipKeyDown(el, key('ArrowRight'))).toBe(true)
+    expect(chip.dataset['selected']).toBe('true')
     expect(beforeCaret(el)).toBe(`=${CHIP}`)
+    chip.removeAttribute('data-selected')
+    setCursorBesideChip(chip, 'left')
+    expect(fieldChipKeyDown(el, key('ArrowRight'))).toBe(true)
+    expect(chip.dataset['selected']).toBe('true')
+    expect(beforeCaret(el)).toBe('=')
   })
 
   it('Backspace after the chip and Delete before it send one insert over its whole text', () => {
@@ -200,7 +204,6 @@ describe('fieldChipKeyDown', () => {
     const chip = present(chips(el)[0])
     setCursorBesideChip(chip, 'right')
     expect(fieldChipKeyDown(el, key('ArrowLeft'))).toBe(true)
-    const body = present(el.querySelector<HTMLElement>('.formula-body'))
-    expect(beforeCaret(body)).toBe('1+')
+    expect(chip.dataset['selected']).toBe('true')
   })
 })

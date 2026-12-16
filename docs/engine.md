@@ -1369,8 +1369,16 @@ or auto-linked address is read in it, so `=2 *3* 4` keeps its stars (`formulaTex
 `lib/formula-field-dom.ts`). The chip wraps the ordinary pills and keeps the brackets as hidden text, so
 caret offsets, the save, the picker and a rename's labels read the reference as spelled. After each input and
 each insert, `repairFieldChips` (`lib/formula-field-edit.ts`) draws a scope again from its text when its
-chips no longer match it, the caret put back; `fieldChipKeyDown` takes ← and → across a chip in one press, and
-Backspace and Delete remove it whole through the editor's insert path, so it saves and undoes as typing.
+chips no longer match it, the caret put back; `fieldChipKeyDown` takes ← and → against a chip, and
+Backspace and Delete beside it remove it whole through the editor's insert path, so it saves and undoes as
+typing. **A chip is selected as an image's chip is** (backlog #1642, `lib/formula-field-select.ts`): ← or →
+against it, or a single press on it, sets `data-selected` on it and leaves the caret parked beside it, hidden;
+the selected chip's keys come before every other key of the editor (`fieldChipOpenKeyDown` asks
+`selectedFieldChipKeyDown` first): a further arrow puts the caret beside it on its side, Enter opens it,
+Backspace and Delete remove it whole through the insert, Esc puts the caret after it, and any other key steps
+out and is the editor's. The state lives in the DOM alone: a press, the caret leaving its side
+(`followSelectedFieldChip` at each change of the selection), the blur and a draw of the editor clear it, and
+no text changes, so nothing is saved for it.
 A chip opens in place (backlog #1640, `lib/formula-field-open.ts`) on a double press, or Enter with it
 selected: its class and attributes change, its text does not, so nothing is saved; the caret stands after its
 opening bracket and `FIELD_OPEN_EVENT` has the picker read as a typed `[`. A pick replaces the property the
@@ -1379,7 +1387,7 @@ repair closes the changed chip first (`settleOpenFieldChip`); Enter, Esc, the ca
 close it as it stands. While open, the caret's offsets count its characters one by one. Its pills take no
 pointer: a chip's names open no node.
 Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.test.ts`,
-`formula-field-open.test.ts`, the formula cases of `editor-dom.test.ts`, `selection-atoms.test.ts` and
+`formula-field-open.test.ts`, `formula-field-select.test.ts`, the formula cases of `editor-dom.test.ts`, `selection-atoms.test.ts` and
 `formula-assist.test.ts`, and `e2e/formula-field-chips.spec.ts`.
 
 **Formulas in properties** (FX4, `docs/plans/fx4-formulas-in-fields.md`). A property's value can be worked
