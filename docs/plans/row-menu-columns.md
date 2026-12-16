@@ -74,18 +74,13 @@ every entry shows, at 1280 × 720 and at 1440 × 900.
 - The menu rows as one component (#1601, D8): this keeps
   `.block-context-menu-item` as it is.
 
-## The design-system row owed
+## The design-system row
 
-`docs/design-system.md` takes a row for this once #1624's note closes: that
-note asks other sessions to leave rows D158 onward alone while the Mac works
-the formula queue. The row:
-
-> **The row menu in two columns** | ✅ built 2026-12-16 (backlog #1625) |
-> [`plans/row-menu-columns.md`](./plans/row-menu-columns.md). No new
-> primitive, and no new token. `.block-context-menu-columns` is a grid of
-> two equal columns with a gap of `2 × --space-2 + 1px`, and a `--rule`
-> line down the middle of the gap. Under 560 px of window it is one column,
-> the second under the first, with a divider between them.
+D160 in `docs/design-system.md`, written in the branch on your word of
+2026-12-16, while the Mac's note #1624 asked other sessions to leave rows
+D158 onward alone. D159 went to #1562 meanwhile, and #1576's plan adds no
+row, so D160 is free. It stands after D151, two lines clear of D159, so an
+edit to D159 merges without a conflict.
 
 ## Tests
 
