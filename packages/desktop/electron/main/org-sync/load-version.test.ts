@@ -142,7 +142,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // corpus's Budget holds three: one with a link, two in one heading, one inside bold.
 // Version 40 reads a list's `:LAYOUT:` (docs/plans/document-view.md, migration v54), which a load
 // before it took for a field of the node's. The corpus's Project lays out as a document.
-const RECORDED = { version: 40, digest: '0838698f043589b8' }
+// Version 41 reads a node's `:ICON:` and `:COVER:` (docs/plans/page-icons-and-covers.md, migration v55), which a
+// load before it took for fields of the node's. The corpus's Project has both.
+const RECORDED = { version: 41, digest: '0560a9a9a10283ea' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

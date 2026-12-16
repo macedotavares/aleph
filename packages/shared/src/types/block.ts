@@ -4,6 +4,7 @@ import type { BlockView, ViewPlace } from './view.js'
 import type { SearchQuery } from './search.js'
 import type { RowFacts } from './row-facts.js'
 import type { AncestorEntry } from './ancestor.js'
+import type { NodeCover } from './node-look.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
@@ -155,6 +156,11 @@ export interface Block {
   // it through a rename of the content. Written as `:ALIASES:`. Absent when
   // there are none. Carried by `getBlock` alone.
   aliases?: string[]
+  // Its icon, the emoji drawn before its name, and its page's cover
+  // (docs/plans/page-icons-and-covers.md): `:ICON:` and `:COVER:`. Absent
+  // when it has none. Carried by `getBlock` and `getChildren`, like the note.
+  icon?: string
+  cover?: NodeCover
   // How the list under it shows (V1, docs/plans/views.md): sorted,
   // filtered, grouped. Absent when it shows your order, every row.
   view?: BlockView

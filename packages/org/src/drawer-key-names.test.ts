@@ -44,6 +44,8 @@ const ALEPH_KEYS = [
   'FILTER_QUERY',
   'SHOW',
   'LAYOUT',
+  'ICON',
+  'COVER',
   'TEMPLATE_TAG',
   'TEMPLATE_SOURCE',
   'COLOR',

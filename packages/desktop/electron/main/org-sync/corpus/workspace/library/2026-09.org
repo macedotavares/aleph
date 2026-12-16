@@ -14,6 +14,8 @@ CLOSED: [2026-10-28 Wed 09:52]
 :ID: fd000000-0000-4000-a000-000000000001
 :CREATED: [2026-09-30 Wed 12:00]
 :UPDATED: [2026-10-28 Wed 09:52]
+:ICON: 🧭
+:COVER: [[file:assets/ridge-at-dawn.jpg]]
 :SORT: field rating desc
 :GROUP: field status
 :FILTER: hide-done

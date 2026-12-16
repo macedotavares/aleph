@@ -10,9 +10,20 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: planned, its questions answered, not built.** Written by the
+**Status: part 1 built (2026-12-16), parts 2 to 5 to come.** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
+
+Part 1, as built: `:ICON:` and `:COVER:` in `packages/org` (`lookLines`,
+after a block's other names and after a tag's or a field's times), the
+`icon` and `cover` columns of `blocks` (migration v55, load version 41),
+the document between devices (`OWN`), History's own signature, Rename
+file… and the clean-up, `getBlock`, and the snapshot's `icon` and `cover`
+(the phone's data now, its drawing in part 5). The service
+(`services/node-looks.ts`: `takesLook`, `nodeLookOf`, `setNodeIcon`,
+`setNodeCover`) has no IPC channel yet: parts 2 and 3 add each with its
+undo step. `:CARD_PICTURE:` and the cover's position come with parts 4
+and 3.
 
 ## Decided (your answers of 2026-12-16)
 

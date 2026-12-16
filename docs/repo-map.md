@@ -9,14 +9,14 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 739, most imported first.
+Showing 50 of 743, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 80 files
-- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 47 files
-- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 42 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 81 files
+- `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
+- `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
@@ -133,12 +133,12 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1674, most imported first.
+Showing 60 of 1677, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 148 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 125 files
-- `AppError` (class) packages/desktop/electron/main/services/context.ts, 53 files
-- `nowMs` (function) packages/desktop/electron/main/services/context.ts, 40 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 149 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 126 files
+- `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
+- `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
 - `SessionOpen` (interface) packages/desktop/electron/main/session/context.ts, 16 files
 - `pluckGet` (function) packages/desktop/electron/main/services/sql-rows.ts, 16 files

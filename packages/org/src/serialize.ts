@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, present, QUOTE_KIND, dateOfId, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, dateOfId, formatCoverLink, formatOrgLink, labelOf, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -119,6 +119,18 @@ function renderLinkLine(blockId: string, parentId: string, data: SerializeData):
  * a missing `:UPDATED:` as the creation. Minutes are compared as moments,
  * and the lines are formatted in `zone`.
  */
+/**
+ * A node's icon and cover, after its times and other names
+ * (docs/plans/page-icons-and-covers.md): written on whatever heading holds
+ * them, a tag's and a field's too, so one written there by hand outlives a
+ * save, though the app draws it nowhere.
+ */
+function lookLines(id: string, data: SerializeData): string {
+  const look = data.looks?.get(id)
+  if (look === undefined) return ''
+  return (look.icon !== null ? `:ICON: ${look.icon}\n` : '') + (look.cover !== null ? `:COVER: ${formatCoverLink(look.cover)}\n` : '')
+}
+
 function timeLines(createdAt: number, updatedAt: number, zone: string): string {
   const minute = (ms: number) => Math.floor(ms / 60_000)
   const created = `:CREATED: ${formatOrgTimestamp(createdAt, zone)}\n`
@@ -191,6 +203,7 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
+  out.push(lookLines(blockId, data))
   // Where it came from, when not typed in Aleph, and the app that changed it
   // last (docs/plans/mcp-and-api.md): written only then.
   const origin = data.origins?.get(blockId)
@@ -302,6 +315,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${def.id}\n`)
   out.push(timeLines(def.createdAt, def.updatedAt ?? def.createdAt, data.zone))
+  out.push(lookLines(def.id, data))
   // Written only when they differ from the default the reader applies, a
   // Free field that holds many (docs/plans/leaner-files.md).
   if (def.type !== 'free') out.push(`:TYPE: ${def.type}\n`)
@@ -345,6 +359,7 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${tagBlockId}\n`)
   out.push(timeLines(tagCreated, entry?.[2] ?? tagCreated, data.zone))
+  out.push(lookLines(tagBlockId, data))
   // The tag's colour, after its times (docs/plans/tag-colours.md). Only
   // a tag block carries one: a `:COLOR:` read on any other heading is
   // never written back.

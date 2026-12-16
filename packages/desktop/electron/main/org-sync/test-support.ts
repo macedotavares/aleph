@@ -123,7 +123,7 @@ export function graphOf(db: Database) {
   const files = renderWorkspace(db)
   const ownDays = new Set(readCalendarBlocks(db).map(c => c.id).filter(id => !files.written.has(id)))
   const blocks = all<Record<string, unknown>>(
-    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document FROM blocks ORDER BY id',
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document, icon, cover FROM blocks ORDER BY id',
   )
     .filter(b => !ownDays.has(b.id as string))
     .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))

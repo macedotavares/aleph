@@ -700,7 +700,14 @@ index holds a calendar block's `updated_at` at its `created_at`
 
 After its times, the drawer carries whatever else the block has, in a
 fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
-`docs/plans/other-names.md`), `:ORIGIN:` and `:CHANGED_BY:` (where it
+`docs/plans/other-names.md`), `:ICON:` and `:COVER:` (the emoji drawn before
+its name, and its page's cover as a file link into `assets/`, the `icon`
+and `cover` columns of `blocks`, migration v55,
+`docs/plans/page-icons-and-covers.md`; a tag, a field, a Calendar node and an
+image or video node take neither, `takesLook`, and one written on them by
+hand is kept in the file, written after their times by their own writers,
+and drawn nowhere; Rename file… moves a cover with its file and the
+clean-up counts it as a use, `node-looks.test.ts`), `:ORIGIN:` and `:CHANGED_BY:` (where it
 came from when it wasn't typed in Aleph, and the app that changed it
 since your last edit, `docs/plans/mcp-and-api.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
 (a trail's question, each a link, `docs/plans/trail-queries.md`),

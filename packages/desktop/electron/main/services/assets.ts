@@ -112,14 +112,16 @@ function foundAs(path: string): string {
 
 /** Every `assets/…` path the workspace names, as the disk finds it: block
  *  content and property values both carry `[[file:…]]` links (a value may be
- *  a literal line), and a clipping names its PDF by `:NOTER_DOCUMENT:`
+ *  a literal line), a clipping names its PDF by `:NOTER_DOCUMENT:`
  *  alone, so a PDF whose row is gone is still its clippings' (TASKS.md,
- *  2026-10-18). */
+ *  2026-10-18), and a node names its cover by `:COVER:`. */
 function usedAssetPaths(db: Database): Set<string> {
   // Every file a block's text or a value's links, by the links table (EA5).
   const named = db.prepare("SELECT DISTINCT target FROM block_links WHERE kind = 'file'").pluck().all() as string[]
   const clipped = db.prepare('SELECT DISTINCT clip_document FROM blocks WHERE clip_document IS NOT NULL').pluck().all() as string[]
-  return new Set([...named, ...clipped].map(foundAs))
+  // A node's cover names its picture in its drawer alone (docs/plans/page-icons-and-covers.md).
+  const covers = db.prepare('SELECT DISTINCT cover FROM blocks WHERE cover IS NOT NULL').pluck().all() as string[]
+  return new Set([...named, ...clipped, ...covers].map(foundAs))
 }
 
 export interface AssetStorageStats {

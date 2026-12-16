@@ -136,6 +136,8 @@ export const OWN: readonly [column: string, key: string][] = [
   ['radius', 'radius'],
   ['place_quiet', 'quiet'],
   ['role', 'role'],
+  ['icon', 'icon'],
+  ['cover', 'cover'],
 ]
 
 interface BlockRow {
@@ -203,7 +205,7 @@ export class DocumentReader {
     const row = statement(
       db,
       'SELECT content, kind, note, task_state, closed_at, planning, code_header, aliases, template_tag, template_source_id, ' +
-        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, created_at, updated_at FROM blocks WHERE id = ?',
+        'last_repeat, clip_place, clip_document, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover, created_at, updated_at FROM blocks WHERE id = ?',
     ).get(id) as BlockRow | undefined
     if (row === undefined) return null
     const own: Record<string, OwnValue> = {}

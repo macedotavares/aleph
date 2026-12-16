@@ -116,6 +116,12 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter((s) => void (node(s, 'page')['task'] = 'doing'))).toEqual(['nodes.page.task is doing'])
   })
 
+  it("reads a node's icon and cover as strings, and names one that is not", () => {
+    expect(problemsAfter((s) => void Object.assign(node(s, 'page'), { icon: '🧭', cover: 'assets/ridge.jpg' }))).toEqual([])
+    expect(problemsAfter((s) => void (node(s, 'page')['icon'] = 1))).toEqual(['nodes.page.icon is not a string'])
+    expect(problemsAfter((s) => void (node(s, 'page')['cover'] = { path: 'assets/ridge.jpg' }))).toEqual(['nodes.page.cover is not a string'])
+  })
+
   it('names a run that is no run or links to no node, and a list that is no list', () => {
     expect(problemsAfter((s) => void (node(s, 'page')['runs'] = 'text'))).toEqual(['nodes.page.runs is not a list'])
     expect(problemsAfter((s) => void (node(s, 'page')['runs'] = [{ t: 'bold', s: 'x' }]))).toEqual(['nodes.page.runs[0] is not a run'])

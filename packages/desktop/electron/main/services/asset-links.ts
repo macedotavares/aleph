@@ -53,9 +53,9 @@ export function fileNodeFor(ctx: Ctx, path: string, exceptId: string): string | 
 /**
  * Every link to `from` names `to`; a label that said the old file name says
  * the new one, and any other label stays. Trashed blocks too, so a restore
- * brings back a working image. A resized width follows its file, and the
- * clippings that name it by `:NOTER_DOCUMENT:`. Returns the block texts it
- * changed.
+ * brings back a working image. A resized width follows its file, as do the
+ * clippings that name it by `:NOTER_DOCUMENT:` and the nodes whose cover it
+ * is. Returns the block texts it changed.
  */
 export function relinkAsset(ctx: Ctx, from: string, to: string): RelinkedText[] {
   if (from === to) return []
@@ -104,6 +104,8 @@ export function relinkAsset(ctx: Ctx, from: string, to: string): RelinkedText[] 
     // was clipped under: left on the old name, the source arrow opened a
     // file no longer there (backlog #1353).
     db.prepare('UPDATE blocks SET clip_document = ?, updated_at = ? WHERE clip_document = ?').run(to, now, from)
+    // A node's cover names its picture in its drawer (docs/plans/page-icons-and-covers.md).
+    db.prepare('UPDATE blocks SET cover = ?, updated_at = ? WHERE cover = ?').run(to, now, from)
     db.prepare('UPDATE asset_widths SET path = ? WHERE path = ?').run(to, from)
   })()
   ctx.requestOrgSync()

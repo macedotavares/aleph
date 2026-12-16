@@ -49,6 +49,8 @@ describe('the formats a port reads and writes', () => {
       expect(present(snapshot).version).toBe(SNAPSHOT_VERSION)
       expect(Object.keys(present(snapshot).nodes).length).toBeGreaterThan(20)
       expect(snapshotProblems(JSON.parse(JSON.stringify(snapshot)))).toEqual([])
+      // The corpus's Project has an icon and a cover (docs/plans/page-icons-and-covers.md).
+      expect(present(snapshot).nodes['fd000000-0000-4000-a000-000000000001']).toMatchObject({ icon: '🧭', cover: 'assets/ridge-at-dawn.jpg' })
       expect(snapshotProblems({ ...snapshot, version: 2 })).toEqual(['version is 2, not 1'])
     } finally {
       opened.db.close()

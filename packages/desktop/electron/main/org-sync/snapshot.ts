@@ -73,6 +73,7 @@ import { soleLinkTarget } from '../services/canonical.js'
 import type { Ctx } from '../services/context.js'
 import { listFilterShown } from '../services/list-filter.js'
 import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
+import { takesLook } from '../services/node-looks.js'
 import { libraryOrphans } from '../services/library-filing.js'
 import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
@@ -350,6 +351,12 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
     if (tags !== undefined && tags.length > 0) node.tags = tags
     const aliases = data.aliases.get(id)
     if (aliases !== undefined && aliases.length > 0) node.aliases = aliases
+    // Its icon and cover (docs/plans/page-icons-and-covers.md), on a node that takes them.
+    const look = data.looks?.get(id)
+    if (look !== undefined && takesLook(db, id)) {
+      if (look.icon !== null) node.icon = look.icon
+      if (look.cover !== null) node.cover = look.cover
+    }
     const held = (fieldsOf.get(id) ?? []).flatMap(f => {
       const values = f.values.flatMap(v => (v.ref === null ? [v.value] : reached.has(v.ref) ? [v.ref] : []))
       return values.length === 0 ? [] : [{ field: f.field, values }]
