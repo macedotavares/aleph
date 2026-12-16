@@ -80,8 +80,9 @@ never skip the commit hooks: a gate in the way gets fixed.
 services and IPC; `electron/preload` is the renderer's one bridge; `src` is React;
 `e2e` the Playwright specs), `org` (the Org parser and serializer, the format
 contract), `api` (the published graph's instance server), `shared` (types, constants,
-utilities), `export` (Markdown and Word writers), `site` (the website, Astro). New
-capabilities are new packages; nothing is bolted onto existing ones.
+utilities), `export` (Markdown and Word writers), `embeddings` (the embedders behind
+the semantic index), `mobile` (the iPhone companion app, Swift), `site` (the website,
+Astro). New capabilities are new packages; nothing is bolted onto existing ones.
 
 ## Where the truth lives
 
