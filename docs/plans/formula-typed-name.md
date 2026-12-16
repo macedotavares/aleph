@@ -444,3 +444,15 @@ These steps are for the user's Aleph once it is rebuilt. The main session walks 
 5. **Taking it back with Backspace.** New line, type `Rate=` and press Backspace. The line is plain `Rate`, with the caret at its end.
 6. **Lines that stay text.** Type `2+2=4`, `Note: x=5` and `tax_rate=1` on new lines. Each keeps its dot.
 7. **What changed for `=` alone.** On an empty line, type `=` and press ⌘Z. A plain line holding `=` remains. Press ⌘Z again and the line is empty.
+
+## As built (2026-12-16)
+
+Built as planned, steps 1 to 11, in one commit. What differed:
+
+- **`formula/README.md`'s Exports line** would have passed the 240 characters `pnpm check:readmes` allows with `typedFormula` added. `escapeInlineFormulas` left the line to make room: the line names a selection of the folder's exports, and `index.ts` lists them all.
+- **The third e2e case** ("a line stays text when…") passes on a build from before step 1 too. It holds what must stay as it was, so it can't fail there. The first two failed on that build, as the plan expects.
+- **`useBlockEditor.ts`** ends at 1,624 lines, one more than before: the plan's snippet for the input is eight lines where the old code was seven. Within the ceiling of 1,625.
+- **The renderer's undo test** also mocks `updateBlock` on the local data service, so the name case can check that no plain `updateBlock` call is made.
+- **`formula-pointing.spec.ts`** ran with the other formula specs, as section 5 names it.
+
+- **The budget run stopped the executor (2026-12-16).** The full run took 2 h 20 min and listed failures outside the two new entries (renders of "type a word in a formula" and "type {= in a sentence", and entries for the Calendar, tabs, values and selections). The scratch build held the main session's uncommitted edit that opens the picker right after `=`, the likeliest cause of the two formula rises. The two new entries' ceilings were set from that run; the other failures are checked separately.

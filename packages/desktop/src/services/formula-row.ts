@@ -1,5 +1,5 @@
 // Making and unmaking a formula row the main process's way (FX2,
-// docs/plans/fx2-formula-rows.md 2.5), where the window's rule can't make it
+// docs/plans/fx2-formula-rows.md 2.5; docs/plans/formula-typed-name.md), where the window's rule can't make it
 // at the key: the row's kind and its text change as one write, one undo step,
 // which replays as the same write backwards.
 
@@ -17,6 +17,7 @@ async function kindWithText(
   blockId: string,
   text: { before: string; after: string },
   kind: { before: BlockKind | null; after: BlockKind | null },
+  caretBefore?: number,
 ): Promise<void> {
   await rawLocalDataService.applyOutlineEdit({
     ops: [{ kind: 'text', blockId, content: text.after, before: text.before, at: Date.now(), rowKind: kind }],
@@ -25,15 +26,16 @@ async function kindWithText(
     label,
     [{ kind: 'updateBlock', blockId, before: text.before, after: text.after, beforeKind: kind.before, afterKind: kind.after }],
     blockId,
+    caretBefore,
   )
 }
 
-/** `=` typed alone on an empty plain row: a formula, its text `=`. Its undo leaves the row plain and empty, as the typing before it left it. */
-export async function formulaFromPrefix(blockId: string): Promise<void> {
-  await kindWithText(MAKE_FORMULA, blockId, { before: '', after: '=' }, { before: null, after: FORMULA_KIND })
+/** `=` typed at the end of a plain row, alone or after a name: a formula, its text as typed and as stored. Its undo leaves the row plain, holding the text as typed with its `=`. */
+export async function formulaFromTyped(blockId: string, typed: string, stored: string): Promise<void> {
+  await kindWithText(MAKE_FORMULA, blockId, { before: typed, after: stored }, { before: null, after: FORMULA_KIND })
 }
 
-/** Backspace on a formula's `=` alone: a plain empty row again. */
-export async function unmakeFormula(blockId: string): Promise<void> {
-  await kindWithText(MAKE_PLAIN_TEXT, blockId, { before: '=', after: '' }, { before: FORMULA_KIND, after: null })
+/** Backspace on the `=` that made a formula, alone or after its name: a plain row again, without the `=`. Its undo puts the caret back after the `=`. */
+export async function unmakeFormula(blockId: string, text: { before: string; after: string }, caretBefore: number): Promise<void> {
+  await kindWithText(MAKE_PLAIN_TEXT, blockId, text, { before: FORMULA_KIND, after: null }, caretBefore)
 }

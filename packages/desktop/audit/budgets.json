@@ -1010,6 +1010,33 @@
         "renders": 0
       }
     },
+    "type a name and = on an empty line": {
+      "ceiling": {
+        "calls": 22,
+        "trips": 17,
+        "statements": 560,
+        "files": 2,
+        "bytes": 138355,
+        "renders": 716
+      },
+      "grown": {
+        "bytes": 266289,
+        "renders": 807
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14): the file holding the day the rows were made on, which is 138 KB at the small size and 266 KB at the grown one, where that day's file is larger."
+      }
+    },
+    "type a name and = on an empty line, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
     "type a word in a formula": {
       "ceiling": {
         "calls": 28,

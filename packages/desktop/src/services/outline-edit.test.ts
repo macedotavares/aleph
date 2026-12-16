@@ -10,8 +10,8 @@ import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
 import { editAtKey, replayAtKey } from './outline-edit.js'
 
-const mocks = vi.hoisted(() => ({ apply: vi.fn(), bell: vi.fn() }))
-vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply } }))
+const mocks = vi.hoisted(() => ({ apply: vi.fn(), update: vi.fn(), bell: vi.fn() }))
+vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply, updateBlock: mocks.update } }))
 vi.mock('../lib/row-bell.js', () => ({ ringRowBell: mocks.bell }))
 
 const AT = Date.UTC(2026, 9, 1, 9)
@@ -51,6 +51,7 @@ beforeEach(() => {
     return 1
   })
   mocks.apply.mockReset()
+  mocks.update.mockReset()
   mocks.bell.mockReset()
   mocks.apply.mockResolvedValue({ receipts: [] })
   historyStore.clear()
@@ -163,17 +164,34 @@ describe('a gesture made at the key', () => {
 
 describe('an undo or a redo replayed at the key', () => {
   // FX2: `=` alone on an empty row makes it a formula at the key, its kind and its text one op.
+  // The `=` is typing (backlog #1511): the step changes the kind alone, and its undo leaves `=` plain.
   it('replays a kind that changed with its text as one op carrying the kind, backwards and again', async () => {
-    const made: OutlineOp = { kind: 'text', blockId: 'a', content: '=', before: '', at: AT, rowKind: { before: null, after: 'formula' } }
+    const made: OutlineOp = { kind: 'text', blockId: 'a', content: '=', before: '=', at: AT, rowKind: { before: null, after: 'formula' } }
     editAtKey({ label: 'make-formula', edit: { ops: [made] }, primaryBlockId: 'a' })
-    expect(record.mock.calls[0]?.[1]).toEqual([{ kind: 'updateBlock', blockId: 'a', before: '', after: '=', beforeKind: null, afterKind: 'formula' }])
+    expect(record.mock.calls[0]?.[1]).toEqual([{ kind: 'updateBlock', blockId: 'a', before: '=', after: '=', beforeKind: null, afterKind: 'formula' }])
     await flush()
     mocks.apply.mockClear()
     await historyStore.undo()
-    expect(sent()).toEqual([{ ...made, content: '', before: '=', at: expect.any(Number) as number, rowKind: { before: 'formula', after: null } }])
+    expect(sent()).toEqual([{ ...made, content: '=', before: '=', at: expect.any(Number) as number, rowKind: { before: 'formula', after: null } }])
     mocks.apply.mockClear()
     await historyStore.redo()
     expect(sent()).toEqual([{ ...made, at: expect.any(Number) as number }])
+  })
+
+  // Backlog #1511: a name and `=` typed make a formula of the text as typed; its undo makes the kind plain and keeps the text.
+  it('replays a name and = made a formula as the kind alone changing, its text kept', async () => {
+    const made: OutlineOp = { kind: 'text', blockId: 'a', content: 'Rent=', before: 'Rent=', at: AT, rowKind: { before: null, after: 'formula' } }
+    editAtKey({ label: 'make-formula', edit: { ops: [made] }, primaryBlockId: 'a' })
+    expect(record.mock.calls[0]?.[1]).toEqual([{ kind: 'updateBlock', blockId: 'a', before: 'Rent=', after: 'Rent=', beforeKind: null, afterKind: 'formula' }])
+    await flush()
+    mocks.apply.mockClear()
+    await historyStore.undo()
+    expect(sent()).toEqual([{ ...made, at: expect.any(Number) as number, rowKind: { before: 'formula', after: null } }])
+    expect(mocks.update).not.toHaveBeenCalled()
+    mocks.apply.mockClear()
+    await historyStore.redo()
+    expect(sent()).toEqual([{ ...made, at: expect.any(Number) as number }])
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 
   it('lands the ops with the rows the step kept, and sends them', async () => {

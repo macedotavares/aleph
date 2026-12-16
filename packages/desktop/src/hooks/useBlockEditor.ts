@@ -50,7 +50,7 @@ import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { takeInserts } from '../lib/insert-link.js'
 import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
 import { repairFieldChips } from '../lib/formula-field-edit.js'
-import { workspaceFormulaOptions } from '../lib/formula-text.js'
+import { formulaTypedBy, unmakesFormula, workspaceFormulaOptions } from '../lib/formula-text.js'
 import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '../lib/text-commands.js'
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
@@ -138,11 +138,11 @@ interface UseBlockEditorProps {
   // "```" typed alone on a plain row (C3): it becomes a code block. The
   // backticks are already gone from the text when this runs.
   onCodePrefix?: (() => void | Promise<void>) | undefined
-  // "=" typed alone on an empty plain row (FX2): it becomes a formula, the `=` its text.
-  onFormulaPrefix?: (() => void) | undefined
+  // `=` typed at the end of a plain row (FX2; #1511): alone, or after a name where `names`; it becomes a formula, the `=` typed.
+  formulaTyped?: { names: boolean; make: (typed: string) => void } | undefined
   // A formula row's editor (FX2, docs/plans/fx2-formula-rows.md 2.5): its text as the index keeps it, and Backspace
   // on `=` alone making the row plain. Enter leaves it whole, a paste is one line, and no tag, action, code or emphasis opens.
-  formula?: { kept: (typed: string) => string; onUnmake: () => void } | undefined
+  formula?: { kept: (typed: string) => string; onUnmake: (shown: string) => void } | undefined
   // Whether `@` opens the mention list. Off in a value cell whose field
   // keeps only a pick: the field's own list picks there.
   mentions?: boolean
@@ -191,7 +191,7 @@ export function useBlockEditor({
   onCodeExit,
   onCodeEmptyBackspace,
   onCodePrefix,
-  onFormulaPrefix,
+  formulaTyped,
   formula,
   mentions = true,
   origin,
@@ -1062,8 +1062,8 @@ export function useBlockEditor({
 
       if (e.key === 'Backspace') {
         const canonical = serializeEditorDOM(el)
-        // So is a formula's `=` alone, the caret after it, which makes the row plain again (FX2).
-        const unmake = canonical === '=' && getCursorOffset(el) === 1 ? formulaRef.current?.onUnmake : undefined
+        // So is the `=` that made a formula, alone or after its name, the caret after it: the row is plain again (FX2; #1511).
+        const unmake = formulaRef.current !== undefined && unmakesFormula(canonical, el.textContent, getCursorOffset(el)) ? () => formulaRef.current?.onUnmake(canonical) : undefined
         if (canonical.length === 0 || (unmake !== undefined && window.getSelection()?.isCollapsed)) {
           e.preventDefault()
           closeTypingRun()
@@ -1220,11 +1220,12 @@ export function useBlockEditor({
       void onSearchPrefix()
       return
     }
-    // `=` alone on a plain row makes it a formula at the key (FX2): the `=` stays, its text.
-    if (onFormulaPrefix && visible === '=' && cursorOffset === 1) {
+    // `=` typed alone, or after a name at the end of a plain row, makes it a formula at the key (FX2; #1511): the `=` stays, typed.
+    const typedFormula = formulaTyped ? formulaTypedBy(e.nativeEvent as InputEvent, { visible, caret: cursorOffset, canonical: () => serializeEditorDOM(el) }, formulaTyped.names) : null
+    if (formulaTyped && typedFormula !== null) {
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
-      settleTextEdit(blockId, '')
-      onFormulaPrefix()
+      settleTextEdit(blockId, typedFormula)
+      formulaTyped.make(typedFormula)
       return
     }
     // "[] " or "TODO " typed first on a row makes it a task (O8); the
@@ -1295,7 +1296,7 @@ export function useBlockEditor({
     const serialized = serializeEditorDOM(el)
     updateTextEdit(blockId, serialized, null)
     scheduleSave(serialized)
-  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, onFormulaPrefix, onTaskPrefix, scheduleSave, codeChanged, mentions, closeSlash])
+  }, [blockId, divRef, closeMention, closeTag, onSearchPrefix, formulaTyped, onTaskPrefix, scheduleSave, codeChanged, mentions, closeSlash])
 
   // A pasted image or file (A1, docs/plans/attachments.md): the bytes go to
   // the workspace folder's assets/ (`saveFilesAsAssets`), and a chip lands

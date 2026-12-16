@@ -361,6 +361,29 @@ test('the gestures', async () => {
       max: 300_000,
     })
     await step('a number a formula over a thousand rows reads, typed', () => s.page.keyboard.type('5'), { prepare: () => endOfRow('1000') })
+    // A name and = typed on an empty line (backlog #1511), on the day below FX2's last
+    // formula; undone after, so the steps below write the day's file as they did before.
+    const named = 'Audit rent'
+    await step('type a name and = on an empty line', () => s.page.keyboard.type('='), {
+      prepare: async () => {
+        await s.page.locator('.app-main .formula-rest').last().click()
+        await s.page.keyboard.press('Meta+ArrowRight')
+        await s.page.keyboard.press('Enter')
+        await caretIn('')
+        await s.page.keyboard.type(named)
+        await caretIn(named)
+        await s.quiet()
+      },
+    })
+    if (ONLY === null || ONLY.has('type a name and = on an empty line')) {
+      await s.page.keyboard.press('Escape')
+      const left = s.page.locator('.app-main .outline-item-row[data-placement-id]', { hasText: named })
+      for (let i = 0; i < 10 && (await left.count()) > 0; i++) {
+        await s.page.keyboard.press('Meta+z')
+        await pause(s.page, 200)
+      }
+      await s.quiet()
+    }
 
     // Picking and pointing (FX3, docs/plans/fx3-picking-and-pointing.md,
     // step 9), on the day, below FX2's last formula so its ABOVE reads none

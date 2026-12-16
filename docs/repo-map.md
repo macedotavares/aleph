@@ -9,9 +9,9 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 739, most imported first.
+Showing 50 of 740, most imported first.
 
-- `present` (function) packages/shared/src/present.ts, 267 files
+- `present` (function) packages/shared/src/present.ts, 268 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
 - `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 80 files
@@ -26,9 +26,9 @@ Showing 50 of 739, most imported first.
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 26 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 24 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
@@ -198,7 +198,7 @@ Showing 60 of 1674, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1892, most imported first.
+Showing 60 of 1895, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 53 files

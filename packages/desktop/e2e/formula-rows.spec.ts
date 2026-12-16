@@ -9,6 +9,10 @@
 // row below it and leaves it whole; a merge that would join a text to it rings.
 // `/` and `#` are characters in a formula.
 //
+// A name and `=` typed at the end of a plain line make a named formula at the
+// key, in the same one call (backlog #1511). Undo keeps the text plain with its
+// `=`, and Backspace on that `=` makes the row plain.
+//
 // How the row looks (FX2 step 10, 2.6): at rest a formula shows its name and
 // its value, or an error's token and its words, its bullet Fluent's f(x); a click
 // shows the formula with its faint result, and each link's value faint after
@@ -158,6 +162,114 @@ test('in a formula / and # are characters, and @ after an operator opens the for
     await page.keyboard.type('*@8.1')
     await expect(page.locator('.formula-picker')).toBeVisible()
     await expect(page.locator('.mention-autocomplete:not(.formula-picker)')).toHaveCount(0)
+  })
+})
+
+/** The focused row's bullet. */
+const focusedGlyph = (page: Page) => page.locator('.app-main .outline-item-row:has(.block-editor-input:focus) [data-glyph]')
+/** How many formulas the file holds. */
+const formulas = (dir: string) => file(dir).match(/:KIND: formula/g)?.length ?? 0
+
+/** A new plain row after the row reading `after`, the caret in it. */
+async function newRowAfterTotal(page: Page, after = 'after the total'): Promise<void> {
+  await editor(page, after).click()
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => focusedText(page)).toBe('')
+}
+
+test('a name and = typed at the end of a plain line make it a named formula at the key, its name and value at rest', async () => {
+  await withTree(async (page, ws) => {
+    await newRowAfterTotal(page)
+    await page.keyboard.type('Monthly rent ')
+    await expect.poll(() => file(ws.dir)).toMatch(/\*\*\* Monthly rent ?\n/)
+    await tapInvokes(ws.app, 'named', { record: ['apply_outline_edit', 'set_block_kind', 'update_block'] })
+    await page.keyboard.type('=')
+    // One call: the row's kind and its text, written together, the text as typed.
+    await expect.poll(async () => (await invokedCalls(ws.app, 'named')).map((c) => c.channel)).toEqual(['apply_outline_edit'])
+    expect(await focusedText(page)).toBe('Monthly rent =')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'formula')
+    await expect.poll(() => file(ws.dir)).toContain('*** Monthly rent =\n:KIND: formula\n')
+
+    await page.keyboard.type('800')
+    await page.keyboard.press('Escape')
+    const monthly = page.locator('.app-main .formula-rest', { hasText: 'Monthly rent' })
+    await expect(monthly).toContainText('800')
+    await expect.poll(() => file(ws.dir)).toContain('*** Monthly rent =800\n:KIND: formula\n')
+
+    await monthly.click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('')
+    await page.keyboard.type('Isto=20')
+    await page.keyboard.press('Escape')
+    const isto = page.locator('.app-main .formula-rest', { hasText: 'Isto' })
+    await expect(isto).toContainText('20')
+    await expect.poll(() => file(ws.dir)).toContain('*** Isto=20\n:KIND: formula\n')
+  })
+})
+
+test('undo keeps a typed name and = as plain text; Backspace on that = makes the line plain, and undo makes the formula again', async () => {
+  await withTree(async (page, ws) => {
+    await newRowAfterTotal(page)
+    await page.keyboard.type('E=')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'formula')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
+    await expect.poll(() => focusedText(page)).toBe('E=')
+    // The caret came back at the end: what is typed follows the `=`, and the line stays text.
+    await page.keyboard.type('mc2')
+    await expect.poll(() => focusedText(page)).toBe('E=mc2')
+    await expect.poll(() => file(ws.dir)).toContain('*** E=mc2\n')
+    expect(formulas(ws.dir)).toBe(1)
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Rate=')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'formula')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => focusedText(page)).toBe('Rate')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
+    await expect.poll(() => file(ws.dir)).toContain('*** Rate\n')
+    expect(formulas(ws.dir)).toBe(1)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => file(ws.dir)).toContain('*** Rate=\n:KIND: formula\n')
+  })
+})
+
+test('a line stays text when what comes before its = is no name, when it is pasted, when the = is typed inside it, or on a task', async () => {
+  await withTree(async (page, ws) => {
+    await newRowAfterTotal(page)
+    for (const [i, line] of ['2+2=4', 'Note: x=5', 'tax_rate=1', 'see example.com/?q=1'].entries()) {
+      if (i > 0) {
+        await page.keyboard.press('Enter')
+        await expect.poll(() => focusedText(page)).toBe('')
+      }
+      await page.keyboard.type(line)
+      await expect.poll(() => focusedText(page)).toBe(line)
+      await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
+    }
+
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('')
+    await ws.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), 'Rent=800')
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect.poll(() => focusedText(page)).toBe('Rent=800')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
+
+    await editor(page, 'after the total').click()
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('=')
+    await expect.poll(() => focusedText(page)).toBe('after= the total')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
+
+    await newRowAfterTotal(page, 'after= the total')
+    await page.keyboard.type('[] ')
+    await page.keyboard.type('Fee=')
+    await expect.poll(() => focusedText(page)).toBe('Fee=')
+    await expect(page.locator('.app-main .outline-item-row:has(.block-editor-input:focus) [data-glyph="formula"]')).toHaveCount(0)
+    await expect.poll(() => formulas(ws.dir)).toBe(1)
   })
 })
 

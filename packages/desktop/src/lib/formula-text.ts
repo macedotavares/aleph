@@ -8,6 +8,7 @@ import {
   formulaStoredText,
   shownInlineBody as shownBodyAt,
   storedInlineBody,
+  typedFormula,
   type FormulaOptions,
 } from '@aleph/shared'
 import { workspaceSettings } from './workspace-settings.js'
@@ -56,4 +57,32 @@ export function equalsMakesFormula(row: {
 }): boolean {
   if (row.isTask) return false
   return (row.plainTreeRow && !row.underDefinition) || (row.formulaValue && row.kind === null)
+}
+
+/** Whether a name typed before `=` makes the row a formula (backlog #1511): a plain row of the tree, never a task, nor one right under a definition, nor a property's value. */
+export function nameMakesFormula(row: { plainTreeRow: boolean; underDefinition: boolean; isTask: boolean }): boolean {
+  return !row.isTask && row.plainTreeRow && !row.underDefinition
+}
+
+/**
+ * The text a key event made a formula of (FX2 2.5; backlog #1511), or null: a
+ * typed `=` (no paste, no composition) at the end of the text, the text `=`
+ * alone or, where `names`, a name and `=` (`typedFormula`), with no link,
+ * chip or markup in it (its canonical form is what is shown).
+ */
+export function formulaTypedBy(
+  input: { inputType: string; data: string | null; isComposing: boolean },
+  row: { visible: string; caret: number; canonical: () => string },
+  names: boolean,
+): string | null {
+  if (input.inputType !== 'insertText' || input.data !== '=' || input.isComposing) return null
+  if (row.caret !== row.visible.length) return null
+  const typed = typedFormula(row.visible)
+  if (typed === null || (typed.name !== null && !names)) return null
+  return row.canonical() === row.visible ? row.visible : null
+}
+
+/** Whether Backspace unmakes a formula (FX2 2.5; backlog #1511): its text a name and `=`, or `=` alone, no markup, the caret after the `=`. */
+export function unmakesFormula(canonical: string, visible: string, caret: number): boolean {
+  return canonical === visible && caret === canonical.length && typedFormula(canonical) !== null
 }

@@ -4038,6 +4038,7 @@ longest, felt the last change; all three for the smaller workspace, in ms.
 | pick in the formula picker (Enter) | 15 / 12 / 531 / 2 / 266,674 / 179 | 15 / 12 / 547 / 2 / 266,707 / 165 | 10.2, 25, 370 |
 | point at a row in a formula (the pointer rests on `23.00` until its frame shows, then clicks) | 23 / 15 / 590 / 2 / 266,771 / 224 | 23 / 15 / 606 / 2 / 266,804 / 224 | 134.5, 38, 494 |
 | type = on an empty line (FX2) | 21 / 16 / 545 / 2 / 148,815 / 631 | 21 / 16 / 565 / 2 / 148,799 / 659 | 11.3, 23, 391 |
+| type a name and = on an empty line (#1511) | 22 / 17 / 560 / 2 / 138,355 / 716 | 22 / 17 / 576 / 2 / 266,289 / 807 | 13, 24, 393 small; 10, 34, 388 grown |
 | type a formula (FX2) | 9 / 9 / 428 / 2 / 148,820 / 192 | 9 / 9 / 444 / 2 / 148,853 / 192 | 28.1, 46, 1,002 |
 | leave a formula (FX2) | 4 / 4 / 16 / 0 / 0 / 12 | 4 / 4 / 16 / 0 / 0 / 12 | 7.2, 12, 11 |
 | a number a formula reads, typed (FX2) | 10 / 9 / 433 / 2 / 148,878 / 480 | 10 / 9 / 449 / 2 / 148,911 / 492 | 8.0, 33, 373 |

@@ -1,6 +1,7 @@
-// A row's formula gestures (FX2, docs/plans/fx2-formula-rows.md 2.5): `=`
-// typed alone on an empty plain row makes it a formula, and Backspace on its
-// `=` alone a plain row again. Each lands at the key from the row its list
+// A row's formula gestures (FX2, docs/plans/fx2-formula-rows.md 2.5;
+// docs/plans/formula-typed-name.md): `=` typed at the end of a plain row,
+// alone or after a name (`Rent=`), makes it a formula, the `=` kept as typed,
+// and Backspace on that `=` a plain row again without it. Each lands at the key from the row its list
 // brought (`formulaEdit`, `unformulaEdit`), and goes the main process's way
 // when the rule can't make it. A formula's text is shown at the workspace's
 // marks and kept in its stored form.
@@ -25,8 +26,8 @@ import {
 } from '@aleph/shared'
 import { getCursorOffset, serializeEditorDOM, setCursorAt, setEditorContent } from '../lib/editor-dom.js'
 import { useWorkspaceSetting } from '../lib/workspace-settings.js'
-import { keptFormula } from '../lib/formula-text.js'
-import { formulaFromPrefix, MAKE_FORMULA, MAKE_PLAIN_TEXT, unmakeFormula } from '../services/formula-row.js'
+import { keptFormula, workspaceFormulaOptions } from '../lib/formula-text.js'
+import { formulaFromTyped, MAKE_FORMULA, MAKE_PLAIN_TEXT, unmakeFormula } from '../services/formula-row.js'
 import { editAtKey } from '../services/outline-edit.js'
 
 interface FormulaRowInput {
@@ -35,6 +36,8 @@ interface FormulaRowInput {
   atKey: boolean
   /** A plain row with no box, in the tree, that typing `=` may make a formula. */
   canBecome: boolean
+  /** And a name typed before `=` too (#1511): a row of the tree, never a property's value. */
+  canName: boolean
   /** The row sits right under a property's definition: a formula there keeps its kind. */
   keepsKind: boolean
   /** The bell, for a gesture that changes nothing. */
@@ -44,39 +47,48 @@ interface FormulaRowInput {
   bump: () => void
 }
 
-export function useFormulaRow({ item, atKey, canBecome, keepsKind, ring, divRef, bump }: FormulaRowInput) {
+export function useFormulaRow({ item, atKey, canBecome, canName, keepsKind, ring, divRef, bump }: FormulaRowInput) {
   const isFormula = (item.block.kind ?? null) === FORMULA_KIND
   useShownAtTheMarks(isFormula, divRef)
   const placement = item.placement
-  const gesture = (label: string, rule: (row: BlockWithPlacement) => KeyEdit | null, mainWay: () => Promise<void>) => {
+  const gesture = (label: string, rule: (row: BlockWithPlacement) => KeyEdit | null, mainWay: () => Promise<void>, caretBefore?: number) => {
     const made = atKey && placement !== null ? rule({ ...item, placement }) : null
-    if (made !== null && editAtKey({ label, ...made, primaryBlockId: item.block.id })) return
+    if (made !== null && editAtKey({ label, ...made, primaryBlockId: item.block.id, ...(caretBefore !== undefined ? { caretBefore } : {}) })) return
     void mainWay().then(bump)
   }
   return {
     isFormula,
-    onFormulaPrefix: canBecome
-      ? () => {
-          gesture(
-            MAKE_FORMULA,
-            (row) => formulaEdit(row, Date.now()),
-            () => formulaFromPrefix(item.block.id),
-          )
+    formulaTyped: canBecome
+      ? {
+          names: canName,
+          make: (typed: string) => {
+            gesture(
+              MAKE_FORMULA,
+              (row) => formulaEdit(row, typed, workspaceFormulaOptions(), Date.now()),
+              () => formulaFromTyped(item.block.id, typed, keptFormula(typed)),
+            )
+          },
         }
       : undefined,
     formula: isFormula
       ? {
           kept: keptFormula,
-          onUnmake: () => {
+          onUnmake: (shown: string) => {
             if (keepsKind) {
               ring()
               return
             }
-            if (divRef.current) setEditorContent(divRef.current, '')
+            const plain = shown.slice(0, -1)
+            const el = divRef.current
+            if (el) {
+              setEditorContent(el, plain)
+              setCursorAt(el, plain.length)
+            }
             gesture(
               MAKE_PLAIN_TEXT,
-              (row) => unformulaEdit(row, Date.now()),
-              () => unmakeFormula(item.block.id),
+              (row) => unformulaEdit(row, shown, workspaceFormulaOptions(), Date.now()),
+              () => unmakeFormula(item.block.id, { before: keptFormula(shown), after: plain }, shown.length),
+              shown.length,
             )
           },
         }

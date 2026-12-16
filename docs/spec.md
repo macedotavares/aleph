@@ -2075,11 +2075,17 @@ and `#ref` blocks, one row per operator), decided in `docs/plans/programmability
 row's text, held to LibreOffice by FX1's tests. FX2 (2026-12-09) built formula rows (`docs/plans/fx2-formula-rows.md`,
 `docs/engine.md`, Formulas).
 
-**Making one.** `=` typed alone on an empty plain row makes it a formula, at the key, as one undo step
-("Make formula"); Backspace on `=` alone makes it plain again ("Make plain text"). The gesture works on a row
-and in an empty property value (below, Properties); a page's title keeps `=` as text, and so does a row
-with a task box or a row directly under a property's definition. The row's
-bullet becomes an `=` mark. A formula row can't be made a task. Enter anywhere in a formula starts a new plain
+**Making one.** `=` typed at the end of a plain row's text makes it a formula, at the key, as one undo step
+("Make formula"): alone on an empty row, or right after a name, as in `Rent=` or `Monthly rent =` (backlog
+#1511), the name then being the formula's. A name is one or more words of letters and digits, the first word
+starting with a letter, with an apostrophe or a hyphen allowed inside a word. Any other character before the
+`=` keeps the line as text (`2+2=4`, `Note: x=5`, `tax_rate=1`, a link or a web address), and so do a paste
+and a `=` typed inside a line. The `=` is typing: undo makes the row plain and keeps its `=`, so a line such
+as `E=mc2` stays text after one undo. Backspace on that `=`, nothing after it, makes the row plain again
+("Make plain text"). A name and `=` work on a row of the tree; `=` alone works in an empty property value too
+(below, Properties). A page's title keeps `=` as text, and so does a row with a task box or a row directly
+under a property's definition. The row's bullet becomes Fluent's f(x) mark. A formula row can't be made a
+task. Enter anywhere in a formula starts a new plain
 row and leaves the formula whole, and a merge that would cut or join a formula rings the bell and changes nothing.
 Links are made by picking or pointing (below); `/` types as a character inside a formula, and so does `#`
 except where a tag fits (a list's place, ANCESTOR's), where it opens the tags alone; the @ menu doesn't open there.

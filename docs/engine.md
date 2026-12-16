@@ -1229,7 +1229,8 @@ name. `formulaShownText` is the display form (the workspace's marks, no escapes)
 process run the same two functions: the editor shows the display form and saves the stored one, and
 `updateBlock` stores a formula's text in the stored form whoever writes it (`services/formula-text.ts`,
 marks read from the index's `workspace_settings`). A formula is parsed with the file's options and
-evaluated with the workspace's, since text and numbers convert by its decimal mark.
+evaluated with the workspace's, since text and numbers convert by its decimal mark. A name stays as typed:
+`Isto=20` and `Isto =20` are each stored as typed, and Emacs reads both as text.
 
 **The numbers settings.** `WorkspaceSettings.numbers` (`{ decimalMark, separator }`, null until an open
 records the Mac's region, as `timeZone` is) is kept in `.aleph/settings.json`, the index and the
@@ -1682,8 +1683,12 @@ The rules this area keeps, and the tests that hold them:
 - **The stored form is one form** (`stored.test.ts`: each heading's escape finds no span in Aleph's scanner,
   parse trees equal before and after; `formula-text.test.ts`: `updateBlock` and `applyText` with `rowKind`
   store it; `canonical.test.ts`, `shown.test.ts`, `words.test.ts`, `row-value.test.ts`).
-- **The gesture is one write** (`outline-edits-formula.test.ts`; the renderer's `outline-edit` and
-  history-store tests; `e2e/formula-rows.spec.ts`).
+- **Typing makes a formula by one rule** (`typedFormula`, `formula/typed.ts`; backlog #1511): a typed `=` at
+  the end of a plain row's text, alone or after a name, makes the row a formula through `formulaEdit`, its kind
+  and its stored text one write. The `=` is typing, so undo leaves the text plain with it, and Backspace on
+  that `=` is `unformulaEdit`. A paste, a `=` typed inside a line, and a name in a property's value stay text.
+  The shape is read only on a typed `=` (`typed.test.ts`'s list of examples; `outline-edits-formula.test.ts`;
+  the renderer's `outline-edit` and history-store tests; `e2e/formula-rows.spec.ts`).
 - **The files stay what a load builds** with formula rows in them: `org-writer.test.ts`, `kept-index.test.ts`,
   `reload.test.ts`, `document.test.ts` and `devices.test.ts` hold walks that carry formula rows, with the
   corpus's Budget page.

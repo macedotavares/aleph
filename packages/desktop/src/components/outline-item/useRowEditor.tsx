@@ -14,7 +14,7 @@ import { useFieldChipOpening } from '../../hooks/useFieldChipOpening.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
 import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
-import { equalsMakesFormula, shownFormula } from '../../lib/formula-text.js'
+import { equalsMakesFormula, nameMakesFormula, shownFormula } from '../../lib/formula-text.js'
 import { codeFromPrefix, unmakeEmptyCode } from '../../services/code-block.js'
 import { useAutoRenamePills } from '../../hooks/useAutoRenamePills.js'
 import { useShownLinks } from '../../hooks/useShownText.js'
@@ -97,10 +97,11 @@ export function useRowEditor(
     !isTagBlock &&
     !isPropertyDefinition
   // And by typing `=`, one with no box (FX2), and a value of a property that
-  // takes formulas (FX4); a formula row edits its formula. Never a row right
+  // takes formulas (FX4); a formula row edits its formula. A name typed before
+  // the `=` makes one too, on a row of the tree alone (#1511). Never a row right
   // under a definition: Set by · Formula alone makes the property's formula.
   const underDefinition = usePropertyDefinitionMode(props.parentBlockId === '' ? null : props.parentBlockId) !== null
-  const { isFormula, onFormulaPrefix, formula } = useFormulaRow({
+  const { isFormula, formulaTyped, formula } = useFormulaRow({
     item,
     atKey: atKeyRow && liveBlock === null,
     canBecome: equalsMakesFormula({
@@ -110,6 +111,7 @@ export function useRowEditor(
       kind: item.block.kind ?? null,
       isTask: taskState !== null,
     }),
+    canName: nameMakesFormula({ plainTreeRow: canBecomeCode, underDefinition, isTask: taskState !== null }),
     keepsKind: underDefinition,
     ring: ringBell,
     divRef,
@@ -240,7 +242,7 @@ export function useRowEditor(
           bump()
         }
       : undefined,
-    onFormulaPrefix,
+    formulaTyped,
     formula,
     mentions: decoration.mentions,
     // A row of an outline: a paste that fills it marks it pasted (F6).
