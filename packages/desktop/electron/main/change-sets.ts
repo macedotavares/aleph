@@ -161,8 +161,11 @@ const WATCHED: readonly Watch[] = [
       // A take or a reload writes a row with its Made at already set: its place follows, as on a stamp.
       { kind: 'refs', id: 'new.made_at', when: 'new.made_at IS NOT NULL' },
       { kind: 'formula', id: 'new.id', when: `new.kind = '${FORMULA_KIND}'` },
+      // A node's icon draws wherever its name does: every window reads the icons again.
+      { kind: 'global', id: "'looks'", when: 'new.icon IS NOT NULL' },
     ],
     delete: [
+      { kind: 'global', id: "'looks'", when: 'old.icon IS NOT NULL' },
       { kind: 'refs', id: 'old.made_at', when: 'old.made_at IS NOT NULL' },
       { kind: 'formula', id: 'old.id', when: `old.kind = '${FORMULA_KIND}'` },
     ],
@@ -181,6 +184,7 @@ const WATCHED: readonly Watch[] = [
           "old.content IS NOT new.content AND (old.content GLOB '*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *' OR new.content GLOB '*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *')",
       },
       { kind: 'task', id: 'new.id', when: 'old.task_state IS NOT new.task_state' },
+      { kind: 'global', id: "'looks'", when: 'old.icon IS NOT new.icon' },
       // A row's Made at names its place, as a link names its target: the
       // place's references and whether it's an orphan follow it.
       { kind: 'refs', id: 'old.made_at', when: 'old.made_at IS NOT new.made_at' },

@@ -4,6 +4,7 @@ import { BlockContextMenu, blockMenuEntries, type MenuExtra } from './BlockConte
 import { useProvideActions } from '../lib/action-registry.js'
 import { LinkLabelEditor } from './LinkLabelEditor.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
+import { NodeIconPicker } from './NodeIconPicker.js'
 import { ViewPanel } from './ViewPanel.js'
 import { MoveToPicker } from './picker/MoveToPicker.js'
 import { CalendarDatePicker } from './CalendarDatePicker.js'
@@ -139,7 +140,7 @@ export function BlockMenu({
   // The right-click menu comes from the BLOCK, through the same hook every
   // surface uses. Deriving it per surface is what left a property value
   // cell offering three of the seven entries.
-  const { otherNamesAllowed, showInGraph, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
+  const { otherNamesAllowed, iconAllowed, showInGraph, ...menuActions } = useBlockMenuActions(blockId, blockKind, {
     protectedBlock,
     kindFixed: kindFixed ?? false,
     onKindChanged,
@@ -159,6 +160,8 @@ export function BlockMenu({
   const [labelPill, setLabelPill] = useState<HTMLElement | null>(null)
   // The names editor (docs/plans/other-names.md), under the rendering.
   const [namesAnchor, setNamesAnchor] = useState<HTMLElement | null>(null)
+  // The emoji panel for the node's icon, at the rendering.
+  const [iconAnchor, setIconAnchor] = useState<HTMLElement | null>(null)
   // The list's view (V1), under the rendering.
   const [viewAnchor, setViewAnchor] = useState<HTMLElement | null>(null)
 
@@ -207,6 +210,7 @@ export function BlockMenu({
     onToggleCheckbox: batch ? undefined : onToggleCheckbox,
     // A node's names belong to one block too.
     onOtherNames: batch || !otherNamesAllowed ? undefined : () => { setNamesAnchor(pickerAnchor()) },
+    onPickIcon: batch || !iconAllowed ? undefined : () => { setIconAnchor(pickerAnchor()) },
     onView: batch || listView !== true ? undefined : (openView ?? (() => { setViewAnchor(pickerAnchor()) })),
     onOpenInNewTab: batch ? undefined : () => void (inSidePane ? sidePane.openInMainTab : openInNewTab)(blockId, ancestorIds),
     onOpenToSide: batch || !sidePane.available || inSidePane ? undefined : () => void sidePane.openToSide(blockId),
@@ -265,6 +269,9 @@ export function BlockMenu({
       )}
       {namesAnchor && (
         <OtherNamesEditor blockId={blockId} anchorEl={namesAnchor} onClose={() => { setNamesAnchor(null) }} />
+      )}
+      {iconAnchor && (
+        <NodeIconPicker blockId={blockId} anchorEl={iconAnchor} trigger={null} onClose={() => { setIconAnchor(null) }} />
       )}
       {viewAnchor && (
         <ViewPanel blockId={blockId} anchorEl={viewAnchor} onClose={() => { setViewAnchor(null) }} />

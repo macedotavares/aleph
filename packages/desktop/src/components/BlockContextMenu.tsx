@@ -81,6 +81,8 @@ interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   // Right-clicked on a pill: the row's fields that accept its node, each
   // set to it by its entry (FD1, docs/plans/fields.md).
   setFieldEntries?: Array<{ label: string; run: () => void }> | undefined
+  /** Icon…: the emoji panel for the node's icon (docs/plans/page-icons-and-covers.md). */
+  onPickIcon?: (() => void) | undefined
   extraItems?: MenuExtra[] | undefined
   /** A web link's row: its link's own group, first (Keep page…, the preview, Edit link label…; 2026-11-17). */
   linkItems?: MenuExtra[] | undefined
@@ -162,6 +164,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
         add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox, { keys: 'Mod+Enter' })
         add('attach-file', 'Attach file…', p.onAttachFile)
         add('other-names', 'Other names…', p.onOtherNames)
+        add('icon', 'Icon…', p.onPickIcon)
       },
       // What it is.
       (add) => {

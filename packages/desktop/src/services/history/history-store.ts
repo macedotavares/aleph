@@ -852,6 +852,8 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.id
     case 'setTagFieldSetting':
       return cmd.propertyId
+    case 'setNodeIcon':
+      return cmd.id
     case 'setTagColor':
     case 'setDateValue':
     case 'setClippingsTag':

@@ -10,7 +10,7 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: part 1 built (2026-12-16), parts 2 to 5 to come.** Written by the
+**Status: parts 1 and 2 built (2026-12-16), parts 3 to 5 to come.** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
 
@@ -24,6 +24,18 @@ file… and the clean-up, `getBlock`, and the snapshot's `icon` and `cover`
 `setNodeCover`) has no IPC channel yet: parts 2 and 3 add each with its
 undo step. `:CARD_PICTURE:` and the cover's position come with parts 4
 and 3.
+
+Part 2, as built (design-system D163): `list_node_icons` and
+`set_node_icon` (through their own `lib/looks-ipc.ts` and `services/node-icons.ts`, beside the data service, whose files are at their ceilings), a change set's `looks` global (an icon set, cleared or
+landing with its row), History's `setNodeIcon` step, and the renderer's one
+map of icons (`NodeIconsContext`, read again on the `looks` topic, in
+`LooksProvider` with the tag colours). Drawn by `RowLead` in a row,
+`TitleIcon` at the page's title, `NodeIcon` in crumbs, tabs and suggestion
+rows, and `LinkIcons`'s stylesheet before links and pills. Added from Add
+icon, the icon itself, Icon… in a row's menu and the palette's "Add icon…"
+or "Change icon…". Held by `services/node-looks.test.ts`,
+`lib/link-icons.test.ts` and `e2e/page-icons.spec.ts`. The link's line
+runs under its icon, which reads as part of the mention.
 
 ## Decided (your answers of 2026-12-16)
 

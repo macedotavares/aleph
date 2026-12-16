@@ -11,7 +11,7 @@ import { ReadOnlyRows } from '../contexts/OutlinerContext.js'
 import { ListFilterContext } from '../contexts/ListFilterContext.js'
 import { DrawnRowsProvider } from '../hooks/useDrawnTemplate.js'
 import { LaidOutChildren, NoLayouts, openFromCard } from './LaidOutChildren.js'
-import { TaskCheckbox } from './TaskCheckbox.js'
+import { RowLead } from './outline-item/RowLead.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { PillWidget } from './PillWidget.js'
 import { normalizeAutoLinkUrl, untitledLabel } from '../lib/render-links.js'
@@ -519,7 +519,7 @@ function OutlineItemRow(props: OutlineItemProps) {
         }
         content={
           <>
-            {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+            <RowLead blockId={item.block.id} taskState={taskState} onToggle={taskActions.click} />
             <BlockTitleText
               morphKey={decoration.motion ? `row:${rowKey}` : null}
               className={content.cellClass}

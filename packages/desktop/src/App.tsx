@@ -34,8 +34,9 @@ import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane,
 import { TOOL_NAMES } from './contexts/HelperPaneContext.js'
 import type { SideTab, SideTabId, SideViewId } from './lib/side-tabs.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
-import { TagColorsProvider } from './contexts/TagColorsContext.js'
+import { LooksProvider } from './contexts/LooksProvider.js'
 import { LinkTints } from './components/LinkTints.js'
+import { LinkIcons } from './components/LinkIcons.js'
 import { SiteIcons } from './components/SiteIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
@@ -1080,10 +1081,9 @@ function SidePane() {
   )
 }
 
-/** A tab's name in the strip: a view's from its report, a tool's from its kind. */
-function sideTabTitle(tab: { id: string; title: string }): string {
-  return tab.title
-}
+/** A tab's name in the strip (a view's from its report, a tool's from its kind), and the page whose icon goes before it. */
+const sideTabTitle = (tab: { id: string; title: string }): string => tab.title
+const sideTabNode = (tab: { page: string | null }) => tab.page
 
 /**
  * The pane's bar (D75, D106, D135): with one tab, as it was: a page's or a
@@ -1095,7 +1095,7 @@ function SidePaneBar() {
   const { tabs, activeId, back, forward, closeTab, switchTab, reorderTabs } = useSidePane()
   const infos = useSidePaneInfo()
   const stripTabs = useMemo(
-    () => tabs.map((t) => ({ id: t.id, title: t.kind === 'tool' ? TOOL_NAMES[t.tool.kind] : (infos[t.id]?.title ?? '') })),
+    () => tabs.map((t) => (t.kind === 'tool' ? { id: t.id, title: TOOL_NAMES[t.tool.kind], page: null } : { id: t.id, title: infos[t.id]?.title ?? '', page: infos[t.id]?.page ?? null })),
     [tabs, infos],
   )
   const only = tabs.length === 1 ? present(tabs[0]) : null
@@ -1129,6 +1129,7 @@ function SidePaneBar() {
           tabs={stripTabs}
           activeId={activeId}
           useTitle={sideTabTitle}
+          nodeOf={sideTabNode}
           onSwitch={(id) => { switchTab(id as SideTabId) }}
           onClose={(id) => { closeTab(id as SideTabId) }}
           onReorder={(ids) => { reorderTabs(ids as SideTabId[]) }}
@@ -1141,7 +1142,7 @@ function SidePaneBar() {
     <div className="side-pane-bar">
       {walks}
       {/* A page names itself under the bar, so the bar names a section alone (your answer of 2026-11-17). */}
-      {info?.showsPage !== false ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{info.title}</span>}
+      {info?.page !== null ? <span className="side-pane-title" aria-hidden="true" /> : <span className="side-pane-title">{info.title}</span>}
       <Button variant="ghost" size="chrome" iconOnly className="titlebar-btn" onClick={() => { closeTab() }} aria-label="Close the side pane" data-tip="Close">
         <Icon name="dismiss" size={16} />
       </Button>
@@ -1198,10 +1199,10 @@ function SideView({ id }: { id: SideViewId }) {
     register(id, { jumpToBlock: async (b, opts) => { await jumpToBlock(b, 'link', opts) }, back: navigateBack, forward: navigateForward })
   }, [register, id, jumpToBlock, navigateBack, navigateForward])
   useEffect(() => () => { register(id, null) }, [register, id])
-  const showsPage = view.type === 'block'
+  const page = view.type === 'block' ? view.blockId : null
   useLayoutEffect(() => {
-    report(id, { title, showsPage, canGoBack, canGoForward })
-  }, [report, id, title, showsPage, canGoBack, canGoForward])
+    report(id, { title, page, canGoBack, canGoForward })
+  }, [report, id, title, page, canGoBack, canGoForward])
   useLayoutEffect(() => () => { report(id, null) }, [report, id])
   return (
     <main className="app-main app-main--side" ref={scroller}>
@@ -1431,9 +1432,10 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
       <SidePaneProvider keepAs={kept.keepAs}>
       <HistoryProvider>
       <PropertyDefinitionsProvider>
-      <TagColorsProvider>
+      <LooksProvider>
       <FileNodesProvider>
       <LinkTints />
+      <LinkIcons />
       <SiteIcons />
       <SettingsActions openAt={openSettingsAt} />
       <DayYears />
@@ -1482,7 +1484,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
         <SidePaneSlot />
       </div>
       </FileNodesProvider>
-      </TagColorsProvider>
+      </LooksProvider>
       </PropertyDefinitionsProvider>
       </HistoryProvider>
       </SidePaneProvider>

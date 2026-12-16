@@ -7,7 +7,7 @@
 // and a look written on one by hand is kept in the file and drawn nowhere.
 
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dateOfId, figureKindOf, parseNodeIcon, yearOfId, type NodeCover } from '@aleph/shared'
+import { TAGS_BLOCK_ID, figureKindOf, parseNodeIcon, takesLookFacts, type NodeCover, type NodeIconEntry } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { soleFilePath } from './asset-links.js'
 import { AppError, nowMs, type Ctx } from './context.js'
@@ -21,17 +21,16 @@ interface NodeLook {
 /** A cover's path: one file directly in `assets/`, never outside it. */
 const COVER_PATH = /^assets\/(?!\.\.?$)[^/\\]+$/u
 
-/** Whether `id` names a node that takes an icon and a cover. */
+/** Whether `id` names a node that takes an icon and a cover (`takesLookFacts`). */
 export function takesLook(db: Database, id: string): boolean {
-  if (id === DAYS_BLOCK_ID || id === TAGS_BLOCK_ID || id === PROPERTIES_BLOCK_ID) return false
-  if (yearOfId(id) !== null || dateOfId(id) !== null) return false
-  if (statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined) return false
-  if (statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(id, TAGS_BLOCK_ID) !== undefined) return false
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | undefined
   if (content === undefined) return false
-  const file = soleFilePath(content)
-  const figure = file === null ? null : figureKindOf(file)
-  return figure !== 'image' && figure !== 'video'
+  return takesLookFacts({
+    id,
+    tag: statement(db, 'SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(id, TAGS_BLOCK_ID) !== undefined,
+    definition: statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?').get(id) !== undefined,
+    file: soleFilePath(content),
+  })
 }
 
 /** The look a node shows: none on a node that takes none, whatever its drawer holds. */
@@ -39,6 +38,16 @@ export function nodeLookOf(db: Database, id: string): NodeLook {
   const row = statement(db, 'SELECT icon, cover FROM blocks WHERE id = ?').get(id) as { icon: string | null; cover: string | null } | undefined
   if (row === undefined || (row.icon === null && row.cover === null) || !takesLook(db, id)) return {}
   return { ...(row.icon === null ? {} : { icon: row.icon }), ...(row.cover === null ? {} : { cover: { path: row.cover } }) }
+}
+
+/**
+ * Every live node's icon, by its id: the one map the renderer draws a name's
+ * icon from, wherever the name shows (a row, a pill, a crumb, a tab). The
+ * nodes that take none are left out, whatever their drawers hold.
+ */
+export function listNodeIcons(db: Database): NodeIconEntry[] {
+  const rows = statement(db, 'SELECT id, icon FROM blocks WHERE icon IS NOT NULL AND id NOT IN (SELECT block_id FROM trash)').all() as NodeIconEntry[]
+  return rows.filter((r) => takesLook(db, r.id))
 }
 
 /** The node behind `id`, refused when it takes no look. */

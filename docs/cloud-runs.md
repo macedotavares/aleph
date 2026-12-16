@@ -25,6 +25,41 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-16, a node's icon (#12, part 2 of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb.
+
+- `e2e/page-icons.spec.ts`: 2 of 2 pass. An icon picked from Add icon shows
+  before the title (not in its text, the caret at its start), in the page's
+  crumb below it, its row, a link to it, its pin and Recent, ⌘F's result and
+  a window tab; Remove takes it away everywhere; undo and redo, one step
+  each. Icon… in a row's menu and the palette's "Add icon…" open the panel;
+  an image node, a tag and a day offer none.
+- Unit: `lib/link-icons.test.ts` (4), `services/node-looks.test.ts`,
+  `BlockContextMenu`, History's `recorded-data-service` and `history-store`,
+  `land-changes`, `activity-channels`, the IPC registry's four,
+  `change-sets` and `change-sets-made-at`, and `walk-paths`, which asked for
+  `set_node_icon` in the shared walk: the walk now sets, changes and clears
+  an icon, and `org-writer`, `saved-files-load`, `change-sets`,
+  `devices-cases` and `document` pass with it (452). `@aleph/shared`'s
+  `node-look.test.ts` (8). The renderer's and main's typecheck.
+- Seen on Linux in screen captures: the icon before the title on its first
+  line, a 32 px ghost button as View is, and before the name in a row, a
+  link, the pin and Recent.
+- The commit's gates: the title's icon is a ghost `Button`, pressed while
+  its panel is open (no new `<button>` role); `lib/ipc.ts` and
+  `services/local-data-service.ts` stay at their ceilings, the icon's calls
+  in `lib/looks-ipc.ts` and `services/node-icons.ts`; the emoji panel stays
+  in `components/settings/`.
+
+**To check on the Mac.** The icon's middle against its name's capitals,
+measured from the pixels: 1.5 px low in a row and 2 px at the title on
+Linux, whose Noto draws its picture lower than Apple Color Emoji, for which
+the drop is set. The spec holds it within 1 px on the Mac and 2.5 px
+elsewhere: run it there once.
+
 ## 2026-12-16, a layout's switch froze the window for 4 s (#1646)
 
 Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that

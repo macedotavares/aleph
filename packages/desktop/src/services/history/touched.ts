@@ -69,6 +69,9 @@ export function touchedBy(commands: readonly Command[]): Touched {
       case 'clearTemplateMarks':
         for (const m of c.marks) blocks.add(m.blockId)
         break
+      case 'setNodeIcon':
+        blocks.add(c.id)
+        break
       case 'setTagColor':
       case 'setTagExtends':
       case 'setTagChildTag':

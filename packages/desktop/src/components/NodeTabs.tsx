@@ -37,6 +37,11 @@ function tabTitle(tab: NodeTab): string {
   return tab.title
 }
 
+/** The node a tab shows: its own. */
+function tabNode(tab: NodeTab): string {
+  return tab.id
+}
+
 export function NodeTabs({ nodeId, tabs, chosenId, onChoose, onAdd, children }: NodeTabsProps) {
   const shown = useShownText()
   const strip: NodeTab[] = tabs.map((t) => ({
@@ -49,6 +54,7 @@ export function NodeTabs({ nodeId, tabs, chosenId, onChoose, onAdd, children }: 
         tabs={strip}
         activeId={chosenId}
         useTitle={tabTitle}
+        nodeOf={tabNode}
         onSwitch={onChoose}
         onClose={null}
         onReorder={null}

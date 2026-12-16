@@ -24,7 +24,8 @@ export interface SidePaneHandle {
 /** What the bar reads of a view tab: its name and its walks. */
 export interface SideTabInfo {
   title: string
-  showsPage: boolean
+  /** The page it shows, none for a section. */
+  page: string | null
   canGoBack: boolean
   canGoForward: boolean
 }
@@ -124,7 +125,7 @@ export function focusInSidePane(): boolean {
 }
 
 function sameInfo(a: SideTabInfo | undefined, b: SideTabInfo): boolean {
-  return a?.title === b.title && a.showsPage === b.showsPage && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
+  return a?.title === b.title && a.page === b.page && a.canGoBack === b.canGoBack && a.canGoForward === b.canGoForward
 }
 
 /**

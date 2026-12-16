@@ -19,7 +19,7 @@ import type { GraphDelta } from './graph.js'
  * `formulas`: every formula's value, worked out again (FX2): the keeper
  * rebuilt at a reload, a whole take or a change of the numbers settings.
  */
-export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days' | 'meaning' | 'formulas'
+export type ChangeSetGlobal = 'trash' | 'definitions' | 'tag-settings' | 'clippings' | 'days' | 'meaning' | 'formulas' | 'looks'
 
 /** What one or more writes changed. Ids by kind. */
 export interface ChangeSet {

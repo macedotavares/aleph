@@ -4,6 +4,39 @@
 // Each is kept in the node's drawer and written only when set; neither is
 // part of the name, so the name sorts and is found without it.
 
+import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '../constants/index.js'
+import { dateOfId, yearOfId } from '../block-id.js'
+import { figureKindOf } from './assets.js'
+
+/** What says whether a node takes an icon and a cover. */
+export interface LookFacts {
+  id: string
+  /** A tag block, directly under Tags. */
+  tag: boolean
+  /** A field's definition. */
+  definition: boolean
+  /** The file it holds whole, when its text is one file link; null otherwise. */
+  file: string | null
+}
+
+/**
+ * Whether a node takes an icon and a cover: not a tag, a field, the anchors
+ * holding them, the Calendar, a year, a month or a day, nor an image or a
+ * video node (your answers of 2026-11-25 and 2026-12-16).
+ */
+export function takesLookFacts(f: LookFacts): boolean {
+  if (f.id === DAYS_BLOCK_ID || f.id === TAGS_BLOCK_ID || f.id === PROPERTIES_BLOCK_ID) return false
+  if (yearOfId(f.id) !== null || dateOfId(f.id) !== null || f.tag || f.definition) return false
+  const figure = f.file === null ? null : figureKindOf(f.file)
+  return figure !== 'image' && figure !== 'video'
+}
+
+/** A node's icon as the window lists them: the node, and its emoji. */
+export interface NodeIconEntry {
+  id: string
+  icon: string
+}
+
 /** A node's cover: the picture's path in the folder, `assets/NAME`. */
 export interface NodeCover {
   path: string

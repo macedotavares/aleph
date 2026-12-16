@@ -89,6 +89,7 @@ import * as selectionFields from '../services/selection-fields.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as nodeLooks from '../services/node-looks.js'
 import * as tagFieldSettings from '../services/tag-field-settings.js'
 import * as rowFacts from '../services/row-facts.js'
 import * as sentenceTexts from '../services/sentence-texts.js'
@@ -213,6 +214,11 @@ const UNCHECKED: Record<string, Handler> = {
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => {
     tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color'))
+  },
+  // A node's icon (docs/plans/page-icons-and-covers.md).
+  list_node_icons: (c) => nodeLooks.listNodeIcons(c.db),
+  set_node_icon: (c, x) => {
+    nodeLooks.setNodeIcon(c, a(x, 'id'), a<string | null>(x, 'icon'))
   },
   get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
   get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),

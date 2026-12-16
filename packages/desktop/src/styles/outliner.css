@@ -8460,3 +8460,93 @@ button.day-heading-label:hover {
     transform var(--motion-travel) var(--ease-spring),
     height var(--motion-travel) var(--ease-spring);
 }
+
+/* --- A node's icon (docs/plans/page-icons-and-covers.md) ------------------
+   The emoji drawn before a node's name wherever the name shows: a row, the
+   page's title, a pill, a crumb, a tab. At the name's size, on its first
+   line, a word's gap after it, and outside the text, so the caret never
+   enters it and the name is found and sorted without it. Apple Color Emoji
+   draws its picture above its line's centre by 0.055 of its size: the icon
+   drops by that to sit on the name's capitals (`.emoji-panel`). */
+.node-icon {
+  display: inline-block;
+  margin-right: 0.25em;
+  font-family: var(--font-emoji);
+  font-style: normal;
+  font-weight: normal;
+  line-height: var(--leading-none);
+  translate: 0 0.055em;
+  user-select: none;
+}
+
+/* In a row, a box as wide in every row, centred on the row's first line as a
+   task's box is, so what stands under the text starts at one inset. */
+.node-icon--row {
+  --node-icon-size: var(--doc-heading-size, var(--type-body-size));
+  flex: none;
+  align-self: flex-start;
+  width: calc(var(--node-icon-size) * 1.25);
+  margin: calc(var(--row-first-line-center) - var(--node-icon-size) * 0.5) 4px 0 0;
+  font-size: var(--node-icon-size);
+  text-align: center;
+}
+
+.outline-item-row:has(> .node-icon--row) {
+  --text-inset: calc(24px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+}
+
+.outline-item-row.has-task:has(> .node-icon--row) {
+  --text-inset: calc(24px + 2px + 14px + 6px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+}
+
+/* The page's icon, before its title: a ghost Button the caret never enters,
+   which opens the emoji panel, the size of the chrome's buttons, centred on
+   the title's first line as View is, the emoji filling it. Where the page
+   is not the user's to change, the same box with no button. */
+.hoist-title-morph:has(> .title-icon, > .title-icon-static) {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.hoist-title-morph > .title-icon,
+.hoist-title-morph > .title-icon-static {
+  flex: none;
+  margin: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2) var(--space-2) 0 calc(-1 * var(--space-1));
+}
+
+.title-icon-static {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+}
+
+.node-icon--title {
+  margin-right: 0;
+  font-size: calc(var(--type-title-size) * 0.9);
+}
+
+/* Add icon, beside View at the title's top right (D69's corner): shown
+   under the pointer as View is, and kept while its panel is open. */
+.hoist-title-wrapper > .page-add-icon {
+  position: absolute;
+  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
+  right: calc(32px + var(--space-1));
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.hoist-title-wrapper:not(:has(> .page-view-button)) > .page-add-icon {
+  right: 0;
+}
+
+.hoist-title-wrapper:hover > .page-add-icon,
+.hoist-title-wrapper > .page-add-icon:focus-visible,
+.hoist-title-wrapper > .page-add-icon[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.hoist-title-wrapper:has(> .page-add-icon) > .hoist-title-morph {
+  max-width: calc(100% - 64px - var(--space-1) - var(--space-3));
+}
