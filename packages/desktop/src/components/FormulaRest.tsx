@@ -13,6 +13,13 @@ const PENDING_NAME = 'Calculating…'
 /** No value yet: what a pending formula's name is read beside. */
 const NOTHING: FormulaValue = { kind: 'empty' }
 
+/** The faint `=` between a name and its value at rest (user's word, 2026-12-16): drawn by the row, in no stored text, and silent to a screen reader. */
+const SIGN = (
+  <span className="formula-sign" aria-hidden="true">
+    =
+  </span>
+)
+
 function useFormulaOptions() {
   return formulaOptionsOfNumbers(useWorkspaceSetting('numbers'))
 }
@@ -35,6 +42,7 @@ export function FormulaRest({ content, kept, onPress }: { content: string; kept:
     return (
       <span className="formula-rest" data-formula-state="pending" onMouseDown={onMouseDown}>
         {name !== null && <span className="formula-name">{name}</span>}
+        {name !== null && SIGN}
         <span className="formula-value" role="img" aria-label={PENDING_NAME}>
           …
         </span>
@@ -45,6 +53,7 @@ export function FormulaRest({ content, kept, onPress }: { content: string; kept:
   return (
     <span className="formula-rest" data-formula-state={shown.error === undefined ? 'value' : 'error'} onMouseDown={onMouseDown}>
       {name !== null && <span className="formula-name">{name}</span>}
+      {name !== null && shown.error === undefined && SIGN}
       {shown.error === undefined ? (
         <span className="formula-value">{shown.text}</span>
       ) : (

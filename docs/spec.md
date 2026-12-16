@@ -2113,7 +2113,7 @@ except where a tag fits (a list's place, ANCESTOR's), where it opens the tags al
   value where one value is taken, its rows' where a list is.
 - A formula never sums itself. A formula that reads itself through other formulas is `#REF!` on each of them.
 
-**What it shows.** At rest, the row shows its name and its value (`Yearly  11 580`), or the value alone when it
+**What it shows.** At rest, the row shows its name, a faint `=` and its value (`Yearly = 11 580`; backlog #1511, 2026-12-16), or the value alone when it
 has no name; the name is the text before the first `=`, and a link to the formula is labelled with it. Results
 group thousands with a narrow no-break space and use the workspace's decimal mark. While the caret is in the row,
 it shows the formula, a faint `→ value` after it, and each link's value faint after the link. An error shows in

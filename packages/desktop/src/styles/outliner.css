@@ -600,6 +600,17 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .formula-name {
   margin-inline-end: var(--space-3);
 }
+.formula-name:has(+ .formula-sign) {
+  margin-inline-end: var(--space-2);
+}
+.formula-sign {
+  margin-inline-end: var(--space-3);
+  color: var(--ink-faint);
+  user-select: none;
+  /* The font's = stands on the math axis, a little under the capitals' middle: measured 1.00 px low at the row's size (e2e/formula-rows.spec.ts), raised by the same share of the type. */
+  position: relative;
+  top: -0.07em;
+}
 .formula-value {
   font-variant-numeric: tabular-nums;
 }

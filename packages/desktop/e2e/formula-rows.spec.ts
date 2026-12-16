@@ -533,6 +533,7 @@ test('the bullet, the value and the error stand on the name’s capitals within 
       const name = await textInk(page, rest(page, TOTAL).locator('.formula-name'), 'T')
       const bullet = await elementInk(page, row(page, TOTAL).locator('[data-glyph] svg'), 0)
       const value = await textInk(page, rest(page, TOTAL).locator('.formula-value'), '43')
+      const sign = await textInk(page, rest(page, TOTAL).locator('.formula-sign'), '=')
       const unnamedBullet = await elementInk(page, row(page, DIV).locator('[data-glyph] svg'), 0)
       // The token's I: its # and its / reach past its capitals' box.
       const token = await textInk(page, rest(page, DIV).locator('.formula-error'), 'I')
@@ -540,6 +541,7 @@ test('the bullet, the value and the error stand on the name’s capitals within 
       const offsets = {
         'the bullet against the name': centre(bullet) - centre(name),
         'the value against the name': centre(value) - centre(name),
+        'the faint = against the name': centre(sign) - centre(name),
         'an unnamed bullet against its token': centre(unnamedBullet) - centre(token),
         'the error’s words against its token': centre(words) - centre(token),
       }
@@ -551,6 +553,7 @@ test('the bullet, the value and the error stand on the name’s capitals within 
         'the error’s token': await standsOff(page, rest(page, DIV).locator('.formula-error')),
         'the error’s words': await standsOff(page, rest(page, DIV).locator('.formula-error-words')),
         'the value': await standsOff(page, rest(page, TOTAL).locator('.formula-value')),
+        'the faint =': await standsOff(page, rest(page, TOTAL).locator('.formula-sign')),
       }
       await rest(page, TOTAL).click()
       colours['the faint result'] = await standsOff(page, row(page, TOTAL).locator('.formula-result'))
