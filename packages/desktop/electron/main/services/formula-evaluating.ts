@@ -17,7 +17,7 @@ import {
 } from '@aleph/shared'
 import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell } from './formula-cells.js'
 import { ASK, KeptList, type ColumnCell, type FieldColumn, type RowHash } from './formula-columns.js'
-import type { FieldWorld, Slot } from './formula-fields.js'
+import type { FieldWorld, Reads, Slot } from './formula-fields.js'
 import { RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
 import { RowsAsked } from './formula-rows-asked.js'
 import { lineageOf, listKindOf, readTagColumns } from './formula-tag-lists.js'
@@ -96,6 +96,11 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     public self: string,
     readonly today: string,
   ) {}
+
+  /** What this evaluation read, the evaluator's own values and clock with it, as the keeper indexes it. */
+  readsOf(values: Iterable<string>, clock: boolean): Reads {
+    return { values: new Set([...values, ...this.values]), lists: this.lists, whole: this.whole, clock, holders: this.holders, defs: this.defs }
+  }
 
   /** The world begun again for another THIS, what it read let go: a column's rows worked out by one world (FX4 step 7). */
   protected restart(self: string): void {

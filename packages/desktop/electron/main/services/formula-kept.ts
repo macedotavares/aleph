@@ -750,7 +750,7 @@ export class FormulaKeeper implements KeeperReads {
     }
     if (this.inCycle.delete(key)) this.columns.cycle(column, rows)
     const f = this.columns.entryOf(key)
-    if (f.reads === reads.union) this.indexMore(f, reads.added)
+    if (f.reads === reads.union) this.index(f.id, reads.added, true)
     else this.setReads(f, reads.union)
   }
 
@@ -909,31 +909,22 @@ export class FormulaKeeper implements KeeperReads {
     if (this.inCycle.delete(f.id)) value = CYCLE
     f.value = world.pending ? null : value
     f.stale = false
-    this.setReads(f, { values: new Set([...values, ...world.values]), lists: world.lists, whole: world.whole, clock, holders: world.holders, defs: world.defs })
+    this.setReads(f, world.readsOf(values, clock))
   }
 
   private setReads(f: KeptF, reads: Reads | null): void {
-    const was = f.reads
-    if (was !== null) {
-      for (const id of was.values) this.byValue.remove(id, f.id)
-      for (const id of was.lists) this.byList.remove(id, f.id)
-      if (was.clock) this.byClock.delete(f.id)
-      this.fields.index(f.id, was, false)
-    }
+    if (f.reads !== null) this.index(f.id, f.reads, false)
     f.reads = reads
-    if (reads === null) return
-    for (const id of reads.values) this.byValue.add(id, f.id)
-    for (const id of reads.lists) this.byList.add(id, f.id)
-    if (reads.clock) this.byClock.add(f.id)
-    this.fields.index(f.id, reads, true)
+    if (reads !== null) this.index(f.id, reads, true)
   }
 
-  /** Reads added to those `f` holds (a column's batch of rows), indexed alone. */
-  private indexMore(f: KeptF, added: Reads): void {
-    for (const id of added.values) this.byValue.add(id, f.id)
-    for (const id of added.lists) this.byList.add(id, f.id)
-    if (added.clock) this.byClock.add(f.id)
-    this.fields.index(f.id, added, true)
+  /** `id`'s reads indexed in the reverse maps, or let go with `add` false: a column's batch of rows adds its own alone. */
+  private index(id: string, reads: Reads, add: boolean): void {
+    const keep = add ? 'add' : 'remove'
+    for (const node of reads.values) this.byValue[keep](node, id)
+    for (const node of reads.lists) this.byList[keep](node, id)
+    if (reads.clock) this.byClock[add ? 'add' : 'delete'](id)
+    this.fields.index(id, reads, add)
   }
 
   /** A list's computed column marked stale: every row worked out again when it is next read, its reads replaced as they are. */
