@@ -38,6 +38,7 @@ import {
   linkPieces,
   present,
   settleHighlight,
+  splitFormula,
   sortEmphasis,
   writeInline,
   type Emphasis,
@@ -45,8 +46,9 @@ import {
   type LinkPiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { autoLinkHtml, backtickPieces, fileChipHtml, piecesHtml, splitUrlSegments, webLinkHtml } from './render-links.js'
+import { autoLinkHtml, backtickPieces, fileChipHtml, formulaTextHtml, piecesHtml, splitUrlSegments, webLinkHtml } from './render-links.js'
 import { appendFormulaChip, chipsAsValues, FORMULA_CHIP_CLASS, readFormulaChip, takesInlineFormulas, type BodyPiece, type FormulaReadPiece } from './inline-formula-dom.js'
+import { appendFieldChip, FIELD_CHIP_CLASS, formulaTextParts, holdsFormulaText, isFieldChip, writtenText } from './formula-field-dom.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 import { codeHtml, isCodeEditor, normalizeCode, rangeIn, readCode, setCode, setCodeSelection } from './code-editor-dom.js'
@@ -84,6 +86,17 @@ export function appendBodyPiece(host: Node, p: BodyPiece): void {
   if (p.kind === 'text') host.appendChild(document.createTextNode(p.text))
   else appendPieces(host, [p])
 }
+
+/** A formula's text (backlog #1562, D4): as typed, each link a pill, each reference to a property from `from` its chip. */
+function appendFormulaText(host: Node, content: string, from: number): void {
+  for (const p of formulaTextParts(content, from)) {
+    if (p.kind === 'field') appendFieldChip(host, p, appendBodyPiece)
+    else appendBodyPiece(host, p)
+  }
+}
+
+/** Where a formula row's body starts in its text. */
+const bodyFrom = (content: string): number => splitFormula(content)?.bodyFrom ?? content.length
 
 /** A run of emphasis (E1), its styles as classes and in `data-em`. */
 function buildEmphasis(em: readonly Emphasis[]): HTMLSpanElement {
@@ -125,6 +138,8 @@ export function serializeEditorDOM(root: Node): string {
  * `setEditorContent` exactly so serialize/round-trip stays identical. */
 export function renderEditorHtml(content: string, opts: { code?: boolean; formulas?: boolean } = {}): string {
   if (opts.code) return codeHtml(content)
+  // A formula row's text (`formulas: false`): its braces its own, drawn as `setEditorContent` draws a formula's.
+  if (opts.formulas === false) return formulaTextHtml(content, bodyFrom(content))
   const pieces = linkPieces(content, { formulas: opts.formulas ?? true })
   const html = piecesHtml(pieces)
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
@@ -141,7 +156,8 @@ export function setEditorContent(el: HTMLElement, content: string): void {
     return
   }
   while (el.firstChild) el.removeChild(el.firstChild)
-  appendPieces(el, linkPieces(content, { formulas: takesInlineFormulas(el) }))
+  if (holdsFormulaText(el)) appendFormulaText(el, content, bodyFrom(content))
+  else appendPieces(el, linkPieces(content, { formulas: takesInlineFormulas(el) }))
   ensureTrailingTextNode(el)
 }
 
@@ -673,7 +689,8 @@ export function insertContentAtCursor(el: HTMLElement, content: string): void {
   const sel = window.getSelection()
   if (!sel) return
   const fragment = document.createDocumentFragment()
-  appendPieces(fragment, linkPieces(content, { formulas: takesInlineFormulas(el) }))
+  if (holdsFormulaText(el)) appendFormulaText(fragment, content, 0)
+  else appendPieces(fragment, linkPieces(content, { formulas: takesInlineFormulas(el) }))
   const last = fragment.lastChild
   if (sel.rangeCount === 0) {
     el.appendChild(fragment)
@@ -826,13 +843,15 @@ function outsideIslands(node: Node, offset: number, el: HTMLElement): Range {
 }
 
 /** The atoms of a row's editor: a pill, a chip, a web link, a formula's chip while closed. */
-const ATOMIC_ISLANDS = '.inline-link, .file-chip, .web-link, .auto-link, .inline-formula:not(.is-open)'
+const ATOMIC_ISLANDS = `.inline-link, .file-chip, .web-link, .auto-link, .inline-formula:not(.is-open), .${FIELD_CHIP_CLASS}`
 
 /** The pill, chip or web link that `node` sits inside, when it is one of
- *  `root`'s islands; null for a boundary already between them. */
+ *  `root`'s islands, the outermost (a reference's chip holds pills); null
+ *  for a boundary already between them. */
 function atomicIslandAround(node: Node, root: HTMLElement): HTMLElement | null {
   const start = node instanceof HTMLElement ? node : node.parentElement
-  const island = start?.closest<HTMLElement>(ATOMIC_ISLANDS) ?? null
+  let island = start?.closest<HTMLElement>(ATOMIC_ISLANDS) ?? null
+  for (let up = island?.parentElement?.closest<HTMLElement>(ATOMIC_ISLANDS); up && up !== root && root.contains(up); up = up.parentElement?.closest<HTMLElement>(ATOMIC_ISLANDS)) island = up
   return island !== null && island !== root && root.contains(island) ? island : null
 }
 
@@ -871,10 +890,13 @@ type ReadPiece =
   | { kind: 'link'; id: string; label: string; node: HTMLElement; em: Emphasis[] }
   | { kind: 'file'; path: string; label: string; node: HTMLElement; em: Emphasis[] }
   | { kind: 'web'; href: string; label: string; em: Emphasis[] }
+  /** A reference to a property's chip (backlog #1562): `text` as spelled, `label` its text in the editor. */
+  | { kind: 'field'; text: string; label: string; node: HTMLElement; em: Emphasis[] }
   | FormulaReadPiece
 
 function toInlinePiece(p: ReadPiece): InlinePiece {
   if (p.kind === 'formula') return { kind: 'formula', body: p.body, em: p.em }
+  if (p.kind === 'field') return { kind: 'raw', text: p.text, em: p.em }
   if (p.kind === 'link') return { kind: 'raw', text: formatOrgLink(p.id, p.label), em: p.em }
   if (p.kind === 'file') return { kind: 'raw', text: formatOrgFileLink(p.path, p.label), em: p.em }
   if (p.kind === 'web') return { kind: 'raw', text: formatOrgWebLink(p.href, p.label), em: p.em }
@@ -1081,6 +1103,9 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
           canonical = false
           walk(child, true)
         }
+      } else if (isFieldChip(child)) {
+        // A reference to a property (backlog #1562): whole, written as it is spelled.
+        island(child, { kind: 'field', text: writtenText(child), label: child.textContent, node: child, em }, child.textContent)
       } else if (isEmphasis(child)) {
         // A run of emphasis (E1): one, directly in the editor, with styles
         // its neighbour doesn't share, holding something, and no zero-width
@@ -1782,7 +1807,7 @@ function pieceText(p: ReadPiece): string {
 
 /** A pill, a chip, a web link or a formula's chip: kept whole. */
 function isAtom(p: ReadPiece): p is Exclude<ReadPiece, { kind: 'text' | 'code' }> {
-  return p.kind === 'link' || p.kind === 'file' || p.kind === 'web' || p.kind === 'formula'
+  return p.kind === 'link' || p.kind === 'file' || p.kind === 'web' || p.kind === 'formula' || p.kind === 'field'
 }
 
 interface CharUnit { kind: 'char'; ch: string; code: boolean; mark: OrgCodeMark; at: number; em: Emphasis[] }
@@ -1909,8 +1934,8 @@ function locateVisibleOffset(
   return { node: root, offset: root.childNodes.length }
 }
 
-/** A formula's chip while closed, an island. */
-const CLOSED_CHIP = `.${FORMULA_CHIP_CLASS}:not(.is-open)`
+/** A formula's chip while closed, and a reference's chip: islands. */
+const CLOSED_CHIP = `.${FORMULA_CHIP_CLASS}:not(.is-open), .${FIELD_CHIP_CLASS}`
 
 /**
  * An offset `at` into the text of an open chip's mark, `{=` or `}`, moved

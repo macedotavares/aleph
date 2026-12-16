@@ -32,8 +32,27 @@ import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, workspaceText, type Workspace } from './workspace.js'
 import { textInk } from './ink.js'
 import { heading } from '../test-support/org-headings.js'
+import {
+  SALE_A,
+  SALE_B,
+  SALE_FORMULA,
+  SALE_PRICE,
+  SALE_QTY,
+  SALE_TOTAL,
+  SALES,
+  computedOn,
+  file,
+  focusedText,
+  id,
+  openOnHome,
+  openDefinition,
+  option,
+  options,
+  pickSetBy,
+  settingRow,
+  typedText,
+} from './formula-sales.js'
 
-const id = (n: number) => `f4e00000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const INVOICE = id(1)
 const TAG = id(10)
 const PRICE = id(20)
@@ -75,13 +94,6 @@ const SOURCE =
   heading(3, 'loop', LOOP, ':TYPE: number\n:MULTI: false\n:SET_BY: formula\n') +
   heading(4, `=[@[[id:${LOOP}][loop]]]+1`, id(31), ':KIND: formula\n')
 
-/** The workspace's text without the drawers' own lines. */
-const file = (dir: string) =>
-  workspaceText(dir)
-    .split('\n')
-    .filter((l) => !/^:(ID|CREATED|UPDATED|PROPERTIES|END):/.test(l))
-    .join('\n')
-
 /** A definition's drawer and the headings under it, up to the next definition. */
 const definitionText = (ws: Workspace, defId: string) => {
   const text = workspaceText(ws.dir)
@@ -93,23 +105,12 @@ const definitionText = (ws: Workspace, defId: string) => {
 /** A Number property's settings while the user sets it. */
 const YOU_SET = ['Type', 'Set by', 'Multi', 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
 
-const settingRow = (page: Page, label: string) =>
-  page
-    .locator('.settings-row')
-    .filter({ has: page.locator('.settings-row-label', { hasText: new RegExp(`^${label}$`) }) })
-    .first()
 const settingsLabels = (page: Page) => page.locator('.settings-rows:not(.settings-rows--tag) .settings-row-label').allInnerTexts()
 /** A property's value worked out by its formula, on the open invoice. */
 const computed = (page: Page, defId: string) =>
   page.locator(`.app-main .property-field-computed[data-field-property-id="${defId}"] .property-field-computed-value`).first()
 /** A stored property's values on the open invoice. */
 const values = (page: Page, defId: string) => page.locator(`.app-main .property-field-values[data-field-property-id="${defId}"]`).first()
-const focusedText = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).textContent)
-/** The editor's text without the zero-width space it keeps after a pill. */
-const typedText = async (page: Page) => (await focusedText(page)).replace(/\u200B/gu, '')
-const options = (page: Page) => page.locator('.formula-picker [role="option"]')
-/** The picker's row whose title is `title`. */
-const option = (page: Page, title: string) => options(page).filter({ has: page.locator('.suggestion-row-title', { hasText: new RegExp(`^${title}\u200B?$`) }) })
 
 async function withSource(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(SOURCE)
@@ -118,34 +119,6 @@ async function withSource(fn: (page: Page, ws: Workspace) => Promise<void>) {
   } finally {
     await ws.close()
   }
-}
-
-/** A definition's settings, opened from the Properties page; a definition left open there stays open. */
-async function openDefinition(page: Page, name: string): Promise<void> {
-  await gotoSection(page, 'Properties')
-  await page.waitForTimeout(300)
-  if ((await page.locator('.app-main .settings-rows:not(.settings-rows--tag)').count()) > 0) return
-  await page
-    .locator('.app-main .outline-item-row')
-    .filter({ has: page.locator('.block-editor-input', { hasText: new RegExp(`^${name}$`) }) })
-    .first()
-    .locator('.outline-item-bullet')
-    .first()
-    .click()
-  await expect(settingRow(page, 'Type')).toBeVisible()
-}
-
-async function pickSetBy(page: Page, choice: string): Promise<void> {
-  await settingRow(page, 'Set by').locator('.settings-row-value').click()
-  await page.locator('.settings-popover .settings-popover-item', { hasText: new RegExp(`^${choice}$`) }).click()
-}
-
-/** A node on Home open, its Properties showing. */
-async function openOnHome(page: Page, nodeId: string): Promise<void> {
-  await gotoSection(page, 'Notebook')
-  const row = page.locator(`.app-main .outline-item-row[data-row-block-id="${nodeId}"]`).first()
-  await row.locator('.outline-item-bullet').first().click()
-  await expect(page.locator(`.app-main .property-field-values[data-field-block-id="${nodeId}"]`).first()).toBeVisible()
 }
 
 /** The invoice open on Home, its Properties showing. */
@@ -298,36 +271,6 @@ test('[ in a property’s own formula lists the properties of the tags that have
     await expect(computed(page, AMOUNT)).toHaveText('36')
   })
 })
-
-// The shape of backlog #1556: #invoice binding Total, Price and Quantity,
-// Total set by You until a test sets it, and two invoices.
-const SALE_TAG = id(50)
-const SALE_TOTAL = id(51)
-const SALE_PRICE = id(52)
-const SALE_QTY = id(53)
-const SALE_A = id(54)
-const SALE_B = id(55)
-const SALES =
-  heading(1, 'Root', '00000000-0000-0000-0000-000000000001') +
-  heading(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  heading(3, 'Invoice A  :invoice:', SALE_A, ':price: 10\n:quantity: 2\n') +
-  heading(3, 'Invoice B  :invoice:', SALE_B, ':price: 12\n:quantity: 3\n') +
-  heading(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
-  heading(3, 'invoice', SALE_TAG) +
-  heading(4, 'Fields', id(56), ':KIND: fields\n') +
-  `***** [[ref:${SALE_TOTAL}][total]]\n***** [[ref:${SALE_PRICE}][price]]\n***** [[ref:${SALE_QTY}][quantity]]\n` +
-  heading(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  heading(3, 'total', SALE_TOTAL, ':TYPE: number\n:MULTI: false\n') +
-  heading(3, 'price', SALE_PRICE, ':TYPE: number\n:MULTI: false\n') +
-  heading(3, 'quantity', SALE_QTY, ':TYPE: number\n:MULTI: false\n')
-/** A property's value worked out by its formula on one node open on Home. */
-const computedOn = (page: Page, nodeId: string, defId: string) =>
-  page
-    .locator(
-      `.app-main .outline-item:has(> .outline-item-row[data-row-block-id="${nodeId}"]) .property-field-computed[data-field-property-id="${defId}"] .property-field-computed-value`,
-    )
-    .first()
-const SALE_FORMULA = `=[@[[id:${SALE_PRICE}][price]]]*[@[[id:${SALE_QTY}][quantity]]]\n:KIND: formula\n`
 
 test('in a property’s own formula a click on a property’s row, and @ then a property’s name, write [@…]: each invoice works out its own Total', async () => {
   const ws = await launchWith(SALES)

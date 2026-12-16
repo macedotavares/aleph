@@ -1252,6 +1252,23 @@ to a file or kept in the index: no migration, no `LOAD_VERSION`.
   key makes no call; every statement count outside the search's own walk is equal at 100,000 and 1,000,000
   blocks; FX2's six formula gestures stay inside their ceilings.
 
+**A reference to a property, drawn as a chip** (backlog #1562, `docs/plans/formula-field-chips.md`). The
+window draws each reference a formula's text spells (`[@Price]`, `THIS[Price]`, `list[Total]`,
+`CHILDREN[Total]`, `ABOVE[Total]`) as one chip; nothing of it is written or kept, and the text, the file, the
+index and `LOAD_VERSION` are as they were. The references come from the spelling, never from a parse, so a
+formula being typed keeps them: `formulaFieldRefs(text, from, options)` (`formula/field-refs.ts`) walks the
+lexer's tokens and takes the forms a pick writes, every token touching the next; a unit test holds its spans
+to the parser's for every text that parses. A formula's text is drawn as typed in every place it shows (a
+formula row, a property's formula, a sentence's open formula, a formula's page title): no emphasis, inline code
+or auto-linked address is read in it, so `=2 *3* 4` keeps its stars (`formulaTextParts`,
+`lib/formula-field-dom.ts`). The chip wraps the ordinary pills and keeps the brackets as hidden text, so
+caret offsets, the save, the picker and a rename's labels read the reference as spelled. After each input and
+each insert, `repairFieldChips` (`lib/formula-field-edit.ts`) draws a scope again from its text when its
+chips no longer match it, the caret put back; `fieldChipKeyDown` takes ← and → across a chip in one press, and
+Backspace and Delete remove it whole through the editor's insert path, so it saves and undoes as typing.
+Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.test.ts`, the formula cases of
+`editor-dom.test.ts` and `selection-atoms.test.ts`, and `e2e/formula-field-chips.spec.ts`.
+
 **Formulas in properties** (FX4, `docs/plans/fx4-formulas-in-fields.md`). A property's value can be worked
 out by a formula, as a spreadsheet's calculated column works out each row: a value that is a formula, a
 property set by a formula for every node that has it, and references to properties inside a formula.

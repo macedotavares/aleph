@@ -2136,7 +2136,9 @@ formula, as a spreadsheet's calculated column works out each row.
   linked by its definition, so a rename keeps the formula. A node without the property reads it as empty,
   and a property with several values gives its first. A property in the Trash shows `#REF!`, a name typed
   in brackets with no link `#NAME?`, a property's own formula read as a value `#VALUE!`, and `[@Total]` in
-  Total's own formula `#REF!` as a cycle.
+  Total's own formula `#REF!` as a cycle. On screen each reference is one chip with no bracket and no `@`:
+  THIS and the property, or the list (or CHILDREN, ABOVE) and the property; the text and the file keep the
+  brackets. The caret crosses a chip in one press, and Backspace or Delete takes it whole.
 - *Picking.* Inside a property's brackets (`[@`, or `[` after a list) a list headed Properties offers the
   node's properties, or the list's, each with its value where it has one; Enter, Tab or a `]` typed on a
   name the list holds puts in its link. Where a list is taken the picker offers tags too, under Tags, each

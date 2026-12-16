@@ -15,9 +15,11 @@ import {
   setEditorContent,
   syncAutoLinks,
 } from '../lib/editor-dom.js'
+import { FORMULA_TEXT_ATTR } from '../lib/formula-field-dom.js'
 import { keptFormula, shownFormula } from '../lib/formula-text.js'
 import { NO_INLINE_FORMULAS } from '../lib/inline-formula-dom.js'
 import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
+import { repairFieldChips } from '../lib/formula-field-edit.js'
 import { takeInserts } from '../lib/insert-link.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { typedTaskPrefix } from '../lib/task.js'
@@ -90,10 +92,12 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
 
   // A formula's title and a tag's name draw `{=` as text (FX5 2.7): set before the paint below reads it.
   const noChips = isFormula || isTagTitle
+  // A formula's title draws its references to properties as chips (backlog #1562).
   useEffect(() => {
     if (noChips) ref.current?.setAttribute(NO_INLINE_FORMULAS, '')
     else ref.current?.removeAttribute(NO_INLINE_FORMULAS)
-  }, [noChips, ref])
+    ref.current?.toggleAttribute(FORMULA_TEXT_ATTR, isFormula)
+  }, [noChips, isFormula, ref])
 
   // Paint initial content exactly once, when the block first loads.
   // After that the DOM owns the content — same pattern as useBlockEditor.
@@ -147,6 +151,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
     const el = ref.current
     if (!el) return
     return takeInserts(el, () => {
+      repairFieldChips(el)
       if (saveTimer.current) {
         clearTimeout(saveTimer.current)
         saveTimer.current = null
@@ -185,6 +190,7 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
         repairInlineCode(el, { event: e.nativeEvent })
         repairInlineFormulas(el)
       }
+      if ((formulaRef.current || inFormula) && !(e.nativeEvent as InputEvent).isComposing) repairFieldChips(el)
       // Detect # query at the caret. Visible text is what the user sees and
       // typed (pills resolve to their labels); offsets line up with the
       // editor-dom helpers used to strip the trigger text on apply.

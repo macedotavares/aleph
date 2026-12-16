@@ -448,3 +448,31 @@ Found while planning, outside this item, for the main session to file: the phone
 ## 11. Open questions
 
 1. The mark for "this node's": A (a dot), B (the word THIS) or C (no mark). Section 6 holds the brief; the recommendation is A.
+
+---
+
+## As built (2026-12-16)
+
+Built on `main` after `3e30c27b`, in the eight steps, with the answer B (THIS).
+
+**Step 5's probe** (a throwaway spec in the executor's scratchpad, on the scratch build, the app's key handlers held off by a capture listener on the window, then on):
+
+| Where the caret stood | ← | → | Backspace | Delete | a letter |
+|---|---|---|---|---|---|
+| before a chip mid-formula (`=1+⟦…⟧*2`) | one character left | crosses the chip | the `+` before it | the whole chip | lands before the chip, outside it |
+| after it | crosses the chip | one character right | the whole chip | the `*` after it | lands after the chip, outside it |
+| a chip ending the formula, after it | crosses it | onto the trailing space | the whole chip | nothing | lands after it, outside it |
+| between two chips with nothing between | | | | | lands between them, as text |
+
+Chromium alone already crossed and removed the chip whole; the handler of D6 and D7 does the same with the caret placed on the node, and its Backspace and Delete go through the insert path, so they save and undo as typing. No typed letter landed inside a chip, and the caret stood beside a chip at a formula's start (after `=`) and end (on the trailing space): no stop condition fired.
+
+**What differs from the plan**
+
+- The design-system row is **D159**: D158 went to the settings window on 2026-12-15.
+- A chip in a range selection takes its band as a file chip does (`background-image` over its ground), not from the link's `::before`: under answer B that pseudo-element draws THIS.
+- `formulaBodyPieces` already read through `typedPieces` (backlog #1569), so the text between references goes through `typedPieces`.
+- The first paint's HTML is `formulaTextHtml` in `render-links.ts`, beside the other HTML builders; `renderEditorHtml` calls it for `formulas: false`.
+- The repair compares the chips with `fieldRefTexts` (the references the draw can make a chip of), so a reference whose link reads as no node's link never redraws its scope at every key. It draws from the scope's text with zero-width spaces left out: the writer escapes a star pair with one, and the shown form holds none.
+- The scanner also leaves out a space between an owner and its `[` (`L [L]`), which the parser reads: a spaced form, as the plan's own list has it.
+- Spec test 3 reads CHILDREN's chip from a sentence the file holds: the picker lists no property after `CHILDREN[` on a row with no tagged children. Spec test 8 opens a formula row's page from Home. A `]` picks a property only on its whole name (`[@quantity]`).
+- Not changed: a typed web address in a formula row is still linked as it is typed (`linkifyAfterInput`), and drawn as text at the next draw.

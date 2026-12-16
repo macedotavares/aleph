@@ -16,31 +16,17 @@
 // The editor's own builders draw the body's pills (`appendPiece`, `pieceHtml`):
 // this module imports neither `editor-dom.ts` nor `render-links.ts`, which import it.
 
-import {
-  errorDetail,
-  formatOrgFileLink,
-  formatOrgLink,
-  formatOrgWebLink,
-  formulaShown,
-  inlineCellKey,
-  parseFormula,
-  readInlineFormulaAt,
-  typedPieces,
-  type Emphasis,
-  type KeptFormula,
-  type TypedPiece,
-} from '@aleph/shared'
+import { errorDetail, formulaShown, inlineCellKey, parseFormula, readInlineFormulaAt, type Emphasis, type KeptFormula } from '@aleph/shared'
 import { keptInlineBody, shownInlineBody, workspaceFormulaOptions } from './formula-text.js'
+import { appendFieldChip, fieldChipHtml, fieldPartText, formulaTextParts, writtenText, type BodyPiece, type FieldPart } from './formula-field-dom.js'
 
 const ZWSP = '\u200B'
-const ZWSP_RE = /\u200B/gu
 /** The chip's class, which the editor's walks look for. */
 export const FORMULA_CHIP_CLASS = 'inline-formula'
 /** What a pending value says to a screen reader, as a formula row's does. */
 const PENDING_NAME = 'Calculating…'
 
-/** A piece a chip's body draws: text, or one link whole. */
-export type BodyPiece = TypedPiece
+export type { BodyPiece }
 
 /** A chip read whole, as the editor's read keeps it: its body in the stored form, its text as counted. */
 export interface FormulaReadPiece {
@@ -52,21 +38,24 @@ export interface FormulaReadPiece {
   em: Emphasis[]
 }
 
-/** A stored body as its chip draws it: at the workspace's marks, its text as typed and each link whole. */
-function formulaBodyPieces(stored: string): BodyPiece[] {
-  return typedPieces(shownInlineBody(stored))
+/** A body's parts: its text as typed, each link whole, each reference to a property one chip (backlog #1562). */
+type BodyPart = BodyPiece | FieldPart
+
+/** A stored body as its chip draws it: at the workspace's marks. */
+function formulaBodyPieces(stored: string): BodyPart[] {
+  return formulaTextParts(shownInlineBody(stored), 0)
 }
 
-/** Whether the body holds a zero-width space at its start and at its end (2.20): beside a link, or alone when empty. */
-function edges(pieces: readonly BodyPiece[]): { lead: boolean; trail: boolean } {
+/** Whether the body holds a zero-width space at its start and at its end (2.20): beside a link or a reference, or alone when empty. */
+function edges(pieces: readonly BodyPart[]): { lead: boolean; trail: boolean } {
   const first = pieces[0]
   const last = pieces[pieces.length - 1]
   if (first === undefined || last === undefined) return { lead: true, trail: false }
   return { lead: first.kind !== 'text', trail: last.kind !== 'text' }
 }
 
-/** A body piece's text in the editor: a link's label. */
-const bodyPieceText = (p: BodyPiece): string => (p.kind === 'text' ? p.text : p.label)
+/** A body part's text in the editor: a link's label, a reference's chip's text. */
+const bodyPieceText = (p: BodyPart): string => (p.kind === 'text' ? p.text : p.kind === 'field' ? fieldPartText(p) : p.label)
 
 /** The text a chip holds, character for character (`contentToVisibleText`): its marks, its edge spaces, its body with links by label. */
 export function formulaChipText(stored: string): string {
@@ -79,7 +68,8 @@ export function formulaChipText(stored: string): string {
 export function formulaChipHtml(stored: string, pieceHtml: (p: BodyPiece) => string): string {
   const pieces = formulaBodyPieces(stored)
   const { lead, trail } = edges(pieces)
-  const body = `${lead ? ZWSP : ''}${pieces.map(pieceHtml).join('')}${trail ? ZWSP : ''}`
+  const partHtml = (p: BodyPart) => (p.kind === 'field' ? fieldChipHtml(p, pieceHtml) : pieceHtml(p))
+  const body = `${lead ? ZWSP : ''}${pieces.map(partHtml).join('')}${trail ? ZWSP : ''}`
   return `<span class="${FORMULA_CHIP_CLASS}" contenteditable="false"><span class="formula-mark" contenteditable="false">{=</span><span class="formula-body">${body}</span><span class="formula-mark" contenteditable="false">}</span></span>`
 }
 
@@ -94,22 +84,28 @@ function markNode(text: string): HTMLSpanElement {
 
 /** Append the chip `formulaChipHtml` writes to `parent`, its body's links drawn by `appendPiece`; the chip back. */
 export function appendFormulaChip(parent: Node, stored: string, appendPiece: (host: Node, p: BodyPiece) => void): HTMLElement {
-  const pieces = formulaBodyPieces(stored)
-  const { lead, trail } = edges(pieces)
   const chip = document.createElement('span')
   chip.className = FORMULA_CHIP_CLASS
   chip.setAttribute('contenteditable', 'false')
   const body = document.createElement('span')
   body.className = 'formula-body'
-  if (lead) body.append(ZWSP)
-  for (const p of pieces) {
-    if (p.kind === 'text') body.append(p.text)
-    else appendPiece(body, p)
-  }
-  if (trail) body.append(ZWSP)
+  appendBodyText(body, shownInlineBody(stored), appendPiece)
   chip.append(markNode('{='), body, markNode('}'))
   parent.appendChild(chip)
   return chip
+}
+
+/** Fill `body`, a chip's body, from its shown text, with its edge spaces (2.20): text, links by `appendPiece`, and each reference's chip. */
+export function appendBodyText(body: Node, shown: string, appendPiece: (host: Node, p: BodyPiece) => void): void {
+  const parts = formulaTextParts(shown, 0)
+  const { lead, trail } = edges(parts)
+  if (lead) body.appendChild(document.createTextNode(ZWSP))
+  for (const p of parts) {
+    if (p.kind === 'text') body.appendChild(document.createTextNode(p.text))
+    else if (p.kind === 'field') appendFieldChip(body, p, appendPiece)
+    else appendPiece(body, p)
+  }
+  if (trail) body.appendChild(document.createTextNode(ZWSP))
 }
 
 /** Whether `node` is a chip's mark holding exactly `text`. */
@@ -121,24 +117,6 @@ function isMark(node: Node | undefined, text: string): boolean {
 export function marksWhole(chip: HTMLElement): boolean {
   const [open, body, close, ...more] = Array.from(chip.childNodes)
   return more.length === 0 && isMark(open, '{=') && isMark(close, '}') && body instanceof HTMLElement && body.classList.contains('formula-body')
-}
-
-/** The text of `node`'s children, each link written as the file writes it, zero-width spaces dropped. */
-function writtenText(node: Node): string {
-  let out = ''
-  for (const child of Array.from(node.childNodes)) {
-    if (!(child instanceof HTMLElement)) {
-      out += (child.textContent ?? '').replace(ZWSP_RE, '')
-      continue
-    }
-    const label = child.textContent.replace(ZWSP_RE, '')
-    const { linkId, filePath, href } = child.dataset
-    if (linkId !== undefined) out += formatOrgLink(linkId, label)
-    else if (filePath !== undefined) out += formatOrgFileLink(filePath, label)
-    else if (href !== undefined && child.classList.contains('web-link')) out += formatOrgWebLink(href, label)
-    else out += writtenText(child)
-  }
-  return out
 }
 
 /**

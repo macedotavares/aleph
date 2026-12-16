@@ -8,6 +8,7 @@ import { historyStore, flushTextEdit, attachToTextEdit } from '../../services/hi
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
 import { NO_INLINE_FORMULAS } from '../../lib/inline-formula-dom.js'
+import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
 import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
@@ -420,14 +421,14 @@ export function useRowEditor(
       // The mention and tag popups first, then the surface's own, then the
       // editor. A property value's saved-value suggestions sat exactly here
       // before the fold: behind an open mention list, ahead of plain typing.
-      if (onFormulaKeyDown(e) || onInlineFormulaKeyDown(e)) return
+      if (onFormulaKeyDown(e) || onInlineFormulaKeyDown(e) || (divRef.current !== null && fieldChipKeyDown(divRef.current, e))) return
       if (fieldPickerEnabled && e.key === 'Escape') fieldPicker.dismiss()
       if (handlePopupKeys(e)) return
       if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return
       if (fieldPickerEnabled && fieldPicker.onKeyDown(e, rowContextRef.current)) return
       void handleKeyDown(e)
     },
-    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef, onFormulaKeyDown, onInlineFormulaKeyDown],
+    [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef, onFormulaKeyDown, onInlineFormulaKeyDown, divRef],
   )
 
   return {

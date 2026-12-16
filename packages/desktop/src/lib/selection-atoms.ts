@@ -5,7 +5,7 @@
 // covers are marked `data-in-selection`, and the stylesheet lays the band
 // over them.
 
-const ATOMS = '.file-chip, .inline-link, .web-link, .auto-link, .inline-formula'
+const ATOMS = '.file-chip, .inline-link, .web-link, .auto-link, .inline-formula, .formula-field'
 
 /**
  * The atoms `range` covers whole. One holding an end of the range is not
@@ -20,6 +20,8 @@ export function atomsInRange(range: Range): HTMLElement[] {
   for (const atom of root.querySelectorAll<HTMLElement>(ATOMS)) {
     if (!range.intersectsNode(atom)) continue
     if (atom.contains(range.startContainer) || atom.contains(range.endContainer)) continue
+    // A pill in a reference's chip: the chip takes the band, once (backlog #1562).
+    if (atom.parentElement?.closest('.formula-field') != null) continue
     atoms.push(atom)
   }
   return atoms

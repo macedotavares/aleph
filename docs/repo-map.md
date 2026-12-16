@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 718, most imported first.
+Showing 50 of 721, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 266 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 91 files
@@ -27,11 +27,11 @@ Showing 50 of 718, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 25 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 23 files
+- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
-- `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 22 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 22 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 21 files
@@ -198,7 +198,7 @@ Showing 60 of 1657, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1823, most imported first.
+Showing 60 of 1840, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 145 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 53 files
@@ -210,28 +210,28 @@ Showing 60 of 1823, most imported first.
 - `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 29 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 21 files
-- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 19 files
+- `serializeEditorDOM` (function) packages/desktop/src/lib/editor-dom.ts, 20 files
 - `RANK` (const) packages/desktop/src/lib/visible-rows.ts, 17 files
 - `ringRowBell` (function) packages/desktop/src/lib/row-bell.ts, 17 files
 - `OutlineItem` (const) packages/desktop/src/components/OutlineItem.tsx, 16 files
 - `TextInput` (const) packages/desktop/src/components/buttons/TextInput.tsx, 16 files
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
+- `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
+- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
 - `SettingsRow` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
-- `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 13 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 13 files
-- `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 13 files
 - `showToast` (function) packages/desktop/src/lib/toast.ts, 13 files
 - `useTopicVersions` (function) packages/desktop/src/contexts/DataVersion.tsx, 13 files
 - `SettingsPage` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 12 files
 - `flushTextEdit` (function) packages/desktop/src/services/history/text-edit-coalesce.ts, 12 files
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
+- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `useShowBlocks` (function) packages/desktop/src/contexts/DataVersion.tsx, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 11 files
-- `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
 - `GraphRun` (type) packages/desktop/src/components/graph-view/run.ts, 10 files

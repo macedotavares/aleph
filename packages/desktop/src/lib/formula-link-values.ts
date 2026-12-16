@@ -16,8 +16,9 @@ export const LINKS_PAUSE_MS = 300
 /** A link in a formula, by the node it names. */
 const LINK = '.inline-link[data-link-id]'
 
-/** Whether `link` opens a property's brackets in `formula`: the text before it ends in `[` or `[@`. */
+/** Whether `link` opens a property's brackets in `formula`: the text before it ends in `[` or `[@`, or a reference's chip holds it (backlog #1562, D11). */
 function inFieldBrackets(formula: HTMLElement, link: HTMLElement): boolean {
+  if (link.closest('.formula-field') !== null) return true
   const before = document.createRange()
   before.setStart(formula, 0)
   before.setEndBefore(link)

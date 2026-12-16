@@ -659,6 +659,43 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   user-select: none;
 }
 
+/* A formula's reference to a property (backlog #1562, design-system D159):
+   one chip on the tag chip's ground, its brackets kept in the text and
+   hidden (`font-size: 0`, so a screen reader still hears them), its links
+   the ordinary pills with their hairline shown on hover only. A list's or a
+   word's reference reads owner, a thin line, property; this node's reads
+   THIS, the line, property, the word drawn here (formula-field-dom.ts). No
+   padding above or below: the line keeps its height, as inline code's does
+   (D46). It forms, goes and takes a selection at once (motion rules 1 and 6). */
+.formula-field {
+  background: var(--accent-wash);
+  border-radius: var(--radius-xs);
+  padding-inline: var(--space-2);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  cursor: text;
+  user-select: none;
+}
+.formula-field-mark {
+  font-size: 0;
+}
+.formula-field .inline-link {
+  border-bottom-color: transparent;
+}
+.formula-field .inline-link:hover {
+  border-bottom-color: var(--link-tint, var(--accent));
+}
+.formula-field-of,
+.formula-field[data-field-of='this']::before {
+  color: var(--ink-muted);
+  border-inline-end: 1px solid var(--accent-edge);
+  padding-inline-end: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+.formula-field[data-field-of='this']::before {
+  content: 'THIS';
+}
+
 /* Each chip centred on its line: its margin box as tall as the line, from
    the line's top, so a chip never makes a line taller. 19px is the chip's
    height (D1, primitives.css). The line's centre stands within half a pixel
@@ -2501,7 +2538,8 @@ code.inline-code {
    ones a selection covers, and the band is laid over them here, the same
    translucent accent, the atom keeping its own inks. A chip's box is its
    line's (D55): the band is a layer over its fill. */
-.file-chip[data-in-selection] {
+.file-chip[data-in-selection],
+.formula-field[data-in-selection] {
   background-image: linear-gradient(var(--selection), var(--selection));
 }
 /* A link has no box of its own to fill: its band is the line's, as the

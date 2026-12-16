@@ -23,6 +23,17 @@ function range(start: [Node, number], end: [Node, number]): Range {
 afterEach(() => { document.body.replaceChildren() })
 
 describe('atomsInRange', () => {
+  it('covers a formula’s reference chip once, and no pill inside it (backlog #1562)', () => {
+    const el = document.createElement('div')
+    el.innerHTML =
+      '=<span class="formula-field" contenteditable="false" data-field-of="this"><span class="formula-field-mark">[@</span>' +
+      '<span class="inline-link" contenteditable="false" data-link-id="a">X10</span><span class="formula-field-mark">]</span></span>*2'
+    document.body.append(el)
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    expect(atomsInRange(r).map(a => a.className)).toEqual(['formula-field'])
+  })
+
   it('covers every atom of a whole-row selection', () => {
     const el = editor()
     const r = document.createRange()

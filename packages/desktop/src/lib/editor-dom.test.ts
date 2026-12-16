@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { renderLinksHTML } from './render-links.js'
-import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks } from './editor-dom.js'
-import { present } from '@aleph/shared'
+import { contentToVisibleText, renderLinksHTML } from './render-links.js'
+import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks, getCursorOffset, setCursorAt } from './editor-dom.js'
+import { formatOrgLink, present } from '@aleph/shared'
 import { setFileNodes } from './file-nodes.js'
 import { redrawMentionsOf } from './redraw-mentions.js'
 
@@ -548,5 +548,65 @@ describe('redrawMentionsOf', () => {
       el.remove()
       setFileNodes([])
     }
+  })
+})
+
+describe('a formula’s text, its references to properties as chips (backlog #1562)', () => {
+  const PRICE = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a01', 'X10')
+  const QTY = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a02', 'Quantity')
+  const TOTAL = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a03', 'Total')
+  const INVOICE = formatOrgLink('0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a04', 'invoice')
+  const SAMPLES = [`Total =[@${PRICE}]*[@${QTY}]`, `=SUM(${INVOICE}[${TOTAL}])`, `=SUM(CHILDREN[${TOTAL}])`, `=1+[@${PRICE}]`]
+
+  /** An editor inside a formula row's cell, attached to the document. */
+  function formulaEditor(content: string): HTMLDivElement {
+    const cell = document.createElement('div')
+    cell.className = 'block-title-cell is-formula'
+    const el = makeEditor()
+    cell.appendChild(el)
+    document.body.appendChild(cell)
+    setEditorContent(el, content)
+    return el
+  }
+  // jsdom has no `contentEditable`: a pill gets no attribute, and no space follows an atom at the end.
+  const shape = (html: string) => html.replaceAll(' contenteditable="false"', '').replace(new RegExp(`${ZWSP}$`, 'u'), '')
+
+  it('draws each reference as one chip, and reads the text back as it was', () => {
+    const el = formulaEditor(SAMPLES[0] ?? '')
+    expect(el.querySelectorAll(':scope > .formula-field[data-field-of="this"]')).toHaveLength(2)
+    expect(serializeEditorDOM(el)).toBe(SAMPLES[0])
+    for (const text of SAMPLES) expect(serializeEditorDOM(formulaEditor(text)), text).toBe(text)
+    expect(formulaEditor(SAMPLES[1] ?? '').querySelector('.formula-field[data-field-of="list"] > .formula-field-of > .inline-link')?.textContent).toBe('invoice')
+    expect(formulaEditor(SAMPLES[2] ?? '').querySelector('.formula-field[data-field-of="children"] > .formula-field-of')?.textContent).toBe('CHILDREN')
+  })
+
+  it('the first paint’s HTML is what setEditorContent builds, and the text what contentToVisibleText counts', () => {
+    for (const text of SAMPLES) {
+      const el = formulaEditor(text)
+      expect(shape(renderEditorHtml(text, { formulas: false })), text).toBe(shape(el.innerHTML))
+      expect(el.textContent.replace(new RegExp(`${ZWSP}$`, 'u'), ''), text).toBe(contentToVisibleText(text))
+    }
+    expect(renderEditorHtml(`=1+[@${PRICE}]`, { formulas: false }).endsWith(ZWSP)).toBe(true)
+  })
+
+  it('a caret offset inside a chip lands beside it, and an offset after a chip counts its whole text', () => {
+    const el = formulaEditor(`=[@${PRICE}]*2`)
+    const chipLength = '[@X10]'.length
+    setCursorAt(el, 3)
+    expect(getCursorOffset(el)).toBe(1 + chipLength)
+    setCursorAt(el, 1 + chipLength + 1)
+    expect(getCursorOffset(el)).toBe(1 + chipLength + 1)
+  })
+
+  it('draws a formula’s text as typed: no emphasis, its stars kept', () => {
+    const el = formulaEditor('=2 *3* 4')
+    expect(el.querySelector('.em')).toBeNull()
+    expect(el.textContent).toBe('=2 *3* 4')
+    expect(renderEditorHtml('=2 *3* 4', { formulas: false })).toBe('=2 *3* 4')
+  })
+
+  it('a row that is no formula draws no chip', () => {
+    const el = imperative(`=[@${PRICE}]`)
+    expect(el.querySelector('.formula-field')).toBeNull()
   })
 })

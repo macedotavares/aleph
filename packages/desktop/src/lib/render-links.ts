@@ -31,6 +31,7 @@ import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 import { pdfChipThumb } from './chip-thumbs.js'
 import { formulaChipHtml, formulaChipText, type BodyPiece } from './inline-formula-dom.js'
+import { fieldChipHtml, formulaTextParts } from './formula-field-dom.js'
 
 /** A URL link's tooltip, which says how it opens (lib/platform.ts). */
 export { AUTO_LINK_HINT }
@@ -263,6 +264,19 @@ export function piecesHtml(pieces: readonly LinkPiece[]): string {
 /** A piece of a formula's body (FX5 2.20): its text as typed, no address linked in it; a link as its pill. */
 function bodyPieceHtml(p: BodyPiece): string {
   return p.kind === 'text' ? escapeHtml(p.text) : piecesHtml([p])
+}
+
+/**
+ * A formula's text as its editor's first paint draws it (backlog #1562, D4):
+ * as typed, each link a pill, each reference to a property from `from` its
+ * chip, and a zero-width space after a last atom, as `ensureTrailingTextNode`
+ * puts one.
+ */
+export function formulaTextHtml(content: string, from: number): string {
+  const parts = formulaTextParts(content, from)
+  const html = parts.map((p) => (p.kind === 'field' ? fieldChipHtml(p, bodyPieceHtml) : bodyPieceHtml(p))).join('')
+  const last = parts[parts.length - 1]
+  return last === undefined || last.kind === 'text' ? html : `${html}\u200B`
 }
 
 /** A web link's tooltip: its address, and how it opens. */
