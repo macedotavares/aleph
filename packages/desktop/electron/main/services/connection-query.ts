@@ -13,6 +13,7 @@ import { canonicalTagName,
   KIND_FILTERS,
   ORIGIN_FILTERS,
   THIS_NODE,
+  THIS_DAY,
   THIS_NODE_LABELS,
   THIS_PARENT,
   type FilterNode,
@@ -236,8 +237,8 @@ class Reader {
   }
 
   private dateValue(path: string, type: PropertyDefinition['type'], text: string): TypedValue | null {
-    if (text === 'today' || text === 'now') return { type, raw: '', dateConstant: text }
-    if (!DAY.test(text) && !MOMENT.test(text)) return this.problem(path, `“${text}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today or now.`)
+    if (text === 'today' || text === 'now' || text === THIS_DAY) return { type, raw: '', dateConstant: text }
+    if (!DAY.test(text) && !MOMENT.test(text)) return this.problem(path, `“${text}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today, now or this-day.`)
     return { type, raw: text }
   }
 
@@ -273,8 +274,9 @@ class Reader {
     }
     const date = given['date']
     if (typeof date !== 'string' || date === '') return this.problem(path, 'date is needed.')
-    const fits = DAY.test(date) || (date === 'today' && op === 'on') || (MOMENT.test(date) && op !== 'on')
-    if (!fits) return this.problem(path, `“${date}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM with before and after, or today with on.`)
+    // "This day", the day the search node sits on (#1587), goes with on, before and after.
+    const fits = DAY.test(date) || date === THIS_DAY || (date === 'today' && op === 'on') || (MOMENT.test(date) && op !== 'on')
+    if (!fits) return this.problem(path, `“${date}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM with before and after, today with on, or this-day.`)
     return { kind: 'time', field, op, date }
   }
 }

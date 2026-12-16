@@ -7,10 +7,13 @@ import { Icon } from './Icon.js'
 
 // A clause's date (2026-10-12): the Date value's picker (`DateValuePicker`),
 // one point, the time beside the day where the clause compares with a
-// moment, and the live Today and Now it can take, which used to be pills
+// moment, and the live Today, Now and This day it can take, which used to be pills
 // beside it. `raw` is a Date value's point, `YYYY-MM-DD` or
 // `YYYY-MM-DDTHH:MM`, so it compares with `bpv.value` as text; the chip
-// names it as a cell does.
+// names it as a cell does. A live value's chip is lowercase, as the words a
+// clause reads in.
+const CHIP_LABELS: Record<LiveDate, string> = { today: 'today', now: 'now', 'this-day': 'this day' }
+
 export function DateClauseValue({
   value,
   onChange,
@@ -28,7 +31,8 @@ export function DateClauseValue({
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
-  const isConstant = value?.dateConstant != null
+  const constant = value?.dateConstant ?? null
+  const isConstant = constant !== null
   const point = value?.raw ? parseDateValue(value.raw) : null
 
   const openPicker = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -39,7 +43,8 @@ export function DateClauseValue({
     setPickerAnchor(null)
   }
 
-  const triggerLabel = isConstant ? value.dateConstant : point !== null ? dateValueLabel(point) : value !== null && value.raw !== '' ? value.raw : 'Pick a date'
+  const triggerLabel =
+    constant !== null ? CHIP_LABELS[constant] : point !== null ? dateValueLabel(point) : value !== null && value.raw !== '' ? value.raw : 'Pick a date'
 
   return (
     <div className="search-clause-single-value date-property-row">

@@ -15,9 +15,14 @@ export async function getDrawnTemplate(nodeId: string): Promise<DrawnTemplate | 
 
 /**
  * The results of a search row a day draws from no block (part 4): the
- * Template search `sourceId`, run as if it stood under `under`. Run whole at
- * each ask, and kept nowhere.
+ * Template search `sourceId`, run as if it stood under `under` on the day
+ * `day`. Run whole at each ask, and kept nowhere.
  */
-export async function executeDrawnSearch(sourceId: string, under: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
-  return invoke<BlockWithPlacement[]>('execute_drawn_search', { sourceId, under, query })
+export async function executeDrawnSearch(sourceId: string, under: string, day: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
+  return invoke<BlockWithPlacement[]>('execute_drawn_search', { sourceId, under, day, query })
+}
+
+/** The date of the Calendar day the search node `blockId` sits on, or null on no day ("this day", #1587). */
+export async function searchDayOf(blockId: string): Promise<string | null> {
+  return invoke<string | null>('search_day_of', { blockId })
 }

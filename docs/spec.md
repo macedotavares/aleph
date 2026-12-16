@@ -1818,7 +1818,9 @@ tags, values, or a link to it.
   (`:TEMPLATE_DELETED:`). A row written below them leaves them drawn. A
   search in the Template is drawn too, and lists its results for the day
   while the day is on screen: results are kept for no day, and a new match
-  joins about a second after you stop writing. Changed on a day, it becomes
+  joins about a second after you stop writing. A clause on This day (§6.7)
+  lists each day its own: the search reads the date of the day that draws it
+  (backlog #1587). Changed on a day, it becomes
   that day's own search node. Choosing None takes the drawn rows away and
   leaves the copies. A year's and a month's Template rows, and the phone's half,
   are not built (`docs/plans/calendar-tags.md`).
@@ -1942,14 +1944,20 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 - **Property**: by the field's type. Free takes is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, against a day,
-  a moment (a day and a time), the live Today or the live Now: "is" matches
+  a moment (a day and a time), the live Today or the live Now, or This day,
+  the date of the Calendar day the search sits on, the nearest day above it
+  (backlog #1587): "is" matches
   a value the day or the moment falls in, "<" one that starts before it,
   ">" one that ends after it; against a moment, a value with no time runs
   from its day's start to its end, and Now is the moment the search runs.
   The date comes from the Date value's picker (§5.5), one point: a day and
   a time, "Type a date", and Today and Now buttons, which the bare words
   ("today", "hoje", "now", "agora") also give; a day picked on the grid
-  stays put (2026-10-12). Boolean takes is, is set, is empty. A field
+  stays put (2026-10-12). A search node's picker adds This day, which "this
+  day" and "este dia" also give; a view's filter offers no This day. A
+  search on no day (a tag's Template on its own page, a page outside the
+  Calendar) finds nothing for a clause on This day, and its panel says so.
+  Boolean takes is, is set, is empty. A field
   matches as Notion and Airtable match a filter (2026-11-13): "is not"
   takes a row whose field is empty, and so does a Boolean's "is false",
   which its cell draws as an unticked box; every other comparison needs a
@@ -2003,7 +2011,9 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   times are never in the future: "after today" would find nothing, and
   "before today" all but today (2026-10-11). The date comes from the same
   picker as a Date field's clause, a time beside the day for before and
-  after, none for "on", and Today offered with "on" (2026-10-12).
+  after, none for "on", and Today offered with "on" (2026-10-12). This day
+  goes with on, before and after: a day on a page can lie in the past
+  (backlog #1587).
 - **Task**: is open, is done, is a task, is not done, is not a task.
 - **Shape**: has children, has no children, is in more than one place, is in
   one place.

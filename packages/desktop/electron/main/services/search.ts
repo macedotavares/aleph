@@ -5,7 +5,7 @@
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, TypedValue } from '@aleph/shared'
 import { holderPartOfSql } from './tag-field-settings.js'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, holdsMeaningClause, meaningUnderNot, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_DAY, holdsMeaningClause, meaningUnderNot, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -15,7 +15,7 @@ import { completeRows } from './complete-rows.js'
 import { buildAncestorPaths, pathParentId } from './ancestor-paths.js'
 import { inOrderQuery, matchQuery } from './search-match.js'
 import { notCode } from './code-blocks.js'
-import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
+import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_HOLDERS_ON_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL, clauseDay } from './date-values.js'
 import { getBlockView, placeInView } from './views.js'
 import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql } from './calendar-blocks.js'
 import { countUpTo, planning } from './candidates.js'
@@ -24,7 +24,7 @@ import { liveAmong } from './library-filing.js'
 import { VALUE_BLOCKS_MENTIONING_SQL, fieldAboveArm, fieldCountSql, ownFieldsBelowArm, rowsAboveArm, rowsBelowArm } from './node-places.js'
 import { statement } from '../db/statements.js'
 import { getSearchQuery } from './search-queries.js'
-import { thisNodesOf } from './search-here.js'
+import { thisNodesOf, type DrawnAt } from './search-here.js'
 import { assertKindChangeAllowed, followKindChange } from './block-kind-change.js'
 
 // ---------------------------------------------------------------------------
@@ -731,6 +731,9 @@ function propertyCandidate(node: Extract<FilterNode, { kind: 'property' }>): Can
   // A clause a row with no value passes looks nothing up; every other
   // op needs the field filled.
   if (node.propertyId === undefined || node.propertyId === null || passesEmpty(node)) return null
+  // Is a day or a moment: the holders of the values on that day (D15, #1587).
+  const day = node.op === 'eq' ? clauseDay(node.values, formatLocalDate(new Date())) : null
+  if (day !== null) return { sql: DATE_HOLDERS_ON_DAY_SQL, params: [day, day, day, node.propertyId] }
   const nodes = namedNodes(node)
   if (nodes !== null) return nodeValueCandidates(node.propertyId, nodes)
   return { sql: 'SELECT block_id AS id FROM block_properties WHERE property_id = ?', params: [node.propertyId] }
@@ -973,6 +976,8 @@ function valueMatchSql(v: TypedValue, params: string[]): string {
  * today's date on the user's clock, Now its moment.
  */
 function dateComparisonSql(v: TypedValue, sqlOp: string, params: string[]): string {
+  // "This day" left unresolved (a view's filter edited outside Aleph) names no day.
+  if (v.dateConstant === THIS_DAY) return '1=0'
   const moment =
     v.dateConstant === 'now' ? formatLocalMoment(new Date()) : v.dateConstant === undefined && v.raw.length > 10 ? v.raw.slice(0, 16) : null
   if (moment !== null) {
@@ -1487,11 +1492,11 @@ const lastRead = new WeakMap<Ctx['db'], Promise<unknown>>()
  * the one asked before it, then for its turn, and reads in the write line's
  * turn (`inLine`), a large write of your own never half made under it.
  */
-export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery, drawnUnder?: string): Promise<BlockWithPlacement[]> {
+export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery, drawn?: DrawnAt): Promise<BlockWithPlacement[]> {
   const before = lastRead.get(ctx.db) ?? Promise.resolve()
   const read = before
     .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
-    .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query, drawnUnder)))
+    .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query, drawn)))
   lastRead.set(ctx.db, read.catch(() => { /* why: the next read waits on this one however it ends; its caller has the rejection. */ }))
   return read
 }
@@ -1502,15 +1507,16 @@ export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery,
  * each. Results have no order of their own in the file, so they arrive in
  * the view's. With paths on, each carries the path a References entry
  * shows: where the node lives, past its Library entry or pin
- * (docs/plans/library-out-of-paths.md, §3). `drawnUnder`: a search row a day
+ * (docs/plans/library-out-of-paths.md, §3). `drawn`: a search row a day
  * draws from no block (./drawn-template.ts), `blockId` the Template search it
- * shows and `drawnUnder` the block it stands under: run whole, never kept.
+ * shows, `drawn.under` the block it stands under and `drawn.day` the day
+ * that draws it: run whole, never kept.
  */
-export async function executeSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery, drawnUnder?: string): Promise<BlockWithPlacement[]> {
-  const kept = drawnUnder === undefined ? await ctx.searches?.ids(ctx, blockId, query) : null
+export async function executeSearchQuery(ctx: Ctx, blockId: string, query: SearchQuery, drawn?: DrawnAt): Promise<BlockWithPlacement[]> {
+  const kept = drawn === undefined ? await ctx.searches?.ids(ctx, blockId, query) : null
   const results =
     kept === undefined || kept === null
-      ? await matchSearchQuery(ctx, drawnUnder ?? blockId, thisNodesOf(ctx, blockId, query, drawnUnder))
+      ? await matchSearchQuery(ctx, drawn?.under ?? blockId, thisNodesOf(ctx, blockId, query, drawn))
       : searchRows(ctx, kept)
   // Each row whole, with what it draws (EA6's facts): the node reads its list
   // again where a change set names it (EA8), so a row reads nothing as it

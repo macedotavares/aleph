@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { present, type SearchQuery } from '@aleph/shared'
-import { allowedPropertiesFor, draftToQuery, queryToDraft } from '../lib/search-draft.js'
+import { allowedPropertiesFor, draftHoldsThisDay, draftToQuery, queryToDraft } from '../lib/search-draft.js'
 
 // Property clauses are the part of a saved search a user can't retype from
 // memory, and a dropped clause is silent — the search just quietly returns
@@ -256,5 +256,25 @@ describe('a meaning clause round-trip', () => {
     expect((saved.filter as { children: unknown[] }).children).toEqual([
       { kind: 'meaning', text: 'jantar', count: 25 },
     ])
+  })
+})
+
+describe('a clause on the day the search sits on (#1587)', () => {
+  it('keeps "this day" in a Date field clause and a Date clause through hydrate → save, and the draft says it holds one', () => {
+    const query: SearchQuery = {
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'property', key: RATING_KEY, op: 'eq', values: [{ type: 'date', raw: '', dateConstant: 'this-day' }] },
+          { kind: 'time', field: 'created', op: 'before', date: 'this-day' },
+        ],
+      },
+    }
+    const draft = queryToDraft(query, idByKey)
+    expect(draftToQuery(draft, keyById)).toEqual(query)
+    expect(draftHoldsThisDay(draft)).toBe(true)
+    expect(draftHoldsThisDay({ ...draft, clauses: draft.clauses.slice(0, 1) })).toBe(true)
+    expect(draftHoldsThisDay({ ...draft, clauses: draft.clauses.slice(1) })).toBe(true)
+    expect(draftHoldsThisDay(queryToDraft(storedQuery, idByKey))).toBe(false)
   })
 })

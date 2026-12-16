@@ -550,8 +550,9 @@ year or a month would be read as a month or a day (Where the truth lives, rows g
   answers the drawn row's two reads while it has no copy (`drawnSearchRead` in
   `drawn-writes.ts`): `getSearchQuery` from the drawn row, and `executeSearchQuery` through
   `execute_drawn_search` (`drawnSearchResults`), which is `executeSearchQuery` with
-  `drawnUnder`: run whole, as if the search stood under the block the drawn row stands
-  under ("this node" is that block, and it and the blocks above it are never listed), in
+  `DrawnAt`: run whole, as if the search stood under the block the drawn row stands
+  under (`DrawnAt.under`: "this node" is that block, and it and the blocks above it are
+  never listed), its "this day" the day that draws it (`DrawnAt.day`, #1587), in
   the Template search's view, with nothing asked of the kept searches (`ctx.searches`). So
   a thousand days of one Template search cost nothing until a day is on screen. No change
   set names a search nobody keeps: the row reads again when a change set names a result it
@@ -565,7 +566,7 @@ year or a month would be read as a month or a day (Where the truth lives, rows g
   carrying the tag from its level as the node its copies belong to.
 
 **Rules.** A drawn search is never asked of `ctx.searches`: a read of a drawn row's
-results goes through `drawnUnder`. A new write that names a row by its block or placement joins `NAMES_A_ROW`
+results goes through `DrawnAt`. A new write that names a row by its block or placement joins `NAMES_A_ROW`
 (`drawn-writes.ts`), or a drawn row reaches the main process under ids it holds no row for
 and is refused. A new op of `OutlineOp` says in `namedBy` (`drawn-edits.ts`) which rows it
 names and where it places. Nothing writes a drawn row but a gesture on it.
@@ -1182,10 +1183,29 @@ waits for a keeper (a node's holders, a page's Unlinked mentions) reads in the w
 line's turn too (`inLine`): the keeper can answer while a large write of your own is in
 its slices.
 
+What a query reads from where its search node sits is named before the query is keyed
+and compiled (`searchHere` in `services/search-here.ts`): "this node" and "this node's
+parent" by the blocks above the node, and "this day" (backlog #1587,
+`docs/plans/day-search-clause.md`) by the date of the nearest Calendar day at or above
+the block the node sits under, walked through first places (`thisDayOf`, at most 100
+steps). With no day above, the clause becomes an empty Any and matches nothing; one left
+unresolved that reaches the SQL anyway (a view's filter edited outside Aleph) matches
+nothing too. The kept key holds the day's date, so two days' copies of one Template
+search are two kept queries, each kept by re-test as any literal date. The keeper
+records the day each asking node read (`dayOfNode`, `nodesOnDay`) and names the node
+when a change set's `blocks` holds that day: a day's heading rewritten outside Aleph
+changes the date it reads. A move of the node, or of a row above it, is named as any
+move above a node is. "Is" on a Date field with one day or moment starts from the
+holders of the values on that day (`DATE_HOLDERS_ON_DAY_SQL`, migration v38's two
+indexes), never from every holder of the field.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Kept searches** (`search-kept.test.ts`): a new clause kind joins
-  `keptByRetest` in `@aleph/shared` and the test's queries. A clause that
+  `keptByRetest` in `@aleph/shared` and the test's queries. A clause value read
+  from where the search sits resolves in `services/search-here.ts` before the
+  query is keyed, and the keeper names the node when what it read changes
+  (`this-node.test.ts`, `this-day.test.ts`). A clause that
   reads the node a value names joins `valueReadsOf`. A re-test builds no list
   from the tables (`statement-scans.test.ts`); a count a query reads is kept
   in `services/kept-counts.ts` (`kept-counts.test.ts`). Which fields name a node is

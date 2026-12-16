@@ -3,7 +3,7 @@
 // as the Org timestamp the file holds. The writer writes that block's
 // stamp, bare, on the holder's drawer line (`ownLine`).
 
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, type TypedValue } from '@aleph/shared'
 import { formatDateValue, formatOrgDate, parseDateValue, parseOrgDate, repeaterOf, setRepeater } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { fieldCountSql } from './node-places.js'
@@ -96,3 +96,29 @@ export const DATE_VALUES_COVERING_DAY_SQL = `
   SELECT bpv.id FROM block_property_values bpv INDEXED BY idx_bpv_date_range JOIN block_properties bp ON bp.id = bpv.property_id
    WHERE bpv.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*/*' AND substr(bpv.value, instr(bpv.value, '/') + 1, 10) >= ? AND substr(bpv.value, 1, 10) <= ?
      AND ${DATE_FIELD_SQL}`
+
+/**
+ * The blocks holding a value of the field `?` that the day `?` falls in
+ * (#1587, D15): the values on the day by migration v38's two indexes
+ * (`DATE_VALUES_COVERING_DAY_SQL`), then their holders. "Due is this day"
+ * reads the few values on its day, never every holder of Due. Binds four
+ * `?`: the day three times, then the field's definition.
+ */
+export const DATE_HOLDERS_ON_DAY_SQL = `SELECT hp.block_id AS id FROM (${DATE_VALUES_COVERING_DAY_SQL}) d
+  CROSS JOIN block_property_values dv ON dv.id = d.id
+  CROSS JOIN block_properties hp ON hp.id = dv.property_id
+  WHERE hp.property_id = ?`
+
+/**
+ * The day an "is" clause's one date value falls on (D15): `today` for Today
+ * and Now, a day or a moment's own day; null for "this day" left unresolved,
+ * a value naming a node, more than one value, or text that is no date.
+ */
+export function clauseDay(values: readonly TypedValue[], today: string): string | null {
+  if (values.length !== 1) return null
+  const v = values[0]
+  if (v?.type !== 'date' || (v.refBlockId !== undefined && v.refBlockId !== null)) return null
+  if (v.dateConstant === 'today' || v.dateConstant === 'now') return today
+  if (v.dateConstant !== undefined) return null
+  return /^\d{4}-\d{2}-\d{2}/.test(v.raw) ? v.raw.slice(0, 10) : null
+}

@@ -571,3 +571,19 @@ Stop and report, with what you saw, when:
 ## 6. Questions
 
 No open questions. Each choice above follows the design a fresh build would take, and none changes what the product does beyond what #1587 asks.
+
+## As built (2026-12-16)
+
+Where the code differed from what the plan assumed, its intent was followed:
+
+- **The moves (step 2).** The moved code carried two lint findings its old files held frozen (`query.filter === undefined` on a type with no undefined, and `value?.raw || 'Pick a date'`). They were fixed in the moved code, since the frozen list is the gates' to change. `docs/repo-map.md` is written by the commit hook, so the new files reach it there.
+- **`searchHere` (step 3)** returns the query and the day it read; `thisNodesOf` wraps it. `searchDayOf` walks from the search's first place's parent.
+- **`clauseDay` (step 5)** also takes no value of a type other than date, and no value naming a node.
+- **The kept test (step 4)** names its Date field "deadline": a scenario of the walk makes a field named "due" of its own, which the session's would clash with.
+- **`this-day.test.ts`** holds, beside the plan's cases, a range starting on the day, a Not over the clause on a day and on no day, and a day with its own search (the next day).
+- **The words (2.2).** Checked with the UX copy skill against `docs/voice-and-words.md`. One changed: the note's second sentence ended "so it lists nothing here.", which says nothing of what to do next (Voice, rule 4; the empty-state pattern). It reads: "“This day” reads the date of the day a search sits on. This one sits on no day, so it lists nothing until it, or a copy of it, sits on one." The guess line kept its words: the picker's width held with them (D4's shorter words were not needed).
+- **The MCP's Date clause error** changed in `copy-audit.md` row 438 too, beside row 426.
+- **The design-system row** is D161, the next free number.
+- **The probe (step 9).** Before step 7, the text search of part 4's Template is turned into a plain row, so the drawn run step 7 counts is the due search's alone.
+- **Measured** (section 4.3): the due search's drawn run 5.4 ms, the day's longest hold 30 ms, felt 148 ms; kept on the day, its run 1.5 ms. The candidate's statement is among no step's five slowest; its plan is held by `this-day.test.ts`. Part 4's step "a row written on the day" held the main process 523 ms in this run, and 518 ms on the commit before the feature: older than this item, written up in `docs/efficiency-audit.md`.
+- **Not walked on a build**: section 4.4's steps 2 and 3 as typed by hand (a clause made with + Property, Dues given in cells). The e2e walks the same states from a fixture.

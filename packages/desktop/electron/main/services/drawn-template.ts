@@ -167,11 +167,11 @@ export function makeDrawnCopy(ctx: Ctx, op: DrawnOp): void {
 
 /**
  * The results of a search row a day draws (part 4): the Template search
- * `sourceId`, run whole with `query` as if it stood under `under`, in the
- * Template search's view. Asked while the row is on screen and never kept:
+ * `sourceId`, run whole with `query` as if it stood under `under`, on the
+ * day `day` (its "this day", #1587), in the Template search's view. Asked while the row is on screen and never kept:
  * a thousand days of one Template search cost nothing until one is looked
  * at, and a day looked at costs one run, then one each time writing pauses.
  */
-export function drawnSearchResults(ctx: Ctx, sourceId: string, under: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
-  return readSearchResults(ctx, sourceId, query, under)
+export function drawnSearchResults(ctx: Ctx, sourceId: string, under: string, day: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
+  return readSearchResults(ctx, sourceId, query, { under, day })
 }

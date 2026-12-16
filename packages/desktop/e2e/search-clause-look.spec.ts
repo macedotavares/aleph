@@ -18,6 +18,8 @@ const QUERY = JSON.stringify({
       { kind: 'property', key: 'due', op: 'gt', values: [{ type: 'date', raw: '', dateConstant: 'today' }] },
       { kind: 'property', key: 'due', op: 'lt', values: [{ type: 'date', raw: '2026-10-20' }] },
       { kind: 'time', field: 'edited', op: 'after', date: 'today' },
+      // The day the search sits on (#1587): its chip centres as today's does.
+      { kind: 'property', key: 'due', op: 'eq', values: [{ type: 'date', raw: '', dateConstant: 'this-day' }] },
     ],
   },
 })
@@ -49,7 +51,7 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
         return Math.max(...parts.map((el) => Math.abs(mid(el) - select)))
       }) },
     )
-    expect(offsets).toHaveLength(3)
+    expect(offsets).toHaveLength(4)
     for (const off of offsets) expect(off).toBeLessThanOrEqual(0.5)
 
     // A tag is a chosen value like any: the label alone, in the value chip

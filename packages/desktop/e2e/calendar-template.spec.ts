@@ -11,6 +11,7 @@ import type { Page } from 'playwright'
 import { dayBlockId, present } from '@aleph/shared'
 import { fileHolding, gotoSection, launchWith, workspaceText } from './workspace.js'
 import { editorWithText } from './rows.js'
+import { chooseDayTag } from './day-tag.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 import { drawer } from '../test-support/org-headings.js'
 
@@ -51,20 +52,6 @@ ${drawer(HIGHLIGHTS)}****** Who was there
 ${drawer(WHO)}***** Tomorrow
 ${drawer(TOMORROW)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}`
-
-/** Settings › Calendar: `tag` chosen for every day. */
-async function chooseDayTag(page: Page, tag: string): Promise<void> {
-  await page.keyboard.press('ControlOrMeta+,')
-  await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
-  const row = page.locator('.settings-item', { has: page.locator('.settings-item-label', { hasText: 'Tag for every day' }) })
-  await row.locator('.settings-default-tag').click()
-  await expect(page.locator('.picker-search')).toBeFocused()
-  await page.keyboard.type(tag)
-  await page.locator('.picker-item', { hasText: new RegExp(`^#?${tag}$`) }).click()
-  await expect(row.locator('.settings-default-tag .block-tag')).toHaveText(new RegExp(tag))
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.settings-pane')).toHaveCount(0)
-}
 
 /** The texts of the page's rows, in order. */
 const rowTexts = (page: Page) => page.locator('.app-main .outline-item-row .block-editor-input').allInnerTexts()

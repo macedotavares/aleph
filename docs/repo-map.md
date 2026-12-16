@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 734, most imported first.
+Showing 50 of 737, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1668, most imported first.
+Showing 60 of 1673, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 147 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 123 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 124 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 53 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 40 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files
@@ -198,7 +198,7 @@ Showing 60 of 1668, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1864, most imported first.
+Showing 60 of 1867, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 53 files
@@ -206,7 +206,7 @@ Showing 60 of 1864, most imported first.
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 49 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 46 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 41 files
-- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 30 files
+- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 31 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 29 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 21 files

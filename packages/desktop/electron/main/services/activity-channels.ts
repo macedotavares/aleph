@@ -180,6 +180,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   get_calendar_tags: READ,
   get_drawn_template: READ,
   execute_drawn_search: READ,
+  search_day_of: READ,
   set_clippings_tag: on('tagId'),
   set_own_tag_role: on('tagId', x => ({ role: x['role'] })),
   get_tag_child_tag: READ,

@@ -5547,6 +5547,13 @@ span.file-chip-thumb {
   margin-left: auto;
 }
 
+/* A search clause's picker (single): its actions wrap inside the month's width, so a third live value never widens it (#1587). */
+.date-value-picker-actions.is-single {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  contain: inline-size;
+}
+
 .btn.date-value-picker-remove:hover:not(:disabled),
 .btn.date-value-picker-add-end:hover:not(:disabled),
 .btn.date-value-picker-live:hover:not(:disabled) {

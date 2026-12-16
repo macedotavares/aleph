@@ -4360,6 +4360,41 @@ the broadcast for the one day, a rollback).
 The step is in no budget yet: `audit/budgets.json` takes a step with a
 `pnpm test:budgets --set` run.
 
+## A day that lists what is due on it (#1587), measured (2026-12-16)
+
+[The plan](plans/day-search-clause.md) lets a search clause compare a date with "this
+day", the date of the Calendar day the search sits on. It is named before the query is
+keyed: a walk up the search's first places to the nearest day (a couple of indexed
+lookups a level), and, for a drawn search, the day that draws it. "Is" on a Date field
+with one day starts from the holders of the values on that day
+(`DATE_HOLDERS_ON_DAY_SQL`, migration v38's two indexes), so it reads the few values on
+its day and never every holder of the field.
+
+**The probe** (`audit/day-template-search.spec.ts`, steps 7 and 8, on the Mac under the
+measuring lock, the build's model set aside, 2026-12-16): a folder grown to 100,645
+blocks with `pnpm grow-workspace`; a Date field, `audit-due`, held by 2,000 new rows,
+their values spread over the 400 days around the measured day, 5 on it; a third
+Template row, a search whose due is this day, with part 4's text search turned into a
+plain row so the drawn run counted is the due search's alone. The day is the busiest,
+7 rows. For scale: a frame is 16 ms, a wait reads as slow from about 100 ms, and the
+budgets' ceiling for one hold of the main process is 250 ms.
+
+| Step | Felt | Longest hold | Statements | The due search |
+|---|---|---|---|---|
+| A day with a Template search (part 4's step, this run) | 164 ms | 27 ms | 877 in 39 ms | none: part 4's text search, `execute_drawn_search` 24 ms |
+| A day with a due-on-this-day Template search, opened | 148 ms | 30 ms | 898 in 30 ms | `execute_drawn_search` 5.4 ms |
+| The same search kept on the day, opened | 155 ms | 19 ms | 927 in 28 ms | `execute_search_query` 1.5 ms, its run on the search thread |
+
+The due search costs a fifth of part 4's text search, and no statement of the run is
+among a step's five slowest. The candidate's query plan reads `idx_bpv_date_day` and
+`idx_bpv_date_range` and scans no table whole (`this-day.test.ts`).
+
+**Finding, older than this item.** Part 4's step "a row written on the day" held the
+main process 523 ms in this run, past the 250 ms ceiling, where part 4's run measured
+74 ms. The same probe on the commit before #1587's feature (023e30f9, a folder grown
+alike) held it 518 ms: whole reads of `blocks` (67 ms) and `placements` (39 ms) after
+the first write of the session, which no search makes. Not traced further here.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

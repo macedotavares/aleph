@@ -14,6 +14,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { queryForApp, queryFromApp } from './connection-query.js'
+import { createPropertyDefinition } from './property-definitions.js'
 
 let dir: string
 let db: Database
@@ -121,5 +122,29 @@ describe('a search an app writes', () => {
     expect(() => queryFromApp(ctx(), { kind: 'time', field: 'created', op: 'on', date: 'yesterday' })).toThrow('“yesterday” is no date')
     expect(() => queryFromApp(ctx(), { kind: 'task' })).toThrow('query: state is needed.')
     expect(() => queryFromApp(ctx(), { kind: 'shape', shape: 'round' })).toThrow('query: shape takes one of: children, multi-placed.')
+  })
+})
+
+describe('"this-day" in a search an app writes (#1587)', () => {
+  it('takes this-day as a Date property’s value and as a Date condition’s date, and gives it back as it was', () => {
+    createPropertyDefinition(ctx(), 'due', 'date', false)
+    const property = { kind: 'property', key: 'due', op: 'eq', values: ['this-day'] }
+    expect(queryFromApp(ctx(), property)).toEqual({ kind: 'property', key: 'due', op: 'eq', values: [{ type: 'date', raw: '', dateConstant: 'this-day' }] })
+    expect(roundTrip(property)).toEqual(property)
+    for (const op of ['on', 'before', 'after']) {
+      const time = { kind: 'time', field: 'created', op, date: 'this-day' }
+      expect(roundTrip(time)).toEqual(time)
+    }
+  })
+
+  it('refuses within the last days with a date, and names this-day among the dates it takes', () => {
+    expect(() => queryFromApp(ctx(), { kind: 'time', field: 'created', op: 'within', date: 'this-day' })).toThrow('query: days is needed.')
+    createPropertyDefinition(ctx(), 'due', 'date', false)
+    expect(() => queryFromApp(ctx(), { kind: 'property', key: 'due', op: 'eq', values: ['someday'] })).toThrow(
+      '“someday” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM, today, now or this-day.',
+    )
+    expect(() => queryFromApp(ctx(), { kind: 'time', field: 'created', op: 'on', date: 'yesterday' })).toThrow(
+      '“yesterday” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM with before and after, today with on, or this-day.',
+    )
   })
 })

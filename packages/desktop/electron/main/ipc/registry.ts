@@ -94,6 +94,7 @@ import * as rowFacts from '../services/row-facts.js'
 import * as tagClippings from '../services/tag-clippings.js'
 import * as calendarTags from '../services/calendar-tags.js'
 import * as drawnTemplate from '../services/drawn-template.js'
+import * as searchHere from '../services/search-here.js'
 import * as ownRoles from '../services/own-roles.js'
 import * as tagChildren from '../services/tag-children.js'
 import * as assetLinks from '../services/asset-links.js'
@@ -213,7 +214,8 @@ const UNCHECKED: Record<string, Handler> = {
   get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
   get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),
   get_drawn_template: (c, x) => drawnTemplate.drawnTemplateOf(c, a(x, 'nodeId')),
-  execute_drawn_search: (c, x) => drawnTemplate.drawnSearchResults(c, a(x, 'sourceId'), a(x, 'under'), a<SearchQuery>(x, 'query')),
+  execute_drawn_search: (c, x) => drawnTemplate.drawnSearchResults(c, a(x, 'sourceId'), a(x, 'under'), a(x, 'day'), a<SearchQuery>(x, 'query')),
+  search_day_of: (c, x) => searchHere.searchDayOf(c, a(x, 'blockId')),
   set_clippings_tag: (c, x) => {
     tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId'))
   },

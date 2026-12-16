@@ -264,7 +264,8 @@ describe('a search row a day draws (part 4)', () => {
     const s = search(calls)
     expect(await s.getSearchQuery(row.block.id)).toEqual(QUERY)
     expect(await s.executeSearchQuery(row.block.id, QUERY)).toEqual(['a result'])
-    expect(mocks.drawnSearch).toHaveBeenCalledWith('third', DAY, QUERY)
+    // Under the day, and on it.
+    expect(mocks.drawnSearch).toHaveBeenCalledWith('third', DAY, DAY, QUERY)
     expect(calls).toEqual([])
     expect(drawnQueries(DAY)).toEqual(new Map([[row.block.id, JSON.stringify(QUERY)]]))
   })

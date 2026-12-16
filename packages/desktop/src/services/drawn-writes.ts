@@ -116,7 +116,7 @@ function drawnSearchRead(name: string, args: readonly unknown[]): Promise<unknow
   if (entry === undefined || maker?.waits(entry.row.block.id) !== true) return undefined
   if (name === 'getSearchQuery') return Promise.resolve(entry.query ?? null)
   const under = entry.row.placement.parentId
-  return under === null ? Promise.resolve([]) : executeDrawnSearch(entry.sourceId, under, args[1] as SearchQuery)
+  return under === null ? Promise.resolve([]) : executeDrawnSearch(entry.sourceId, under, entry.nodeId, args[1] as SearchQuery)
 }
 
 /**

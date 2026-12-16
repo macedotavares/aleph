@@ -11,6 +11,13 @@
 //   4  the drawn search opened on its results
 //   5  a row written on the day, and the drawn search run again once writing pauses
 //   6  the Calendar opened, a tag on every day
+//   7  a day with a due-on-this-day Template search, opened  (#1587, docs/plans/day-search-clause.md)
+//   8  the same search kept on the day, opened
+//
+// Before step 7, not measured: a Date field, "audit-due", held by 2,000 new rows, its
+// values spread over the 400 days around the measured day, 5 on it; a third Template row,
+// a search whose due is this day; the text search turned into a plain row, so the drawn
+// run step 7 counts is the due search's alone.
 //
 //   env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=day-template-search.spec.ts \
 //     AUDIT_APP=<build> AUDIT_WORKSPACE=<folder> AUDIT_LABEL=dts-100k pnpm efficiency
@@ -18,7 +25,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from '@playwright/test'
-import { calendarLabel, dayHeading, present } from '@aleph/shared'
+import { calendarLabel, dayHeading, generateKeyBetween, present } from '@aleph/shared'
+import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { invokeIn, openSession, type Measured, type Session } from './harness.js'
 import { findTargets } from './targets.js'
 
@@ -26,6 +34,8 @@ const label = process.env['AUDIT_LABEL'] ?? 'dts'
 const outDir = resolve(import.meta.dirname, 'results')
 const TAG = 'audit-daily'
 const SEARCH_ROW = 'Audit search'
+const DUE_ROW = 'Audit due'
+const OWN_DUE_ROW = 'Audit due, own'
 const PLAIN_ROW = 'Audit notes'
 const HOME = '00000000-0000-0000-0000-000000000008'
 const CALENDAR = '00000000-0000-0000-0000-000000000003'
@@ -168,6 +178,47 @@ test('a day with a Template search', async () => {
       await sectionOpen(CALENDAR)
       await s.page.waitForTimeout(500)
     })
+
+    // #1587: a Date field 2,000 rows hold, 5 of them on the measured day.
+    const due = await call<{ id: string }>('create_property_definition', { name: 'audit-due', propType: 'date', multi: false })
+    const page = await call<{ block: { id: string } }>('create_block', { content: 'Audit due rows', blockType: null, parentId: HOME, position: 'zzzz' })
+    const dated = (offset: number) => {
+      const at = new Date(present(y), present(m) - 1, present(d) + offset)
+      return `${String(at.getFullYear())}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
+    }
+    let position: string | null = null
+    for (let i = 0; i < 2000; i++) {
+      position = generateKeyBetween(position, null)
+      const row = await call<{ block: { id: string } }>('create_block', {
+        content: `audit due row ${String(i)}`,
+        blockType: null,
+        parentId: page.block.id,
+        position,
+      })
+      // Five on the day; the rest over the 400 days around it.
+      const offset = i < 5 ? 0 : ((i * 7) % 400) - 200 || 1
+      await call('add_property_value', {
+        field: { id: fieldRowId(row.block.id, due.id), blockId: row.block.id, propertyId: due.id },
+        value: dated(offset),
+        refBlockId: null,
+      })
+    }
+    const dueQuery = { filter: { kind: 'property', key: 'audit-due', op: 'eq', values: [{ type: 'date', raw: '', dateConstant: 'this-day' }] } }
+    const dueRow = await call<{ row: { block: { id: string } } }>('add_tag_slot_row', { tagBlockId: tagId, kind: 'template' })
+    await call('update_block', { id: dueRow.row.block.id, content: DUE_ROW, blockType: null })
+    await call('set_block_kind', { blockId: dueRow.row.block.id, kind: 'search' })
+    await call('set_search_query', { blockId: dueRow.row.block.id, query: dueQuery })
+    await call('set_block_kind', { blockId: search.row.block.id, kind: null })
+    await sectionOpen(HOME)
+    await s.quiet()
+    await measured('a day with a due-on-this-day Template search, opened', () => dayOpen(DUE_ROW))
+
+    const own = await call<{ block: { id: string } }>('create_block', { content: OWN_DUE_ROW, blockType: null, parentId: t.day.id, position: 'zzzz' })
+    await call('set_block_kind', { blockId: own.block.id, kind: 'search' })
+    await call('set_search_query', { blockId: own.block.id, query: dueQuery })
+    await sectionOpen(HOME)
+    await s.quiet()
+    await measured('the same search kept on the day, opened', () => dayOpen(OWN_DUE_ROW))
   } finally {
     const file = join(outDir, `${label}-day-template-search.json`)
     writeFileSync(file, JSON.stringify({ label, blocks: s.run.blocks, day: { rows: t.day.rows }, results: out }, null, 2))

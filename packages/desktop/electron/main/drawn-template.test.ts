@@ -443,7 +443,7 @@ describe('a search row a day draws (#1586, part 4)', () => {
       expect(search.query).toEqual(QUERY)
       expect(drawn.rows.filter((r) => r.query !== undefined)).toHaveLength(1)
       const keeper = vi.spyOn(present(ctx.searches), 'ids')
-      const results = await drawnSearchResults(ctx, SEARCH, id, present(search.query))
+      const results = await drawnSearchResults(ctx, SEARCH, id, id, present(search.query))
       expect(results.map((r) => r.block.content).sort()).toEqual(['Call the plumber', 'The plumber’s invoice'])
       // Run whole, with no result kept for it, and nothing written.
       expect(keeper).not.toHaveBeenCalled()
