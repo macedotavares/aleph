@@ -513,6 +513,28 @@ describe('inside a field’s brackets (FX4)', () => {
     expect(getCursorOffset(el)).toBe(el.textContent.length - '*2'.length)
   })
 
+  it('replaces the property the brackets already hold after the caret, as a chip opened in place holds it (backlog #1640)', async () => {
+    setEditorContent(el, `=[@${formatOrgLink(PRICE, 'Price')}]*2`)
+    setCursorAt(el, '=[@'.length)
+    assist.read(true)
+    expect(fieldsAsked.map((a) => [a.of, a.query])).toEqual([['this', '']])
+    fieldsAsked[0]?.answer.resolve([price, qty])
+    await settle()
+    assist.move(1)
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(QTY, 'Qty')}]*2`)
+    expect(inserts.at(-1)).toMatchObject({ from: '=[@'.length, to: '=[@Price'.length })
+    expect(getCursorOffset(el)).toBe(el.textContent.length - '*2'.length)
+    // A word typed before it goes with it.
+    setEditorContent(el, `=[@Q${formatOrgLink(PRICE, 'Price')}]`)
+    setCursorAt(el, '=[@Q'.length)
+    assist.read(true)
+    fieldsAsked[1]?.answer.resolve([qty])
+    await settle()
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(QTY, 'Qty')}]`)
+  })
+
   it('picks with a ] typed on a name the list holds exactly, case aside, and leaves a ] on part of a name to the row', async () => {
     type('=[@qty')
     fieldsAsked[0]?.answer.resolve([price, qty])

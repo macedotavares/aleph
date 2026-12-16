@@ -20,6 +20,7 @@ import { keptFormula, shownFormula } from '../lib/formula-text.js'
 import { NO_INLINE_FORMULAS } from '../lib/inline-formula-dom.js'
 import { caretInOpenChip, repairInlineFormulas } from '../lib/inline-formula-edit.js'
 import { repairFieldChips } from '../lib/formula-field-edit.js'
+import { useFieldChipOpening } from './useFieldChipOpening.js'
 import { takeInserts } from '../lib/insert-link.js'
 import { ringRowBell } from '../lib/row-bell.js'
 import { typedTaskPrefix } from '../lib/task.js'
@@ -142,6 +143,8 @@ export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskP
   useSaveOnUnmount(blockId, { saveTimer, pendingSave, save: saveContent, settleLabels })
 
   useAutoRenamePills(ref, blockId)
+  // A reference's chip opens in place on a double press (backlog #1640).
+  useFieldChipOpening(ref, !isCode)
 
   // Text put in from outside the editor, through the row editor's one
   // listener (`takeInserts`): the `{=` gesture's `{=}` and the empty

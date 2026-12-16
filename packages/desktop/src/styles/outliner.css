@@ -706,7 +706,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 /* A formula's reference to a property (backlog #1562, design-system D159):
    one chip on the tag chip's ground, its brackets kept in the text and
    hidden (`font-size: 0`, so a screen reader still hears them), its links
-   the ordinary pills with their hairline shown on hover only. A list's or a
+   the ordinary pills with no hairline, inert to the pointer. A list's or a
    word's reference reads owner, a thin line, property; this node's reads
    THIS, the line, property, the word drawn here (formula-field-dom.ts). No
    padding above or below: the line keeps its height, as inline code's does
@@ -723,11 +723,12 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .formula-field-mark {
   font-size: 0;
 }
+/* The chip is one target (backlog #1640): its pills take no pointer, show no
+   hairline and open no node; a press is the text's, a double press opens the
+   chip in place. */
 .formula-field .inline-link {
   border-bottom-color: transparent;
-}
-.formula-field .inline-link:hover {
-  border-bottom-color: var(--link-tint, var(--accent));
+  pointer-events: none;
 }
 .formula-field-of,
 .formula-field[data-field-of='this']::before {
@@ -738,6 +739,26 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 }
 .formula-field[data-field-of='this']::before {
   content: 'THIS';
+}
+/* Opened in place (backlog #1640): the text the reference spells, on the
+   same ground, the caret in it. Its brackets and `@` show, faint as an open
+   sentence formula's marks; THIS and the thin line go, and the owner reads
+   in the text's ink. It opens and closes at once (motion rules 1 and 6). */
+.formula-field.is-open {
+  user-select: text;
+}
+.formula-field.is-open .formula-field-mark {
+  font-size: inherit;
+  color: var(--ink-faint);
+}
+.formula-field.is-open .formula-field-of {
+  color: inherit;
+  border-inline-end: none;
+  padding-inline-end: 0;
+  margin-inline-end: 0;
+}
+.formula-field.is-open[data-field-of='this']::before {
+  content: none;
 }
 
 /* Each chip centred on its line: its margin box as tall as the line, from

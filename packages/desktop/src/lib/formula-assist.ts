@@ -291,8 +291,8 @@ export class FormulaAssist {
     if (row === undefined || open === null) return false
     const from = this.toShown(open.from, open.caret)
     const content = pickContent(row, this.text.slice(open.end), open.field === null ? '' : open.lead)
-    // The word's letters past the caret go with it: visible and canonical lengths agree for a word.
-    insertInto(this.host, { content: content.text, from, to: this.caretShown + open.end - open.caret })
+    // What a pick replaces past the caret goes with it: a word's letters, or the property already in the brackets, its label.
+    insertInto(this.host, { content: content.text, from, to: this.caretShown + visibleLength(this.text.slice(open.caret, open.end)) })
     if (content.caret !== undefined) setCursorAt(this.host, from + content.caret)
     this.dismiss()
     return true
@@ -544,17 +544,23 @@ function openAt(
   return { at: false, from: word.from, caret, end: word.end, query: word.text, slot, field: null }
 }
 
-/** Inside a field's brackets: the name typed since `[` or `[@`, past any spaces, which a pick replaces. */
+/**
+ * Inside a field's brackets: the name typed since `[` or `[@`, past any
+ * spaces, which a pick replaces, with the property's link the brackets
+ * already hold after the caret, as a reference's chip opened in place holds
+ * it (backlog #1640).
+ */
 function fieldOpen(text: string, field: NonNullable<FormulaCaret['field']>, caret: number): Open {
   let from = text.lastIndexOf('[', caret - 1) + 1
   const marked = text[from] === '@'
   if (marked) from++
   while (from < caret && /\s/u.test(text[from] ?? '')) from++
+  const held = linkSpans(text).find(([start]) => start === caret)
   return {
     at: false,
     from,
     caret,
-    end: caret,
+    end: held !== undefined && text[held[1]] === ']' ? held[1] : caret,
     query: field.word,
     slot: null,
     field: field.of,

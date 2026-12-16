@@ -1371,8 +1371,16 @@ caret offsets, the save, the picker and a rename's labels read the reference as 
 each insert, `repairFieldChips` (`lib/formula-field-edit.ts`) draws a scope again from its text when its
 chips no longer match it, the caret put back; `fieldChipKeyDown` takes ← and → across a chip in one press, and
 Backspace and Delete remove it whole through the editor's insert path, so it saves and undoes as typing.
-Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.test.ts`, the formula cases of
-`editor-dom.test.ts` and `selection-atoms.test.ts`, and `e2e/formula-field-chips.spec.ts`.
+A chip opens in place (backlog #1640, `lib/formula-field-open.ts`) on a double press, or Enter with it
+selected: its class and attributes change, its text does not, so nothing is saved; the caret stands after its
+opening bracket and `FIELD_OPEN_EVENT` has the picker read as a typed `[`. A pick replaces the property the
+brackets hold after the caret (`fieldOpen`, `formula-assist.ts`) through the insert, one undo step, and the
+repair closes the changed chip first (`settleOpenFieldChip`); Enter, Esc, the caret leaving it and the blur
+close it as it stands. While open, the caret's offsets count its characters one by one. Its pills take no
+pointer: a chip's names open no node.
+Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.test.ts`,
+`formula-field-open.test.ts`, the formula cases of `editor-dom.test.ts`, `selection-atoms.test.ts` and
+`formula-assist.test.ts`, and `e2e/formula-field-chips.spec.ts`.
 
 **Formulas in properties** (FX4, `docs/plans/fx4-formulas-in-fields.md`). A property's value can be worked
 out by a formula, as a spreadsheet's calculated column works out each row: a value that is a formula, a

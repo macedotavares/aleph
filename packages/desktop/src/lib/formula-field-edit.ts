@@ -7,7 +7,8 @@
 
 import { splitFormula } from '@aleph/shared'
 import { appendBodyPiece, chipBesideCursor, getCursorOffset, serializeEditorDOM, setCursorAt, setCursorBesideChip, setEditorContent } from './editor-dom.js'
-import { fieldChipSignatures, fieldRefTexts, holdsFormulaText, isFieldChip, FIELD_CHIP_CLASS } from './formula-field-dom.js'
+import { fieldChipSignatures, fieldRefTexts, holdsFormulaText, FIELD_CHIP_CLASS } from './formula-field-dom.js'
+import { isClosedFieldChip, openFieldChipKeyDown, settleOpenFieldChip } from './formula-field-open.js'
 import { appendBodyText, FORMULA_CHIP_CLASS } from './inline-formula-dom.js'
 import { insertInto } from './insert-link.js'
 
@@ -40,6 +41,8 @@ function offsetAfter(scope: HTMLElement, count: number): number {
 
 /** Draw `scope` again from its text when its chips no longer match it. */
 function repairScope(scope: HTMLElement, row: boolean): void {
+  // A chip opened in place whose reference a pick or a key changed closes first (backlog #1640).
+  settleOpenFieldChip(scope)
   const text = serializeEditorDOM(scope).replace(ZWSP_RE, '')
   const from = row ? (splitFormula(text)?.bodyFrom ?? text.length) : 0
   const wanted = fieldRefTexts(text, from)
@@ -99,15 +102,17 @@ function scopeAtCaret(el: HTMLElement): HTMLElement | null {
 /**
  * The keys beside a reference's chip (D6, D7), before the row's own: ← and →
  * cross it in one press, Backspace after it and Delete before it remove it
- * whole as typing does. True when the key was taken. Shift, Option and Cmd
+ * whole as typing does; a chip opened in place takes Enter, Tab, ↑ and ↓
+ * first (backlog #1640). True when the key was taken. Shift, Option and Cmd
  * arrows, a selection and a composition stay the browser's.
  */
 export function fieldChipKeyDown(el: HTMLElement, e: Keys): boolean {
+  if (openFieldChipKeyDown(el, e)) return true
   const side = SIDES[e.key]
   if (side === undefined || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || e.nativeEvent?.isComposing === true) return false
   if (window.getSelection()?.isCollapsed !== true) return false
   const scope = scopeAtCaret(el)
-  const chip = scope === null ? null : chipBesideCursor(scope, side, isFieldChip)
+  const chip = scope === null ? null : chipBesideCursor(scope, side, isClosedFieldChip)
   if (chip === null) return false
   e.preventDefault()
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

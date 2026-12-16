@@ -67,7 +67,7 @@ Shift+← once                    =⟦● Unit price⟧*[⟦● Quantity⟧]    
 Backspace after a chip          =⟦● Unit price⟧*▏                  (the whole reference goes; Cmd+Z brings the chip back)
 ```
 
-The chip never opens. The caret never stands inside it.
+At rest the chip is one piece: the caret stands beside it, never inside. It opens in place only on a double press, or Enter with it selected (backlog #1640, As built).
 
 ### While typing
 
@@ -113,7 +113,7 @@ Each is settled. The executor reopens none.
 
 **D5. Hidden marks use `font-size: 0`.** Reason: the characters stay in the accessibility tree, so a screen reader hears the reference as the stored text spells it, as today. No `aria-label` is added, so no label goes stale when a property is renamed, and no new string exists.
 
-**D6. Backspace after a chip and Delete before it remove the whole reference in one press**, through the editor's own insert path (`insertInto`), so it saves and undoes as typing. Reason: a link pill goes whole today (`deleteLinkBeforeCaret`, and the browser mid-sentence), and FX5's `removeChip` uses this path. Turning the chip back into `[@Price]` text would put back on screen what the item removes. This is not an open question.
+**D6. Backspace after a chip and Delete before it remove the whole reference in one press**, through the editor's own insert path (`insertInto`), so it saves and undoes as typing. Reason: a link pill goes whole today (`deleteLinkBeforeCaret`, and the browser mid-sentence), and FX5's `removeChip` uses this path. Turning the chip back into `[@Price]` text would put back on screen what the item removes. This is not an open question. *Note (backlog #1640, 2026-12-16):* Backspace still takes a chip whole and never turns it back to text. A chip now opens in place on a deliberate gesture of its own, a double press or Enter with it selected, as its text with the picker on it, so one reference can be swapped or edited; see As built, #1640.
 
 **D7. Plain ← and → beside a chip are handled in code (`chipBesideCursor` + `setCursorBesideChip`).** Reason: deterministic at every position, as file chips and FX5's chips are. Shift, Option and Cmd arrows, ↑ and ↓ stay the browser's.
 
@@ -476,3 +476,17 @@ Chromium alone already crossed and removed the chip whole; the handler of D6 and
 - The scanner also leaves out a space between an owner and its `[` (`L [L]`), which the parser reads: a spaced form, as the plan's own list has it.
 - Spec test 3 reads CHILDREN's chip from a sentence the file holds: the picker lists no property after `CHILDREN[` on a row with no tagged children. Spec test 8 opens a formula row's page from Home. A `]` picks a property only on its whole name (`[@quantity]`).
 - Not changed: a typed web address in a formula row is still linked as it is typed (`linkifyAfterInput`), and drawn as text at the next draw.
+
+### #1640: a chip opens in place (2026-12-16)
+
+The user, after trying #1562: "if i want to swap 'Unit price' for something else, i have to start the formula from scratch? ... chips must allow the user to edit the formula inside of them", then "make these chips behave as much as possible as other chips. maybe edit by double-clicking, like renaming an image or editing a clone's text", and "field names inside formula reference chips do not need to be clickable".
+
+- **The gesture is the one an image's chip and a clone share to edit in place: a double press** anywhere on the chip (the owner, the line, the property). The keyboard's is a clone's: **Enter with the chip selected**, a Shift+arrow selection holding the chip alone (arrows still cross a chip in one press, D7, so a reference chip has no selected state of its own). An image's chip takes Enter as its click; the clone's rule was taken, as the user named both and only the clone's opens an edit. Plain Enter beside a chip is the row's, as beside any other chip.
+- **The chip is one target.** Its pills take no pointer (`pointer-events: none`), show no hairline on hover and open no node; a single press puts the caret beside the chip, as on any atom of the text. Their `data-link-id` stays, so a rename still follows into the label.
+- **Open**: the chip keeps its ground and its place; it loses `contenteditable="false"` and takes `is-open`; its marks show (`[@`, `PARENT[@`, `invoice[`, `]`) in `--ink-faint`, THIS and the thin line go, the owner reads in the text's ink. The caret stands after the opening bracket and `FIELD_OPEN_EVENT` asks the formula's picker to read as a typed `[` does, so it lists the owner's properties.
+- **A pick** replaces the property the brackets hold after the caret (`fieldOpen` in `formula-assist.ts` now spans that link, and the pick's range counts it by its label). It goes in through the editor's insert, one undo step; the repair (`settleOpenFieldChip`, then `repairFieldChips`) closes the changed chip, draws it from its text and puts the caret after it. The stored text keeps its form: `[@[[id:…][Name]]]`.
+- **Closing** as an image's rename closes: Enter (with the picker shut) and Esc keep the chip as it stands, the caret after it; the caret stepping onto its edge or out of it, and the editor's blur, close it where the caret is. Esc is asked before the picker's, so one press closes both. Opening and closing change no text, so nothing is saved for them.
+- **A key typed in it** changes the reference: the repair draws the text as typed (a reference again as a chip, anything else as text and links), the caret where it was typed.
+- **Where**: a formula's row, a property's own formula, a formula in a value (all `useRowEditor`), a sentence's open formula (the chip's parent is the open body) and a formula's page title (`useTitleEditor`, `HoistTitle`). A chip in a sentence's closed formula does not open: the press opens the sentence first (FX5). A page's title has no picker (FX5 step 11), so a chip opened there shows its text for editing and Esc or Enter closes it.
+- **Code**: `lib/formula-field-open.ts` (open, close, settle, follow the selection, the keys, the double press), `hooks/useFieldChipOpening.ts` (its listeners in one editor); `editor-dom.ts` counts an open chip's characters one by one (`ATOMIC_ISLANDS` and `CLOSED_CHIP` leave it out), and `selection-atoms.ts` lets its pills take their own band.
+- **Tests**: `lib/formula-field-open.test.ts`, a case in `lib/formula-assist.test.ts`, and five tests in `e2e/formula-field-chips.spec.ts` (a double press and a pick with undo and redo and the value; Esc, Enter on a selected chip and a single press; a sentence's list chip; a page's title; the open chip's pixels).
