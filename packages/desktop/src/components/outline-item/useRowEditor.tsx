@@ -1,12 +1,13 @@
 // The row's editor: code block, keys, selection mention, tag input and mention.
 // Split out of OutlineItem.tsx (code health, CH3 step 4): the code is moved as it was.
 import { useCodeBlock } from '../../hooks/useCodeBlock.js'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useBlockEditor } from '../../hooks/useBlockEditor.js'
 import { canonicalTagName, displayTagName } from '@aleph/shared'
 import { historyStore, flushTextEdit, attachToTextEdit } from '../../services/history/index.js'
 import { localDataService, rawLocalDataService } from '../../services/local-data-service.js'
 import { serializeEditorDOM } from '../../lib/editor-dom.js'
+import { NO_INLINE_FORMULAS } from '../../lib/inline-formula-dom.js'
 import { useFormulaRow } from '../../hooks/useFormulaRow.js'
 import { useFormulaAssist } from '../../hooks/useFormulaAssist.js'
 import { useInlineFormulas } from '../../hooks/useInlineFormulas.js'
@@ -110,6 +111,12 @@ export function useRowEditor(
     divRef,
     bump,
   })
+
+  // A property's name draws `{=` as text and takes no chip (#1580), as a tag's does: set before the editor paints.
+  useLayoutEffect(() => {
+    if (isPropertyDefinition) divRef.current?.setAttribute(NO_INLINE_FORMULAS, '')
+    else divRef.current?.removeAttribute(NO_INLINE_FORMULAS)
+  }, [isPropertyDefinition, divRef])
 
   // A tag row's name when the user started editing it. On blur, a change is
   // a rename of the tag everywhere it is used, not just of this row.
@@ -237,13 +244,13 @@ export function useRowEditor(
   })
 
   useAutoRenamePills(divRef, item.block.id)
-  // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code or tag's name.
+  // A formula in the sentence, its value on its chip (FX5): where the text takes mentions, and is no formula, code, tag's name or property's name (#1580).
   const { onInlineFormulaKeyDown, inlineAssist } = useInlineFormulas({
     divRef,
     blockId: item.block.id,
     content: item.block.content,
     facts: item.facts?.inline,
-    on: decoration.mentions && !isFormula && !isCodeKind && !isTagBlock,
+    on: decoration.mentions && !isFormula && !isCodeKind && !isTagBlock && !isPropertyDefinition,
     editable: decoration.editors && !ctx.readOnly,
   })
   // The formula picker and the signature (FX3): a store per formula editor, its keys asked first.

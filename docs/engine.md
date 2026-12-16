@@ -1376,7 +1376,7 @@ holds the formula and never its value.
   (`readInlineFormulaAt` and `inlineFormulaSpans` in `link-spans.ts`, beside `linkEndAt`). A zero-width space
   between `{` and `=` makes a literal `{=`, and `escapeCodeBody` writes one inside inline code. A formula
   lives in the text of a row whose editor takes mentions: plain rows, tasks, quotes, a value that is a plain
-  row, a page's title. A formula row, a code block, a tag's name and a search node's query hold none
+  row, a page's title. A formula row, a code block, a tag's name, a property's name (#1580) and a search node's query hold none
   (`tokenize(content, { formulas: false })`, `takesInlineFormulas` in the window).
 - **The escapes.** `writeInline` writes a formula piece whole, then `escapeInlineFormulas`
   (`formula/inline.ts`) compares two readings of the heading by Org's span rule, Emacs's (links whole) and

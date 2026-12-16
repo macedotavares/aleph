@@ -244,3 +244,24 @@ test.describe('a row typed in Fields', () => {
     }
   })
 })
+
+test.describe('a property’s name takes no formulas (backlog #1580)', () => {
+  test('typing {= in the name stays text, drawn as text, and the file keeps it, its brace guarded', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Properties')
+      await page.locator('.outline-item-add-row').first().click()
+      await page.waitForTimeout(500)
+      await page.keyboard.type('size {=1+1}')
+      await expect(focusedRow(page).locator('.inline-formula')).toHaveCount(0)
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await page.waitForTimeout(1500)
+      expect(workspaceText(ws.dir)).toMatch(/\n\*+ size \{\u200b=1\+1\}\n/u)
+      const named = rowWithText(page, 'size {=1+1}')
+      await expect(named.locator('.inline-formula')).toHaveCount(0)
+    } finally {
+      await ws.close()
+    }
+  })
+})
