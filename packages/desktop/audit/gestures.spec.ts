@@ -16,6 +16,7 @@ import type { Page } from 'playwright'
 import { present } from '@aleph/shared'
 import { gotoSection } from '../e2e/workspace.js'
 import { invokeIn, openSession, saveRun, type Session } from './harness.js'
+import { pageSteps } from './page-steps.js'
 import { findTargets } from './targets.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'run'
@@ -708,7 +709,12 @@ test('the gestures', async () => {
       const row = s.page.locator('.outline-item-row[data-placement-id]', { has: s.page.locator(':focus') }).first()
       for (let i = 0; i < 3 && (await row.locator(':scope > .task-checkbox[aria-checked="false"]').count()) === 0; i++) await s.page.keyboard.press('Meta+Enter')
     }
-    await step('Tick done, a selection', () => s.page.locator('[data-action="selection.tick-done"]').click(), {
+    // The name has no comma: the budget tool splits AUDIT_ONLY on commas (backlog #1590).
+    await step('Tick done on a selection', async () => {
+      await s.page.locator('[data-action="selection.tick-done"]').click()
+      // Both rows ticked: the two tasks the set-up made read done.
+      await s.page.waitForFunction(() => document.querySelectorAll('.app-main .task-checkbox[aria-checked="true"]').length >= 2, null, { timeout: 60_000 })
+    }, {
       prepare: async () => {
         await onDay()
         await openTask('audit task one')
@@ -757,6 +763,9 @@ test('the gestures', async () => {
       },
     })
     await step('Remove tag from a selection', () => s.page.keyboard.press('Enter'), { prepare: () => pickerOpen('selection.remove-tag', '') })
+
+    // Page layouts, a calendar level's tag and an export (backlog #1590).
+    await pageSteps({ s, t, step, call, only: ONLY, openUrl, pause })
 
     // A gesture that saved is followed by its save's later work, `<gesture>, after` (harness.ts).
     // What comes from outside, and what runs with nothing pressed.
