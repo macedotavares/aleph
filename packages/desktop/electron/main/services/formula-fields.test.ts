@@ -331,6 +331,23 @@ describe('a property set by a formula', () => {
     expect(keeper.fact(ONE)).toEqual(num(13))
   })
 
+  it('reads each holder’s parent in its own formula, and hears a holder moved (#1576)', async () => {
+    const { ctx, keeper, step } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    updateBlock(ctx, TOTAL_FORMULA, formula(`=PARENT[@${link(PRICE, 'Price')}]+1`), null)
+    step()
+    const key = formulaCellKey(INV1, TOTAL)
+    // Invoices holds no Price: its value reads as 0.
+    expect(await everything(ctx, keeper, [key])).toMatchObject({ [key]: num(1) })
+    movePlacement(ctx, placementOf(INV1, LIST) ?? '', LOOSE, 'b')
+    expect(step()).toContain(key)
+    // Loose's Price is 7.
+    expect(await everything(ctx, keeper, [key])).toMatchObject({ [key]: num(8) })
+    const fresh = await freshKeeper()
+    expect(fresh.valuesOf(ctx, [key])).toEqual(keeper.valuesOf(ctx, [key]))
+  })
+
   it('gives its formula row no value of its own, and the row its own value once Set by is You again', async () => {
     const { ctx, keeper, step } = session()
     keeper.open(ctx)

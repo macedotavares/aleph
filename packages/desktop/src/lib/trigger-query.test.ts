@@ -81,6 +81,12 @@ describe('formulaAtQuery (FX3 2.1)', () => {
     expect(formulaAtQuery('=[[id:a][A]]+@Re', 16, ';')).toEqual({ index: 13, query: 'Re' })
   })
 
+  it('finds a # the same way, marked for the tags alone (#1576)', () => {
+    expect(formulaAtQuery('=ANCESTOR(#mee', 14, ';', '#')).toEqual({ index: 10, query: 'mee', tags: true })
+    expect(formulaAtQuery('=C#', 3, ';', '#')).toBeNull()
+    expect(formulaAtQuery('=ANCESTOR(#mee)', 15, ';', '#')).toBeNull()
+  })
+
   it('reads up to the caret', () => {
     expect(formulaAtQuery('=SUM(@Gro)', 9, ';')).toEqual({ index: 5, query: 'Gro' })
     expect(formulaAtQuery('=SUM(@Gro)', 5, ';')).toBeNull()
@@ -119,7 +125,7 @@ describe('the / that opens the row’s actions (K1)', () => {
   })
 })
 
-describe('the tag menu\'s Enter (your answer, 2026-11-22)', () => {
+describe("the tag menu's Enter (your answer, 2026-11-22)", () => {
   it('a # at a word start highlights the first tag, inside a word none while nothing is typed', () => {
     expect(findTriggerQuery('a row #', 7)).toMatchObject({ kind: 'tag', query: '', wordStart: true })
     expect(findTriggerQuery('a row#', 6)).toMatchObject({ kind: 'tag', query: '', wordStart: false })

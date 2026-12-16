@@ -11,8 +11,8 @@
 // answers.
 
 import type { Database } from 'better-sqlite3'
-import { FAVORITES_BLOCK_ID, FORMULA_KIND, LIBRARY_BLOCK_ID } from '@aleph/shared'
-import { DAYS_BLOCK_ID } from '@aleph/org'
+import { FAVORITES_BLOCK_ID, FORMULA_KIND, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type FormulaAncestor, type FormulaAncestorBy } from '@aleph/shared'
+import { DAYS_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { calendarBlockSql, calendarDayDate, dayIso } from './calendar-blocks.js'
 import { cellOf, type Cell } from './formula-cells.js'
@@ -353,4 +353,80 @@ export function firstPlace(db: Database, id: string): { parent: string; rowid: n
     { raw: true },
   ).get(id, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID) as [string, number, string] | undefined
   return row === undefined ? null : { parent: row[0], rowid: row[1], position: row[2] }
+}
+
+/** A chain read stops after this many levels: a guard against a ring of placements, past it the top (#1576, D5). */
+export const ANCESTOR_LEVELS = 100
+
+/** Each node's step up: its first place's parent, by `firstPlace`'s rule. */
+const STEP_UP =
+  'SELECT p.parent_id FROM placements p WHERE p.block_id = up.id AND p.parent_id IS NOT NULL AND p.parent_id NOT IN (@library, @favorites) ' +
+  'AND p.parent_id NOT IN (SELECT block_id FROM trash) ORDER BY p.created_at, p.rowid LIMIT 1'
+
+/** Whether node `x` carries a tag of `names`. */
+const CARRIES = (x: string) => `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = ${x} AND bt.tag IN (SELECT name FROM names))`
+
+/**
+ * The chain above `@node` in one statement (#1576, D17): each step the
+ * node's first place, to `@max` levels, to Root or to a node with no place;
+ * with `@tag`, stopping at the first node carrying a tag at or below it by
+ * Extends (the names read here, as `formula-tag-lists.ts` reads them), and
+ * with the tag's state and its lineage's blocks on every row.
+ */
+const CHAIN =
+  'WITH RECURSIVE ' +
+  `t(name) AS (SELECT b.content FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = '${TAGS_BLOCK_ID}' ` +
+  "WHERE b.id = @tag AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)), " +
+  'names(name) AS (SELECT name FROM t UNION SELECT l.tag FROM tag_lineage l JOIN t ON l.ancestor = t.name), ' +
+  'down(id) AS (SELECT @tag WHERE @tag IS NOT NULL UNION SELECT e.tag_id FROM tag_extends e JOIN down ON e.parent_id = down.id), ' +
+  `up(id, depth) AS (SELECT @node, 0 UNION ALL SELECT (${STEP_UP}), up.depth + 1 FROM up ` +
+  `WHERE up.id IS NOT NULL AND up.id != @root AND up.depth < @max AND (up.depth = 0 OR NOT ${CARRIES('up.id')})) ` +
+  `SELECT up.id, ${CARRIES('up.id')}, ` +
+  `(SELECT CASE WHEN b.id IN (SELECT block_id FROM trash) THEN 2 ELSE 1 END FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = '${TAGS_BLOCK_ID}' WHERE b.id = @tag AND b.content != ''), ` +
+  '(SELECT json_group_array(id) FROM down) FROM up ORDER BY up.depth'
+
+/** What a chain read found and walked: the node, or why none; the nodes walked below it (THIS first), those whose tags it checked, and the tag's lineage's blocks. */
+export interface AncestorRead {
+  readonly found: FormulaAncestor
+  readonly placed: readonly string[]
+  readonly tagged: readonly string[]
+  readonly lineage: readonly string[]
+}
+
+/** The node above `node` that `by` names, each step its first place, in one statement; Root and a node with no place are the top. */
+export function readAncestor(db: Database, node: string, by: FormulaAncestorBy): AncestorRead {
+  const tag = 'tag' in by ? by.tag : null
+  const levels = 'levels' in by ? by.levels : null
+  const max = levels === null ? ANCESTOR_LEVELS : Math.min(levels, ANCESTOR_LEVELS)
+  const rows = statement(db, CHAIN, { raw: true }).all({
+    node,
+    tag,
+    max,
+    root: ROOT_BLOCK_ID,
+    library: LIBRARY_BLOCK_ID,
+    favorites: FAVORITES_BLOCK_ID,
+  }) as ChainRow[]
+  const lineage = tag === null ? [] : (JSON.parse(rows[0]?.[3] ?? '[]') as string[])
+  const state = rows[0]?.[2] ?? null
+  if (tag !== null && state !== 1) return { found: { none: state === 2 ? 'gone' : 'not-a-tag' }, placed: [], tagged: [], lineage }
+  return { ...walkChain(rows, levels), lineage }
+}
+
+/** A row of the chain: a node, whether it carries the tag, the tag's state and its lineage's blocks. */
+type ChainRow = [string | null, number, number | null, string]
+
+/** The chain's rows walked up to the node `levels` up, or with none the first carrying the tag; Root and no place are the top. */
+function walkChain(rows: readonly ChainRow[], levels: number | null): Omit<AncestorRead, 'lineage'> {
+  const placed: string[] = []
+  const tagged: string[] = []
+  const none = levels === null ? 'untagged' : 'top'
+  for (const [depth, [id, carries]] of rows.entries()) {
+    if (id === null || id === ROOT_BLOCK_ID) break
+    if (depth > 0) {
+      if (levels === null) tagged.push(id)
+      if (levels === null ? carries === 1 : depth === levels) return { found: { node: id }, placed, tagged }
+    }
+    placed.push(id)
+  }
+  return { found: { none }, placed, tagged }
 }

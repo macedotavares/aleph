@@ -5,7 +5,15 @@
 // docs/plans/fx4-formulas-in-fields.md 2.15). Every example is invented.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { formatOrgLink, type FormulaCandidate, type FormulaCaret, type FormulaFieldCandidate, type FormulaPreview, type FormulaSlotShape } from '@aleph/shared'
+import {
+  formatOrgLink,
+  type FormulaCandidate,
+  type FormulaCaret,
+  type FormulaFieldAnswer,
+  type FormulaFieldCandidate,
+  type FormulaPreview,
+  type FormulaSlotShape,
+} from '@aleph/shared'
 import { getCursorOffset, insertContentAtCursor, selectOffsets, serializeEditorDOM, setCursorAt, setEditorContent } from './editor-dom.js'
 import { FORMULA_ASSIST_PAUSE_MS, FormulaAssist, type FormulaAssistCalls } from './formula-assist.js'
 import { openChip } from './inline-formula-edit.js'
@@ -30,21 +38,26 @@ function deferred<T>() {
 
 let el: HTMLDivElement
 let inserts: InsertDetail[]
-let asked: Array<{ query: string; slot: FormulaSlotShape; answer: ReturnType<typeof deferred<FormulaCandidate[]>> }>
+let asked: Array<{ query: string; slot: FormulaSlotShape; tags?: boolean; answer: ReturnType<typeof deferred<FormulaCandidate[]>> }>
 let previewed: Array<{ body: string; answer: ReturnType<typeof deferred<FormulaPreview>> }>
-let fieldsAsked: Array<{ of: NonNullable<FormulaCaret['field']>['of']; query: string; answer: ReturnType<typeof deferred<FormulaFieldCandidate[]>> }>
+let fieldsAsked: Array<{
+  of: NonNullable<FormulaCaret['field']>['of']
+  own: boolean
+  query: string
+  answer: ReturnType<typeof deferred<FormulaFieldCandidate[] | FormulaFieldAnswer>>
+}>
 let assist: FormulaAssist
 
 const calls: FormulaAssistCalls = {
   candidates: (args) => {
     const answer = deferred<FormulaCandidate[]>()
-    asked.push({ query: args.query, slot: args.slot, answer })
+    asked.push({ query: args.query, slot: args.slot, ...(args.tags === true ? { tags: true } : {}), answer })
     return answer.promise
   },
   fields: (args) => {
-    const answer = deferred<FormulaFieldCandidate[]>()
-    fieldsAsked.push({ of: args.of, query: args.query, answer })
-    return answer.promise
+    const answer = deferred<FormulaFieldCandidate[] | FormulaFieldAnswer>()
+    fieldsAsked.push({ of: args.of, own: args.own, query: args.query, answer })
+    return answer.promise.then((got) => (Array.isArray(got) ? { fields: got } : got))
   },
   preview: (args) => {
     const answer = deferred<FormulaPreview>()
@@ -480,12 +493,13 @@ describe('inside a field’s brackets (FX4)', () => {
     expect(serializeEditorDOM(el)).toBe(`=[@${formatOrgLink(PRICE, 'Price')}]*[@${formatOrgLink(QTY, 'Qty')}]`)
   })
 
-  it('writes no @ in the brackets after THIS', async () => {
+  it('writes the @ in the brackets after THIS, as one node’s own is written', async () => {
     type('=THIS[Pr')
     fieldsAsked[0]?.answer.resolve([price])
     await settle()
     expect(assist.key('Enter', false)).toBe(true)
-    expect(serializeEditorDOM(el)).toBe(`=THIS[${formatOrgLink(PRICE, 'Price')}]`)
+    // One node's own is written with its `@`, whatever opened the brackets (#1576, D10).
+    expect(serializeEditorDOM(el)).toBe(`=THIS[@${formatOrgLink(PRICE, 'Price')}]`)
   })
 
   it('puts the link alone before a ] already there, the caret after that ]', async () => {
@@ -554,6 +568,42 @@ describe('tags in the list (FX4)', () => {
     assist.key('ArrowDown', false)
     assist.key('Enter', false)
     expect(serializeEditorDOM(el)).toBe(`=SUM(${formatOrgLink('tag', 'invoice')}`)
+  })
+})
+
+describe('the nodes above (#1576)', () => {
+  it('asks for the parent’s own properties after PARENT[, and the pick writes the @', async () => {
+    type('=PARENT[')
+    expect(fieldsAsked.map((a) => [a.of, a.own])).toEqual([['parent', true]])
+    fieldsAsked[0]?.answer.resolve([price])
+    await settle()
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=PARENT[@${formatOrgLink(PRICE, 'Price')}]`)
+  })
+
+  it('asks for the rows’ properties where a list is taken, with no @', async () => {
+    type('=SUM(ANCESTOR(2)[')
+    expect(fieldsAsked.map((a) => [a.of, a.own])).toEqual([[{ ancestor: { levels: 2 } }, false]])
+  })
+
+  it('shows why when no node is there', async () => {
+    type('=PARENT[')
+    fieldsAsked[0]?.answer.resolve({ fields: [], missing: 'This node has no parent. Move it under another node.' })
+    await settle()
+    expect(picker()?.missing).toBe('This node has no parent. Move it under another node.')
+  })
+
+  it('opens the tags alone at a # where a tag fits, and a # elsewhere stays a character', async () => {
+    type('=ANCESTOR(#mee')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.map((a) => [a.query, a.tags])).toEqual([['mee', true]])
+    asked[0]?.answer.resolve([node('tag', 'meeting', { tag: true, rows: 4 })])
+    await settle()
+    assist.key('Enter', false)
+    expect(serializeEditorDOM(el)).toBe(`=ANCESTOR(${formatOrgLink('tag', 'meeting')}`)
+    type('="C#')
+    await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
+    expect(asked.filter((a) => a.tags === true)).toHaveLength(1)
   })
 })
 

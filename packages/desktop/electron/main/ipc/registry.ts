@@ -9,14 +9,35 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type FormulaSlotShape, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery, type SetFieldReceipt, type SetFieldRequest } from '@aleph/shared'
+import {
+  TRAIL_CONFIG,
+  checkRegistryArguments,
+  registryChecks,
+  type ActivityReport,
+  type BlockKind,
+  type BlockView,
+  type CaptureDraft,
+  type ClearedTemplateMark,
+  type FormulaSlotShape,
+  type GraphPlaces,
+  type HiddenBlockField,
+  type KeepTrailRequest,
+  type OwnTagRole,
+  type RebindText,
+  type RelabelReceipt,
+  type ReplaceTrailPathRequest,
+  type RestoreReceipt,
+  type SearchQuery,
+  type SetFieldReceipt,
+  type SetFieldRequest,
+} from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
 import * as tips from '../services/tips.js'
 import * as formulaKept from '../services/formula-kept.js'
 import * as formulaCandidates from '../services/formula-candidates.js'
-import { formulaFieldCandidates, type FormulaFieldOf } from '../services/formula-field-candidates.js'
+import { formulaFieldAnswer, type FormulaFieldOf } from '../services/formula-field-candidates.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
@@ -138,10 +159,11 @@ const UNCHECKED: Record<string, Handler> = {
   settle_labels: (c, x) => labels.settleLabels(c, a(x, 'id')),
   keep_device_text: (c, x) => textCopy.keepOtherDeviceText(c, a(x, 'id'), a(x, 'text')),
   take_relabel_receipt: (c, x) => labels.takeRelabelReceipt(c.db, a(x, 'id')),
-  restore_labels: (c, x) => { labels.restoreLabels(c, a<RelabelReceipt>(x, 'receipt')) },
+  restore_labels: (c, x) => {
+    labels.restoreLabels(c, a<RelabelReceipt>(x, 'receipt'))
+  },
   may_have_other_names: (c, x) => otherNames.mayHaveOtherNames(c, a(x, 'id')),
-  set_other_names: (c, x) =>
-    otherNames.setOtherNames(c, a(x, 'id'), a<string[]>(x, 'names'), a<Array<{ from: string; to: string }>>(x, 'renamed')),
+  set_other_names: (c, x) => otherNames.setOtherNames(c, a(x, 'id'), a<string[]>(x, 'names'), a<Array<{ from: string; to: string }>>(x, 'renamed')),
   make_main_name: (c, x) => otherNames.makeMainName(c, a(x, 'id'), a(x, 'name')),
   restore_names: (c, x) => otherNames.restoreNames(c, a(x, 'id'), a(x, 'content'), a<string[]>(x, 'names')),
   set_block_note: (c, x) => blockEdits.setBlockNote(c, a(x, 'id'), a(x, 'note')),
@@ -149,52 +171,74 @@ const UNCHECKED: Record<string, Handler> = {
   get_block_tags: (c, x) => tagBlocks.getBlockTags(c, a(x, 'blockId')),
   add_tag: (c, x) => tagEdits.addTag(c, a(x, 'blockId'), a(x, 'tag')),
   remove_tag: (c, x) => tagEdits.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
-  rename_tag: (c, x) => { tagEdits.renameTag(c, a(x, 'oldName'), a(x, 'newName')) },
+  rename_tag: (c, x) => {
+    tagEdits.renameTag(c, a(x, 'oldName'), a(x, 'newName'))
+  },
   delete_tag: (c, x) => tagEdits.deleteTag(c, a(x, 'tag')),
   // A tag's delete redone and undone, a call each (EA15b part 3).
   remove_tag_from_blocks: (c, x) => tagEdits.removeTagFromBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
   add_tag_to_blocks: (c, x) => tagEdits.addTagToBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
-  put_tag_back_on_blocks: (c, x) => { tagEdits.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')) },
+  put_tag_back_on_blocks: (c, x) => {
+    tagEdits.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items'))
+  },
   // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
   clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),
-  restore_template_marks: (c, x) => { tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')) },
-  unbind_typed_field_row: (c, x) => { typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound')) },
+  restore_template_marks: (c, x) => {
+    tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks'))
+  },
+  unbind_typed_field_row: (c, x) => {
+    typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound'))
+  },
   get_tag_usage: (c, x) => tagEdits.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => tagBlocks.getOrCreateTagBlock(c, a(x, 'tag')),
-  list_tag_colors: c => tagColors.listTagColors(c),
+  list_tag_colors: (c) => tagColors.listTagColors(c),
   get_link_tags: (c, x) => rowFacts.linkTags(c, a(x, 'ids')),
   get_list_counts: (c, x) => rowFacts.listCounts(c, a(x, 'ids')),
-  list_file_nodes: c => assetLinks.listFileNodes(c),
-  list_calendar_days: c => calendarBlocks.calendarDays(c),
+  list_file_nodes: (c) => assetLinks.listFileNodes(c),
+  list_calendar_days: (c) => calendarBlocks.calendarDays(c),
   // Each id's value as a link to it yields it, a formula's kept (FX2).
   read_formula_values: (c, x) => formulaKept.readFormulaValues(c, a<string[]>(x, 'ids')),
   // The formula picker's nodes, pointing's fits, a highlighted candidate's sum (FX3).
-  formula_candidates: (c, x) => formulaCandidates.formulaCandidates(c, a(x, 'self'), a(x, 'query'), a<FormulaSlotShape>(x, 'slot')),
+  formula_candidates: (c, x) => formulaCandidates.formulaCandidates(c, a(x, 'self'), a(x, 'query'), a<FormulaSlotShape>(x, 'slot'), x.tags === true),
   formula_fits: (c, x) => formulaCandidates.formulaFits(c, a(x, 'self'), a<FormulaSlotShape>(x, 'slot'), a<string[]>(x, 'ids')),
   formula_preview: (c, x) => formulaCandidates.formulaPreview(c, a(x, 'self'), a(x, 'body'), a<boolean | undefined>(x, 'inline') === true),
   // The properties a field's brackets offer (FX4).
-  formula_fields: (c, x) => formulaFieldCandidates(c, a(x, 'self'), a<FormulaFieldOf>(x, 'of'), a(x, 'query')),
+  formula_fields: (c, x) => formulaFieldAnswer(c, { self: a(x, 'self'), of: a<FormulaFieldOf>(x, 'of'), own: x.own === true, query: a(x, 'query') }),
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
-  set_tag_color: (c, x) => { tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color')) },
-  get_clippings_tag: c => tagClippings.getClippingsTag(c),
-  get_calendar_tags: c => calendarTags.getCalendarTags(c.db),
-  set_clippings_tag: (c, x) => { tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId')) },
-  set_own_tag_role: (c, x) => { ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId')) },
+  set_tag_color: (c, x) => {
+    tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color'))
+  },
+  get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
+  get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),
+  set_clippings_tag: (c, x) => {
+    tagClippings.setClippingsTag(c, a<string | null>(x, 'tagId'))
+  },
+  set_own_tag_role: (c, x) => {
+    ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId'))
+  },
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
-  set_tag_child_tag: (c, x) => { tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')) },
+  set_tag_child_tag: (c, x) => {
+    tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId'))
+  },
   child_places: (c, x) => childRows.childPlaces(c, a(x, 'parentId')),
   // What a row made under each block takes from its tags, read ahead for
   // Enter, a paste and a Duplicate at the key (P4): null where it takes nothing.
-  made_under: (c, x) => Object.fromEntries(a<string[]>(x, 'ids').map(id => [id, outlineEdit.madeUnder(c, id)])),
+  made_under: (c, x) => Object.fromEntries(a<string[]>(x, 'ids').map((id) => [id, outlineEdit.madeUnder(c, id)])),
   get_tag_extends: (c, x) => tagExtends.getTagExtends(c, a(x, 'tagId')),
   set_tag_extends: (c, x) => tagExtends.setTagExtends(c, a(x, 'tagId'), a(x, 'parents')),
   get_inherited_tag_fields: (c, x) => tagExtends.getInheritedTagFields(c, a(x, 'tag')),
   get_tag_task: (c, x) => tagTasks.getTagTask(c, a(x, 'tagId')),
   set_tag_task: (c, x) => tagTasks.setTagTask(c, a(x, 'tagId'), a(x, 'setting')),
-  undo_tag_task: (c, x) => { tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt')) },
-  restore_task_fields: (c, x) => { tagTasks.restoreTaskFields(c, a(x, 'snapshots')) },
-  undo_repeat: (c, x) => { taskRepeat.undoRepeat(c, a(x, 'receipt')) },
+  undo_tag_task: (c, x) => {
+    tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt'))
+  },
+  restore_task_fields: (c, x) => {
+    tagTasks.restoreTaskFields(c, a(x, 'snapshots'))
+  },
+  undo_repeat: (c, x) => {
+    taskRepeat.undoRepeat(c, a(x, 'receipt'))
+  },
   search_blocks: (c, x) => blockSearch.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blockSearch.recentBlocks(c),
   find_property_owner: (c, x) => blockReads.findPropertyOwner(c, a(x, 'blockId')),
@@ -206,12 +250,13 @@ const UNCHECKED: Record<string, Handler> = {
   remove_schema_property: (c, x) => tagSchema.removeSchemaProperty(c, a(x, 'tag'), a(x, 'key')),
   add_tag_property: (c, x) => tagSchema.addTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
   remove_tag_property: (c, x) => tagSchema.removeTagProperty(c, a(x, 'tag'), a(x, 'propertyId')),
-  update_tag_property_required: (c, x) =>
-    { tagSchema.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required')) },
-  reorder_tag_properties: (c, x) =>
-    { tagSchema.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')) },
-  get_missing_required_props: (c, x) =>
-    tagSchema.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
+  update_tag_property_required: (c, x) => {
+    tagSchema.updateTagPropertyRequired(c, a(x, 'tag'), a(x, 'propertyId'), a(x, 'required'))
+  },
+  reorder_tag_properties: (c, x) => {
+    tagSchema.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds'))
+  },
+  get_missing_required_props: (c, x) => tagSchema.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blockProperties.getBlockProperties(c, a(x, 'blockId')),
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => entriesWindow.readInverseRelationsKept(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),
@@ -222,56 +267,68 @@ const UNCHECKED: Record<string, Handler> = {
   replace_trail_path: (c, x) => trailKeep.replaceTrailPath(c, a<ReplaceTrailPathRequest>(x, 'request')),
   get_trail: (c, x) => trailKeep.getTrail(c, a(x, 'id')),
   get_kept_trails: (c, x) => trailKeep.getKeptTrails(c, a(x, 'from'), a(x, 'to')),
-  add_property_value: (c, x) =>
-    blockProperties.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a<string | undefined>(x, 'id')),
-  set_date_property_value: (c, x) =>
-    { dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat')) },
+  add_property_value: (c, x) => blockProperties.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a<string | undefined>(x, 'id')),
+  set_date_property_value: (c, x) => {
+    dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat'))
+  },
   // Whether a tick can happen on a block, so its Date values offer a repeat (DT4).
   can_tick: (c, x) => tagTasks.canTick(c.db, a(x, 'blockId')),
   rebind_property_value_ref: (c, x) =>
-    valueRemoval.rebindValue(c, a(x, 'valueId'), a(x, 'newRefBlockId'), a(x, 'label'), a<boolean | undefined>(x, 'fromTrash') === true, a<RebindText | undefined>(x, 'text') ?? {}),
+    valueRemoval.rebindValue(
+      c,
+      a(x, 'valueId'),
+      a(x, 'newRefBlockId'),
+      a(x, 'label'),
+      a<boolean | undefined>(x, 'fromTrash') === true,
+      a<RebindText | undefined>(x, 'text') ?? {},
+    ),
   // The rows' toolbar over a selection (#112): its tags and fields, and a field set on them.
   selection_facts: (c, x) => selectionFields.selectionFacts(c, a(x, 'blockIds')),
   set_field_on_blocks: (c, x) => selectionFields.setFieldOnBlocks(c, a<SetFieldRequest>(x, 'request')),
-  undo_set_field_on_blocks: (c, x) => { selectionFields.undoSetFieldOnBlocks(c, a<SetFieldReceipt>(x, 'receipt')) },
+  undo_set_field_on_blocks: (c, x) => {
+    selectionFields.undoSetFieldOnBlocks(c, a<SetFieldReceipt>(x, 'receipt'))
+  },
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
-  restore_removed_value: (c, x) =>
-    valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
+  restore_removed_value: (c, x) => valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
   hide_block_field: (c, x) => blockProperties.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
-  show_block_field: (c, x) => { blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')) },
-  unhide_block_field: (c, x) => { blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')) },
-  reorder_property_values: (c, x) =>
-    { blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')) },
+  show_block_field: (c, x) => {
+    blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId'))
+  },
+  unhide_block_field: (c, x) => {
+    blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt'))
+  },
+  reorder_property_values: (c, x) => {
+    blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds'))
+  },
   get_block_row: (c, x) => resultRows.getBlockRow(c, a(x, 'blockId')),
   get_property_value_counts: (c, x) => search.getPropertyValueCounts(c, a(x, 'propertyId')),
-  get_property_value_suggestions: (c, x) =>
-    propertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
-  create_property_definition: (c, x) =>
-    propertyDefinitions.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
-  update_property_definition: (c, x) =>
-    propertyDefinitions.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
+  get_property_value_suggestions: (c, x) => propertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
+  create_property_definition: (c, x) => propertyDefinitions.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
+  update_property_definition: (c, x) => propertyDefinitions.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
   // A field's heading and part-of switch for one tag (docs/plans/inverse-by-tag.md).
-  set_tag_field_setting: (c, x) =>
-    tagFieldSettings.setTagFieldSetting(c, a(x, 'propertyId'), a(x, 'tag'), a(x, 'patch')),
+  set_tag_field_setting: (c, x) => tagFieldSettings.setTagFieldSetting(c, a(x, 'propertyId'), a(x, 'tag'), a(x, 'patch')),
   // A default set on a field in use offers to fill the empty fields of the
   // blocks already tagged (TASKS.md, your answer of 2026-10-13).
   count_field_default_fill: (c, x) => fieldDefaults.countFieldDefaultFill(c, a(x, 'propertyId')),
   fill_field_default: (c, x) => fieldDefaults.fillFieldDefault(c, a(x, 'propertyId')),
-  delete_property_definition: (c, x) => { propertyDefinitions.deletePropertyDefinition(c, a(x, 'id')) },
+  delete_property_definition: (c, x) => {
+    propertyDefinitions.deletePropertyDefinition(c, a(x, 'id'))
+  },
   get_options_container: (c, x) => propertyDefinitions.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => typedFieldRows.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
   promote_adhoc_key: (c, x) => adhoc.promoteAdhocKey(c, a(x, 'key')),
-  unpromote_adhoc_key: (c, x) => { adhoc.unpromoteAdhocKey(c, a(x, 'receipt')) },
+  unpromote_adhoc_key: (c, x) => {
+    adhoc.unpromoteAdhocKey(c, a(x, 'receipt'))
+  },
   search_field_candidates: (c, x) => typedFieldRows.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
-  get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
+  get_property_definitions: (c) => propertyDefinitions.getPropertyDefinitions(c),
   get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),
-  get_or_create_today: c => calendarDates.getOrCreateToday(c),
+  get_or_create_today: (c) => calendarDates.getOrCreateToday(c),
   // The first workspace's tips again, from Settings (#72): Org text the window pastes.
   tips_text: (c, x) => tips.tipsText(c, a(x, 'title')),
-  peek_today: c => calendarDates.peekToday(c),
-  get_or_create_date: (c, x) =>
-    calendarDates.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
+  peek_today: (c) => calendarDates.peekToday(c),
+  get_or_create_date: (c, x) => calendarDates.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
   get_day_rows: (c, x) => dayRows.getDayRows(c, a(x, 'year'), a(x, 'month')),
   is_calendar_block: (c, x) => calendarBlocks.isCalendarBlock(c.db, a(x, 'blockId')),
 
@@ -280,7 +337,9 @@ const UNCHECKED: Record<string, Handler> = {
   get_child_under: (c, x) => childRows.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
   get_children_of: (c, x) => childRows.getChildrenOf(c, a(x, 'parentIds')),
   read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads')),
-  hold_filter_row: (c, x) => { listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row')) },
+  hold_filter_row: (c, x) => {
+    listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row'))
+  },
   // A connection's step undone or redone (docs/plans/mcp-and-api.md): an
   // undo as you, a redo as its app.
   apply_connection_ops: (c, x) => connectionTools.applyStepOps(c, a(x, 'ops'), a<string | null>(x, 'app')),
@@ -291,11 +350,16 @@ const UNCHECKED: Record<string, Handler> = {
   get_named_places: (c) => places.namedPlaces(c),
   // The Map's pins (docs/plans/map-section.md, part 2): all, or those a change set named.
   map_pins: (c, x) => placePins.readPins(c, (x as { ids?: string[] } | undefined)?.ids),
-  set_place_quiet: (c, x) => { places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')) },
+  set_place_quiet: (c, x) => {
+    places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet'))
+  },
   placements_under: (c, x) => childRows.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => childRows.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
-    placementEdits.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), { isReference: a(x, 'isReference'), placementId: a(x, 'placementId') }),
+    placementEdits.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), {
+      isReference: a(x, 'isReference'),
+      placementId: a(x, 'placementId'),
+    }),
   place_on_day: (c, x) => placeOnDay(c, a(x, 'blockId'), a(x, 'year'), a(x, 'month'), a(x, 'day')),
   // A gesture's move fills a field from the row above, and its undo takes
   // the fill away (docs/plans/field-from-parent.md).
@@ -312,7 +376,9 @@ const UNCHECKED: Record<string, Handler> = {
         ...(typeof x['unfill'] === 'string' ? { unfill: x['unfill'] } : {}),
       },
     ),
-  remove_placement: (c, x) => { placementEdits.removePlacement(c, a(x, 'placementId')) },
+  remove_placement: (c, x) => {
+    placementEdits.removePlacement(c, a(x, 'placementId'))
+  },
   // A row's gesture as the window made it at the key (P4): one transaction, refused whole.
   apply_outline_edit: (c, x) => outlineEdit.applyOutlineEdit(c, a(x, 'edit')),
   // The lists as they would read after an edit, written and rolled back: read ahead (P4).
@@ -321,11 +387,15 @@ const UNCHECKED: Record<string, Handler> = {
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   delete_renderings: (c, x) => deleteRenderings(c, a(x, 'placementIds')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
-  undissolve_library_node: (c, x) => { libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')) },
+  undissolve_library_node: (c, x) => {
+    libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt'))
+  },
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). The copy is
   // the synchronous 'aleph:copy-rows-sync' in ./index.ts.
   paste_rows: (c, x) => pasteRows.pasteRows(c, a(x, 'request')),
-  undo_paste_rows: (c, x) => { pasteRows.undoPasteRows(c, a(x, 'receipt')) },
+  undo_paste_rows: (c, x) => {
+    pasteRows.undoPasteRows(c, a(x, 'receipt'))
+  },
   redo_paste_rows: (c, x) => pasteRows.redoPasteRows(c, a(x, 'receipt')),
   duplicate_rows: (c, x) => pasteRows.duplicateRows(c, a(x, 'request')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
@@ -344,74 +414,96 @@ const UNCHECKED: Record<string, Handler> = {
       a(x, 'propertyOffset'),
       a(x, 'currentParentId'),
     ),
-  get_unlinked_mentions: (c, x) =>
-    entriesWindow.readUnlinkedMentionsKept(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
+  get_unlinked_mentions: (c, x) => entriesWindow.readUnlinkedMentionsKept(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
   mentions_unlinked: (c, x) => unlinkedMentions.mentionsUnlinked(c, a(x, 'blockId'), a(x, 'ids')),
-  convert_to_clone: (c, x) =>
-    clones.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
-  reify_placement_to_wrapper: (c, x) =>
-    clones.reifyPlacementToWrapper(c, a(x, 'placementId')),
+  convert_to_clone: (c, x) => clones.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
+  reify_placement_to_wrapper: (c, x) => clones.reifyPlacementToWrapper(c, a(x, 'placementId')),
   get_block_ancestors: (c, x) => breadcrumbs.getBlockAncestors(c, a(x, 'blockId')),
   get_block_breadcrumbs: (c, x) => breadcrumbs.getBlockBreadcrumbs(c, a(x, 'blockId')),
   pin_block: (c, x) => favorites.pinBlock(c, a(x, 'blockId')),
-  unpin_block: (c, x) => { favorites.unpinBlock(c, a(x, 'blockId')) },
-  get_pinned_blocks: c => favorites.getPinnedBlocks(c),
+  unpin_block: (c, x) => {
+    favorites.unpinBlock(c, a(x, 'blockId'))
+  },
+  get_pinned_blocks: (c) => favorites.getPinnedBlocks(c),
 
   // --- trash ----------------------------------------------------------------
-  trash_block: (c, x) => { trash.trashBlock(c, a(x, 'blockId')) },
+  trash_block: (c, x) => {
+    trash.trashBlock(c, a(x, 'blockId'))
+  },
   // From the trash, or made again from what an undo took away (take-away.ts).
   restore_block: (c, x) => takeAway.bringBack(c, a(x, 'blockId')),
   take_away_made: (c, x) => {
     takeAway.beginTaking(c.db)
     return takeAway.takeAwayMade(c, a(x, 'blockId'))
   },
-  restore_template_declines: (c, x) => { templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources')) },
-  trash_blocks: (c, x) => { trash.trashBlocks(c, a(x, 'blockIds')) },
-  restore_blocks: (c, x) => { trash.restoreBlocks(c, a(x, 'blockIds')) },
-  restore_removed_row: (c, x) => { restoreRemovedRow(c, a(x, 'row')) },
+  restore_template_declines: (c, x) => {
+    templateDeclines.restoreTemplateDeclines(c, a(x, 'blockId'), a<string[]>(x, 'sources'))
+  },
+  trash_blocks: (c, x) => {
+    trash.trashBlocks(c, a(x, 'blockIds'))
+  },
+  restore_blocks: (c, x) => {
+    trash.restoreBlocks(c, a(x, 'blockIds'))
+  },
+  restore_removed_row: (c, x) => {
+    restoreRemovedRow(c, a(x, 'row'))
+  },
   // The Trash view (TV1): what the trash holds, from the index (EA4).
   read_trash_windows: (c, x) => trashView.readTrashWindows(c, a(x, 'windows')),
-  delete_for_good: (c, x) => { trashView.deleteForGood(c, a(x, 'ids')) },
-  empty_trash: c => { trashView.emptyTrash(c) },
+  delete_for_good: (c, x) => {
+    trashView.deleteForGood(c, a(x, 'ids'))
+  },
+  empty_trash: (c) => {
+    trashView.emptyTrash(c)
+  },
   is_block_trashed: (c, x) => trash.isBlockTrashed(c, a(x, 'blockId')),
 
   // --- graph ----------------------------------------------------------------
-  open_graph: c => graphKept.openGraph(c, changeSeq()),
+  open_graph: (c) => graphKept.openGraph(c, changeSeq()),
   graph_names: (c, x) => graphKept.graphNames(c, a<number[]>(x, 'slots')),
   graph_slots: (c, x) => graphKept.graphSlots(c, a<string[]>(x, 'ids')),
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
   save_graph_places: (c, x) => saveGraphPlaces(c, a<GraphPlaces>(x, 'places'), everythingSeq()),
-  clear_graph_positions: c => { graphKept.clearGraphPositions(c) },
+  clear_graph_positions: (c) => {
+    graphKept.clearGraphPositions(c)
+  },
 
   // --- attachments (A2, docs/plans/attachments.md) ---------------------------
   get_asset_width: (c, x) => assetWidths.getAssetWidth(c, a(x, 'blockId'), a(x, 'path')),
-  set_asset_width: (c, x) =>
-    { assetWidths.setAssetWidth(c, a(x, 'blockId'), a(x, 'path'), x['width'] as number | null) },
+  set_asset_width: (c, x) => {
+    assetWidths.setAssetWidth(c, a(x, 'blockId'), a(x, 'path'), x['width'] as number | null)
+  },
 
   // --- search nodes ---------------------------------------------------------
-  set_block_kind: (c, x) => { search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind')) },
+  set_block_kind: (c, x) => {
+    search.setBlockKind(c, a(x, 'blockId'), a<BlockKind | null>(x, 'kind'))
+  },
   // --- code blocks (C3) ------------------------------------------------------
-  set_code_header: (c, x) => { codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header')) },
+  set_code_header: (c, x) => {
+    codeBlocks.setCodeHeader(c, a(x, 'blockId'), a<string | null>(x, 'header'))
+  },
   // --- clippings from a PDF (MD2) --------------------------------------------
   clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place'), a(x, 'path')),
   list_clippings: (c, x) => clippings.listClippings(c, a(x, 'path'), a<string | null>(x, 'hostId')),
-  list_clipping_ids: c => clippings.listClippingIds(c),
+  list_clipping_ids: (c) => clippings.listClippingIds(c),
   get_search_query: (c, x) => searchQueries.readSearchQuery(c, a(x, 'blockId')),
-  set_search_query: (c, x) =>
-    { searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')) },
+  set_search_query: (c, x) => {
+    searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query'))
+  },
   // --- Cmd+F (S3): Matches, then By meaning ----------------------------------
   // Cmd+F's one list: the text search and the meaning index, merged.
   search_all: (c, x) => globalSearch.searchAll(c, a(x, 'query'), a(x, 'limit')),
   semantic_status: (c) => semantic.semanticStatus(c),
   // --- the devices that share the workspace (EA13c) ---------------------------
   list_devices: (c) => devices.listDevices(c),
-  execute_search_query: (c, x) =>
-    search.readSearchResults(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+  execute_search_query: (c, x) => search.readSearchResults(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
 
   // --- a list's view (V1, docs/plans/views.md) --------------------------------
   get_block_view: (c, x) => views.getBlockView(c.db, a(x, 'blockId')),
-  set_block_view: (c, x) => { views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view')) },
+  set_block_view: (c, x) => {
+    views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view'))
+  },
   view_field_ids: (c, x) => viewFields.viewFieldIds(c, a(x, 'blockId')),
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
@@ -422,7 +514,7 @@ const UNCHECKED: Record<string, Handler> = {
 
   // --- the activity log -----------------------------------------------------
   record_activity_event: (c, x) => c.activity?.report(a<ActivityReport>(x, 'report')),
-  get_record_activity: c => c.activity?.isRecording() ?? false,
+  get_record_activity: (c) => c.activity?.isRecording() ?? false,
   set_record_activity: (c, x) => c.activity?.setRecording(a<boolean>(x, 'on')),
   list_recent_nodes: (c, x) => sidebar.recentNodes(c, a<number>(x, 'limit')),
 
@@ -430,8 +522,8 @@ const UNCHECKED: Record<string, Handler> = {
   // Always the live workspace's, history open or not (`ipc/index.ts`).
   history_versions: (c, x) => nodeHistory.nodeVersions(c, a(x, 'blockId')),
   history_open: (c, x) => c.versions?.openVersion(a(x, 'commit'), a(x, 'blockId')) ?? null,
-  history_close: c => c.versions?.closeAll(),
-  history_cut: c => c.cutVersion?.(),
+  history_close: (c) => c.versions?.closeAll(),
+  history_cut: (c) => c.cutVersion?.(),
   // A block as it is today, read while a past version is in view (history_
   // calls answer from the live workspace): a past page's path names an
   // ancestor the version doesn't hold by its name today. Null when gone.
@@ -452,8 +544,12 @@ const UNCHECKED: Record<string, Handler> = {
       version.close()
     }
   },
-  history_undo_restore: (c, x) => { nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before') },
-  history_redo_restore: (c, x) => { nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after') },
+  history_undo_restore: (c, x) => {
+    nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before')
+  },
+  history_redo_restore: (c, x) => {
+    nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after')
+  },
 }
 
 /**

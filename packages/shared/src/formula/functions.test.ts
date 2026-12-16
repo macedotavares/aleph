@@ -24,14 +24,15 @@ const TABLE: Record<string, string[]> = {
   SUMIF: ['list: list, any', 'criterion: value, any', 'sum list: list, any, optional'],
   COUNTIF: ['list: list, any', 'criterion: value, any'],
   TODAY: [],
+  ANCESTOR: ['levels or tag: value, level'],
 }
 
 describe('FORMULA_SIGNATURES', () => {
   it('gives every argument of every function what it takes', () => {
-    for (const f of FORMULA_SIGNATURES) for (const a of f.args) expect(['number', 'test', 'any']).toContain(a.takes)
+    for (const f of FORMULA_SIGNATURES) for (const a of f.args) expect(['number', 'test', 'any', 'level']).toContain(a.takes)
   })
 
-  it('lists the sixteen functions of the table', () => {
+  it('lists the sixteen functions of the table, and ANCESTOR (#1576)', () => {
     expect(FORMULA_SIGNATURES.map((f) => f.name).sort()).toEqual(Object.keys(TABLE).sort())
   })
 

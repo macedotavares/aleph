@@ -123,6 +123,26 @@ describe('formulaStoredText and formulaShownText', () => {
     expect(formulaStoredText('=[@unit price]*[@sum]', DOT)).toBe('=[@unit price]*[@sum]')
   })
 
+  it('keeps PARENT, ANCESTOR and a node’s own field through the escape and back (#1576)', () => {
+    const meeting = formatOrgLink('m1', 'meeting')
+    const date = formatOrgLink('d1', 'Date')
+    const pairs: Array<[string, string]> = [
+      [`=parent[@${date}]*2`, `=PARENT[@${date}]*2`],
+      [`=ancestor(${meeting})[@${date}]+7`, `=ANCESTOR(${meeting})[@${date}]+7`],
+      ['=ancestor(2)[@*due*]', '=ANCESTOR(2)[@*due*]'],
+      [`=this[@${date}]+${status}[@${date}]`, `=THIS[@${date}]+${status}[@${date}]`],
+    ]
+    for (const options of [DOT, COMMA]) {
+      for (const [typed, shown] of pairs) {
+        const stored = formulaStoredText(typed, options)
+        expect(formulaShownText(stored, options)).toBe(shown)
+        expect(formulaStoredText(shown, options)).toBe(stored)
+        expect(shape(parseFormula(stored, FILE_FORMULA_OPTIONS)?.body)).toEqual(shape(parseFormula(shown, options)?.body))
+        expect(readsMarkup(stored)).toBe(false)
+      }
+    }
+  })
+
   it('stores the same text whichever mark it was typed at', () => {
     expect(formulaStoredText('=ROUND(1,25;1)', COMMA)).toBe(formulaStoredText('=ROUND(1.25,1)', DOT))
   })

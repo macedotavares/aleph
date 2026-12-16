@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { FormulaWhy } from '../types/formula.js'
 import { formulaOptionsFor } from './canonical.js'
-import { FORMULA_FUNCTIONS } from './functions.js'
+import { FORMULA_SIGNATURES } from './functions.js'
 import { FORMULA_WORDS, parseFormula } from './parse.js'
 import { ERRORS, fail } from './values.js'
-import { errorDetail, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, formulaErrorWords } from './words.js'
+import { ancestorMissingWords, errorDetail, FORMULA_FUNCTION_WORDS, FORMULA_WORD_WORDS, formulaErrorWords } from './words.js'
 
 const DOT = formulaOptionsFor('.')
 
@@ -24,6 +24,9 @@ const WHYS: Array<[FormulaWhy, Parameters<typeof fail>[0]]> = [
   ['field-gone', '#REF!'],
   ['unknown-field', '#NAME?'],
   ['per-node', '#VALUE!'],
+  ['no-ancestor', '#REF!'],
+  ['untagged', '#REF!'],
+  ['not-a-level', '#NUM!'],
 ]
 
 /** The words no copy holds: the tone rules' intensifiers and antitheses. */
@@ -35,8 +38,9 @@ function detailOf(text: string) {
 
 describe('the picker’s descriptions (FX3)', () => {
   it('describe every function', () => {
-    for (const name of FORMULA_FUNCTIONS.keys()) expect(FORMULA_FUNCTION_WORDS[name], name).toMatch(/\S/u)
-    expect(Object.keys(FORMULA_FUNCTION_WORDS).sort()).toEqual([...FORMULA_FUNCTIONS.keys()].sort())
+    const names = FORMULA_SIGNATURES.map((f) => f.name)
+    for (const name of names) expect(FORMULA_FUNCTION_WORDS[name], name).toMatch(/\S/u)
+    expect(Object.keys(FORMULA_FUNCTION_WORDS).sort()).toEqual([...names].sort())
   })
 
   it('describe every word but THIS, and TRUE and FALSE', () => {
@@ -128,5 +132,35 @@ describe('formulaErrorWords', () => {
     }
     const text = '=THIS[[[id:a][Price]]]'
     expect(errorDetail(text, parseFormula(text, DOT))).toEqual({})
+  })
+})
+
+describe('the words for the nodes above (#1576)', () => {
+  const meeting = '[[id:m1][meeting]]'
+  const words = (text: string): string => {
+    const parsed = parseFormula(text, DOT)
+    const detail = errorDetail(text, parsed)
+    const why = detail.tag === undefined ? 'no-ancestor' : 'untagged'
+    return formulaErrorWords(why === 'untagged' ? ERRORS.untagged : ERRORS.noAncestor, detail)
+  }
+
+  it('names the count, or the parent, of the first PARENT or ANCESTOR', () => {
+    expect(words('=PARENT[@Rate]')).toBe('This node has no parent. Move it under another node.')
+    expect(words('=ANCESTOR(5)')).toBe('Fewer than 5 levels are above this node. Use a smaller count.')
+    expect(words('=ANCESTOR(1+4)')).toBe('Fewer levels are above this node than ANCESTOR counts. Use a smaller count.')
+    expect(errorDetail('=ANCESTOR(5)+PARENT', parseFormula('=ANCESTOR(5)+PARENT', DOT)).levels).toBe(5)
+  })
+
+  it('names the tag of the first ANCESTOR by a tag', () => {
+    expect(words(`=ANCESTOR(${meeting})[@Date]+7`)).toBe('No node above this one carries #meeting. Tag one, or move this node under one.')
+  })
+
+  it('says a count must be whole and 1 or more', () => {
+    expect(formulaErrorWords(ERRORS.notALevel)).toBe('ANCESTOR takes a whole number of levels, 1 or more: 1 is the parent.')
+  })
+
+  it('gives the picker’s empty list the same words', () => {
+    expect(ancestorMissingWords('no-ancestor', { levels: 1 })).toBe('This node has no parent. Move it under another node.')
+    expect(ancestorMissingWords('untagged', { tag: 'meeting' })).toBe(words(`=ANCESTOR(${meeting})`))
   })
 })

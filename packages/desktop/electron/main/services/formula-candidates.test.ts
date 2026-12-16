@@ -52,6 +52,8 @@ const PLACES: readonly FormulaSlotShape[] = [
   { shape: 'either', takes: 'number' },
   { shape: 'either', takes: 'test' },
   { shape: 'either', takes: 'any' },
+  // ANCESTOR's count (#1576).
+  { shape: 'value', takes: 'level' },
 ]
 
 const ctx0 = (): Ctx => ({ db, requestOrgSync: () => {} })
@@ -350,6 +352,13 @@ describe('the formula picker’s nodes', () => {
     }
     expect(tagsOf(formulaCandidates(ctx, self, 'groceries', NUMBER))).toEqual([])
     expect(tagsOf(formulaCandidates(ctx, self, '', { shape: 'list', takes: 'number' }))).toEqual([])
+    // A `#` where a tag fits: the tags alone, every one with nothing typed, as in ANCESTOR's place (#1576).
+    const level = { shape: 'value', takes: 'level' } as const
+    const every = formulaCandidates(ctx, self, '', level, true)
+    expect(every.every((c) => c.tag === true)).toBe(true)
+    expect(every[0]).toEqual(expect.objectContaining({ label: 'groceries_run', rows: 2 }))
+    expect(every.map((c) => c.rows)).toEqual(every.map((c) => c.rows).sort((x, y) => (y ?? 0) - (x ?? 0)))
+    expect(formulaCandidates(ctx, self, 'groc', level, true).every((c) => c.tag === true)).toBe(true)
   })
 
   it('list a tag once, as its tag row with its nodes counted, in its block’s place where the block fits as a node too (backlog #1567)', async () => {

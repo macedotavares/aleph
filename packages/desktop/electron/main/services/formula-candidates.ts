@@ -105,9 +105,11 @@ function home(ctx: Ctx, place: ReturnType<typeof firstPlace>) {
  * with the prefilter and the number rows under its first hits; for `@` with
  * nothing typed, the rows beside the formula.
  */
-export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: FormulaSlotShape): FormulaCandidate[] {
+export function formulaCandidates(ctx: Ctx, self: string, query: string, slot: FormulaSlotShape, tagsAlone = false): FormulaCandidate[] {
   const keeper = ctx.formulas
   if (keeper === undefined) return []
+  // A `#` typed where a tag fits: the tags alone, every one with nothing typed (#1576).
+  if (tagsAlone) return tagCandidates(ctx, query.trim(), slot, true)
   const skip = new Set([self, ...keeper.dependentsOf(self)])
   const places = placesOf(ctx.db, self)
   const own = places.rows
@@ -183,16 +185,16 @@ const TAGS =
  * up to 20 with their counts: a link to a tag stands for the nodes that
  * carry it. The block search leaves tags out, so they are read here, in one
  * statement after the counts settle, and matched by name as a tag picker
- * matches them. None for nothing typed.
+ * matches them. None for nothing typed, unless `all`: then the tags most
+ * carried first.
  */
-function tagCandidates(ctx: Ctx, typed: string, slot: FormulaSlotShape): FormulaCandidate[] {
-  if (typed === '' || fitAs(TAG_FIT, slot) === null) return []
+function tagCandidates(ctx: Ctx, typed: string, slot: FormulaSlotShape, all = false): FormulaCandidate[] {
+  if ((typed === '' && !all) || fitAs(TAG_FIT, slot) === null) return []
   // A read of the counts settles them first, as every reader does.
   settleCounts(ctx.db)
   const tags = statement(ctx.db, TAGS, { raw: true }).all() as Array<[string, string, number]>
-  return rankByWords(tags, typed, ([, name]) => name.replace(/_/g, ' '), 0)
-    .slice(0, CANDIDATES)
-    .map(({ item: [id, name, rows] }) => ({ id, label: name, as: 'link', ancestors: [], tags: [], rows, tag: true }))
+  const ranked = typed === '' ? [...tags].sort((a, b) => b[2] - a[2]) : rankByWords(tags, typed, ([, name]) => name.replace(/_/g, ' '), 0).map((r) => r.item)
+  return ranked.slice(0, CANDIDATES).map(([id, name, rows]): FormulaCandidate => ({ id, label: name, as: 'link', ancestors: [], tags: [], rows, tag: true }))
 }
 
 /** A tag as the fit rule reads it: where a list is taken, carriers or none. */

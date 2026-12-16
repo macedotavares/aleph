@@ -42,6 +42,7 @@ import {
   FORMULA_SIGNATURES,
   FORMULA_WORD_WORDS,
   WordMatch,
+  fitAs,
   formatOrgLink,
   formulaSlotAt,
   linkSpans,
@@ -97,6 +98,8 @@ export interface FormulaAssistPicker {
   readonly highlight: number
   /** Whether the main process has answered for what is typed: with `@` and no row, the empty state shows once it has. */
   readonly answered: boolean
+  /** Inside a field's brackets that read a node above that isn't there (#1576): why, for the empty list. */
+  readonly missing: string | null
   /** A list's sum, by its row's key, once highlighted and worked out. */
   readonly previews: ReadonlyMap<string, FormulaPreview>
 }
@@ -120,11 +123,12 @@ export interface FormulaAssistCalls {
 const CALLS: FormulaAssistCalls = { candidates: formulaCandidates, fields: formulaFields, preview: formulaPreview }
 
 /** What is open at the caret: the word or the `@query` a pick replaces, in canonical offsets, at a place or inside a field's brackets. */
-type Open = { readonly at: boolean; readonly from: number; readonly caret: number; readonly end: number; readonly query: string } & (
-  | { readonly slot: FormulaSlotShape; readonly field: null }
-  /** `lead`: the `@` a pick writes before the link, in THIS's brackets opened by a `[` alone. */
-  | { readonly slot: null; readonly field: FieldOf; readonly lead: '' | '@' }
-)
+type Open = { readonly at: boolean; readonly from: number; readonly caret: number; readonly end: number; readonly query: string } &
+  /** `tags`: opened by a `#`, the tags alone (#1576). */
+  (| { readonly slot: FormulaSlotShape; readonly field: null; readonly tags?: true }
+    /** `lead`: the `@` a pick writes before the link, in brackets that read one node's own opened by a `[` alone; `own`, whether they do (#1576). */
+    | { readonly slot: null; readonly field: FieldOf; readonly own: boolean; readonly lead: '' | '@' }
+  )
 
 const CLOSED: FormulaAssistSnapshot = { picker: null, signature: null, slot: null }
 
@@ -146,6 +150,8 @@ export class FormulaAssist {
   private caretShown = 0
   private nodes: readonly FormulaCandidate[] = []
   private fields: readonly FormulaFieldCandidate[] = []
+  /** Why the node the brackets read isn't there (#1576): the empty list's words. */
+  private missing: string | null = null
   /** What `nodes` answer, and what was last asked. */
   private answeredFor: string | null = null
   private askedFor: string | null = null
@@ -333,8 +339,7 @@ export class FormulaAssist {
     const caret = this.lead.length + head.length
     const options = this.options()
     const place = formulaSlotAt(this.text, caret, options)
-    const at = formulaAtQuery(this.text, caret, options.separator)
-    const atSlot = at === null ? null : formulaSlotAt(this.text, at.index, options).slot
+    const { at, atSlot } = atQuery(this.text, caret, options)
     const open = place.field === null ? openAt(place.word, place.slot, at, atSlot, caret) : fieldOpen(this.text, place.field, caret)
     return { caret, options, place, at, atSlot, open }
   }
@@ -359,6 +364,7 @@ export class FormulaAssist {
       this.stopCalls()
       this.nodes = []
       this.fields = []
+      this.missing = null
       this.answeredFor = null
       this.askedFor = null
       this.previews = new Map()
@@ -370,6 +376,7 @@ export class FormulaAssist {
     if (was === null || placeKey(was) !== placeKey(open) || was.at !== open.at || (was.query === '' && open.query !== '')) {
       this.nodes = []
       this.fields = []
+      this.missing = null
       this.answeredFor = null
     }
     if (was?.query !== open.query || was.from !== open.from) this.highlight = 0
@@ -393,11 +400,14 @@ export class FormulaAssist {
       this.nodeTimer = null
       const call =
         open.field === null
-          ? this.calls.candidates({ self: this.self, query: open.query, slot: open.slot }).then((found) => {
+          ? this.calls.candidates({ self: this.self, query: open.query, slot: open.slot, ...(open.tags === true ? { tags: true } : {}) }).then((found) => {
               answer(() => (this.nodes = found))
             })
-          : this.calls.fields({ self: this.self, of: open.field, query: open.query }).then((found) => {
-              answer(() => (this.fields = found))
+          : this.calls.fields({ self: this.self, of: open.field, own: open.own, query: open.query }).then((found) => {
+              answer(() => {
+                this.fields = found.fields
+                this.missing = found.missing ?? null
+              })
             })
       call.catch(() => {
         // why: the picker keeps the rows it shows; the next key asks again. A held `]` goes in as typed.
@@ -478,6 +488,7 @@ export class FormulaAssist {
       words: words.length,
       highlight: Math.min(this.highlight, Math.max(0, rows.length - 1)),
       answered: this.answeredFor === this.askedFor,
+      missing: field ? this.missing : null,
       previews: this.previews,
     }
     return was !== null && samePicker(was, now) ? was : { ...now, previews: new Map(this.previews) }
@@ -493,9 +504,28 @@ function samePicker(was: FormulaAssistPicker, now: FormulaAssistPicker): boolean
     was.anchor === now.anchor &&
     was.highlight === now.highlight &&
     was.answered === now.answered &&
+    was.missing === now.missing &&
     was.previews.size === now.previews.size &&
     was.rows === now.rows
   )
+}
+
+/** A tag as the fit rule reads it: where a tag fits, a `#` opens the tags (#1576). */
+const TAG_FIT = { cell: 'text', rows: 0, search: false, tag: true } as const
+
+/**
+ * The `@` or the `#` the caret is typing after, whichever is nearer, with
+ * the place it stands at: a `#` only where a tag fits, such as ANCESTOR's
+ * argument or a list's place (#1576); elsewhere it is a character.
+ */
+function atQuery(text: string, caret: number, options: FormulaOptions): { at: FormulaAtQuery | null; atSlot: FormulaSlotShape | null } {
+  const mention = formulaAtQuery(text, caret, options.separator)
+  const hash = formulaAtQuery(text, caret, options.separator, '#')
+  const hashSlot = hash === null ? null : formulaSlotAt(text, hash.index, options).slot
+  if (hash !== null && hashSlot !== null && fitAs(TAG_FIT, hashSlot) !== null && (mention === null || hash.index > mention.index)) {
+    return { at: hash, atSlot: hashSlot }
+  }
+  return { at: mention, atSlot: mention === null ? null : formulaSlotAt(text, mention.index, options).slot }
 }
 
 /** What is open at the caret: an `@query` at an open place, else a word typed at one. */
@@ -506,7 +536,10 @@ function openAt(
   atSlot: FormulaSlotShape | null,
   caret: number,
 ): Open | null {
-  if (at !== null) return atSlot === null ? null : { at: true, from: at.index, caret, end: caret, query: at.query, slot: atSlot, field: null }
+  if (at !== null) {
+    if (atSlot === null) return null
+    return { at: true, from: at.index, caret, end: caret, query: at.query, slot: atSlot, field: null, ...(at.tags === true ? { tags: true as const } : {}) }
+  }
   if (word === null || slot === null) return null
   return { at: false, from: word.from, caret, end: word.end, query: word.text, slot, field: null }
 }
@@ -525,13 +558,10 @@ function fieldOpen(text: string, field: NonNullable<FormulaCaret['field']>, care
     query: field.word,
     slot: null,
     field: field.of,
-    lead: field.of === 'this' && !marked && !afterThis(text, from) ? '@' : '',
+    own: field.own,
+    // One node's own is written `[@…]` whatever opened the brackets, so the stored text says which (#1576, D10).
+    lead: field.own && !marked ? '@' : '',
   }
-}
-
-/** Whether the brackets ending before `from` follow the word THIS, which names whose they are itself. */
-function afterThis(text: string, from: number): boolean {
-  return /THIS\s*\[\s*$/iu.test(text.slice(0, from))
 }
 
 function collapsed(): boolean {
@@ -552,11 +582,11 @@ function slotKey(slot: FormulaSlotShape): string {
 /** The place a word is typed at: a slot's shape, or whose properties the brackets read. */
 function placeKey(open: Open): string {
   if (open.field === null) return slotKey(open.slot)
-  return `field:${typeof open.field === 'string' ? open.field : open.field.link}`
+  return `field:${open.own ? '@' : ''}${typeof open.field === 'string' ? open.field : JSON.stringify(open.field)}`
 }
 
 function askKey(open: Open): string {
-  return `${open.at ? '@' : ''}${placeKey(open)}:${open.query}`
+  return `${open.at ? '@' : ''}${open.field === null && open.tags === true ? '#' : ''}${placeKey(open)}:${open.query}`
 }
 
 function wordRows(word: string, slot: FormulaSlotShape, separator: ';' | ','): FormulaAssistRow[] {

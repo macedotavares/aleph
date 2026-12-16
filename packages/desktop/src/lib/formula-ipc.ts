@@ -7,7 +7,7 @@ import type {
   BlockWithPlacement,
   FormulaCandidate,
   FormulaCaret,
-  FormulaFieldCandidate,
+  FormulaFieldAnswer,
   FormulaPointFit,
   FormulaPreview,
   FormulaSlotShape,
@@ -20,8 +20,8 @@ export async function readFormulaValues(ids: string[]): Promise<Record<string, K
   return invoke<Record<string, KeptFormula>>('read_formula_values', { ids })
 }
 
-/** The nodes that fit `slot` for what is typed (`query`, empty for `@` alone), up to 20, with their values; never `self` or a formula reading it. */
-export async function formulaCandidates(args: { self: string; query: string; slot: FormulaSlotShape }): Promise<FormulaCandidate[]> {
+/** The nodes that fit `slot` for what is typed (`query`, empty for `@` alone), up to 20, with their values; never `self` or a formula reading it. `tags`: the tags alone, for a `#` (#1576). */
+export async function formulaCandidates(args: { self: string; query: string; slot: FormulaSlotShape; tags?: boolean }): Promise<FormulaCandidate[]> {
   return invoke<FormulaCandidate[]>('formula_candidates', args)
 }
 
@@ -35,9 +35,14 @@ export async function formulaPreview(args: { self: string; body: string; inline?
   return invoke<FormulaPreview>('formula_preview', args)
 }
 
-/** The properties a field's brackets offer for what is typed in them, up to 20 (FX4 2.15): THIS's and a single node's with their values. */
-export async function formulaFields(args: { self: string; of: NonNullable<FormulaCaret['field']>['of']; query: string }): Promise<FormulaFieldCandidate[]> {
-  return invoke<FormulaFieldCandidate[]>('formula_fields', args)
+/** The properties a field's brackets offer for what is typed in them, up to 20 (FX4 2.15): THIS's and a single node's with their values; `own`, one node's own (#1576), and why a node above isn't there. */
+export async function formulaFields(args: {
+  self: string
+  of: NonNullable<FormulaCaret['field']>['of']
+  own: boolean
+  query: string
+}): Promise<FormulaFieldAnswer> {
+  return invoke<FormulaFieldAnswer>('formula_fields', args)
 }
 
 /** The formula of a property set by one, written as `=` last under its definition; null when it has one. */

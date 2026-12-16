@@ -64,6 +64,7 @@ import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, 
 import { Pass } from './formula-pass.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
+import { KeptAncestors } from './formula-ancestors.js'
 import { readAcross, snapshotFormula } from './formula-snapshot-reads.js'
 import { WriteHold } from './write-hold.js'
 import type { Ctx, FieldsAcross } from './context.js'
@@ -99,6 +100,8 @@ export class FormulaKeeper implements KeeperReads {
   private readonly byValue = new Readers()
   private readonly byList = new Readers()
   private readonly byClock = new Set<string>()
+  /** Who reads the nodes above them (#1576). */
+  private readonly ancestors = new KeptAncestors()
   /** The properties read, and the cells of the properties set by a formula (FX4). */
   private readonly fields = new KeptFields()
   /** The lists' computed property columns (FX4 2.13). */
@@ -238,7 +241,7 @@ export class FormulaKeeper implements KeeperReads {
   }
 
   /** What the keeper holds, counted: for tests and the perf run, which hold a preview to keeping nothing. */
-  sizes(): { formulas: number; lists: number; cells: number; byValue: number; byList: number; fieldCells: number; columns: number; inlineCells: number } {
+  sizes() {
     return {
       formulas: this.formulas.size,
       lists: this.kept.all.size,
@@ -248,6 +251,7 @@ export class FormulaKeeper implements KeeperReads {
       fieldCells: this.fields.count(),
       columns: this.columns.count(),
       inlineCells: this.inline.size(),
+      ancestors: this.ancestors.size,
     }
   }
 
@@ -264,6 +268,7 @@ export class FormulaKeeper implements KeeperReads {
     const now = rows.length > 0 ? this.takeFormulaRows(ctx, rows, pass) : new Map<string, FormulaRead>()
     const named = [...new Set([...changes.blocks, ...changes.places])]
     const { cells, again } = this.takeNamed(changes, named, pass)
+    this.ancestors.take(changes, (id) => pass.mark(id))
     for (const f of this.inline.take(ctx.db, named, new Set(changes.places), (id) => pass.mark(id))) this.setReads(f, null)
     const defs = this.fields.take(ctx.db, changes, rows, now, (id) => pass.mark(id))
     this.columns.dropDefs(this.kept.all.values(), defs, (f) => {
@@ -821,6 +826,7 @@ export class FormulaKeeper implements KeeperReads {
     this.byValue.clear()
     this.byList.clear()
     this.byClock.clear()
+    this.ancestors.clear()
     this.direct.clear()
     this.fields.reset()
     this.columns.reset()
@@ -924,6 +930,7 @@ export class FormulaKeeper implements KeeperReads {
     for (const node of reads.values) this.byValue[keep](node, id)
     for (const node of reads.lists) this.byList[keep](node, id)
     if (reads.clock) this.byClock[add ? 'add' : 'delete'](id)
+    if (reads.ancestry !== undefined) this.ancestors.index(id, reads.ancestry, add)
     this.fields.index(id, reads, add)
   }
 

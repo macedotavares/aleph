@@ -92,7 +92,7 @@ describe('wordCandidates', () => {
   })
 
   it('gives words after functions, each group in alphabetical order', () => {
-    expect(names('A', { shape: 'either', takes: 'number' })).toEqual(['ABS', 'AVERAGE', 'ABOVE'])
+    expect(names('A', { shape: 'either', takes: 'number' })).toEqual(['ABS', 'ANCESTOR', 'AVERAGE', 'ABOVE'])
   })
 
   it('leaves out a function giving a test in a number place', () => {
@@ -109,24 +109,43 @@ describe('wordCandidates', () => {
 
   it('gives the lists alone in a list place', () => {
     expect(wordCandidates('', { shape: 'list', takes: 'any' })).toEqual([
+      { kind: 'function', name: 'ANCESTOR' },
       { kind: 'word', name: 'ABOVE' },
       { kind: 'word', name: 'CHILDREN' },
+      { kind: 'word', name: 'PARENT' },
     ])
   })
 
   it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
     const all = names('', { shape: 'either', takes: 'test' })
-    expect(all).toHaveLength(15 + 4)
-    expect(all.slice(15)).toEqual(['ABOVE', 'CHILDREN', 'FALSE', 'TRUE'])
+    expect(all).toHaveLength(16 + 5)
+    expect(all.slice(16)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).not.toContain('TODAY')
   })
 
   it('gives everything but THIS in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(16 + 2)
+    expect(all).toHaveLength(17 + 3)
+    expect(all).toContain('PARENT')
+    expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')
     expect(all).not.toContain('CHILDREN')
     expect(names('TH', { shape: 'value', takes: 'any' })).toEqual([])
+  })
+
+  it('gives PARENT and ANCESTOR in every place, since each stands where a link stands (#1576)', () => {
+    for (const [, slot] of PLACES) expect(names('', slot)).toEqual(expect.arrayContaining(['PARENT', 'ANCESTOR']))
+    expect(names('PA', { shape: 'value', takes: 'number' })).toEqual(['PARENT'])
+  })
+
+  it('takes numbers, formulas and tags in ANCESTOR’s argument (#1576)', () => {
+    const level = { shape: 'value', takes: 'level' } as const
+    expect(fitAs({ cell: 'number', rows: 0, search: false }, level)).toBe('link')
+    expect(fitAs({ cell: 'formula', rows: 0, search: false }, level)).toBe('link')
+    expect(fitAs({ cell: 'text', rows: 3, search: false }, level)).toBeNull()
+    expect(fitAs({ cell: 'date', rows: 0, search: false }, level)).toBeNull()
+    expect(fitAs({ cell: 'text', rows: 4, search: false, tag: true }, level)).toBe('link')
+    expect(fitAs({ cell: 'text', rows: 4, search: false, tag: true }, { shape: 'value', takes: 'number' })).toBeNull()
   })
 
   it('never gives THIS', () => {

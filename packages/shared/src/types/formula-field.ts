@@ -14,3 +14,13 @@ export interface FormulaFieldCandidate {
   /** The value it holds on the node the brackets read, for THIS and a single node: shown faint beside it. */
   readonly value?: KeptFormula
 }
+
+/**
+ * What the picker's call for a field's brackets answers (#1576): the
+ * properties offered, and, where the brackets read a node above that isn't
+ * there (`PARENT[` at the top), the words that say why, for the empty list.
+ */
+export interface FormulaFieldAnswer {
+  readonly fields: readonly FormulaFieldCandidate[]
+  readonly missing?: string
+}

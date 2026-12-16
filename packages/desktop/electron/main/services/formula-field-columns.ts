@@ -264,9 +264,19 @@ interface ColumnReads {
   clock: boolean
   holders: Set<string>
   defs: Set<string>
+  /** What the rows' reads of the nodes above walked (#1576): every row's own node among them, so a move works the column out again. */
+  ancestry: { placed: Set<string>; tagged: Set<string>; lineage: Set<string> }
 }
 
-const noReads = (): ColumnReads => ({ values: new Set(), lists: new Set(), whole: new Set(), clock: false, holders: new Set(), defs: new Set() })
+const noReads = (): ColumnReads => ({
+  values: new Set(),
+  lists: new Set(),
+  whole: new Set(),
+  clock: false,
+  holders: new Set(),
+  defs: new Set(),
+  ancestry: { placed: new Set(), tagged: new Set(), lineage: new Set() },
+})
 
 /** What a batch of rows read: the column's reads, and those of them new with the batch, for the keeper to index alone. */
 export interface BuiltReads {
@@ -303,6 +313,13 @@ function addRow(
   add('whole', row.whole, false)
   add('holders', row.holders, true)
   add('defs', row.defs, true)
+  for (const part of ['placed', 'tagged', 'lineage'] as const) {
+    for (const id of row[part]) {
+      if (union.ancestry[part].has(id)) continue
+      union.ancestry[part].add(id)
+      added.ancestry[part].add(id)
+    }
+  }
   if (ran.clock && !union.clock) union.clock = added.clock = true
 }
 

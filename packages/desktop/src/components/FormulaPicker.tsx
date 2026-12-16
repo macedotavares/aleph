@@ -61,6 +61,7 @@ function groupLabels(rows: readonly Row[]): Map<number, string> {
 /** What the list says when it holds nothing: for an `@`, and inside a field's brackets once answered. */
 function emptyWords(picker: FormulaAssistPicker): string {
   if (!picker.field) return 'No nodes fit here.'
+  if (picker.missing !== null) return picker.missing
   return picker.query === '' ? 'This node has no properties.' : `No properties match “${picker.query}”.`
 }
 

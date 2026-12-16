@@ -22,9 +22,11 @@ function lisp(n: FormulaNode): string {
     case 'word':
       return n.word
     case 'field':
-      return `(field ${lisp(n.of)} ${n.field.label})`
+      return `(field${n.own === true && n.of.from !== n.of.to ? '@' : ''} ${lisp(n.of)} ${n.field.label})`
     case 'field-name':
-      return `(field ${lisp(n.of)} ?${n.name})`
+      return `(field${n.own === true && n.of.from !== n.of.to ? '@' : ''} ${lisp(n.of)} ?${n.name})`
+    case 'ancestor':
+      return `(ANCESTOR ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
     case 'call':
       return `(${n.name} ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
     case 'missing':
@@ -179,6 +181,48 @@ describe('parseFormula: references', () => {
     if (body?.kind !== 'binary') return
     expect(text.slice(body.left.from, body.left.to)).toBe(rent)
     expect(text.slice(body.right.from, body.right.to)).toBe('12')
+  })
+})
+
+describe('parseFormula: the nodes above (#1576)', () => {
+  const price = formatOrgLink('p1', 'Price')
+
+  it('reads PARENT as a word in any case, and a node’s own field after an owner', () => {
+    expect(tree('=parent')).toBe('PARENT')
+    expect(tree(`=PARENT[@${price}]`)).toBe('(field@ PARENT Price)')
+    expect(tree(`=PARENT[${price}]`)).toBe('(field PARENT Price)')
+    expect(tree('=Parent[@Unit price]*2')).toBe('(* (field@ PARENT ?Unit price) 2)')
+    expect(tree(`=THIS[@${price}]`)).toBe('(field@ THIS Price)')
+    expect(tree(`=${rent}[@${price}]`)).toBe('(field@ [Rent] Price)')
+  })
+
+  it('reads ANCESTOR(…) as a reference a field may follow', () => {
+    expect(tree('=ANCESTOR(2)')).toBe('(ANCESTOR 2)')
+    expect(tree('=ancestor(2)')).toBe('(ANCESTOR 2)')
+    expect(tree(`=ANCESTOR(${rent})[@${price}]`)).toBe('(field@ (ANCESTOR [Rent]) Price)')
+    expect(tree(`=ANCESTOR(1+1)[@${price}]+7`)).toBe('(+ (field@ (ANCESTOR (+ 1 1)) Price) 7)')
+    expect(tree('=ANCESTOR()')).toBe('(ANCESTOR)')
+    expect(tree('=ANCESTOR')).toBe('?ANCESTOR')
+  })
+
+  it('marks `[@` as one node’s own, and keeps every span', () => {
+    const text = `=ANCESTOR(2)[@${price}]`
+    const body = parseFormula(text, DOT)?.body
+    if (body?.kind !== 'field') throw new Error('no field')
+    expect(body.own).toBe(true)
+    expect(text.slice(body.from, body.to)).toBe(text.slice(1))
+    expect(text.slice(body.of.from, body.of.to)).toBe('ANCESTOR(2)')
+    const short = parseFormula(`=[@${price}]`, DOT)?.body
+    expect(short?.kind === 'field' ? short.own : undefined).toBe(true)
+    const plain = parseFormula(`=PARENT[${price}]`, DOT)?.body
+    expect(plain?.kind === 'field' ? plain.own : 'no field').toBeUndefined()
+  })
+
+  it('stops where no one node is named, or the brackets stay open', () => {
+    expect(tree(`=CHILDREN[@${price}]`)).toBe('error at 9')
+    expect(tree(`=ABOVE[@${price}]`)).toBe('error at 6')
+    expect(tree(`=ANCESTOR(2)[@${price}`)).toBe(`error at ${14 + price.length}`)
+    expect(tree(`=[@${price}][@${price}]`)).toBe(`error at ${4 + price.length}`)
   })
 })
 

@@ -39,17 +39,21 @@ const listedSql = (b: string) => `(${b}.kind = 'search' OR EXISTS (SELECT 1 FROM
 export function formulaFitSql(slot: FormulaSlotShape, b: string): string {
   if (slot.shape === 'list') return listedSql(b)
   if (slot.takes === 'any') return '1'
+  // ANCESTOR's count: a number or a formula (#1576); its tags come from the tags' own read.
+  if (slot.takes === 'level') return `(${numberSql(b)} OR ${formulaSql(b)})`
   if (slot.takes === 'number') return `(${numberSql(b)} OR ${dateSql(b)} OR ${formulaSql(b)} OR ${listedSql(b)})`
   if (slot.shape === 'either') return `(${numberSql(b)} OR ${booleanSql(b)} OR ${formulaSql(b)} OR ${listedSql(b)})`
   return `(${numberSql(b)} OR ${booleanSql(b)} OR ${formulaSql(b)})`
 }
 
 /**
- * The search's condition for `slot`: what may fit, and in a test place the
- * nodes with rows too, whose rows the picker reads for numbers.
+ * The search's condition for `slot`: what may fit, and in a test place and
+ * ANCESTOR's count the nodes with rows too, whose rows the picker reads for
+ * numbers.
  */
 export function formulaSearchSql(slot: FormulaSlotShape, b: string): string {
   if (slot.shape === 'value' && slot.takes === 'test') return `(${numberSql(b)} OR ${booleanSql(b)} OR ${formulaSql(b)} OR ${listedSql(b)})`
+  if (slot.shape === 'value' && slot.takes === 'level') return `(${numberSql(b)} OR ${formulaSql(b)} OR ${listedSql(b)})`
   return formulaFitSql(slot, b)
 }
 

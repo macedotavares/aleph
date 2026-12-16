@@ -23,12 +23,16 @@ export interface ErrorDetail {
   readonly unlinked?: string
   /** `unknown-field`: the first name typed in a field's brackets with no link (FX4). */
   readonly fieldName?: string
+  /** `no-ancestor`: the count of the first PARENT or ANCESTOR(n) in the formula, 1 for PARENT; null when it is worked out (#1576). */
+  readonly levels?: number | null
+  /** `untagged`: the label of the first ANCESTOR(tag)'s tag (#1576). */
+  readonly tag?: string
 }
 
 /** The longest stretch of the formula's text a parse error quotes. */
 const REST_LENGTH = 12
 
-const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field'>, string>> = {
+const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unknown-field' | 'no-ancestor' | 'untagged'>, string>> = {
   arguments: 'A function here is given too many or too few values.',
   'not-a-number': 'A value here isn’t a number. Link a node that holds one.',
   'list-as-value': 'A link here stands for its children. SUM(…) adds them up.',
@@ -41,6 +45,7 @@ const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unk
   'lists-differ': 'SUMIF’s two lists differ in length.',
   'field-gone': 'A property this formula reads is in the Trash. Bring it back, or link another.',
   'per-node': 'A property’s formula here works out a value for each node, so it has none of its own.',
+  'not-a-level': 'ANCESTOR takes a whole number of levels, 1 or more: 1 is the parent.',
 }
 
 /**
@@ -64,6 +69,7 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
   SUMIF: 'Adds up the nodes in a list that meet a criterion',
   COUNTIF: 'Counts the nodes in a list that meet a criterion',
   TODAY: 'Gives today’s date',
+  ANCESTOR: 'Finds a node above this formula, by a count of levels or a tag',
 }
 
 /**
@@ -73,6 +79,7 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
 export const FORMULA_WORD_WORDS: Readonly<Record<Exclude<FormulaWord, 'THIS'> | 'TRUE' | 'FALSE', string>> = {
   CHILDREN: 'This formula’s children',
   ABOVE: 'The siblings above this formula',
+  PARENT: 'This formula’s parent',
   TRUE: 'The value true',
   FALSE: 'The value false',
 }
@@ -84,11 +91,26 @@ export function formulaErrorWords(error: ErrorValue, detail: ErrorDetail = {}): 
   if (why === 'unknown-name') {
     return `${detail.word === undefined ? 'A word here' : detail.word.toUpperCase()} isn’t a function or a word formulas know.`
   }
+  if (why === 'no-ancestor' || why === 'untagged') return ancestorMissingWords(why, detail)
   if (why === 'unknown-field') {
     const name = detail.fieldName === undefined || detail.fieldName === '' ? 'A name in brackets' : `“${detail.fieldName}”`
     return `${name} isn’t linked to a property. Type it again and pick it from the list.`
   }
   return FIXED[why]
+}
+
+/**
+ * Why PARENT or ANCESTOR found no node (#1576): an error's words, and the
+ * property picker's empty list after `PARENT[` with no parent.
+ */
+export function ancestorMissingWords(why: 'no-ancestor' | 'untagged', detail: ErrorDetail = {}): string {
+  if (why === 'untagged') {
+    const tag = detail.tag === undefined ? 'the tag' : `#${detail.tag}`
+    return `No node above this one carries ${tag}. Tag one, or move this node under one.`
+  }
+  if (detail.levels === 1) return 'This node has no parent. Move it under another node.'
+  if (detail.levels === undefined || detail.levels === null) return 'Fewer levels are above this node than ANCESTOR counts. Use a smaller count.'
+  return `Fewer than ${detail.levels} levels are above this node. Use a smaller count.`
 }
 
 function parseWords(detail: ErrorDetail): string {
@@ -114,11 +136,12 @@ function tailOf(text: string, from: number): string {
 }
 
 /** The first node of a tree that `pick` names, in reading order; undefined when none does. */
-function firstOf(node: FormulaNode, pick: (node: FormulaNode) => string | undefined): string | undefined {
+function firstOf<T>(node: FormulaNode, pick: (node: FormulaNode) => T | undefined): T | undefined {
   const own = pick(node)
   if (own !== undefined) return own
   switch (node.kind) {
     case 'call':
+    case 'ancestor':
       for (const arg of node.args) {
         const found = firstOf(arg, pick)
         if (found !== undefined) return found
@@ -138,6 +161,17 @@ function firstOf(node: FormulaNode, pick: (node: FormulaNode) => string | undefi
 }
 
 const nameOf = (node: FormulaNode): string | undefined => (node.kind === 'name' ? node.name : undefined)
+
+/** A node above by a count: PARENT's 1, ANCESTOR's literal count, or null for one worked out; undefined for any other node. */
+function levelsOf(node: FormulaNode): number | null | undefined {
+  if (node.kind === 'word' && node.word === 'PARENT') return 1
+  if (node.kind !== 'ancestor' || node.args[0]?.kind === 'link') return undefined
+  const arg = node.args[0]
+  return arg?.kind === 'number' ? arg.value : null
+}
+
+/** The tag of an ANCESTOR by a tag, by its link's label. */
+const tagOf = (node: FormulaNode): string | undefined => (node.kind === 'ancestor' && node.args[0]?.kind === 'link' ? node.args[0].link.label : undefined)
 const fieldNameOf = (node: FormulaNode): string | undefined => (node.kind === 'field-name' ? node.name : undefined)
 
 /**
@@ -158,5 +192,12 @@ export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDe
   }
   const word = firstOf(parsed.body, nameOf)
   const fieldName = firstOf(parsed.body, fieldNameOf)
-  return { ...(word === undefined ? {} : { word }), ...(fieldName === undefined ? {} : { fieldName }) }
+  const levels = firstOf(parsed.body, levelsOf)
+  const tag = firstOf(parsed.body, tagOf)
+  return {
+    ...(word === undefined ? {} : { word }),
+    ...(fieldName === undefined ? {} : { fieldName }),
+    ...(levels === undefined ? {} : { levels }),
+    ...(tag === undefined ? {} : { tag }),
+  }
 }

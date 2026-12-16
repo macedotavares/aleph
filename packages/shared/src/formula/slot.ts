@@ -4,13 +4,22 @@
 // pointing read it. A formula being typed rarely parses, so this walks the
 // tokens before the caret with a stack of open calls and groups.
 
-import type { FormulaCaret, FormulaOptions, FormulaSignature, FormulaSlotShape } from '../types/formula.js'
-import { FORMULA_FUNCTIONS } from './functions.js'
+import type { FormulaAncestorBy, FormulaCaret, FormulaOptions, FormulaSignature, FormulaSlotShape } from '../types/formula.js'
+import { FORMULA_SIGNATURE_OF } from './functions.js'
 import { FormulaSyntaxError, lexFormula, tokenAt, type Token } from './lex.js'
 import { splitFormula } from './parse.js'
 
 type Frame =
-  | { readonly kind: 'call'; readonly name: string; readonly from: number; readonly open: number; arg: number }
+  /** `place`: what the call stands in; `tokens`: its arguments' tokens while it holds no group, a call or brackets (ANCESTOR's owner, #1576). */
+  | {
+      readonly kind: 'call'
+      readonly name: string
+      readonly from: number
+      readonly open: number
+      arg: number
+      readonly place: FormulaSlotShape | null
+      tokens: Token[] | null
+    }
   | { readonly kind: 'group' }
   /**
    * A field's brackets, `ABOVE[…]` or `[@…]`: no place inside them until the
@@ -19,23 +28,22 @@ type Frame =
    * A `[` typed where a value is due opens THIS's, as `[@` does (backlog
    * #1556): the pick writes the `@`.
    */
-  | { readonly kind: 'field'; readonly of: FieldOf | null; linked: boolean; word: string }
+  | { readonly kind: 'field'; readonly of: FieldOf | null; readonly own: boolean; linked: boolean; word: string }
 
 type FieldOf = NonNullable<FormulaCaret['field']>['of']
 
-const WORD_OF: Readonly<Record<string, FieldOf>> = { THIS: 'this', CHILDREN: 'children', ABOVE: 'above' }
+const WORD_OF: Readonly<Record<string, FieldOf>> = { THIS: 'this', CHILDREN: 'children', ABOVE: 'above', PARENT: 'parent' }
 
 /** A link as the owner of a field's brackets; its own type, so the key isn't read as a string's. */
 function linkOwner(id: string): { readonly link: string } {
   return { link: id }
 }
 
-/** Whose properties a field's brackets opened by `open` read, from the token before them. */
-function fieldOf(open: Token, before: Token | undefined): FieldOf | null {
-  if (open.t === '[@') return 'this'
-  if (before?.t === 'link') return linkOwner(before.link.id)
-  if (before?.t === 'ident') return WORD_OF[before.name.toUpperCase()] ?? null
-  return null
+/** An ANCESTOR call's argument as its tokens give it: one whole count of 1 or more, or one link; null for anything else. */
+function ancestorBy(tokens: readonly Token[] | null): FormulaAncestorBy | null {
+  const only = tokens?.length === 1 ? tokens[0] : undefined
+  if (only?.t === 'num' && Number.isInteger(only.value) && only.value >= 1) return { levels: only.value }
+  return only?.t === 'link' ? { tag: only.link.id } : null
 }
 
 /** What comes right before a place where an operand is due. */
@@ -59,6 +67,10 @@ class Walk {
   private after: After = 'start'
   /** The tokens stop making a formula here: no place from now on. */
   private broken = false
+  /** The place the last operand stood in. */
+  private place: FormulaSlotShape | null = null
+  /** The ANCESTOR call the last `)` closed, with the place it stood in; null for any other. */
+  private closed: { readonly by: FormulaAncestorBy | null; readonly place: FormulaSlotShape | null } | null = null
 
   /** Walks `tokens`, the last `end` token left out. */
   run(tokens: readonly Token[]): void {
@@ -79,6 +91,7 @@ class Walk {
       else top.linked = true
       return
     }
+    if (top?.kind === 'call' && top.tokens !== null && token.t !== ')') top.tokens.push(token)
     switch (token.t) {
       case 'ident':
         if (next?.t !== '(') this.value()
@@ -97,7 +110,7 @@ class Walk {
         return
       case '[':
       case '[@':
-        this.frames.push({ kind: 'field', of: fieldOf(token, before) ?? (this.operand && !this.broken ? 'this' : null), linked: false, word: '' })
+        this.openField(token, before)
         return
       case ']':
         this.broken = true
@@ -108,14 +121,41 @@ class Walk {
   }
 
   private value(): void {
+    this.place = this.slot()
     if (!this.operand) this.broken = true
     this.operand = false
   }
 
+  /**
+   * A field's brackets opened: whose properties they read and whether one
+   * node's own (#1576). `[@` or `[` where a value is due opens THIS's; after
+   * a link, a word or ANCESTOR(…), that owner's, its own after `[@` or where
+   * the owner stands for one value (the pick then writes the `@`).
+   */
+  private openField(open: Token, before: Token | undefined): void {
+    const due = this.operand && !this.broken
+    let of: FieldOf | null = null
+    let place = this.place
+    if (due) of = 'this'
+    else if (before?.t === 'link') of = linkOwner(before.link.id)
+    else if (before?.t === 'ident') of = WORD_OF[before.name.toUpperCase()] ?? null
+    else if (before?.t === ')' && this.closed !== null) {
+      of = { ancestor: this.closed.by }
+      place = this.closed.place
+    }
+    const many = of === 'children' || of === 'above'
+    if (open.t === '[@' && many) of = null
+    const own = of === 'this' || (!many && (open.t === '[@' || place?.shape === 'value'))
+    this.frames.push({ kind: 'field', of, own, linked: false, word: '' })
+  }
+
   private open(token: Token, before: Token | undefined): void {
+    const place = this.slot()
     if (!this.operand) this.broken = true
+    const top = this.top()
+    if (top?.kind === 'call') top.tokens = null
     if (before?.t === 'ident') {
-      this.frames.push({ kind: 'call', name: before.name.toUpperCase(), from: before.from, open: token.from, arg: 0 })
+      this.frames.push({ kind: 'call', name: before.name.toUpperCase(), from: before.from, open: token.from, arg: 0, place, tokens: [] })
       this.after = 'argument'
     } else {
       this.frames.push({ kind: 'group' })
@@ -125,7 +165,9 @@ class Walk {
   }
 
   private close(): void {
-    if (this.frames.pop() === undefined) this.broken = true
+    const frame = this.frames.pop()
+    if (frame === undefined) this.broken = true
+    this.closed = frame?.kind === 'call' && frame.name === 'ANCESTOR' ? { by: ancestorBy(frame.tokens), place: frame.place } : null
     this.operand = false
   }
 
@@ -161,7 +203,7 @@ class Walk {
     if (this.broken || !this.operand || top?.kind === 'field') return null
     if (this.after === 'arithmetic') return { shape: 'value', takes: 'number' }
     if (this.after !== 'argument' || top?.kind !== 'call') return ANY
-    const f = FORMULA_FUNCTIONS.get(top.name)
+    const f = FORMULA_SIGNATURE_OF.get(top.name)
     if (f === undefined) return ANY
     const arg = argumentAt(f, top.arg)
     return arg === undefined ? null : { shape: arg.slot, takes: arg.takes }
@@ -171,14 +213,14 @@ class Walk {
   field(): FormulaCaret['field'] {
     const top = this.top()
     if (this.broken || top?.kind !== 'field' || top.linked || top.of === null) return null
-    return { of: top.of, word: top.word }
+    return { of: top.of, word: top.word, own: top.own }
   }
 
   /** The innermost open call whose name is a function's. */
   call(): FormulaCaret['call'] {
     for (let i = this.frames.length - 1; i >= 0; i--) {
       const frame = this.frames[i]
-      if (frame?.kind === 'call' && FORMULA_FUNCTIONS.has(frame.name)) {
+      if (frame?.kind === 'call' && FORMULA_SIGNATURE_OF.has(frame.name)) {
         return { name: frame.name, from: frame.from, open: frame.open, arg: frame.arg }
       }
     }

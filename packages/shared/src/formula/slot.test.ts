@@ -95,25 +95,44 @@ describe('formulaSlotAt', () => {
     }
 
     it.each([
-      ['=[@Pr|', 'this', 'Pr'],
-      ['=[@|', 'this', ''],
-      ['=[@Unit pr|', 'this', 'Unit pr'],
-      ['=[@Pr|ice]*2', 'this', 'Pr'],
+      ['=[@Pr|', 'this', 'Pr', true],
+      ['=[@|', 'this', '', true],
+      ['=[@Unit pr|', 'this', 'Unit pr', true],
+      ['=[@Pr|ice]*2', 'this', 'Pr', true],
       // A `[` where a value is due reads THIS's, as `[@` (backlog #1556).
-      ['=[|', 'this', ''],
-      ['=[Pr|', 'this', 'Pr'],
-      ['=[@[[id:p][Price]]]*[Qu|', 'this', 'Qu'],
-      ['=SUM(1;[|', 'this', ''],
-      ['=1+THIS[Q|', 'this', 'Q'],
-      ['=SUM(CHILDREN[To|', 'children', 'To'],
-      ['=SUM(ABOVE[|', 'above', ''],
-      ['=SUM([[id:inv][Invoices]][To|', INVOICES, 'To'],
-      ['=SUM([[id:inv][Invoices]][ To|', INVOICES, 'To'],
-    ] as const)('%s', (marked, of, word) => {
+      ['=[|', 'this', '', true],
+      ['=[Pr|', 'this', 'Pr', true],
+      ['=[@[[id:p][Price]]]*[Qu|', 'this', 'Qu', true],
+      ['=SUM(1;[|', 'this', '', true],
+      ['=1+THIS[Q|', 'this', 'Q', true],
+      ['=SUM(CHILDREN[To|', 'children', 'To', false],
+      ['=SUM(ABOVE[|', 'above', '', false],
+      ['=SUM([[id:inv][Invoices]][To|', INVOICES, 'To', false],
+      ['=SUM([[id:inv][Invoices]][ To|', INVOICES, 'To', false],
+      // A node's own where one value is taken, its rows' where a list is (#1576).
+      ['=[[id:inv][Invoices]][To|', INVOICES, 'To', true],
+      ['=PARENT[|', 'parent', '', true],
+      ['=PARENT[@Un|', 'parent', 'Un', true],
+      ['=SUM(PARENT[|', 'parent', '', false],
+      ['=ANCESTOR(2)[|', { ancestor: { levels: 2 } }, '', true],
+      ['=ANCESTOR([[id:m][meeting]])[@Da|', { ancestor: { tag: 'm' } }, 'Da', true],
+      ['=ANCESTOR(1+1)[|', { ancestor: null }, '', true],
+      ['=SUM(ANCESTOR(3)[|', { ancestor: { levels: 3 } }, '', false],
+    ] as const)('%s', (marked, of, word, own) => {
       const caret = at(marked)
-      expect(caret.field).toEqual({ of, word })
+      expect(caret.field).toEqual({ of, word, own })
       expect(caret.slot).toBeNull()
       expect(caret.word).toBeNull()
+    })
+
+    it('opens ANCESTOR’s call with a place for its count or tag (#1576)', () => {
+      const caret = at('=ANCESTOR(|')
+      expect(caret.call).toEqual({ name: 'ANCESTOR', from: 1, open: 9, arg: 0 })
+      expect(caret.slot).toEqual({ shape: 'value', takes: 'level' })
+    })
+
+    it('reads no field after CHILDREN[@ or ABOVE[@, which name no one node (#1576)', () => {
+      expect(at('=SUM(CHILDREN[@To|').field).toBeNull()
     })
 
     it('keeps the call around the brackets', () => {
