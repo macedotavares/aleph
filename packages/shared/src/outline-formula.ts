@@ -21,7 +21,8 @@ import type { TextOp } from './types/outline-edit.js'
  * title; a name never in a Properties value) is the caller's.
  */
 export function formulaEdit(row: BlockWithPlacement, typed: string, options: FormulaOptions, at: number, place?: ConfigPlace): KeyEdit | null {
-  if (typedFormula(typed) === null) return null
+  // The first `=` is the formula's own (`splitFormula`): what stands before it, and it, must be `=` alone or a name and `=`; the rest of the text is the formula's body, typed before or after.
+  if (typedFormula(typed.slice(0, typed.indexOf('=') + 1)) === null) return null
   if ((row.block.kind ?? null) !== null || row.block.task !== undefined) return null
   if (row.facts === undefined || row.view !== undefined) return null
   if (place !== undefined && configRowOf(row, place) !== null) return null

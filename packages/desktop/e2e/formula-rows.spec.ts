@@ -237,7 +237,7 @@ test('undo keeps a typed name and = as plain text; Backspace on that = makes the
   })
 })
 
-test('a line stays text when what comes before its = is no name, when it is pasted, when the = is typed inside it, or on a task', async () => {
+test('a line stays text when what comes before its = is no name, when it is pasted, or on a task', async () => {
   await withTree(async (page, ws) => {
     await newRowAfterTotal(page)
     for (const [i, line] of ['2+2=4', 'Note: x=5', 'tax_rate=1', 'see example.com/?q=1'].entries()) {
@@ -257,19 +257,36 @@ test('a line stays text when what comes before its = is no name, when it is past
     await expect.poll(() => focusedText(page)).toBe('Rent=800')
     await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
 
-    await editor(page, 'after the total').click()
-    await page.keyboard.press('ControlOrMeta+ArrowLeft')
-    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
-    await page.keyboard.type('=')
-    await expect.poll(() => focusedText(page)).toBe('after= the total')
-    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
-
-    await newRowAfterTotal(page, 'after= the total')
+    await newRowAfterTotal(page)
     await page.keyboard.type('[] ')
     await page.keyboard.type('Fee=')
     await expect.poll(() => focusedText(page)).toBe('Fee=')
     await expect(page.locator('.app-main .outline-item-row:has(.block-editor-input:focus) [data-glyph="formula"]')).toHaveCount(0)
     await expect.poll(() => formulas(ws.dir)).toBe(1)
+  })
+})
+
+test('a = typed into a line that already holds its value, at its start or after a name, makes it a formula', async () => {
+  await withTree(async (page, ws) => {
+    await newRowAfterTotal(page)
+    await page.keyboard.type('Isto 20')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'dot')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('=')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'formula')
+    await expect.poll(() => file(ws.dir)).toContain('*** Isto =20\n:KIND: formula\n')
+    // The picker opens after the `=`: a first Esc closes it, a second leaves the row.
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.app-main .formula-rest', { hasText: 'Isto' })).toContainText('20')
+
+    await newRowAfterTotal(page)
+    await page.keyboard.type('5*2')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    await page.keyboard.type('=')
+    await expect(focusedGlyph(page)).toHaveAttribute('data-glyph', 'formula')
+    await expect.poll(() => file(ws.dir)).toContain('*** =5*2\n:KIND: formula\n')
   })
 })
 

@@ -2075,12 +2075,13 @@ and `#ref` blocks, one row per operator), decided in `docs/plans/programmability
 row's text, held to LibreOffice by FX1's tests. FX2 (2026-12-09) built formula rows (`docs/plans/fx2-formula-rows.md`,
 `docs/engine.md`, Formulas).
 
-**Making one.** `=` typed at the end of a plain row's text makes it a formula, at the key, as one undo step
+**Making one.** The first `=` typed in a plain row's text makes it a formula, at the key, as one undo step
 ("Make formula"): alone on an empty row, or right after a name, as in `Rent=` or `Monthly rent =` (backlog
 #1511), the name then being the formula's. A name is one or more words of letters and digits, the first word
 starting with a letter, with an apostrophe or a hyphen allowed inside a word. Any other character before the
-`=` keeps the line as text (`2+2=4`, `Note: x=5`, `tax_rate=1`, a link or a web address), and so do a paste
-and a `=` typed inside a line. The `=` is typing: undo makes the row plain and keeps its `=`, so a line such
+`=` keeps the line as text (`2+2=4`, `Note: x=5`, `tax_rate=1`, a link or a web address), and so does a
+paste. A line already holding its value gets its `=` the same way: `Isto 20` with a `=` typed after `Isto `,
+or `20` with a `=` typed at its start, becomes the formula `Isto =20` or `=20`. The `=` is typing: undo makes the row plain and keeps its `=`, so a line such
 as `E=mc2` stays text after one undo. Backspace on that `=`, nothing after it, makes the row plain again
 ("Make plain text"). A name and `=` work on a row of the tree; `=` alone works in an empty property value too
 (below, Properties). A page's title keeps `=` as text, and so does a row with a task box or a row directly

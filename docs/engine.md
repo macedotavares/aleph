@@ -1683,10 +1683,11 @@ The rules this area keeps, and the tests that hold them:
 - **The stored form is one form** (`stored.test.ts`: each heading's escape finds no span in Aleph's scanner,
   parse trees equal before and after; `formula-text.test.ts`: `updateBlock` and `applyText` with `rowKind`
   store it; `canonical.test.ts`, `shown.test.ts`, `words.test.ts`, `row-value.test.ts`).
-- **Typing makes a formula by one rule** (`typedFormula`, `formula/typed.ts`; backlog #1511): a typed `=` at
-  the end of a plain row's text, alone or after a name, makes the row a formula through `formulaEdit`, its kind
-  and its stored text one write. The `=` is typing, so undo leaves the text plain with it, and Backspace on
-  that `=` is `unformulaEdit`. A paste, a `=` typed inside a line, and a name in a property's value stay text.
+- **Typing makes a formula by one rule** (`typedFormula`, `formula/typed.ts`; backlog #1511): a typed `=`
+  that is the first in a plain row's text, alone or after a name, makes the row a formula through `formulaEdit`,
+  its kind and its stored text one write; text already after the caret is the formula's body, so a line gone back
+  to gets its `=` as one typed at the end does. The `=` is typing, so undo leaves the text plain with it, and Backspace on
+  that `=` is `unformulaEdit`. A paste, a second `=`, and a name in a property's value stay text.
   The shape is read only on a typed `=` (`typed.test.ts`'s list of examples; `outline-edits-formula.test.ts`;
   the renderer's `outline-edit` and history-store tests; `e2e/formula-rows.spec.ts`).
 - **The files stay what a load builds** with formula rows in them: `org-writer.test.ts`, `kept-index.test.ts`,

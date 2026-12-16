@@ -66,9 +66,11 @@ export function nameMakesFormula(row: { plainTreeRow: boolean; underDefinition: 
 
 /**
  * The text a key event made a formula of (FX2 2.5; backlog #1511), or null: a
- * typed `=` (no paste, no composition) at the end of the text, the text `=`
- * alone or, where `names`, a name and `=` (`typedFormula`), with no link,
- * chip or markup in it (its canonical form is what is shown).
+ * typed `=` (no paste, no composition) that is the first in the text: what
+ * stands before it, and it, are `=` alone or, where `names`, a name and `=`
+ * (`typedFormula`), and what follows the caret is the formula's body, so a
+ * line gone back to gets its `=` as one typed at the end does. No link, chip
+ * or markup in the text (its canonical form is what is shown).
  */
 export function formulaTypedBy(
   input: { inputType: string; data: string | null; isComposing: boolean },
@@ -76,8 +78,8 @@ export function formulaTypedBy(
   names: boolean,
 ): string | null {
   if (input.inputType !== 'insertText' || input.data !== '=' || input.isComposing) return null
-  if (row.caret !== row.visible.length) return null
-  const typed = typedFormula(row.visible)
+  // The `=` just typed is the first one, at the caret: a line gone back to, with its value already after the caret, converts as one typed at the end does.
+  const typed = typedFormula(row.visible.slice(0, row.caret))
   if (typed === null || (typed.name !== null && !names)) return null
   return row.canonical() === row.visible ? row.visible : null
 }

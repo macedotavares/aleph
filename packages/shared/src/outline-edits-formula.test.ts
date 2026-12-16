@@ -74,9 +74,18 @@ describe('a name and = typed at the end of a plain row', () => {
     expect(landed.block.content).toBe('Rent=')
   })
 
-  it('leaves the line text when what comes before the = is no name, or the = is not last', () => {
+  it('leaves the line text when what comes before its first = is no name', () => {
     expect(formulaEdit(empty(), '2+2=', O, 7)).toBeNull()
-    expect(formulaEdit(empty(), 'Rent=800', O, 7)).toBeNull()
+    expect(formulaEdit(empty(), '2+2=4', O, 7)).toBeNull()
+    expect(formulaEdit(empty(), 'Note: x=5', O, 7)).toBeNull()
+    expect(formulaEdit(empty(), 'no equals sign', O, 7)).toBeNull()
+  })
+
+  it('makes a formula of a line whose value stands after the = typed into it', () => {
+    expect(present(formulaEdit(empty(), 'Rent=800', O, 7)).edit.ops).toEqual([
+      { kind: 'text', blockId: 'e', content: 'Rent=800', before: 'Rent=800', at: 7, rowKind: { before: null, after: 'formula' } },
+    ])
+    expect(formulaEdit(empty(), '=20', O, 7)).not.toBeNull()
   })
 
   it('takes no name on a task, a row with a kind, no facts, a view or a configuration place', () => {

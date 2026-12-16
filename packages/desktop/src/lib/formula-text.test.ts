@@ -49,10 +49,18 @@ describe('formulaTypedBy', () => {
     expect(formulaTypedBy(typed, at('Monthly rent ='), true)).toBe('Monthly rent =')
   })
 
-  it('a paste, a composition and a = typed mid-text make none', () => {
+  it('a = typed into a line already holding its value makes a formula of the whole text', () => {
+    expect(formulaTypedBy(typed, at('Isto=20', 5), true)).toBe('Isto=20')
+    expect(formulaTypedBy(typed, at('Monthly rent =800', 14), true)).toBe('Monthly rent =800')
+    expect(formulaTypedBy(typed, at('=20', 1), false)).toBe('=20')
+    expect(formulaTypedBy(typed, at('2+2=4', 4), true)).toBeNull()
+    expect(formulaTypedBy(typed, at('a=b=', 4), true)).toBeNull()
+    expect(formulaTypedBy(typed, at('Isto=20', 5), false)).toBeNull()
+  })
+
+  it('a paste, a composition and a typed key that is no = make none', () => {
     expect(formulaTypedBy({ ...typed, inputType: 'insertFromPaste' }, at('Isto='), true)).toBeNull()
     expect(formulaTypedBy({ ...typed, isComposing: true }, at('Isto='), true)).toBeNull()
-    expect(formulaTypedBy(typed, at('Isto= rent', 5), true)).toBeNull()
     expect(formulaTypedBy({ ...typed, data: 'a' }, at('Isto='), true)).toBeNull()
   })
 
