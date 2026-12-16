@@ -294,6 +294,68 @@ Each part is a commit that ships alone.
    cover and a property as sources.
 5. **The phone**: icons, then covers read from `assets/`.
 
+## Where the next part starts
+
+Written 2026-12-16 at the seam after part 3a (03f63768, 2f511098,
+835c5c04), for the session that picks it up.
+
+**3b, Reposition.** A third ghost `Button` in the band's tools, between
+Change cover and Remove. It turns the band into a drag: the picture
+follows the pointer up and down, with no animation (motion rule 1). Save
+position and Cancel replace the tools, and Esc cancels. The place is the
+picture's vertical `object-position`, a percentage, kept per block and path
+in a new `cover_positions` table (a forward migration), and copied to
+`.aleph/cover-positions.json` as image widths are. It is one undo step,
+through its own channel beside `set_node_cover` in `lib/looks-ipc.ts`,
+since `lib/ipc.ts` and `services/local-data-service.ts` are at their size
+ceilings. Mirror `asset_widths` wherever it travels:
+
+- the service, beside `services/asset-widths.ts`, and `ipc/registry.ts`
+  with `activity-channels.ts`;
+- `db/schema.ts` comment and a migration at the end of
+  `db/migrations/index.ts`;
+- `services/asset-links.ts` (a rename moves the position with the file),
+  `services/taken-rows.ts`, `services/removed-rows.ts` and
+  `services/trash-view.ts`;
+- the document between devices: `document/triggers.ts` and
+  `document/reader.ts`, with `document/test-support.ts`;
+- the kept copies: `workspace-files.ts` (the widths' `Copy`, `FoundCopies`,
+  `eachCopy`, `readCopies`, `LocalCopies`, `seedCopies`, `reconcileKept`,
+  `settleCopies`, `HEARD` and `flushLayout`) and `local-state.ts`;
+- `org-sync/load.ts` (the comment on what a load keeps) and
+  `org-sync/test-support.ts`;
+- the shared walk (`test-support/writer-workspace.ts`), which
+  `walk-paths.test.ts` requires of every write channel.
+
+The spec `e2e/page-covers.spec.ts` gains a test: repositioned, kept across
+a relaunch (`ws.relaunch`), cancelled with Esc, and undone. Shipping 3b
+leaves #94 open for the phone.
+
+**Part 4, a card's picture.** Start with the probe in Efficiency (300
+cards, each a 12-megapixel photo; memory and the longest frame) before any
+UI. Then `:CARD_PICTURE:` in `packages/org` (`none`, a property's key, or
+`prop@<id>`, with `fit`), `BlockView.cardPicture` in `packages/shared`,
+View… › Picture after Layout's row under Cards, and `placeInView`'s picture
+from the covers and from a property's values, one statement each. It
+closes #1649.
+
+**After part 4.** A hand-off note on the board for the Mac covers the
+phone (part 5, closing #12 and #94) and the branch's merge, beside note
+1648 (the freeze fix). Then close the working note 1651 and take
+`in-progress` off #12, #94 and #1649.
+
+**Traps met in part 3a.**
+- `Outliner`'s children share one key space: `PageViewCard` is keyed by
+  the page's id, so the cover is `cover:<id>`. A repeated key left stale
+  copies that the window's check (`lib/shown-check.ts`) caught at close.
+- `Button size="small"` is a 20 px glyph-only control. A worded button
+  takes the regular size.
+- A toast with no actions has no `.toast-text`: a spec reads `.toast`.
+- `row-facts.test.ts` compares a listing's row with `getBlock`, leaving out
+  what a row doesn't carry (its view, its icon and its cover).
+- In the cloud container, `search-kept`, `tag-lineage-kept` and
+  `outline-edit` time out at 5 s, on the commit before part 3a as well.
+
 ## Not in this plan
 
 - Custom emoji, and an image as an icon (your answer of 2026-12-16).
