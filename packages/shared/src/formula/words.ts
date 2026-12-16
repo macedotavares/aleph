@@ -6,6 +6,7 @@
 import type { FormulaNode, FormulaWhy, FormulaWord, ParsedFormula } from '../types/formula.js'
 import { ZWSP } from '../org-code.js'
 import type { ErrorValue } from './values.js'
+import { firstNodeOf } from './tree.js'
 
 /** What the words of some errors name: the unknown word, the text where parsing stopped. */
 export interface ErrorDetail {
@@ -135,31 +136,6 @@ function tailOf(text: string, from: number): string {
   return chars.length > REST_LENGTH ? `…${chars.slice(-REST_LENGTH).join('')}` : chars.join('')
 }
 
-/** The first node of a tree that `pick` names, in reading order; undefined when none does. */
-function firstOf<T>(node: FormulaNode, pick: (node: FormulaNode) => T | undefined): T | undefined {
-  const own = pick(node)
-  if (own !== undefined) return own
-  switch (node.kind) {
-    case 'call':
-    case 'ancestor':
-      for (const arg of node.args) {
-        const found = firstOf(arg, pick)
-        if (found !== undefined) return found
-      }
-      return undefined
-    case 'unary':
-    case 'percent':
-      return firstOf(node.arg, pick)
-    case 'binary':
-      return firstOf(node.left, pick) ?? firstOf(node.right, pick)
-    case 'field':
-    case 'field-name':
-      return firstOf(node.of, pick)
-    default:
-      return undefined
-  }
-}
-
 const nameOf = (node: FormulaNode): string | undefined => (node.kind === 'name' ? node.name : undefined)
 
 /** A node above by a count: PARENT's 1, ANCESTOR's literal count, or null for one worked out; undefined for any other node. */
@@ -190,10 +166,10 @@ export function errorDetail(text: string, parsed: ParsedFormula | null): ErrorDe
     // Stopped at its end: half typed, so its words name where it stops.
     return rest === '' ? { unfinished: tailOf(text, parsed.bodyFrom) } : { rest }
   }
-  const word = firstOf(parsed.body, nameOf)
-  const fieldName = firstOf(parsed.body, fieldNameOf)
-  const levels = firstOf(parsed.body, levelsOf)
-  const tag = firstOf(parsed.body, tagOf)
+  const word = firstNodeOf(parsed.body, nameOf)
+  const fieldName = firstNodeOf(parsed.body, fieldNameOf)
+  const levels = firstNodeOf(parsed.body, levelsOf)
+  const tag = firstNodeOf(parsed.body, tagOf)
   return {
     ...(word === undefined ? {} : { word }),
     ...(fieldName === undefined ? {} : { fieldName }),

@@ -367,7 +367,7 @@ const STEP_UP =
 const CARRIES = (x: string) => `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = ${x} AND bt.tag IN (SELECT name FROM names))`
 
 /**
- * The chain above `@node` in one statement (#1576, D17): each step the
+ * The chains above `@nodes` in one statement (#1576, D17): each step the
  * node's first place, to `@max` levels, to Root or to a node with no place;
  * with `@tag`, stopping at the first node carrying a tag at or below it by
  * Extends (the names read here, as `formula-tag-lists.ts` reads them), and
@@ -379,11 +379,11 @@ const CHAIN =
   "WHERE b.id = @tag AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)), " +
   'names(name) AS (SELECT name FROM t UNION SELECT l.tag FROM tag_lineage l JOIN t ON l.ancestor = t.name), ' +
   'down(id) AS (SELECT @tag WHERE @tag IS NOT NULL UNION SELECT e.tag_id FROM tag_extends e JOIN down ON e.parent_id = down.id), ' +
-  `up(id, depth) AS (SELECT @node, 0 UNION ALL SELECT (${STEP_UP}), up.depth + 1 FROM up ` +
+  `up(start, id, depth) AS (SELECT value, value, 0 FROM json_each(@nodes) UNION ALL SELECT up.start, (${STEP_UP}), up.depth + 1 FROM up ` +
   `WHERE up.id IS NOT NULL AND up.id != @root AND up.depth < @max AND (up.depth = 0 OR NOT ${CARRIES('up.id')})) ` +
-  `SELECT up.id, ${CARRIES('up.id')}, ` +
+  `SELECT up.start, up.id, ${CARRIES('up.id')}, ` +
   `(SELECT CASE WHEN b.id IN (SELECT block_id FROM trash) THEN 2 ELSE 1 END FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = '${TAGS_BLOCK_ID}' WHERE b.id = @tag AND b.content != ''), ` +
-  '(SELECT json_group_array(id) FROM down) FROM up ORDER BY up.depth'
+  '(SELECT json_group_array(id) FROM down) FROM up ORDER BY up.start, up.depth'
 
 /** What a chain read found and walked: the node, or why none; the nodes walked below it (THIS first), those whose tags it checked, and the tag's lineage's blocks. */
 export interface AncestorRead {
@@ -395,17 +395,35 @@ export interface AncestorRead {
 
 /** The node above `node` that `by` names, each step its first place, in one statement; Root and a node with no place are the top. */
 export function readAncestor(db: Database, node: string, by: FormulaAncestorBy): AncestorRead {
+  return readAncestorsOf(db, [node], by).get(node) ?? { found: { none: 'top' }, placed: [], tagged: [], lineage: [] }
+}
+
+/** `readAncestor` for each of `nodes`, in one statement: a computed column's batch of rows (#1576, step 3). */
+export function readAncestorsOf(db: Database, nodes: readonly string[], by: FormulaAncestorBy): Map<string, AncestorRead> {
   const tag = 'tag' in by ? by.tag : null
   const levels = 'levels' in by ? by.levels : null
   const max = levels === null ? ANCESTOR_LEVELS : Math.min(levels, ANCESTOR_LEVELS)
   const rows = statement(db, CHAIN, { raw: true }).all({
-    node,
+    nodes: JSON.stringify([...new Set(nodes)]),
     tag,
     max,
     root: ROOT_BLOCK_ID,
     library: LIBRARY_BLOCK_ID,
     favorites: FAVORITES_BLOCK_ID,
-  }) as ChainRow[]
+  }) as Array<[string, ...ChainRow]>
+  const chains = new Map<string, ChainRow[]>()
+  for (const [start, ...row] of rows) {
+    const chain = chains.get(start)
+    if (chain === undefined) chains.set(start, [row])
+    else chain.push(row)
+  }
+  const out = new Map<string, AncestorRead>()
+  for (const [start, chain] of chains) out.set(start, chainRead(chain, tag, levels))
+  return out
+}
+
+/** One node's chain read: no tag there, or the walk. */
+function chainRead(rows: readonly ChainRow[], tag: string | null, levels: number | null): AncestorRead {
   const lineage = tag === null ? [] : (JSON.parse(rows[0]?.[3] ?? '[]') as string[])
   const state = rows[0]?.[2] ?? null
   if (tag !== null && state !== 1) return { found: { none: state === 2 ? 'gone' : 'not-a-tag' }, placed: [], tagged: [], lineage }

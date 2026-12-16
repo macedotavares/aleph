@@ -23,7 +23,17 @@ import type { FieldWorld, Reads, Slot } from './formula-fields.js'
 import { RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
 import { RowsAsked } from './formula-rows-asked.js'
 import { lineageOf, listKindOf, readTagColumns } from './formula-tag-lists.js'
-import { firstPlace, readAncestor, readCellsAt, readListColumns, readNodes, readRowsNow, readSearchColumns, type NodeRead } from './formula-world.js'
+import {
+  firstPlace,
+  readAncestor,
+  readCellsAt,
+  type AncestorRead,
+  readListColumns,
+  readNodes,
+  readRowsNow,
+  readSearchColumns,
+  type NodeRead,
+} from './formula-world.js'
 import type { Ctx } from './context.js'
 
 /** A preview reads a list it doesn't keep up to this length, and sums a kept one up to the next (FX3 2.3). */
@@ -112,10 +122,10 @@ export class Evaluating implements FormulaWorld, FieldWorld {
 
   /** The node above `node` that `by` names, read once an evaluation, what the read walked recorded (#1576, D13). */
   ancestor(node: string, by: FormulaAncestorBy): FormulaAncestor {
-    const key = 'tag' in by ? `${node} #${by.tag}` : `${node} ${by.levels}`
+    const key = chainKey(node, by)
     const known = this.ancestors.get(key)
     if (known !== undefined) return known
-    const read = readAncestor(this.ctx.db, node, by)
+    const read = this.chain(node, by)
     this.placed.add(node)
     for (const id of read.placed) this.placed.add(id)
     for (const id of read.tagged) this.tagged.add(id)
@@ -123,6 +133,11 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     if ('tag' in by) this.lineage.add(by.tag)
     this.ancestors.set(key, read.found)
     return read.found
+  }
+
+  /** The chain above `node`, read now. */
+  protected chain(node: string, by: FormulaAncestorBy): AncestorRead {
+    return readAncestor(this.ctx.db, node, by)
   }
 
   /** The world begun again for another THIS, what it read let go: a column's rows worked out by one world (FX4 step 7). */
@@ -359,6 +374,18 @@ export class RowEvaluating extends Evaluating {
   override field(node: FormulaRow, def: string): FormulaValue {
     return node === this.self ? this.keeper.fieldAt(this.ctx, this.row.list, this.row.i, def, this) : super.field(node, def)
   }
+
+  /** The chains the batch read for its rows ahead (#1576, step 3), by `chainKey`. */
+  chains: ReadonlyMap<string, AncestorRead> | null = null
+
+  protected override chain(node: string, by: FormulaAncestorBy): AncestorRead {
+    return this.chains?.get(chainKey(node, by)) ?? super.chain(node, by)
+  }
+}
+
+/** A chain read's key: the node, and the count or the tag. */
+export function chainKey(node: string, by: FormulaAncestorBy): string {
+  return 'tag' in by ? `${node} #${by.tag}` : `${node} ${String(by.levels)}`
 }
 
 /** What one preview read, for it alone (FX3, docs/plans/fx3-picking-and-pointing.md 2.4). */

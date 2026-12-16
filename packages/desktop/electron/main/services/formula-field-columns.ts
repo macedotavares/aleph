@@ -18,12 +18,22 @@
 // `blocks`, makes it stale, found by the hashes with no statement.
 
 import type { Database } from 'better-sqlite3'
-import { FORMULA_ERRORS, evaluateFormula, rowValue, type FieldSetBy, type FormulaOptions, type FormulaValue } from '@aleph/shared'
+import {
+  FORMULA_ERRORS,
+  ancestorReadsOf,
+  evaluateFormula,
+  rowValue,
+  type FieldSetBy,
+  type FormulaNode,
+  type FormulaOptions,
+  type FormulaValue,
+} from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_NUMBER, CELL_VALUE, cellOf, packCell, type Cell } from './formula-cells.js'
 import { FieldColumn, hashOrder, keptNumbersOf, rowHash, type ColumnCell, type KeptList, type KeptNumbers, type RowHash } from './formula-columns.js'
 import { withRoom } from './formula-row-arrays.js'
-import { RowEvaluating, type Evaluating, type KeeperReads } from './formula-evaluating.js'
+import { RowEvaluating, chainKey, type Evaluating, type KeeperReads } from './formula-evaluating.js'
+import { readAncestorsOf, type AncestorRead } from './formula-world.js'
 import { BINDING_TAGS, variableValue, type DefState, type KeptF, type Reads } from './formula-fields.js'
 import type { Ctx } from './context.js'
 
@@ -415,6 +425,7 @@ export class ColumnWork {
       column.def,
     )
     let world: RowEvaluating | null = null
+    const chains = formula?.parsed?.body ? batchChains(work.ctx.db, formula.parsed.body, holders) : null
     for (let k = 0; k < rows.length; k++) {
       const i = rows[k] ?? 0
       const holder = holders[k]
@@ -428,6 +439,7 @@ export class ColumnWork {
       }
       if (world === null) world = new RowEvaluating(work.keeper, work.ctx, holder.id, work.today, { list, i })
       else world.moveTo(holder.id, i)
+      world.chains = chains
       const ran = evaluateFormula(formula.parsed, world, work.options)
       // A row whose read is out stays stale; what it read is kept all the same, so its landing works the column out again.
       if (!world.pending) column.set(i, computedCell(ran.value), null, 0)
@@ -478,4 +490,22 @@ export class ColumnWork {
     this.entries.delete(key)
     this.unions.delete(key)
   }
+}
+
+/**
+ * The chains a property's formula reads above THIS with a count or a tag
+ * written in it, for every row of a batch at once, one statement each
+ * (#1576, step 3); null when it reads none.
+ */
+function batchChains(
+  db: Database,
+  body: FormulaNode,
+  holders: ReadonlyArray<{ readonly id: string; readonly has: boolean } | null | undefined>,
+): Map<string, AncestorRead> | null {
+  const bys = ancestorReadsOf(body)
+  if (bys.length === 0) return null
+  const nodes = holders.flatMap((h) => (h?.has === true ? [h.id] : []))
+  const out = new Map<string, AncestorRead>()
+  for (const by of bys) for (const [node, read] of readAncestorsOf(db, nodes, by)) out.set(chainKey(node, by), read)
+  return out
 }
