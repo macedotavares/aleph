@@ -74,6 +74,11 @@ describe('rewriteFilterField', () => {
 })
 
 describe('spliceFirstWholeWord', () => {
+  it('links words the search rule reads as the label, whatever stands between them or their accents', () => {
+    expect(spliceFirstWholeWord('Acme - Website redo', 'Acme Website', 'abc-123')).toBe('[[id:abc-123][Acme - Website]] redo')
+    expect(spliceFirstWholeWord('A REUNIÃO de hoje', 'reuniao', 'abc-123')).toBe('A [[id:abc-123][REUNIÃO]] de hoje')
+  })
+
   it('replaces the first whole-word match', () => {
     const out = spliceFirstWholeWord("I love Calvino's work", 'Calvino', 'abc-123')
     expect(out).toBe("I love [[id:abc-123][Calvino]]'s work")

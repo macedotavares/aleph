@@ -3,7 +3,7 @@
 // (docs/plans/split-blocks.md, seam 4).
 
 import { pluckGet, rawAll } from './sql-rows.js'
-import { newBlockId, formatOrgLink, linkSpans, type BlockWithPlacement, type Block, present } from '@aleph/shared'
+import { newBlockId, formatOrgLink, blankLinkSpans, searchWords, wordsAt, type BlockWithPlacement, type Block, present } from '@aleph/shared'
 import { nodeNames } from './node-names.js'
 import { nowMs, AppError, blockOfColumns, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
@@ -79,51 +79,10 @@ export function linkUnlinkedMention(ctx: Ctx, sourceBlockId: string, targetBlock
   return block
 }
 
-// Rust's `char::is_alphanumeric` is `is_alphabetic() || is_numeric()`, i.e.
-// the Alphabetic derived property plus the numeric general categories.
-const ALPHANUMERIC = /[\p{Alphabetic}\p{Nd}\p{Nl}\p{No}]/u
-
-/** The code point starting at `idx`, or null when `idx` is past the end. */
-function charAt(s: string, idx: number): string | null {
-  if (idx >= s.length) return null
-  const cp = s.codePointAt(idx)
-  return cp === undefined ? null : String.fromCodePoint(cp)
-}
-
-/** The code point ending just before `idx`, or null at the start of the string. */
-function charBefore(s: string, idx: number): string | null {
-  if (idx === 0) return null
-  const prev = s.charCodeAt(idx - 1)
-  // A trailing surrogate means the character actually starts one unit earlier.
-  if (prev >= 0xdc00 && prev <= 0xdfff && idx >= 2) {
-    const lead = s.charCodeAt(idx - 2)
-    if (lead >= 0xd800 && lead <= 0xdbff) {
-      return s.slice(idx - 2, idx)
-    }
-  }
-  return s[idx - 1] ?? null
-}
-
 /**
- * Is `idx` a character boundary? The Rust asked this of byte offsets; the
- * JS analogue is "not the trailing half of a surrogate pair".
- */
-function isCharBoundary(s: string, idx: number): boolean {
-  if (idx <= 0 || idx >= s.length) return true
-  const unit = s.charCodeAt(idx)
-  return !(unit >= 0xdc00 && unit <= 0xdfff)
-}
-
-/**
- * Find the first whole-word, case-insensitive occurrence of `label` in
- * `content` that is not inside a link or an address, and replace
- * it with `[[id:<targetId>][<matched>]]`. The matched casing from the
- * source is preserved as the link label so the visible text doesn't
- * shift. Returns null if no unlinked occurrence exists.
- *
- * Scanning walks code points (not code units) for the same reason the Rust
- * walked `char_indices` rather than raw bytes: a candidate must never start
- * or end inside a character, or "não" and friends would match spuriously.
+ * Find the first run of words that are the label's (`findFirstWholeWord`) and
+ * replace it with `[[id:<targetId>][<matched>]]`, the words as written, so
+ * the visible text doesn't shift. Returns null if no unlinked occurrence exists.
  */
 export function spliceFirstWholeWord(content: string, label: string, targetId: string): string | null {
   const at = findFirstWholeWord(content, label)
@@ -135,59 +94,21 @@ function spliceLink(content: string, at: { start: number; end: number }, targetI
   return `${content.slice(0, at.start)}${formatOrgLink(targetId, content.slice(at.start, at.end))}${content.slice(at.end)}`
 }
 
-/** Where `spliceFirstWholeWord` would link `label` in `content`, or null. */
+/**
+ * Where `spliceFirstWholeWord` would link `label` in `content`, or null: the
+ * first run of words that are the label's, in order, as the search rule cuts
+ * them (`wordsAt`: case, accents and the marks between words off), outside
+ * every link and address. It is the rule "Unlinked mentions" lists a row by
+ * (`namesOutsideLinks`), so a row listed under a name can always be linked:
+ * "Acme - Website" is listed under "Acme Website", and links as a whole.
+ */
 function findFirstWholeWord(content: string, label: string): { start: number; end: number } | null {
-  if (label === '') {
-    return null
-  }
-  const labelLower = label.toLowerCase()
-  const lower = content.toLowerCase()
-  const n = labelLower.length
-  const total = lower.length
-
-  // A name inside an address or a link is no mention to link (`linkSpans`).
-  const spans = linkSpans(content)
-  let span = 0
-
-  // Iterate at character boundaries only.
-  for (let i = 0; i < content.length; ) {
-    const cp = content.codePointAt(i)
-    const step = cp !== undefined && cp > 0xffff ? 2 : 1
-    const advance = (): void => {
-      i += step
-    }
-
-    if (i + n > total) {
-      break
-    }
-    while (span < spans.length && present(spans[span])[1] <= i) span++
-    if (span < spans.length && present(spans[span])[0] <= i) {
-      i = present(spans[span])[1]
-      continue
-    }
-    // Whole-word boundary check + case-insensitive match.
-    const end = i + n
-    // `end` must land on a character boundary in `lower` before we can
-    // slice or compare. `lower` and `content` share offsets only when
-    // lowercasing preserves length, so slice from `lower` and inspect
-    // word boundaries in `content` (whose boundaries match `i`).
-    if (!isCharBoundary(lower, end)) {
-      advance()
-      continue
-    }
-    if (lower.slice(i, end) !== labelLower) {
-      advance()
-      continue
-    }
-    const before = charBefore(content, i)
-    const beforeOk = before === null ? true : !ALPHANUMERIC.test(before)
-    const after = charAt(content, end)
-    const afterOk = after === null ? true : !ALPHANUMERIC.test(after)
-    if (!beforeOk || !afterOk) {
-      advance()
-      continue
-    }
-    return { start: i, end }
+  const typed = searchWords(label)
+  if (typed.length === 0) return null
+  const words = wordsAt(blankLinkSpans(content))
+  for (let i = 0; i + typed.length <= words.length; i++) {
+    if (!typed.every((t, k) => words[i + k]?.word === t)) continue
+    return { start: present(words[i]).start, end: present(words[i + typed.length - 1]).end }
   }
   return null
 }

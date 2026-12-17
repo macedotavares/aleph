@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 752, most imported first.
+Showing 50 of 753, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
@@ -58,9 +58,9 @@ Showing 50 of 752, most imported first.
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
+- `searchWords` (function) packages/shared/src/search-words.ts, 11 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 10 files
 - `FilterNode` (type) packages/shared/src/types/search.ts, 10 files
-- `FormulaSlotShape` (interface) packages/shared/src/types/formula.ts, 10 files
 
 ## packages/org
 
