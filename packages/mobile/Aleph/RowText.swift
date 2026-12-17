@@ -126,9 +126,9 @@ nonisolated enum RowText {
     /// The row's text alone, its marks left out.
     static func string(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
     ) -> AttributedString {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from).reduce(into: AttributedString()) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(into: AttributedString()) { out, piece in
             if case .text(let a) = piece { out += a }
         }
     }
