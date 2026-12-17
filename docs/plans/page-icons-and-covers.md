@@ -10,7 +10,7 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: parts 1, 2, 3a, 3b and 4 built (2026-12-16 and 17); 5, the phone, to come.** Written by the
+**Status: parts 1, 2, 3a, 3b and 4 built (2026-12-16 and 17); part 5, the phone, written 2026-12-17 and type-checked, not yet run (below).** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
 
@@ -402,8 +402,16 @@ of real photos), and its strings (Picture, Cover, None, Fit) are to be
 checked with the UX copy skill: a cloud session drafts none of its own,
 and these are the plan's.
 
-**Part 5, the phone**, on the Mac, which builds `packages/mobile`. It
-closes #12 and #94. The snapshot carries each node's `icon` and `cover`
+**Part 5, the phone**, as written (2026-12-17, the Mac): `SnapshotNode.icon` and
+`cover`; `RowText.pieces` draws a row's icon and a link's target's icon before
+the name (offsets of search marks start after them); `CoverBand.swift` draws a
+node page's cover 160 pt tall at the kept place (`.aleph/cover-positions.json`),
+from `assets/` only, drawn small with ImageIO; `AlephTests/IconCoverTests.swift`.
+`swiftc -typecheck` passes on the app; the tests and the page were not run,
+because `xcodebuild` and `simctl` hang on this Mac (CoreDevice framework
+mismatch with Xcode). It closes #12 and #94 once the tests pass and a page with a
+cover is seen in the simulator or on the phone. The plan's original text:
+it closes #12 and #94. The snapshot carries each node's `icon` and `cover`
 since part 1 (`.aleph/snapshot.json`); the phone draws the icon before the
 name in rows, a page's title and pills, and a node page's cover from the
 folder's `assets/` at the band's size ("The phone", above). Cards stay the

@@ -24,9 +24,9 @@ nonisolated enum RowText {
     /// text starts (`MatchLine.cut`), both in UTF-16 offsets of the text.
     static func text(
         of node: SnapshotNode, tags: [String: Tag], icons: [String: UIImage] = [:], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
     ) -> Text {
-        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from).reduce(Text("")) { out, piece in
+        pieces(of: node, tags: tags, isTag: isTag, showTags: showTags, marks: marks, from: from, linkIcon: linkIcon).reduce(Text("")) { out, piece in
             switch piece {
             case .text(let a): out + Text(a)
             case .icon(let href): out + icon(for: href, icons: icons)
@@ -43,7 +43,7 @@ nonisolated enum RowText {
 
     static func pieces(
         of node: SnapshotNode, tags: [String: Tag], isTag: Bool = false, showTags: Bool = true,
-        marks: [Range<Int>] = [], from: Int = 0
+        marks: [Range<Int>] = [], from: Int = 0, linkIcon: (String) -> String? = { _ in nil }
     ) -> [Piece] {
         let done = node.task == "done"
         func styled(_ run: AttributedString) -> Piece {
@@ -57,6 +57,8 @@ nonisolated enum RowText {
         var out: [Piece] = []
         // A cut row starts with "…", as on Cmd+F.
         if from > 0 { out.append(styled(AttributedString("…"))) }
+        // The node's own icon, before its name and no part of it: the offsets below start after it.
+        if from == 0, let icon = node.icon { out.append(.text(iconMark(icon))) }
         // The offset of each stretch in the text as drawn.
         var o = 0
         // `whole`: what is drawn stands for `s` and is no part of it, a
@@ -95,6 +97,10 @@ nonisolated enum RowText {
             add(name, AttributedString(name))
         } else if let runs = node.runs {
             for run in runs {
+                // A link's target's icon, before the link, where the text is not cut away.
+                if case .link(let target) = run.kind, o >= from, let icon = linkIcon(target) {
+                    out.append(.text(iconMark(icon)))
+                }
                 if case .web(let href) = run.kind {
                     add(run.s, attributed(run), icon: href)
                 } else if formulaShown(run) != nil {
@@ -110,6 +116,11 @@ nonisolated enum RowText {
             out.append(.text(tagChips(names, tags: tags)))
         }
         return out
+    }
+
+    /// An icon before a name: the emoji and a thin space.
+    static func iconMark(_ icon: String) -> AttributedString {
+        AttributedString(icon + "\u{2009}")
     }
 
     /// The row's text alone, its marks left out.

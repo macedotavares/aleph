@@ -26,6 +26,11 @@ struct NodePage: View {
         let madeHere = graph.derived.madeHere[id] ?? []
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                if title == nil, let cover = node.cover {
+                    CoverBand(id: id, path: cover)
+                        .padding(.horizontal, -20)
+                        .padding(.bottom, 12)
+                }
                 header(node, in: s)
                     .padding(.bottom, 16)
                 ForEach(rows) { row in

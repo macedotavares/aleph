@@ -54,6 +54,8 @@ final class Graph {
     private(set) var stopped: SnapshotStopped?
 
     private var folder: URL?
+    /// The workspace folder, for the files a page draws from it (a cover).
+    var workspace: URL? { folder }
     private var watch: ChangeWatch?
     private var busy = false
     private var again = false

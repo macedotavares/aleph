@@ -95,6 +95,11 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     var filter: SnapshotFilter? = nil
     /// A formula row's result as the Mac worked it out (FX2); the phone works out none.
     var formula: SnapshotFormula? = nil
+    /// Its icon, an emoji, and its page's cover, a picture's path in the folder
+    /// (`assets/<file>`): none on a node that takes neither
+    /// (docs/plans/page-icons-and-covers.md, part 5).
+    var icon: String? = nil
+    var cover: String? = nil
 }
 
 /// A formula row's result as it shows at rest: its name when it has one, and
