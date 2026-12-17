@@ -68,6 +68,7 @@ describe("a card's picture (docs/plans/page-icons-and-covers.md)", () => {
     expect(formatCardPicture(undefined, null)).toBeNull()
     expect(formatCardPicture({ source: 'cover', propertyId: null, fit: true }, null)).toBe('cover fit')
     expect(formatCardPicture({ source: 'none', propertyId: null, fit: false }, null)).toBe('none')
+    expect(formatCardPicture({ source: 'none', propertyId: null, fit: true }, null)).toBe('none')
     expect(formatCardPicture({ source: 'field', propertyId: FIELD, fit: false }, 'photo')).toBe('field photo')
     expect(formatCardPicture({ source: 'field', propertyId: FIELD, fit: true }, `prop@${FIELD}`)).toBe(`field prop@${FIELD} fit`)
     // A field gone for good names nothing: the cards fall back to their covers.

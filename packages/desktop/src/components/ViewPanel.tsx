@@ -1,5 +1,17 @@
 import { useCallback, useId, useRef } from 'react'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, isRestingView, present, restingView, shownFieldIds, viewLayout, type BlockView, type ViewSortKey } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  cardPictureOf,
+  isRestingView,
+  present,
+  restingView,
+  shownFieldIds,
+  viewLayout,
+  type BlockView,
+  type CardPicture,
+  type ViewSortKey,
+} from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -11,6 +23,7 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
+import { useCardPictureFields } from '../hooks/useCardPictureFields.js'
 import { usePropertyDefinitionsSetBy } from '../contexts/PropertyDefinitionsContext.js'
 import { outlineArea } from '../lib/chrome.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -70,6 +83,18 @@ const COMPLETED = [
   { id: 'show', label: 'Show' },
   { id: 'hide', label: 'Hide' },
 ] as const
+
+/** A card picture's source in Picture's select: `cover`, `none`, or `field:<id>`. */
+function pictureValue(picture: CardPicture): string {
+  return picture.source === 'field' ? `field:${picture.propertyId ?? ''}` : picture.source
+}
+
+/** Picture's select read back, keeping Fit as it was; None has no picture to fit. */
+function pictureOfValue(value: string, fit: boolean): CardPicture {
+  if (value.startsWith('field:')) return { source: 'field', propertyId: value.slice('field:'.length), fit }
+  if (value === 'none') return { source: 'none', propertyId: null, fit: false }
+  return { source: 'cover', propertyId: null, fit }
+}
 
 /** A sort's key in the select: one of the three, or `field:<id>`. */
 function sortValue(view: BlockView): string {
@@ -133,6 +158,10 @@ export function ViewOptions({
   const { block } = useBlock(blockId)
   const { crossFade } = useNavigationContext()
   const isSearch = block?.kind === 'search'
+  const cards = viewLayout(view) === 'cards' && blockId !== LIBRARY_BLOCK_ID
+  const picture = cardPictureOf(view)
+  const pictureFields = useCardPictureFields(blockId, cards)
+  const pictureFieldName = useFieldName(picture.source === 'field' ? picture.propertyId : null)
   const shown = shownFieldIds(view)
   const set = new Set([view.sort?.propertyId, view.groupPropertyId, ...shown].filter((id): id is string => id != null))
   const fields = definitions
@@ -142,6 +171,9 @@ export function ViewOptions({
   for (const [id, name] of [[sortFieldId, sortFieldName], [view.groupPropertyId, groupFieldName]] as const) {
     if (id !== null && !fields.some((f) => f.id === id)) fields.push({ id, name })
   }
+  // Picture offers the fields holding an image on a row, and the one chosen, by its name even once it holds none.
+  const pictureChoices = fields.filter((f) => pictureFields.has(f.id) || f.id === picture.propertyId)
+  if (picture.propertyId !== null && !pictureChoices.some((f) => f.id === picture.propertyId)) pictureChoices.push({ id: picture.propertyId, name: pictureFieldName })
   // A property set by a formula shows; it neither sorts nor groups yet (FX4 2.16), unless chosen before.
   const orders = (chosen: string | null) => fields.filter((f) => setBy.get(f.id) !== 'formula' || f.id === chosen)
   const sortBy = (value: string) => {
@@ -263,6 +295,34 @@ export function ViewOptions({
               label="How the rows are laid out"
             />
           </div>
+        )}
+        {/* Where each card's picture comes from (docs/plans/page-icons-and-covers.md, part 4), under Cards alone:
+          the cover, a field holding an image on one of the rows, or none; Fit beside it shows each picture whole. */}
+        {cards && (
+          <div className="view-panel-field">
+            <label className="view-panel-label" htmlFor={`${controlId}-picture`}>
+              Picture
+            </label>
+            <Select
+              id={`${controlId}-picture`}
+              value={pictureValue(picture)}
+              onChange={(e) => void save({ ...view, cardPicture: pictureOfValue(e.target.value, picture.fit) })}
+            >
+              <option value="cover">Cover</option>
+              {pictureChoices.map((f) => (
+                <option key={f.id} value={`field:${f.id}`}>
+                  {f.name}
+                </option>
+              ))}
+              <option value="none">None</option>
+            </Select>
+          </div>
+        )}
+        {cards && picture.source !== 'none' && (
+          <label className="view-panel-field">
+            <span className="view-panel-label">Fit</span>
+            <Switch checked={picture.fit} onChange={(fit) => void save({ ...view, cardPicture: { ...picture, fit } })} />
+          </label>
         )}
       </div>
       {!isSearch && (

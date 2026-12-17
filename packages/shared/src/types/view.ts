@@ -129,7 +129,7 @@ export function formatCardPicture(picture: CardPicture | null | undefined, field
   if (picture == null || isCoverPicture(picture)) return null
   if (picture.source === 'field' && fieldKey === null) return null
   const head = picture.source === 'field' ? `field ${present(fieldKey)}` : picture.source
-  return picture.fit ? `${head} ${PICTURE_FIT}` : head
+  return picture.fit && picture.source !== 'none' ? `${head} ${PICTURE_FIT}` : head
 }
 
 /** `:CARD_PICTURE:` read back: its source, the field's key, and whether it fits; null for text it doesn't know. */

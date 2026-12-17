@@ -395,9 +395,10 @@ function inlineCodeHtml(text: string, mark: OrgCodeMark): string {
 }
 
 /** The URL an attachment's bytes are served at (electron/main/index.ts:
- * the `aleph-asset:` handler, scoped to the open workspace's `assets/`). */
-export function assetUrl(relPath: string): string {
-  return `aleph-asset://workspace/${relPath.split('/').map(encodeURIComponent).join('/')}`
+ * the `aleph-asset:` handler, scoped to the open workspace's `assets/`);
+ * with `thumb`, a card's picture small (`lib/card-thumbs.ts`). */
+export function assetUrl(relPath: string, host: 'workspace' | 'thumb' = 'workspace'): string {
+  return `aleph-asset://${host}/${relPath.split('/').map(encodeURIComponent).join('/')}`
 }
 
 /**

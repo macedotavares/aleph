@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1688, most imported first.
+Showing 60 of 1691, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 150 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 127 files
@@ -198,7 +198,7 @@ Showing 60 of 1688, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1927, most imported first.
+Showing 60 of 1935, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 55 files
@@ -206,7 +206,7 @@ Showing 60 of 1927, most imported first.
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 49 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 47 files
 - `useOutlinerContext` (function) packages/desktop/src/contexts/OutlinerContext.tsx, 41 files
-- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 32 files
+- `useTopicVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 33 files
 - `useNavigationContext` (function) packages/desktop/src/contexts/NavigationContext.tsx, 29 files
 - `useShownCheck` (const) packages/desktop/src/lib/shown-check.ts, 27 files
 - `useBlock` (function) packages/desktop/src/hooks/useBlock.ts, 22 files
@@ -253,13 +253,13 @@ Showing 60 of 1927, most imported first.
 - `SETTINGS` (const) packages/desktop/src/lib/settings-catalog.ts, 9 files
 - `TagChip` (function) packages/desktop/src/components/TagChip.tsx, 9 files
 - `TagName` (function) packages/desktop/src/components/TagName.tsx, 9 files
+- `assetUrl` (function) packages/desktop/src/lib/render-links.ts, 9 files
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
 - `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
-- `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
 
 ## packages/site
 

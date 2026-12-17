@@ -23,6 +23,7 @@ import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { writeStartupError } from './startup-log.js'
 import { resolveAssetPath } from './services/assets.js'
+import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
 import { pathToFileURL } from 'node:url'
 import {
   createWorkspaceSession,
@@ -528,12 +529,17 @@ void app.whenReady().then(() => {
   // `resolveAssetPath` is the gate: nothing outside that folder is served.
   // Handled here because a protocol handler can only be set once the app
   // is ready; the scheme's privileges were claimed above, before it.
+  // aleph-asset://thumb/assets/NAME → a card's picture, small: its copy in
+  // the app's cache, or the picture itself when small (./services/card-thumbs.ts).
   protocol.handle('aleph-asset', async req => {
     const dir = session?.getStatus().dir ?? null
     if (dir === null) return new Response(null, { status: 404 })
     const url = new URL(req.url)
     const relPath = decodeURIComponent(url.pathname).replace(/^\//, '')
-    const file = resolveAssetPath(dir, relPath)
+    const thumb = url.host === 'thumb' ? cardThumbFile(path.join(app.getPath('userData'), CARD_THUMBS_DIR), dir, relPath) : undefined
+    // A copy not yet drawn: the window draws one and asks again.
+    if (thumb === 'wanted' || thumb === null) return new Response(null, { status: 404 })
+    const file = thumb?.file ?? resolveAssetPath(dir, relPath)
     if (file === null || !existsSync(file)) return new Response(null, { status: 404 })
     // The request's headers go with it: audio and video seek by Range (MD1).
     const res = await net.fetch(pathToFileURL(file).toString(), { headers: req.headers })

@@ -8401,6 +8401,45 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
+/* A card's picture (docs/plans/page-icons-and-covers.md, part 4; design-system
+   D165): a band across the card's top, flush with its border, 3:2 to its
+   width, its bullet and text under it. The picture is cropped at its centre,
+   or shown whole on the band's tint with Fit. The band holds its room in
+   the tint while the picture decodes; the picture fades in at `quick`
+   (motion rule 4), at once when it was decoded before. Reduced motion
+   keeps the fade (rule 7). */
+.card-picture {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-5)) var(--space-4) calc(-1 * var(--space-3));
+  overflow: hidden;
+  border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0;
+  background: var(--surface-sunken);
+}
+
+.card-picture-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.card-picture.is-fit .card-picture-img {
+  object-fit: contain;
+}
+
+.card-picture-img.is-shown {
+  opacity: 1;
+}
+
+.card-picture-img.is-at-once {
+  transition: none;
+}
+
 /* Page tabs (docs/plans/page-layouts.md; design-system D155): the window
    tabs' strip (`TabStrip`, D73) on the page, under its title: each child
    by its text at the body's size, the open one the selected fill; + Add

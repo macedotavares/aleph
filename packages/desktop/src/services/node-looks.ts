@@ -11,11 +11,13 @@ import { rawLocalDataService } from './local-data-service.js'
 import { saveFilesAsAssets } from '../lib/attachments.js'
 import {
   getCoverPosition as readCoverPosition,
+  keepCardThumb as keepThumb,
   listNodeIcons as readIcons,
   pickCover,
   setCoverPosition as writeCoverPosition,
   setNodeCover as writeCover,
   setNodeIcon as writeIcon,
+  viewPictureFieldIds as readPictureFields,
 } from '../lib/looks-ipc.js'
 
 /** Every node's icon that draws, by its node. */
@@ -65,4 +67,14 @@ export function getCoverPosition(id: string, path: string): Promise<number | nul
 /** Keeps a cover's place, as Save position does; null puts it back at the centre. */
 export function setCoverPosition(id: string, path: string, y: number | null): Promise<void> {
   return writeCoverPosition(id, path, y)
+}
+
+/** The fields holding an image on any of a list's rows: View… › Picture's choices under Cards (part 4). */
+export function viewPictureFieldIds(blockId: string): Promise<string[]> {
+  return readPictureFields(blockId)
+}
+
+/** A card's picture drawn small (`lib/card-thumbs.ts`), kept in the app's cache, never the folder: no undo step, as nothing in the graph changes. */
+export function keepCardThumb(path: string, bytes: ArrayBuffer): Promise<boolean> {
+  return keepThumb(path, bytes)
 }

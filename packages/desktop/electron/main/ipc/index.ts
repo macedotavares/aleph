@@ -8,6 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import { join } from 'node:path'
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
@@ -59,6 +60,7 @@ import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
+import { CARD_THUMBS_DIR, keepCardThumb } from '../services/card-thumbs.js'
 import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
@@ -468,6 +470,14 @@ export function registerIpc(deps: IpcDeps): void {
     const dir = deps.getWorkspaceDir()
     if (dir === null) throw noWorkspace()
     return saveAsset(dir, name, new Uint8Array(bytes))
+  })
+  // A card's picture, small (docs/plans/page-icons-and-covers.md, part 4b):
+  // the window's copy, kept in the app's cache, never the folder.
+  handleFromApp('aleph:keep_card_thumb', async (_e, relPath: string, bytes: ArrayBuffer) => {
+    const dir = deps.getWorkspaceDir()
+    // Anything but a WebP's bytes reads as none, and is refused.
+    if (dir === null || typeof relPath !== 'string') return false
+    return keepCardThumb(join(deps.appDataDir, CARD_THUMBS_DIR), dir, relPath, new Uint8Array(bytes))
   })
   // A2 (docs/plans/attachments.md): the row menu's "Attach file…" picks
   // files and copies each into assets/; open and reveal act on a link's

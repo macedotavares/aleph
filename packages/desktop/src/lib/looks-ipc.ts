@@ -34,3 +34,13 @@ export async function setCoverPosition(id: string, path: string, y: number | nul
 export async function pickCover(): Promise<SavedAsset | null> {
   return window.aleph.pickCover()
 }
+
+/** Keeps a card's picture drawn small (part 4b) in the app's cache: false when it was refused. */
+export async function keepCardThumb(path: string, bytes: ArrayBuffer): Promise<boolean> {
+  return window.aleph.keepCardThumb(path, bytes)
+}
+
+/** The fields holding an image on any of a list's rows, which View… › Picture offers under Cards (part 4). */
+export async function viewPictureFieldIds(blockId: string): Promise<string[]> {
+  return invoke<string[]>('view_picture_field_ids', { blockId })
+}

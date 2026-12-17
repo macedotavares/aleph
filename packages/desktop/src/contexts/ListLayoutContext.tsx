@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { viewLayout, type Block } from '@aleph/shared'
+import { cardPictureOf, viewLayout, type Block } from '@aleph/shared'
 
 // The tabs or the cards a row stands in (docs/plans/page-layouts.md): the
 // node whose view lays its children out as tabs or as cards, a page's or a
@@ -12,6 +12,8 @@ export interface ListLayout {
   /** The node whose children are laid out. */
   rootId: string
   layout: 'tabs' | 'cards'
+  /** Cards show their pictures whole rather than cropped (`:CARD_PICTURE:`'s `fit`). */
+  fit: boolean
 }
 
 /** The dress a child takes: a card, or the open tab's heading. */
@@ -35,9 +37,10 @@ export function rowListLayout(block: Pick<Block, 'id' | 'view'> | null | undefin
   if (block == null) return null
   const layout = viewLayout(block.view)
   if (layout !== 'tabs' && layout !== 'cards') return null
-  const key = `${block.id}:${layout}`
+  const fit = layout === 'cards' && cardPictureOf(block.view).fit
+  const key = `${block.id}:${layout}:${String(fit)}`
   let found = layouts.get(key)
-  if (found === undefined) layouts.set(key, (found = { rootId: block.id, layout }))
+  if (found === undefined) layouts.set(key, (found = { rootId: block.id, layout, fit }))
   return found
 }
 
