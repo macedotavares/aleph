@@ -827,8 +827,8 @@ function OutlineItemRow(props: OutlineItemProps) {
                   ancestorIds={[...ancestorIds, item.block.id]}
                 />
               )}
-              {!collapsed && !isSearchKind && decoration.belowSlots.includes('references') && (
-                // What points at the row's node, by name, under its Properties.
+              {!isSearchKind && (referencesOpen || (!collapsed && decoration.belowSlots.includes('references'))) && (
+                // What points at the row's node, by name, under its Properties; the badge counts it, so the open panel shows it.
                 <InverseRelationsSection
                   blockId={item.block.id}
                   onHoist={onHoist}

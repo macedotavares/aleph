@@ -84,6 +84,25 @@ test('a node lists who points at it under the field’s name, and the name is se
   }
 })
 
+test('the count on a row opens what it counts: the values that name it, listed under their field’s name', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    const row = page.locator(`.outline-item-row[data-row-block-id="${HARTWELL}"]`)
+    // Ana and Rui name it as company, the office as site: three values.
+    const badge = row.locator('.block-reference-count')
+    await expect(badge).toHaveText('3')
+    await badge.click()
+    const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
+    await expect(people.locator('.block-editor-input', { hasText: /^Ana$/ })).toBeVisible()
+    await expect(people.locator('.block-editor-input', { hasText: /^Rui$/ })).toBeVisible()
+    await expect(page.locator('.references-section').last()).toContainText(/Appears as site/i)
+  } finally {
+    await ws.close()
+  }
+})
+
 const PT = 'ie000000-0000-4000-a000-000000000021'
 const LIS = 'ie000000-0000-4000-a000-000000000022'
 const ALF = 'ie000000-0000-4000-a000-000000000023'
