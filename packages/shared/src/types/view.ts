@@ -6,6 +6,7 @@
 
 import type { AncestorEntry } from './ancestor.js'
 import type { SearchQuery } from './search.js'
+import type { DateShow } from '../date-value.js'
 import { LIBRARY_BLOCK_ID } from '../constants/index.js'
 import { present } from '../present'
 
@@ -249,6 +250,8 @@ export interface ViewDetail {
   name: string
   type: string
   values: string[]
+  /** What a Date field shows of a value, when not both (docs/plans/date-display.md). */
+  dateShow?: DateShow
 }
 
 // --- the drawer's words ------------------------------------------------------

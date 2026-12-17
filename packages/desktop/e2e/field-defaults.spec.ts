@@ -247,10 +247,10 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
       await expect(settingRow(page, 'Type')).toBeVisible()
     }
 
-    // A Date set by Block created, read only: no Multi, no Default. The
+    // A Date set by Block created, read only: Show, and no Multi, no Default. The
     // Type list has no system types.
     await open('criado')
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Show'])
     await expect(settingRow(page, 'Type').locator('.settings-row-value')).toHaveText('Date')
     await expect(settingRow(page, 'Set by').locator('.settings-row-value')).toHaveText('Block created')
     await settingRow(page, 'Type').locator('.settings-row-value').click()
@@ -261,7 +261,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     // copies a variable. The list opens rows in place: criado folds first.
     await open('criado')
     await open('quando')
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Multi', 'Fill from the parent', 'Default'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Show', 'Multi', 'Fill from the parent', 'Default'])
     await settingRow(page, 'Default').locator('.settings-row-value').click()
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['None', 'Block created', 'Today', 'Now'])
     await page.locator('.settings-popover .settings-popover-item', { hasText: /^Now$/ }).click()

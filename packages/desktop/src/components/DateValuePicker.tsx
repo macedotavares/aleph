@@ -9,6 +9,7 @@ import {
   readTypedTime,
   repeaterOf,
   repeaterWords,
+  type DateShow,
   type DateTime,
   type DateValue,
   type Repeater,
@@ -91,6 +92,45 @@ function shortDay(p: DateTime): string {
   return `${String(SHORT_DAYS[new Date(p.y, p.m - 1, p.d).getDay()])} ${p.d} ${String(SHORT_MONTHS[p.m - 1])}`
 }
 
+/** What the picker draws for a field's Show: the time row, the month, and the word its typed field asks for. */
+function layoutFor(show: DateShow, withTime: boolean): { timeShown: boolean; grid: boolean; typedWord: string } {
+  return { timeShown: withTime && show !== 'day', grid: show !== 'time', typedWord: show === 'time' ? 'time' : 'date' }
+}
+
+/** A Time field opens on today, so its time row is there to fill. */
+function initialDraft(value: DateValue | null, show: DateShow): DateValue | null {
+  return value ?? (show === 'time' ? today() : null)
+}
+
+function withoutTimes(v: DateValue): DateValue {
+  return { start: { ...v.start, time: null }, end: v.end === null ? null : { ...v.end, time: null } }
+}
+
+function withTimeAt(d: DateValue, which: End, t: DateTime['time']): DateValue {
+  if (which === 'start') return { ...d, start: { ...d.start, time: t } }
+  return d.end === null ? d : { ...d, end: { ...d.end, time: t } }
+}
+
+/** A Time field's end earlier than its start on one day is after midnight: it moves to the next day. */
+function afterTimeChange(v: DateValue, show: DateShow): DateValue {
+  const { start, end } = v
+  if (show !== 'time' || end?.time == null || start.time === null) return v
+  const sameDay = start.y === end.y && start.m === end.m && start.d === end.d
+  if (!sameDay || compareDateTimes(end, start) >= 0) return v
+  const next = new Date(end.y, end.m - 1, end.d + 1)
+  return { start, end: { y: next.getFullYear(), m: next.getMonth() + 1, d: next.getDate(), time: end.time } }
+}
+
+/**
+ * What a pick writes: null for a Time field's pick with no time on a value that held none, and for a Day field
+ * the day alone unless the value already held a time, which it keeps.
+ */
+function valueToWrite(d: DateValue, { show, single, held }: { show: DateShow; single: boolean; held: DateValue | null }): DateValue | null {
+  if (show === 'time' && d.start.time === null && held === null) return null
+  const kept = show === 'day' && held?.start.time == null ? withoutTimes(d) : d
+  return normalizeDateValue(single ? { start: kept.start, end: null } : kept)
+}
+
 function asDate(p: DateTime): Date {
   return new Date(p.y, p.m - 1, p.d)
 }
@@ -104,6 +144,7 @@ export function DateValuePicker({
   initialText = '',
   single = false,
   withTime = true,
+  show = 'both',
   live = [],
   onLive,
   repeatable = false,
@@ -125,6 +166,11 @@ export function DateValuePicker({
   single?: boolean
   /** The time beside the day; off where only a day means something (a clause's "on"). */
   withTime?: boolean
+  /**
+   * What the field shows (docs/plans/date-display.md). Day offers no time row and adds no time; Time offers
+   * no month, only the times, on today's day when none is set.
+   */
+  show?: DateShow
   /** The live values offered, a button each. */
   live?: readonly LiveDate[]
   /** Take a live value; the picker has closed. */
@@ -134,7 +180,8 @@ export function DateValuePicker({
   /** The value's repeater as its stamp holds it, `+1w`, or null. */
   repeat?: string | null
 }) {
-  const [draft, setDraftState] = useState<DateValue | null>(value)
+  const { timeShown, grid, typedWord } = layoutFor(show, withTime)
+  const [draft, setDraftState] = useState<DateValue | null>(initialDraft(value, show))
   const [active, setActive] = useState<End>('start')
   // The draft as the closing handlers read it, written with the state, so
   // a time typed and Enter pressed in one keystroke reach the write.
@@ -163,10 +210,11 @@ export function DateValuePicker({
     if (d === null) return
     const before = initialRepeat === null ? '' : formatRepeater(initialRepeat)
     const after = repeatRef.current === null ? '' : formatRepeater(repeatRef.current)
-    const next = normalizeDateValue(single ? { start: d.start, end: null } : d)
+    const next = valueToWrite(d, { show, single, held: value })
+    if (next === null) return
     if (after !== before) onWrite(next, after)
     else onWrite(next)
-  }, [onClose, onWrite, onLive, single, initialRepeat])
+  }, [onClose, onWrite, onLive, single, initialRepeat, show, value])
   const takeLive = (which: LiveDate) => {
     onClose()
     onLive?.(which)
@@ -192,7 +240,7 @@ export function DateValuePicker({
     const at = (old: DateTime | null): DateTime => ({ y, m, d, time: old?.time ?? null })
     if (cur === null || active === 'start') {
       setDraft({ start: at(cur?.start ?? null), end: cur?.end ?? null })
-      if (withTime) focusTime.current = 'start'
+      if (timeShown) focusTime.current = 'start'
       return
     }
     const end = at(cur.end)
@@ -205,8 +253,7 @@ export function DateValuePicker({
   const setTime = (which: End, t: DateTime['time']) => {
     const d = draftRef.current
     if (d === null) return
-    if (which === 'start') setDraft({ ...d, start: { ...d.start, time: t } })
-    else if (d.end !== null) setDraft({ ...d, end: { ...d.end, time: t } })
+    setDraft(afterTimeChange(withTimeAt(d, which, t), show))
   }
 
   const addEnd = () => {
@@ -248,8 +295,8 @@ export function DateValuePicker({
       <TextInput
         autoFocus
         value={typed}
-        placeholder="Type a date…"
-        aria-label="Type a date"
+        placeholder={`Type a ${typedWord}…`}
+        aria-label={`Type a ${typedWord}`}
         onChange={(e) => {
           setTyped(e.target.value)
           const next = read(e.target.value)
@@ -264,7 +311,7 @@ export function DateValuePicker({
       />
       {typed.trim() !== '' && (
         <div className={`date-value-picker-guess${guess === null && liveTyped === null ? ' is-none' : ''}`}>
-          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that.' : `${dateValueLabel(guess)}${guessRepeat}`}
+          {liveTyped !== null ? LIVE_GUESSES[liveTyped] : guess === null ? 'No date in that.' : `${dateValueLabel(guess, show)}${guessRepeat}`}
         </div>
       )}
     </div>
@@ -277,7 +324,8 @@ export function DateValuePicker({
         point={draft?.start ?? null}
         active={active === 'start'}
         timeRef={startTimeRef}
-        withTime={withTime}
+        withTime={timeShown}
+        showDay={grid}
         onActivate={() => { setActive('start') }}
         onTime={(t) => { setTime('start', t) }}
         onEnter={finish}
@@ -288,7 +336,8 @@ export function DateValuePicker({
           point={draft.end}
           active={active === 'end'}
           timeRef={endTimeRef}
-          withTime={withTime}
+          withTime={timeShown}
+          showDay={grid}
           onActivate={() => { setActive('end') }}
           onTime={(t) => { setTime('end', t) }}
           onEnter={finish}
@@ -333,6 +382,7 @@ export function DateValuePicker({
       {...(triggerRef ? { triggerRef } : {})}
       header={header}
       footer={footer}
+      grid={grid}
     />
   )
 }
@@ -343,6 +393,7 @@ function EndRow({
   active,
   timeRef,
   withTime,
+  showDay,
   onActivate,
   onTime,
   onEnter,
@@ -353,6 +404,8 @@ function EndRow({
   active: boolean
   timeRef: React.RefObject<HTMLInputElement>
   withTime: boolean
+  /** The day beside the label; a field that shows only a time leaves it out. */
+  showDay: boolean
   onActivate: () => void
   onTime: (t: DateTime['time']) => void
   onEnter: () => void
@@ -381,7 +434,7 @@ function EndRow({
     <div className={`date-value-picker-row${active ? ' is-active' : ''}`}>
       <button type="button" className="date-value-picker-end" onClick={onActivate}>
         <span className="date-value-picker-label">{label}</span>
-        <span className="date-value-picker-day">{point ? shortDay(point) : 'Pick a day'}</span>
+        {showDay && <span className="date-value-picker-day">{point ? shortDay(point) : 'Pick a day'}</span>}
       </button>
       {point && withTime ? (
         <TextInput

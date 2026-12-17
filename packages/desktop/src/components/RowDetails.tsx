@@ -12,7 +12,7 @@ function detailTexts(detail: ViewDetail): string[] {
   return detail.values
     .map((v) => {
       const date = detail.type === 'date' ? parseDateValue(v) : null
-      return date !== null ? dateValueLabel(date) : contentToPlainText(v).trim()
+      return date !== null ? dateValueLabel(date, detail.dateShow) : contentToPlainText(v).trim()
     })
     .filter((t) => t !== '')
 }

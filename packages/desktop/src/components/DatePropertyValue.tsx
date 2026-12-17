@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useLayoutEffect } from 'react'
-import { dateValueLabel, formatDateValue, parseDateValue, repeaterOf, repeaterWords, type DateValue } from '@aleph/shared'
+import { dateValueLabel, formatDateValue, parseDateValue, repeaterOf, repeaterWords, type DateShow, type DateValue } from '@aleph/shared'
 import { DateValuePicker } from './DateValuePicker.js'
 import { PillWidget } from './PillWidget.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
@@ -44,6 +44,8 @@ interface DatePropertyValueProps {
   repeatable?: boolean | undefined
   /** The value's repeater as its stamp holds it (`+1w`), when it has one. */
   repeat?: string | undefined
+  /** What the field shows of a value, and what its picker offers (docs/plans/date-display.md). */
+  show?: DateShow | undefined
 }
 
 // Typing beside a date's pill does nothing (your answer, 2026-10-11). The
@@ -57,7 +59,7 @@ const typingIsInert = () => {}
 const ringOnShiftEnter = () => { ringRowBell(document.activeElement) }
 const ringOnIndent = () => { ringRowBell(document.activeElement) }
 
-export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove, repeatable = false, repeat }: DatePropertyValueProps) {
+export function DatePropertyValue({ valueId, blockId, value, openOnMount = false, seed = '', onRemove, onPrevCell, onMove, repeatable = false, repeat, show = 'both' }: DatePropertyValueProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
   const { bump } = useDataVersion()
@@ -128,6 +130,7 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
       triggerRef={triggerRef}
       repeatable={repeatable}
       repeat={repeat ?? null}
+      show={show}
     />
   )
   // A repeating value says so beside its pill, the words in the tooltip;
@@ -157,7 +160,7 @@ export function DatePropertyValue({ valueId, blockId, value, openOnMount = false
   return (
     <>
       <PillWidget
-        content={parsed ? dateValueLabel(parsed) : value}
+        content={parsed ? dateValueLabel(parsed, show) : value}
         blockId={blockId}
         onAddText={typingIsInert}
         onEditCanonical={openFromPill}

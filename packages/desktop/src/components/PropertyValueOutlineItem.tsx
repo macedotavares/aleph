@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { parseDateValue, rankByWords, searchWords, startsWithWords, type Block, type PrimitiveType, type PropertyValue, type ValuesMode, present } from '@aleph/shared'
+import { parseDateValue, rankByWords, searchWords, startsWithWords, type Block, type DateShow, type PrimitiveType, type PropertyValue, type ValuesMode, present } from '@aleph/shared'
 import {
   ANCHOR_BLOCK_IDS,
   PROPERTIES_BLOCK_ID,
@@ -107,6 +107,8 @@ export interface PropertyValueOutlineItemProps {
   propertySourceTag?: string | null
   /** For Values · nodes: whether the definition has a source search. Without one, any node. */
   propertyHasSource?: boolean
+  /** What a Date cell shows of a value (docs/plans/date-display.md). Absent means both. */
+  propertyDateShow?: DateShow
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
@@ -162,6 +164,7 @@ function PropertyValueRow({
   pickerSeed = '',
   propertySourceTag = null,
   propertyHasSource = false,
+  propertyDateShow = 'both',
   siblingValues,
   selfIndex,
   onAddValue,
@@ -1013,6 +1016,7 @@ function PropertyValueRow({
         onMove={(direction) => { if (direction === 'up') handleMoveUp(); else handleMoveDown() }}
         repeatable={repeatable}
         repeat={value.repeat}
+        show={propertyDateShow}
       />
     ) : isBoolean ? (
       <BooleanValueEditor blockId={blockId} initialValue={block.content} />

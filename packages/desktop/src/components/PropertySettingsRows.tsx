@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { PROPERTY_TYPE_LABELS, VALUES_MODE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type FieldSetBy, present } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type DateShow, type FieldSetBy, present } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -74,6 +74,13 @@ const VALUES_CHOICES: Array<Choice<ValuesMode>> = (['freeform', 'fixed', 'nodes'
   value,
   label: VALUES_MODE_LABELS[value],
 }))
+
+/** What a Date field's cell shows of a value (docs/plans/date-display.md). */
+const DATE_SHOW_CHOICES: Array<Choice<DateShow>> = [
+  { value: 'both', label: 'Day and time' },
+  { value: 'day', label: 'Day' },
+  { value: 'time', label: 'Time' },
+]
 
 const ON_OFF_CHOICES: Array<Choice<boolean>> = [
   { value: true, label: 'On' },
@@ -520,6 +527,7 @@ function shownSettings(type: PrimitiveType, mode: ValuesMode, setBy: FieldSetBy 
     ownRows: values && hasOwnRows,
     suggest: !byFormula && suggestionsApply(type, mode),
     fromParent: yours,
+    dateShow: type === 'date' && !byFormula,
     default: yours && mode !== 'nodes',
   }
 }
@@ -648,6 +656,14 @@ export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: s
         // The property's formula, under Set by a level in, as Values' rows
         // sit under Values: the formula row any formula is (rule §10).
         <OwnRows rows={present(valuesRows)} leaves={formulaRowsLeave} />
+      )}
+      {shown.dateShow && (
+        <SettingRow
+          label="Show"
+          value={def.dateShow}
+          choices={DATE_SHOW_CHOICES}
+          onPick={(dateShow) => patch({ dateShow })}
+        />
       )}
       {shown.multi && (
         <SettingRow

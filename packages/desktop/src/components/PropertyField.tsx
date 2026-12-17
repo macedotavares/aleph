@@ -61,7 +61,7 @@ function SystemFieldValue({ property, variable }: { property: BlockProperty; var
           now: new Date(),
         })
   // An open task's Task done has no value: the cell stays empty.
-  const label = value === null ? '' : dateValueLabel(value)
+  const label = value === null ? '' : dateValueLabel(value, property.propertyDateShow)
   return (
     <div className="property-field-values property-field-system" data-field-property-id={property.propertyId ?? undefined}>
       {/* The row every value is, with a bullet that does nothing: the time
@@ -289,6 +289,7 @@ function ValuesField({
           propertySuggestSaved={property.propertySuggestSaved}
           propertySourceTag={property.propertySourceTag}
           propertyHasSource={property.propertyHasSource}
+          propertyDateShow={property.propertyDateShow}
           siblingValues={property.values}
           selfIndex={i}
           onAddValue={onAddValue}

@@ -464,9 +464,17 @@ function valueRowSource(
   defId: string | null,
   type: PrimitiveType,
   mode: ValuesMode,
-): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource' | 'propertySetBy'> {
-  if (defId === null) return { propertySourceTag: null, propertyHasSource: false, propertySetBy: null }
+): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource' | 'propertySetBy' | 'propertyDateShow'> {
+  if (defId === null) return { propertySourceTag: null, propertyHasSource: false, propertySetBy: null, propertyDateShow: 'both' }
   const { hasSource, sourceTag } = sourceOf(ctx, defId, type, mode)
-  const setBy = statement(ctx.db, 'SELECT set_by FROM property_definitions WHERE id = ?', { pluck: true }).get(defId)
-  return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: fieldSetBy(setBy, type) }
+  const row = statement(ctx.db, 'SELECT set_by, date_show FROM property_definitions WHERE id = ?').get(defId) as
+    | { set_by: string | null; date_show: string }
+    | undefined
+  const show = row?.date_show
+  return {
+    propertySourceTag: sourceTag,
+    propertyHasSource: hasSource,
+    propertySetBy: fieldSetBy(row?.set_by, type),
+    propertyDateShow: show === 'day' || show === 'time' ? show : 'both',
+  }
 }

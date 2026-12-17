@@ -41,6 +41,9 @@ interface CalendarDatePickerProps {
   // Opened from the keyboard: its selected day takes the focus (else today,
   // else the month's first open day), so the keys the press began carry on.
   focusOnOpen?: boolean
+  // The month and its days; off for a field that shows only a time
+  // (docs/plans/date-display.md), where the picker is its header and footer.
+  grid?: boolean
 }
 
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -88,6 +91,7 @@ export function CalendarDatePicker({
   keepOnScroll = false,
   isDayOpen,
   focusOnOpen = false,
+  grid = true,
 }: CalendarDatePickerProps) {
   const today = new Date()
   const initial = selected ?? today
@@ -178,6 +182,7 @@ export function CalendarDatePicker({
       onContextMenu={(e) => { e.preventDefault() }}
     >
       {header}
+      {grid && (<>
       <div className="calendar-date-picker-header">
         <Button
           variant="ghost"
@@ -246,6 +251,7 @@ export function CalendarDatePicker({
           )
         })}
       </div>
+      </>)}
       {footer}
     </div>,
     document.body,

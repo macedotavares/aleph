@@ -692,15 +692,15 @@ function shownDetails(ctx: Ctx, propertyIds: string[], rowIds: string[]): Map<st
   for (const propertyId of propertyIds) {
     const def = statement(
       ctx.db,
-      'SELECT b.content AS name, pd.type AS type, pd.set_by AS setBy FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
+      'SELECT b.content AS name, pd.type AS type, pd.set_by AS setBy, pd.date_show AS dateShow FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
         'WHERE pd.id = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
-    ).get(propertyId) as { name: string; type: string; setBy: string | null } | undefined
+    ).get(propertyId) as { name: string; type: string; setBy: string | null; dateShow: string } | undefined
     if (def === undefined) continue
     // A property set by a formula shows its value worked out for each row (FX4 2.16).
     const values = def.setBy === 'formula' ? computedShown(ctx, propertyId, rowIds) : shownValues(ctx, propertyId, def.type, rowIds)
     const name = rowText(def.name)
     for (const [rowId, list] of values) {
-      const detail: ViewDetail = { propertyId, name, type: def.type, values: list }
+      const detail: ViewDetail = { propertyId, name, type: def.type, values: list, ...(def.dateShow === 'day' || def.dateShow === 'time' ? { dateShow: def.dateShow } : {}) }
       const row = out.get(rowId)
       if (row) row.push(detail)
       else out.set(rowId, [detail])

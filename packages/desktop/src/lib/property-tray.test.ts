@@ -18,6 +18,7 @@ function field(over: Partial<BlockProperty> = {}): BlockProperty {
     propertySourceTag: null,
     propertyHasSource: false,
     propertySetBy: null,
+    propertyDateShow: 'both',
     isRequired: false,
     source: 'tag',
     fromTag: 'order',
