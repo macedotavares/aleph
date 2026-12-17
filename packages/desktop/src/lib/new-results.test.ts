@@ -5,7 +5,7 @@
 // is kept or marked.
 
 import { beforeEach, describe, expect, it } from 'vitest'
-import { beginLook, endLook, isNewResult, keepAllLooks, MOST_SEEN, readSeen, showLook, subscribeLooks } from './new-results'
+import { beginLook, clearNewResult, endLook, isNewResult, keepAllLooks, MOST_SEEN, readSeen, showLook, subscribeLooks } from './new-results'
 
 const NODE = 'search-node-1'
 
@@ -98,5 +98,22 @@ describe('new results', () => {
   it('marks nothing for a row with no parent or no block', () => {
     expect(isNewResult(null, 'a')).toBe(false)
     expect(isNewResult(NODE, undefined)).toBe(false)
+  })
+
+  it('drops a new result’s mark when its row is clicked into or edited, and only that row’s (#132 item 3)', () => {
+    beginLook(NODE)
+    showLook(NODE, ['a', 'b'])
+    endLook(NODE)
+    beginLook(NODE)
+    showLook(NODE, ['a', 'b', 'c', 'd'])
+    clearNewResult(NODE, 'c')
+    clearNewResult(NODE, 'a')
+    clearNewResult('other-node', 'd')
+    expect(isNewResult(NODE, 'c')).toBe(false)
+    expect(isNewResult(NODE, 'd')).toBe(true)
+    // Shown again in the same look, it stays clear.
+    showLook(NODE, ['a', 'b', 'c'])
+    expect(isNewResult(NODE, 'c')).toBe(false)
+    endLook(NODE)
   })
 })

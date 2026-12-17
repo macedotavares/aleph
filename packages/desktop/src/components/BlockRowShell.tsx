@@ -12,6 +12,7 @@ import { MOTION, SPRING, tween } from '../lib/motion.js'
 import { leaveAsSpace } from '../lib/row-leave.js'
 import { CollapsibleBody } from './CollapsibleBody.js'
 import { useNewResultMark } from '../hooks/useNewResultsLook.js'
+import { clearNewResult } from '../lib/new-results.js'
 
 /** A travel's progress, of motion's 1000, past which its row reads as landed: the thread to it comes back. */
 const LANDED = 990
@@ -288,6 +289,12 @@ export function BlockRowShell({
   const historyMark = useHistoryMark(parentBlockId, blockId)
   // A search's result that joined it since its last look (#132).
   const newResult = useNewResultMark(parentBlockId, blockId)
+  // A new result's wash goes at a click into the row or at its focus, which an edit needs first (#132).
+  const clearMark = newResult
+    ? () => {
+        clearNewResult(parentBlockId, blockId)
+      }
+    : undefined
   const inHistory = useHistoryInView()
   const rowClasses = ['outline-item-row']
   if (rowClassName) rowClasses.push(rowClassName)
@@ -345,6 +352,8 @@ export function BlockRowShell({
         data-dnd-disabled={dndDisabled || inHistory ? 'true' : undefined}
         onContextMenu={onRowContextMenu}
         onClick={onRowClick}
+        onMouseDownCapture={clearMark}
+        onFocusCapture={clearMark}
       >
         {hasActionsColumn && (
           <div className="outline-item-actions">{actions}</div>

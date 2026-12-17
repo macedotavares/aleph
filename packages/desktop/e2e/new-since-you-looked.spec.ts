@@ -103,3 +103,26 @@ test('on the search node’s page, the last look is kept across a relaunch', asy
     await ws.close()
   }
 })
+
+test('a new result’s wash goes when the row is clicked into, and only that row’s (backlog #132)', async () => {
+  const ws = await launchWith(HOME)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await toggle(page, true)
+    await expect(result(page, 'ferry fares')).toBeVisible()
+    await toggle(page, false)
+    await append(page, 'Harbour', ' ferry')
+    await append(page, 'Lighthouse', ' ferry')
+    await toggle(page, true)
+    await expect.poll(() => marked(page)).toEqual(['Harbour ferry', 'Lighthouse ferry'])
+
+    await result(page, 'Harbour ferry').locator('.block-editor-input').click()
+    await expect(result(page, 'Harbour ferry')).not.toHaveClass(/is-new-result/)
+    expect(await marked(page)).toEqual(['Lighthouse ferry'])
+    await page.keyboard.press('Escape')
+    expect(await marked(page)).toEqual(['Lighthouse ferry'])
+  } finally {
+    await ws.close()
+  }
+})

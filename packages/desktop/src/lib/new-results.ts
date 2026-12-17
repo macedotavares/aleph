@@ -18,6 +18,8 @@ interface Look {
   shown: boolean
   /** How many places show the node's results: a node shown twice is one look. */
   places: number
+  /** New results the user has clicked into or edited: their wash is gone before the look ends. */
+  cleared: Set<string>
 }
 
 const looks = new Map<string, Look>()
@@ -58,7 +60,7 @@ export function beginLook(nodeId: string): void {
     look.places += 1
     return
   }
-  looks.set(nodeId, { seen: readSeen(nodeId), now: new Set(), shown: false, places: 1 })
+  looks.set(nodeId, { seen: readSeen(nodeId), now: new Set(), shown: false, places: 1, cleared: new Set() })
   if (!keptOnLeave && typeof window !== 'undefined') {
     // A window closed or reloaded ends its looks with no unmount to end them.
     keptOnLeave = true
@@ -99,7 +101,14 @@ export function isNewResult(nodeId: string | null | undefined, blockId: string |
   if (nodeId == null || blockId === undefined) return false
   const look = looks.get(nodeId)
   if (look?.seen == null || look.now.size > MOST_SEEN) return false
-  return look.now.has(blockId) && !look.seen.has(blockId)
+  return look.now.has(blockId) && !look.seen.has(blockId) && !look.cleared.has(blockId)
+}
+
+/** A result's wash goes as soon as the user clicks into the row or edits it (backlog #132, the user's word of 2026-12-14), before the look ends. */
+export function clearNewResult(nodeId: string | null | undefined, blockId: string | undefined): void {
+  if (nodeId == null || blockId === undefined || !isNewResult(nodeId, blockId)) return
+  looks.get(nodeId)?.cleared.add(blockId)
+  changed()
 }
 
 /** Called whenever a look starts, shows other results, or ends. */
