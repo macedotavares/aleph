@@ -5643,6 +5643,8 @@ span.file-chip-thumb {
   margin-top: 4px;
   margin-bottom: 4px;
   margin-left: var(--properties-inset);
+  /* Each table answers to its own width, nested ones included (#1557). */
+  container: property-table / inline-size;
   /* Intentionally no `overflow: hidden` — the mention/tag autocomplete
      is rendered inside a value cell and needs to escape the table. The
      last row already drops its border, so corner clipping isn't needed. */
@@ -5747,10 +5749,10 @@ span.file-chip-thumb {
 .property-table-key {
   /* Holds the property def rendered as an OutlineItem in read-only
      clone-pill mode (asClonePill) — same bullet + chip chrome as any
-     other clone in the app. Width is a flex-basis so very long
-     property names can grow into more space rather than truncating;
-     trashed-icon + row flow inline. */
-  flex: 0 0 240px;
+     other clone in the app. Its width is 40% of the table, at most 16em
+     (240 px at the default text size), so the name and the value narrow
+     together (#1557); trashed-icon + row flow inline. */
+  flex: 0 0 min(40%, 16em);
   display: flex;
   /* Top, not centre: the key lines up with the FIRST value, so a multi-value
      cell does not float its name halfway down. With one value the two cells
@@ -5817,6 +5819,26 @@ span.file-chip-thumb {
   flex: 1;
   min-width: 0;
   padding: var(--property-cell-inset);
+}
+
+/* A table narrower than 27em (405 px at the default text size) stacks each
+   field: its name on a line, its value under it across the table (#1557).
+   At 27em two columns leave the value's words about 210 px, some 26
+   characters; stacked, they get the table's width less 32 px, so a level
+   of nesting costs 40 px. The switch follows the width at once, with no
+   motion (motion rule 2). */
+@container property-table (width < 27em) {
+  .property-table-row {
+    flex-direction: column;
+  }
+  .property-table-key {
+    flex: none;
+    padding-bottom: 0;
+  }
+  .property-table-values {
+    flex: none;
+    padding-top: 0;
+  }
 }
 
 /* Type-specific editors */

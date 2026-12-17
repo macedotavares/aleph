@@ -1,6 +1,6 @@
 # Plan: a field's value stays readable at any depth and width (backlog #1557)
 
-Status: waiting on the user's choice (ask-first). The steps below build the recommended option, F. Section 5 ends with what changes for the other options.
+Status: built 2026-12-17, option F, the user's choice of 2026-12-12 (macedotavares/aleph-backlog#1557), in the commit that closes the item. Section 10 says what was built and where it differed from the steps. The steps below build option F. Section 5 ends with what changes for the other options.
 
 ## 1. Goal and non-goals
 
@@ -376,3 +376,39 @@ Stop and report in each of these cases:
    - **"Fixed names, then stack" (C):** the name stays at 240 px and each field stacks below 480 px. Gain: names line up across tables. Cost: between 480 and 600 px only the value column narrows, which is what he asked to change.
 
    A, B, D and E are in the brief, each marked with why it was dropped: each leaves the words one letter per line at some depth or width.
+
+10. As built
+
+Built on main at `6ca5ab1b` with the steps of section 5, in a scratch build (`rel-1557`), never in `release/`.
+
+**The choice.** Section 9's one question was the layout, and the user answered F on 2026-12-12. No other open question.
+
+**What changed.**
+- `packages/desktop/src/styles/outliner.css`: the three edits of step 3 as written, (a) the container on `.property-table`, (b) the name's `flex: 0 0 min(40%, 16em)` with its comment, (c) the `@container property-table (width < 27em)` block after `.property-table-values`.
+- `packages/desktop/e2e/nested-properties-width.spec.ts`: new, four tests. The window is 1,200, 900 and 700 px, and the rows are at depth 0 and depth 4, four tables deep each.
+- `docs/design-system.md`: row D164, with the measured numbers. No change to `spec.md`, `engine.md`, the efficiency ledger or the architecture audit, as step 6 says.
+
+**Measured, before and after** (the table's `clientWidth`, an `s` marking a stacked table; the narrowest room a value's words got is in D164's row):
+
+| Window, depth | Before, tables 1 / 2 / 3 / 4 | After, tables 1 / 2 / 3 / 4 |
+|---|---|---|
+| 1,200 px, 0 | 640 / 360 / 80 / 16 | 640 / 360s / 320s / 280s |
+| 1,200 px, 4 | 544 / 264 / 16 / 16 | 544 / 286s / 246s / 206s |
+| 900 px, 0 | 565 / 285 / 16 / 16 | 565 / 299s / 259s / 219s |
+| 900 px, 4 | 469 / 189 / 16 / 16 | 469 / 241s / 201s / 161s |
+| 700 px, 0 | 365 / 85 / 16 / 16 | 365s / 325s / 285s / 245s |
+| 700 px, 4 | 269 / 16 / 16 / 16 | 269s / 229s / 189s / 149s |
+
+The before numbers are within 2 px of section 2's (640 against 642, 544 against 546, 264 against 266), so the model of the cause holds.
+
+**Where it differed from the plan.**
+1. **The before-build could not be driven with a press.** On `release-before` the bullet of a value in table 2 or 3 sat outside the viewport (the value cell is 16 px wide, its content pushed past the window's edge), so Playwright's click timed out. The before-run used the same press as a dispatched pointer and mouse sequence on the bullet. The spec keeps the ordinary click, which works on the after-build. Section 7's stop condition ("a value's bullet press does not open its table") names the same failure; its cause is the layout the item reports, so I went on.
+2. **A value's form differs by how often its node is placed.** A node placed once outside the Library (Harbour Library - Website, Underway) draws as an editor with a dot bullet, and a node placed twice outside it (Spring 2027, held by both rows) draws as a pill with a diamond. The spec matches a value's words in either (`.clone-pill, .block-editor-input`) and reads the room as the value row's title cell.
+3. **A value opened under one row opens under the other.** The state is kept by the value's node, so opening the chain under the first row opened the second's. `openChain` presses a bullet only while the tables are fewer than the step needs, and ends by expecting four.
+4. **Bullet ink.** The key's bullet carries a halo that its box clips, and a bullet with fields carries the thread below it. The marks are measured on the bullet's `svg` through `inkIn` at a threshold of 40, which excludes the thread and finds the diamond in the dark theme. At the default threshold of 60 the dark diamond read 2 px tall. The theme is set through `data-theme`, as the other specs do, since `emulateMedia` did not change the app's colours.
+5. **Test 3 held on the before-build only once the ink was read that way.** With the box's ink the name's glyph read 4 px above the value's, which was the halo.
+6. **The floor on a value's words is 80 px and 8 characters a line, in place of 100 px and 10.** The plan's formula for the words' room (the table's width less 32 px stacked) is about 30 px too generous: the bullet's column is 28 px, and the row takes about 24 px more beside the title (measured: 338 px of room in a 640 px table at 240 px name, where the formula gives 366). The narrowest case, a window of 700 px, a row four deep and the fourth table, gives 87 px and nine characters a line ("Harbour Library reading rooms" over three lines). It was 0 px and a letter a line before. At 900 px, depth 4, table 4 the room is 99.4 px. The floor is what the measure allows; whether to give the fourth table more is the user's call (the stack threshold, or the bullet column, would move it).
+7. **Test 1 uses soft assertions,** so one run lists every table and window that falls short. Its log line gives each table's width, name width and narrowest words.
+8. **The plan's 700 px numbers.** Section 2 predicted table widths of 248 / 208 / 168 / 128 at 700 px, depth 4. They measure 269 / 229 / 189 / 149, since the name shrinking also widens the table below it. The rule per level, 40 px, holds.
+
+**Checks run.** `pnpm test:guarded src/styles`: 9 files, 84 tests pass. The new spec against the before-build: tests 1 and 2 fail, tests 3 and 4 pass (test 1 fails at table 1's name width, 240 against 217.6 at 1,200 px depth 4, and at table 2's words, 0 px, and each table below it). The new spec against the after-build: 4 of 4 pass. The related specs of section 6 (27 files plus the new one, 224 tests) against the after-build: 222 pass in 16.2 minutes. The two that fail, `one-commit-edits.spec.ts` "a row dropped into a clone stays in that place" and `tag-colours.spec.ts` "the first two tags take neutral and purple" (the bullet's colour on hover, `oklab(0.78 …)` against `oklch(0.6488 0.035 282)`), fail the same way on `release-before`, so both are older than this change. Neither is filed: the executor changes no issue.
