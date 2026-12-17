@@ -8,6 +8,7 @@
 // so the `NotFound:` / `Database error:` prefixes the Rust produced are
 // unchanged.
 
+import { join } from 'node:path'
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
@@ -42,7 +43,7 @@ import { DEFAULT_WORKSPACE_SETTINGS,
   type TagBackItem,
   type PreviewSettings,
   type RenamedAsset,
-  type WorkspaceSettings, present } from '@aleph/shared'
+  type WorkspaceSettings, IMAGE_EXTENSIONS, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
 import { LONG_ROWS, inLine } from '../services/write-line.js'
@@ -59,6 +60,7 @@ import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
+import { CARD_THUMBS_DIR, keepCardThumb } from '../services/card-thumbs.js'
 import { isProgram } from '../services/asset-program.js'
 import { relinkAsset } from '../services/asset-links.js'
 import { copyRows } from '../services/rows-clipboard.js'
@@ -469,6 +471,14 @@ export function registerIpc(deps: IpcDeps): void {
     if (dir === null) throw noWorkspace()
     return saveAsset(dir, name, new Uint8Array(bytes))
   })
+  // A card's picture, small (docs/plans/page-icons-and-covers.md, part 4b):
+  // the window's copy, kept in the app's cache, never the folder.
+  handleFromApp('aleph:keep_card_thumb', async (_e, relPath: string, bytes: ArrayBuffer) => {
+    const dir = deps.getWorkspaceDir()
+    // Anything but a WebP's bytes reads as none, and is refused.
+    if (dir === null || typeof relPath !== 'string') return false
+    return keepCardThumb(join(deps.appDataDir, CARD_THUMBS_DIR), dir, relPath, new Uint8Array(bytes))
+  })
   // A2 (docs/plans/attachments.md): the row menu's "Attach file…" picks
   // files and copies each into assets/; open and reveal act on a link's
   // relPath, resolved through the same gate as the aleph-asset: protocol.
@@ -483,6 +493,21 @@ export function registerIpc(deps: IpcDeps): void {
     }))
     if (result.canceled) return []
     return result.filePaths.map(p => copyAssetIntoWorkspace(dir, p))
+  })
+  // A page's cover (docs/plans/page-icons-and-covers.md): one picture,
+  // copied into assets/ as an attachment is; the renderer sets it.
+  handleFromApp('aleph:pick_cover', async (e) => {
+    const dir = deps.getWorkspaceDir()
+    if (dir === null) throw noWorkspace()
+    const result = await overCapture(e.sender, () => dialog.showOpenDialog({
+      title: 'Choose a cover',
+      buttonLabel: 'Choose',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: [...IMAGE_EXTENSIONS] }],
+    }))
+    const path = result.filePaths[0]
+    if (result.canceled || path === undefined) return null
+    return copyAssetIntoWorkspace(dir, path)
   })
   // The Storage section (A3): what assets/ holds, and the one deleter —
   // unused files recomputed at action time and moved to the OS trash.

@@ -17,12 +17,15 @@ import { CARD_DEFAULT_FIELDS,
   OPTIONS_KIND,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
+  formatCardPicture,
+  isCoverPicture,
   formatViewGroup,
   formatViewLayout,
   formatViewShow,
   formatViewSort,
   formatViewWhere,
   isNoView,
+  parseCardPicture,
   parseViewFilter,
   parseViewGroup,
   parseViewLayout,
@@ -34,9 +37,11 @@ import { CARD_DEFAULT_FIELDS,
   withShowSettled,
   type Block,
   type BlockView,
+  type CardPicture,
   type BlockWithPlacement,
   type ViewDetail,
   type ViewGroup,
+  type ViewPlace,
   type ViewSort,
   type ViewSortKey,
   type DrawerViewLines,
@@ -48,6 +53,7 @@ import { stripOrgLinks } from './org-links.js'
 import { shownLabel } from './value-labels.js'
 import { deferredLabelsFrom } from './labels.js'
 import { computedShown, formulaValueShown } from './view-formulas.js'
+import { cardPictures } from './card-pictures.js'
 
 /** A row of `block_views`, as the views and the writer read it. */
 export interface ViewRow {
@@ -61,6 +67,10 @@ export interface ViewRow {
   show_path: number
   where_query: string | null
   layout: string | null
+  /** Where a card's picture comes from: `none`, `cover` or `field`, then `fit`; null for the cover, cropped. */
+  card_picture: string | null
+  /** The field a card's picture comes from, when `card_picture` names one. */
+  card_picture_property_id: string | null
 }
 
 /** `show_fields` read back: a list of ids, or null for the default. */
@@ -86,6 +96,7 @@ function toView(r: ViewRow): BlockView | null {
     showPath: r.show_path === 1,
     ...(r.where_query === null ? {} : { where: parseViewWhere(r.where_query) }),
     ...layoutOf(r.layout),
+    ...storedCardPicture(r.card_picture, r.card_picture_property_id),
   }
   return isNoView(view) ? null : view
 }
@@ -96,7 +107,43 @@ function layoutOf(text: string | null | undefined): Pick<BlockView, 'layout'> {
   return layout === null ? {} : { layout }
 }
 
-const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout'
+/**
+ * A card's picture read back, from the drawer (a field by its key) or the
+ * index (by its id): none for the default, for words it doesn't know, and
+ * for a field `resolve` can't name, whose cards fall back to their covers.
+ */
+function readCardPicture(text: string | null | undefined, resolve: (key: string) => string | null): Pick<BlockView, 'cardPicture'> {
+  const read = parseCardPicture(text)
+  if (read === null) return {}
+  const propertyId = read.fieldKey === null ? null : resolve(read.fieldKey)
+  if (read.source === 'field' && propertyId === null) return {}
+  const picture: CardPicture = { source: read.source, propertyId, fit: read.fit }
+  return formatCardPicture(picture, propertyId) === null ? {} : { cardPicture: picture }
+}
+
+/**
+ * A card's picture as the index keeps it (`card_picture` and
+ * `card_picture_property_id`): none for the default, and for a field
+ * source that names no field.
+ */
+export function storedCardPicture(words: string | null, propertyId: string | null): Pick<BlockView, 'cardPicture'> {
+  const parts = (words ?? '').split(' ')
+  const fit = parts[1] === 'fit'
+  const source = parts[0]
+  if (source === 'field') return propertyId === null ? {} : { cardPicture: { source, propertyId, fit } }
+  if (source !== 'cover' && source !== 'none') return {}
+  const picture: CardPicture = { source, propertyId: null, fit }
+  return isCoverPicture(picture) ? {} : { cardPicture: picture }
+}
+
+/** A view's card picture as the index keeps it: its source and fit, and its field's id. */
+function pictureColumns(picture: CardPicture | undefined): { words: string | null; propertyId: string | null } {
+  if (picture === undefined || isCoverPicture(picture) || (picture.source === 'field' && picture.propertyId === null)) return { words: null, propertyId: null }
+  return { words: `${picture.source}${picture.fit ? ' fit' : ''}`, propertyId: picture.source === 'field' ? picture.propertyId : null }
+}
+
+const VIEW_COLUMNS =
+  'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id'
 
 /** A view's row in `block_views`, its shown list settled; null when nothing is left. */
 function viewRowValues(view: BlockView): {
@@ -109,6 +156,8 @@ function viewRowValues(view: BlockView): {
   showPath: number
   where: string | null
   layout: string | null
+  cardPicture: string | null
+  cardPicturePropertyId: string | null
 } | null {
   const settled = withShowSettled(view)
   if (isNoView(settled)) return null
@@ -122,12 +171,14 @@ function viewRowValues(view: BlockView): {
     showPath: settled.showPath ? 1 : 0,
     where: formatViewWhere(settled.where),
     layout: formatViewLayout(settled.layout),
+    cardPicture: pictureColumns(settled.cardPicture).words,
+    cardPicturePropertyId: pictureColumns(settled.cardPicture).propertyId,
   }
 }
 
 const INSERT_VIEW =
-  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, updated_at) ' +
-  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  'INSERT OR REPLACE INTO block_views (block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id, updated_at) ' +
+  'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
 
 /** Writes a block's view row, or takes it away when the view holds nothing. */
 export function writeViewRow(db: Database, blockId: string, view: BlockView | null, now: number): void {
@@ -137,7 +188,7 @@ export function writeViewRow(db: Database, blockId: string, view: BlockView | nu
     return
   }
   statement(db, INSERT_VIEW).run(
-    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, row.where, row.layout, now,
+    blockId, row.sortBy, row.sortPropertyId, row.sortDesc, row.groupPropertyId, row.hideDone, row.showFields, row.showPath, row.where, row.layout, row.cardPicture, row.cardPicturePropertyId, now,
   )
 }
 
@@ -203,6 +254,8 @@ function checkViewFields(db: Database, view: BlockView | null): void {
   if (view !== null && !field(view.groupPropertyId)) throw AppError.invalidInput('no such field to group by')
   if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
   if (view?.showFields != null && !view.showFields.every(field)) throw AppError.invalidInput('no such field to show')
+  const picture = view?.cardPicture
+  if (picture?.source === 'field' && (picture.propertyId === null || !field(picture.propertyId))) throw AppError.invalidInput('no such field to take pictures from')
 }
 
 /** The Library's view into the folder's settings. */
@@ -210,7 +263,7 @@ function writeLibraryView(folder: NonNullable<Ctx['folder']>, db: Database, show
   const row = shown === null ? null : viewRowValues(shown)
   const keys = drawerKeys(db)
   const lines = row === null ? null : viewDrawerValues(
-    { ...row, sortDesc: row.sortDesc === 1, hideDone: row.hideDone === 1, showFields: shown?.showFields ?? null, showPath: row.showPath === 1 },
+    { ...row, sortDesc: row.sortDesc === 1, hideDone: row.hideDone === 1, showFields: shown?.showFields ?? null, showPath: row.showPath === 1, cardPicture: null },
     id => keys.get(id) ?? null,
   )
   updateWorkspaceSettings(folder, () => ({ library: { view: lines } }))
@@ -258,6 +311,7 @@ export function readDrawerView(
     viewWhere?: string | null
     viewShow: string | null
     viewLayout?: string | null
+    viewPicture?: string | null
   },
   resolve: (key: string) => string | null,
 ): BlockView | null {
@@ -278,6 +332,7 @@ export function readDrawerView(
     showPath: show?.path === true,
     ...(block.viewWhere == null ? {} : { where: parseViewWhere(block.viewWhere) }),
     ...layoutOf(block.viewLayout),
+    ...readCardPicture(block.viewPicture, resolve),
   })
   return isNoView(view) ? null : view
 }
@@ -294,9 +349,10 @@ export function viewDrawerValues(
     showPath: boolean
     where?: string | null
     layout?: string | null
+    cardPicture?: CardPicture | null
   },
   key: (propertyId: string) => string | null,
-): { sort: string | null; group: string | null; filter: string | null; where: string | null; show: string | null; layout: string | null } | null {
+): { sort: string | null; group: string | null; filter: string | null; where: string | null; show: string | null; layout: string | null; picture?: string } | null {
   const by = view.sortBy as ViewSortKey | null
   const sortKey = by === 'field' && view.sortPropertyId !== null ? key(view.sortPropertyId) : null
   const sort = by === null ? null : formatViewSort({ by, propertyId: view.sortPropertyId, desc: view.sortDesc }, sortKey)
@@ -320,10 +376,15 @@ export function viewDrawerValues(
     !view.showPath && (cards ? view.showFields === null : fieldKeys.length === fallback.length && fieldKeys.every((k, i) => k === fallback[i]))
   const show = isDefault ? null : formatViewShow(view.showPath, fieldKeys)
   const where = view.where ?? null
-  const layout = formatViewLayout(parseViewLayout(view.layout))
-  return sort === null && group === null && filter === null && where === null && show === null && layout === null
-    ? null
-    : { sort, group, filter, where, show, layout }
+  const lines = { sort, group, filter, where, show, layout: formatViewLayout(parseViewLayout(view.layout)) }
+  const picture = pictureLine(view.cardPicture, key)
+  if (picture !== null) return { ...lines, picture }
+  return Object.values(lines).every(line => line === null) ? null : lines
+}
+
+/** `:CARD_PICTURE:`'s value, its field by `key`: one gone for good names nothing, and the cards take their covers. */
+function pictureLine(picture: CardPicture | null | undefined, key: (propertyId: string) => string | null): string | null {
+  return formatCardPicture(picture, picture?.propertyId == null ? null : key(picture.propertyId))
 }
 
 // --- a list in its view --------------------------------------------------------
@@ -424,19 +485,17 @@ function compareValues(f: FieldFacts, a: FieldValue, b: FieldValue): number {
 export function placeInView<T extends BlockWithPlacement>(ctx: Ctx, view: BlockView | null, rows: T[]): T[] {
   if (view === null || isNoView(view)) return rows
   const listed = view.hideDone ? rows.filter(r => r.block.task !== 'done') : rows
-  const ids = listed.map(r => r.block.id)
-  const details = viewDetails(ctx, view, ids)
-  if (view.sort === null && view.groupPropertyId === null && details === null) return listed
+  const extras = viewExtras(ctx, view, listed)
+  if (view.sort === null && view.groupPropertyId === null && extras === null) return listed
 
   const order = viewOrder(ctx.db, view, listed)
   // Your order breaks a tie: the rows come in it, so their index is it.
   const entries = listed.map((row, index) => order.keyOf(row, [row.placement.position, index]))
   entries.sort(order.compare)
   entries.forEach((e, rank) => {
-    const own = details?.get(e.row.block.id)
     // The first row of a group: its head comes before it, wherever a window starts.
     const headed = e.group !== null && (rank === 0 || present(entries[rank - 1]).group?.key !== e.group.key)
-    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(headed ? { headed: true as const } : {}), ...(own !== undefined ? { details: own } : {}) }
+    e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(headed ? { headed: true as const } : {}), ...extras?.(e.row.block.id) }
   })
   return listed
 }
@@ -558,13 +617,32 @@ export function viewOrder<T extends Orderable>(
 export function placeWindowInView<T extends BlockWithPlacement>(ctx: Ctx, view: BlockView | null, rows: T[], start: number): T[] {
   if (view === null || isNoView(view)) return rows
   if (view.sort !== null || view.groupPropertyId !== null) throw new Error('placeWindowInView: a view that sorts or groups orders the whole list')
-  const details = viewDetails(ctx, view, rows.map(r => r.block.id))
-  if (details === null) return rows
+  const extras = viewExtras(ctx, view, rows)
+  if (extras === null) return rows
   rows.forEach((row, i) => {
-    const own = details.get(row.block.id)
-    row.view = { rank: start + i, group: null, sorted: false, ...(own !== undefined ? { details: own } : {}) }
+    row.view = { rank: start + i, group: null, sorted: false, ...extras(row.block.id) }
   })
   return rows
+}
+
+/**
+ * What a view adds to each of `rows` besides its place: the values of the
+ * fields it shows and, under Cards, its picture (`cardPictures`), each read
+ * for the whole list at once. Null when it adds nothing.
+ */
+export function viewExtras(
+  ctx: Ctx,
+  view: BlockView,
+  rows: ReadonlyArray<{ block: Pick<Block, 'id' | 'content'> }>,
+): ((blockId: string) => Pick<ViewPlace, 'details' | 'picture'>) | null {
+  const details = viewDetails(ctx, view, rows.map(r => r.block.id))
+  const pictures = cardPictures(ctx, view, rows)
+  if (details === null && pictures === null) return null
+  return blockId => {
+    const own = details?.get(blockId)
+    const picture = pictures?.get(blockId)
+    return { ...(own !== undefined ? { details: own } : {}), ...(picture !== undefined ? { picture } : {}) }
+  }
 }
 
 /**
@@ -572,7 +650,7 @@ export function placeWindowInView<T extends BlockWithPlacement>(ctx: Ctx, view: 
  * shows none. Cards with no fields chosen show each card's own first fields
  * (docs/plans/page-layouts.md).
  */
-export function viewDetails(ctx: Ctx, view: BlockView, rowIds: string[]): Map<string, ViewDetail[]> | null {
+function viewDetails(ctx: Ctx, view: BlockView, rowIds: string[]): Map<string, ViewDetail[]> | null {
   if (view.showFields === null && viewLayout(view) === 'cards') return cardDetails(ctx, rowIds)
   const shown = shownFieldIds(view)
   return shown.length === 0 ? null : shownDetails(ctx, shown, rowIds)

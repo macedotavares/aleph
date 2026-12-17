@@ -66,7 +66,7 @@ const WATCHED: readonly Watch[] = [
     names: (r) => [{ kind: 'block', id: `${r}.id` }],
     // `type` is the index's own, read from the text; a template copy's tag
     // the document keeps by its id.
-    when: `${changed('id', 'content', 'kind', 'note', 'task_state', 'closed_at', 'planning', 'code_header', 'aliases', 'template_source_id', 'last_repeat', 'clip_place', 'clip_document', 'origin', 'changed_by', 'made_at', 'geo', 'radius', 'place_quiet', 'role', 'created_at', 'updated_at')} OR (old.template_tag IS NOT new.template_tag AND ${NOT_RELABELLING})`,
+    when: `${changed('id', 'content', 'kind', 'note', 'task_state', 'closed_at', 'planning', 'code_header', 'aliases', 'template_source_id', 'last_repeat', 'clip_place', 'clip_document', 'origin', 'changed_by', 'made_at', 'geo', 'radius', 'place_quiet', 'role', 'icon', 'cover', 'created_at', 'updated_at')} OR (old.template_tag IS NOT new.template_tag AND ${NOT_RELABELLING})`,
   },
   // A tag a Calendar level gives is no part of its node's record: each device makes it from the setting (`services/calendar-tags.ts`).
   {
@@ -148,6 +148,7 @@ const WATCHED: readonly Watch[] = [
   { table: 'org_preamble', names: () => [{ kind: 's:org_preamble', id: "''" }] },
   { table: 'graph_node_positions', names: (r) => [{ kind: 's:graph_node_positions', id: `${r}.node_id` }] },
   { table: 'asset_widths', names: (r) => [{ kind: 's:asset_widths', id: `${r}.block_id` }] },
+  { table: 'cover_positions', names: (r) => [{ kind: 's:cover_positions', id: `${r}.block_id` }] },
   { table: 'workspace_settings', names: (r) => [{ kind: 's:workspace_settings', id: `${r}.key` }] },
 ]
 

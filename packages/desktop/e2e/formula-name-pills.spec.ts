@@ -1,5 +1,5 @@
 // A link to a named value in a formula draws as a pill (backlog #1653,
-// docs/plans/formula-name-pills.md, design-system D163), in the packaged app.
+// docs/plans/formula-name-pills.md, design-system D166), in the packaged app.
 // The file keeps `[[id:…][Isto]]`; the window shows one pill on a reference
 // chip's ground, the node's name in the pill's ink and, while the formula is
 // edited, its value faint inside it. A link to a page holds its name alone,

@@ -390,8 +390,8 @@ file put in `library/` by hand) are left out of the load. The toast names
 each once a session, at the open or as it appears: "Left out of the
 workspace: home 2.org", so it can be opened in Emacs and merged by hand.
 
-**What the index keeps beside the files.** The graph's node positions and
-image widths survive a rebuild. Since V2 (phase 2) each has a copy in the
+**What the index keeps beside the files.** The graph's node positions,
+image widths and covers' places (since 2026-12-17) survive a rebuild. Since V2 (phase 2) each has a copy in the
 folder's `.aleph/`, written whole and reconciled at every open, so a new Mac
 or a moved folder finds them, and losing the index loses nothing. The trash
 keeps its blocks' rows in the index across opens, and since EA4 they are
@@ -566,7 +566,7 @@ app data. Since V2 (phase 2's first stage,
 `docs/plans/v2-self-contained-workspace.md`) the folder carries everything
 the user made or chose, in a hidden `.aleph/`: the workspace's settings,
 History as one bundle file, the trash as Org (`trash.org`, since EA4), and
-copies of graph positions (in 64 files since EA14d) and image widths; since M2, the phone's snapshot of
+copies of graph positions (in 64 files since EA14d), image widths and covers' places (`cover-positions.json`); since M2, the phone's snapshot of
 the graph beside them,
 and the phone's captures in `captures/` until the desktop files them. The
 index, the vectors and the activity log stay in app data.
@@ -966,6 +966,24 @@ The workspace is a tree, and a graph, of blocks. A block has:
 - **Template marks** on a row copied from a tag's Template.
 - **Other names**, which a mention can use and a search finds it by
   (§7.4), written as `:ALIASES:`. Not on a tag, a field or a day.
+- **An icon**, one emoji, drawn before its name wherever the name shows (its
+  title, its rows, links and pills to it, crumbs, the sidebar's pins, tabs,
+  ⌘F's results) and never part of the name: the caret, a sort and a search
+  pass it by (since 2026-12-16, `docs/plans/page-icons-and-covers.md`).
+  Picked from the Settings emoji panel by Add icon beside View, a click on
+  the icon, Icon… in a row's menu or "Add icon…" in the palette; Remove
+  takes it away. Written as `:ICON:`. **A cover**, a picture in a band
+  at the page's top, flush against the title bar's bottom edge, its path
+  and title under it, across the main column, 30% of the window's height
+  within 120 and 280 px, cropped to fill it: chosen with Add cover
+  beside Add icon or "Add cover…" in the palette, or an image dropped on
+  the title or the band, copied into the folder's `assets/`; Change cover,
+  Reposition and Remove under the pointer. Reposition drags the picture
+  up or down in its band (or moves it with the arrow keys), with Save
+  position and Cancel; Esc or a press outside cancels. Written as
+  `:COVER: [[file:assets/…]]`; its place is kept as an image's width is,
+  per picture, in the index with a copy in `.aleph/cover-positions.json`.
+  Neither on a tag, a field, a Calendar node, or an image or video node.
 - **Where it was made**, when Settings › Places is on (since 2026-11-16,
   `docs/plans/where-made.md`; this Mac's, off until turned on): a row you
   make links to the finest place it was made in, `:MADE_AT: [[id:…]]`, a
@@ -4005,7 +4023,16 @@ a view, set on a parent or a search node and kept in the file on it
   none. A click on a card's empty part or its bullet opens its page; its
   text edits in place; a card drags to a new place in reading order. A
   long list of cards goes through the window by lines. The chip names
-  each.
+  each. Since 2026-12-17 (`docs/plans/page-icons-and-covers.md`) each
+  card shows a picture in a band across its top, above its bullet and
+  text, 3:2 to its width, cropped at its centre: its node's cover. View…
+  › Picture, after Layout's row and only under Cards, takes it instead
+  from a field holding an image on one of the rows (a #person's Photo,
+  its first image), or None; Fit beside it shows each picture whole.
+  Written as `:CARD_PICTURE:` (`none`, `field <key>`, then ` fit`), kept
+  under every layout; a card with no picture shows no band. A big
+  picture is drawn small once, at a card's size, kept in the app's data
+  folder and never the workspace's.
   The phone carries the layout in its snapshot and still draws the
   outline.
 - **Editing in a view.** Every edit reads your order: Enter makes a row

@@ -25,6 +25,149 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-17, a card's picture on the card, drawn small (#1649, part 4b of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, from b912c9e7 to the commit that
+carries this row (ba9bdf58 and the docs after it). The machine: the cloud's
+container, Linux, 4 cores, software drawing under `xvfb`, Node 24 first on
+the `PATH`; e2e against a build in the scratchpad.
+
+- Unit: `card-thumbs` (5: a small picture and an SVG served as they are, a
+  copy wanted then served, a changed picture wanting a new one, nothing
+  outside `assets/`, only a WebP kept, the trim), `card-pictures`, `views`,
+  `render-links`; `@aleph/shared`'s `view.test.ts` (None writes no `fit`).
+  All pass.
+- E2E: `card-pictures.spec.ts` (3, new), `page-layouts.spec.ts` (6) and
+  `page-covers.spec.ts` (3): 12 passed, 1.6 minutes.
+- The probe, `audit/card-pictures.spec.ts` (300 cards, each a 12-megapixel
+  photo): with plain images the second scroll held 147 long tasks, frames up
+  to 117 to 167 ms, and memory peaked at 1.8 GB; with the copies, no long
+  task and no frame over 33 ms in either scroll, a peak of 1.3 GB, and the
+  window's 796 MB at rest falling to 243 MB at a pressure signal. The
+  numbers: `docs/efficiency-audit.md`, A card's picture.
+- **To check on the Mac.** The probe's frames and the copies' first
+  drawing time (3.2 s for the first screen, about 45 s for 300 here), on
+  the GPU's drawing and with `PROBE_PHOTOS` naming real photos.
+- Backlog: #1649 named by the commit's `Closes` line and its `Status:`
+  posted, closed by the session that merges the branch; `in-progress` off
+  #12, #94 and #1649; the working note #1651 closed and a hand-off note
+  filed for the Mac (part 5, the phone, and the branch's merge).
+
+## 2026-12-17, a card's picture in the file and the index (#1649, part 4a of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, from b7c7f088 to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`. No e2e: 4a draws nothing yet.
+
+- Unit: `card-pictures` (9, its statements flat from 50 cards to 500),
+  `views`, `kept-index` (a card's picture from a field in the trash, and
+  one deleted for good), `document`, `devices`, `org-writer`,
+  `saved-files-load`, `change-sets`, `row-facts`, `walk-paths`,
+  `list-window`, `list-kept`, `load-version` (42), `restore`,
+  `reload-files`, `snapshot`, `statement-scans`, `registry-arguments`,
+  `activity-channels` and `trash-view`; `packages/org`'s `drawer-keys` and
+  `drawer-key-names`; `@aleph/shared`'s `view.test.ts`: all pass.
+- Found on the way: the first build kept the picture's field inside its
+  words (`field <id> fit`), and a field deleted for good left the kept index
+  holding a picture the files didn't (the shared walk's seed of the saved
+  files); the field's id now has a column of its own, cleared as a sort's
+  is.
+
+## 2026-12-17, a cover's Reposition (#94, part 3b of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, from b43edb44 to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb.
+
+- `e2e/page-covers.spec.ts`: 3 of 3 pass. The new test covers Reposition. Dragged up,
+  the picture follows the pointer to the place its crop works out; Esc and
+  Cancel put it back at once; the arrow keys move it, Shift by ten, and Enter
+  saves. Save position after a drag keeps the place out of the drawer and in
+  `.aleph/cover-positions.json` a second later, a press outside cancels, and
+  a relaunch shows the place saved. `e2e/page-icons.spec.ts`: 2 of 2 pass.
+  The build these ran on held temporary logs in `workspace-files.ts`'s
+  writer, since taken out; the code otherwise as committed.
+- Unit: `node-looks`, `workspace-files`, `kept-index`, `walk-paths`,
+  `reader-columns`, `writer-role` (a cover's place set alone reaches the
+  other computer and the file, beside the width's case), `trash-view`,
+  `take-away`, `asset-links`, `lib/cover-position`, `document`, `devices`,
+  `open-workspace` and `statement-scans`: all pass.
+- Found on the way, **any machine**: one more step in `layoutOps` (a cover's
+  place) reshuffles `document.test.ts`'s walk, and seed 1 then fails at step
+  329. A field value pointing at a formula row loses its label
+  `=IF(x="203";1;0)` between a save and a load. That's not this change's
+  (caution #1652, with the step that reproduces it). The step was taken back
+  out, and the cover's place is held by `writer-role.test.ts` instead.
+- The spec's first ids (`cv000000-…`) were no UUIDs, and the `.aleph/` copies
+  leave out any id that isn't one: the place reached the index and never
+  its file. The spec now uses hex ids.
+
+## 2026-12-16, a page's cover (#94, part 3a of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb.
+
+- `e2e/page-covers.spec.ts`: 2 of 2 pass. With no cover, the page's place
+  for one takes no room, its top at the bar's edge. A cover from Add cover's chooser (stubbed) opens
+  flush against the title bar's bottom edge, the bar clear above it, its
+  picture decoded, from the sidebar's edge to the main column's right
+  edge, 30% of the window's height, the page's path under it and directly
+  above the title, and is in the drawer; the path is back where it was
+  once it goes; Change cover and Remove under the pointer; undo and redo, one
+  step each; a page under it has none. An image dropped on the title sets
+  it, one on the band replaces it, a text file is refused with its toast,
+  and the palette's "Remove cover" and "Add cover…" act on the page.
+- `e2e/page-icons.spec.ts`: 2 of 2 pass again, with Add icon now in the
+  title's group beside Add cover.
+- Unit: `walk-paths` (the shared walk now sets, changes and clears a
+  cover), `services/node-looks.test.ts`, History's `history-store` and
+  `touched`, `row-facts` (61), and the 64 files that import the shared
+  walk (`test-support/writer-workspace.ts`): 57 pass; `row-facts` failed
+  for the icon's scenario and the cover's, since part 2 (a listing's row
+  carries no look, which the test now leaves out as it does a view), and
+  `search-kept`, `tag-lineage-kept` and `outline-edit` time out at 5 s
+  in this container, as they do on the last commit without this change.
+- Found on the way: the cover and the page's View card both keyed on the
+  page's id among one list of siblings, which left stale covers behind
+  that the window's check caught (`lib/shown-check.ts`); the cover's key is
+  its own.
+
+## 2026-12-16, a node's icon (#12, part 2 of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb.
+
+- `e2e/page-icons.spec.ts`: 2 of 2 pass. An icon picked from Add icon shows
+  before the title (not in its text, the caret at its start), in the page's
+  crumb below it, its row, a link to it, its pin and Recent, ⌘F's result and
+  a window tab; Remove takes it away everywhere; undo and redo, one step
+  each. Icon… in a row's menu and the palette's "Add icon…" open the panel;
+  an image node, a tag and a day offer none.
+- Unit: `lib/link-icons.test.ts` (4), `services/node-looks.test.ts`,
+  `BlockContextMenu`, History's `recorded-data-service` and `history-store`,
+  `land-changes`, `activity-channels`, the IPC registry's four,
+  `change-sets` and `change-sets-made-at`, and `walk-paths`, which asked for
+  `set_node_icon` in the shared walk: the walk now sets, changes and clears
+  an icon, and `org-writer`, `saved-files-load`, `change-sets`,
+  `devices-cases` and `document` pass with it (452). `@aleph/shared`'s
+  `node-look.test.ts` (8). The renderer's and main's typecheck.
+- Seen on Linux in screen captures: the icon before the title on its first
+  line, a 32 px ghost button as View is, and before the name in a row, a
+  link, the pin and Recent.
+- The commit's gates: the title's icon is a ghost `Button`, pressed while
+  its panel is open (no new `<button>` role); `lib/ipc.ts` and
+  `services/local-data-service.ts` stay at their ceilings, the icon's calls
+  in `lib/looks-ipc.ts` and `services/node-icons.ts`; the emoji panel stays
+  in `components/settings/`.
+
+**To check on the Mac.** The icon's middle against its name's capitals,
+measured from the pixels: 1.5 px low in a row and 2 px at the title on
+Linux, whose Noto draws its picture lower than Apple Color Emoji, for which
+the drop is set. The spec holds it within 1 px on the Mac and 2.5 px
+elsewhere: run it there once.
+
 ## 2026-12-16, a layout's switch froze the window for 4 s (#1646)
 
 Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that

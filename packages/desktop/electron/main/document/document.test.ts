@@ -202,7 +202,7 @@ describe('the document (EA13a)', () => {
         try {
           loadWorkspace(loaded, saved.text, { zone, trash: renderTrash(ctx.db, saved.written).text })
           // The folder's `.aleph/` copies load apart from the files.
-          const apart = (lines: string[]) => lines.filter(l => !/^settings (graph_node_positions|asset_widths|workspace_settings):/.test(l))
+          const apart = (lines: string[]) => lines.filter(l => !/^settings (graph_node_positions|asset_widths|cover_positions|workspace_settings):/.test(l))
           expect(apart(differences(indexState(loaded), indexState(ctx.db))), `step ${at.n}`).toEqual([])
         } finally {
           loaded.close()

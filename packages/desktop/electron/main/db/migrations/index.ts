@@ -60,11 +60,14 @@ import { v51 } from './v51.js'
 import { v52 } from './v52.js'
 import { v53 } from './v53.js'
 import { v54 } from './v54.js'
+import { v55 } from './v55.js'
+import { v56 } from './v56.js'
+import { v57 } from './v57.js'
 import { registerIndexFunctions } from '../links.js'
 import { registerQueryFunctions } from '../query-functions.js'
 import { present } from '@aleph/shared'
 
-const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37, v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48, v49, v50, v51, v52, v53, v54]
+const MIGRATIONS: ReadonlyArray<(db: Database) => void> = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37, v38, v39, v40, v41, v42, v43, v44, v45, v46, v47, v48, v49, v50, v51, v52, v53, v54, v55, v56, v57]
 
 /** The version this build's index has once every migration has run. */
 export const INDEX_VERSION = BASELINE_VERSION + MIGRATIONS.length

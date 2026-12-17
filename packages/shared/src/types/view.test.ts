@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { LIBRARY_BLOCK_ID } from '../constants/index.js'
-import { LIBRARY_RESTING_VIEW, NO_VIEW, formatViewLayout, isNoView, isRestingView, parseViewLayout, restingView, viewLayout } from './view.js'
+import {
+  COVER_PICTURE,
+  LIBRARY_RESTING_VIEW,
+  NO_VIEW,
+  cardPictureOf,
+  formatCardPicture,
+  formatViewLayout,
+  isNoView,
+  isRestingView,
+  parseCardPicture,
+  parseViewLayout,
+  restingView,
+  viewLayout,
+} from './view.js'
 
 describe('a list at rest', () => {
   it('is the Library on Created, newest first, and any other list with no view', () => {
@@ -44,5 +57,42 @@ describe("a list's layout (docs/plans/document-view.md)", () => {
     expect(viewLayout({ ...NO_VIEW, layout: 'tabs' })).toBe('tabs')
     expect(viewLayout({ ...NO_VIEW, layout: 'cards' })).toBe('cards')
     expect(viewLayout(null)).toBe('outline')
+  })
+})
+
+describe("a card's picture (docs/plans/page-icons-and-covers.md)", () => {
+  const FIELD = 'ff000000-0000-4000-a000-000000000001'
+
+  it('writes nothing for the cover, cropped, and names a field as :SORT: does', () => {
+    expect(formatCardPicture(COVER_PICTURE, null)).toBeNull()
+    expect(formatCardPicture(undefined, null)).toBeNull()
+    expect(formatCardPicture({ source: 'cover', propertyId: null, fit: true }, null)).toBe('cover fit')
+    expect(formatCardPicture({ source: 'none', propertyId: null, fit: false }, null)).toBe('none')
+    expect(formatCardPicture({ source: 'none', propertyId: null, fit: true }, null)).toBe('none')
+    expect(formatCardPicture({ source: 'field', propertyId: FIELD, fit: false }, 'photo')).toBe('field photo')
+    expect(formatCardPicture({ source: 'field', propertyId: FIELD, fit: true }, `prop@${FIELD}`)).toBe(`field prop@${FIELD} fit`)
+    // A field gone for good names nothing: the cards fall back to their covers.
+    expect(formatCardPicture({ source: 'field', propertyId: FIELD, fit: true }, null)).toBeNull()
+  })
+
+  it('reads each value back, in any case, and refuses words it does not know', () => {
+    expect(parseCardPicture('none')).toEqual({ source: 'none', fieldKey: null, fit: false })
+    expect(parseCardPicture(' Cover FIT ')).toEqual({ source: 'cover', fieldKey: null, fit: true })
+    expect(parseCardPicture('field photo fit')).toEqual({ source: 'field', fieldKey: 'photo', fit: true })
+    // A field called Cover is a field.
+    expect(parseCardPicture('field cover')).toEqual({ source: 'field', fieldKey: 'cover', fit: false })
+    expect(parseCardPicture('photo')).toBeNull()
+    expect(parseCardPicture('field')).toBeNull()
+    expect(parseCardPicture('none of it')).toBeNull()
+    expect(parseCardPicture('')).toBeNull()
+    expect(parseCardPicture(null)).toBeNull()
+  })
+
+  it('makes a view of its own unless it is the default', () => {
+    expect(isNoView({ ...NO_VIEW, cardPicture: { source: 'none', propertyId: null, fit: false } })).toBe(false)
+    expect(isNoView({ ...NO_VIEW, cardPicture: { source: 'cover', propertyId: null, fit: true } })).toBe(false)
+    expect(isNoView({ ...NO_VIEW, cardPicture: COVER_PICTURE })).toBe(true)
+    expect(cardPictureOf(null)).toEqual(COVER_PICTURE)
+    expect(cardPictureOf({ cardPicture: { source: 'none', propertyId: null, fit: false } }).source).toBe('none')
   })
 })

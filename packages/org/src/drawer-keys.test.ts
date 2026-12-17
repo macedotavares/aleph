@@ -38,10 +38,11 @@ describe('the drawer keys of a block', () => {
     const data = base()
     data.blocks.set(ROW, ['A row', AT])
     data.children.set(ROOT_BLOCK_ID, [ROW])
+    data.looks = new Map([[ROW, { icon: '🧭', cover: 'assets/river-bend.jpg' }]])
     data.origins.set(ROW, { origin: 'mcp Notes app', changedBy: 'Notes app' })
     data.places.set(ROW, { madeAt: PLACE, geo: '41.15,-8.61', radius: 250, quiet: true })
     data.roles = new Map([[ROW, 'places']])
-    data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null, layout: 'document' })
+    data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null, layout: 'document', picture: 'field photo fit' })
     data.lastRepeat.set(ROW, AT + 3_600_000)
     return serialize(data)
   }
@@ -49,6 +50,8 @@ describe('the drawer keys of a block', () => {
   it('writes each key on its own line, in the fixed order', () => {
     const text = rowText()
     const keys = [
+      ':ICON:',
+      ':COVER:',
       ':ORIGIN:',
       ':CHANGED_BY:',
       ':MADE_AT:',
@@ -59,10 +62,13 @@ describe('the drawer keys of a block', () => {
       ':SORT:',
       ':FILTER_QUERY:',
       ':LAYOUT:',
+      ':CARD_PICTURE:',
       ':LAST_REPEAT:',
     ]
     const lines = text.split('\n').filter((l) => keys.some((k) => l.startsWith(k)))
     expect(lines).toEqual([
+      ':ICON: 🧭',
+      ':COVER: [[file:assets/river-bend.jpg]]',
       ':ORIGIN: mcp Notes app',
       ':CHANGED_BY: Notes app',
       `:MADE_AT: [[id:${PLACE}]]`,
@@ -73,6 +79,7 @@ describe('the drawer keys of a block', () => {
       ':SORT: due',
       ':FILTER_QUERY: {"all":[]}',
       ':LAYOUT: document',
+      ':CARD_PICTURE: field photo fit',
       ':LAST_REPEAT: [2026-11-24 Tue 10:00]',
     ])
   })
@@ -80,6 +87,8 @@ describe('the drawer keys of a block', () => {
   it('reads each key back into the field that holds it', () => {
     const row = read(rowText(), ROW)
     expect(row).toMatchObject({
+      icon: '🧭',
+      cover: '[[file:assets/river-bend.jpg]]',
       origin: 'mcp Notes app',
       changedBy: 'Notes app',
       madeAt: `[[id:${PLACE}]]`,
@@ -90,10 +99,41 @@ describe('the drawer keys of a block', () => {
       viewSort: 'due',
       viewWhere: '{"all":[]}',
       viewLayout: 'document',
+      viewPicture: 'field photo fit',
       lastRepeat: AT + 3_600_000,
     })
     // None of them is left behind as a user property.
     expect(row.properties).toEqual([])
+  })
+
+  it('writes :ICON: and :COVER: only when set, and the icon alone when it has no cover', () => {
+    const data = base()
+    data.blocks.set(ROW, ['A row', AT])
+    data.children.set(ROOT_BLOCK_ID, [ROW])
+    expect(serialize(data)).not.toMatch(/:ICON:|:COVER:/u)
+    data.looks = new Map([[ROW, { icon: '👋🏽', cover: null }]])
+    const text = serialize(data)
+    expect(text).toContain(':ICON: 👋🏽\n')
+    expect(text).not.toContain(':COVER:')
+  })
+
+  it('writes :CARD_PICTURE: only when the picture is other than the cover, cropped', () => {
+    const data = base()
+    data.blocks.set(ROW, ['A row', AT])
+    data.children.set(ROOT_BLOCK_ID, [ROW])
+    data.views.set(ROW, { sort: null, group: null, filter: null, show: null, layout: 'cards' })
+    expect(serialize(data)).not.toContain(':CARD_PICTURE:')
+    data.views.set(ROW, { sort: null, group: null, filter: null, show: null, layout: 'cards', picture: 'none' })
+    expect(serialize(data)).toContain(':LAYOUT: cards\n:CARD_PICTURE: none\n')
+  })
+
+  it('reads a lowercase :icon: and :cover: as fields of your own', () => {
+    const row = read(`* a\n:PROPERTIES:\n:ID: a\n:icon: star\n:cover: hard\n:END:\n`, 'a')
+    expect(row).toMatchObject({ icon: null, cover: null })
+    expect(row.properties).toEqual([
+      ['icon', 'star'],
+      ['cover', 'hard'],
+    ])
   })
 
   it('writes :QUIET: only when on, and reads any other value as off', () => {
@@ -142,6 +182,17 @@ describe('the drawer keys of a field', () => {
     return serialize(data)
   }
 
+  it('keeps an icon written on its heading by hand, after its times', () => {
+    const data = base()
+    data.blocks.set(PROPERTIES_BLOCK_ID, ['Properties', AT])
+    data.blocks.set(FIELD, ['Pace', AT])
+    data.children.set(ROOT_BLOCK_ID, [PROPERTIES_BLOCK_ID])
+    data.children.set(PROPERTIES_BLOCK_ID, [FIELD])
+    data.propDefs.push({ id: FIELD, name: 'Pace', type: 'free', multi: true, valuesMode: 'freeform', suggestSaved: true, createdAt: AT })
+    data.looks = new Map([[FIELD, { icon: '⏱️', cover: null }]])
+    expect(serialize(data)).toContain(`:ID: ${FIELD}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: ⏱️\n`)
+  })
+
   it('writes each key a definition holds', () => {
     const text = fieldText()
     expect(text).toContain(
@@ -181,6 +232,18 @@ describe('the drawer keys of a tag', () => {
 
   it('writes :EXTENDS: with one space between its names and :ALEPH_ROLE: last', () => {
     expect(tagText()).toContain(`:ID: ${TAG}\n:CREATED: [2026-11-24 Tue 09:00]\n:EXTENDS: venue outdoor public-space\n:ALEPH_ROLE: places\n:END:\n`)
+  })
+
+  it('keeps an icon and a cover written on its heading by hand, after its times', () => {
+    const data = base()
+    data.blocks.set(TAGS_BLOCK_ID, ['Tags', AT])
+    data.blocks.set(TAG, ['place', AT])
+    data.children.set(ROOT_BLOCK_ID, [TAGS_BLOCK_ID])
+    data.children.set(TAGS_BLOCK_ID, [TAG])
+    data.looks = new Map([[TAG, { icon: '📍', cover: 'assets/map.png' }]])
+    const text = serialize(data)
+    expect(text).toContain(`:ID: ${TAG}\n:CREATED: [2026-11-24 Tue 09:00]\n:ICON: 📍\n:COVER: [[file:assets/map.png]]\n:END:\n`)
+    expect(read(text, TAG)).toMatchObject({ icon: '📍', cover: '[[file:assets/map.png]]' })
   })
 
   it('reads the names and the role back', () => {

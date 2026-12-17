@@ -52,6 +52,8 @@ A node:
 | `created`, `updated` | ms, to the minute |
 | `tags?` | by name |
 | `aliases?` | its other names |
+| `icon?` | the emoji drawn before its name, `:ICON:` (docs/plans/page-icons-and-covers.md); none on a tag, a field, a Calendar node, or an image or video node (since 2026-12-16: a reader that knows none of it draws the name alone, so the version stays 1) |
+| `cover?` | its page's cover, the picture's path in the folder (`assets/NAME`), `:COVER:`; on the nodes that take an icon (since 2026-12-16: a reader that knows none of it draws the page with none, so the version stays 1) |
 | `fields?` | `[{ field, values[] }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
 | `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |
 | `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |

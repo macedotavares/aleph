@@ -123,7 +123,7 @@ export function graphOf(db: Database) {
   const files = renderWorkspace(db)
   const ownDays = new Set(readCalendarBlocks(db).map(c => c.id).filter(id => !files.written.has(id)))
   const blocks = all<Record<string, unknown>>(
-    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document FROM blocks ORDER BY id',
+    'SELECT id, content, kind, template_tag, template_source_id, note, task_state, code_header, clip_place, clip_document, icon, cover FROM blocks ORDER BY id',
   )
     .filter(b => !ownDays.has(b.id as string))
     .map(b => (stamps.has(b.id as string) ? { ...b, id: 'a stamp' } : b))
@@ -156,7 +156,7 @@ export function graphOf(db: Database) {
     'SELECT block_id, source_id FROM block_template_declines ORDER BY 1, 2',
   ).map(r => `${r.block_id} declines ${r.source_id}`)
   // The trash whole, to the minute the trash file keeps when each went
-  // (EA4), and the Graph's places and widths: a fresh index reads them from
+  // (EA4), and the Graph's places, widths and covers' places: a fresh index reads them from
   // the folder (V2). A place by its node, a drawn node's own over its
   // layout's, and the own places of nodes not drawn: a fresh index takes a
   // drawn node's as its layout (EA14d, part 5).
@@ -174,6 +174,9 @@ export function graphOf(db: Database) {
   const widths = all<{ block_id: string; path: string; width: number }>(
     'SELECT block_id, path, width FROM asset_widths ORDER BY 1, 2',
   ).map(r => `${r.block_id} ${r.path} ${r.width}`)
+  const covers = all<{ block_id: string; path: string; y: number }>(
+    'SELECT block_id, path, y FROM cover_positions ORDER BY 1, 2',
+  ).map(r => `${r.block_id} ${r.path} ${r.y}`)
   // A trail's question (TQ3), as its drawer names it.
   const trails = all<Record<string, unknown>>(
     'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
@@ -194,7 +197,7 @@ export function graphOf(db: Database) {
     .sort()
   // A list's view (V1), as the file names it.
   const views = all<Record<string, unknown>>(
-    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, layout FROM block_views ORDER BY 1',
+    'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, layout, card_picture, card_picture_property_id FROM block_views ORDER BY 1',
   )
   const settings = [
     ...all<Record<string, unknown>>('SELECT * FROM tag_colors ORDER BY 1'),
@@ -286,6 +289,7 @@ export function graphOf(db: Database) {
     trash,
     positions,
     widths,
+    covers,
     settings,
     search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
   }

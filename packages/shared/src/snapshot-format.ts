@@ -154,8 +154,14 @@ function formulaProblems(f: unknown, at: string, out: string[]): void {
   if (f['value'] === undefined && e === undefined) out.push(`${at} has neither a value nor an error`)
 }
 
+/** A node's icon and cover, each a string when there (docs/plans/page-icons-and-covers.md). */
+function lookProblems(n: SnapshotNode, at: string, out: string[]): void {
+  for (const k of ['icon', 'cover'] as const) if (n[k] !== undefined && typeof n[k] !== 'string') out.push(`${at}.${k} is not a string`)
+}
+
 function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, out: string[]): void {
   if (typeof n.title !== 'string') out.push(`${at}.title is not a string`)
+  lookProblems(n, at, out)
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)

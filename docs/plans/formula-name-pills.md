@@ -135,7 +135,7 @@ No new read or write path, no IPC call, no statement, no render. The value alrea
 
 ### 2.13 Copy and the design-system row
 - No new string. `docs/copy-audit.md` gains no row.
-- The design-system row takes the next free D-number at commit time (D163 today). The cloud's branch may take D163 first.
+- The design-system row takes the next free D-number at commit time (D166 today). The cloud's branch may take D166 first.
 
 ### 2.14 States and motion (for the design-system row)
 
@@ -240,7 +240,7 @@ All in one commit at the end. Each step's check runs before the next step starts
     font-variant-numeric: tabular-nums;
     user-select: none;
   }
-  /* A link in a formula's text (backlog #1653, design-system D163): one pill
+  /* A link in a formula's text (backlog #1653, design-system D166): one pill
      on a reference chip's ground (D159), the node's name in the pill's ink and,
      while the formula is edited, its value faint after it, drawn here from
      `data-formula-value` (lib/formula-link-values.ts) so nothing enters the
@@ -273,14 +273,14 @@ All in one commit at the end. Each step's check runs before the next step starts
   }
   ```
 
-- At the two clipping rules (line 3519 `.inline-link[data-clipping]:not(.is-virtual-pill .inline-link)` and line 3534, its `'wrapped'` pair), widen each `:not()` to `:not(.is-virtual-pill .inline-link, :is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link)`. Add one line to the comment above line 3519: "A link in a formula's text is its pill (D163) and draws no mark: the mark's room would cut its ground."
+- At the two clipping rules (line 3519 `.inline-link[data-clipping]:not(.is-virtual-pill .inline-link)` and line 3534, its `'wrapped'` pair), widen each `:not()` to `:not(.is-virtual-pill .inline-link, :is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link)`. Add one line to the comment above line 3519: "A link in a formula's text is its pill (D166) and draws no mark: the mark's room would cut its ground."
 - **Check:** rebuild and run step 2's four tests. All pass. If the pixel test fails, follow section 5; never nudge a value by eye.
 
 **4. The band's rule** (`outliner.css`, right after `.inline-link[data-in-selection='wrapped']`, line 2667).
 
 ```css
 /* A formula's pill and a reference chip in a selection (backlog #1653,
-   D163): each box grows to its line while covered, square, by half the
+   D166): each box grows to its line while covered, square, by half the
    leading above and below its glyph box (the highlight's rule, D47; inline
    padding moves no text), and the band lies over its ground, as over a
    chip's fill (D56). The band then runs at the line's height through the
@@ -340,7 +340,7 @@ All in one commit at the end. Each step's check runs before the next step starts
 **8. The whole item** (section 4's commands). Every line there passes as stated.
 
 **9. Docs and the commit.**
-- `docs/design-system.md`: a new row after D162, in its form: **D163** (or the next free number). "A link in a formula's text: one pill, its name and its value." List the following:
+- `docs/design-system.md`: a new row after D162, in its form: **D166** (or the next free number). "A link in a formula's text: one pill, its name and its value." List the following:
   - no new primitive and no new token, rule 10;
   - the scope of 2.5;
   - the look of 2.3;
@@ -349,11 +349,11 @@ All in one commit at the end. Each step's check runs before the next step starts
   - the states and motion of 2.14;
   - the measures printed by step 2's pixel test and step 1's and step 4's band tests, light and dark.
 - `docs/design-system.md`, two revisions:
-  - D159's sentence "in a range selection the chip takes D56's `data-in-selection` once, its band laid over its ground as a file chip's is (`background-image`; the pills inside take none)" gains "its box grown to its line while covered, square (D163)".
-  - D153's "each pill with its faint value after it (FX2's rule, `.inline-formula.is-open .inline-link[data-formula-value]`)" becomes "each link as D163's pill, its value inside".
+  - D159's sentence "in a range selection the chip takes D56's `data-in-selection` once, its band laid over its ground as a file chip's is (`background-image`; the pills inside take none)" gains "its box grown to its line while covered, square (D166)".
+  - D153's "each pill with its faint value after it (FX2's rule, `.inline-formula.is-open .inline-link[data-formula-value]`)" becomes "each link as D166's pill, its value inside".
 - `docs/engine.md`, Formulas, right after the paragraph "A reference to a property, drawn as a chip", a new paragraph:
 
-  > **A link in a formula's text, drawn as a pill** (backlog #1653, design-system D163). Every link a formula's text holds draws as the ordinary pill dressed by the stylesheet in a formula's scopes (`.is-formula`, `[data-formula-text]`, `.inline-formula`): the name on a reference chip's ground and, while the formula is edited, the value `linkValues` already sets as `data-formula-value`, faint inside it. Nothing is written, read or kept for it, and the DOM is the pill's, so caret offsets, the save, copies, the picker and a rename's labels read the label alone. A selection grows each formula pill and each reference chip to its line while it covers them, so the band is the line's in every column; `atomsInRange` gives the band to a closed chip once, its pills none. Held by `selection-atoms.test.ts`, `e2e/formula-name-pills.spec.ts` and the band test of `e2e/formula-field-chips.spec.ts`.
+  > **A link in a formula's text, drawn as a pill** (backlog #1653, design-system D166). Every link a formula's text holds draws as the ordinary pill dressed by the stylesheet in a formula's scopes (`.is-formula`, `[data-formula-text]`, `.inline-formula`): the name on a reference chip's ground and, while the formula is edited, the value `linkValues` already sets as `data-formula-value`, faint inside it. Nothing is written, read or kept for it, and the DOM is the pill's, so caret offsets, the save, copies, the picker and a rename's labels read the label alone. A selection grows each formula pill and each reference chip to its line while it covers them, so the band is the line's in every column; `atomsInRange` gives the band to a closed chip once, its pills none. Held by `selection-atoms.test.ts`, `e2e/formula-name-pills.spec.ts` and the band test of `e2e/formula-field-chips.spec.ts`.
 
 - `docs/spec.md` §6.8, "What it shows": replace "it shows the formula, a faint `→ value` after it, and each link's value faint after the link." with "it shows the formula, a faint `→ value` after it, and each link to a node as one pill holding its name and, where the node has a value of its own, that value, faint (backlog #1653)."
 - This plan, saved by the main session as `docs/plans/formula-name-pills.md`, gains "As built" with step 1's and step 4's numbers and anything that differed.
@@ -461,7 +461,7 @@ For the user's Aleph once it is rebuilt. The main session walks these steps on a
 
 ## As built (2026-12-17)
 
-Built as written, steps 1 to 9, the D-number D163.
+Built as written, steps 1 to 9, the D-number D166.
 
 **Step 1, on the build from main before any change** (`e2e/selection-band.ts`):
 - The formula row `total`, light and dark: 252 columns, no gap; the band from the line's top, 22.50 px high on a 22.5 px line, in a pill's column and on the text. `wide` wrapped on two lines: 1,169 columns, no gap, in both themes. The test passed, as expected.

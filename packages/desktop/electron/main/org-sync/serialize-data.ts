@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present } from '@aleph/shared'
+import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, present, type CardPicture } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -37,7 +37,7 @@ import {
 import { statement } from '../db/statements.js'
 import { readIndexZone } from '../org-file-state.js'
 import { readNames } from '../services/names.js'
-import { readShowFields, viewDrawerValues, type ViewRow } from '../services/views.js'
+import { readShowFields, storedCardPicture, viewDrawerValues, type ViewRow } from '../services/views.js'
 import { formatTrailEnd } from '../services/trail-question.js'
 import { deferredLabelsFrom } from '../services/labels.js'
 import { shownLabel } from '../services/value-labels.js'
@@ -144,6 +144,8 @@ interface RowRecord {
   radius: number | null
   place_quiet: number | null
   role: string | null
+  icon: string | null
+  cover: string | null
 }
 
 /** A placement under a parent, in insertion order (rowid). */
@@ -246,13 +248,14 @@ interface ViewFact {
   showPath: boolean
   /** The filter's query, as `:FILTER_QUERY:` writes it (docs/plans/view-filter.md). */
   where: string | null
-  /** The layout, as `:LAYOUT:` writes it (docs/plans/document-view.md); null for the outline. */
+  /** The layout as `:LAYOUT:` writes it (null for the outline), and where a card's picture comes from (none for the cover, cropped). */
   layout: string | null
+  cardPicture?: CardPicture
 }
 
 /** The definitions a view names. */
 function viewFields(v: ViewFact): string[] {
-  return [...new Set([v.sortPropertyId, v.groupPropertyId, ...(v.showFields ?? [])].filter((p): p is string => p !== null))]
+  return [...new Set([v.sortPropertyId, v.groupPropertyId, ...(v.showFields ?? []), v.cardPicture?.propertyId ?? null].filter((p): p is string => p !== null))]
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -536,7 +539,7 @@ export class SerializeModel {
 
     for (const r of statement(
       db,
-      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role FROM blocks ' +
+      'SELECT id, content, created_at, updated_at, kind, template_tag, template_source_id, note, task_state, closed_at, planning, last_repeat, code_header, clip_place, clip_document, aliases, origin, changed_by, made_at, geo, radius, place_quiet, role, icon, cover FROM blocks ' +
         `WHERE ${this.withTrashed ? '1' : 'id NOT IN (SELECT block_id FROM trash)'}${where('id')}`,
     ).all() as RowRecord[]) {
       this.addRow(r)
@@ -638,7 +641,7 @@ export class SerializeModel {
     // a rename moves them as it moves a value's.
     for (const r of statement(
       db,
-      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout FROM block_views ' +
+      'SELECT block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id FROM block_views ' +
         `WHERE 1${where('block_id')}`,
     ).all() as ViewRow[]) {
       const fact: ViewFact = {
@@ -651,6 +654,7 @@ export class SerializeModel {
         showPath: r.show_path === 1,
         where: r.where_query,
         layout: r.layout,
+        ...storedCardPicture(r.card_picture, r.card_picture_property_id),
       }
       this.viewOf.set(r.block_id, fact)
     }
@@ -726,6 +730,8 @@ export class SerializeModel {
     }
     // What Aleph uses a tag or a field for (CLAUDE.md, rule 12).
     if (r.role !== null && r.role !== '') present(d.roles).set(r.id, r.role)
+    // Its icon and its cover (docs/plans/page-icons-and-covers.md).
+    if (r.icon !== null || r.cover !== null) present(d.looks).set(r.id, { icon: r.icon, cover: r.cover })
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)

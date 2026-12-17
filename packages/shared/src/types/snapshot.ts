@@ -118,6 +118,14 @@ export interface SnapshotNode {
    * desktop does, and draws a layout it lacks as the outline.
    */
   layout?: ViewLayout
+  /**
+   * Its icon and its page's cover, the picture's path in the folder
+   * (`:ICON:`, `:COVER:`, docs/plans/page-icons-and-covers.md): none on a
+   * node that takes neither (a tag, a field, a Calendar node, an image or
+   * video node), whatever its drawer holds.
+   */
+  icon?: string
+  cover?: string
 }
 
 /**

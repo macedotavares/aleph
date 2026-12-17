@@ -26,6 +26,7 @@ const SETTINGS_TABLES = [
   'block_search_queries',
   'block_trails',
   'block_views',
+  'cover_positions',
   'graph_node_positions',
   'org_preamble',
   'property_definitions',

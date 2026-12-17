@@ -1,5 +1,5 @@
 // A selection's band over a formula's text, read from its pixels (backlog
-// #1653, design-system D56 and D163): the band is even when every column of
+// #1653, design-system D56 and D166): the band is even when every column of
 // each line, text and chips alike, shows it from the line's top to its
 // bottom, and nothing above the first line.
 

@@ -30,6 +30,7 @@ The stores a workspace keeps, which of them are the truth, and how they agree (w
 | History | `history.git` in app data; a bundle a month in `.aleph/history/` | every version of the files | the bundles |
 | Aleph's last writes | `written/` in app data | each file as Aleph last wrote it | the next save |
 | The semantic index | app data | vectors for Related and search by meaning | the index |
+| Cards' pictures, small | `card-pictures/` in app data | a copy of each big picture a card shows, at a card's size (`services/card-thumbs.ts`, `docs/plans/page-icons-and-covers.md`) | the pictures in `assets/`, as cards ask |
 | The phone's snapshot | `.aleph/snapshot.json` | what the phone reads | the index |
 | The phone's captures | `captures/<id>.json` in the folder | captures not yet filed | nothing: they are input until the desktop files them |
 
@@ -232,19 +233,25 @@ in the index, reads as one link only with its label (`parseSolePlacementHeading`
 
 ## Copies in `.aleph/`
 
-Graph positions and image widths, which a load can't rebuild, live in the index with a
+Graph positions, image widths and covers' places, which a load can't rebuild, live in the index with a
 copy of each in the folder's hidden `.aleph/` (positions in 64 files by group,
-`graph-places.ts`, EA14d part 5), reconciled at every open, beside the
+`graph-places.ts`, EA14d part 5; widths in `image-widths.json`; a cover's place,
+per block and picture, in `cover-positions.json` since 2026-12-17, the two files
+made by one `perImageCopy` in `workspace-files.ts`), reconciled at every open, beside the
 workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
 keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
-The document between your devices keeps all three, but a run of the whole graph's
+The document between your devices keeps all of them, but a run of the whole graph's
 layout, the neighbours a drop's settle moved and the new nodes an open's settle places (E84), which only its files carry (`graph_layout`, by slot), and the computer that writes the
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`). Each of their writes asks for the sync, as
 any write does (`requestOrgSync`), so one made alone reaches this computer's log
-once the writes pause: an image's width since backlog #80 (`writer-role.test.ts`,
-the folder's copies).
+once the writes pause: an image's width since backlog #80, and a cover's place
+(`writer-role.test.ts`, the folder's copies). A new table of this kind joins
+`OWNED` in `taken-rows.ts`, the bare row's check in `removed-rows.ts`, Delete
+for good (`trash-view.ts`), a rename's relink (`asset-links.ts`), the document's
+`SETTINGS` and triggers, `local-state.ts`'s carry and `org-sync/test-support.ts`'s
+graph, as `cover_positions` does.
 
 The open reads the workspace's zone without a write (backlog #1346): the zone
 the settings file records, else the one the kept index was read in
@@ -700,7 +707,14 @@ index holds a calendar block's `updated_at` at its `created_at`
 
 After its times, the drawer carries whatever else the block has, in a
 fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
-`docs/plans/other-names.md`), `:ORIGIN:` and `:CHANGED_BY:` (where it
+`docs/plans/other-names.md`), `:ICON:` and `:COVER:` (the emoji drawn before
+its name, and its page's cover as a file link into `assets/`, the `icon`
+and `cover` columns of `blocks`, migration v55,
+`docs/plans/page-icons-and-covers.md`; a tag, a field, a Calendar node and an
+image or video node take neither, `takesLook`, and one written on them by
+hand is kept in the file, written after their times by their own writers,
+and drawn nowhere; Rename file… moves a cover with its file and the
+clean-up counts it as a use, `node-looks.test.ts`), `:ORIGIN:` and `:CHANGED_BY:` (where it
 came from when it wasn't typed in Aleph, and the app that changed it
 since your last edit, `docs/plans/mcp-and-api.md`), `:KIND:`, `:QUERY:`, `:FROM:` and `:TO:`
 (a trail's question, each a link, `docs/plans/trail-queries.md`),
@@ -712,7 +726,15 @@ made under, and on any heading that names one,
 (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, `docs/plans/views.md`, and
 `:LAYOUT:`, `docs/plans/document-view.md` and `docs/plans/page-layouts.md`;
 under `:LAYOUT: cards`, `:SHOW:` is written whenever Show names a list or
-none, since a card's default is its own first fields), the template
+none, since a card's default is its own first fields; and `:CARD_PICTURE:`,
+where a card's picture comes from, `none`, `cover` or `field <key>`, then
+`fit`, written only when it isn't the cover cropped and kept under any
+layout, the `card_picture` and `card_picture_property_id` columns of
+`block_views`, migration v57, a field gone for good leaving it as it leaves
+a sort, `card-pictures.test.ts`; a picture over 300 KB is shown as its
+copy, drawn on a worker in the window and kept in the app's data folder,
+named by the picture's path, size and time, served at
+`aleph-asset://thumb/`, `card-thumbs.test.ts`), the template
 marks, `:REQUIRED:`,
 `:HIDDEN:` (the tag fields × took off this block, by their drawer keys, a
 field in the Trash by `prop@<id>`,
@@ -1391,7 +1413,7 @@ Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.t
 `formula-field-open.test.ts`, `formula-field-select.test.ts`, the formula cases of `editor-dom.test.ts`, `selection-atoms.test.ts` and
 `formula-assist.test.ts`, and `e2e/formula-field-chips.spec.ts`.
 
-**A link in a formula's text, drawn as a pill** (backlog #1653, design-system D163). Every link a formula's
+**A link in a formula's text, drawn as a pill** (backlog #1653, design-system D166). Every link a formula's
 text holds draws as the ordinary pill dressed by the stylesheet in a formula's scopes (`.is-formula`,
 `[data-formula-text]`, `.inline-formula`): the name on a reference chip's ground and, while the formula is
 edited, the value `linkValues` already sets as `data-formula-value`, faint inside it. Nothing is written, read

@@ -89,6 +89,7 @@ import * as selectionFields from '../services/selection-fields.js'
 import * as trashView from '../services/trash-view.js'
 import * as tagContainers from '../services/tag-containers.js'
 import * as tagColors from '../services/tag-colors.js'
+import * as nodeLooks from '../services/node-looks.js'
 import * as tagFieldSettings from '../services/tag-field-settings.js'
 import * as rowFacts from '../services/row-facts.js'
 import * as sentenceTexts from '../services/sentence-texts.js'
@@ -213,6 +214,18 @@ const UNCHECKED: Record<string, Handler> = {
   file_node_for: (c, x) => assetLinks.fileNodeFor(c, a(x, 'path'), a(x, 'exceptId')),
   set_tag_color: (c, x) => {
     tagColors.setTagColor(c, a(x, 'tagId'), a(x, 'color'))
+  },
+  // A node's icon and cover (docs/plans/page-icons-and-covers.md).
+  list_node_icons: (c) => nodeLooks.listNodeIcons(c.db),
+  set_node_icon: (c, x) => {
+    nodeLooks.setNodeIcon(c, a(x, 'id'), a<string | null>(x, 'icon'))
+  },
+  set_node_cover: (c, x) => {
+    nodeLooks.setNodeCover(c, a(x, 'id'), a<string | null>(x, 'path'))
+  },
+  get_cover_position: (c, x) => nodeLooks.getCoverPosition(c, a(x, 'id'), a(x, 'path')),
+  set_cover_position: (c, x) => {
+    nodeLooks.setCoverPosition(c, a(x, 'id'), a(x, 'path'), a<number | null>(x, 'y'))
   },
   get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
   get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),
@@ -513,6 +526,7 @@ const UNCHECKED: Record<string, Handler> = {
     views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view'))
   },
   view_field_ids: (c, x) => viewFields.viewFieldIds(c, a(x, 'blockId')),
+  view_picture_field_ids: (c, x) => viewFields.viewPictureFieldIds(c, a(x, 'blockId')),
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),

@@ -155,6 +155,7 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
         `DELETE FROM tag_field_settings WHERE property_id ${IN}`,
         `UPDATE block_views SET sort_property_id = NULL WHERE sort_property_id ${IN}`,
         `UPDATE block_views SET group_property_id = NULL WHERE group_property_id ${IN}`,
+        `UPDATE block_views SET card_picture = NULL, card_picture_property_id = NULL WHERE card_picture_property_id ${IN}`,
         `UPDATE tag_tasks SET field_id = NULL, done_id = NULL, todo_id = NULL WHERE field_id ${IN}`,
         `UPDATE tag_tasks SET done_id = NULL WHERE done_id ${IN}`,
         `UPDATE tag_tasks SET todo_id = NULL WHERE todo_id ${IN}`,
@@ -244,12 +245,16 @@ export function settleSearchQueries(db: Database): void {
  * nothing, so the sort or the group on it goes, and so does its place among
  * the fields the rows show; a shown list left equal to the default is the
  * default, and a view left with nothing goes too. A field in the trash stays,
- * as the file names it by its id (backlog #1376).
+ * as the file names it by its id (backlog #1376). So does a card's picture.
  */
 function settleViews(db: Database): void {
   const gone = (col: string) => `${col} IS NOT NULL AND ${col} NOT IN (SELECT id FROM property_definitions)`
   db.prepare(`UPDATE block_views SET sort_by = NULL, sort_property_id = NULL, sort_desc = 0 WHERE ${gone('sort_property_id')} OR (sort_by = 'field' AND sort_property_id IS NULL)`).run()
   db.prepare(`UPDATE block_views SET group_property_id = NULL WHERE ${gone('group_property_id')}`).run()
+  // A card's picture from a field gone for good: the cards take their covers, which the file writes nothing for.
+  db.prepare(
+    `UPDATE block_views SET card_picture = NULL, card_picture_property_id = NULL WHERE ${gone('card_picture_property_id')} OR (card_picture LIKE 'field%' AND card_picture_property_id IS NULL)`,
+  ).run()
   const defined = db.prepare('SELECT 1 FROM property_definitions WHERE id = ?').pluck()
   const setShown = db.prepare('UPDATE block_views SET show_fields = ? WHERE block_id = ?')
   for (const r of statement(db, 'SELECT block_id, sort_by, sort_property_id, show_fields, layout FROM block_views WHERE show_fields IS NOT NULL')
@@ -262,7 +267,7 @@ function settleViews(db: Database): void {
     if (json !== r.show_fields) setShown.run(json, r.block_id)
   }
   db.prepare(
-    'DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0 AND show_path = 0 AND where_query IS NULL AND layout IS NULL ' +
+    'DELETE FROM block_views WHERE sort_by IS NULL AND group_property_id IS NULL AND hide_done = 0 AND show_path = 0 AND where_query IS NULL AND layout IS NULL AND card_picture IS NULL ' +
       "AND (show_fields IS NULL OR show_fields = '[]')",
   ).run()
 }

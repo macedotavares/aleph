@@ -3,11 +3,12 @@ import { CAPTURE_SHADOW_ROOM, DAYS_BLOCK_ID, formatDayLabel, MONTH_NAMES, type B
 import { NavigationProvider } from './contexts/NavigationContext.js'
 import { HistoryProvider } from './contexts/HistoryContext.js'
 import { PropertyDefinitionsProvider } from './contexts/PropertyDefinitionsContext.js'
-import { TagColorsProvider } from './contexts/TagColorsContext.js'
+import { LooksProvider } from './contexts/LooksProvider.js'
 import { FileNodesProvider } from './contexts/FileNodesContext.js'
 import { useOutlinerContext } from './contexts/OutlinerContext.js'
 import { ExpansionDepthBoundary } from './contexts/ExpansionDepthContext.js'
 import { LinkTints } from './components/LinkTints.js'
+import { LinkIcons } from './components/LinkIcons.js'
 import { DayYears } from './components/DayYears.js'
 import { Icon } from './components/Icon.js'
 import { OutlineItem } from './components/OutlineItem.js'
@@ -53,14 +54,15 @@ export default function CaptureApp() {
     <NavigationProvider logViews={false}>
       <HistoryProvider>
         <PropertyDefinitionsProvider>
-          <TagColorsProvider>
+          <LooksProvider>
             <FileNodesProvider>
               <LinkTints />
+              <LinkIcons />
               <DayYears />
               <CaptureBox />
               <TooltipLayer />
             </FileNodesProvider>
-          </TagColorsProvider>
+          </LooksProvider>
         </PropertyDefinitionsProvider>
       </HistoryProvider>
     </NavigationProvider>

@@ -96,7 +96,7 @@ function Crumb({ blockId, rootId, calendarLevel, yearShown = false, isTag = fals
   const label = shownOf(blockId, crumbLabel({ blockId, rootId, calendarLevel, yearShown, isTag, block, raw }), block?.content)
 
   if (absent) return <CrumbItem label={label} absent />
-  return <CrumbItem label={label} section={blockId === rootId ? anchorSection(rootId) : null} onClick={onClick} />
+  return <CrumbItem label={label} node={blockId} section={blockId === rootId ? anchorSection(rootId) : null} onClick={onClick} />
 }
 
 interface BreadcrumbBarProps {

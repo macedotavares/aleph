@@ -386,9 +386,9 @@ Built on main at `6ca5ab1b` with the steps of section 5, in a scratch build (`re
 **What changed.**
 - `packages/desktop/src/styles/outliner.css`: the three edits of step 3 as written, (a) the container on `.property-table`, (b) the name's `flex: 0 0 min(40%, 16em)` with its comment, (c) the `@container property-table (width < 27em)` block after `.property-table-values`.
 - `packages/desktop/e2e/nested-properties-width.spec.ts`: new, four tests. The window is 1,200, 900 and 700 px, and the rows are at depth 0 and depth 4, four tables deep each.
-- `docs/design-system.md`: row D164, with the measured numbers. No change to `spec.md`, `engine.md`, the efficiency ledger or the architecture audit, as step 6 says.
+- `docs/design-system.md`: row D167, with the measured numbers. No change to `spec.md`, `engine.md`, the efficiency ledger or the architecture audit, as step 6 says.
 
-**Measured, before and after** (the table's `clientWidth`, an `s` marking a stacked table; the narrowest room a value's words got is in D164's row):
+**Measured, before and after** (the table's `clientWidth`, an `s` marking a stacked table; the narrowest room a value's words got is in D167's row):
 
 | Window, depth | Before, tables 1 / 2 / 3 / 4 | After, tables 1 / 2 / 3 / 4 |
 |---|---|---|

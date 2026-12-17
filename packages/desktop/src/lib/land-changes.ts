@@ -160,6 +160,9 @@ export const DAYS_TOPIC = 'days'
 /** The semantic index's status: how far a pass has got, at every pass's end (EA9). */
 export const SEMANTIC_STATUS_TOPIC = 'semantic-status'
 
+/** The nodes' icons (docs/plans/page-icons-and-covers.md): one set, changed or taken away, anywhere. */
+export const LOOKS_TOPIC = 'looks'
+
 /** A formula's value, read again where a cell shows it (`lib/formula-values.ts`): the topic's prefix, then its id. */
 export const FORMULA_PREFIX = 'formula:'
 
@@ -269,6 +272,8 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   if (c.globals.has('clippings')) topics.add(CLIPPINGS_TOPIC)
   if (c.globals.has('days')) topics.add(DAYS_TOPIC)
   if (c.globals.has('meaning')) topics.add(SEMANTIC_STATUS_TOPIC)
+  // A node's icon, drawn wherever its name is (docs/plans/page-icons-and-covers.md).
+  if (c.globals.has('looks')) topics.add(LOOKS_TOPIC)
   for (const id of c.refs) {
     if (!BLOCK_ID.test(id)) {
       topics.add('file-links')

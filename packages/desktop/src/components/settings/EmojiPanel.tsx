@@ -76,6 +76,7 @@ export function EmojiPanel({
   trigger,
   onPick,
   onClose,
+  onRemove,
 }: {
   set: EmojiSet
   anchorEl: HTMLElement | null
@@ -84,6 +85,8 @@ export function EmojiPanel({
   /** The emoji picked, toned as shown. */
   onPick: (emoji: string) => void
   onClose: () => void
+  /** Takes the emoji away: a Remove button at the footer's end, where there is one to take (a node's icon). */
+  onRemove?: (() => void) | undefined
 }) {
   const [query, setQuery] = useState('')
   // Recent as it was when the panel opened: a pick closes it.
@@ -264,6 +267,11 @@ export function EmojiPanel({
               )
             }}
           </EmojiPicker.SkinTone>
+          {onRemove !== undefined && (
+            <Button variant="ghost" className="emoji-panel-remove" onMouseDown={(e) => { e.preventDefault() }} onClick={onRemove}>
+              Remove
+            </Button>
+          )}
         </div>
       </EmojiPicker.Root>
     </PortaledAutocomplete>

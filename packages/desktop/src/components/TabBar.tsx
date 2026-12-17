@@ -3,6 +3,7 @@ import { AnimatePresence, Reorder, motion } from 'motion/react'
 import { useNavigationContext, type TabSummary } from '../contexts/NavigationContext.js'
 import { useViewTitle } from '../hooks/useViewTitle.js'
 import { Icon } from './Icon.js'
+import { NodeIcon } from './NodeIcon.js'
 import { Button } from './buttons/Button.js'
 import { requestNewTab } from '../lib/new-tab.js'
 import { nameWithKeys } from '../lib/actions.js'
@@ -44,6 +45,8 @@ interface TabProps {
   tab: { id: string }
   /** Names the tab; a hook, the same function for every tab of a strip. */
   useTitle: (tab: { id: string }) => string
+  /** The node whose icon goes before the title, if any. */
+  node: string | null
   active: boolean
   bar: RefObject<HTMLDivElement>
   onSwitch: () => void
@@ -54,7 +57,7 @@ interface TabProps {
 }
 
 // Its ref is the element, so a leaving tab can be popped out of the row.
-const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, active, bar, onSwitch, onClose, draggable }, ref) {
+const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, node, active, bar, onSwitch, onClose, draggable }, ref) {
   const title = useTitle(tab)
   // Set by a drag, read by the click its release sends.
   const dragged = useRef(false)
@@ -83,6 +86,7 @@ const Tab = forwardRef<HTMLDivElement, TabProps>(function Tab({ tab, useTitle, a
       }}
     >
       <button type="button" className="titlebar-tab-title" title={title}>
+        <NodeIcon id={node} className="node-icon--tab" />
         {title}
       </button>
       {onClose !== null && (
@@ -115,6 +119,7 @@ export function TabStrip<T extends { id: string }>({
   tabs,
   activeId,
   useTitle,
+  nodeOf,
   onSwitch,
   onClose,
   onReorder,
@@ -126,6 +131,8 @@ export function TabStrip<T extends { id: string }>({
   tabs: readonly T[]
   activeId: string | null
   useTitle: (tab: T) => string
+  /** The node a tab shows, whose icon goes before its title. */
+  nodeOf: (tab: T) => string | null
   onSwitch: (id: string) => void
   onClose: ((id: string) => void) | null
   onReorder: ((ids: string[]) => void) | null
@@ -148,6 +155,7 @@ export function TabStrip<T extends { id: string }>({
               key={t.id}
               tab={t}
               useTitle={useTitle as (tab: { id: string }) => string}
+              node={nodeOf(t)}
               active={t.id === activeId}
               bar={bar}
               onSwitch={() => { onSwitch(t.id) }}
@@ -162,6 +170,11 @@ export function TabStrip<T extends { id: string }>({
   )
 }
 
+/** The node a window tab shows: its page's, none for a section. */
+function viewTabNode(tab: TabSummary): string | null {
+  return tab.view.type === 'block' ? tab.view.blockId : null
+}
+
 /** A window tab's name: its page's. */
 function useViewTabTitle(tab: TabSummary): string {
   return useViewTitle(tab.view)
@@ -174,6 +187,7 @@ export function TabBar() {
       tabs={tabs}
       activeId={shownTabId}
       useTitle={useViewTabTitle}
+      nodeOf={viewTabNode}
       onSwitch={switchTab}
       onClose={(id) => { closeTab(id) }}
       onReorder={reorderTabs}

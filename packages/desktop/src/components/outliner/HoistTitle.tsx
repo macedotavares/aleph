@@ -2,7 +2,7 @@ import React, { Fragment, useCallback, useRef, useState } from 'react'
 import { useRowList, useRowStop } from '../../contexts/RowsModelContext.js'
 import { RANK } from '../../lib/visible-rows.js'
 import { motion } from 'motion/react'
-import { isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, takesLookFacts } from '@aleph/shared'
 import { tween } from '../../lib/motion.js'
 import { fieldChipKeyDown } from '../../lib/formula-field-edit.js'
 import { fieldChipOpenKeyDown } from '../../lib/formula-field-open.js'
@@ -25,6 +25,8 @@ import { useNoteSlot } from '../../hooks/useBlockNote.js'
 import { useAddFirstChild } from '../../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../../hooks/useAttachFiles.js'
 import { PageViewButton } from '../PageViewButton.js'
+import { AddIconButton, TitleIcon } from './TitleIcon.js'
+import { AddCoverButton } from './PageCover.js'
 import { usePageViewOptions } from '../../contexts/PageViewOptions.js'
 import { getCursorOffset, linkifyAfterInput, selectAllContents, setCursorAtEnd } from '../../lib/editor-dom.js'
 import { ringRowBell } from '../../lib/row-bell.js'
@@ -155,6 +157,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
   // schema's order: no View button, no "View…" (2026-10-11).
   const viewOptions = usePageViewOptions()
   const takesView = !isTagBlock && role.role !== 'property-definition' && !isSchemaContainerKind(block?.kind)
+  // An icon (docs/plans/page-icons-and-covers.md): none on a tag, a field, a Calendar node, an image or a video.
+  const takesIcon = takesLookFacts({ id: blockId, tag: isTagBlock, definition: role.role === 'property-definition', file: fileTitle?.path ?? null })
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false)
 
   const { formatStep, handleInput, handleFocus, handleBlur, applyTagAndAdd, createTagFromQuery, onInlineFormulaKeyDown } = useTitleEditor({
@@ -227,6 +231,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskCmdEnterRef,
     taskPrefixRef,
   })
+  // Where the page's icon and cover are the user's to add and change.
+  const coverable = hasMenu && !isCode && takesIcon && decoration.editors
   // Where the row offers Duplicate and Unwrap: not on a
   // Library entry, a tag, a definition or a calendar label.
   const copyable =
@@ -252,6 +258,8 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     <motion.div
       ref={setWrapper}
       className="hoist-title-wrapper"
+      // An image dropped on the title sets the page's cover (`useFileDrop`).
+      data-cover-drop={coverable ? blockId : undefined}
       initial={flying ? false : { opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
@@ -288,6 +296,7 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         className={['hoist-title-morph', taskState !== null ? 'has-task' : null, taskState === 'done' ? 'is-task-done' : null].filter(Boolean).join(' ')}
       >
         {taskState !== null && <TaskCheckbox state={taskState} onToggle={taskActions.click} />}
+        {takesIcon && <TitleIcon blockId={blockId} editable={hasMenu && !isCode && decoration.editors} />}
         {fileTitle !== null ? (
           // A file node's page: the file's name as its title
           // (docs/plans/clones-pills-links.md). Its own element, carrying no
@@ -389,6 +398,13 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
         // View… one click away (V1 review); a code block's page keeps this
         // corner for its tools.
         <PageViewButton blockId={blockId} view={block?.view} />
+      )}
+      {coverable && (
+        // Add icon and Add cover, beside View while the page has neither.
+        <div className="page-title-adds">
+          <AddIconButton blockId={blockId} />
+          <AddCoverButton blockId={blockId} cover={block?.cover != null} />
+        </div>
       )}
       {fileTitle !== null && <FileNodeBody blockId={blockId} path={fileTitle.path} label={fileTitle.label} />}
       {otherNames.length > 0 && (

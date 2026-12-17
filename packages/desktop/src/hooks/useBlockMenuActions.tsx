@@ -5,6 +5,7 @@ import {
   CONTAINER_KINDS,
   PROPERTIES_BLOCK_ID,
   blockUrl,
+  takesLookFacts,
   type BlockKind,
   type Placement,
 } from '@aleph/shared'
@@ -21,6 +22,7 @@ import { useIsTagBlock } from './useTagColors.js'
 import { useIsCalendarBlock } from './useIsCalendarBlock.js'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { graphNodeOf } from './useGraphMembership.js'
+import { fileNodeOf } from '../lib/file-nodes.js'
 
 // What the right-click menu offers for a block, derived from the BLOCK.
 //
@@ -68,6 +70,12 @@ export interface BlockMenuActions {
    * no place of its own here. The surface opens the names editor.
    */
   otherNamesAllowed: boolean
+  /**
+   * The node takes an icon (docs/plans/page-icons-and-covers.md): not a tag,
+   * a field, the Calendar's, an image or a video node, a code block or a
+   * protected block. The surface opens the emoji panel.
+   */
+  iconAllowed: boolean
 }
 
 export interface BlockMenuOptions {
@@ -197,5 +205,9 @@ export function useBlockMenuActions(
     onPickLanguage: isCodeKind ? onPickLanguage : undefined,
     otherNamesAllowed:
       !protectedBlock && !ANCHOR_BLOCK_IDS.has(blockId) && !isTag && !kindIsFixed && !namesFixed && !isCodeKind && placement != null,
+    iconAllowed:
+      !protectedBlock &&
+      !isCodeKind &&
+      takesLookFacts({ id: blockId, tag: isTag, definition: definitionTypes?.has(blockId) ?? false, file: fileNodeOf(blockId)?.path ?? null }),
   }
 }

@@ -45,6 +45,7 @@ import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { writeGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
+import { setCoverPosition } from '../services/node-looks.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
@@ -180,7 +181,7 @@ const LIBRARY_VIEW = {
   group_property_id: null,
   hide_done: 0,
   show_fields: null, show_path: 0,
-  layout: null,
+  layout: null, card_picture: null, card_picture_property_id: null,
 }
 
 describe('an index opened without a load is the one a rebuild makes', () => {
@@ -416,17 +417,17 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.search.detail).toEqual([DETAIL])
   })
 
-  it('after positions saved, images resized, and rows with widths trashed, one deleted for good (V2)', () => {
+  it('after positions saved, images resized, covers moved, and rows with widths trashed, one deleted for good (V2)', () => {
     const { path, kept, rebuilt } = session(
       ctx => {
         writeGraphPositions(ctx, [
           [PERSON, 10.4, -3.6],
           ['tag:task', 1, 2],
         ])
-        setAssetWidth(ctx, PROJECT, 'assets/a.png', 320)
-        setAssetWidth(ctx, STEP, 'assets/b.png', 200)
-        setAssetWidth(ctx, DETAIL, 'assets/c.png', 100)
-        setAssetWidth(ctx, MENTION, 'assets/d.png', 50)
+        for (const [id, file, width, y] of [[PROJECT, 'a', 320, 30], [STEP, 'b', 200, 62.46], [DETAIL, 'c', 100, null], [MENTION, 'd', 50, 75]] as const) {
+          setAssetWidth(ctx, id, `assets/${file}.png`, width)
+          if (y !== null) setCoverPosition(ctx, id, `assets/${file}.png`, y)
+        }
       },
       ctx => {
         deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))
@@ -437,10 +438,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.positions).toEqual([`${PERSON} [10, -4]`, 'tag:task [1, 2]'])
-    // A trashed row keeps its width for a restore, and so does the row under
-    // it, which the trash holds with it since EA4; the row deleted for good
-    // loses its.
-    expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`])
+    // A trashed row keeps its width and its cover's place (3b) for a restore, and so does the row under it, which
+    // the trash holds with it since EA4; the row deleted for good loses them.
+    expect([kept.widths, kept.covers]).toEqual([[`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`], [`${PROJECT} assets/a.png 30`, `${STEP} assets/b.png 62.5`]])
     expect(kept.trash.map(t => t.split(' ')[0]).sort()).toEqual([STEP, DETAIL].sort())
     expect(kept.trash.find(t => t.startsWith(DETAIL))).toContain(`with ${STEP}`)
   })
@@ -513,16 +513,16 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     const { kept, rebuilt } = session(ctx => {
       rating = createPropertyDefinition(ctx, 'rating', 'number', false).id
       setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating, desc: true }, groupPropertyId: STATUS, hideDone: true, showFields: null, showPath: false })
-      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'cards', cardPicture: { source: 'field', propertyId: rating, fit: true } })
       deletePropertyDefinition(ctx, rating)
     })
     expectSame(kept, rebuilt)
-    // Both views stay whole: the files name the field in the trash by its id (backlog #1376).
+    // Both views stay whole, a card's picture too: the files name the field in the trash by its id (backlog #1376).
     // The Library's is its default, which no file holds (EA12c).
     expect(kept.views).toEqual([
       LIBRARY_VIEW,
-      { block_id: HOME, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: null, show_path: 0, layout: null },
-      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0, layout: null },
+      { block_id: HOME, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: null, show_path: 0, layout: 'cards', card_picture: 'field fit', card_picture_property_id: rating },
+      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0, layout: null, card_picture: null, card_picture_property_id: null },
     ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 
@@ -544,9 +544,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     // Every view stays whole: the files name the field in the trash by its id (backlog #1376).
     expect(kept.views).toEqual([
       LIBRARY_VIEW,
-      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS, rating]), show_path: 1, layout: null },
-      { block_id: PERSON, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: null, hide_done: 0, show_fields: '[]', show_path: 0, layout: null },
-      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([tempo]), show_path: 0, layout: null },
+      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS, rating]), show_path: 1, layout: null, card_picture: null, card_picture_property_id: null },
+      { block_id: PERSON, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: null, hide_done: 0, show_fields: '[]', show_path: 0, layout: null, card_picture: null, card_picture_property_id: null },
+      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([tempo]), show_path: 0, layout: null, card_picture: null, card_picture_property_id: null },
     ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 
@@ -574,7 +574,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
         addPropertyValue(ctx, { id: 'held', blockId: WRITE, propertyId: rating }, 'Ana', PERSON)
         addTag(ctx, PROJECT, 'task')
         hideBlockField(ctx, PROJECT, rating)
-        setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: rating, hideDone: false, showFields: null, showPath: false })
+        setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: rating, hideDone: false, showFields: null, showPath: false, layout: 'cards', cardPicture: { source: 'field', propertyId: rating, fit: false } })
       },
       ctx => {
         trashBlock(ctx, rating)

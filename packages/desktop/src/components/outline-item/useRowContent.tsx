@@ -46,6 +46,7 @@ import { KeepPage, soleWebLink } from '../WebEmbed.js'
 import { AttachmentPreviews } from '../AttachmentPreviews.js'
 import { ViewChip } from '../ViewChip.js'
 import { RowDetails } from '../RowDetails.js'
+import { CardPicture } from './CardPicture.js'
 import { QuoteBlockTools } from '../QuoteBlockTools.js'
 import { EntryPath } from '../Crumbs.js'
 import { seenPathFrom } from '../../contexts/NavigationContext.js'
@@ -658,7 +659,7 @@ export function useRowContent(
   // (docs/plans/views.md, `:SHOW:`): where the node lives, a crumb opening
   // that place, as a References entry's path does.
   const resultPath = item.view?.path
-  const pathSlot =
+  const pathLine =
     resultPath !== undefined && resultPath.length > 0 ? (
       <div className="row-path">
         <EntryPath
@@ -672,6 +673,17 @@ export function useRowContent(
         />
       </div>
     ) : undefined
+  // A card's picture, across its top above the path (docs/plans/page-icons-and-covers.md, part 4).
+  const picture = fromShape.listDress === 'card' ? item.view?.picture : undefined
+  const pathSlot =
+    picture === undefined ? (
+      pathLine
+    ) : (
+      <>
+        {<CardPicture key={picture} path={picture} />}
+        {pathLine}
+      </>
+    )
   const underRowSlot =
     attachmentSlot !== undefined || noteSlot !== undefined || webEmbedSlot !== undefined ? (
       <>

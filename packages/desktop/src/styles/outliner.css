@@ -631,7 +631,7 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-/* A link in a formula's text (backlog #1653, design-system D163): one pill
+/* A link in a formula's text (backlog #1653, design-system D166): one pill
    on a reference chip's ground (D159), the node's name in the pill's ink and,
    while the formula is edited, its value faint after it, drawn here from
    `data-formula-value` (lib/formula-link-values.ts) so nothing enters the
@@ -2675,7 +2675,7 @@ code.inline-code {
   background-image: linear-gradient(var(--selection), var(--selection));
 }
 /* A formula's pill and a reference chip in a selection (backlog #1653,
-   D163): each box grows to its line while covered, square, by half the
+   D166): each box grows to its line while covered, square, by half the
    leading above and below its glyph box (the highlight's rule, D47; inline
    padding moves no text), and the band lies over its ground, as over a
    chip's fill (D56). The band then runs at the line's height through the
@@ -3539,7 +3539,7 @@ span.file-chip-thumb {
    stops at the text. Its foot sits on the baseline past the line and the
    room under the text (`--link-pad`). A row resting as a pill is the node,
    no link to it, and draws none. A link in a formula's text is its pill
-   (D163) and draws no mark: the mark's room would cut its ground. */
+   (D166) and draws no mark: the mark's room would cut its ground. */
 .inline-link[data-clipping]:not(.is-virtual-pill .inline-link, :is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link) {
   border-right: 0.85em solid transparent;
   background: linear-gradient(color-mix(in oklab, currentColor 70%, transparent) 0 0)
@@ -5162,8 +5162,11 @@ span.file-chip-thumb {
 .app-main {
   /* Reserve space for the fixed sidebar with padding (not margin) so the
      inner wrapper's auto margins center it inside the *remaining* width
-     between the sidebar's right edge and the window's right edge. */
-  padding-left: calc(var(--sidebar-width, 220px) + 24px);
+     between the sidebar's right edge and the window's right edge. The gap
+     beside the sidebar is named so a page's cover can bleed back over it
+     (`PageCover`'s measure). */
+  --main-gutter: 24px;
+  padding-left: calc(var(--sidebar-width, 220px) + var(--main-gutter));
   /* Full window height, with the chrome offset as PADDING rather than a
      margin. The two look identical at rest — content still starts at
      --chrome-inset — but padding lives inside the scrollport, so content
@@ -5277,7 +5280,10 @@ span.file-chip-thumb {
 }
 
 .app-main-inner {
-  padding: 16px 24px 48px 24px;
+  /* The room above a page's first line, named so a page's cover can pull up
+     over it to the title bar's edge (`.page-cover-place`). */
+  --main-inner-top: 16px;
+  padding: var(--main-inner-top) 24px 48px 24px;
   /* The page's width, a text setting (E2). */
   max-width: var(--page-width);
   min-width: 0;
@@ -8450,6 +8456,45 @@ button.day-heading-label:hover {
   color: var(--ink-muted);
 }
 
+/* A card's picture (docs/plans/page-icons-and-covers.md, part 4; design-system
+   D165): a band across the card's top, flush with its border, 3:2 to its
+   width, its bullet and text under it. The picture is cropped at its centre,
+   or shown whole on the band's tint with Fit. The band holds its room in
+   the tint while the picture decodes; the picture fades in at `quick`
+   (motion rule 4), at once when it was decoded before. Reduced motion
+   keeps the fade (rule 7). */
+.card-picture {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-5)) var(--space-4) calc(-1 * var(--space-3));
+  overflow: hidden;
+  border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0;
+  background: var(--surface-sunken);
+}
+
+.card-picture-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.card-picture.is-fit .card-picture-img {
+  object-fit: contain;
+}
+
+.card-picture-img.is-shown {
+  opacity: 1;
+}
+
+.card-picture-img.is-at-once {
+  transition: none;
+}
+
 /* Page tabs (docs/plans/page-layouts.md; design-system D155): the window
    tabs' strip (`TabStrip`, D73) on the page, under its title: each child
    by its text at the body's size, the open one the selected fill; + Add
@@ -8514,4 +8559,216 @@ button.day-heading-label:hover {
   transition:
     transform var(--motion-travel) var(--ease-spring),
     height var(--motion-travel) var(--ease-spring);
+}
+
+/* --- A node's icon (docs/plans/page-icons-and-covers.md) ------------------
+   The emoji drawn before a node's name wherever the name shows: a row, the
+   page's title, a pill, a crumb, a tab. At the name's size, on its first
+   line, a word's gap after it, and outside the text, so the caret never
+   enters it and the name is found and sorted without it. Apple Color Emoji
+   draws its picture above its line's centre by 0.055 of its size: the icon
+   drops by that to sit on the name's capitals (`.emoji-panel`). */
+.node-icon {
+  display: inline-block;
+  margin-right: 0.25em;
+  font-family: var(--font-emoji);
+  font-style: normal;
+  font-weight: normal;
+  line-height: var(--leading-none);
+  translate: 0 0.055em;
+  user-select: none;
+}
+
+/* In a row, a box as wide in every row, centred on the row's first line as a
+   task's box is, so what stands under the text starts at one inset. */
+.node-icon--row {
+  --node-icon-size: var(--doc-heading-size, var(--type-body-size));
+  flex: none;
+  align-self: flex-start;
+  width: calc(var(--node-icon-size) * 1.25);
+  margin: calc(var(--row-first-line-center) - var(--node-icon-size) * 0.5) 4px 0 0;
+  font-size: var(--node-icon-size);
+  text-align: center;
+}
+
+.outline-item-row:has(> .node-icon--row) {
+  --text-inset: calc(24px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+}
+
+.outline-item-row.has-task:has(> .node-icon--row) {
+  --text-inset: calc(24px + 2px + 14px + 6px + var(--doc-heading-size, var(--type-body-size)) * 1.25 + 4px);
+}
+
+/* The page's icon, before its title: a ghost Button the caret never enters,
+   which opens the emoji panel, the size of the chrome's buttons, centred on
+   the title's first line as View is, the emoji filling it. Where the page
+   is not the user's to change, the same box with no button. */
+.hoist-title-morph:has(> .title-icon, > .title-icon-static) {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.hoist-title-morph > .title-icon,
+.hoist-title-morph > .title-icon-static {
+  flex: none;
+  margin: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2) var(--space-2) 0 calc(-1 * var(--space-1));
+}
+
+.title-icon-static {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+}
+
+.node-icon--title {
+  margin-right: 0;
+  font-size: calc(var(--type-title-size) * 0.9);
+}
+
+/* Add icon and Add cover, beside View at the title's top right (D69's
+   corner), each while the page has none: shown under the pointer as View
+   is, and kept while one has focus or its panel is open. */
+.hoist-title-wrapper > .page-title-adds {
+  position: absolute;
+  top: calc((var(--type-title-size) * var(--type-title-leading) - 32px) / 2);
+  right: calc(32px + var(--space-1));
+  display: flex;
+  gap: var(--space-1);
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.hoist-title-wrapper:not(:has(> .page-view-button)) > .page-title-adds {
+  right: 0;
+}
+
+.hoist-title-wrapper:hover > .page-title-adds,
+.hoist-title-wrapper > .page-title-adds:has(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+}
+
+.hoist-title-wrapper:has(> .page-title-adds > :only-child) > .hoist-title-morph {
+  max-width: calc(100% - 64px - var(--space-1) - var(--space-3));
+}
+
+.hoist-title-wrapper:has(> .page-title-adds > :nth-child(2)) > .hoist-title-morph {
+  max-width: calc(100% - 96px - 2 * var(--space-1) - var(--space-3));
+}
+
+/* A page's cover (D164): a band at the page's top, flush against the title
+   bar's bottom edge and never under it (the pane's own top in the side
+   pane), bled from the page's column to the main column's width
+   (`PageCover`), the picture cropped to fill it, the page's path and title
+   under it. Its place pulls up to the bar's edge and takes that room
+   again, so a page with no cover sits where it always did; with a cover
+   the place grows by the band, 30% of the window's height within 120 and
+   280 px. The band clips as the
+   place opens and closes (motion rule 4: `base` to open, `quick` to close,
+   at once when the page opens and under reduced motion). The band holds
+   the sunken tint until the picture has decoded. Its tools show at its
+   bottom right under the pointer, and while one has focus. */
+.page-cover-place {
+  --cover-inset: calc(var(--chrome-inset) - var(--chrome-band) + var(--main-inner-top));
+  --cover-height: clamp(120px, 30vh, 280px);
+  position: relative;
+  height: var(--cover-inset);
+  margin-top: calc(-1 * var(--cover-inset));
+  overflow: hidden;
+}
+
+.page-cover-place:not([data-open]) {
+  pointer-events: none;
+}
+
+.page-cover-place[data-open] {
+  height: calc(var(--cover-height) + var(--main-inner-top));
+}
+
+.page-cover-place[data-settled] {
+  transition: height var(--motion-quick) var(--ease-out);
+}
+
+.page-cover-place[data-settled][data-open] {
+  transition-duration: var(--motion-base);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-cover-place[data-settled] {
+    transition: none;
+  }
+}
+
+.page-cover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--cover-height);
+  background: var(--surface-sunken);
+}
+
+.page-cover-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.overlay-surface.page-cover-tools {
+  position: absolute;
+  right: var(--space-6);
+  bottom: var(--space-4);
+  z-index: 1;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  opacity: 0;
+  animation: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.page-cover:hover .page-cover-tools,
+.page-cover-tools:focus-within,
+.page-cover-repositioning .page-cover-tools {
+  opacity: 1;
+}
+
+/* Reposition (part 3b): the band takes the drag, the picture following the
+   pointer with no animation (motion rule 1); its hint at the centre, and
+   Save position and Cancel where the tools were, shown while it works. */
+.page-cover-repositioning {
+  position: absolute;
+  inset: 0;
+}
+
+.page-cover-drag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.page-cover-drag[data-dragging] {
+  cursor: grabbing;
+}
+
+.page-cover-drag:focus-visible {
+  outline: 2px solid var(--accent-edge);
+  outline-offset: -4px;
+}
+
+.overlay-surface.page-cover-hint {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  pointer-events: none;
+  user-select: none;
+  animation: none;
 }

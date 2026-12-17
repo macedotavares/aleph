@@ -21,6 +21,7 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { getOrCreateToday } from './services/calendar-dates.js'
 import { updateBlock } from './services/block-edits.js'
 import { setAssetWidth } from './services/asset-widths.js'
+import { setCoverPosition } from './services/node-looks.js'
 import { writeGraphPositions } from './services/graph.js'
 import { placesFile } from './graph-places.js'
 import { blobId, hashText, readOrgFileRecords } from './org-file-state.js'
@@ -635,19 +636,23 @@ describe("the folder's copies (EA13c)", () => {
   }, 60_000)
 
   // A width set alone, with no other write (backlog #80): the log's timer is armed by the write itself, as the
-  // Graph's places arm it, where it waited for the next write or save.
-  it('an image’s width set alone on the other computer reaches the writer, and the file', async () => {
+  // Graph's places arm it, where it waited for the next write or save. A cover's place is kept as a width is
+  // (docs/plans/page-icons-and-covers.md, 3b).
+  it.each([
+    { what: 'an image’s width', file: 'image-widths.json', table: 'asset_widths', column: 'width', set: setAssetWidth, value: 321 },
+    { what: 'a cover’s place', file: 'cover-positions.json', table: 'cover_positions', column: 'y', set: setCoverPosition, value: 32.5 },
+  ])('$what set alone on the other computer reaches the writer, and the file', async ({ file, table, column, set, value }) => {
     const [a, b] = await two()
-    const widths = () => join(folder, '.aleph', 'image-widths.json')
-    const widthOf = (s: WorkspaceSession) =>
-      ctxOf(s).db.prepare('SELECT width FROM asset_widths WHERE block_id = ? AND path = ?').pluck().get(NOTE, 'assets/shot.png') as number | undefined
-    setAssetWidth(ctxOf(b), NOTE, 'assets/shot.png', 321)
-    await until(() => widthOf(a) === 321)
-    await until(() => existsSync(widths()) && readFileSync(widths(), 'utf8').includes('321'))
-    expect(widthOf(b)).toBe(321)
-    setAssetWidth(ctxOf(b), NOTE, 'assets/shot.png', null)
-    await until(() => widthOf(a) === undefined)
-    expect(widthOf(b)).toBeUndefined()
+    const copy = () => join(folder, '.aleph', file)
+    const valueOf = (s: WorkspaceSession) =>
+      ctxOf(s).db.prepare(`SELECT ${column} FROM ${table} WHERE block_id = ? AND path = ?`).pluck().get(NOTE, 'assets/shot.png') as number | undefined
+    set(ctxOf(b), NOTE, 'assets/shot.png', value)
+    await until(() => valueOf(a) === value)
+    await until(() => existsSync(copy()) && readFileSync(copy(), 'utf8').includes(String(value)))
+    expect(valueOf(b)).toBe(value)
+    set(ctxOf(b), NOTE, 'assets/shot.png', null)
+    await until(() => valueOf(a) === undefined)
+    expect(valueOf(b)).toBeUndefined()
   }, 60_000)
 })
 

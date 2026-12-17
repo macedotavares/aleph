@@ -136,7 +136,24 @@ export interface SerializeData {
   places: Map<string, { madeAt: string | null; geo: string | null; radius: number | null; quiet: boolean }>
   /** What Aleph uses each tag or field for, `:ALEPH_ROLE:` (CLAUDE.md, rule 12): blockId -> role. */
   roles?: Map<string, string>
-  views: Map<string, { sort: string | null; group: string | null; filter: string | null; where?: string | null; show: string | null; layout?: string | null }>
+  views: Map<
+    string,
+    {
+      sort: string | null
+      group: string | null
+      filter: string | null
+      where?: string | null
+      show: string | null
+      layout?: string | null
+      picture?: string | null
+    }
+  >
+  /**
+   * blockId -> its icon and its cover's file, `:ICON:` and `:COVER:`
+   * (docs/plans/page-icons-and-covers.md): the emoji, and the path the
+   * cover's link names. Blocks with neither are absent.
+   */
+  looks?: Map<string, { icon: string | null; cover: string | null }>
   /**
    * holderId -> the values it writes in full (docs/plans/fields-as-rows.md,
    * decisions 2 and 8): each a value block with no place of its own, its
@@ -230,6 +247,7 @@ export function emptySerializeData(zone: string): SerializeData {
     places: new Map(),
     roles: new Map(),
     views: new Map(),
+    looks: new Map(),
     valueHeadings: new Map(),
     codeHeaders: new Map(),
     clipPlaces: new Map(),

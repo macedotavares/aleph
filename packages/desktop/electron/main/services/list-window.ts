@@ -20,7 +20,7 @@ import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
 import { childRowsIn, countChildRows, countChildRowsUpTo, type ChildRowsWindow } from './child-rows.js'
 import { finishRows } from './complete-rows.js'
 import { attachRowFacts } from './row-facts.js'
-import { attachViews, getBlockView, placeInView, placeWindowInView, viewDetails } from './views.js'
+import { attachViews, getBlockView, placeInView, placeWindowInView, viewExtras } from './views.js'
 
 /**
  * Several lists' windows in one call, in the order asked, as a window reads
@@ -285,15 +285,14 @@ function fromKept(ctx: Ctx, parentId: string, view: BlockView, kept: KeptOrder, 
     const row = read.get(s.placement)
     return row === undefined ? [] : [{ row, s }]
   })
-  const details = viewDetails(ctx, view, rows.map(({ row }) => row.block.id))
+  const extras = viewExtras(ctx, view, rows.map(({ row }) => row))
   rows.forEach(({ row, s }, i) => {
-    const own = details?.get(row.block.id)
     row.view = {
       rank: start + i,
       group: s.group,
       sorted: view.sort !== null,
       ...(s.headed ? { headed: true as const } : {}),
-      ...(own !== undefined ? { details: own } : {}),
+      ...extras?.(row.block.id),
     }
   })
   return { length: kept.length, start, rows: rows.map(({ row }) => row) }
