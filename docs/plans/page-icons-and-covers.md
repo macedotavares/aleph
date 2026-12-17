@@ -107,7 +107,7 @@ field, fitted, then the field renamed, trashed and deleted for good),
 Part 4b, as built (2026-12-17, design-system D165): the card's band and
 View… › Picture. `CardPicture`, in the row's `above` slot for a card (a
 decoration of the card's dress, rule §10, from `useRowContent`;
-`OutlineItem.tsx` is at its ceiling), draws `ViewPlace.picture` 3:2 to
+`OutlineItem.tsx` is at its ceiling), draws `ViewPlace.picture` 16:9 to
 the card's width, flush against its top and sides, cropped at its centre,
 or whole with Fit (`ListLayout.fit`). The band holds the sunken tint
 until its picture loads, then the picture fades in at `quick`; a picture
@@ -227,7 +227,7 @@ A drop that is not an image is refused, with the reason in a toast.
 **A card's picture.** View… gains Picture, after Layout's row and only under
 Cards: Cover, then each property holding an image on at least one of the
 list's rows (a #person's Photo), then None. Each card shows its picture in a
-band at its top, above the bullet and text, 3:2 to the card's width and
+band at its top, above the bullet and text, 16:9 to the card's width and
 cropped at its centre; Fit, beside the choice, shows it whole. A card whose
 node has no cover, or no image in the property, shows no band, its text
 starting at the top as now.

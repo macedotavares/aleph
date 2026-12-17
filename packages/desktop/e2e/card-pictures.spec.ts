@@ -1,6 +1,6 @@
 // A card's picture (docs/plans/page-icons-and-covers.md, part 4; backlog
 // #1649): under Cards, each card shows a picture across its top, above its
-// bullet and text, 3:2 to its width, cropped at its centre: its node's cover
+// bullet and text, 16:9 to its width, cropped at its centre: its node's cover
 // by default. View… › Picture, under Cards alone, takes it instead from a
 // field holding an image on one of the rows, or None; Fit beside it shows
 // each picture whole. Kept in the file as `:CARD_PICTURE:`, each change one
@@ -125,7 +125,7 @@ test("a card shows its node's cover by default, and View… › Picture takes a 
     await writePictures(page, ws)
     await openTeam(page)
 
-    // Ana's cover across her card's top, flush with its border, 3:2 to its width, cropped; decoded, then shown.
+    // Ana's cover across her card's top, flush with its border, 16:9 to its width, cropped; decoded, then shown.
     await expect(band(page, ANA)).toHaveCount(1)
     await expect.poll(() => pictureOf(band(page, ANA))).toEqual({ file: 'ana-cover.png', fit: 'cover', opacity: '1', decoded: true })
     // A big picture shows as its copy, drawn small and kept in the app's cache, never in the folder.
@@ -136,7 +136,7 @@ test("a card shows its node's cover by default, and View… › Picture takes a 
     const bandBox = present(await band(page, ANA).boundingBox())
     expect(Math.abs(bandBox.y - (cardBox.y + 1))).toBeLessThanOrEqual(0.5)
     expect(Math.abs(bandBox.width - (cardBox.width - 2))).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(bandBox.height - (bandBox.width * 2) / 3)).toBeLessThanOrEqual(1)
+    expect(Math.abs(bandBox.height - (bandBox.width * 9) / 16)).toBeLessThanOrEqual(1)
     // Its bullet and text under the band.
     const bullet = present(await card(page, ANA).locator('.outline-item-bullet').first().boundingBox())
     expect(bullet.y).toBeGreaterThan(bandBox.y + bandBox.height)

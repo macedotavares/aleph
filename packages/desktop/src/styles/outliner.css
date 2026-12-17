@@ -8457,7 +8457,7 @@ button.day-heading-label:hover {
 }
 
 /* A card's picture (docs/plans/page-icons-and-covers.md, part 4; design-system
-   D165): a band across the card's top, flush with its border, 3:2 to its
+   D165): a band across the card's top, flush with its border, 16:9 to its
    width, its bullet and text under it. The picture is cropped at its centre,
    or shown whole on the band's tint with Fit. The band holds its room in
    the tint while the picture decodes; the picture fades in at `quick`
@@ -8465,7 +8465,7 @@ button.day-heading-label:hover {
    keeps the fade (rule 7). */
 .card-picture {
   position: relative;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 16 / 9;
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-5)) var(--space-4) calc(-1 * var(--space-3));
   overflow: hidden;
   border-radius: calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 0;

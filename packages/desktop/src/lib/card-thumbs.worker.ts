@@ -6,7 +6,8 @@
 /**
  * The copy's least width and height, in pixels: a card is never 452 px wide
  * (two of 220 and their gap would share its line, `lib/card-lines.ts`), and
- * a screen may draw two pixels to one; its band is 3:2.
+ * a screen may draw two pixels to one; its band is 16:9, so 960 wide
+ * needs 540 tall and the copy's 640 more than covers it.
  */
 const LEAST_WIDTH = 960
 const LEAST_HEIGHT = 640

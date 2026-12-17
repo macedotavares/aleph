@@ -4025,7 +4025,7 @@ a view, set on a parent or a search node and kept in the file on it
   long list of cards goes through the window by lines. The chip names
   each. Since 2026-12-17 (`docs/plans/page-icons-and-covers.md`) each
   card shows a picture in a band across its top, above its bullet and
-  text, 3:2 to its width, cropped at its centre: its node's cover. View…
+  text, 16:9 to its width, cropped at its centre: its node's cover. View…
   › Picture, after Layout's row and only under Cards, takes it instead
   from a field holding an image on one of the rows (a #person's Photo,
   its first image), or None; Fit beside it shows each picture whole.

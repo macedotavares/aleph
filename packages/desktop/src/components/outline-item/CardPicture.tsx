@@ -4,7 +4,7 @@ import { cardThumbMade, makeCardThumb } from '../../lib/card-thumbs.js'
 import { assetUrl } from '../../lib/render-links.js'
 
 // A card's picture (docs/plans/page-icons-and-covers.md, part 4): a band
-// across the card's top, above its bullet and text, 3:2 to the card's width,
+// across the card's top, above its bullet and text, 16:9 to the card's width,
 // the picture cropped at its centre or, with Fit, shown whole on the band's
 // tint. A decoration of the card's dress (rule §10), drawn in the row's
 // `above` slot from the picture its list worked out (`ViewPlace.picture`).
