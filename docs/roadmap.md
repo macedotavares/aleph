@@ -412,6 +412,11 @@ Per CLAUDE.md, "Critical Paths That Must Have Tests":
 
 ### R1 — The first public release (M)
 
+**Amended 2026-12-17, at the author's word:** Developer ID signing,
+notarization and auto-update come ahead of the rest of R1, for colleagues who
+test from a public releases repository (`plans/test-releases.md`). Onboarding,
+the empty first run and the announcement stay here.
+
 **Scope**: what the Electron port deferred "until someone other than the
 author needs a build" (`plans/electron-port.md`, D6).
 - Developer ID signing and notarization (the Apple Developer Program).
