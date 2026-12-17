@@ -185,6 +185,24 @@ describe('what the picker lists', () => {
     expect(asked[1]).toMatchObject({ query: 'Su', slot: { shape: 'either', takes: 'number' } })
   })
 
+  it('opens straight after the `=`, before any letter, and closes when the caret leaves', () => {
+    setEditorContent(el, '=')
+    setCursorAt(el, 1)
+    assist.read(true)
+    expect(picker()).not.toBeNull()
+    expect(keys()).toContain('f:SUM')
+    setCursorAt(el, 0)
+    assist.read(false)
+    expect(picker()).toBeNull()
+  })
+
+  it('shows nothing bare after a name typed past the `=`', () => {
+    setEditorContent(el, 'Rent =1')
+    setCursorAt(el, 7)
+    assist.read(true)
+    expect(picker()).toBeNull()
+  })
+
   it('opens on typing alone, and a caret move out of the word closes it', () => {
     setEditorContent(el, '=SU')
     setCursorAt(el, 3)
@@ -192,7 +210,7 @@ describe('what the picker lists', () => {
     expect(picker()).toBeNull()
     assist.read(true)
     expect(keys()).toEqual(['f:SUM', 'f:SUMIF'])
-    setCursorAt(el, 1)
+    setCursorAt(el, 0)
     assist.read(false)
     expect(picker()).toBeNull()
   })

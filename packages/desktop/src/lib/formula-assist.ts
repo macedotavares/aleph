@@ -47,6 +47,7 @@ import {
   formulaSlotAt,
   linkSpans,
   searchWords,
+  splitFormula,
   signatureParts,
   typedWords,
   wordCandidates,
@@ -340,7 +341,12 @@ export class FormulaAssist {
     const options = this.options()
     const place = formulaSlotAt(this.text, caret, options)
     const { at, atSlot } = atQuery(this.text, caret, options)
-    const open = place.field === null ? openAt(place.word, place.slot, at, atSlot, caret) : fieldOpen(this.text, place.field, caret)
+    const body = splitFormula(this.text)
+    // Straight after the formula's `=`, before any letter: the picker lists everything that fits, as a word's first letter narrows it.
+    const bare = body !== null && caret >= body.bodyFrom && this.text.slice(body.bodyFrom, caret).trim() === ''
+    // A bare caret stands for an empty word there, so the list opens whole.
+    const word = place.word ?? (bare ? { from: caret, end: caret, text: '' } : null)
+    const open = place.field === null ? openAt(word, place.slot, at, atSlot, caret) : fieldOpen(this.text, place.field, caret)
     return { caret, options, place, at, atSlot, open }
   }
 
