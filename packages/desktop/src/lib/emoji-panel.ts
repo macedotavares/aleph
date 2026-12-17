@@ -92,6 +92,17 @@ export function emojiSet(data: EmojiData, { lang, maxVersion, flags }: { lang: E
  */
 export function panelData(set: EmojiSet, { query, recent }: { query: string; recent: readonly string[] }): PanelData {
   if (query.trim() !== '') {
+    // A pasted emoji has no words to rank by: it finds itself (backlog #1663).
+    if (searchWords(query).length === 0) {
+      const entry = set.byForm.get(query.trim())
+      const hit = entry === undefined ? [] : [{ ...entry.item, category: RESULTS_CATEGORY }]
+      return {
+        locale: set.lang,
+        emojis: hit,
+        categories: hit.length > 0 ? [{ index: RESULTS_CATEGORY, label: 'Results' }] : [],
+        skinTones: set.tones,
+      }
+    }
     const ranked = rankByNames(set.entries, query, (e) => e.names, NEAR_ROOM)
     const found = ranked.filter((r) => !isNearMatch(present(r.match))).map((r) => ({ ...r.item.item, category: RESULTS_CATEGORY }))
     const near = ranked.filter((r) => isNearMatch(present(r.match))).map((r) => ({ ...r.item.item, category: NEAR_CATEGORY }))

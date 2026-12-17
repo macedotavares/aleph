@@ -201,3 +201,22 @@ test('Icon… in a row’s menu and Add icon… in the palette open the panel; a
     await ws.close()
   }
 })
+
+test('an emoji typed or pasted into the panel’s search finds itself and does not take the window down (backlog #1663)', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await openPage(page, TRIP, 'Trip plans')
+    await main(page).locator('.hoist-title-wrapper').hover()
+    await main(page).locator('.page-add-icon').click()
+    await expect(page.locator('.emoji-panel.is-drawn')).toBeVisible()
+    await page.keyboard.insertText('🧭')
+    await expect(page.locator('.emoji-panel [role="row"] [frimousse-emoji]').first()).toHaveText('🧭')
+    await expect(page.locator('.emoji-panel')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(main(page).locator('.node-icon--title')).toHaveText('🧭')
+  } finally {
+    await ws.close()
+  }
+})

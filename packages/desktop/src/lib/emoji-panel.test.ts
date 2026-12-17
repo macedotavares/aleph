@@ -58,6 +58,13 @@ describe('the emoji panel finds an emoji', () => {
     expect(found.categories[0]).toEqual({ index: RESULTS_CATEGORY, label: 'Results' })
   })
 
+  it('a pasted emoji, or a symbol with no letters, throws nothing and finds that emoji (backlog #1663)', () => {
+    expect(shown('🧭')).toEqual(['🧭'])
+    expect(shown(' 🧭 ')).toEqual(['🧭'])
+    expect(shown('???')).toEqual([])
+    expect(() => panelData(pt, { query: '🧭', recent: [] })).not.toThrow()
+  })
+
   it('finds nothing for words no emoji holds', () => {
     expect(panelData(pt, { query: 'qqxzv', recent: [] })).toMatchObject({ emojis: [], categories: [] })
   })
