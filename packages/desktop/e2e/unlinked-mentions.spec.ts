@@ -31,6 +31,38 @@ test('Link this turns a plain mention of the page into a link', async () => {
   }
 })
 
+test('Link this that cannot link says so and changes nothing', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await page.locator(`.outline-item-row[data-row-block-id="${PAGE}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Marenor'])
+    const unlinked = page.locator('.references-subsection', { hasText: 'Unlinked mentions' })
+    await unlinked.locator('.disclosure-toggle, button').first().click()
+    const row = unlinked.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
+    await expect(row).toBeVisible()
+    // The row's words change under the list: the main process finds none to link.
+    await ws.app.evaluate(({ ipcMain }) => {
+      // Electron keeps its invoke handlers in this map; wrap the one the renderer calls.
+      const handlers: unknown = Reflect.get(ipcMain, '_invokeHandlers')
+      const real: unknown = handlers instanceof Map ? handlers.get('aleph:invoke') : undefined
+      if (typeof real !== 'function') throw new Error('no invoke handler')
+      ipcMain.removeHandler('aleph:invoke')
+      ipcMain.handle('aleph:invoke', (e, channel: string, args: unknown) => {
+        if (channel === 'link_unlinked_mention') throw new Error('no unlinked mention found in source block')
+        const out: unknown = Reflect.apply(real, undefined, [e, channel, args])
+        return out
+      })
+    })
+    await row.locator('.references-entry-link-button', { hasText: 'Link this' }).click()
+    await expect(page.locator('.toast')).toContainText('wasn’t linked')
+    expect(workspaceText(ws.dir)).not.toContain(`[[id:${PAGE}]`)
+  } finally {
+    await ws.close()
+  }
+})
+
 // A name inside a web address is no mention (01a1fe44-a): "Link this" would
 // have broken the address.
 const PORTO = 'um000000-0000-4000-a000-000000000011'

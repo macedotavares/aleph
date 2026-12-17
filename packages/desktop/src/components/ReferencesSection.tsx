@@ -24,6 +24,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { formatPropertyName } from '../lib/property-display.js'
 import { SPRING } from '../lib/motion.js'
 import { Button } from './buttons/Button.js'
+import { showToast } from '../lib/toast.js'
 
 // ---------------------------------------------------------------------------
 // ReferencesSection — master container
@@ -86,6 +87,9 @@ export function ReferencesSection({ blockId, currentParentId, onHoist, onNavigat
         bump()
       } catch (err) {
         console.error('linkUnlinkedMention failed:', err)
+        // The row changed since the list was read: say so, and read the list again.
+        showToast('That row no longer names this node, so it wasn’t linked.', [], { failed: true })
+        bump()
       }
     },
     [blockId, bump],

@@ -194,3 +194,40 @@ describe('a row with no link or address takes the index match (EA15b part 10, E8
     })
   }
 })
+
+describe('every row the list offers can be linked', () => {
+  // "Link this" is offered beside each listed row, so the list and the
+  // linker must read a mention by one rule: the row "Acme - Website" was
+  // listed under "Acme Website", and linking it threw.
+  const NODE = 'bb000000-0000-4000-a000-000000000001'
+  const TEXTS = [
+    'Acme - Website',
+    'ACME   website, redone',
+    'the acme/website brief',
+    'Acme… Website (v2)',
+    'pedido da Marta: Acme – Website',
+    'Acme Website',
+    'notes on acme website [[id:bb000000-0000-4000-a000-0000000000ff][another]]',
+    'see https://acme.example/x and Acme Website',
+  ]
+  const rows = TEXTS.map((text, i) => `*** ${text}\n${drawer(`bb000000-0000-4000-a000-0000000001${String(i).padStart(2, '0')}`)}`)
+  const SOURCE_ROWS =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}` +
+    `*** Acme Website\n${drawer(NODE)}` +
+    rows.join('')
+
+  it('links each listed row, and lists the rows that say the name', () => {
+    withIndex(SOURCE_ROWS, (ctx) => {
+      const listed = getUnlinkedMentions(ctx, NODE, 50, 0).entries.map((e) => e.block.id)
+      // The two that already carry a link or an address-only mention stay out where they hold none outside one.
+      expect(listed.length).toBeGreaterThanOrEqual(6)
+      for (const id of listed) {
+        const { content } = linkUnlinkedMention(ctx, id, NODE)
+        expect(content).toContain(`[[id:${NODE}][`)
+      }
+      // Linked, none is listed again.
+      expect(getUnlinkedMentions(ctx, NODE, 50, 0).entries).toEqual([])
+    })
+  })
+})
