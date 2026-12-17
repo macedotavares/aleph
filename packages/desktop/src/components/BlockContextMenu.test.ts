@@ -5,7 +5,9 @@
 
 import { createElement } from 'react'
 import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { catalogAction } from '../lib/action-catalog.js'
+import { bindKeys, resetKeymap } from '../lib/keymap.js'
 import { BlockContextMenu, blockMenuEntries, blockMenuLayout } from './BlockContextMenu.js'
 
 const run = () => {}
@@ -103,5 +105,32 @@ describe('the parts the row menu draws its entries in', () => {
   it('draws one column when the surface offers one side only', () => {
     const offers = (id: string) => ['add-tag', 'note', 'checkbox', 'attach-file', 'delete'].includes(id)
     expect(drawn({ ...every, offers }).columns).toBe(0)
+  })
+})
+
+// The menu holds no key of its own: an entry shows the keys the action catalog gives `row.<id>`, as the
+// person has bound them (backlog #1665: Add tag was the one entry that never showed its key).
+describe('the keys the row menu shows', () => {
+  afterEach(() => {
+    resetKeymap()
+  })
+  const keysOf = (props: Parameters<typeof blockMenuEntries>[0]) =>
+    Object.fromEntries(blockMenuEntries(props).flatMap((e) => (e === 'divider' ? [] : [[e.id, e.keys]])))
+
+  it('shows, for every entry, the keys its catalog action has, and none for an action with none', () => {
+    const shown = keysOf(every)
+    for (const [id, keys] of Object.entries(shown)) expect(keys, id).toBe(catalogAction(`row.${id}`)?.keys)
+    expect(shown['add-tag']).toBe('Mod+Shift+T')
+    expect(shown['note']).toBe('Alt+Enter')
+    expect(shown['duplicate']).toBe('Mod+D')
+    expect(shown['pin']).toBeUndefined()
+  })
+
+  it('follows a rebinding, and shows nothing for an action the person left without keys', () => {
+    bindKeys('row.add-tag', 'Mod+Shift+K')
+    bindKeys('row.duplicate', null)
+    const shown = keysOf(every)
+    expect(shown['add-tag']).toBe('Mod+Shift+K')
+    expect(shown['duplicate']).toBeUndefined()
   })
 })

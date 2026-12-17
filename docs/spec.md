@@ -3260,7 +3260,10 @@ records new ones: the next chord with Cmd, Ctrl or Option, or a key like
 Tab or an arrow; Backspace leaves the action with none, Escape keeps what
 it had. Keys another action had move, and a line says so. Reset puts an
 action's default back, Reset all every one. The new keys run the action;
-its old ones do nothing. Settings' own Cmd+, belongs to the app menu. The
+its old ones do nothing. The row menu holds no key of its own: an entry shows
+the keys the catalog gives the action `row.<entry id>`, as the person has bound
+them, so an action with keys shows them in the menu with nothing said there
+(backlog #1665). Settings' own Cmd+, belongs to the app menu. The
 keys live in app data, the person's wherever they work. A key named by a
 symbol matches the character the layout types, with Option or not, so
 Cmd+[ and Cmd+] work on a Portuguese layout (Cmd+Option+8 and 9).

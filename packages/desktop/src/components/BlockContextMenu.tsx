@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
+import { effectiveKeys } from '../lib/keymap.js'
 import { ContextMenu } from './ContextMenu.js'
 import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
 import { present } from '@aleph/shared'
@@ -140,7 +141,11 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
     fills.flatMap((fill) => {
       const group: MenuGroup = []
       fill((id, label, run, extra = {}) => {
-        if (run && p.offers?.(id) !== false) group.push({ id, label, run: () => void run(), ...extra })
+        if (!run || p.offers?.(id) === false) return
+        // Its keys come from the action catalog (`row.<id>`) and the person's own bindings, so an entry
+        // the catalog gives keys shows them with nothing said here (backlog #1665).
+        const keys = effectiveKeys(`row.${id}`)
+        group.push({ id, label, run: () => void run(), ...extra, ...(keys === undefined ? {} : { keys }) })
       })
       return group.length > 0 ? [group] : []
     })
@@ -160,8 +165,8 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       // What the block holds.
       (add) => {
         add('add-tag', many(p.addTagMultiCount) ? `Add tag to ${p.addTagMultiCount} blocks` : 'Add tag', p.onAddTag)
-        add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote, { keys: 'Alt+Enter' })
-        add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox, { keys: 'Mod+Enter' })
+        add('note', p.hasNote ? 'Edit note' : 'Add note', p.onEditNote)
+        add('checkbox', p.hasCheckbox ? 'Remove checkbox' : 'Add checkbox', p.onToggleCheckbox)
         add('attach-file', 'Attach file…', p.onAttachFile)
         add('other-names', 'Other names…', p.onOtherNames)
         add('icon', 'Icon…', p.onPickIcon)
@@ -178,7 +183,7 @@ export function blockMenuLayout(p: EntryProps): BlockMenuLayout {
       (add) => {
         add('move-to', many(p.batchCount) ? `Move ${p.batchCount} blocks to…` : 'Move to…', p.onMoveTo)
         add('bring-back', 'Bring back on…', p.onBringBack)
-        add('duplicate', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate, { keys: 'Mod+D' })
+        add('duplicate', many(p.batchCount) ? `Duplicate ${p.batchCount} blocks` : 'Duplicate', p.onDuplicate)
         add('wrap', many(p.batchCount) ? `Put ${p.batchCount} blocks under a new row` : 'Put under a new row', p.onWrap)
         add('unwrap', 'Unwrap', p.onUnwrap)
       },
