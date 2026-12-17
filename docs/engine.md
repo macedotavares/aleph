@@ -753,6 +753,17 @@ one tag every new clipping takes (Settings › PDFs), then `:ALEPH_ROLE:`
 on a tag Aleph relies on (rule 12); a field's drawer ends with its own
 (`:TYPE:` only when it isn't Free, `:MULTI:` only when single).
 
+**What a Date field shows** (`docs/plans/date-display.md`, #1668). A Date definition holds `:DATE_SHOW:`
+`day` or `time`, written only then, after `:FROM_PARENT:` (`property_definitions.date_show`, migration
+v58; `block-properties.ts` carries it to each value row as `propertyDateShow`). It is a display: the
+stored value, the stamp in the file and the index's `bpv.value` are as they were, and a switch back shows
+what was hidden. Every cell labels through `dateValueLabel(v, show)` in `@aleph/shared`. A Day field's
+picker adds no time to a value that had none; a Time field's picker has no month, takes today's day for a
+time picked on an empty value, and moves an end earlier than its start to the next day. `LOAD_VERSION` is
+unchanged at 42: no file written before the key holds it, and the corpus's digest moved with the column
+alone (`load-version.test.ts`). Held by `drawer-keys.test.ts`, `date-value.test.ts`,
+`property-definitions.test.ts` and `e2e/date-display.spec.ts`.
+
 ## History
 
 Version history is git, kept out of sight: one repo per workspace in app data

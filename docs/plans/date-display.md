@@ -4,7 +4,7 @@ Backlog #1668, from the Inbox of 2026-12-17: separate types for time and date, o
 one type with a choice of which part a field shows. Your answer: "i'd be ok with
 both. you decide this one."
 
-**Status: planned 2026-12-17. Nothing built.**
+**Status: parts 1, 2 and 4 built 2026-12-17. Part 3 (the phone) is #1674.**
 
 ## Decided (Claude's, 2026-12-17)
 
@@ -71,10 +71,11 @@ Pattern: `docs/plans/field-from-parent.md`. A new key on the field definition,
    `dateValueLabel(v, show)`; `DateValuePicker.tsx` takes `show` and hides the
    time row or the calendar; `RowDetails.tsx` and `field-value-items.ts` (a
    value's filter chips) follow the field's setting where a field is known.
-5. **The phone** (`packages/mobile`): the snapshot's field definitions carry
-   `dateShow` (`snapshot-format.ts` and its validator), and the Swift Date label
-   follows it. Done in the same stage, since a cell that differs between the
-   desktop and the phone is a bug.
+5. **The phone** (`packages/mobile`): moved to #1674. The phone draws a Date
+   value as the text the Mac wrote, with no label at all, so the label comes
+   first and the setting rides with it: `dateShow` in the snapshot's `fields`,
+   its validator, and the Swift label. (Found while building part 2: this plan
+   had assumed a phone label that did not exist.)
 6. **Rename-proof** (rule 12): the setting is a property of the definition, found
    by its id, so it needs no role.
 
@@ -116,7 +117,7 @@ Four parts, one session each at Claude Code's pace:
 
 1. Shared label, org key, migration, definitions service, with their unit tests.
 2. The settings row, the cell and the picker, with the e2e spec.
-3. The phone's snapshot field and label.
+3. The phone's snapshot field and label: #1674.
 4. The spec (`docs/spec.md`, field types), `docs/engine.md` and the design ledger.
 
 New ways it can break: a surface that labels a Date without the field's setting

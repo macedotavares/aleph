@@ -1181,11 +1181,16 @@ doesn't know is kept as written and treated as Free, its bullet Free's.
 Search result was a type from 2026-09-29 to 2026-11-24, when it became
 Free's Values choice Nodes (`docs/plans/one-field-type-for-writing.md`). A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
-doesn't apply to a type is kept and not enforced. A Date has no setting of
-its own: every Date value's picker offers a time beside the day, and holds
-its draft until Done, Enter or a press outside writes it
-(`docs/plans/datetime.md`, DT1; the "with time" setting of 2026-10-09 went
-on 2026-10-11). Not built: number display in the system's locale.
+doesn't apply to a type is kept and not enforced. A Date has one setting,
+Show (`docs/plans/date-display.md`, 2026-12-17): Day and time, Day or Time.
+It changes what the cell, a list row's detail line and the picker show, and
+never the stored value: a Day field keeps a time it holds, and a Time field's
+value keeps its day (today's, when the time is picked on an empty value).
+Kept as `:DATE_SHOW: day` or `time` in the definition's drawer, absent for
+Day and time. The picker holds its draft until Done, Enter or a press outside
+writes it (`docs/plans/datetime.md`, DT1; the "with time" setting of
+2026-10-09 went on 2026-10-11). Not built: number display in the system's
+locale; the phone's Date label (#1674).
 
 **System variables** (`docs/plans/system-variables.md`, 2026-10-13) are
 values Aleph knows without the user typing them: Block created, Last
@@ -5118,10 +5123,10 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-and `:TYPE:`, `:MULTI:`, `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
-and `:DEFAULT:` only when they differ from the defaults. The
+and `:TYPE:`, `:MULTI:`, `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`,
+`:DEFAULT:` and `:DATE_SHOW:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY MADE_AT GEO RADIUS QUIET TYPE MULTI
-REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
+REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY DATE_SHOW LAST_REPEAT KIND
 QUERY FROM TO SORT GROUP FILTER FILTER_QUERY TEMPLATE_TAG TEMPLATE_SOURCE`, and a tag's `COLOR EXTENDS CHILDREN TASK
 TASK_FIELD TASK_DONE TASK_TODO CLIPPINGS`, case-sensitive. `:ALIASES:` separates names
 by spaces and quotes a name holding whitespace, `"` or `\`, escaping those
