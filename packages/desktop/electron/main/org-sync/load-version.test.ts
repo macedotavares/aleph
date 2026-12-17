@@ -144,7 +144,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // before it took for a field of the node's. The corpus's Project lays out as a document.
 // Version 41 reads a node's `:ICON:` and `:COVER:` (docs/plans/page-icons-and-covers.md, migration v55), which a
 // load before it took for fields of the node's. The corpus's Project has both.
-const RECORDED = { version: 41, digest: '0560a9a9a10283ea' }
+// Version 42 reads a list's `:CARD_PICTURE:` (docs/plans/page-icons-and-covers.md, part 4, migration v57), which a
+// load before it took for a field of the node's. The corpus's Project takes its cards' pictures from its rating, fitted.
+const RECORDED = { version: 42, digest: 'e96a8f855d4f3eaf' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

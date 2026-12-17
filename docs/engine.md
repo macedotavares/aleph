@@ -725,7 +725,12 @@ made under, and on any heading that names one,
 (`:SORT:`, `:GROUP:`, `:FILTER:`, `:SHOW:`, `docs/plans/views.md`, and
 `:LAYOUT:`, `docs/plans/document-view.md` and `docs/plans/page-layouts.md`;
 under `:LAYOUT: cards`, `:SHOW:` is written whenever Show names a list or
-none, since a card's default is its own first fields), the template
+none, since a card's default is its own first fields; and `:CARD_PICTURE:`,
+where a card's picture comes from, `none`, `cover` or `field <key>`, then
+`fit`, written only when it isn't the cover cropped and kept under any
+layout, the `card_picture` and `card_picture_property_id` columns of
+`block_views`, migration v57, a field gone for good leaving it as it leaves
+a sort, `card-pictures.test.ts`), the template
 marks, `:REQUIRED:`,
 `:HIDDEN:` (the tag fields × took off this block, by their drawer keys, a
 field in the Trash by `prop@<id>`,

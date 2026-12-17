@@ -526,6 +526,7 @@ const UNCHECKED: Record<string, Handler> = {
     views.setBlockView(c, a(x, 'blockId'), a<BlockView | null>(x, 'view'))
   },
   view_field_ids: (c, x) => viewFields.viewFieldIds(c, a(x, 'blockId')),
+  view_picture_field_ids: (c, x) => viewFields.viewPictureFieldIds(c, a(x, 'blockId')),
 
   // --- a mention into a field value (FD1, docs/plans/fields.md) --------------
   fields_taking_node: (c, x) => fieldMentions.fieldsTakingNode(c, a(x, 'holderId'), a(x, 'nodeId')),

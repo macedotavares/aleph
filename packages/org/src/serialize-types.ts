@@ -136,7 +136,18 @@ export interface SerializeData {
   places: Map<string, { madeAt: string | null; geo: string | null; radius: number | null; quiet: boolean }>
   /** What Aleph uses each tag or field for, `:ALEPH_ROLE:` (CLAUDE.md, rule 12): blockId -> role. */
   roles?: Map<string, string>
-  views: Map<string, { sort: string | null; group: string | null; filter: string | null; where?: string | null; show: string | null; layout?: string | null }>
+  views: Map<
+    string,
+    {
+      sort: string | null
+      group: string | null
+      filter: string | null
+      where?: string | null
+      show: string | null
+      layout?: string | null
+      picture?: string | null
+    }
+  >
   /**
    * blockId -> its icon and its cover's file, `:ICON:` and `:COVER:`
    * (docs/plans/page-icons-and-covers.md): the emoji, and the path the

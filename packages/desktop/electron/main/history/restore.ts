@@ -32,7 +32,7 @@ import {
   type ViewSortKey,
 } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
-import { readShowFields, writeViewRow } from '../services/views.js'
+import { readShowFields, storedCardPicture, writeViewRow, type ViewRow } from '../services/views.js'
 import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
 import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
@@ -161,7 +161,7 @@ function ownSignature(db: Database, id: string): string | null {
   const hidden = db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY property_id').pluck().all(id)
   const declined = db.prepare('SELECT source_id FROM block_template_declines WHERE block_id = ? ORDER BY source_id').pluck().all(id)
   const view = db
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout FROM block_views WHERE block_id = ?')
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id FROM block_views WHERE block_id = ?')
     .get(id) ?? null
   return JSON.stringify([block, tags, props, query, hidden, view, trail, declined])
 }
@@ -459,20 +459,8 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
 
   // The list's view (V1); a field gone since is left out of it.
   const view = version
-    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout FROM block_views WHERE block_id = ?')
-    .get(from) as
-    | {
-        sort_by: string | null
-        sort_property_id: string | null
-        sort_desc: number
-        group_property_id: string | null
-        hide_done: number
-        show_fields: string | null
-        show_path: number
-        where_query: string | null
-        layout: string | null
-      }
-    | undefined
+    .prepare('SELECT sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query, layout, card_picture, card_picture_property_id FROM block_views WHERE block_id = ?')
+    .get(from) as Omit<ViewRow, 'block_id'> | undefined
   let restored: BlockView | null = null
   if (view !== undefined) {
     const sortGone = view.sort_property_id !== null && !definition(view.sort_property_id)
@@ -485,6 +473,7 @@ function copyOwnRows(version: Database, live: Database, from: string, to: string
       showPath: view.show_path === 1,
       where: parseViewWhere(view.where_query),
       ...layoutField(view.layout),
+      ...storedCardPicture(view.card_picture, view.card_picture_property_id !== null && definition(view.card_picture_property_id) ? view.card_picture_property_id : null),
     }
   }
   writeViewRow(live, to, restored, now)

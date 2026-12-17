@@ -25,6 +25,26 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-17, a card's picture in the file and the index (#1649, part 4a of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, from b7c7f088 to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`. No e2e: 4a draws nothing yet.
+
+- Unit: `card-pictures` (9, its statements flat from 50 cards to 500),
+  `views`, `kept-index` (a card's picture from a field in the trash, and
+  one deleted for good), `document`, `devices`, `org-writer`,
+  `saved-files-load`, `change-sets`, `row-facts`, `walk-paths`,
+  `list-window`, `list-kept`, `load-version` (42), `restore`,
+  `reload-files`, `snapshot`, `statement-scans`, `registry-arguments`,
+  `activity-channels` and `trash-view`; `packages/org`'s `drawer-keys` and
+  `drawer-key-names`; `@aleph/shared`'s `view.test.ts`: all pass.
+- Found on the way: the first build kept the picture's field inside its
+  words (`field <id> fit`), and a field deleted for good left the kept index
+  holding a picture the files didn't (the shared walk's seed of the saved
+  files); the field's id now has a column of its own, cleared as a sort's
+  is.
+
 ## 2026-12-17, a cover's Reposition (#94, part 3b of the icons and covers)
 
 Branch `claude/trusting-bell-j2qh2p`, from b43edb44 to the commit that

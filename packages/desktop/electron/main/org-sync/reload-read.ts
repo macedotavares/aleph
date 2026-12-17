@@ -107,8 +107,8 @@ export function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookup
   // A value's, a hidden mark's and a view's key name a live definition, or one in the trash by its id (`fieldOfKey`).
   const reads = (k: string) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k))
   if (h.properties.some(([k]) => reads(k)) || h.hiddenKeys.some(reads)) return true
-  if (h.viewSort === null && h.viewGroup === null && h.viewShow === null) return false
-  // A layout names no field, so it reads the same under either.
+  if (h.viewSort === null && h.viewGroup === null && h.viewShow === null && h.viewPicture === null) return false
+  // A layout names no field, so it reads the same under either; a card's picture may.
   const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, (key) => fieldOfKey(l, key)))
   return view(x) !== view(y)
 }

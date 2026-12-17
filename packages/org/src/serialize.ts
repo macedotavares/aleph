@@ -257,6 +257,8 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
     if (view.show !== null) out.push(`:SHOW: ${view.show}\n`)
     // How the rows lay out (docs/plans/document-view.md); the outline writes nothing.
     if (view.layout != null) out.push(`:LAYOUT: ${view.layout}\n`)
+    // A card's picture (docs/plans/page-icons-and-covers.md); the cover, cropped, writes nothing.
+    if (view.picture != null) out.push(`:CARD_PICTURE: ${view.picture}\n`)
   }
   if (templateTag !== undefined && templateTag !== '') {
     out.push(`:TEMPLATE_TAG: ${templateTag}\n`)

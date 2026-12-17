@@ -467,7 +467,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
       lookup(
         db,
         'WITH d(id) AS (SELECT value FROM json_each(?)) SELECT v.block_id FROM block_views v ' +
-          'WHERE v.sort_property_id IN (SELECT id FROM d) OR v.group_property_id IN (SELECT id FROM d) ' +
+          'WHERE v.sort_property_id IN (SELECT id FROM d) OR v.group_property_id IN (SELECT id FROM d) OR v.card_picture_property_id IN (SELECT id FROM d) ' +
           'OR EXISTS (SELECT 1 FROM json_each(v.show_fields) f WHERE f.value IN (SELECT id FROM d))',
         definitions,
       ),

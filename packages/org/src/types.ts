@@ -161,6 +161,12 @@ export interface OrgBlock {
   /** `:LAYOUT:`, how the list lays its rows out (docs/plans/document-view.md). */
   viewLayout: string | null
   /**
+   * `:CARD_PICTURE:`, where a card's picture comes from: `none`, or a
+   * field's drawer key (`prop@<id>` for one in the trash), then `fit`
+   * (docs/plans/page-icons-and-covers.md). Absent for the cover, cropped.
+   */
+  viewPicture: string | null
+  /**
    * `:ICON:`, the emoji drawn before the node's name, and `:COVER:`, the
    * picture across its page's top as written, a file link into `assets/`
    * (docs/plans/page-icons-and-covers.md). Read on any heading; the
@@ -299,6 +305,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     viewWhere: null,
     viewShow: null,
     viewLayout: null,
+    viewPicture: null,
     icon: null,
     cover: null,
     templateTag: null,
@@ -366,6 +373,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'FILTER_QUERY',
   'SHOW',
   'LAYOUT',
+  'CARD_PICTURE',
   // A node's look (docs/plans/page-icons-and-covers.md).
   'ICON',
   'COVER',

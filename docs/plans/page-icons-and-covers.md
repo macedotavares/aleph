@@ -10,7 +10,7 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: parts 1, 2, 3a and 3b built (2026-12-16 and 17); 4 and 5 to come.** Written by the
+**Status: parts 1, 2, 3a, 3b and 4a built (2026-12-16 and 17); 4b and 5 to come.** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
 
@@ -77,6 +77,32 @@ changed back finds its place again. Held by `services/node-looks.test.ts`,
 file), `lib/cover-position.test.ts` and `e2e/page-covers.spec.ts`'s third
 test (drag, Esc, Cancel, keys, Save position, the file, a press outside, a
 relaunch).
+
+Part 4a, as built (2026-12-17): a card's picture in the file and the index,
+worked out by the main process, with no UI yet. `:CARD_PICTURE:` in
+`packages/org` after `:LAYOUT:`; `BlockView.cardPicture` (`{ source:
+'cover' | 'field' | 'none', propertyId, fit }`, absent for the cover
+cropped) with `parseCardPicture` and `formatCardPicture` in
+`@aleph/shared`, and `ViewPlace.picture`, a card's image path. A field is
+written as `:SORT:` writes one, `field <key>`, not bare as this plan first
+had it: a field named Cover is no cover. The index keeps the source and
+fit in `block_views.card_picture` and the field's id beside it in
+`card_picture_property_id` (migration v57, load version 42), so a field
+deleted for good leaves the picture as it leaves a sort, and the cards take
+their covers; a field in the trash is named `prop@<id>` and shows no
+pictures until it comes back, as Show shows no values. The setting is kept
+under every layout, for a return to Cards. `services/card-pictures.ts`
+reads the list's covers, or its first image in the field (a file node, a
+value block holding one link to an image, or a value written as that link),
+in one statement for the whole list (`viewExtras` beside the fields, in
+`placeInView`, the window's placing and the kept list's window); the nodes
+that take no look show none. `view_picture_field_ids` lists the fields
+holding an image on any of the list's rows, for View… › Picture. Held by
+`services/card-pictures.test.ts` (sources, the drawer, a rename, the trash,
+a field gone, a word it doesn't know, statements flat from 50 cards to
+500), `kept-index.test.ts`, the shared walk (a search node's cards from a
+field, fitted, then the field renamed, trashed and deleted for good),
+`drawer-keys.test.ts` and `view.test.ts`.
 
 ## Decided (your answers of 2026-12-16)
 
@@ -188,16 +214,17 @@ Emacs, where `C-c C-o` follows a link in a drawer.
 :PROPERTIES:
 :ID: 01aa0001-…
 :LAYOUT: cards
-:CARD_PICTURE: photo fit
+:CARD_PICTURE: field photo fit
 :END:
 ```
 
 - `:ICON:` holds one emoji, a toned one as its sequence.
 - `:COVER:` holds a file link into `assets/`. The file is the image you chose
   or dropped, copied into `assets/` as an attachment is, under its own name.
-- `:CARD_PICTURE:` is a view key beside `:LAYOUT:`: `none`, or a property's
-  drawer key (`prop@<id>` for one in the trash, as `:SORT:` names it), then
-  `fit` when it fits. Absent means the cover, cropped.
+- `:CARD_PICTURE:` is a view key beside `:LAYOUT:`: `none`, `cover`, or
+  `field` and a property's drawer key (`prop@<id>` for one in the trash, as
+  `:SORT:` names it), then `fit` when it fits. Absent means the cover,
+  cropped.
 - **Rename and clean-up.** Rename file… relinks a cover's link in a drawer
   too, and "Clean up unused attachments" counts it as a use.
 - **Travels with the heading**: History's versions, the trash file, a copy of

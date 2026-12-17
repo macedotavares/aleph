@@ -181,7 +181,7 @@ const LIBRARY_VIEW = {
   group_property_id: null,
   hide_done: 0,
   show_fields: null, show_path: 0,
-  layout: null,
+  layout: null, card_picture: null, card_picture_property_id: null,
 }
 
 describe('an index opened without a load is the one a rebuild makes', () => {
@@ -513,16 +513,16 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     const { kept, rebuilt } = session(ctx => {
       rating = createPropertyDefinition(ctx, 'rating', 'number', false).id
       setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating, desc: true }, groupPropertyId: STATUS, hideDone: true, showFields: null, showPath: false })
-      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false, layout: 'cards', cardPicture: { source: 'field', propertyId: rating, fit: true } })
       deletePropertyDefinition(ctx, rating)
     })
     expectSame(kept, rebuilt)
-    // Both views stay whole: the files name the field in the trash by its id (backlog #1376).
+    // Both views stay whole, a card's picture too: the files name the field in the trash by its id (backlog #1376).
     // The Library's is its default, which no file holds (EA12c).
     expect(kept.views).toEqual([
       LIBRARY_VIEW,
-      { block_id: HOME, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: null, show_path: 0, layout: null },
-      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0, layout: null },
+      { block_id: HOME, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: null, show_path: 0, layout: 'cards', card_picture: 'field fit', card_picture_property_id: rating },
+      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0, layout: null, card_picture: null, card_picture_property_id: null },
     ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 
@@ -544,9 +544,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     // Every view stays whole: the files name the field in the trash by its id (backlog #1376).
     expect(kept.views).toEqual([
       LIBRARY_VIEW,
-      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS, rating]), show_path: 1, layout: null },
-      { block_id: PERSON, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: null, hide_done: 0, show_fields: '[]', show_path: 0, layout: null },
-      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([tempo]), show_path: 0, layout: null },
+      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS, rating]), show_path: 1, layout: null, card_picture: null, card_picture_property_id: null },
+      { block_id: PERSON, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: null, hide_done: 0, show_fields: '[]', show_path: 0, layout: null, card_picture: null, card_picture_property_id: null },
+      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([tempo]), show_path: 0, layout: null, card_picture: null, card_picture_property_id: null },
     ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 
@@ -574,7 +574,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
         addPropertyValue(ctx, { id: 'held', blockId: WRITE, propertyId: rating }, 'Ana', PERSON)
         addTag(ctx, PROJECT, 'task')
         hideBlockField(ctx, PROJECT, rating)
-        setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: rating, hideDone: false, showFields: null, showPath: false })
+        setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: rating, hideDone: false, showFields: null, showPath: false, layout: 'cards', cardPicture: { source: 'field', propertyId: rating, fit: false } })
       },
       ctx => {
         trashBlock(ctx, rating)

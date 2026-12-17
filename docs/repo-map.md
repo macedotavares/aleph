@@ -9,19 +9,19 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 746, most imported first.
+Showing 50 of 751, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 267 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
 - `LIBRARY_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 87 files
-- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 82 files
+- `TAGS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 83 files
 - `DAYS_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 48 files
 - `PROPERTIES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 43 files
 - `FAVORITES_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 38 files
 - `CODE_KIND` (const) packages/shared/src/types/block.ts, 34 files
 - `newBlockId` (function) packages/shared/src/block-id.ts, 32 files
+- `Block` (interface) packages/shared/src/types/block.ts, 31 files
 - `PrimitiveType` (type) packages/shared/src/types/block.ts, 31 files
-- `Block` (interface) packages/shared/src/types/block.ts, 30 files
 - `FIELDS_KIND` (const) packages/shared/src/types/block.ts, 30 files
 - `FORMULA_KIND` (const) packages/shared/src/types/block.ts, 29 files
 - `SearchQuery` (interface) packages/shared/src/types/search.ts, 26 files
@@ -35,9 +35,9 @@ Showing 50 of 746, most imported first.
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
+- `BlockView` (interface) packages/shared/src/types/view.ts, 21 files
 - `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 21 files
-- `BlockView` (interface) packages/shared/src/types/view.ts, 20 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -133,10 +133,10 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1683, most imported first.
+Showing 60 of 1688, most imported first.
 
-- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 149 files
-- `statement` (function) packages/desktop/electron/main/db/statements.ts, 126 files
+- `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 150 files
+- `statement` (function) packages/desktop/electron/main/db/statements.ts, 127 files
 - `AppError` (class) packages/desktop/electron/main/services/context.ts, 54 files
 - `nowMs` (function) packages/desktop/electron/main/services/context.ts, 41 files
 - `rawAll` (function) packages/desktop/electron/main/services/sql-rows.ts, 19 files

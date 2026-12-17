@@ -176,7 +176,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
 type TextKey =
   | 'propValuesMode' | 'propSetBy' | 'propDefault' | 'propInverse' | 'kind' | 'clipPlace' | 'clipDocument'
   | 'origin' | 'changedBy' | 'madeAt' | 'geo' | 'radius' | 'role' | 'queryJson' | 'trailFrom' | 'trailTo'
-  | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'viewLayout' | 'templateTag' | 'templateSourceId'
+  | 'viewSort' | 'viewGroup' | 'viewFilter' | 'viewWhere' | 'viewShow' | 'viewLayout' | 'viewPicture' | 'templateTag' | 'templateSourceId'
   | 'propertyOf' | 'color' | 'icon' | 'cover'
 
 /**
@@ -208,6 +208,8 @@ const TEXT_KEYS: Readonly<Record<string, TextKey>> = {
   ':SHOW:': 'viewShow',
   // How the list lays its rows out (docs/plans/document-view.md).
   ':LAYOUT:': 'viewLayout',
+  // Where a card's picture comes from (docs/plans/page-icons-and-covers.md).
+  ':CARD_PICTURE:': 'viewPicture',
   // A node's icon and cover (docs/plans/page-icons-and-covers.md).
   ':ICON:': 'icon',
   ':COVER:': 'cover',

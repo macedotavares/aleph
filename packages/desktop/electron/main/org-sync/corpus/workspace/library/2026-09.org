@@ -21,6 +21,7 @@ CLOSED: [2026-10-28 Wed 09:52]
 :FILTER: hide-done
 :FILTER_QUERY: {"filter":{"kind":"text","text":"step"}}
 :LAYOUT: document
+:CARD_PICTURE: field rating fit
 :status: [[id:fc000000-0000-4000-a000-000000000003][Done]]
 :END:
 Why this matters.

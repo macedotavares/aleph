@@ -82,6 +82,65 @@ export interface BlockView {
    * as written and reads as the outline (`viewLayout`).
    */
   layout?: ViewLayout
+  /**
+   * Where each card's picture comes from, under Cards
+   * (docs/plans/page-icons-and-covers.md); absent for the default, each
+   * node's cover, cropped. Kept in the drawer as `:CARD_PICTURE:`, and
+   * kept under the other layouts, for a return to Cards.
+   */
+  cardPicture?: CardPicture
+}
+
+/** Where a card's picture comes from: the node's cover, a field holding an image, or nowhere. */
+export type CardPictureSource = 'cover' | 'field' | 'none'
+
+export interface CardPicture {
+  source: CardPictureSource
+  /** The field holding the picture, when `source` is `field`: its definition's id. */
+  propertyId: string | null
+  /** Shown whole in its band, rather than cropped at its centre. */
+  fit: boolean
+}
+
+/** The default: each node's cover, cropped. */
+export const COVER_PICTURE: CardPicture = { source: 'cover', propertyId: null, fit: false }
+
+/** A view's card picture: the default when it names none. */
+export function cardPictureOf(view: Pick<BlockView, 'cardPicture'> | null | undefined): CardPicture {
+  return view?.cardPicture ?? COVER_PICTURE
+}
+
+/** Whether a card picture is the default, the cover cropped, which the file writes nothing for. */
+export function isCoverPicture(picture: CardPicture | null | undefined): boolean {
+  return picture == null || (picture.source === 'cover' && !picture.fit)
+}
+
+/** `:CARD_PICTURE:`'s word for a picture shown whole. */
+const PICTURE_FIT = 'fit'
+
+/**
+ * `:CARD_PICTURE:`'s value: `none`, `cover` or `field <key>`, then `fit`
+ * when the picture shows whole. A field is named as `:SORT:` names one, so
+ * a field called Cover is no cover. Null for the default, which writes
+ * nothing, and for a field `fieldKey` can't name. The index keeps the same
+ * words with the field's id for its key.
+ */
+export function formatCardPicture(picture: CardPicture | null | undefined, fieldKey: string | null): string | null {
+  if (picture == null || isCoverPicture(picture)) return null
+  if (picture.source === 'field' && fieldKey === null) return null
+  const head = picture.source === 'field' ? `field ${present(fieldKey)}` : picture.source
+  return picture.fit ? `${head} ${PICTURE_FIT}` : head
+}
+
+/** `:CARD_PICTURE:` read back: its source, the field's key, and whether it fits; null for text it doesn't know. */
+export function parseCardPicture(text: string | null | undefined): { source: CardPictureSource; fieldKey: string | null; fit: boolean } | null {
+  const words = (text ?? '').trim().split(/\s+/).filter(w => w !== '')
+  const fit = words[words.length - 1]?.toLowerCase() === PICTURE_FIT
+  if (fit) words.pop()
+  const head = words[0]?.toLowerCase()
+  if (head === 'field') return words.length === 2 ? { source: 'field', fieldKey: present(words[1]), fit } : null
+  if ((head === 'cover' || head === 'none') && words.length === 1) return { source: head, fieldKey: null, fit }
+  return null
 }
 
 /** The default: your order, every row, no groups, nothing shown. */
@@ -115,6 +174,7 @@ export function isNoView(view: BlockView | null | undefined): boolean {
       !view.showPath &&
       view.where == null &&
       formatViewLayout(view.layout) === null &&
+      isCoverPicture(view.cardPicture) &&
       (view.showFields === null || view.showFields.length === 0))
   )
 }
@@ -171,6 +231,12 @@ export interface ViewPlace {
   details?: ViewDetail[]
   /** The row's path, drawn above it: a search node's results, with paths on. */
   path?: AncestorEntry[]
+  /**
+   * A card's picture, its file's path in the folder (`assets/NAME`): the
+   * node's cover or the first image in the field its view names
+   * (docs/plans/page-icons-and-covers.md). Absent for none.
+   */
+  picture?: string
 }
 
 /**

@@ -370,6 +370,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
   set_search_query: on('blockId'),
   get_block_view: READ,
   view_field_ids: READ,
+  view_picture_field_ids: READ,
   fields_taking_node: READ,
   // Quick capture (W2): the draft landing in today is a new row of yours,
   // logged as one is (docs/plans/capture-draft.md). A blank one lands none.

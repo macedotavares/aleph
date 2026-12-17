@@ -421,6 +421,16 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('a day reads as a document (docs/plans/document-view.md)')
       setBlockView(ctx, SEARCH, { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: null, hideDone: false, showFields: [DIRECTOR, STATUS], showPath: true, layout: 'document' })
       check("a search node's results read as a document")
+      setBlockView(ctx, SEARCH, {
+        sort: { by: 'field', propertyId: STATUS, desc: false },
+        groupPropertyId: null,
+        hideDone: false,
+        showFields: [DIRECTOR, STATUS],
+        showPath: true,
+        layout: 'cards',
+        cardPicture: { source: 'field', propertyId: DIRECTOR, fit: true },
+      })
+      check("a search node's results as cards, their pictures from a field, fitted (docs/plans/page-icons-and-covers.md)")
       setBlockView(ctx, DAY, { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false, layout: 'outline' })
       check('a day back to the outline')
       updatePropertyDefinition(ctx, STATUS, { name: 'stage' })

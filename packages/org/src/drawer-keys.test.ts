@@ -42,7 +42,7 @@ describe('the drawer keys of a block', () => {
     data.origins.set(ROW, { origin: 'mcp Notes app', changedBy: 'Notes app' })
     data.places.set(ROW, { madeAt: PLACE, geo: '41.15,-8.61', radius: 250, quiet: true })
     data.roles = new Map([[ROW, 'places']])
-    data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null, layout: 'document' })
+    data.views.set(ROW, { sort: 'due', group: null, filter: null, where: '{"all":[]}', show: null, layout: 'document', picture: 'field photo fit' })
     data.lastRepeat.set(ROW, AT + 3_600_000)
     return serialize(data)
   }
@@ -62,6 +62,7 @@ describe('the drawer keys of a block', () => {
       ':SORT:',
       ':FILTER_QUERY:',
       ':LAYOUT:',
+      ':CARD_PICTURE:',
       ':LAST_REPEAT:',
     ]
     const lines = text.split('\n').filter((l) => keys.some((k) => l.startsWith(k)))
@@ -78,6 +79,7 @@ describe('the drawer keys of a block', () => {
       ':SORT: due',
       ':FILTER_QUERY: {"all":[]}',
       ':LAYOUT: document',
+      ':CARD_PICTURE: field photo fit',
       ':LAST_REPEAT: [2026-11-24 Tue 10:00]',
     ])
   })
@@ -97,6 +99,7 @@ describe('the drawer keys of a block', () => {
       viewSort: 'due',
       viewWhere: '{"all":[]}',
       viewLayout: 'document',
+      viewPicture: 'field photo fit',
       lastRepeat: AT + 3_600_000,
     })
     // None of them is left behind as a user property.
@@ -112,6 +115,16 @@ describe('the drawer keys of a block', () => {
     const text = serialize(data)
     expect(text).toContain(':ICON: 👋🏽\n')
     expect(text).not.toContain(':COVER:')
+  })
+
+  it('writes :CARD_PICTURE: only when the picture is other than the cover, cropped', () => {
+    const data = base()
+    data.blocks.set(ROW, ['A row', AT])
+    data.children.set(ROOT_BLOCK_ID, [ROW])
+    data.views.set(ROW, { sort: null, group: null, filter: null, show: null, layout: 'cards' })
+    expect(serialize(data)).not.toContain(':CARD_PICTURE:')
+    data.views.set(ROW, { sort: null, group: null, filter: null, show: null, layout: 'cards', picture: 'none' })
+    expect(serialize(data)).toContain(':LAYOUT: cards\n:CARD_PICTURE: none\n')
   })
 
   it('reads a lowercase :icon: and :cover: as fields of your own', () => {
