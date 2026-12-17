@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 753, most imported first.
+Showing 50 of 754, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1693, most imported first.
+Showing 60 of 1694, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 150 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 128 files
@@ -162,6 +162,7 @@ Showing 60 of 1693, most imported first.
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
+- `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 9 files
 - `getBlockView` (function) packages/desktop/electron/main/services/views.ts, 9 files
 - `lineageOf` (function) packages/desktop/electron/main/services/tag-lineage.ts, 9 files
 - `reconcileLibraryFiling` (function) packages/desktop/electron/main/services/library-filing.ts, 9 files
@@ -172,7 +173,6 @@ Showing 60 of 1693, most imported first.
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
-- `fieldCount` (function) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `fieldCountSql` (const) packages/desktop/electron/main/services/node-places.ts, 8 files
 - `getTagContainer` (function) packages/desktop/electron/main/services/tag-blocks.ts, 8 files
 - `notCode` (function) packages/desktop/electron/main/services/code-blocks.ts, 8 files
@@ -198,7 +198,7 @@ Showing 60 of 1693, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1939, most imported first.
+Showing 60 of 1942, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 55 files

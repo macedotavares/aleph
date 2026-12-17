@@ -93,6 +93,9 @@ test('the count on a row opens what it counts: the values that name it, listed u
     // Ana and Rui name it as company, the office as site: three values.
     const badge = row.locator('.block-reference-count')
     await expect(badge).toHaveText('3')
+    // The tooltip names what the 3 is made of, read as the pointer arrives.
+    await badge.hover()
+    await expect(badge).toHaveAttribute('title', 'Appears in 3 fields')
     await badge.click()
     const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
     await expect(people.locator('.block-editor-input', { hasText: /^Ana$/ })).toBeVisible()

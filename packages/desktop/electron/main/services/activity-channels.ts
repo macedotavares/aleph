@@ -358,6 +358,7 @@ export const CHANNELS: Record<string, ChannelUse> = {
 
   // --- attachments ----------------------------------------------------------
   get_asset_width: READ,
+  reference_parts: READ,
   set_asset_width: on('blockId', x => ({ width: x['width'] ?? null })),
 
   // --- search nodes, code blocks, Cmd+F ---------------------------------------

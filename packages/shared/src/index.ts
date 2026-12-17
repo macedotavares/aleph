@@ -1,5 +1,6 @@
 export * from './types/block.js'
 export * from './types/row-facts.js'
+export * from './types/reference-parts.js'
 export * from './types/own-roles.js'
 export * from './types/graph.js'
 export * from './types/property-capabilities.js'

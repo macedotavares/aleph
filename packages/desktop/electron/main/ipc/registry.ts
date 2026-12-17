@@ -143,6 +143,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_rendering_count: (c, x) => blockReads.getRenderingCount(c, a(x, 'id')),
   get_place_count: (c, x) => blockReads.getPlaceCount(c, a(x, 'id')),
   get_reference_count: (c, x) => blockReads.getReferenceCount(c, a(x, 'id')),
+  reference_parts: (c, x) => completeRows.referenceParts(c, a(x, 'blockId')),
   is_clone_placement: (c, x) => completeRows.isClonePlacement(c, a(x, 'placementId')),
   link_row_clone_of: (c, x) => completeRows.linkRowCloneOf(c, a(x, 'blockId'), a(x, 'target')),
   link_unlinked_mention: (c, x) => mentionLinks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),

@@ -750,7 +750,7 @@ function OutlineItemRow(props: OutlineItemProps) {
               />
             )}
             {decoration.referenceCount && badgeCount > 1 && item.placement && (
-              <BlockReferenceBadge placementId={item.placement.id} referenceCount={badgeCount} />
+              <BlockReferenceBadge placementId={item.placement.id} blockId={item.block.id} referenceCount={badgeCount} />
             )}
             {(shownTags.length === 0 || inlineTags) && detailsSlot}
             {nameTaken !== null && (

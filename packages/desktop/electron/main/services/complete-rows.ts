@@ -2,7 +2,16 @@
 // carriers, whether it is a clone, and the rows a list gets back whole
 // (docs/plans/split-placements.md, seam 5).
 
-import { LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, type RowFacts, type BlockWithPlacement, type Block } from '@aleph/shared'
+import {
+  LIBRARY_BLOCK_ID,
+  FAVORITES_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  PROPERTIES_BLOCK_ID,
+  type ReferenceParts,
+  type RowFacts,
+  type BlockWithPlacement,
+  type Block,
+} from '@aleph/shared'
 import { FIELDS_KIND, OPTIONS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { toBlock, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -13,7 +22,7 @@ import { tagCarrierCounts } from './kept-counts.js'
 import { isFileable } from './library-filing.js'
 import { attachViews } from './views.js'
 import { attachRowFacts } from './row-facts.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, fieldCountSql } from './node-places.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, fieldCount, fieldCountSql } from './node-places.js'
 
 // GROUP_CONCAT(tag, char(31)) — unit separator, chosen because it can't
 // occur inside a tag name.
@@ -402,4 +411,20 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
     counts.set(target, (counts.get(target) ?? 0) + placementCount)
   }
   return counts
+}
+
+/**
+ * What a node's reference count is made of, read on demand for the badge's
+ * tooltip: the rows' counts stay one number, and the parts are asked for
+ * when a person points at it. They add up to what `finishRows` gives the
+ * row as its `referenceCount`.
+ */
+export function referenceParts(ctx: Ctx, blockId: string): ReferenceParts {
+  const placements = countOr(ctx.db, 0, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', blockId)
+  return {
+    places: placements - (batchUnlistedPlacements(ctx, [blockId]).get(blockId) ?? 0),
+    links: batchCountBlockMentions(ctx, [blockId]).get(blockId) ?? 0,
+    fields: fieldCount(ctx.db, blockId),
+    tagged: batchTaggedCounts(ctx, [blockId]).get(blockId) ?? 0,
+  }
 }

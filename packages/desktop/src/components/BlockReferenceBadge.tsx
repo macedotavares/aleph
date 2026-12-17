@@ -1,10 +1,14 @@
 import { useReferencesContext } from '../contexts/ReferencesContext.js'
+import { referenceCountLabel } from '../lib/reference-count-label.js'
+import { useReferenceParts } from '../hooks/useReferenceParts.js'
 
 interface BlockReferenceBadgeProps {
   // The host row's placement id. Drives the inline references panel
   // toggle state — clones / repeated renderings of the same block
   // each get their own panel state, keyed off this id.
   placementId: string
+  // The row's node, whose count it is.
+  blockId: string
   // Total references to the block. The badge shows `referenceCount - 1`
   // (excludes the current rendering); caller is expected to gate on
   // `referenceCount > 1` if they want to hide the badge for unique blocks.
@@ -15,15 +19,12 @@ interface BlockReferenceBadgeProps {
 // references panel under the row (rendered by OutlineItem in the
 // `below` slot, same pattern as the link portal and the properties
 // table).
-export function BlockReferenceBadge({ placementId, referenceCount }: BlockReferenceBadgeProps) {
+export function BlockReferenceBadge({ placementId, blockId, referenceCount }: BlockReferenceBadgeProps) {
   const references = useReferencesContext()
   const open = references.isOpen(placementId)
   const otherCount = referenceCount - 1
-  const label = open
-    ? 'Hide references'
-    : otherCount === 1
-      ? 'Appears in 1 other place'
-      : `Appears in ${otherCount.toLocaleString('en')} other places`
+  const { parts, read: readParts } = useReferenceParts(blockId)
+  const label = open ? 'Hide references' : referenceCountLabel(otherCount, parts)
   return (
     <button
       type="button"
@@ -31,6 +32,8 @@ export function BlockReferenceBadge({ placementId, referenceCount }: BlockRefere
       title={label}
       aria-label={label}
       aria-expanded={open}
+      onPointerEnter={readParts}
+      onFocus={readParts}
       onMouseDown={(e) => {
         // preventDefault: keep focus where it is.
         // stopPropagation: keep document-level mousedown listeners
