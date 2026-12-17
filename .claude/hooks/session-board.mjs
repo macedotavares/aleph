@@ -12,6 +12,11 @@
 //   PostToolUse       the same, at most every 45 seconds, so a long run of tool
 //                     calls still meets a note posted meanwhile
 //
+// The same hook watches the user's Inbox (the rows he writes in Aleph under
+// 🔘 Aleph › ✅ Tasks): a session on the Mac is told of each row it has not
+// yet seen, so the Inbox is filed without his asking (docs/backlog.md, Filing).
+// The cloud has no workspace, so there the read fails and stays silent.
+//
 // Silent when nothing is new and on any error: a hook that fails never gets in
 // a session's way (errors go to <state dir>/error.log). Each session's record
 // of what it has seen is <state dir>/<session id>.json, the state dir being
@@ -31,6 +36,9 @@ const ACCOUNT = 'macedotavares'
 const STATE_DIR = process.env.ALEPH_BOARD_STATE_DIR ?? path.join(os.homedir(), '.claude', 'cache', 'session-board')
 /** Seconds between two looks, by event. PostToolUse fires on every tool call. */
 const THROTTLE = { SessionStart: 0, UserPromptSubmit: 0, PreToolUse: 0, PostToolUse: 45 }
+/** Seconds between two Inbox reads on PostToolUse (a read costs about 1.3 s). */
+const INBOX_THROTTLE = 90
+const ROOT = process.env.CLAUDE_PROJECT_DIR ?? path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
 const KINDS = new Set(['working', 'handoff', 'caution', 'report', 'ask'])
 const PUSH = /\bgit\s+(?:-C\s+\S+\s+)?push\b/
 const WEEK_MS = 7 * 86_400_000
@@ -65,6 +73,25 @@ function line(issue, tag = '') {
   return `- ${tag}#${issue.number} [${shown.join(', ') || 'note'}] ${issue.title} (${age(issue.updated_at)}${comments})${sender}`
 }
 
+/** The Inbox's rows as `id text`, or null when it can't be read here. */
+function readInbox() {
+  try {
+    const out = execFileSync('pnpm', ['--dir', path.join(ROOT, 'packages', 'desktop'), '--silent', 'backlog', 'show', 'inbox'], {
+      encoding: 'utf8',
+      timeout: 8000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    const rows = {}
+    for (const l of out.split('\n')) {
+      const m = /^\s*(01[0-9a-f]{6}(?:-[0-9a-f]+)?) (.*)$/.exec(l)
+      if (m !== null) rows[m[1]] = m[2].slice(0, 200)
+    }
+    return rows
+  } catch {
+    return null // why: no workspace here (the cloud), or the tool failed; the hook stays silent
+  }
+}
+
 const emit = (event, text) => process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } }))
 
 async function main() {
@@ -82,7 +109,19 @@ async function main() {
   if (state !== null && now - state.checked < THROTTLE[event] * 1000) return
 
   const notes = fetchNotes()
-  fs.writeFileSync(file, JSON.stringify({ checked: now, seen: Object.fromEntries(notes.map((i) => [String(i.number), i.updated_at])) }))
+  const inbox =
+    event === 'PreToolUse' || (state !== null && event === 'PostToolUse' && now - (state.inboxChecked ?? 0) < INBOX_THROTTLE * 1000) ? null : readInbox()
+  const inboxSeen = inbox === null ? (state?.inboxSeen ?? []) : Object.keys(inbox)
+  const inboxNew = inbox === null ? [] : Object.entries(inbox).filter(([id]) => !(state?.inboxSeen ?? []).includes(id))
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      checked: now,
+      inboxChecked: inbox === null ? (state?.inboxChecked ?? 0) : now,
+      inboxSeen,
+      seen: Object.fromEntries(notes.map((i) => [String(i.number), i.updated_at])),
+    }),
+  )
   if (event === 'SessionStart') {
     for (const name of fs.readdirSync(STATE_DIR)) {
       const p = path.join(STATE_DIR, name)
@@ -91,25 +130,31 @@ async function main() {
   }
 
   const how = `Read a note: gh api repos/${REPO}/issues/<n> (and /comments).`
+  const parts = []
   if (state === null) {
     // a session's first look: all of it
-    if (notes.length === 0) return
-    notes.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-    emit(
-      event,
-      `Session board (${REPO}, label note): ${notes.length} open notes. Read each one aimed at you before the first task and say in your first reply what each holds and what you will do. Reply on the board when you act on one. Sessions running on the Mac can also be reached directly with SendMessage (global CLAUDE.md, Working as a team).\n${notes.map((i) => line(i)).join('\n')}\n${how}`,
-    )
-    return
+    if (notes.length > 0) {
+      notes.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      parts.push(
+        `Session board (${REPO}, label note): ${notes.length} open notes. Read each one aimed at you before the first task and say in your first reply what each holds and what you will do. Reply on the board when you act on one. Sessions running on the Mac can also be reached directly with SendMessage (global CLAUDE.md, Working as a team).\n${notes.map((i) => line(i)).join('\n')}\n${how}`,
+      )
+    }
+  } else {
+    const fresh = notes.filter((i) => !(String(i.number) in state.seen))
+    const changed = notes.filter((i) => String(i.number) in state.seen && state.seen[String(i.number)] !== i.updated_at)
+    if (fresh.length + changed.length > 0) {
+      const rows = [...fresh.map((i) => line(i, 'NEW ')), ...changed.map((i) => line(i, 'UPDATED '))]
+      parts.push(
+        `Session board: ${rows.length} note(s) new or changed since your last look. Read the ones aimed at you now and act on them before going on. Two sessions can hold the same files, so a note naming files you are about to touch comes first.\n${rows.join('\n')}\n${how}`,
+      )
+    }
   }
-
-  const fresh = notes.filter((i) => !(String(i.number) in state.seen))
-  const changed = notes.filter((i) => String(i.number) in state.seen && state.seen[String(i.number)] !== i.updated_at)
-  if (fresh.length + changed.length === 0) return
-  const rows = [...fresh.map((i) => line(i, 'NEW ')), ...changed.map((i) => line(i, 'UPDATED '))]
-  emit(
-    event,
-    `Session board: ${rows.length} note(s) new or changed since your last look. Read the ones aimed at you now and act on them before going on. Two sessions can hold the same files, so a note naming files you are about to touch comes first.\n${rows.join('\n')}\n${how}`,
-  )
+  if (inboxNew.length > 0) {
+    parts.push(
+      `Inbox: ${inboxNew.length} row(s) the user wrote that this session has not seen. File them now, between tasks and without being asked (docs/backlog.md, Filing: re-read the Inbox right before apply, one issue per row, trash the row after). Check each against the Phase 1 exit tests (docs/plans/phase-1-exit.md) and any CRITICAL in his words: such a row goes to the top of Next up. Say in your next reply what was filed and whether any row skipped the list.\n${inboxNew.map(([id, text]) => `- ${id} ${text}`).join('\n')}`,
+    )
+  }
+  if (parts.length > 0) emit(event, parts.join('\n\n'))
 }
 
 try {

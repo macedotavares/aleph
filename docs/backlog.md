@@ -134,8 +134,13 @@ you move it to the Inbox.
 ## Filing
 
 - **From the Inbox, on the Mac.** `pnpm backlog show inbox` in
-  `packages/desktop` lists its rows. During a session, `pnpm backlog watch`
-  under the Monitor tool prints each row as it lands. For each row:
+  `packages/desktop` lists its rows. A session on the Mac needs to start no
+  watch: the board hook (`.claude/hooks/session-board.mjs`) reads the Inbox at
+  a session's start, at every prompt and at most every 90 seconds during a
+  run, and names each row the session has not seen. A session that is told of
+  rows files them between tasks, without being asked (the user's word,
+  2026-12-17), and checks each against the Phase 1 exit tests and any
+  "critical" in his words: such a row goes to the top of Next up. For each row:
   1. File the issue as above, with your words in the Filed line.
   2. If the row holds a picture, copy its file from the workspace folder into
      a clone of the repository as `screenshots/<issue>-<n>.<ext>`. Commit and
@@ -144,6 +149,7 @@ you move it to the Inbox.
      `pnpm backlog apply '[{"op":"trash","id":"<id>"}]'`.
 
   One session files the Inbox at a time: the one running `watch`.
+
 - **From anywhere else**, on either machine: file straight into the issues.
   That covers a cloud run's findings, a brainstorm, and an answer that splits
   an item. Nothing is handed off.
@@ -191,7 +197,7 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
 
 - **The queue is one issue**, "Next up", labelled `queue` and pinned. Its body
   is a short task list, in order, of open issues only: `- [ ] #1557 A field's
-  value stays readable at any depth` (the issue's own title). It holds no
+value stays readable at any depth` (the issue's own title). It holds no
   history and no stage text. A shipped item leaves the list when its issue
   closes: the session that closes it deletes its row in the same step. The
   roadmap holds stages and their order; the queue holds what is picked up next.
@@ -233,14 +239,14 @@ is a label, and **Done** is a closed issue. Nothing else holds a list.
 
 ## Searches
 
-| Was, under ✅ Tasks | Now |
-|---|---|
-| Waiting on you | `is:open label:question,ask-first` |
-| Open bugs | `is:open label:bug -label:parked` |
-| Phone | `is:open label:"app:phone" -label:parked` |
-| Phase 1 exit | `is:open milestone:"Phase 1 exit"` |
-| Phase 1 | `is:open milestone:"Phase 1"` |
-| Shipped this week | `is:closed reason:completed closed:>=<Monday's date>` |
+| Was, under ✅ Tasks | Now                                                   |
+| ------------------- | ----------------------------------------------------- |
+| Waiting on you      | `is:open label:question,ask-first`                    |
+| Open bugs           | `is:open label:bug -label:parked`                     |
+| Phone               | `is:open label:"app:phone" -label:parked`             |
+| Phase 1 exit        | `is:open milestone:"Phase 1 exit"`                    |
+| Phase 1             | `is:open milestone:"Phase 1"`                         |
+| Shipped this week   | `is:closed reason:completed closed:>=<Monday's date>` |
 
 Each runs as `gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog is:issue <query>'`.
 The search API refuses a query without `is:issue` (HTTP 422); the browser's
