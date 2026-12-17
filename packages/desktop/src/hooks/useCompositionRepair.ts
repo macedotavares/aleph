@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 import { anchorComposition, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode } from '../lib/editor-dom.js'
+import { caretInOpenChip } from '../lib/inline-formula-edit.js'
 
 /**
  * A composition (an accent's dead key, an input method) beside a code span's
@@ -27,6 +28,9 @@ export function useCompositionRepair(
       if (codeBlock?.current) return
       releaseCompositionAnchors()
       if (codeFence?.current()) return
+      // A sentence's open formula holds no code, as at an input (FX5 2.22): rebuilding the row from its text here would
+      // drop the chip while its string is still open (`"nã`), and with it the caret's place.
+      if (caretInOpenChip(el)) return
       if (repairInlineCode(el)) linkifyAfterInput(el)
     }
     el.addEventListener('compositionstart', onCompositionStart)

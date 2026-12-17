@@ -924,3 +924,25 @@ test('a half-typed [@ shows … while typed; closed, and opened by a press, its 
     await expect(chip).toHaveAttribute('data-formula-words', 'This formula stops after “[@”. Finish it there.')
   }, ASSIST)
 })
+
+test('an accent made by a dead key inside an open formula keeps the chip, and the rest of the formula lands inside it', async () => {
+  await withTree(async (page, ws) => {
+    const plain = editorOf(page, PLAIN)
+    await plain.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' diz {=IF(1="hey","sim","n')
+    // `~` then `a`, as the Portuguese layout sends them: a composition, ended by the commit.
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.imeSetComposition', { text: '~', selectionStart: 1, selectionEnd: 1 })
+    await cdp.send('Input.imeSetComposition', { text: 'ã', selectionStart: 1, selectionEnd: 1 })
+    await cdp.send('Input.insertText', { text: 'ã' })
+    await expect(page.locator('.app-main .inline-formula.is-open')).toHaveCount(1)
+    await page.keyboard.type('o")')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(chipOf(page, PLAIN)).toHaveCount(1)
+    expect(await drawn(chipOf(page, PLAIN))).toBe('não')
+    // The stored form's zero-width escapes are no part of the formula.
+    await expect.poll(() => workspaceText(ws.dir).replace(/\u200b/gu, '')).toContain('a plain line diz {=IF(1="hey";"sim";"não")}')
+  })
+})
