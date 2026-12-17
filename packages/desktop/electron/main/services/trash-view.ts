@@ -178,8 +178,12 @@ export function deleteForGood(ctx: Ctx, ids: readonly string[]): void {
   if (tied.length > 0) clearTemplateMarks(ctx, tied)
   compactUnwritten(db, owned)
   const widths = db.prepare('DELETE FROM asset_widths WHERE block_id = ?')
+  const covers = db.prepare('DELETE FROM cover_positions WHERE block_id = ?')
   db.transaction(() => {
-    for (const id of owned) widths.run(id)
+    for (const id of owned) {
+      widths.run(id)
+      covers.run(id)
+    }
   })()
   settleTrashHeld(db)
   ctx.requestOrgSync()

@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ANCHOR_BLOCK_IDS } from '@aleph/shared'
 import { useBlock } from '../../hooks/useBlock.js'
 import { useCoverActions } from '../../hooks/useCoverActions.js'
+import { useCoverPosition } from '../../hooks/useCoverPosition.js'
+import { useDismiss } from '../../hooks/useDismiss.js'
+import { COVER_CENTRE, coverOverflow, draggedCoverY, keptCoverY } from '../../lib/cover-position.js'
 import { useInSidePane } from '../../contexts/SidePaneContext.js'
 import { useProvideActions } from '../../lib/action-registry.js'
 import { assetUrl } from '../../lib/render-links.js'
@@ -14,7 +17,10 @@ import { Icon } from '../Icon.js'
 // a band at the page's top, flush against the title bar's bottom edge and
 // never under it, across the main column from the sidebar's edge to the
 // window's, the picture cropped to fill it; the page's path and title under
-// it. Under the pointer, Change cover and Remove at its bottom right. Its
+// it. Under the pointer, Change cover, Reposition and Remove at its bottom
+// right; Reposition lets the picture be dragged up or down (or moved with the
+// arrow keys), with Save position and Cancel, Esc or a press outside
+// cancelling, and the place kept per picture (`useCoverPosition`). Its
 // place takes the room from the bar's edge to the page's first line whether
 // or not there is a cover, so the page below sits where it always does; the place grows by the band's height
 // when a cover comes and shrinks when it goes (a CSS transition, at once
@@ -55,8 +61,8 @@ function useMainBleed() {
   return ref
 }
 
-/** The picture, faded in once decoded; at once when it already is. */
-function CoverPicture({ path }: { path: string }) {
+/** The picture at its place, faded in once decoded and its place read; at once when both already are. */
+function CoverPicture({ path, y }: { path: string; y: number | undefined }) {
   const [decoded, setDecoded] = useState(false)
   return (
     <motion.img
@@ -65,6 +71,7 @@ function CoverPicture({ path }: { path: string }) {
       alt=""
       draggable={false}
       decoding="async"
+      style={{ objectPosition: `50% ${String(y ?? COVER_CENTRE)}%` }}
       ref={(img: HTMLImageElement | null) => {
         if (img !== null && img.complete && img.naturalWidth > 0 && !decoded) setDecoded(true)
       }}
@@ -72,10 +79,102 @@ function CoverPicture({ path }: { path: string }) {
         setDecoded(true)
       }}
       initial={false}
-      animate={{ opacity: decoded ? 1 : 0 }}
+      animate={{ opacity: decoded && y !== undefined ? 1 : 0 }}
       exit={{ opacity: 0 }}
       transition={tween(MOTION.base)}
     />
+  )
+}
+
+/** The step of an arrow key while repositioning, in percent of the picture's height; Shift takes ten. */
+const KEY_STEP = 1
+
+/**
+ * Reposition at work (part 3b): the band takes the drag, the picture
+ * following the pointer with no animation (motion rule 1), and Save position
+ * and Cancel stand where the tools were. The arrow keys move it too, Home and
+ * End to its top and bottom, Enter saves; Esc or a press outside the band
+ * cancels, putting it back at once.
+ */
+function CoverReposition({ y, onMove, onSave, onCancel }: { y: number; onMove: (y: number) => void; onSave: () => void; onCancel: () => void }) {
+  const own = useRef<HTMLDivElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ pointer: number; startY: number; from: number; overflow: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  useDismiss(own, onCancel)
+  useEffect(() => {
+    surface.current?.focus({ preventScroll: true })
+  }, [])
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    // The picture shown last: a cover changed mid-fade has two.
+    const pictures = e.currentTarget.parentElement?.parentElement?.querySelectorAll<HTMLImageElement>('.page-cover-picture')
+    const picture = pictures?.[pictures.length - 1]
+    if (picture === undefined) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const box = picture.getBoundingClientRect()
+    drag.current = {
+      pointer: e.pointerId,
+      startY: e.clientY,
+      from: y,
+      overflow: coverOverflow({ width: picture.naturalWidth, height: picture.naturalHeight }, { width: box.width, height: box.height }),
+    }
+    setDragging(true)
+  }
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const at = drag.current
+    if (at?.pointer !== e.pointerId) return
+    onMove(draggedCoverY(at.from, e.clientY - at.startY, at.overflow))
+  }
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointer !== e.pointerId) return
+    drag.current = null
+    setDragging(false)
+  }
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? KEY_STEP * 10 : KEY_STEP
+    // Up moves the picture up, showing more of its bottom, as a drag up does.
+    const next = e.key === 'ArrowUp' ? y + step : e.key === 'ArrowDown' ? y - step : e.key === 'Home' ? 0 : e.key === 'End' ? 100 : null
+    if (next !== null) {
+      e.preventDefault()
+      onMove(keptCoverY(next))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      onSave()
+    }
+  }
+  return (
+    <div ref={own} className="page-cover-repositioning">
+      <div
+        ref={surface}
+        className="page-cover-drag"
+        data-dragging={dragging ? '' : undefined}
+        role="slider"
+        tabIndex={0}
+        aria-label="Cover position"
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={y}
+        aria-valuetext={`${String(Math.round(y))}% down the picture`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onKeyDown={onKeyDown}
+      >
+        <span className="overlay-surface page-cover-hint">Drag the picture to reposition it</span>
+      </div>
+      <div className="overlay-surface page-cover-tools">
+        <Button variant="ghost" onClick={onSave}>
+          Save position
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
   )
 }
 
@@ -86,6 +185,11 @@ export function PageCover({ blockId }: { blockId: string }) {
   const bleed = useMainBleed()
   const path = block?.cover?.path ?? null
   const editable = !ANCHOR_BLOCK_IDS.has(blockId) && block?.kind !== 'code'
+  const position = useCoverPosition(blockId, path)
+  // Reposition's place while it works, for the picture it began on: another picture ends it.
+  const [moving, setMoving] = useState<{ path: string; y: number } | null>(null)
+  const repositioning = moving !== null && moving.path === path ? moving : null
+  const shownY = repositioning?.y ?? (position.y === undefined ? undefined : (position.y ?? COVER_CENTRE))
   // The place moves only once the page has shown with its block: a cover there when the page opens is there at once.
   const read = block !== null
   const [settled, setSettled] = useState(false)
@@ -105,12 +209,35 @@ export function PageCover({ blockId }: { blockId: string }) {
             transition={tween(MOTION.quick)}
           >
             <AnimatePresence initial={false}>
-              <CoverPicture key={path} path={path} />
+              <CoverPicture key={path} path={path} y={shownY} />
             </AnimatePresence>
-            {editable && (
+            {editable && repositioning !== null && (
+              <CoverReposition
+                y={repositioning.y}
+                onMove={(y) => {
+                  setMoving({ path, y })
+                }}
+                onSave={() => {
+                  setMoving(null)
+                  void position.save(repositioning.y)
+                }}
+                onCancel={() => {
+                  setMoving(null)
+                }}
+              />
+            )}
+            {editable && repositioning === null && (
               <div className="overlay-surface page-cover-tools">
                 <Button variant="ghost" onClick={() => void actions.choose(blockId)}>
                   Change cover
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setMoving({ path, y: position.y ?? COVER_CENTRE })
+                  }}
+                >
+                  Reposition
                 </Button>
                 <Button variant="ghost" onClick={() => void actions.remove(blockId)}>
                   Remove

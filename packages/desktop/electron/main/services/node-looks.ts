@@ -75,3 +75,34 @@ export function setNodeCover(ctx: Ctx, id: string, path: string | null): void {
   statement(db, 'UPDATE blocks SET cover = ?, updated_at = ? WHERE id = ?').run(path, nowMs(), id)
   ctx.requestOrgSync()
 }
+
+/**
+ * Where a cover's band stands on its picture (part 3b, Reposition): from 0,
+ * the picture's top, to 100, its bottom; null for its centre, where a new
+ * cover starts. Kept per block and path, as an image's width is
+ * (`asset-widths.ts`): out of the file, in the index with a copy in
+ * `.aleph/cover-positions.json`. A cover changed and changed back finds its
+ * place again.
+ */
+export function getCoverPosition(ctx: Ctx, blockId: string, path: string): number | null {
+  const y = statement(ctx.db, 'SELECT y FROM cover_positions WHERE block_id = ? AND path = ?', { pluck: true }).get(blockId, path) as number | undefined
+  return y ?? null
+}
+
+/** Keeps a cover's place, to a tenth of a percent; null puts it back at the centre. Like a width's, the write asks for the sync. */
+export function setCoverPosition(ctx: Ctx, blockId: string, path: string, y: number | null): void {
+  const db = ctx.db
+  lookingNode(db, blockId)
+  if (!COVER_PATH.test(path)) throw AppError.invalidInput('a cover is a picture in assets/')
+  if (y === null) {
+    statement(db, 'DELETE FROM cover_positions WHERE block_id = ? AND path = ?').run(blockId, path)
+  } else {
+    if (!Number.isFinite(y) || y < 0 || y > 100) throw AppError.invalidInput('a cover’s place is from 0 to 100')
+    statement(
+      db,
+      `INSERT INTO cover_positions (block_id, path, y, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(block_id, path) DO UPDATE SET y = excluded.y, updated_at = excluded.updated_at`,
+    ).run(blockId, path, Math.round(y * 10) / 10, nowMs())
+  }
+  ctx.requestOrgSync()
+}

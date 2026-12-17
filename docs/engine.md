@@ -232,19 +232,25 @@ in the index, reads as one link only with its label (`parseSolePlacementHeading`
 
 ## Copies in `.aleph/`
 
-Graph positions and image widths, which a load can't rebuild, live in the index with a
+Graph positions, image widths and covers' places, which a load can't rebuild, live in the index with a
 copy of each in the folder's hidden `.aleph/` (positions in 64 files by group,
-`graph-places.ts`, EA14d part 5), reconciled at every open, beside the
+`graph-places.ts`, EA14d part 5; widths in `image-widths.json`; a cover's place,
+per block and picture, in `cover-positions.json` since 2026-12-17, the two files
+made by one `perImageCopy` in `workspace-files.ts`), reconciled at every open, beside the
 workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
 keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
-The document between your devices keeps all three, but a run of the whole graph's
+The document between your devices keeps all of them, but a run of the whole graph's
 layout, the neighbours a drop's settle moved and the new nodes an open's settle places (E84), which only its files carry (`graph_layout`, by slot), and the computer that writes the
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`). Each of their writes asks for the sync, as
 any write does (`requestOrgSync`), so one made alone reaches this computer's log
-once the writes pause: an image's width since backlog #80 (`writer-role.test.ts`,
-the folder's copies).
+once the writes pause: an image's width since backlog #80, and a cover's place
+(`writer-role.test.ts`, the folder's copies). A new table of this kind joins
+`OWNED` in `taken-rows.ts`, the bare row's check in `removed-rows.ts`, Delete
+for good (`trash-view.ts`), a rename's relink (`asset-links.ts`), the document's
+`SETTINGS` and triggers, `local-state.ts`'s carry and `org-sync/test-support.ts`'s
+graph, as `cover_positions` does.
 
 The open reads the workspace's zone without a write (backlog #1346): the zone
 the settings file records, else the one the kept index was read in

@@ -10,7 +10,7 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: parts 1, 2 and 3a built (2026-12-16); Reposition (3b), 4 and 5 to come.** Written by the
+**Status: parts 1, 2, 3a and 3b built (2026-12-16 and 17); 4 and 5 to come.** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
 
@@ -55,8 +55,28 @@ Remove at the band's bottom right; "Add cover…", "Change cover…" and
 (`useFileDrop`'s `cover` target, `data-cover-drop`), the first picture
 among the files, a drop with none refused in a toast. Held by
 `services/node-looks.test.ts`, the shared walk and
-`e2e/page-covers.spec.ts`. Part 3b, Reposition, keeps the picture's place
-in a table beside image widths with `.aleph/cover-positions.json`.
+`e2e/page-covers.spec.ts`.
+
+Part 3b, as built (2026-12-17): Reposition between Change cover and Remove.
+The band becomes a vertical slider named Cover position, focused. The
+picture follows the pointer with no animation, and the arrow keys move it
+1% at a time (10% with Shift), Home and End to its top and bottom. Save
+position and Cancel replace the tools, Enter saves, and Esc or a press
+outside the band cancels (`useDismiss`). The place is the picture's
+vertical `object-position`, kept to a tenth per block and path in
+`cover_positions` (migration v56) by `get_cover_position` and
+`set_cover_position`. As an image's width is, it is copied to
+`.aleph/cover-positions.json` (`perImageCopy` in `workspace-files.ts`
+makes both files), carried by the document between devices, through a
+rebuild and a rename, and dropped with Delete for good. Also as a width,
+Save position is no undo step: Cancel and Esc stand before it (the seam's
+note had said one undo step; a width's rule won). A picture changed and
+changed back finds its place again. Held by `services/node-looks.test.ts`,
+`workspace-files.test.ts`, `kept-index.test.ts`, `trash-view.test.ts`,
+`writer-role.test.ts` (set alone, it reaches the other computer and the
+file), `lib/cover-position.test.ts` and `e2e/page-covers.spec.ts`'s third
+test (drag, Esc, Cancel, keys, Save position, the file, a press outside, a
+relaunch).
 
 ## Decided (your answers of 2026-12-16)
 
@@ -297,39 +317,10 @@ Each part is a commit that ships alone.
 ## Where the next part starts
 
 Written 2026-12-16 at the seam after part 3a (03f63768, 2f511098,
-835c5c04), for the session that picks it up.
+835c5c04), for the session that picks it up; brought up to date when 3b
+was built.
 
-**3b, Reposition.** A third ghost `Button` in the band's tools, between
-Change cover and Remove. It turns the band into a drag: the picture
-follows the pointer up and down, with no animation (motion rule 1). Save
-position and Cancel replace the tools, and Esc cancels. The place is the
-picture's vertical `object-position`, a percentage, kept per block and path
-in a new `cover_positions` table (a forward migration), and copied to
-`.aleph/cover-positions.json` as image widths are. It is one undo step,
-through its own channel beside `set_node_cover` in `lib/looks-ipc.ts`,
-since `lib/ipc.ts` and `services/local-data-service.ts` are at their size
-ceilings. Mirror `asset_widths` wherever it travels:
-
-- the service, beside `services/asset-widths.ts`, and `ipc/registry.ts`
-  with `activity-channels.ts`;
-- `db/schema.ts` comment and a migration at the end of
-  `db/migrations/index.ts`;
-- `services/asset-links.ts` (a rename moves the position with the file),
-  `services/taken-rows.ts`, `services/removed-rows.ts` and
-  `services/trash-view.ts`;
-- the document between devices: `document/triggers.ts` and
-  `document/reader.ts`, with `document/test-support.ts`;
-- the kept copies: `workspace-files.ts` (the widths' `Copy`, `FoundCopies`,
-  `eachCopy`, `readCopies`, `LocalCopies`, `seedCopies`, `reconcileKept`,
-  `settleCopies`, `HEARD` and `flushLayout`) and `local-state.ts`;
-- `org-sync/load.ts` (the comment on what a load keeps) and
-  `org-sync/test-support.ts`;
-- the shared walk (`test-support/writer-workspace.ts`), which
-  `walk-paths.test.ts` requires of every write channel.
-
-The spec `e2e/page-covers.spec.ts` gains a test: repositioned, kept across
-a relaunch (`ws.relaunch`), cancelled with Esc, and undone. Shipping 3b
-leaves #94 open for the phone.
+**3b** is built: "Part 3b, as built" above. #94 stays open for the phone.
 
 **Part 4, a card's picture.** Start with the probe in Efficiency (300
 cards, each a 12-megapixel photo; memory and the longest frame) before any
@@ -344,7 +335,7 @@ phone (part 5, closing #12 and #94) and the branch's merge, beside note
 1648 (the freeze fix). Then close the working note 1651 and take
 `in-progress` off #12, #94 and #1649.
 
-**Traps met in part 3a.**
+**Traps met in parts 3a and 3b.**
 - `Outliner`'s children share one key space: `PageViewCard` is keyed by
   the page's id, so the cover is `cover:<id>`. A repeated key left stale
   copies that the window's check (`lib/shown-check.ts`) caught at close.
@@ -355,6 +346,13 @@ phone (part 5, closing #12 and #94) and the branch's merge, beside note
   what a row doesn't carry (its view, its icon and its cover).
 - In the cloud container, `search-kept`, `tag-lineage-kept` and
   `outline-edit` time out at 5 s, on the commit before part 3a as well.
+- (3b) A fixture's id must be hex: the `.aleph/` copies keep a block's row
+  only when its id is a UUID, so `cv000000-…` kept a cover's place in the
+  index and never in its file.
+- (3b) A step added to `layoutOps` or `walkOps` reshuffles the document
+  walk's picks, and seed 1 then meets a field value's label lost between a
+  save and a load (caution #1652, not this plan's): a cover's place is held
+  by `writer-role.test.ts` instead.
 
 ## Not in this plan
 

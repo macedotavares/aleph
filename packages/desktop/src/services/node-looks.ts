@@ -1,13 +1,22 @@
 // A node's look (docs/plans/page-icons-and-covers.md): its icon read through
 // its own channel (`lib/looks-ipc.ts`), and its icon or its cover set or
 // taken away as one undo step, which replays through the same channel
-// (History's `setNodeIcon` and `setNodeCover`).
+// (History's `setNodeIcon` and `setNodeCover`). A cover's place (part 3b) is
+// kept as an image's width is: Save position is its commit, with no undo
+// step, Cancel and Esc standing before it.
 
 import { isImageFileName, type NodeIconEntry } from '@aleph/shared'
 import { historyStore } from './history/index.js'
 import { rawLocalDataService } from './local-data-service.js'
 import { saveFilesAsAssets } from '../lib/attachments.js'
-import { listNodeIcons as readIcons, pickCover, setNodeCover as writeCover, setNodeIcon as writeIcon } from '../lib/looks-ipc.js'
+import {
+  getCoverPosition as readCoverPosition,
+  listNodeIcons as readIcons,
+  pickCover,
+  setCoverPosition as writeCoverPosition,
+  setNodeCover as writeCover,
+  setNodeIcon as writeIcon,
+} from '../lib/looks-ipc.js'
 
 /** Every node's icon that draws, by its node. */
 export function listNodeIcons(): Promise<NodeIconEntry[]> {
@@ -46,4 +55,14 @@ export async function coverFromFiles(id: string, files: readonly File[]): Promis
   if (saved === undefined) return false
   await setNodeCover(id, saved.relPath)
   return true
+}
+
+/** Where a cover's band stands on its picture, from 0 to 100; null for its centre. */
+export function getCoverPosition(id: string, path: string): Promise<number | null> {
+  return readCoverPosition(id, path)
+}
+
+/** Keeps a cover's place, as Save position does; null puts it back at the centre. */
+export function setCoverPosition(id: string, path: string, y: number | null): Promise<void> {
+  return writeCoverPosition(id, path, y)
 }

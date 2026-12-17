@@ -45,6 +45,7 @@ import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { writeGraphPositions } from '../services/graph.js'
 import { setAssetWidth } from '../services/asset-widths.js'
+import { setCoverPosition } from '../services/node-looks.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { restoreBlock } from '../services/trash.js'
 import { WorkspaceCopies } from '../workspace-files.js'
@@ -416,17 +417,17 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(kept.search.detail).toEqual([DETAIL])
   })
 
-  it('after positions saved, images resized, and rows with widths trashed, one deleted for good (V2)', () => {
+  it('after positions saved, images resized, covers moved, and rows with widths trashed, one deleted for good (V2)', () => {
     const { path, kept, rebuilt } = session(
       ctx => {
         writeGraphPositions(ctx, [
           [PERSON, 10.4, -3.6],
           ['tag:task', 1, 2],
         ])
-        setAssetWidth(ctx, PROJECT, 'assets/a.png', 320)
-        setAssetWidth(ctx, STEP, 'assets/b.png', 200)
-        setAssetWidth(ctx, DETAIL, 'assets/c.png', 100)
-        setAssetWidth(ctx, MENTION, 'assets/d.png', 50)
+        for (const [id, file, width, y] of [[PROJECT, 'a', 320, 30], [STEP, 'b', 200, 62.46], [DETAIL, 'c', 100, null], [MENTION, 'd', 50, 75]] as const) {
+          setAssetWidth(ctx, id, `assets/${file}.png`, width)
+          if (y !== null) setCoverPosition(ctx, id, `assets/${file}.png`, y)
+        }
       },
       ctx => {
         deleteRendering(ctx, placementOf(ctx, STEP, PROJECT))
@@ -437,10 +438,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.positions).toEqual([`${PERSON} [10, -4]`, 'tag:task [1, 2]'])
-    // A trashed row keeps its width for a restore, and so does the row under
-    // it, which the trash holds with it since EA4; the row deleted for good
-    // loses its.
-    expect(kept.widths).toEqual([`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`])
+    // A trashed row keeps its width and its cover's place (3b) for a restore, and so does the row under it, which
+    // the trash holds with it since EA4; the row deleted for good loses them.
+    expect([kept.widths, kept.covers]).toEqual([[`${PROJECT} assets/a.png 320`, `${STEP} assets/b.png 200`, `${DETAIL} assets/c.png 100`], [`${PROJECT} assets/a.png 30`, `${STEP} assets/b.png 62.5`]])
     expect(kept.trash.map(t => t.split(' ')[0]).sort()).toEqual([STEP, DETAIL].sort())
     expect(kept.trash.find(t => t.startsWith(DETAIL))).toContain(`with ${STEP}`)
   })

@@ -1,5 +1,5 @@
 // What a load can't rebuild, carried through a rebuild of the index (A2, V2, EA4, EA13, EA14d): the
-// graph's places, image widths, the settings and the record of the folder's files; and, through the
+// graph's places, image widths, covers' places, the settings and the record of the folder's files; and, through the
 // swap behind the window, the session's own calendar days. Moved out of `open-workspace.ts`
 // (docs/plans/open-workspace-split.md).
 
@@ -39,13 +39,14 @@ export interface LocalState extends LocalCopies {
 }
 
 /** No old index, or one that can't be read: the folder's copies alone. */
-export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], settings: [], records: new Map(), placements: [] }
+export const NO_LOCAL_STATE: LocalState = { positions: [], assetWidths: [], coverPositions: [], settings: [], records: new Map(), placements: [] }
 
 export function readLocalState(db: Database): LocalState | null {
   try {
     return {
       positions: db.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions'],
       assetWidths: db.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths'],
+      coverPositions: readCoverPositionsIfAny(db),
       settings: readSettingsIfAny(db),
       records: readRecords(db),
       placements: db.prepare('SELECT id, block_id, parent_id FROM placements').all() as LocalState['placements'],
@@ -62,6 +63,12 @@ export function readLocalState(db: Database): LocalState | null {
 function readLayoutIfAny(db: Database): Array<[id: string, x: number, y: number]> {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'graph_layout'").pluck().get() !== undefined
   return has ? layoutById(db) : []
+}
+
+/** The covers' places an index keeps, when it is one that keeps them (docs/plans/page-icons-and-covers.md, 3b). */
+function readCoverPositionsIfAny(db: Database): LocalState['coverPositions'] {
+  const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cover_positions'").pluck().get() !== undefined
+  return has ? (db.prepare('SELECT block_id, path, y, updated_at FROM cover_positions').all() as LocalState['coverPositions']) : []
 }
 
 /** The settings an index keeps, when it is one that keeps them (EA13c). */
@@ -120,6 +127,8 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
       for (const r of local.positions) position.run(r.node_id, r.x, r.y, r.updated_at)
       const width = db.prepare('INSERT OR IGNORE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)')
       for (const r of local.assetWidths) width.run(r.block_id, r.path, r.width, r.updated_at)
+      const cover = db.prepare('INSERT OR IGNORE INTO cover_positions (block_id, path, y, updated_at) VALUES (?, ?, ?, ?)')
+      for (const r of local.coverPositions) cover.run(r.block_id, r.path, r.y, r.updated_at)
       const setting = db.prepare('INSERT OR IGNORE INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
       for (const r of local.settings) setting.run(r.key, r.value, r.updated_at)
     })()
@@ -141,7 +150,7 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
 
 /**
  * What a load can't rebuild, carried from the index `from` into `db`, one
- * built from the files: graph positions and the layout's, image widths, the
+ * built from the files: graph positions and the layout's, image widths, covers' places, the
  * records of the folder's files (the `.aleph` copies and the org files) and
  * the calendar's own days, as `from` holds them now. The rebuild behind the
  * window's swap (EA11, §2); the places' ids came with the build, and its
@@ -152,6 +161,7 @@ export function buildIndex(dir: string, name: string, content: string, load: (db
 export function carryLocalState(db: Database, from: Database): void {
   const positions = from.prepare('SELECT node_id, x, y, updated_at FROM graph_node_positions').all() as LocalState['positions']
   const widths = from.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as LocalState['assetWidths']
+  const covers = readCoverPositionsIfAny(from)
   const settings = readSettingsIfAny(from)
   const records = readRecords(from)
   // What the folder's org files hold, which a render is compared with: a fresh index has none, and its first save wrote every file (#100).
@@ -168,6 +178,9 @@ export function carryLocalState(db: Database, from: Database): void {
       db.prepare('DELETE FROM asset_widths').run()
       const width = db.prepare('INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?)')
       for (const r of widths) width.run(r.block_id, r.path, r.width, r.updated_at)
+      db.prepare('DELETE FROM cover_positions').run()
+      const cover = db.prepare('INSERT INTO cover_positions (block_id, path, y, updated_at) VALUES (?, ?, ?, ?)')
+      for (const r of covers) cover.run(r.block_id, r.path, r.y, r.updated_at)
       db.prepare('DELETE FROM workspace_settings').run()
       const setting = db.prepare('INSERT INTO workspace_settings (key, value, updated_at) VALUES (?, ?, ?)')
       for (const r of settings) setting.run(r.key, r.value, r.updated_at)

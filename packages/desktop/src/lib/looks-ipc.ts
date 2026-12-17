@@ -20,6 +20,16 @@ export async function setNodeCover(id: string, path: string | null): Promise<voi
   return invoke<undefined>('set_node_cover', { id, path })
 }
 
+/** Where a cover's band stands on its picture, from 0 (its top) to 100 (its bottom); null for its centre (3b). */
+export async function getCoverPosition(id: string, path: string): Promise<number | null> {
+  return invoke<number | null>('get_cover_position', { id, path })
+}
+
+/** Keeps a cover's place, or puts it back at the centre with null. */
+export async function setCoverPosition(id: string, path: string, y: number | null): Promise<void> {
+  return invoke<undefined>('set_cover_position', { id, path, y })
+}
+
 /** The file chooser for a cover: the picture copied into `assets/`, or null when nothing was chosen. */
 export async function pickCover(): Promise<SavedAsset | null> {
   return window.aleph.pickCover()

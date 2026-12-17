@@ -56,6 +56,7 @@ export const OWNED: ReadonlyArray<readonly [table: string, where: string]> = [
   ['block_search_queries', BY_BLOCK],
   ['block_trails', BY_BLOCK],
   ['asset_widths', BY_BLOCK],
+  ['cover_positions', BY_BLOCK],
   ['graph_node_positions', `node_id ${IN_IDS}`],
 ]
 

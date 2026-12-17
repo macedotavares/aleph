@@ -13,9 +13,10 @@ import { openDatabase } from './db/index.js'
 import { hashText } from './org-file-state.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
+import { getCoverPosition, setCoverPosition } from './services/node-looks.js'
 import { getBlockView } from './services/views.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { readCopies, readCopy, readRecords, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
+import { COVER_POSITIONS, readCopies, readCopy, readRecords, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
 import { readWorkspaceSettings, settingsFileText, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
 import { DEFAULT_WORKSPACE_SETTINGS, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { waitUntil as until } from '../../test-support/session-waits.js'
@@ -109,6 +110,27 @@ describe('the copies’ files', () => {
       ]),
     ).toBe(`{\n  "${A}": {"assets/a.png": 320, "assets/b.png": 200}\n}\n`)
     expect(WIDTHS.render([])).toBe('{}\n')
+  })
+
+  it('writes and reads covers’ places to a tenth, within 0 to 100 (docs/plans/page-icons-and-covers.md, 3b)', () => {
+    const text = COVER_POSITIONS.render([
+      { block_id: B, path: 'assets/b.png', y: 37.46, updated_at: 0 },
+      { block_id: A, path: 'assets/a b.png', y: 0, updated_at: 0 },
+      { block_id: A, path: 'assets/c.png', y: 140, updated_at: 0 },
+    ])
+    expect(text).toBe(`{\n  "${A}": {"assets/a b.png": 0, "assets/c.png": 100},\n  "${B}": {"assets/b.png": 37.5}\n}\n`)
+    put(COVER_POSITIONS.name, text)
+    expect(read(COVER_POSITIONS)).toMatchObject({
+      kind: 'read',
+      rows: [
+        { block_id: A, path: 'assets/a b.png', y: 0 },
+        { block_id: A, path: 'assets/c.png', y: 100 },
+        { block_id: B, path: 'assets/b.png', y: 37.5 },
+      ],
+    })
+    // A width's file is no covers' file: its numbers read, but the open keeps each file to its own name.
+    put(COVER_POSITIONS.name, '{"name": "Notes"}')
+    expect(read(COVER_POSITIONS).kind).toBe('unreadable')
   })
 
   it('leaves out what a file can’t hold: ids that aren’t UUIDs, numbers that aren’t finite', () => {
@@ -413,6 +435,22 @@ describe('in a session', () => {
     setAssetWidth(present(s.getCtx()), B, 'assets/b.png', 120)
     await until(() => existsSync(join(ws(), '.aleph', WIDTHS.name)))
     expect(copyIn(WIDTHS.name)).toEqual({ [B]: { 'assets/b.png': 120 } })
+  })
+
+  it('writes a cover’s place a second after its change, keeps it at quit, and takes the file edited by hand at the next open (3b)', async () => {
+    const s = start()
+    setCoverPosition(present(s.getCtx()), B, 'assets/b.png', 25)
+    await until(() => existsSync(join(ws(), '.aleph', COVER_POSITIONS.name)))
+    expect(copyIn(COVER_POSITIONS.name)).toEqual({ [B]: { 'assets/b.png': 25 } })
+    setCoverPosition(present(s.getCtx()), A, 'assets/a.png', 70)
+    s.close()
+    session = null
+    expect(copyIn(COVER_POSITIONS.name)).toEqual({ [A]: { 'assets/a.png': 70 }, [B]: { 'assets/b.png': 25 } })
+    // Another computer moved B's, with no Aleph running here: the file wins at the next open.
+    writeFileSync(join(ws(), '.aleph', COVER_POSITIONS.name), `{\n  "${B}": {"assets/b.png": 60}\n}\n`)
+    const again = start()
+    expect(getCoverPosition(present(again.getCtx()), B, 'assets/b.png')).toBe(60)
+    expect(getCoverPosition(present(again.getCtx()), A, 'assets/a.png')).toBeNull()
   })
 
   it('writes widths still waiting at quit', () => {

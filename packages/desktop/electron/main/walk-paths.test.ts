@@ -58,6 +58,7 @@ const EXCUSED: Readonly<Record<string, string>> = {
     'an undo of a row made, taken away for good: take-away.test.ts; the walk runs it through the connection’s take-away op and the clipboard’s undo',
   save_graph_places: "the Graph's places, kept in the folder's .aleph (graph-places.test.ts, kept-index.test.ts)",
   set_asset_width: "an image's width, kept in the folder's .aleph: workspace-files.test.ts, long-reload-save.test.ts",
+  set_cover_position: "a cover's place, kept in the folder's .aleph as a width is: node-looks.test.ts, workspace-files.test.ts, kept-index.test.ts",
   set_record_activity: "the activity log's switch, no node: activity-log.test.ts",
   history_close: "a version's index closed, no node: version-indexes.test.ts",
   history_cut: 'a cut at History, no node: workspace-history.test.ts',

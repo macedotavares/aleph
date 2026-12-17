@@ -8638,6 +8638,43 @@ button.day-heading-label:hover {
 }
 
 .page-cover:hover .page-cover-tools,
-.page-cover-tools:focus-within {
+.page-cover-tools:focus-within,
+.page-cover-repositioning .page-cover-tools {
   opacity: 1;
+}
+
+/* Reposition (part 3b): the band takes the drag, the picture following the
+   pointer with no animation (motion rule 1); its hint at the centre, and
+   Save position and Cancel where the tools were, shown while it works. */
+.page-cover-repositioning {
+  position: absolute;
+  inset: 0;
+}
+
+.page-cover-drag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.page-cover-drag[data-dragging] {
+  cursor: grabbing;
+}
+
+.page-cover-drag:focus-visible {
+  outline: 2px solid var(--accent-edge);
+  outline-offset: -4px;
+}
+
+.overlay-surface.page-cover-hint {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--type-caption-size);
+  color: var(--ink-muted);
+  pointer-events: none;
+  user-select: none;
+  animation: none;
 }

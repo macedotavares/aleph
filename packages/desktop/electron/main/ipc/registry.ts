@@ -223,6 +223,10 @@ const UNCHECKED: Record<string, Handler> = {
   set_node_cover: (c, x) => {
     nodeLooks.setNodeCover(c, a(x, 'id'), a<string | null>(x, 'path'))
   },
+  get_cover_position: (c, x) => nodeLooks.getCoverPosition(c, a(x, 'id'), a(x, 'path')),
+  set_cover_position: (c, x) => {
+    nodeLooks.setCoverPosition(c, a(x, 'id'), a(x, 'path'), a<number | null>(x, 'y'))
+  },
   get_clippings_tag: (c) => tagClippings.getClippingsTag(c),
   get_calendar_tags: (c) => calendarTags.getCalendarTags(c.db),
   get_drawn_template: (c, x) => drawnTemplate.drawnTemplateOf(c, a(x, 'nodeId')),

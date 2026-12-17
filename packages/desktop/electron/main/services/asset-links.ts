@@ -107,6 +107,7 @@ export function relinkAsset(ctx: Ctx, from: string, to: string): RelinkedText[] 
     // A node's cover names its picture in its drawer (docs/plans/page-icons-and-covers.md).
     db.prepare('UPDATE blocks SET cover = ?, updated_at = ? WHERE cover = ?').run(to, now, from)
     db.prepare('UPDATE asset_widths SET path = ? WHERE path = ?').run(to, from)
+    db.prepare('UPDATE cover_positions SET path = ? WHERE path = ?').run(to, from)
   })()
   ctx.requestOrgSync()
   return [...touched].map(([id, content]) => ({ id, content }))

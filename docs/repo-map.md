@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1680, most imported first.
+Showing 60 of 1683, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 149 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 126 files
@@ -147,8 +147,8 @@ Showing 60 of 1680, most imported first.
 - `readOrgFileRecords` (function) packages/desktop/electron/main/org-file-state.ts, 13 files
 - `stripOrgLinks` (function) packages/desktop/electron/main/services/org-links.ts, 13 files
 - `auditScope` (function) packages/desktop/electron/main/audit.ts, 12 files
+- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 12 files
 - `blockLabel` (function) packages/desktop/electron/main/services/code-blocks.ts, 11 files
-- `quoteIdent` (function) packages/desktop/electron/main/db/sql.ts, 11 files
 - `readIndexZone` (function) packages/desktop/electron/main/org-file-state.ts, 11 files
 - `BucketStore` (class) packages/desktop/electron/main/document/store.ts, 10 files
 - `Loro` (type) packages/desktop/electron/main/document/loro.ts, 10 files
@@ -198,7 +198,7 @@ Showing 60 of 1680, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1918, most imported first.
+Showing 60 of 1927, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
 - `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 55 files
@@ -218,9 +218,9 @@ Showing 60 of 1918, most imported first.
 - `isModKey` (function) packages/desktop/src/lib/keys.ts, 16 files
 - `EmptyState` (function) packages/desktop/src/components/EmptyState.tsx, 15 files
 - `rawLocalDataService` (const) packages/desktop/src/services/local-data-service.ts, 15 files
+- `showToast` (function) packages/desktop/src/lib/toast.ts, 15 files
 - `getCursorOffset` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
 - `setCursorAt` (function) packages/desktop/src/lib/editor-dom.ts, 14 files
-- `showToast` (function) packages/desktop/src/lib/toast.ts, 14 files
 - `useCollapseContext` (function) packages/desktop/src/contexts/CollapseContext.tsx, 14 files
 - `CollapsibleBody` (function) packages/desktop/src/components/CollapsibleBody.tsx, 13 files
 - `SettingsGroup` (function) packages/desktop/src/components/settings/SettingsLayout.tsx, 13 files
@@ -256,10 +256,10 @@ Showing 60 of 1918, most imported first.
 - `historyScope` (function) packages/desktop/src/lib/history-scope.ts, 9 files
 - `tagTintVar` (function) packages/desktop/src/lib/tag-tint.ts, 9 files
 - `typeHeldKeysInto` (function) packages/desktop/src/lib/held-keys.ts, 9 files
+- `useDismiss` (function) packages/desktop/src/hooks/useDismiss.ts, 9 files
 - `useRowStructure` (function) packages/desktop/src/components/outline-item/useRowStructure.tsx, 9 files
 - `ConfirmDialog` (function) packages/desktop/src/components/ConfirmDialog.tsx, 8 files
 - `PaletteAction` (interface) packages/desktop/src/lib/actions.ts, 8 files
-- `changeWorkspaceSettings` (function) packages/desktop/src/lib/workspace-settings.ts, 8 files
 
 ## packages/site
 

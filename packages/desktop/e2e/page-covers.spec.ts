@@ -5,8 +5,12 @@
 // from the sidebar's edge to the window's; Change cover and Remove under the
 // pointer, and the palette's entries, change it or take it away, each one
 // undo step. A file that is not a picture is refused with a toast.
+// Reposition (part 3b) drags the picture up or down in its band, or moves it
+// with the arrow keys; Save position keeps its place, out of the file, in
+// the index and `.aleph/cover-positions.json`, and Cancel, Esc or a press
+// outside put it back at once.
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -14,8 +18,9 @@ import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { drawer } from '../test-support/org-headings.js'
 
-const TRIP = 'cv000000-0000-4000-a000-000000000001'
-const TENT = 'cv000000-0000-4000-a000-000000000002'
+// Hex ids: the folder's `.aleph/` copies keep a block's only when it is a UUID.
+const TRIP = 'cb000000-0000-4000-a000-000000000001'
+const TENT = 'cb000000-0000-4000-a000-000000000002'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -265,6 +270,120 @@ test('an image dropped on the title sets the cover and one on the band replaces 
     await page.keyboard.type('Add cover')
     await page.getByRole('dialog', { name: 'Actions' }).locator('.palette-item', { hasText: 'Add cover…' }).first().click()
     await expect(picture(page)).toHaveAttribute('src', /assets\/dawn\.png$/)
+  } finally {
+    await ws.close()
+  }
+})
+
+/** The picture's place in its band, as its `object-position` draws it: percent down. */
+const shownAt = (page: Page): Promise<number> => picture(page).evaluate((img) => parseFloat(getComputedStyle(img).objectPosition.split(' ')[1] ?? ''))
+
+/** The place a drag of `dy` pixels from `from` leaves, as the band crops the picture now: it follows the pointer. */
+const afterDrag = (page: Page, from: number, dy: number): Promise<number> =>
+  picture(page).evaluate(
+    (img, { from, dy }) => {
+      const pic = img as HTMLImageElement
+      const box = pic.getBoundingClientRect()
+      const scale = Math.max(box.width / pic.naturalWidth, box.height / pic.naturalHeight)
+      const overflow = pic.naturalHeight * scale - box.height
+      return Math.round(Math.min(100, Math.max(0, from - (dy / overflow) * 100)) * 10) / 10
+    },
+    { from, dy },
+  )
+
+/** A drag of `dy` pixels on the band's middle, the pointer held throughout. */
+async function dragBand(page: Page, dy: number): Promise<void> {
+  const box = await band(page).boundingBox()
+  if (box === null) throw new Error('no band to drag')
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + dy, { steps: 6 })
+  await page.mouse.up()
+}
+
+test('Reposition drags the picture and Save position keeps its place across a relaunch; Cancel, Esc and a press outside put it back', async () => {
+  const ws = await launchWith(ORG)
+  let page = ws.page
+  try {
+    const pictures = mkdtempSync(join(tmpdir(), 'aleph-covers-'))
+    const dawn = join(pictures, 'dawn.png')
+    writeFileSync(dawn, Buffer.from(await gradient(page, '#f4a259', '#5b8e7d'), 'base64'))
+    await gotoSection(page, 'Notebook')
+    await openPage(page, TRIP, 'Trip plans')
+    await chooserAnswers(ws, [dawn])
+    await main(page).locator('.hoist-title-wrapper').hover()
+    await main(page).locator('.page-add-cover').click()
+    await expect(picture(page)).toHaveCSS('opacity', '1')
+    // A new cover shows its centre.
+    expect(await shownAt(page)).toBe(50)
+
+    // Reposition: the band takes the drag, its hint at the centre, Save position and Cancel where the tools were.
+    const slider = band(page).getByRole('slider', { name: 'Cover position' })
+    const reposition = async () => {
+      await band(page).hover()
+      await band(page).getByRole('button', { name: 'Reposition' }).click()
+      await expect(slider).toBeFocused()
+    }
+    await reposition()
+    await expect(band(page).locator('.page-cover-hint')).toHaveText('Drag the picture to reposition it')
+    await expect(band(page).getByRole('button', { name: 'Change cover' })).toHaveCount(0)
+    await expect(band(page).getByRole('button', { name: 'Save position' })).toBeVisible()
+
+    // Dragged up, the picture follows: more of its bottom shows.
+    const up = await afterDrag(page, 50, -60)
+    expect(up).toBeGreaterThan(55)
+    await dragBand(page, -60)
+    expect(await shownAt(page)).toBeCloseTo(up, 0)
+    await expect(slider).toHaveAttribute('aria-valuenow', String(up))
+    // Esc puts it back at once.
+    await page.keyboard.press('Escape')
+    expect(await shownAt(page)).toBe(50)
+    await expect(slider).toHaveCount(0)
+    await expect(band(page).getByRole('button', { name: 'Reposition' })).toHaveCount(1)
+
+    // Cancel does too.
+    await reposition()
+    await dragBand(page, 40)
+    expect(await shownAt(page)).toBeLessThan(50)
+    await band(page).getByRole('button', { name: 'Cancel' }).click()
+    expect(await shownAt(page)).toBe(50)
+
+    // The arrow keys move it, Shift by ten; Enter saves.
+    await reposition()
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.keyboard.press('ArrowDown')
+    expect(await shownAt(page)).toBe(69)
+    await page.keyboard.press('Enter')
+    await expect(slider).toHaveCount(0)
+    expect(await shownAt(page)).toBe(69)
+
+    // A drag saved with Save position: kept in the folder's .aleph, out of the file.
+    await reposition()
+    const down = await afterDrag(page, 69, 50)
+    await dragBand(page, 50)
+    await band(page).getByRole('button', { name: 'Save position' }).click()
+    expect(await shownAt(page)).toBeCloseTo(down, 0)
+    const copy = join(ws.dir, '.aleph', 'cover-positions.json')
+    await expect
+      .poll(() => (existsSync(copy) ? (JSON.parse(readFileSync(copy, 'utf8')) as Record<string, Record<string, number>>)[TRIP]?.['assets/dawn.png'] : null))
+      .toBe(down)
+    expect(drawerOf(ws, TRIP)).not.toContain(String(down))
+
+    // A press outside the band while it works cancels.
+    await reposition()
+    await dragBand(page, -80)
+    await page.mouse.click(1200, 880)
+    await expect(slider).toHaveCount(0)
+    expect(await shownAt(page)).toBeCloseTo(down, 0)
+
+    // Kept across a relaunch.
+    page = await ws.relaunch()
+    await gotoSection(page, 'Notebook')
+    if ((await main(page).locator('.hoist-title').count()) === 0) await openPage(page, TRIP, 'Trip plans')
+    await expect(picture(page)).toHaveCSS('opacity', '1')
+    expect(await shownAt(page)).toBeCloseTo(down, 0)
   } finally {
     await ws.close()
   }

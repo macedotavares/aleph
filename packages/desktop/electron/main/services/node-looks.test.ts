@@ -1,7 +1,8 @@
 // A node's icon and cover (docs/plans/page-icons-and-covers.md): kept in the
 // index from `:ICON:` and `:COVER:`, written back by a save, set and cleared
 // by the service, refused on the nodes that take neither, followed by a
-// rename of the cover's file and counted as a use by the clean-up.
+// rename of the cover's file and counted as a use by the clean-up. A cover's
+// place (part 3b) is kept per block and path, out of the file.
 
 import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -19,7 +20,7 @@ import { createPropertyDefinition } from './property-definitions.js'
 import { getOrCreateTagBlock } from './tag-blocks.js'
 import { relinkAsset } from './asset-links.js'
 import { assetStorageStats } from './assets.js'
-import { nodeLookOf, setNodeCover, setNodeIcon, takesLook } from './node-looks.js'
+import { getCoverPosition, nodeLookOf, setCoverPosition, setNodeCover, setNodeIcon, takesLook } from './node-looks.js'
 
 const STAMP = '[2026-12-16 Wed 09:00]'
 const PAGE = 'aa000000-0000-4000-a000-000000000001'
@@ -138,6 +139,9 @@ describe("setting a node's icon and cover", () => {
         expect(() => {
           setNodeCover(ctx, id, 'assets/meadow.webp')
         }, id).toThrow(/take no icon/)
+        expect(() => {
+          setCoverPosition(ctx, id, 'assets/meadow.webp', 20)
+        }, id).toThrow(/take no icon/)
       }
       expect(takesLook(db, PDF)).toBe(true)
       setNodeIcon(ctx, PDF, '📄')
@@ -161,6 +165,60 @@ describe("a cover's file", () => {
       writeFileSync(join(dir, 'assets', 'river-bend.jpg'), Buffer.alloc(30))
       writeFileSync(join(dir, 'assets', 'orphan.png'), Buffer.alloc(40))
       expect(assetStorageStats(dir, db).unused).toEqual([{ name: 'orphan.png', bytes: 40 }])
+    })
+  })
+})
+
+describe("a cover's place (part 3b, Reposition)", () => {
+  it('starts at the centre, is kept per path to a tenth, and goes back to the centre with null', () => {
+    withCtx((ctx, db) => {
+      expect(getCoverPosition(ctx, PAGE, 'assets/river-bend.jpg')).toBeNull()
+      const before = serializeWorkspace(db)
+      setCoverPosition(ctx, PAGE, 'assets/river-bend.jpg', 23.46)
+      // Out of the file, as a width is.
+      expect(serializeWorkspace(db)).toBe(before)
+      expect(getCoverPosition(ctx, PAGE, 'assets/river-bend.jpg')).toBe(23.5)
+      // Another picture keeps its own place: a cover changed and changed back finds its place again.
+      setCoverPosition(ctx, PAGE, 'assets/dune.png', 80)
+      setNodeCover(ctx, PAGE, 'assets/dune.png')
+      setNodeCover(ctx, PAGE, 'assets/river-bend.jpg')
+      expect(getCoverPosition(ctx, PAGE, 'assets/river-bend.jpg')).toBe(23.5)
+      expect(getCoverPosition(ctx, PAGE, 'assets/dune.png')).toBe(80)
+      setCoverPosition(ctx, PAGE, 'assets/river-bend.jpg', null)
+      expect(getCoverPosition(ctx, PAGE, 'assets/river-bend.jpg')).toBeNull()
+    })
+  })
+
+  it('refuses a place outside 0 to 100 and a path outside assets/, and asks for the sync', () => {
+    withCtx((ctx) => {
+      let asked = 0
+      const counting: Ctx = {
+        ...ctx,
+        requestOrgSync: () => {
+          asked++
+        },
+      }
+      for (const y of [-1, 100.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(() => {
+          setCoverPosition(counting, PAGE, 'assets/river-bend.jpg', y)
+        }, String(y)).toThrow(/from 0 to 100/)
+      }
+      expect(() => {
+        setCoverPosition(counting, PAGE, '../river-bend.jpg', 10)
+      }).toThrow(/picture in assets/)
+      expect(asked).toBe(0)
+      setCoverPosition(counting, PAGE, 'assets/river-bend.jpg', 0)
+      setCoverPosition(counting, PAGE, 'assets/river-bend.jpg', 100)
+      expect(asked).toBe(2)
+    })
+  })
+
+  it('follows a rename of its file', () => {
+    withCtx((ctx) => {
+      setCoverPosition(ctx, PAGE, 'assets/river-bend.jpg', 12)
+      relinkAsset(ctx, 'assets/river-bend.jpg', 'assets/river-at-dusk.jpg')
+      expect(getCoverPosition(ctx, PAGE, 'assets/river-at-dusk.jpg')).toBe(12)
+      expect(getCoverPosition(ctx, PAGE, 'assets/river-bend.jpg')).toBeNull()
     })
   })
 })

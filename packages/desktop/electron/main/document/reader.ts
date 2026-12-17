@@ -87,9 +87,11 @@ export const SETTINGS: readonly SettingsTable[] = [
   { table: 'trash', key: ['block_id'], owner: 'block_id', where: 'root_id IS NULL' },
   { table: 'org_preamble', key: ['id'], owner: null },
   // The folder's `.aleph/` copies (EA13c, §9): a graph node's place, by its
-  // node (a block's id, or `tag:<name>`), and an image's width, by its row.
+  // node (a block's id, or `tag:<name>`), an image's width and a cover's
+  // place in its band, by its row.
   { table: 'graph_node_positions', key: ['node_id'], owner: 'node_id' },
   { table: 'asset_widths', key: ['block_id', 'path'], owner: 'block_id' },
+  { table: 'cover_positions', key: ['block_id', 'path'], owner: 'block_id' },
   // The workspace's settings, a row a setting by its path, each its own
   // owner: two settings changed apart both stand. The Library's view is one
   // of them, and its view row the index's own (`applyLibraryView`).

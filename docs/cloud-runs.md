@@ -25,6 +25,35 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-17, a cover's Reposition (#94, part 3b of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, from b43edb44 to the commit that
+carries this row. The machine: the cloud's container, Linux, Node 24 first on
+the `PATH`, the Linux build in the scratchpad under xvfb.
+
+- `e2e/page-covers.spec.ts`: 3 of 3 pass. The new test covers Reposition. Dragged up,
+  the picture follows the pointer to the place its crop works out; Esc and
+  Cancel put it back at once; the arrow keys move it, Shift by ten, and Enter
+  saves. Save position after a drag keeps the place out of the drawer and in
+  `.aleph/cover-positions.json` a second later, a press outside cancels, and
+  a relaunch shows the place saved. `e2e/page-icons.spec.ts`: 2 of 2 pass.
+  The build these ran on held temporary logs in `workspace-files.ts`'s
+  writer, since taken out; the code otherwise as committed.
+- Unit: `node-looks`, `workspace-files`, `kept-index`, `walk-paths`,
+  `reader-columns`, `writer-role` (a cover's place set alone reaches the
+  other computer and the file, beside the width's case), `trash-view`,
+  `take-away`, `asset-links`, `lib/cover-position`, `document`, `devices`,
+  `open-workspace` and `statement-scans`: all pass.
+- Found on the way, **any machine**: one more step in `layoutOps` (a cover's
+  place) reshuffles `document.test.ts`'s walk, and seed 1 then fails at step
+  329. A field value pointing at a formula row loses its label
+  `=IF(x="203";1;0)` between a save and a load. That's not this change's
+  (caution #1652, with the step that reproduces it). The step was taken back
+  out, and the cover's place is held by `writer-role.test.ts` instead.
+- The spec's first ids (`cv000000-…`) were no UUIDs, and the `.aleph/` copies
+  leave out any id that isn't one: the place reached the index and never
+  its file. The spec now uses hex ids.
+
 ## 2026-12-16, a page's cover (#94, part 3a of the icons and covers)
 
 Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that

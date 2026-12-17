@@ -1,12 +1,14 @@
 // The workspace's own copies of what the index keeps beside the org file
-// (V2, docs/plans/v2-self-contained-workspace.md): image rows' widths and the
-// workspace's settings, each a file in the folder's `.aleph/`, so a new Mac or
+// (V2, docs/plans/v2-self-contained-workspace.md): image rows' widths, covers'
+// places and the workspace's settings, each a file in the folder's `.aleph/`, so a new Mac or
 // a moved folder finds them. The trash has a file of its own since EA4,
 // `.aleph/trash.org` (`workspace-trash.ts`), and the Graph's places 64 since
 // EA14d's part 5, `.aleph/graph-places/` (`graph-places.ts`), which the
 // session's writer here drives.
 //
 //   .aleph/image-widths.json     { "<block id>": { "assets/<file>": px } }
+//   .aleph/cover-positions.json  { "<block id>": { "assets/<file>": 0 to 100 } }
+//                                (docs/plans/page-icons-and-covers.md, 3b)
 //   .aleph/settings.json         the workspace's settings, once a session
 //                                keeps them in its index (EA13c)
 //
@@ -55,6 +57,7 @@ import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, settingsEqual, type WorkspaceSetting
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
+import { quoteIdent } from './db/sql.js'
 import { askAway, cloudPlaceholder, onlineOnlyFile, stampsOf } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
@@ -76,13 +79,14 @@ interface PositionRow {
   updated_at: number
 }
 
+/** A number kept for an image in a block, in the column `C`: its width, or a cover's place. */
+type ImageRow<C extends string> = { block_id: string; path: string; updated_at: number } & Record<C, number>
+
 /** The width an image in a block was resized to. */
-export interface WidthRow {
-  block_id: string
-  path: string
-  width: number
-  updated_at: number
-}
+type WidthRow = ImageRow<'width'>
+
+/** Where a cover's band stands on its picture, from 0 (its top) to 100 (its bottom). */
+type CoverPositionRow = ImageRow<'y'>
 
 /** What this Mac last wrote or read of a file. */
 export interface FileRecord {
@@ -160,49 +164,64 @@ export function objectText(entries: Array<[string, string]>): string {
   return `{\n${entries.map(([k, v]) => `  ${JSON.stringify(k)}: ${v}`).join(',\n')}\n}\n`
 }
 
-export const WIDTHS: Copy<WidthRow> = {
-  name: 'image-widths.json',
-  parse(raw, now) {
-    if (!isObject(raw)) return null
-    const rows: WidthRow[] = []
-    for (const [id, paths] of Object.entries(raw)) {
-      if (!isUuid(id) || !isObject(paths)) continue
-      for (const [path, px] of Object.entries(paths)) {
-        if (path !== '' && finite(px)) rows.push({ block_id: id, path, width: Math.round(px), updated_at: now })
+/**
+ * The copy of a table that keeps a number per image in a block (`table`'s
+ * `column`), as `{ "<block id>": { "<path>": n } }`, each number as `keep`
+ * leaves it: an image's width, a cover's place.
+ */
+function perImageCopy<C extends string>(name: string, table: string, column: C, keep: (n: number) => number): Copy<ImageRow<C>> {
+  const row = (block_id: string, path: string, n: number, updated_at: number) =>
+    ({ block_id, path, updated_at, [column]: keep(n) }) as ImageRow<C>
+  return {
+    name,
+    parse(raw, now) {
+      if (!isObject(raw)) return null
+      const rows: Array<ImageRow<C>> = []
+      for (const [id, paths] of Object.entries(raw)) {
+        if (!isUuid(id) || !isObject(paths)) continue
+        for (const [path, n] of Object.entries(paths)) {
+          if (path !== '' && finite(n)) rows.push(row(id, path, n, now))
+        }
       }
-    }
-    return unlessForeign(raw, rows)
-  },
-  render(rows) {
-    const byBlock = new Map<string, Array<[string, string]>>()
-    for (const r of rows) {
-      if (!isUuid(r.block_id) || r.path === '' || !finite(r.width)) continue
-      const paths = byBlock.get(r.block_id) ?? []
-      paths.push([r.path, String(Math.round(r.width))])
-      byBlock.set(r.block_id, paths)
-    }
-    return objectText(
-      [...byBlock].map(([id, paths]) => [
-        id,
-        `{${paths.sort(byKey).map(([path, px]) => `${JSON.stringify(path)}: ${px}`).join(', ')}}`,
-      ]),
-    )
-  },
-  rows: db => db.prepare('SELECT block_id, path, width, updated_at FROM asset_widths').all() as WidthRow[],
-  key: r => `${r.block_id}\u0000${r.path}`,
-  same: (a, b) => a.width === b.width,
-  put: db => {
-    const put = db.prepare(
-      'INSERT INTO asset_widths (block_id, path, width, updated_at) VALUES (?, ?, ?, ?) ' +
-        'ON CONFLICT(block_id, path) DO UPDATE SET width = excluded.width, updated_at = excluded.updated_at',
-    )
-    return r => put.run(r.block_id, r.path, r.width, r.updated_at)
-  },
-  remove: db => {
-    const remove = db.prepare('DELETE FROM asset_widths WHERE block_id = ? AND path = ?')
-    return r => remove.run(r.block_id, r.path)
-  },
+      return unlessForeign(raw, rows)
+    },
+    render(rows) {
+      const byBlock = new Map<string, Array<[string, string]>>()
+      for (const r of rows) {
+        const n: number = r[column]
+        if (!isUuid(r.block_id) || r.path === '' || !finite(n)) continue
+        const paths = byBlock.get(r.block_id) ?? []
+        paths.push([r.path, String(keep(n))])
+        byBlock.set(r.block_id, paths)
+      }
+      return objectText(
+        [...byBlock].map(([id, paths]) => [
+          id,
+          `{${paths.sort(byKey).map(([path, n]) => `${JSON.stringify(path)}: ${n}`).join(', ')}}`,
+        ]),
+      )
+    },
+    rows: db => db.prepare(`SELECT block_id, path, ${quoteIdent(column)}, updated_at FROM ${quoteIdent(table)}`).all() as Array<ImageRow<C>>,
+    key: r => `${r.block_id}\u0000${r.path}`,
+    same: (a, b) => a[column] === b[column],
+    put: db => {
+      const put = db.prepare(
+        `INSERT INTO ${quoteIdent(table)} (block_id, path, ${quoteIdent(column)}, updated_at) VALUES (?, ?, ?, ?) ` +
+          `ON CONFLICT(block_id, path) DO UPDATE SET ${quoteIdent(column)} = excluded.${quoteIdent(column)}, updated_at = excluded.updated_at`,
+      )
+      return r => put.run(r.block_id, r.path, r[column], r.updated_at)
+    },
+    remove: db => {
+      const remove = db.prepare(`DELETE FROM ${quoteIdent(table)} WHERE block_id = ? AND path = ?`)
+      return r => remove.run(r.block_id, r.path)
+    },
+  }
 }
+
+export const WIDTHS = perImageCopy('image-widths.json', 'asset_widths', 'width', Math.round)
+
+/** A cover's place, to a tenth of a percent, within its band's range (`node-looks.ts`). */
+export const COVER_POSITIONS = perImageCopy('cover-positions.json', 'cover_positions', 'y', n => Math.round(Math.min(100, Math.max(0, n)) * 10) / 10)
 
 /** The workspace's settings (EA13c): a row a setting, the file as `workspace-settings.ts` writes it. */
 const SETTINGS_COPY: Copy<SettingRow> = {
@@ -343,21 +362,24 @@ function replaceRows<R>(db: Database, copy: Copy<R>, rows: readonly R[]): void {
   })()
 }
 
-/** The two files as an open found them. */
+/** The three files as an open found them. */
 export interface FoundCopies {
   widths: Found<WidthRow>
+  covers: Found<CoverPositionRow>
   settings: Found<SettingRow>
 }
 
 function eachCopy(found: FoundCopies, fn: <R>(copy: Copy<R>, found: Found<R>) => void): void {
   fn(WIDTHS, found.widths)
+  fn(COVER_POSITIONS, found.covers)
   fn(SETTINGS_COPY, found.settings)
 }
 
-/** The two files in `folder`, read for an open; an unreadable one is logged. */
+/** The three files in `folder`, read for an open; an unreadable one is logged. */
 export function readCopies(folder: string, now: number): FoundCopies {
   const found: FoundCopies = {
     widths: readCopy(folder, WIDTHS, now),
+    covers: readCopy(folder, COVER_POSITIONS, now),
     settings: readCopy(folder, SETTINGS_COPY, now),
   }
   eachCopy(found, (copy, f) => {
@@ -372,18 +394,21 @@ export interface LocalCopies {
   /** A node's own place, a drag's, which the shared document keeps: the old index's (EA14d, part 5). */
   positions: PositionRow[]
   assetWidths: WidthRow[]
+  /** None from an index made before covers' places were kept in it. */
+  coverPositions: CoverPositionRow[]
   /** None from an index made before the settings were kept in it. */
   settings: SettingRow[]
   records: ReadonlyMap<string, FileRecord>
 }
 
 /** The copies a rebuild seeds before its load: the old index's, as the open's rules leave them. */
-export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyRules): Pick<LocalCopies, 'positions' | 'assetWidths' | 'settings'> {
+export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyRules): Pick<LocalCopies, 'positions' | 'assetWidths' | 'coverPositions' | 'settings'> {
   const last = (name: string) => local.records.get(name) ?? null
   const held = <R>(copy: Copy<R>, f: Found<R>) => heldBy(copy.name, f, last(copy.name), rules)
   return {
     positions: [...local.positions],
     assetWidths: reconciled(local.assetWidths, last(WIDTHS.name), held(WIDTHS, found.widths)),
+    coverPositions: reconciled(local.coverPositions, last(COVER_POSITIONS.name), held(COVER_POSITIONS, found.covers)),
     settings: reconciled(local.settings, last(SETTINGS_COPY.name), held(SETTINGS_COPY, found.settings)),
   }
 }
@@ -392,12 +417,14 @@ export function seedCopies(local: LocalCopies, found: FoundCopies, rules?: CopyR
 export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRules): void {
   const records = readRecords(db)
   const last = (name: string) => records.get(name) ?? null
-  replaceRows(db, WIDTHS, reconciled(WIDTHS.rows(db), last(WIDTHS.name), heldBy(WIDTHS.name, found.widths, last(WIDTHS.name), rules)))
-  replaceRows(db, SETTINGS_COPY, reconciled(SETTINGS_COPY.rows(db), last(SETTINGS_COPY.name), heldBy(SETTINGS_COPY.name, found.settings, last(SETTINGS_COPY.name), rules)))
+  const take = <R>(copy: Copy<R>, f: Found<R>) => {
+    replaceRows(db, copy, reconciled(copy.rows(db), last(copy.name), heldBy(copy.name, f, last(copy.name), rules)))
+  }
+  eachCopy(found, take)
 }
 
 /**
- * The open's last step: a width whose block the index no longer holds goes
+ * The open's last step: a width or a cover's place whose block the index no longer holds goes
  * (a trashed block keeps its rows since EA4); then each file is written
  * where the index's copy differs from it, and recorded. An unreadable file loses its
  * record and waits: the session's first write replaces it. A file a
@@ -407,8 +434,9 @@ export function reconcileKept(db: Database, found: FoundCopies, rules?: CopyRule
 export function settleCopies(db: Database, folder: string, found: FoundCopies, now: number, rules?: CopyRules): void {
   try {
     db.prepare('DELETE FROM asset_widths WHERE block_id NOT IN (SELECT id FROM blocks)').run()
+    db.prepare('DELETE FROM cover_positions WHERE block_id NOT IN (SELECT id FROM blocks)').run()
   } catch (err) {
-    console.error('[workspace] the widths of blocks gone could not be dropped:', err)
+    console.error('[workspace] the widths and covers’ places of blocks gone could not be dropped:', err)
   }
   const records = readRecords(db)
   eachCopy(found, (copy, read) => {
@@ -505,7 +533,7 @@ function writeCopy<R>(
 
 /** The function the triggers call, and what each table's change marks. */
 const CHANGED = 'aleph_copy_changed'
-const HEARD = ['asset_widths', 'workspace_settings'] as const
+const HEARD = ['asset_widths', 'cover_positions', 'workspace_settings'] as const
 const EVENTS = ['insert', 'update', 'delete'] as const
 
 /** The Graph's places' 64 files (`graph-places.ts`), as the copies' writer drives them. */
@@ -524,7 +552,7 @@ export interface PlacesFiles {
 }
 
 /**
- * The files beside a session's index: image widths, the settings and the
+ * The files beside a session's index: image widths, covers' places, the settings and the
  * Graph's places, a second after their last change. Temporary triggers hear
  * each change, as the org writer's do (`org-sync/org-writer.ts`), and go
  * with the connection. Nothing here throws: a file that can't be written is
@@ -584,7 +612,7 @@ export class WorkspaceCopies {
     }
   }
 
-  /** Image widths', the settings' and the places' files, when they changed; the wait ends. Another computer writing the files, they wait for this one to take the role. */
+  /** Image widths', covers' places', the settings' and the Graph's places' files, when they changed; the wait ends. Another computer writing the files, they wait for this one to take the role. */
   flushLayout(now: number = Date.now()): void {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
@@ -593,8 +621,9 @@ export class WorkspaceCopies {
     this.places?.flush()
     if (this.role !== undefined && !this.role.writes()) return
     const widths = writeCopy(this.db, this.folder, WIDTHS, now, this.role)
+    const covers = writeCopy(this.db, this.folder, COVER_POSITIONS, now, this.role)
     const settings = writeCopy(this.db, this.folder, SETTINGS_COPY, now, this.role)
-    if (widths && settings && this.places?.changed() !== true) this.layoutChanged = false
+    if (widths && covers && settings && this.places?.changed() !== true) this.layoutChanged = false
   }
 
   /** The places' files, at the close or a switch: written now. */

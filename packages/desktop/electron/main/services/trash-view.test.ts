@@ -29,6 +29,7 @@ import { dissolveLibraryNode } from './library-dissolve.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, readTrashWindows } from './trash-view.js'
 import { setAssetWidth } from './asset-widths.js'
+import { setCoverPosition } from './node-looks.js'
 import { pruneWorkspaceIndexes } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 
@@ -249,23 +250,29 @@ describe('the Trash view', () => {
     expect(existsSync(join(root, 'workspace', '.aleph', 'trash.json'))).toBe(false)
   })
 
-  it('takes the widths of what Delete for good and Empty trash delete', () => {
+  it('takes the widths and covers’ places of what Delete for good and Empty trash delete', () => {
     let s = start()
     let ctx = present(s.getCtx())
     setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
     setAssetWidth(ctx, CHILD, 'assets/c.png', 100)
     setAssetWidth(ctx, OTHER, 'assets/b.png', 200)
+    setCoverPosition(ctx, NOTE, 'assets/a.png', 30)
+    setCoverPosition(ctx, OTHER, 'assets/b.png', 70)
     trashBlock(ctx, NOTE)
     trashBlock(ctx, OTHER)
     s = relaunch()
     ctx = present(s.getCtx())
     const widths = () => ctx.db.prepare('SELECT block_id FROM asset_widths ORDER BY 1').pluck().all()
-    // In the trash, each keeps its width for a restore, the rows under it too.
+    const covers = () => ctx.db.prepare('SELECT block_id FROM cover_positions ORDER BY 1').pluck().all()
+    // In the trash, each keeps its width and its cover's place for a restore, the rows under it too.
     expect(widths()).toEqual([NOTE, CHILD, OTHER])
+    expect(covers()).toEqual([NOTE, OTHER])
     deleteForGood(ctx, [NOTE])
     expect(widths()).toEqual([OTHER])
+    expect(covers()).toEqual([OTHER])
     emptyTrash(ctx)
     expect(widths()).toEqual([])
+    expect(covers()).toEqual([])
   })
 
   it('leaves an empty node out, and shows duplicates from one place as one', () => {

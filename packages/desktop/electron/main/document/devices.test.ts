@@ -707,7 +707,7 @@ function loadsAsSaved(db: Ctx['db']): string[] {
   const loaded = openDatabase(join(root, 'index'))
   try {
     loadWorkspace(loaded, saved.text, { zone: hostTimeZone(), trash: renderTrash(db, saved.written).text })
-    return differences(indexState(loaded), indexState(db)).filter(l => !/^settings (graph_node_positions|asset_widths|workspace_settings):/.test(l))
+    return differences(indexState(loaded), indexState(db)).filter(l => !/^settings (graph_node_positions|asset_widths|cover_positions|workspace_settings):/.test(l))
   } finally {
     loaded.close()
     rmSync(root, { recursive: true, force: true })

@@ -156,7 +156,7 @@ export function graphOf(db: Database) {
     'SELECT block_id, source_id FROM block_template_declines ORDER BY 1, 2',
   ).map(r => `${r.block_id} declines ${r.source_id}`)
   // The trash whole, to the minute the trash file keeps when each went
-  // (EA4), and the Graph's places and widths: a fresh index reads them from
+  // (EA4), and the Graph's places, widths and covers' places: a fresh index reads them from
   // the folder (V2). A place by its node, a drawn node's own over its
   // layout's, and the own places of nodes not drawn: a fresh index takes a
   // drawn node's as its layout (EA14d, part 5).
@@ -174,6 +174,9 @@ export function graphOf(db: Database) {
   const widths = all<{ block_id: string; path: string; width: number }>(
     'SELECT block_id, path, width FROM asset_widths ORDER BY 1, 2',
   ).map(r => `${r.block_id} ${r.path} ${r.width}`)
+  const covers = all<{ block_id: string; path: string; y: number }>(
+    'SELECT block_id, path, y FROM cover_positions ORDER BY 1, 2',
+  ).map(r => `${r.block_id} ${r.path} ${r.y}`)
   // A trail's question (TQ3), as its drawer names it.
   const trails = all<Record<string, unknown>>(
     'SELECT block_id, from_id, from_label, to_id, to_label FROM block_trails ORDER BY 1',
@@ -286,6 +289,7 @@ export function graphOf(db: Database) {
     trash,
     positions,
     widths,
+    covers,
     settings,
     search: { step: found('step'), detail: found('detail'), ana: found('Ana') },
   }

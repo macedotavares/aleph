@@ -180,6 +180,8 @@ export const CHANNELS: Record<string, ChannelUse> = {
   list_node_icons: READ,
   set_node_icon: on('id', x => ({ icon: x['icon'] })),
   set_node_cover: on('id', x => ({ path: x['path'] })),
+  get_cover_position: READ,
+  set_cover_position: on('id', x => ({ path: x['path'], y: x['y'] ?? null })),
   get_clippings_tag: READ,
   get_calendar_tags: READ,
   get_drawn_template: READ,

@@ -131,10 +131,10 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
  * Wipe and rebuild every org-derived table from `content`, and from the
  * trash file's text when given.
  *
- * `graph_node_positions` and `asset_widths` deliberately survive, and so
- * does `trash` when no trash file is given. Wiping trash would un-delete
- * every soft-deleted block on each reload, which is the historic
- * pill-resurrection bug.
+ * `graph_node_positions`, `asset_widths` and `cover_positions` deliberately
+ * survive, and so does `trash` when no trash file is given. Wiping trash
+ * would un-delete every soft-deleted block on each reload, which is the
+ * historic pill-resurrection bug.
  */
 function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
   const now = opts.now ?? Date.now()

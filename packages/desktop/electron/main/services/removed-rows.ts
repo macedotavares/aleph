@@ -39,6 +39,7 @@ const bareRowSql = (children: string) => `
      AND NOT EXISTS (SELECT 1 FROM block_search_queries WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM block_trails WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM asset_widths WHERE block_id = b.id)
+     AND NOT EXISTS (SELECT 1 FROM cover_positions WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM property_definitions WHERE id = b.id)
      AND NOT ${inFieldSql('b.id')}
      AND NOT EXISTS (SELECT 1 FROM block_links WHERE target = b.id)`
