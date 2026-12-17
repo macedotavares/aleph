@@ -35,7 +35,7 @@ vi.mock('./RevealGate.js', async (importOriginal) => {
     },
   }
 })
-import { NavigationProvider, jumpPathFrom, jumpPlace, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
+import { FADE_HOLD_MS, NavigationProvider, jumpPathFrom, jumpPlace, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
 import { useKeptTabs } from '../hooks/useKeptTabs.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
@@ -649,6 +649,40 @@ describe('crossFade', () => {
     act(() => { nav().crossFade(() => { ran.push(3) }, { step: true }) })
     expect(started).toHaveLength(2)
     expect(fading()).toBe(true)
+  })
+
+  // A view transition draws no frame until its update settles, and Chromium
+  // gives it up only after 4 s: a layout's switch that waited on a frame held
+  // the window that long (backlog #1646). However long the update takes, the
+  // fade lets the window go at its bound.
+  it('lets the window go at FADE_HOLD_MS when the update never settles', async () => {
+    const { nav } = mount()
+    act(() => { nav().crossFade(() => new Promise<void>(() => {})) })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let released = false
+      void Promise.resolve(present(started[0]).callback()).then(() => { released = true })
+      await vi.advanceTimersByTimeAsync(FADE_HOLD_MS - 10)
+      expect(released).toBe(false)
+      await vi.advanceTimersByTimeAsync(20)
+      expect(released).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lets the window go as soon as a quick update and its view have landed, well before the bound', async () => {
+    const { nav } = mount()
+    act(() => { nav().crossFade(async () => { await Promise.resolve() }) })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let released = false
+      void Promise.resolve(present(started[0]).callback()).then(() => { released = true })
+      await vi.advanceTimersByTimeAsync(10)
+      expect(released).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps both of two plain switches in a row, in order, the second skipping the first', async () => {
