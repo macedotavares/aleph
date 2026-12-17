@@ -220,7 +220,7 @@ test('Cmd+. hoists with the caret in the title; Cmd+Shift+. returns to the row',
   }
 })
 
-test("the title's menu is the row's menu", async () => {
+test("the title's menu is the row's menu, but for Put under a new row (backlog #1577)", async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
@@ -232,7 +232,7 @@ test("the title's menu is the row's menu", async () => {
 
     await hoist(page, 'Reading list')
     await title(page).click({ button: 'right' })
-    expect(await menuEntries(page)).toEqual(rowEntries)
+    expect(await menuEntries(page)).toEqual(rowEntries.filter((entry) => entry !== 'Put under a new row'))
   } finally {
     await ws.close()
   }
@@ -298,22 +298,15 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
   }
 })
 
-test('Put under a new row from the title keeps the page, and its path runs through the new row', async () => {
+test('the title’s menu has no Put under a new row, and keeps Unwrap', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
-    const crumbs = page.locator('.breadcrumb-bar .crumb')
-    const before = await crumbs.count()
     await title(page).click({ button: 'right' })
-    await page.locator('.block-context-menu-item', { hasText: 'Put under a new row' }).click()
-
-    await expect(title(page)).toHaveText('Reading list')
-    await expect(text(page, 'Dune')).toBeVisible()
-    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toMatch(/\*\*\* ?\n\*\*\*\* Reading list\n\*\*\*\*\* Dune\n\*\*\*\*\* Hyperion\n\*\*\* Ideas/)
-    // One crumb more: the new row stands between the Notebook and the page.
-    await expect(crumbs).toHaveCount(before + 1)
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Unwrap' })).toHaveCount(1)
+    await expect(page.locator('.block-context-menu-item', { hasText: 'Put under a new row' })).toHaveCount(0)
   } finally {
     await ws.close()
   }

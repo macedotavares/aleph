@@ -102,8 +102,8 @@ interface WrapEntriesArgs {
   tags: number
   /** Where a refused gesture rings (`ringRowBell`). */
   bellFrom: () => Element | null
-  /** After the wrap, with the row it made. */
-  onWrapped: (made: BlockWithPlacement) => void
+  /** After the wrap, with the row it made; absent, the menu offers no Put under a new row (a page's title, backlog #1577). */
+  onWrapped?: ((made: BlockWithPlacement) => void) | undefined
   /** After the unwrap: the block is gone. */
   onUnwrapped?: (() => void) | undefined
 }
@@ -121,12 +121,15 @@ export function useWrapEntries({ row, selection, hasRows, places, tags, bellFrom
 } {
   const { wrap, unwrap } = useWrapRows()
   if (row === null) return { onWrap: undefined, onUnwrap: undefined }
-  const onWrap = () => {
-    void wrap(selection !== null ? selection() : [row]).then((made) => {
-      if (made === null) ringRowBell(bellFrom())
-      else onWrapped(made)
-    })
-  }
+  const onWrap =
+    onWrapped === undefined
+      ? undefined
+      : () => {
+          void wrap(selection !== null ? selection() : [row]).then((made) => {
+            if (made === null) ringRowBell(bellFrom())
+            else onWrapped(made)
+          })
+        }
   const unwraps = selection === null && hasRows && places <= 1 && tags === 0
   const onUnwrap = unwraps
     ? () => {

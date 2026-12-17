@@ -3763,11 +3763,10 @@ that stands in one place and carries no tag: a clone's rows are every
 place's, and a tag's Template rows are the tag's. Each is one undo step,
 offered where Duplicate is (a row of the tree, not a tag, a field, a day or
 the Library's top), and neither is in the window's rules at the key: both go
-the main process's way. A page's title offers both on the row it stands for,
-on the same terms, since the title's menu is the row's (backlog #1550): put
-under a new row, the page stays on its node and the trail runs through the
-new row, as after Move to…; unwrapped, the node is gone, and the page goes
-to its parent, where its rows now stand, as after Delete.
+the main process's way. A page's title offers Unwrap on the row it stands for,
+on the same terms (backlog #1550): the node is gone, and the page goes to its
+parent, where its rows now stand, as after Delete. It offers no Put under a
+new row, which a page has no use for (backlog #1577, 2026-12-12).
 
 On a pill, the menu opens with Edit label and, after it, "Set as <field>"
 for each of the row's fields that accept the pill's node (FD1, 2026-10-09,

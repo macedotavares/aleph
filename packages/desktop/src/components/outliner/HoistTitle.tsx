@@ -227,24 +227,21 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
     taskCmdEnterRef,
     taskPrefixRef,
   })
-  // Where the row offers Duplicate, Put under a new row and Unwrap: not on a
+  // Where the row offers Duplicate and Unwrap: not on a
   // Library entry, a tag, a definition or a calendar label.
   const copyable =
     row !== null && parentId !== LIBRARY_BLOCK_ID && parentId !== TAGS_BLOCK_ID && role.role !== 'calendar' && role.role !== 'property-definition'
-  // The row's Put under a new row and Unwrap, on the row the title stands
-  // for. Wrapped, the page stays on the block and its path runs through the
-  // new row, as after Move to…; unwrapped, the block is gone, and the page
-  // goes to its parent, as after Delete, where its rows now stand.
-  const { onWrap, onUnwrap } = useWrapEntries({
+  // The row's Unwrap, on the row the title stands for: the block is gone, and
+  // the page goes to its parent, as after Delete, where its rows now stand. The
+  // title's menu has no Put under a new row (backlog #1577, the user's answer
+  // of 2026-12-12: a page has no use for it).
+  const { onUnwrap } = useWrapEntries({
     row: copyable && parentId !== null ? { placementId: row.placement.id, blockId, parentId } : null,
     selection: null,
     hasRows: (row?.facts?.children ?? 0) > 0,
     places: row?.facts?.places ?? 0,
     tags: tags.length,
     bellFrom: () => wrapperRef.current,
-    onWrapped: (made) => {
-      onRelocated(made.block.id)
-    },
     onUnwrapped: onDeleted,
   })
   // A title a hoist brought (lib/hoist-morph.ts) flies in from its row
@@ -532,7 +529,6 @@ export const HoistTitle = React.forwardRef(function HoistTitle(
                 }
               : undefined
           }
-          onWrap={onWrap}
           onUnwrap={onUnwrap}
           pill={menuPill}
           editorRef={ref}
