@@ -20,8 +20,8 @@ export function atomsInRange(range: Range): HTMLElement[] {
   for (const atom of root.querySelectorAll<HTMLElement>(ATOMS)) {
     if (!range.intersectsNode(atom)) continue
     if (atom.contains(range.startContainer) || atom.contains(range.endContainer)) continue
-    // A pill in a reference's chip: the chip takes the band, once (backlog #1562); open, its pills take their own (#1640).
-    if (atom.parentElement?.closest('.formula-field:not(.is-open)') != null) continue
+    // A pill in a closed chip (a reference's, a sentence's formula): the chip takes the band, once (backlog #1562, #1653); open, its pills take their own (#1640).
+    if (atom.parentElement?.closest('.formula-field:not(.is-open), .inline-formula:not(.is-open)') != null) continue
     atoms.push(atom)
   }
   return atoms

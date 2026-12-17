@@ -21,6 +21,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
 import { colourDistance, inkIn, mainColour, pixelsIn, textInk, type Ink, type Pixels } from './ink.js'
+import { bandAt, bandGaps, gapRuns } from './selection-band.js'
 import { heading } from '../test-support/org-headings.js'
 import {
   SALE_A,
@@ -285,6 +286,31 @@ test('a selection’s band covers a chip once; a copy carries its text form, and
     await expect.poll(() => typedText(page)).toBe('=[@price]*[@quantity]+[@price]')
     await page.keyboard.press('Escape')
     await expect.poll(() => file(ws.dir)).toContain(`**** ${TOTAL_FORMULA}+[@${PRICE_LINK}]\n`)
+  })
+})
+
+test('a range selection across a formula with reference chips is one even band, the line’s height, in both themes', async () => {
+  await withWorkspace(withTotal(TOTAL_FORMULA), async (page) => {
+    await editTotal(page)
+    const editor = formulaEditor(page)
+    await editor.evaluate((el) => {
+      getSelection()?.setBaseAndExtent(el, 0, el, el.childNodes.length)
+    })
+    await page.waitForTimeout(400)
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await page.waitForTimeout(300)
+      const reading = await bandGaps(page, editor)
+      const chip = present(await chipsIn(page).first().boundingBox())
+      const inChip = await bandAt(page, editor, chip.x + chip.width / 2)
+      console.log(
+        `${theme}: ${reading.columns} columns, ${reading.gaps.length} gaps${reading.gaps.length > 0 ? ` (${gapRuns(reading.gaps).join('; ')})` : ''}; ` +
+          `the band in a chip's column from ${inChip.top.toFixed(2)} px, ${inChip.height.toFixed(2)} px high, on a ${reading.lineHeight} px line`,
+      )
+      expect(gapRuns(reading.gaps), theme).toEqual([])
+    }
   })
 })
 

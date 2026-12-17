@@ -458,3 +458,25 @@ For the user's Aleph once it is rebuilt. The main session walks these steps on a
 
 
 - **Decided without the user (2026-12-17, overnight, the recommended answers):** keep the chips' ground as it is (section 6, 1) and cross a value pill in one press (section 6, 2). Each other answer is a follow-up item.
+
+## As built (2026-12-17)
+
+Built as written, steps 1 to 9, the D-number D163.
+
+**Step 1, on the build from main before any change** (`e2e/selection-band.ts`):
+- The formula row `total`, light and dark: 252 columns, no gap; the band from the line's top, 22.50 px high on a 22.5 px line, in a pill's column and on the text. `wide` wrapped on two lines: 1,169 columns, no gap, in both themes. The test passed, as expected.
+- The property's formula with two reference chips, light: 200 columns, gaps at the top and the bottom in both chips' columns (x 460.5 to 541.5 and 549.5 to 652.5); in a chip's column the band ran from 1.50 px below the line's top, 19.50 px high. The test failed, as expected, on the light theme, so dark was not read.
+
+**Step 2, before the CSS:** the look test, the pixel test (on its colour: the room read the row's white, 0.051 from `--accent-wash`) and the sentence-and-title test failed there. **The hover test passed there:** today's `[data-formula-value]:hover` rule already underlines a valued link in `--accent`, so on `double` (which has a value) the test can't tell the builds apart. It stays as a hold on the new rule.
+
+**Steps 3 to 5 went into one scratch build.** The selection's rules and the `atomsInRange` change apply only while a selection covers a pill, and step 2's tests make none, so their checks ran on the same build.
+
+**Step 4, after the change:** `total`, light and dark: 279 columns, no gap, the band from the line's top and 22.50 px high in a pill's column and on the text; the band over a pill 198,203,240 (light) and 74,80,132 (dark) against 214,217,242 and 70,76,119 on the text. `wide` now wraps on three lines (the pills are wider): 1,287 columns, no gap, in both themes. The reference chips: 200 columns, no gap, the band from the line's top and 22.50 px high in a chip's column, in both themes.
+
+**Step 2's pixel test, after:** light and dark, the value against the digits −0.25 px; the ground's extent in the pill's side room 18.00 px, its centre against the digits −0.34 px (bound 0.75); the ground 0.000 from `--accent-wash`, 0.051 (light) and 0.048 (dark) from the row's; the value's ink 0.304 and 0.269 from the pill's ground; the cell 26.50 px on a 22.5 px line.
+
+**Beyond the plan's one export**, `e2e/selection-band.ts` also exports `bandAt` (the band's top and height in one column, for the numbers above) and `gapRuns` (gaps as runs of columns, for a readable failure).
+
+**Section 4's run:** the ten specs, 121 tests, passed in 7.2 minutes on the scratch build; `formula-in-a-sentence`'s pill value read 0.25 px from the body's digits in both themes with the new clip.
+
+**Try it, walked on the scratch build:** every step does what section 7 says. One wording note for step 5: from the end of the formula the first ← crosses only the zero-width space after the last pill, the second crosses `Aqueloutro 40` in one press, and the third crosses `/`, so after three presses the caret sits after `Aquilo 30` and Backspace takes it whole.

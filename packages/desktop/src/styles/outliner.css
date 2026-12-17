@@ -624,31 +624,38 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
 .formula-error-words {
   color: var(--ink-muted);
 }
-/* While editing: the result faint after the formula, and each link's value
-   faint after the link, drawn here so nothing enters the text; in a formula
-   row, and in a sentence's formula while it is open (FX5 2.24). The link
-   keeps its line as an underline, which an inline-block's text doesn't take,
-   so the value stands outside it. */
+/* While editing: the result faint after the formula (FX2, FX5 2.24). */
 .formula-result {
   margin-inline-start: var(--space-2);
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.block-title-cell.is-formula .inline-link[data-formula-value],
-.inline-formula.is-open .inline-link[data-formula-value] {
-  border-bottom-color: transparent;
+/* A link in a formula's text (backlog #1653, design-system D163): one pill
+   on a reference chip's ground (D159), the node's name in the pill's ink and,
+   while the formula is edited, its value faint after it, drawn here from
+   `data-formula-value` (lib/formula-link-values.ts) so nothing enters the
+   text. A decoration of the one pill (rule §10): its box is its glyph box,
+   so the line keeps its height. Hover draws the link's line under the name;
+   the value, an inline block, takes none. A reference chip's own pills are
+   the chip's and stay out. Every state changes at once (motion rules 1, 2
+   and 6). */
+:is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link:not(.formula-field .inline-link) {
+  background-color: var(--accent-wash);
+  border-bottom: none;
+  padding-bottom: 0;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-xs);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+:is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link:not(.formula-field .inline-link, [data-trashed='true']):hover {
   text-decoration-line: underline;
-  text-decoration-color: var(--link-edge, var(--accent-edge));
+  text-decoration-color: var(--link-tint, var(--accent));
   text-underline-position: under;
   text-underline-offset: var(--link-pad);
 }
-.block-title-cell.is-formula .inline-link[data-formula-value]:hover,
-.inline-formula.is-open .inline-link[data-formula-value]:hover {
-  text-decoration-color: var(--link-tint, var(--accent));
-}
-.block-title-cell.is-formula .inline-link[data-formula-value]::after,
-.inline-formula.is-open .inline-link[data-formula-value]::after {
+:is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link[data-formula-value]::after {
   content: attr(data-formula-value);
   display: inline-block;
   margin-inline-start: var(--space-1);
@@ -2667,6 +2674,22 @@ code.inline-code {
 .inline-link[data-in-selection='wrapped'] {
   background-image: linear-gradient(var(--selection), var(--selection));
 }
+/* A formula's pill and a reference chip in a selection (backlog #1653,
+   D163): each box grows to its line while covered, square, by half the
+   leading above and below its glyph box (the highlight's rule, D47; inline
+   padding moves no text), and the band lies over its ground, as over a
+   chip's fill (D56). The band then runs at the line's height through the
+   text and every chip, on each line of a wrapped one; the link's positioned
+   band stands aside. At once (motion rule 6). */
+:is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link[data-in-selection]:not(.formula-field .inline-link),
+.formula-field[data-in-selection] {
+  background-image: linear-gradient(var(--selection), var(--selection));
+  padding-block: max(0px, calc((1lh - 1em * var(--font-text-box)) / 2));
+  border-radius: 0;
+}
+:is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link[data-in-selection]:not(.formula-field .inline-link)::before {
+  content: none;
+}
 
 /* A selected row's fill (D32) over its chips, as over its text: the chip's
    own fill would otherwise read as a hole in the row's. */
@@ -3515,8 +3538,9 @@ span.file-chip-thumb {
    and a selection's band, and stops where the room starts, so the line
    stops at the text. Its foot sits on the baseline past the line and the
    room under the text (`--link-pad`). A row resting as a pill is the node,
-   no link to it, and draws none. */
-.inline-link[data-clipping]:not(.is-virtual-pill .inline-link) {
+   no link to it, and draws none. A link in a formula's text is its pill
+   (D163) and draws no mark: the mark's room would cut its ground. */
+.inline-link[data-clipping]:not(.is-virtual-pill .inline-link, :is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link) {
   border-right: 0.85em solid transparent;
   background: linear-gradient(color-mix(in oklab, currentColor 70%, transparent) 0 0)
     right 0 bottom calc(1em * var(--font-descent) + var(--link-pad) + 1px) / 0.7em 0.7em no-repeat border-box;
@@ -3531,7 +3555,7 @@ span.file-chip-thumb {
 }
 /* A wrapped link's selection band is its background (D56): the mark keeps
    its layer above it, and the band stays off the mark's room. */
-.inline-link[data-clipping][data-in-selection='wrapped']:not(.is-virtual-pill .inline-link) {
+.inline-link[data-clipping][data-in-selection='wrapped']:not(.is-virtual-pill .inline-link, :is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) .inline-link) {
   background:
     linear-gradient(color-mix(in oklab, currentColor 70%, transparent) 0 0)
       right 0 bottom calc(1em * var(--font-descent) + var(--link-pad) + 1px) / 0.7em 0.7em no-repeat border-box,

@@ -19,7 +19,7 @@
 // The picker, the signature, pointing and the live result (step 10, 2.16 and
 // 2.24): a word typed in an open formula lists what fits, Enter puts it in
 // and the signature shows; a node picked stands as a pill with its value
-// faint after it; a press on another row links it; the result after the
+// faint inside it; a press on another row links it; the result after the
 // formula follows the typing once it pauses; Esc closes the picker, then the
 // chip. The live result and a pill's value stand on the body's line within
 // 0.75 px, in both themes.
@@ -664,11 +664,20 @@ test('the result follows the typing once it pauses, and stands on the body’s l
         const own = r.getBoundingClientRect()
         return { x: own.right + 1, y: box.y - 2, width: box.right - own.right - 1, height: box.height + 4 }
       })
+    /** The box a pill's value takes inside it: right of its label, inside its ground and its room (D163). */
+    const inPill = (el: Locator) =>
+      el.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        const r = document.createRange()
+        r.selectNodeContents(node)
+        const own = r.getBoundingClientRect()
+        return { x: own.right + 1, y: box.y + 1, width: box.right - 4 - own.right - 1, height: box.height - 2 }
+      })
     for (const theme of THEMES) {
       await setTheme(page, theme)
       const digits = await textInk(page, chipOf(page, LINE).locator('.formula-body'), '1')
       const result = await inkIn(page, await after(close))
-      const value = await inkIn(page, await after(pill))
+      const value = await inkIn(page, await inPill(pill))
       if (result === null || value === null) throw new Error('a value draws nothing')
       const dyResult = centre(result) - centre(digits)
       const dyValue = centre(value) - centre(digits)

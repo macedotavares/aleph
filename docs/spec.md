@@ -2116,7 +2116,7 @@ except where a tag fits (a list's place, ANCESTOR's), where it opens the tags al
 **What it shows.** At rest, the row shows its name, a faint `=` and its value (`Yearly = 11 580`; backlog #1511, 2026-12-16), or the value alone when it
 has no name; the name is the text before the first `=`, and a link to the formula is labelled with it. Results
 group thousands with a narrow no-break space and use the workspace's decimal mark. While the caret is in the row,
-it shows the formula, a faint `→ value` after it, and each link's value faint after the link. An error shows in
+it shows the formula, a faint `→ value` after it, and each link to a node as one pill holding its name and, where the node has a value of its own, that value, faint (backlog #1653). An error shows in
 place of the value: its token (`#DIV/0!`, `#NAME?`, `#VALUE!`, `#REF!`, `#NUM!`, `#ERROR!`) and a few words
 saying why. While a value is being worked out the row shows `…`. A value follows a change to anything the formula
 reads within the same change, at every size of workspace.

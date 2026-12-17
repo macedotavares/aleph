@@ -1391,6 +1391,16 @@ Held by `field-refs.test.ts`, `formula-field-dom.test.ts`, `formula-field-edit.t
 `formula-field-open.test.ts`, `formula-field-select.test.ts`, the formula cases of `editor-dom.test.ts`, `selection-atoms.test.ts` and
 `formula-assist.test.ts`, and `e2e/formula-field-chips.spec.ts`.
 
+**A link in a formula's text, drawn as a pill** (backlog #1653, design-system D163). Every link a formula's
+text holds draws as the ordinary pill dressed by the stylesheet in a formula's scopes (`.is-formula`,
+`[data-formula-text]`, `.inline-formula`): the name on a reference chip's ground and, while the formula is
+edited, the value `linkValues` already sets as `data-formula-value`, faint inside it. Nothing is written, read
+or kept for it, and the DOM is the pill's, so caret offsets, the save, copies, the picker and a rename's labels
+read the label alone. A selection grows each formula pill and each reference chip to its line while it covers
+them, so the band is the line's in every column; `atomsInRange` gives the band to a closed chip once, its pills
+none. Held by `selection-atoms.test.ts`, `e2e/formula-name-pills.spec.ts` and the band test of
+`e2e/formula-field-chips.spec.ts`.
+
 **Formulas in properties** (FX4, `docs/plans/fx4-formulas-in-fields.md`). A property's value can be worked
 out by a formula, as a spreadsheet's calculated column works out each row: a value that is a formula, a
 property set by a formula for every node that has it, and references to properties inside a formula.

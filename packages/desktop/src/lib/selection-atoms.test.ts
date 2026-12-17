@@ -34,6 +34,30 @@ describe('atomsInRange', () => {
     expect(atomsInRange(r).map(a => a.className)).toEqual(['formula-field'])
   })
 
+  /** A sentence's formula holding a pill, open or closed. */
+  function sentence(open: boolean): HTMLElement {
+    const el = document.createElement('div')
+    el.innerHTML =
+      'we have <span class="inline-formula" contenteditable="false"><span class="formula-mark" contenteditable="false">{=</span>' +
+      '<span class="formula-body"><span class="inline-link" contenteditable="false" data-link-id="a">Isto</span>*2</span>' +
+      '<span class="formula-mark" contenteditable="false">}</span></span> left'
+    if (open) present(el.querySelector('.inline-formula')).classList.add('is-open')
+    document.body.append(el)
+    return el
+  }
+
+  it('covers a closed sentence formula once, and no pill inside it (backlog #1653)', () => {
+    const r = document.createRange()
+    r.selectNodeContents(sentence(false))
+    expect(atomsInRange(r).map(a => a.className)).toEqual(['inline-formula'])
+  })
+
+  it('an open one’s pill takes its own band', () => {
+    const r = document.createRange()
+    r.selectNodeContents(sentence(true))
+    expect(atomsInRange(r).map(a => a.className)).toEqual(['inline-formula is-open', 'inline-link'])
+  })
+
   it('covers every atom of a whole-row selection', () => {
     const el = editor()
     const r = document.createRange()
