@@ -3,6 +3,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { statement } from '../db/statements.js'
+import { touchOwnersOfOwnValue } from './field-edited.js'
 import { pluckGet, rawAll } from './sql-rows.js'
 import { resolveTagForTemplateBlock, syncTagTemplate, ensureTagContainer } from './tag-blocks.js'
 import {
@@ -425,6 +426,8 @@ function writeText(
   if (rows === 0) {
     throw AppError.notFound(id)
   }
+  // A value of a field's own is its node's text too (backlog #1664).
+  touchOwnersOfOwnValue(db, id, now)
   if (origin !== undefined && ctx.actor === undefined) db.prepare('UPDATE blocks SET origin = ?, changed_by = NULL WHERE id = ?').run(origin, id)
   else if (w.changed) markTextEdit(ctx, id)
 }

@@ -100,7 +100,9 @@ format contract.
    tool show when a row was made: since 2026-11-21, at the user's answer of
    2026-11-20, which reversed EA12c's trim (written then only when the id
    held no time or another minute). `:UPDATED:` is written only when its
-   minute is not the creation's. The drawer's other keys follow in a fixed
+   minute is not the creation's. A node's edited time moves with its own text and with its fields: adding, replacing, removing or
+   reordering a value, or typing in a value of the field's own, sets it (`services/field-edited.ts`, backlog #1664;
+   `field-edited.test.ts` holds it); a load writes the files' times and never calls it. The drawer's other keys follow in a fixed
    order (`docs/engine.md`, Times, ids and the drawer). An empty field writes
    nothing: a block's fields are read from its tags. A note (body text under
    the heading) follows the drawer. The trash file alone closes a drawer with

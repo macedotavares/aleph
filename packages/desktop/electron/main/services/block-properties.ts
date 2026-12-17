@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { statement } from '../db/statements.js'
+import { touchFieldOwner } from './field-edited.js'
 import { pluckGet } from './sql-rows.js'
 import { readDeclaration, fieldSetBy } from './property-definitions.js'
 import {
@@ -241,6 +242,7 @@ export function addPropertyValue(
     'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) ' + 'VALUES (?, ?, ?, ?, ?, ?, ?)',
   ).run(valId, propertyId, stripped, ref, position, now, now)
   db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(stripped, now, propertyId)
+  touchFieldOwner(db, propertyId, now)
   // A field a tag maps the checkbox onto ticks or unticks it (T9).
   syncBoxFromFieldRow(db, propertyId, now)
   // A field that holds a node with a row elsewhere is one of its places, and
@@ -308,7 +310,10 @@ export function rebindPropertyValueRef(ctx: Ctx, valueId: string, newRefBlockId:
   db.prepare('UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?').run(refBlockId, label, now, valueId)
   // Picking a mapped field's Done ticks the box; another value unticks it (T9).
   const fieldRow = pluckGet<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', valueId)
-  if (fieldRow !== undefined) syncBoxFromFieldRow(db, fieldRow, now)
+  if (fieldRow !== undefined) {
+    syncBoxFromFieldRow(db, fieldRow, now)
+    touchFieldOwner(db, fieldRow, now)
+  }
 
   let trashed: string | null = null
   if (oldRef !== null && oldRef !== refBlockId) {
@@ -422,6 +427,7 @@ export function removePropertyValue(ctx: Ctx, valueId: string): void {
   if (propertyId !== null) {
     const firstValue = pluckGet<string>(db, 'SELECT value FROM block_property_values WHERE property_id = ? ORDER BY position ASC LIMIT 1', propertyId) ?? ''
     db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(firstValue, now, propertyId)
+    touchFieldOwner(db, propertyId, now)
     // A mapped field left empty unticks its box (T9).
     syncBoxFromFieldRow(db, propertyId, now)
   }
@@ -445,6 +451,7 @@ export function reorderPropertyValues(ctx: Ctx, propertyId: string, valueIds: st
       update.run(i, now, vid, propertyId)
     })
   })()
+  touchFieldOwner(db, propertyId, now)
   ctx.requestOrgSync()
 }
 
