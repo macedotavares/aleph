@@ -30,6 +30,7 @@ The stores a workspace keeps, which of them are the truth, and how they agree (w
 | History | `history.git` in app data; a bundle a month in `.aleph/history/` | every version of the files | the bundles |
 | Aleph's last writes | `written/` in app data | each file as Aleph last wrote it | the next save |
 | The semantic index | app data | vectors for Related and search by meaning | the index |
+| Cards' pictures, small | `card-pictures/` in app data | a copy of each big picture a card shows, at a card's size (`services/card-thumbs.ts`, `docs/plans/page-icons-and-covers.md`) | the pictures in `assets/`, as cards ask |
 | The phone's snapshot | `.aleph/snapshot.json` | what the phone reads | the index |
 | The phone's captures | `captures/<id>.json` in the folder | captures not yet filed | nothing: they are input until the desktop files them |
 
@@ -730,7 +731,10 @@ where a card's picture comes from, `none`, `cover` or `field <key>`, then
 `fit`, written only when it isn't the cover cropped and kept under any
 layout, the `card_picture` and `card_picture_property_id` columns of
 `block_views`, migration v57, a field gone for good leaving it as it leaves
-a sort, `card-pictures.test.ts`), the template
+a sort, `card-pictures.test.ts`; a picture over 300 KB is shown as its
+copy, drawn on a worker in the window and kept in the app's data folder,
+named by the picture's path, size and time, served at
+`aleph-asset://thumb/`, `card-thumbs.test.ts`), the template
 marks, `:REQUIRED:`,
 `:HIDDEN:` (the tag fields × took off this block, by their drawer keys, a
 field in the Trash by `prop@<id>`,

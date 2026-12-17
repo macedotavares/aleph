@@ -286,12 +286,22 @@ test('300 cards, each a 12-megapixel photo: memory and the longest frame, at Non
     await page.waitForTimeout(3000)
     const settled = await memory(app, page)
     note(`Shelf at Cover, 3 s after: ${JSON.stringify(settled)}`)
+    // What of that the window gives back when the system runs short: decoded pictures are kept only while memory allows.
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Memory.simulatePressureNotification', { level: 'critical' })
+    await page.waitForTimeout(3000)
+    const pressed = await memory(app, page)
+    note(`Shelf at Cover, after a pressure signal: ${JSON.stringify(pressed)}`)
 
     mkdirSync(outDir, { recursive: true })
     const file = join(outDir, `card-pictures-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
     writeFileSync(
       file,
-      JSON.stringify({ photos, pace, home, none, noneScroll, firstShown, cover, coverScroll, endShown, end, drawnAtEnd, drawn, again, settled, log }, null, 2),
+      JSON.stringify(
+        { photos, pace, home, none, noneScroll, firstShown, cover, coverScroll, endShown, end, drawnAtEnd, drawn, again, settled, pressed, log },
+        null,
+        2,
+      ),
     )
     note(`written: ${file}`)
   } finally {

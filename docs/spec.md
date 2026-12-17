@@ -4017,7 +4017,16 @@ a view, set on a parent or a search node and kept in the file on it
   none. A click on a card's empty part or its bullet opens its page; its
   text edits in place; a card drags to a new place in reading order. A
   long list of cards goes through the window by lines. The chip names
-  each.
+  each. Since 2026-12-17 (`docs/plans/page-icons-and-covers.md`) each
+  card shows a picture in a band across its top, above its bullet and
+  text, 3:2 to its width, cropped at its centre: its node's cover. View…
+  › Picture, after Layout's row and only under Cards, takes it instead
+  from a field holding an image on one of the rows (a #person's Photo,
+  its first image), or None; Fit beside it shows each picture whole.
+  Written as `:CARD_PICTURE:` (`none`, `field <key>`, then ` fit`), kept
+  under every layout; a card with no picture shows no band. A big
+  picture is drawn small once, at a card's size, kept in the app's data
+  folder and never the workspace's.
   The phone carries the layout in its snapshot and still draws the
   outline.
 - **Editing in a view.** Every edit reads your order: Enter makes a row

@@ -4430,6 +4430,52 @@ On the fixed folder every save of the run rendered its own files (24 to 61 ms on
 main process, the day tag's save in the jobs process), and no idle check found the files
 apart.
 
+## A card's picture (#1649, part 4), measured (2026-12-17)
+
+[The plan](plans/page-icons-and-covers.md) shows each card's picture in a band at its
+top, and asked for a probe before any UI: a list of cards may draw hundreds of photos,
+and a phone's photo is 12 megapixels. Thumbnails were to be built only if the probe
+showed them needed.
+
+**The probe** (`audit/card-pictures.spec.ts`, `AUDIT_SPEC=card-pictures.spec.ts
+E2E_APP=<build> pnpm efficiency`; in the cloud container, 4 cores, software drawing
+under `xvfb`, so its frame times are the Mac's to judge and its counts carry over): a
+page of 300 cards, each with a 12-megapixel JPEG as its cover (six drawn in the page,
+linked under 300 names, so no two cards share an image's address; `PROBE_PHOTOS` names
+a folder of real ones), its main column scrolled from top to end at 2,400 px a second,
+each frame's gap, the long tasks and each process's resident memory recorded; first at
+Picture None, then at Cover, twice. `PROBE_TRACE` keeps a trace of the second scroll.
+
+| At Cover | Longest frame | Long tasks | Frames in 17 s | Peak, all processes | The window's process at rest |
+|---|---|---|---|---|---|
+| Plain `loading="lazy" decoding="async"` images, the first scroll | 33 ms | none | 1,006 | 1.8 GB | 1,232 MB at its end |
+| The same, the second scroll | 117 to 167 ms | 147, of 52 to 167 ms | 343 to 442 | 1.8 GB | 837 MB, 3 s after |
+| Copies drawn small (part 4b), the first scroll | 17 ms | none | 1,023 | 1.5 GB | 929 MB at its end |
+| The same, the second scroll | 33 ms | none | 1,021 | 1.3 GB | 796 MB, 3 s after; 243 MB after a pressure signal |
+
+At None the page held 357 MB and its scroll no long task.
+
+**Why the second scroll held its frames.** The trace: every photo decoded whole before
+it was scaled to its card (`ImageDecoder::DecodeFrameBufferAtIndex`, 67 ms each, 273 in
+the scroll on the 4 decode threads), the decoded cache holding a few of 48 MB each.
+Chromium draws a picture it has not shown yet blank until it decodes, which is why the
+first scroll was smooth; one it has shown it never draws blank again, so a card coming
+back waits for its decode, and the window's thread waited in
+`LayerTreeHost::WaitForCommitCompletion` for 22 of the scroll's 25 s of long tasks.
+
+**The fix, part 4b.** A picture over 300 KB is shown as its copy, at least 960 by 640,
+drawn once on a worker in the window (`lib/card-thumbs.worker.ts`), the newest asked
+first, and kept in the app's data folder (`services/card-thumbs.ts`); the main process
+only writes the copy and serves it. The first open of a page draws its copies, 130 by
+the first scroll's end and the 300 in 28 s more on this container, the cards' bands
+holding their tint meanwhile; the first screen's pictures showed 3.2 s after Cover was
+chosen, a cost paid once per picture. The window's memory at rest is a cache: a
+pressure signal (`Memory.simulatePressureNotification`) took it from 796 MB to 243 MB.
+
+**For the Mac.** The probe on the Mac judges the frames (the Mac draws on its GPU and
+decodes faster) and the copies' first drawing time, with `PROBE_PHOTOS` pointing at
+real photos.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

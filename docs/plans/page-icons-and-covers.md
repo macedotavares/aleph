@@ -10,7 +10,7 @@ been typed there", but no part of the name, so the name sorts and is found
 without it; shown in the node's pills and in links to it; none of it on image
 or video nodes, their pages or their pills.
 
-**Status: parts 1, 2, 3a, 3b and 4a built (2026-12-16 and 17); 4b and 5 to come.** Written by the
+**Status: parts 1, 2, 3a, 3b and 4 built (2026-12-16 and 17); 5, the phone, to come.** Written by the
 session, at opus: the items' routing line names a fable planner, which this
 account could not run on 2026-12-16 (no usage credits).
 
@@ -103,6 +103,41 @@ a field gone, a word it doesn't know, statements flat from 50 cards to
 500), `kept-index.test.ts`, the shared walk (a search node's cards from a
 field, fitted, then the field renamed, trashed and deleted for good),
 `drawer-keys.test.ts` and `view.test.ts`.
+
+Part 4b, as built (2026-12-17, design-system D165): the card's band and
+View… › Picture. `CardPicture`, in the row's `above` slot for a card (a
+decoration of the card's dress, rule §10, from `useRowContent`;
+`OutlineItem.tsx` is at its ceiling), draws `ViewPlace.picture` 3:2 to
+the card's width, flush against its top and sides, cropped at its centre,
+or whole with Fit (`ListLayout.fit`). The band holds the sunken tint
+until its picture loads, then the picture fades in at `quick`; a picture
+shown before shows at once. View… › Picture, after Layout's row and only
+under Cards: Cover, the fields holding an image on one of the rows
+(`useCardPictureFields`, read again on the list's topics; the chosen one
+stays offered when no row holds one now), then None; Fit, a switch beside
+it under Cover or a field. Each change is one undo step, the view's own
+save. None writes `none` alone: it has nothing to fit.
+
+The probe (Efficiency, below) found plain images too heavy, so a big
+picture is drawn small. A picture over 300 KB is served at
+`aleph-asset://thumb/<path>` as its copy: at least 960 by 640 and never
+larger than it was, a WebP kept in the app's data folder (`card-pictures/`,
+never the workspace), named by the picture's path, size and time
+(`services/card-thumbs.ts`), the cache trimmed to 10,000 copies oldest
+first. A picture with no copy yet answers nothing, and the card asks
+`lib/card-thumbs.ts`: the copy is drawn on a worker of the window's own
+(`card-thumbs.worker.ts`: `createImageBitmap`, an `OffscreenCanvas`,
+`convertToBlob`), one at a time, the newest asked first, kept through
+`aleph:keep_card_thumb` (a WebP of at most 2 MB, of a picture in
+`assets/`, or refused) and asked for again; the worker stops 5 s after
+its last. A picture of 300 KB or less, or an SVG, is served as it is; a
+copy that can't be drawn leaves the card showing the picture itself. No
+new dependency: Electron's `nativeImage` decodes on the main process's
+thread, and its thumbnails exist on the Mac and Windows alone. Held by
+`services/card-thumbs.test.ts`, `view.test.ts` and
+`e2e/card-pictures.spec.ts` (the band's place and size, Picture's
+choices, a field, Fit, None, undo, Outline, both themes, the copy drawn
+once and served from the cache after a relaunch).
 
 ## Decided (your answers of 2026-12-16)
 
@@ -281,7 +316,7 @@ the outline on the phone.
 | A cover changed | The new picture cross-fades over the old at `base` | 4, `base` |
 | Hovering the cover | Its three buttons fade in at its bottom right | 6, `quick` |
 | Repositioning | The picture follows the pointer, with no animation; Cancel or Esc puts it back at once | 1 (direct) |
-| A card's picture arriving | Its band holds its room in the surface's tint; the picture fades in at `quick` as it decodes, at once when already decoded | 4, `quick` |
+| A card's picture arriving | Its band holds its room in the surface's tint, while its copy is drawn too (once per picture); the picture fades in at `quick` as it loads, at once when already shown | 4, `quick` |
 | View… › Picture changed | The cards redraw with or without their band at once, as Show's change does | 6 |
 | Reduced motion | Bands open and close at once; fades stay, at `quick` | 7 |
 
@@ -302,6 +337,17 @@ primitive and no new token.
   decoding="async"` images. Thumbnails (card-sized copies in the app's cache,
   never in the folder) are built only if the probe shows they are needed,
   and then off the main process's thread.
+- The probe, as run (2026-12-17, `audit/card-pictures.spec.ts`, in the
+  cloud container; the frames are the Mac's to judge): with plain images
+  the first scroll held no long task, but the second held 147 of 52 to
+  167 ms and memory peaked at 1.8 GB. Chromium decodes each photo whole
+  (67 ms and 48 MB here), keeps few, and never draws a picture it has
+  shown blank again, so a card coming back waits for its decode. With the
+  copies (part 4b) neither scroll holds a long task or a frame over 33 ms,
+  the peak is 1.3 GB, and what the window keeps at rest it gives back
+  under memory pressure. The first open of a page draws its copies, the
+  bands holding their tint: the first screen in 3.2 s, 300 in about 45 s
+  here. `docs/efficiency-audit.md`, A card's picture.
 
 ## Tests
 
@@ -349,18 +395,24 @@ was built.
 
 **3b** is built: "Part 3b, as built" above. #94 stays open for the phone.
 
-**Part 4, a card's picture.** Start with the probe in Efficiency (300
-cards, each a 12-megapixel photo; memory and the longest frame) before any
-UI. Then `:CARD_PICTURE:` in `packages/org` (`none`, a property's key, or
-`prop@<id>`, with `fit`), `BlockView.cardPicture` in `packages/shared`,
-View… › Picture after Layout's row under Cards, and `placeInView`'s picture
-from the covers and from a property's values, one statement each. It
-closes #1649.
+**Part 4** is built: "Part 4a, as built" and "Part 4b, as built" above.
+It closed #1649. Its probe's frames are the Mac's to judge
+(`AUDIT_SPEC=card-pictures.spec.ts`, with `PROBE_PHOTOS` naming a folder
+of real photos), and its strings (Picture, Cover, None, Fit) are to be
+checked with the UX copy skill: a cloud session drafts none of its own,
+and these are the plan's.
 
-**After part 4.** A hand-off note on the board for the Mac covers the
-phone (part 5, closing #12 and #94) and the branch's merge, beside note
-1648 (the freeze fix). Then close the working note 1651 and take
-`in-progress` off #12, #94 and #1649.
+**Part 5, the phone**, on the Mac, which builds `packages/mobile`. It
+closes #12 and #94. The snapshot carries each node's `icon` and `cover`
+since part 1 (`.aleph/snapshot.json`); the phone draws the icon before the
+name in rows, a page's title and pills, and a node page's cover from the
+folder's `assets/` at the band's size ("The phone", above). Cards stay the
+outline on the phone, so no card's picture. Tests: `AlephTests` decode the
+snapshot's `icon` and `cover`, and a row draws its icon.
+
+**After part 4** (done 2026-12-17): a hand-off note on the board for the
+Mac covers part 5 and the branch's merge, beside note 1648; the working
+note 1651 is closed and `in-progress` is off #12, #94 and #1649.
 
 **Traps met in parts 3a and 3b.**
 - `Outliner`'s children share one key space: `PageViewCard` is keyed by
@@ -376,6 +428,14 @@ phone (part 5, closing #12 and #94) and the branch's merge, beside note
 - (3b) A fixture's id must be hex: the `.aleph/` copies keep a block's row
   only when its id is a UUID, so `cv000000-…` kept a cover's place in the
   index and never in its file.
+- (4) Measure a list of pictures on its second pass, not its first:
+  Chromium draws a picture it has not shown blank until it decodes, and
+  one it has shown never again, so the first scroll hides the decode.
+- (4) knip refuses a renderer's export no code calls yet: a channel's
+  bridge function lands with the UI that calls it.
+- (4) `OutlineItem.tsx` is at 999 of 1000 lines, `kept-index.test.ts` at
+  its 1000 and `serialize-data.ts` at 1255 of its 1256: the card's band
+  goes in the row's `above` slot from `useRowContent`.
 - (3b) A step added to `layoutOps` or `walkOps` reshuffles the document
   walk's picks, and seed 1 then meets a field value's label lost between a
   save and a load (caution #1652, not this plan's): a cover's place is held

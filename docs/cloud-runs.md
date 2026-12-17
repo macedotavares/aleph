@@ -25,6 +25,34 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-17, a card's picture on the card, drawn small (#1649, part 4b of the icons and covers)
+
+Branch `claude/trusting-bell-j2qh2p`, from b912c9e7 to the commit that
+carries this row (ba9bdf58 and the docs after it). The machine: the cloud's
+container, Linux, 4 cores, software drawing under `xvfb`, Node 24 first on
+the `PATH`; e2e against a build in the scratchpad.
+
+- Unit: `card-thumbs` (5: a small picture and an SVG served as they are, a
+  copy wanted then served, a changed picture wanting a new one, nothing
+  outside `assets/`, only a WebP kept, the trim), `card-pictures`, `views`,
+  `render-links`; `@aleph/shared`'s `view.test.ts` (None writes no `fit`).
+  All pass.
+- E2E: `card-pictures.spec.ts` (3, new), `page-layouts.spec.ts` (6) and
+  `page-covers.spec.ts` (3): 12 passed, 1.6 minutes.
+- The probe, `audit/card-pictures.spec.ts` (300 cards, each a 12-megapixel
+  photo): with plain images the second scroll held 147 long tasks, frames up
+  to 117 to 167 ms, and memory peaked at 1.8 GB; with the copies, no long
+  task and no frame over 33 ms in either scroll, a peak of 1.3 GB, and the
+  window's 796 MB at rest falling to 243 MB at a pressure signal. The
+  numbers: `docs/efficiency-audit.md`, A card's picture.
+- **To check on the Mac.** The probe's frames and the copies' first
+  drawing time (3.2 s for the first screen, about 45 s for 300 here), on
+  the GPU's drawing and with `PROBE_PHOTOS` naming real photos.
+- Backlog: #1649 named by the commit's `Closes` line and its `Status:`
+  posted, closed by the session that merges the branch; `in-progress` off
+  #12, #94 and #1649; the working note #1651 closed and a hand-off note
+  filed for the Mac (part 5, the phone, and the branch's merge).
+
 ## 2026-12-17, a card's picture in the file and the index (#1649, part 4a of the icons and covers)
 
 Branch `claude/trusting-bell-j2qh2p`, from b7c7f088 to the commit that
