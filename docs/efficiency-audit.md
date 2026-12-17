@@ -4477,6 +4477,23 @@ pressure signal (`Memory.simulatePressureNotification`) took it from 796 MB to 2
 decodes faster) and the copies' first drawing time, with `PROBE_PHOTOS` pointing at
 real photos.
 
+**The Mac's run** (2026-12-17, a scratch build, `PROBE_PHOTOS` naming 50 camera JPEGs of
+2480 by 3509, 77 MB, taken in turn for the 300 cards): the frames hold.
+
+| At Cover | Longest frame | Frames over 50 ms | Long tasks | Peak, all processes |
+|---|---|---|---|---|
+| At None, the scroll | 17.7 ms | 0 | none | 1.18 GB |
+| The first scroll | 17.7 ms | 0 | none | 1.71 GB |
+| The second scroll | 18.7 ms | 0 | none | 0.93 GB |
+
+The first screen's pictures showed 659 ms after Cover was chosen, and 0 ms after the
+scroll stopped at the end. The window's memory fell from 1.69 GB at the first scroll's end
+to 0.67 GB three seconds after the second. **The copies came slowly:** 181 of 300 drawn
+when the first scroll ended and 246 after 300 s more, where the cloud drew all 300 in 28 s.
+The frames never waited on them, and a card shows its band at once, but a picture's copy
+(and with it the cheap second showing) arrives late. Filed as an item; the probe's own
+5-minute wait cut the count at 246.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)
