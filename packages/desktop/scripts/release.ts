@@ -1,0 +1,149 @@
+// A test release (docs/plans/test-releases.md): builds Aleph signed with the
+// Developer ID and notarized by Apple, checks the result, and publishes the
+// disk image, the zip and the update file to the public releases repository,
+// where the update service looks. Run from packages/desktop:
+//
+//   pnpm release --check     what is missing, changing nothing
+//   pnpm release --dry-run   builds, signs, notarizes and checks, publishes nothing
+//   pnpm release             the whole run
+//
+// A release is made when the author says so, from a clean tree at a commit
+// tagged `v<version>` (the root package.json's version).
+
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const DESKTOP = resolve(HERE, '..')
+const ROOT = resolve(DESKTOP, '../..')
+const OUT = join(DESKTOP, 'release-signed')
+const REPO = 'macedotavares/aleph-releases'
+const GH_USER = 'macedotavares'
+
+const args = new Set(process.argv.slice(2))
+const checkOnly = args.has('--check')
+const dryRun = args.has('--dry-run')
+
+const out = (cmd: string, argv: string[], cwd = ROOT): string => execFileSync(cmd, argv, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const tryOut = (cmd: string, argv: string[], cwd = ROOT): string | null => {
+  try {
+    return out(cmd, argv, cwd)
+  } catch {
+    // why: a missing tool or a failed lookup is a missing prerequisite, said below.
+    return null
+  }
+}
+const run = (cmd: string, argv: string[], env: NodeJS.ProcessEnv = process.env, cwd = DESKTOP): void => {
+  const r = spawnSync(cmd, argv, { cwd, env, stdio: 'inherit' })
+  if (r.status !== 0) throw new Error(`${cmd} ${argv.slice(0, 2).join(' ')} failed (${String(r.status)})`)
+}
+
+const version = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version
+const tag = `v${version}`
+
+/** The Developer ID's name in the keychain, as codesign takes it, or null. */
+function identity(): string | null {
+  const found = tryOut('security', ['find-identity', '-v', '-p', 'codesigning'])
+  const line = found?.split('\n').find((l) => l.includes('Developer ID Application'))
+  return line?.match(/"([^"]+)"/)?.[1] ?? null
+}
+
+/**
+ * The App Store Connect API key for notarization, from the environment or the
+ * login keychain (`security add-generic-password -s aleph-notary-key-id -a aleph -w <value>`,
+ * and `-issuer`, `-key-path`). Never in the repository.
+ */
+function notaryKey(): { APPLE_API_KEY: string; APPLE_API_KEY_ID: string; APPLE_API_ISSUER: string } | null {
+  const get = (envName: string, item: string): string | null => process.env[envName] ?? tryOut('security', ['find-generic-password', '-s', item, '-w'])
+  const key = get('APPLE_API_KEY', 'aleph-notary-key-path')
+  const id = get('APPLE_API_KEY_ID', 'aleph-notary-key-id')
+  const issuer = get('APPLE_API_ISSUER', 'aleph-notary-issuer')
+  return key !== null && id !== null && issuer !== null && existsSync(key) ? { APPLE_API_KEY: key, APPLE_API_KEY_ID: id, APPLE_API_ISSUER: issuer } : null
+}
+
+function problems(id: string | null, key: unknown): string[] {
+  const found: string[] = []
+  if (out('git', ['status', '--porcelain']) !== '') found.push('the working tree has changes: commit or set them aside')
+  if (tryOut('git', ['rev-parse', '-q', '--verify', `refs/tags/${tag}`]) === null) found.push(`no local tag ${tag}: tag the release commit`)
+  else if (out('git', ['rev-parse', `${tag}^{commit}`]) !== out('git', ['rev-parse', 'HEAD'])) found.push(`${tag} is not on HEAD`)
+  if (id === null) found.push('no "Developer ID Application" certificate in the keychain (Xcode › Settings › Accounts › Manage Certificates)')
+  if (key === null)
+    found.push(
+      'no notarization key: APPLE_API_KEY (the .p8 path), APPLE_API_KEY_ID and APPLE_API_ISSUER, or the keychain items aleph-notary-key-path, -key-id and -issuer',
+    )
+  if (!dryRun && tryOut('gh', ['api', `repos/${REPO}`, '--jq', '.visibility']) !== 'public')
+    found.push(`${REPO} is missing or not public, or gh is on another account (gh auth switch --user ${GH_USER})`)
+  return found
+}
+
+function main(): void {
+  console.log(`Release ${tag}`)
+  const id = identity()
+  const key = notaryKey()
+  const missing = problems(id, key)
+  if (missing.length > 0) {
+    for (const m of missing) console.error(`  missing: ${m}`)
+    process.exit(1)
+  }
+  if (checkOnly) {
+    console.log('Everything a release needs is there.')
+    return
+  }
+  if (id === null || key === null) return
+  const env = { ...process.env, ...key }
+  const versionArgs = out('node', ['scripts/aleph-version.mjs', '--builder'], DESKTOP).split(' ')
+  run('node', ['scripts/fetch-model.mjs'])
+  run('pnpm', ['exec', 'tsx', 'scripts/map-world.ts'])
+  run('pnpm', ['exec', 'electron-vite', 'build'])
+  run(
+    'pnpm',
+    [
+      'exec',
+      'electron-builder',
+      '--mac',
+      '--publish',
+      'never',
+      ...versionArgs,
+      `--config.directories.output=${OUT}`,
+      `--config.mac.identity=${id.replace(/^Developer ID Application: /, '')}`,
+      '--config.mac.hardenedRuntime=true',
+      '--config.mac.entitlements=resources/entitlements.mac.plist',
+      '--config.mac.entitlementsInherit=resources/entitlements.mac.plist',
+      '--config.mac.notarize=true',
+    ],
+    env,
+  )
+
+  const app = join(OUT, 'mac-arm64', 'Aleph.app')
+  console.log('Checking the signature and the notarization…')
+  run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', app])
+  run('spctl', ['--assess', '--type', 'execute', '--verbose=2', app])
+  run('xcrun', ['stapler', 'validate', app])
+  const files = readdirSync(OUT)
+    .filter((f) => /\.(dmg|zip|blockmap)$/.test(f) || f === 'latest-mac.yml')
+    .map((f) => join(OUT, f))
+  if (!files.some((f) => f.endsWith('latest-mac.yml')) || !files.some((f) => f.endsWith('.zip')) || !files.some((f) => f.endsWith('.dmg'))) {
+    throw new Error(`the build left no dmg, zip and latest-mac.yml in ${OUT}`)
+  }
+  if (dryRun) {
+    console.log(`Dry run: ${String(files.length)} files in ${OUT}, nothing published.`)
+    return
+  }
+  run('gh', [
+    'release',
+    'create',
+    tag,
+    '--repo',
+    REPO,
+    '--title',
+    `Aleph ${version}`,
+    '--notes',
+    `Aleph ${version}. Download the disk image, or let a running Aleph update itself.`,
+    ...files,
+  ])
+  console.log(`Published https://github.com/${REPO}/releases/tag/${tag}`)
+}
+
+main()

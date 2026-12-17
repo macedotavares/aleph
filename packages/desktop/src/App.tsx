@@ -22,6 +22,7 @@ import type { SettingsSectionId } from './lib/settings-catalog.js'
 import { useSettingsActions } from './hooks/useSettingsActions.js'
 import { newWindow, onCloseTab, onNewTab, onOpenBlock, openCapture, onOpenSettings as onOpenSettingsFromMenu, onPasteAsClones, onSelectAll, takeOpenUrl, triggerPaste } from './lib/ipc.js'
 import { TabBar, TabStrip } from './components/TabBar.js'
+import { UpdateButton } from './components/UpdateButton.js'
 import { useViewTitle } from './hooks/useViewTitle.js'
 import { markPasteAsClones, runSelectAll } from './lib/edit-menu.js'
 import {
@@ -218,6 +219,7 @@ function MainTitlebar({
       </div>
       <TabBar />
       <div className="main-titlebar-drag" />
+      <UpdateButton />
     </div>
   )
 }

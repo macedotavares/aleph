@@ -6,7 +6,7 @@
 // Everything typed lives in `src/lib/ipc.ts` on the renderer side.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { ChangeSet, TrashedAssets, UnreadFile } from '@aleph/shared'
+import type { ChangeSet, TrashedAssets, UnreadFile, UpdateState } from '@aleph/shared'
 
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
@@ -351,6 +351,18 @@ const api = {
     const listener = (_e: unknown, step: unknown) => { callback(step) }
     ipcRenderer.on('aleph:connection-step', listener)
     return () => ipcRenderer.removeListener('aleph:connection-step', listener)
+  },
+
+  /** The update service (docs/plans/test-releases.md): where it stands, this Mac's choice, and the calls. */
+  updateState: (): Promise<unknown> => ipcRenderer.invoke('aleph:update_state'),
+  checkForUpdates: (): Promise<unknown> => ipcRenderer.invoke('aleph:update_check'),
+  downloadUpdate: (): Promise<unknown> => ipcRenderer.invoke('aleph:update_download'),
+  installUpdate: (): Promise<unknown> => ipcRenderer.invoke('aleph:update_install'),
+  setUpdateAuto: (on: boolean): Promise<unknown> => ipcRenderer.invoke('aleph:update_set_auto', on),
+  onUpdateState(callback: (state: UpdateState) => void): () => void {
+    const listener = (_e: unknown, state: UpdateState) => { callback(state) }
+    ipcRenderer.on('aleph:update-state', listener)
+    return () => ipcRenderer.removeListener('aleph:update-state', listener)
   },
 
   /**

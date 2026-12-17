@@ -6,8 +6,11 @@ them to download (and get updates to) Aleph? ... an update check, so that when
 a new build is published it is automatically downloaded and a button appears
 (then the app restarts and the update is installed, like in other apps)."
 
-**Status: planned, not built. Waits on the Apple Developer Program enrolment
-(the author's).**
+**Status: steps 2 to 5 built 2026-12-17 (the release script, the update service, the
+button, About › Updates), run so far with no certificate. Step 1 (signing) and the
+first real release wait on the Apple Developer Program enrolment (the author's).**
+The signing keys are a release's command-line overrides, not the file's own, so
+the everyday builds stay ad-hoc (`electron-builder.yml`, its header).
 
 ## Decided
 

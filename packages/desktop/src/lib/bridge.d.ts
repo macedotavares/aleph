@@ -30,6 +30,8 @@ import type {
   ThemePreference,
   TrashedAssets,
   UnreadFile,
+  UpdateAnswer,
+  UpdateState,
   WorkspaceReload,
   WorkspaceSettings,
   WorkspaceStatus,
@@ -140,6 +142,12 @@ declare global {
       setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
       newConnectionToken(): Promise<ConnectionsState | null>
       onConnectionStep(callback: (step: ConnectionStep) => void): () => void
+      updateState(): Promise<UpdateAnswer>
+      checkForUpdates(): Promise<void>
+      downloadUpdate(): Promise<void>
+      installUpdate(): Promise<void>
+      setUpdateAuto(on: boolean): Promise<UpdateAnswer>
+      onUpdateState(callback: (state: UpdateState) => void): () => void
       setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
       linkPreview(url: string): Promise<LinkPreview | null>
       forgetLinkPreview?(url: string): Promise<unknown>

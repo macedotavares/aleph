@@ -22,6 +22,7 @@ import { buildStamp } from './org-file-state.js'
 import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
 import { writeStartupError } from './startup-log.js'
+import { startUpdates } from './update-ipc.js'
 import { resolveAssetPath } from './services/assets.js'
 import { CARD_THUMBS_DIR, cardThumbFile } from './services/card-thumbs.js'
 import { pathToFileURL } from 'node:url'
@@ -458,6 +459,7 @@ function bootstrap(): void {
     tellWindowsUnread,
   )
   session = current
+  startUpdates(preferences)
 
   registerIpc({
     getCtx: () => current.getCtx(),

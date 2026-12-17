@@ -2470,6 +2470,18 @@ follows goes to the browser and a `file:` address nowhere; and a web page loaded
 window by the main process itself can call no channel. `app-page.test.ts` holds what
 counts as Aleph's page.
 
+## Updates
+
+The update service (`electron/main/updates.ts`, plan `docs/plans/test-releases.md`) keeps Aleph current from the public releases repository `macedotavares/aleph-releases`.
+
+- **One seam.** `createUpdateService` holds the states (`UpdateState` in `@aleph/shared`: off, idle, checking, available, downloading, ready, failed) and takes an `UpdaterPort`. The real port (`updater-port.ts`) is electron-updater; a fake stands in under test. The service checks 30 s after opening and every 6 hours, and a failed check tries again at the next one.
+- **A build that can't update itself** is `off`: an unpackaged build, and every e2e run (`ALEPH_UPDATES=0`, set by `e2e/workspace.ts`). `ALEPH_UPDATE_STATE` (a state as JSON) starts the service in a given state, for the button's spec.
+- **Update automatically** is this computer's (`preferences.updates`, on unless turned off). On: a found version downloads at once. Off: it waits as `available` for the person's Download. A downloaded build installs at the next quit as well as at Restart to update.
+- **A ready build stays ready.** A later failed check changes nothing about it, and a new check is not started.
+- **Never an older build** (`allowDowngrade` off): migrations are forward-only (rule 6).
+- **Signing.** An everyday build (`pnpm package`, the e2e runs) is ad-hoc signed. `pnpm release` (`scripts/release.ts`) signs with the Developer ID, turns on the hardened runtime and the entitlements of `resources/entitlements.mac.plist`, notarizes, checks with `codesign`, `spctl` and `stapler`, and publishes. `pnpm release --check` lists what is missing.
+- Held by `electron/main/updates.test.ts` and `e2e/update-button.spec.ts`. The download and the restart into a signed build are checked by hand on the first release.
+
 ## Names Aleph relies on (rule §12)
 
 Moved here whole from `CLAUDE.md` on 2026-12-13 (`docs/plans/lighter-process.md`, item 6),

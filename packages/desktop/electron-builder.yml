@@ -1,8 +1,11 @@
 # electron-builder configuration.
 #
-# No Developer ID by decision D6: macOS auto-update is hard-gated on a $99/yr
-# Apple identity, which R1 takes on (docs/roadmap.md, phase 3). Until then the
-# build is ad-hoc signed, for testers (`mac.identity` below).
+# Two kinds of build come from this file (docs/plans/test-releases.md). The
+# everyday one (`pnpm package`, the e2e runs, a scratch build) is ad-hoc
+# signed: no certificate, no Apple, no hardened runtime. A release
+# (`pnpm release`, scripts/release.ts) takes the Developer ID, the hardened
+# runtime, the entitlements and notarization from the command line, so no
+# everyday build waits on the keychain or on Apple.
 
 appId: com.aleph.desktop
 productName: Aleph
@@ -13,6 +16,14 @@ copyright: Copyright © Miguel Tavares. GPL-3.0-or-later.
 protocols:
   - name: Aleph
     schemes: [aleph]
+
+# Where a release is published, and where the update service looks
+# (electron/main/updates.ts): a public repository that holds downloads only.
+publish:
+  provider: github
+  owner: macedotavares
+  repo: aleph-releases
+  releaseType: release
 
 directories:
   output: release
@@ -102,7 +113,10 @@ mac:
       arch: [arm64]
     - target: zip
       arch: [arm64]
-  # Ad-hoc signed, the whole bundle. With no signature at all only the
+  # What a release overrides (scripts/release.ts): `identity` becomes the
+  # Developer ID, `hardenedRuntime` true, `entitlements` and
+  # `entitlementsInherit` resources/entitlements.mac.plist, `notarize` true.
+  # What follows is the everyday build. Ad-hoc signed, the whole bundle. With no signature at all only the
   # linker's covers the main executable, `syspolicy_check distribution` fails
   # it as a broken signature, and a downloaded copy reports as "damaged".
   # Ad-hoc signed, macOS says it

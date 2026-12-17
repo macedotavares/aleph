@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 755, most imported first.
+Showing 50 of 760, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 268 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1695, most imported first.
+Showing 60 of 1702, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 150 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 128 files
@@ -159,6 +159,7 @@ Showing 60 of 1695, most imported first.
 - `settleTrashHeld` (function) packages/desktop/electron/main/services/trash-held.ts, 10 files
 - `DB_FILENAME` (const) packages/desktop/electron/main/db/index.ts, 9 files
 - `DocumentFolder` (class) packages/desktop/electron/main/document/folder.ts, 9 files
+- `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 9 files
 - `WriteSteps` (interface) packages/desktop/electron/main/services/context.ts, 9 files
 - `blobId` (function) packages/desktop/electron/main/org-file-state.ts, 9 files
 - `buildAncestorPaths` (function) packages/desktop/electron/main/services/ancestor-paths.ts, 9 files
@@ -169,7 +170,6 @@ Showing 60 of 1695, most imported first.
 - `syncTagTemplate` (function) packages/desktop/electron/main/services/tag-blocks.ts, 9 files
 - `updateBlock` (function) packages/desktop/electron/main/services/block-edits.ts, 9 files
 - `KeptList` (class) packages/desktop/electron/main/services/formula-columns.ts, 8 files
-- `PreferenceStore` (interface) packages/desktop/electron/main/preferences.ts, 8 files
 - `addPropertyValue` (function) packages/desktop/electron/main/services/block-properties.ts, 8 files
 - `addTag` (function) packages/desktop/electron/main/services/tag-edits.ts, 8 files
 - `blocksAtOrBelow` (function) packages/desktop/electron/main/services/tag-lineage.ts, 8 files
@@ -198,10 +198,10 @@ Showing 60 of 1695, most imported first.
 
 ## packages/desktop/src
 
-Showing 60 of 1942, most imported first.
+Showing 60 of 1950, most imported first.
 
 - `localDataService` (const) packages/desktop/src/services/local-data-service.ts, 146 files
-- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 55 files
+- `Button` (const) packages/desktop/src/components/buttons/Button.tsx, 57 files
 - `Icon` (function) packages/desktop/src/components/Icon.tsx, 51 files
 - `useDataVersion` (function) packages/desktop/src/contexts/DataVersion.tsx, 49 files
 - `historyStore` (const) packages/desktop/src/services/history/history-store.ts, 47 files
@@ -233,6 +233,7 @@ Showing 60 of 1942, most imported first.
 - `parseSoleLink` (function) packages/desktop/src/lib/render-links.ts, 12 files
 - `setEditorContent` (function) packages/desktop/src/lib/editor-dom.ts, 12 files
 - `OutlineItemProps` (interface) packages/desktop/src/components/outline-item/row-shared.tsx, 11 files
+- `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 11 files
 - `bridgeBump` (function) packages/desktop/src/services/data-version-bridge.ts, 11 files
 - `useSelectionContext` (function) packages/desktop/src/contexts/SelectionContext.tsx, 11 files
 - `ContextMenu` (function) packages/desktop/src/components/ContextMenu.tsx, 10 files
@@ -241,7 +242,6 @@ Showing 60 of 1942, most imported first.
 - `MOTION` (const) packages/desktop/src/lib/motion.ts, 10 files
 - `RowsModel` (class) packages/desktop/src/lib/visible-rows.ts, 10 files
 - `SPRING` (const) packages/desktop/src/lib/motion.ts, 10 files
-- `Switch` (function) packages/desktop/src/components/buttons/Switch.tsx, 10 files
 - `useChildren` (function) packages/desktop/src/hooks/useChildren.ts, 10 files
 - `useRowShape` (function) packages/desktop/src/components/outline-item/useRowShape.tsx, 10 files
 - `useWorkspaceSetting` (function) packages/desktop/src/lib/workspace-settings.ts, 10 files

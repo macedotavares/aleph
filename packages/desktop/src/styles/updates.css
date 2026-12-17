@@ -1,0 +1,15 @@
+/* The update button (docs/plans/test-releases.md): at the title bar's right
+   end once a new version is downloaded. It fades in over `quick`; with reduced
+   motion the same fade stays, since a dissolve still says what changed
+   (design-system, Motion). */
+.titlebar-update {
+  margin-left: 8px;
+  flex: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+@starting-style {
+  .titlebar-update {
+    opacity: 0;
+  }
+}

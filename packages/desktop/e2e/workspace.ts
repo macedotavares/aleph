@@ -77,6 +77,8 @@ const BACKGROUND_ENV = {
   ALEPH_VERIFY_CHANGES: '1',
   ALEPH_VERIFY_RELOAD: '1',
   ALEPH_SAVE_POOL_BYTES: '0',
+  // The update service stays off: no check reaches the releases repository from a test.
+  ALEPH_UPDATES: '0',
 } as Record<string, string>
 
 /** What the checks found, read before the index folder goes. */
