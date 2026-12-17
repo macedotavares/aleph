@@ -81,13 +81,12 @@ properties section).
 
 ## What is actually left
 
-1. **`.global-search-modal`** — its background, border and radius are the
-   floor's values and could go. Its `--shadow-lg` must stay: a modal is
-   lifted higher than a popover. The blocker is that the floor also
-   carries `aleph-pop` with a top-left origin, which on a viewport-centred
-   560px dialog reads as a lurch in from the corner. **A design call, not
-   a refactor** — decide whether the search dialog should animate in, and
-   with what origin.
+1. ~~**`.global-search-modal`**~~ — resolved 2026-12-17 (backlog #1603, the user's
+   answer of 2026-12-14): the Cmd+F and Cmd+K dialog carries `.overlay-surface`
+   (its glass, border and pop), keeps `--shadow-lg` and its own `--radius-lg`
+   (the floor's `--radius-md` is 18 px against the bar's 26 px, which
+   `text-fields.spec.ts` holds), and grows in from its centre. It left the
+   ratchet's allow-list. Held by `e2e/overlay-surface.spec.ts`.
 2. ~~**`.property-tray`**~~ — resolved 2026-09-25. Asked, and the answer
    was a bare chip row: no card, the chips' left edge on the property
    table's, the same look as the search panel's `+ Tag / + Property` row.

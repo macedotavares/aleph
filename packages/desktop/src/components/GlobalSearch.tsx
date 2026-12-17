@@ -241,7 +241,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
         if (e.target === e.currentTarget) leave(false)
       }}
     >
-      <div className="global-search-modal" role="dialog" aria-label="Search">
+      <div className="global-search-modal overlay-surface" role="dialog" aria-label="Search">
         <div className="global-search-input-row">
           <Icon name="search" size={20} className="global-search-icon" />
           <TextInput

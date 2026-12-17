@@ -63,7 +63,7 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose(null)
       }}
     >
-      <div className="global-search-modal" role="dialog" aria-label="Actions">
+      <div className="global-search-modal overlay-surface" role="dialog" aria-label="Actions">
         <div className="global-search-input-row">
           <Icon name="search" size={20} className="global-search-icon" />
           <TextInput

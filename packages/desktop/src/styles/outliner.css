@@ -3880,17 +3880,15 @@ span.file-chip-thumb {
 .global-search-modal {
   width: 100%;
   max-width: 560px;
-  /* The field drops in from the top of the window, where Cmd+F summons it. */
-  animation: aleph-pop var(--motion-base) var(--ease-out);
-  transform-origin: top center;
-  /* The overlay material (D38), by hand since the modal stays off the
-     floor for its deeper shadow and centred entrance. */
-  background: var(--overlay-glass);
-  backdrop-filter: var(--overlay-blur);
-  -webkit-backdrop-filter: var(--overlay-blur);
-  border: 1px solid var(--color-border-soft);
+  /* Background, border, glass and the pop come from `.overlay-surface` (backlog
+     #1603, the user's answer of 2026-12-14). A modal is lifted higher than a
+     popover, so its shadow stays the larger one, and it grows in from its own
+     centre, where a popover grows from its corner. The radius stays the bar's
+     (`--radius-lg`, 26 px), which a popover's `--radius-md` (18 px) is not:
+     `text-fields.spec.ts` holds the bar's corner, the field's inside it. */
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
+  transform-origin: center;
   overflow: hidden;
 }
 

@@ -207,3 +207,44 @@ test("Cmd+F's scrim blurs as it darkens: the container never fades", async () =>
     await ws.close()
   }
 })
+
+test('Cmd+F and Cmd+K are on the shared surface, keep their deeper shadow, and grow in from their own centre (backlog #1603)', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    for (const key of ['ControlOrMeta+f', 'ControlOrMeta+k']) {
+      await page.keyboard.press(key)
+      const modal = page.locator('.global-search-modal')
+      await expect(modal).toBeVisible()
+      await page.waitForTimeout(500)
+      const read = await modal.evaluate((el) => {
+        const s = getComputedStyle(el)
+        const box = el.getBoundingClientRect()
+        const floor = document.createElement('div')
+        floor.className = 'overlay-surface'
+        document.body.append(floor)
+        const f = getComputedStyle(floor)
+        const out = {
+          onFloor: el.classList.contains('overlay-surface'),
+          origin: s.transformOrigin,
+          half: `${box.width / 2}px ${box.height / 2}px`,
+          background: s.backgroundColor === f.backgroundColor,
+          border: s.borderTopColor === f.borderTopColor && s.borderTopWidth === f.borderTopWidth,
+          shadowDeeper: s.boxShadow !== f.boxShadow,
+          blur: s.backdropFilter === f.backdropFilter,
+        }
+        floor.remove()
+        return out
+      })
+      expect(read.onFloor).toBe(true)
+      expect(read.origin).toBe(read.half)
+      expect(read.background && read.border && read.blur).toBe(true)
+      expect(read.shadowDeeper).toBe(true)
+      await page.keyboard.press('Escape')
+      await expect(modal).toHaveCount(0)
+    }
+  } finally {
+    await ws.close()
+  }
+})

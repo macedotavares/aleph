@@ -851,8 +851,7 @@
   animation: none;
 }
 .overlay-surface[data-leaving],
-[data-leaving] .overlay-surface,
-[data-leaving] .global-search-modal {
+[data-leaving] .overlay-surface {
   animation: aleph-leave var(--motion-quick) var(--ease-out) forwards;
 }
 .confirm-backdrop[data-leaving],

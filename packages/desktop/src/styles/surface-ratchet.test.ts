@@ -62,13 +62,6 @@ const ALLOWED = new Set([
   // A dragged row, not a panel: accent-tinted border, and the floor's
   // entry animation would re-fire as it moves.
   '.outliner-dnd-ghost',
-  // A modal, lifted higher than a popover on purpose: `--shadow-lg`, not
-  // `--shadow-md`. Its background/border/radius COULD take the floor, but
-  // the floor also carries `aleph-pop` with a top-left origin, which on a
-  // viewport-centred 560px dialog reads as a lurch in from the corner.
-  // That is a design call, so it waits for one. See D16. Its material is
-  // the floor's glass (D38), restated by hand.
-  '.global-search-modal',
   // Quick capture's box (D74): a panel floating over other apps that holds
   // an outline row, so it can't take the floor's class, which marks a
   // popover that owns the keyboard (`KEYBOARD_OWNER`, canvasHooks.ts). Opaque
