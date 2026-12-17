@@ -83,9 +83,18 @@ const stepHue = (hue: number, step: number) => (Math.round((hue / 360 + step) * 
 /** The colours the window wrote, the last of them; undefined for none. */
 const savedColours = () => writes.flatMap((w) => (w.appearance === undefined ? [] : [w.appearance])).at(-1)
 
+/**
+ * The pane on Appearance, where these tests' controls are: it opens on the
+ * rail's first entry (backlog #1614), so each opens Appearance first.
+ */
+function renderPane(onClose: () => void = () => {}) {
+  // `at` names the section; its row is none, so no control takes the focus.
+  return render(<SettingsPane onClose={onClose} at={{ section: 'appearance', row: 'none', seq: 1 }} />)
+}
+
 describe('SettingsPane', () => {
   it('offers the three theme preferences and applies a choice at once', () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(localStorage.getItem('aleph.theme')).toBe('dark')
@@ -96,7 +105,7 @@ describe('SettingsPane', () => {
   })
 
   it('applies a strip step at once and keeps it', () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
     const hue = stepHue(DEFAULT_APPEARANCE.chromeHue, 0.01)
     expect(Number(rootHue())).toBeCloseTo(hue, 6)
@@ -105,7 +114,7 @@ describe('SettingsPane', () => {
   })
 
   it('leaves a kept change on the chrome when the pane goes, however it goes', () => {
-    const { unmount } = render(<SettingsPane onClose={() => {}} />)
+    const { unmount } = renderPane()
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
     const hue = stepHue(DEFAULT_APPEARANCE.chromeHue, 0.01)
     // Cmd+, toggling the pane away unmounts it without the close button.
@@ -116,7 +125,7 @@ describe('SettingsPane', () => {
 
   it('Revert takes the colours back to what they were when the pane opened, and keeps that', () => {
     workspace({ appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } })
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight', shiftKey: true })
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
     expect(kept.appearance.chromeHue).toBeCloseTo(stepHue(stepHue(140, 0.05), 0.01), 6)
@@ -128,7 +137,7 @@ describe('SettingsPane', () => {
   })
 
   it('draws a change made in another window at once, and a step here lands on it', async () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } }))
     expect(rootHue()).toBe('140')
     fireEvent.keyDown(tintPad(), { key: 'ArrowRight' })
@@ -143,7 +152,7 @@ describe('SettingsPane', () => {
   })
 
   it('keeps a text step and the spellcheck switch in the workspace’s settings at once', () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
     expect(document.documentElement.getAttribute('data-text-size')).toBe('large')
     expect(writes).toContainEqual({ text: { size: 'large', width: 'standard' } })
@@ -154,7 +163,7 @@ describe('SettingsPane', () => {
 
   it('a click outside does nothing; Esc and the close button dismiss', () => {
     const onClose = vi.fn()
-    render(<SettingsPane onClose={onClose} />)
+    renderPane(onClose)
     fireEvent.mouseDown(document.body)
     fireEvent.click(document.body)
     expect(onClose).not.toHaveBeenCalled()
@@ -165,7 +174,7 @@ describe('SettingsPane', () => {
   })
 
   it('has no Save; Revert waits for a change, Use defaults for colours off the defaults', () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Revert' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Use defaults' })).toBeDisabled()
@@ -176,7 +185,7 @@ describe('SettingsPane', () => {
 
   it('Use defaults puts back the designed palette and keeps it', () => {
     workspace({ appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } })
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     fireEvent.click(screen.getByRole('button', { name: 'Use defaults' }))
     expect(rootHue()).toBe('')
     expect(savedColours()?.chromeHue).toBe(DEFAULT_APPEARANCE.chromeHue)
@@ -184,7 +193,7 @@ describe('SettingsPane', () => {
   })
 
   it('the accent axis bottoms out on the safe floor, never grey', () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Accent vividness' }), { key: 'Home' })
     // Vividness 0 is a position ON the strip: the derived chroma stays at
     // the per-hue floor, so the knob the root carries is a colour.
@@ -192,7 +201,7 @@ describe('SettingsPane', () => {
   })
 
   it('the depth strip steps the chrome down, the designed palette at its start', () => {
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     const depth = screen.getByRole('slider', { name: 'Chrome depth' })
     expect(depth).toHaveAttribute('aria-valuenow', '0')
     fireEvent.keyDown(depth, { key: 'End' })
@@ -203,7 +212,7 @@ describe('SettingsPane', () => {
   it('loads a record saved before the depth, its colours as they were', () => {
     // The main process reads the file's record so.
     workspace({ appearance: readAppearanceSettings({ chromeHue: 263.77, chromeSat: 0.1266, accentHue: 13.59, accentSat: 1 }) })
-    render(<SettingsPane onClose={() => {}} />)
+    renderPane()
     expect(screen.getByRole('slider', { name: 'Accent hue' })).toHaveAttribute('aria-valuetext', '14°')
     expect(screen.getByRole('slider', { name: 'Chrome depth' })).toHaveAttribute('aria-valuenow', '0')
     expect(screen.getByRole('button', { name: 'Revert' })).toBeDisabled()
