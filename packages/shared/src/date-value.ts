@@ -208,13 +208,30 @@ function dayLabel(p: DateTime): string {
   return formatDayLabel(p.d, present(MONTH_NAMES[p.m - 1]), p.y)
 }
 
+/** What a Date field shows of its values (docs/plans/date-display.md): the stored value never changes. */
+export type DateShow = 'day' | 'time' | 'both'
+
+export const DATE_SHOWS: readonly DateShow[] = ['both', 'day', 'time']
+
 /**
  * The value as a cell shows it: "Thursday, 8 October", "Thursday, 8
  * October, 14:00", "Thursday, 8 October, 14:00–15:30", and a range across
  * days naming both: "Thursday, 8 October, 22:00 – Friday, 9 October, 01:00".
+ *
+ * `show` is the field's choice. Day leaves the times out ("Thursday, 8
+ * October", a range across days "Thursday, 8 October – Friday, 9 October").
+ * Time leaves the days out ("14:00–15:30", "22:00 – 01:00"); a value with no
+ * time reads as its day, so a cell is never empty.
  */
-export function dateValueLabel(v: DateValue): string {
+export function dateValueLabel(v: DateValue, show: DateShow = 'both'): string {
   const { start, end } = normalizeDateValue(v)
+  if (show === 'day') {
+    return end === null || dayString(start) === dayString(end) ? dayLabel(start) : `${dayLabel(start)} – ${dayLabel(end)}`
+  }
+  if (show === 'time' && start.time !== null) {
+    if (end?.time == null) return hm(start.time)
+    return `${hm(start.time)}${dayString(start) === dayString(end) ? '–' : ' – '}${hm(end.time)}`
+  }
   const first = start.time === null ? dayLabel(start) : `${dayLabel(start)}, ${hm(start.time)}`
   if (end === null) return first
   if (dayString(start) === dayString(end) && start.time !== null && end.time !== null) {

@@ -8,6 +8,7 @@ import { withIndex } from '../../../test-support/with-index.js'
 import { getBlockProperties } from './block-properties.js'
 import { fieldSetBy, getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import { getMissingRequiredProps } from './tag-schema.js'
+import { serializeWorkspace } from '../org-sync/sync.js'
 
 const FREE = '01a1f600-0000-7a00-a000-0000000000e1'
 const NUMBER = '01a1f600-0000-7a00-a000-0000000000e2'
@@ -112,6 +113,33 @@ describe('Set by · Formula on a definition (FX4)', () => {
       updatePropertyDefinition(ctx, NUMBER, { setBy: 'formula' })
       expect(getMissingRequiredProps(ctx, CARRIER, 'order')).toEqual([])
       expect(getBlockProperties(ctx, CARRIER).find((p) => p.propertyId === NUMBER)).toMatchObject({ propertySetBy: 'formula', isRequired: false })
+    })
+  })
+})
+
+describe('What a Date field shows (docs/plans/date-display.md)', () => {
+  it('starts as both, is set to day or time, and goes back to both', () => {
+    withIndex(SOURCE, (ctx) => {
+      expect(getPropertyDefinition(ctx, DATE).dateShow).toBe('both')
+      expect(updatePropertyDefinition(ctx, DATE, { dateShow: 'day' }).dateShow).toBe('day')
+      expect(getPropertyDefinition(ctx, DATE).dateShow).toBe('day')
+      expect(updatePropertyDefinition(ctx, DATE, { dateShow: 'time' }).dateShow).toBe('time')
+      expect(updatePropertyDefinition(ctx, DATE, { name: 'Due on' }).dateShow).toBe('time')
+      expect(updatePropertyDefinition(ctx, DATE, { dateShow: 'both' }).dateShow).toBe('both')
+    })
+  })
+
+  it('reaches the file as :DATE_SHOW: only when not both, and a load of the file reads it back', () => {
+    let text = ''
+    withIndex(SOURCE, (ctx) => {
+      expect(serializeWorkspace(ctx.db)).not.toContain(':DATE_SHOW:')
+      updatePropertyDefinition(ctx, DATE, { dateShow: 'time' })
+      text = serializeWorkspace(ctx.db)
+      expect(text).toContain(':DATE_SHOW: time\n')
+    })
+    withIndex(text, (ctx) => {
+      expect(getPropertyDefinition(ctx, DATE).dateShow).toBe('time')
+      expect(getPropertyDefinition(ctx, FREE).dateShow).toBe('both')
     })
   })
 })

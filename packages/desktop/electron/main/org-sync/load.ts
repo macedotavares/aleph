@@ -411,7 +411,7 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
   )
   const insertDef = db.prepare(
     'INSERT OR REPLACE INTO property_definitions ' +
-      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, part_of, from_parent, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      '(id, type, multi, values_mode, suggest_saved, default_value, set_by, inverse_name, part_of, from_parent, date_show, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   )
 
   for (const { heading: block, id: defId, slot } of definitions) {
@@ -437,7 +437,7 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
     const valuesMode = readValuesMode(block.propValuesMode)
     const suggestSaved = block.propSuggest ?? true
     // Its default (FD4), as the drawer holds it.
-    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, block.propInverse, block.propPartOf ? 1 : 0, block.propFromParent ? 1 : 0, createdAt, updatedAt)
+    insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, block.propInverse, block.propPartOf ? 1 : 0, block.propFromParent ? 1 : 0, block.propDateShow, createdAt, updatedAt)
   }
 }
 

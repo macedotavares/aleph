@@ -218,6 +218,41 @@ describe('the drawer keys of a field', () => {
   })
 })
 
+describe("the drawer key of a Date field's display (docs/plans/date-display.md)", () => {
+  function dateText(dateShow?: 'day' | 'time' | 'both'): string {
+    const data = base()
+    data.blocks.set(PROPERTIES_BLOCK_ID, ['Properties', AT])
+    data.blocks.set(FIELD, ['When', AT])
+    data.children.set(ROOT_BLOCK_ID, [PROPERTIES_BLOCK_ID])
+    data.children.set(PROPERTIES_BLOCK_ID, [FIELD])
+    data.propDefs.push({
+      id: FIELD,
+      name: 'When',
+      type: 'date',
+      multi: false,
+      valuesMode: 'freeform',
+      suggestSaved: true,
+      createdAt: AT,
+      ...(dateShow === undefined ? {} : { dateShow }),
+    })
+    return serialize(data)
+  }
+
+  it('writes :DATE_SHOW: only for day and time, after :FROM_PARENT:', () => {
+    expect(dateText('day')).toContain(':DATE_SHOW: day\n:END:')
+    expect(dateText('time')).toContain(':DATE_SHOW: time\n:END:')
+    expect(dateText('both')).not.toContain('DATE_SHOW')
+    expect(dateText()).not.toContain('DATE_SHOW')
+  })
+
+  it('reads it back, and reads a missing or mistyped one as both', () => {
+    expect(read(dateText('day'), FIELD).propDateShow).toBe('day')
+    expect(read(dateText('time'), FIELD).propDateShow).toBe('time')
+    expect(read(dateText(), FIELD).propDateShow).toBe('both')
+    expect(read(`* a\n:PROPERTIES:\n:ID: a\n:DATE_SHOW: dya\n:END:\n`, 'a').propDateShow).toBe('both')
+  })
+})
+
 describe('the drawer keys of a tag', () => {
   function tagText(): string {
     const data = base()

@@ -249,6 +249,8 @@ const DRAWER_READERS: Readonly<Record<string, (cur: OrgBlock, v: string, zone: s
   ':PART_OF:': (cur, v) => { cur.propPartOf = v.trim() === 't' },
   // An empty value takes the row above's (docs/plans/field-from-parent.md).
   ':FROM_PARENT:': (cur, v) => { cur.propFromParent = v.trim() === 't' },
+  // Anything but `day` or `time` is the default, so a typo shows everything.
+  ':DATE_SHOW:': (cur, v) => { const w = v.trim(); cur.propDateShow = w === 'day' || w === 'time' ? w : 'both' },
   // A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md).
   ':INVERSE_FOR:': (cur, v) => { cur.propInverseFor = parseInverseFor(v) },
   ':PART_OF_FOR:': (cur, v) => { cur.propPartOfFor = parsePartOfFor(v) },

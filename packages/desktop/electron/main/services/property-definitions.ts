@@ -21,6 +21,7 @@ import {
   type PrimitiveType,
   type PropertyDefinitionPatch,
   type FieldSetBy,
+  type DateShow,
 } from '@aleph/shared'
 import { tagSettingsByField } from './tag-field-settings.js'
 import { PROPERTIES_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
@@ -120,6 +121,7 @@ export function createPropertyDefinition(ctx: Ctx, name: string, propType: strin
     inverseName: null,
     partOf: false,
     fromParent: false,
+    dateShow: 'both',
     onTags: [],
     tagSettings: [],
     sourceTag: null,
@@ -165,6 +167,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   const inverseName = patch.inverseName !== undefined ? patch.inverseName?.trim() || null : before.inverseName
   const partOf = patch.partOf ?? before.partOf
   const fromParent = patch.fromParent ?? before.fromParent
+  const dateShow = readDateShow(patch.dateShow ?? before.dateShow)
   // A variable that can't fill the type goes with the type: a Text field
   // isn't set by Block created. A formula sets any type (FX4).
   const setBy = fieldSetBy(patch.setBy !== undefined ? patch.setBy : before.setBy, propType)
@@ -179,7 +182,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
   db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(name, now, id)
   db.prepare(
     'UPDATE property_definitions SET type = ?, multi = ?, values_mode = ?, suggest_saved = ?, ' +
-      'default_value = ?, set_by = ?, inverse_name = ?, part_of = ?, from_parent = ?, updated_at = ? WHERE id = ?',
+      'default_value = ?, set_by = ?, inverse_name = ?, part_of = ?, from_parent = ?, date_show = ?, updated_at = ? WHERE id = ?',
   ).run(
     propType,
     multi ? 1 : 0,
@@ -190,6 +193,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
     inverseName,
     partOf ? 1 : 0,
     fromParent ? 1 : 0,
+    dateShow,
     now,
     id,
   )
@@ -227,6 +231,7 @@ export function updatePropertyDefinition(ctx: Ctx, id: string, patch: PropertyDe
     inverseName,
     partOf,
     fromParent,
+    dateShow,
     onTags: before.onTags,
     tagSettings: before.tagSettings,
     ...sourceOf(ctx, id, propType, valuesMode),
@@ -293,6 +298,11 @@ export function deletePropertyDefinition(ctx: Ctx, id: string): void {
   ctx.requestOrgSync()
 }
 
+/** What a Date field shows, as the column holds it: anything but `day` or `time` is both. */
+function readDateShow(v: unknown): DateShow {
+  return v === 'day' || v === 'time' ? v : 'both'
+}
+
 /**
  * A definition from a row of the columns `getPropertyDefinitions` and
  * `getPropertyDefinition` select, in their order, with the per-tag settings
@@ -314,6 +324,7 @@ function definitionOfRow(ctx: Ctx, row: unknown[], tagSettings: PropertyDefiniti
     inverseName: (row[10] as string | null) ?? null,
     partOf: (row[11] as number) !== 0,
     fromParent: (row[12] as number) !== 0,
+    dateShow: readDateShow(row[14]),
     onTags: JSON.parse(row[13] as string) as string[],
     tagSettings,
     createdAt: row[6] as number,
@@ -327,7 +338,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
       'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, pd.from_parent, ' +
-      `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
+      `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)), pd.date_show ` +
       'FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
@@ -341,7 +352,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
       'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, pd.from_parent, ' +
-      `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)) ` +
+      `(SELECT json_group_array(tag) FROM (SELECT tag FROM tag_properties WHERE property_id = pd.id ORDER BY tag)), pd.date_show ` +
       'FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',

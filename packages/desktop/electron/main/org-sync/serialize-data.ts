@@ -1045,14 +1045,13 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
   // Property definitions, trashed ones excluded: the loader un-trashes any
   // block present in the file, so writing one resurrects it. The order here
   // is only the fallback for a definition with no Properties placement; the
-  // anchor's placements order the rest. A trashed one is the trash file's
-  // to write (EA4).
+  // anchor's placements order the rest. The trash file writes a trashed one (EA4).
   return (
     db
       .prepare(
         'SELECT pd.id AS id, b.content AS name, pd.type AS type, pd.multi AS multi, ' +
           'pd.values_mode AS values_mode, pd.suggest_saved AS suggest_saved, ' +
-          'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, pd.from_parent AS from_parent, ' +
+          'pd.default_value AS default_value, pd.set_by AS set_by, pd.inverse_name AS inverse_name, pd.part_of AS part_of, pd.from_parent AS from_parent, pd.date_show AS date_show, ' +
           'b.created_at AS created_at, MAX(b.updated_at, pd.updated_at) AS updated_at ' +
           'FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
           `WHERE ${among('pd.id', which)} ` +
@@ -1078,6 +1077,7 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
       inverse_name: string | null
       part_of: number
       from_parent: number
+      date_show: string
       created_at: number
       updated_at: number
     }>
@@ -1093,6 +1093,7 @@ function readPropertyDefRows(db: Database, which: Which): PropertyDef[] {
     inverseName: r.inverse_name,
     partOf: r.part_of !== 0,
     fromParent: r.from_parent !== 0,
+    dateShow: r.date_show === 'day' || r.date_show === 'time' ? r.date_show : 'both',
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }))

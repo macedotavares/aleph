@@ -36,6 +36,8 @@ export interface PropertyDef {
   partOf?: boolean
   /** An empty value takes the row above's. Written only when on, after `partOf`. */
   fromParent?: boolean
+  /** What a Date field shows: `day` or `time`. Written only when not `both`, after `fromParent`. */
+  dateShow?: 'day' | 'time' | 'both'
   /** A heading per tag that differs from the field's (docs/plans/inverse-by-tag.md). Written only when any, after. */
   inverseFor?: readonly TagInverse[]
   /** A part-of switch per tag that differs from the field's. Written only when any, last. */

@@ -39,6 +39,7 @@ const RATING: PropertyDefinition = {
       inverseName: null,
       partOf: false,
       fromParent: false,
+      dateShow: 'both',
       onTags: [],
       tagSettings: [],
   sourceTag: null,

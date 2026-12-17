@@ -146,7 +146,10 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // load before it took for fields of the node's. The corpus's Project has both.
 // Version 42 reads a list's `:CARD_PICTURE:` (docs/plans/page-icons-and-covers.md, part 4, migration v57), which a
 // load before it took for a field of the node's. The corpus's Project takes its cards' pictures from its rating, fitted.
-const RECORDED = { version: 42, digest: 'e96a8f855d4f3eaf' }
+// Its digest moved without a raise with migration v58 (docs/plans/date-display.md): `date_show` on a
+// definition, `both` for every field in the corpus, which no file names. A load reads `:DATE_SHOW:`, and no
+// file written before this build holds the key, so a kept index holds what a load builds.
+const RECORDED = { version: 42, digest: '05186e09baf48af9' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

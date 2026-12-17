@@ -109,6 +109,8 @@ export interface OrgBlock {
   propPartOf: boolean
   /** `:FROM_PARENT: t`: an empty value takes the row above's (docs/plans/field-from-parent.md). */
   propFromParent: boolean
+  /** `:DATE_SHOW:` `day` or `time`: what a Date field's cell shows; `both` when absent (docs/plans/date-display.md). */
+  propDateShow: 'day' | 'time' | 'both'
   /** `:INVERSE_FOR:`: a heading per tag that differs from `:INVERSE:` (docs/plans/inverse-by-tag.md). */
   propInverseFor: TagInverse[]
   /** `:PART_OF_FOR:`: a part-of switch per tag that differs from `:PART_OF:`. */
@@ -290,6 +292,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     propInverse: null,
     propPartOf: false,
     propFromParent: false,
+    propDateShow: 'both',
     propInverseFor: [],
     propPartOfFor: [],
     requiredIds: [],
@@ -361,6 +364,7 @@ export const RESERVED_KEYS: readonly string[] = [
   'INVERSE',
   'PART_OF',
   'FROM_PARENT',
+  'DATE_SHOW',
   'INVERSE_FOR',
   'PART_OF_FOR',
   'KIND',

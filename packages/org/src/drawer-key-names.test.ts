@@ -32,6 +32,7 @@ const ALEPH_KEYS = [
   'INVERSE',
   'PART_OF',
   'FROM_PARENT',
+  'DATE_SHOW',
   'INVERSE_FOR',
   'PART_OF_FOR',
   'KIND',

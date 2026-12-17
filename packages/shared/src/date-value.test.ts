@@ -94,6 +94,20 @@ describe('a Date value', () => {
     expect(label('2026-10-08/2026-10-10')).toBe('Thursday, 8 October – Saturday, 10 October')
   })
 
+  it("reads as the field's Show setting chooses, and keeps the value as it was", () => {
+    const label = (s: string, show: 'day' | 'time' | 'both') => dateValueLabel(present(parseDateValue(s)), show)
+    expect(label('2026-10-08T14:00/2026-10-08T15:30', 'day')).toBe('Thursday, 8 October')
+    expect(label('2026-10-08T14:00', 'day')).toBe('Thursday, 8 October')
+    expect(label('2026-10-08/2026-10-10', 'day')).toBe('Thursday, 8 October – Saturday, 10 October')
+    expect(label('2026-10-08T22:00/2026-10-09T01:00', 'day')).toBe('Thursday, 8 October – Friday, 9 October')
+    expect(label('2026-10-08T14:00', 'time')).toBe('14:00')
+    expect(label('2026-10-08T14:00/2026-10-08T15:30', 'time')).toBe('14:00–15:30')
+    expect(label('2026-10-08T22:00/2026-10-09T01:00', 'time')).toBe('22:00 – 01:00')
+    // A value with no time reads as its day in a Time field, so the cell is never empty.
+    expect(label('2026-10-08', 'time')).toBe('Thursday, 8 October')
+    expect(label('2026-10-08T14:00', 'both')).toBe('Thursday, 8 October, 14:00')
+  })
+
   it("names a Date value's block as the cell shows it", () => {
     expect(dateBlockLabel('<2026-10-08 Thu>')).toBe('Thursday, 8 October')
     expect(dateBlockLabel(' <2026-10-08 Thu 14:00-15:30> ')).toBe('Thursday, 8 October, 14:00–15:30')

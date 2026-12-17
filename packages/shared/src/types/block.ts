@@ -5,6 +5,7 @@ import type { SearchQuery } from './search.js'
 import type { RowFacts } from './row-facts.js'
 import type { AncestorEntry } from './ancestor.js'
 import type { NodeCover } from './node-look.js'
+import type { DateShow } from '../date-value.js'
 /**
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
@@ -381,6 +382,12 @@ export interface PropertyDefinition {
    * the two meet (docs/plans/field-from-parent.md).
    */
   fromParent: boolean
+  /**
+   * From `:DATE_SHOW:`: what a Date field's cell shows of a value, its day,
+   * its time or both; the stored value never changes
+   * (docs/plans/date-display.md). `both` for every other type.
+   */
+  dateShow: DateShow
   /** The tags whose Fields hold it, by name: what the part-of switch's line names. */
   onTags: string[]
   /**
@@ -445,6 +452,8 @@ export interface PropertyDefinitionPatch {
   partOf?: boolean
   /** An empty value takes the row above's. */
   fromParent?: boolean
+  /** What a Date field shows of a value: its day, its time or both. */
+  dateShow?: DateShow
 }
 
 export interface TagSchemaProperty {
