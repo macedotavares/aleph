@@ -141,6 +141,13 @@ export const VALUE_BLOCKS_MENTIONING_SQL =
   'AND w.source_id NOT IN (SELECT block_id FROM trash) ' +
   'AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = w.source_id)'
 
+/**
+ * A value that is read: its field is not set by a variable or a formula, whose
+ * stored values from before stay in the file, unread (docs/engine.md, Set by).
+ * `bp` is the value's field row.
+ */
+const READ_FIELD = 'NOT EXISTS (SELECT 1 FROM property_definitions sd WHERE sd.id = bp.property_id AND sd.set_by IS NOT NULL)'
+
 /** A holder References lists: out of the Trash, with a row somewhere. `b` is the holder's block. */
 const LISTED_HOLDER = 'b.id NOT IN (SELECT block_id FROM trash) AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)'
 
@@ -155,7 +162,7 @@ export const HOLDER_VALUES_SQL = `
     FROM block_property_values v
     CROSS JOIN block_properties bp ON bp.id = v.property_id
     CROSS JOIN blocks b ON b.id = bp.block_id
-   WHERE v.ref_block_id = ? AND ${LISTED_HOLDER}`
+   WHERE v.ref_block_id = ? AND ${READ_FIELD} AND ${LISTED_HOLDER}`
 
 /**
  * The values that hold the node bound without naming it, in the same five
@@ -171,7 +178,7 @@ export function holderOtherValuesSql(day: string | null): string {
     CROSS JOIN block_property_values v ON v.id = held.id
     CROSS JOIN block_properties bp ON bp.id = v.property_id
     CROSS JOIN blocks b ON b.id = bp.block_id
-   WHERE ${LISTED_HOLDER}`
+   WHERE ${READ_FIELD} AND ${LISTED_HOLDER}`
 }
 
 /**
@@ -190,5 +197,5 @@ export function holderValuesAmongSql(day: string | null): string {
     CROSS JOIN block_properties bp ON bp.block_id = b.id
     CROSS JOIN block_property_values v ON v.property_id = bp.id
    WHERE (v.ref_block_id = ? OR v.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})${day === null ? '' : ` OR v.id IN (${day})`})
-     AND ${LISTED_HOLDER}`
+     AND ${READ_FIELD} AND ${LISTED_HOLDER}`
 }

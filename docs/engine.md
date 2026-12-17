@@ -1450,6 +1450,10 @@ property set by a formula for every node that has it, and references to properti
   node (Task done while its task is open) leaves it out of the table and out of the tray, since it has
   nothing to type, and the tick brings its row (`lib/property-tray.ts`, `property-tray.test.ts`, backlog
   #1558).
+  The values such a field held before stay in the file, unread, by every reader: a node's References
+  (`READ_FIELD` in `node-places.ts`) and the Graph's date edges (`DATE_FIELD_SQL`) skip them, so a day never
+  lists a row under "Appears as" for a value the field no longer shows (`set-by-references.test.ts`, backlog
+  #1670).
 - **Who has a property**: a node a tag it carries binds it on, through Extends, or a node holding a row of
   it. A node without it reads it as empty.
 - **References.** `[@Price]` reads THIS's Price; `list[Price]` reads Price across a list's rows: a node's

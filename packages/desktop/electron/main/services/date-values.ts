@@ -77,8 +77,12 @@ const DATE_LAST_POINT_SQL = "(CASE WHEN instr(bpv.value, '/') > 0 THEN substr(bp
 export const DATE_START_MOMENT_SQL = `(CASE WHEN length(${DATE_FIRST_POINT_SQL}) > 10 THEN substr(${DATE_FIRST_POINT_SQL}, 1, 16) ELSE substr(${DATE_FIRST_POINT_SQL}, 1, 10) || 'T00:00' END)`
 /** The moment it ends: its last time, or its last day's end, `T24:00`, which sorts after every time of the day. */
 export const DATE_END_MOMENT_SQL = `(CASE WHEN length(${DATE_LAST_POINT_SQL}) > 10 THEN substr(${DATE_LAST_POINT_SQL}, 1, 16) ELSE substr(${DATE_LAST_POINT_SQL}, 1, 10) || 'T24:00' END)`
-/** `bp` is a Date field's row. */
-export const DATE_FIELD_SQL = "bp.property_id IN (SELECT id FROM property_definitions WHERE type = 'date')"
+/**
+ * `bp` is a Date field's row, a field a person fills. A field a variable
+ * sets reads its value from the node, and the values it held before stay in
+ * the file, unread (docs/engine.md, Set by; backlog #1670).
+ */
+export const DATE_FIELD_SQL = "bp.property_id IN (SELECT id FROM property_definitions WHERE type = 'date' AND set_by IS NULL)"
 
 /**
  * The ids of the Date values the day `?` falls in: a day or a moment on it,
