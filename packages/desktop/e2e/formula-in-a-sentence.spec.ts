@@ -664,7 +664,7 @@ test('the result follows the typing once it pauses, and stands on the body’s l
         const own = r.getBoundingClientRect()
         return { x: own.right + 1, y: box.y - 2, width: box.right - own.right - 1, height: box.height + 4 }
       })
-    /** The box a pill's value takes inside it: right of its label, inside its ground and its room (D163). */
+    /** The box a pill's value takes inside it: right of its label, inside its ground and its room (D166). */
     const inPill = (el: Locator) =>
       el.evaluate((node) => {
         const box = node.getBoundingClientRect()
