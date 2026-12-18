@@ -3,7 +3,12 @@
     "refractivity",
     "specular-location"
   ],
-  "fill" : "system-dark",
+  "fill" : {
+    "linear-gradient" : [
+      "display-p3:0.17938,0.21946,0.23890,1.00000",
+      "display-p3:0.13647,0.15153,0.22777,1.00000"
+    ]
+  },
   "groups" : [
     {
       "blend-mode-specializations" : [
