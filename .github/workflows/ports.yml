@@ -4,7 +4,8 @@
 # keeps it as an artifact, so a Mac-only call fails here first. Nothing here
 # signs or publishes. The Mac's own build stays `pnpm package` on the Mac.
 #
-# Run: Actions › Ports › Run workflow (or `gh workflow run ports.yml`).
+# Run: Actions › Ports › Run workflow (or `gh workflow run ports.yml`; add
+# `-f installers=true` for the unsigned installers).
 
 name: Ports
 
@@ -13,6 +14,10 @@ on:
     inputs:
       screenshots:
         description: Screenshots of the Windows build (scripts/ports-screenshots.mjs)
+        type: boolean
+        default: false
+      installers:
+        description: Also build the installers (Windows setup, Linux AppImage and deb), unsigned, kept as artifacts
         type: boolean
         default: false
 
@@ -57,6 +62,22 @@ jobs:
           name: aleph-${{ runner.os }}
           path: packages/desktop/release/*-unpacked
           retention-days: 7
+      - name: Installer (Windows)
+        if: runner.os == 'Windows' && inputs.installers
+        run: node_modules/.bin/electron-builder --win --publish never
+      - name: Installers (Linux)
+        if: runner.os == 'Linux' && inputs.installers
+        run: node_modules/.bin/electron-builder --linux --publish never
+      - uses: actions/upload-artifact@v4
+        if: inputs.installers
+        with:
+          name: aleph-${{ runner.os }}-installers
+          path: |
+            packages/desktop/release/*.exe
+            packages/desktop/release/*.AppImage
+            packages/desktop/release/*.deb
+            packages/desktop/release/latest*.yml
+          retention-days: 14
       - name: Screen at 1920 by 1080 (Windows)
         if: runner.os == 'Windows' && inputs.screenshots
         continue-on-error: true
