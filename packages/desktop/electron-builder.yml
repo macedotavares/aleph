@@ -149,3 +149,7 @@ win:
 linux:
   target: [AppImage, deb]
   category: Office
+  # The package name is scoped (@aleph/desktop), which is not a safe file name.
+  executableName: aleph
+  icon: build/exports/icon-iOS-Default-1024@1x.png
+  maintainer: Miguel Tavares <687343+macedotavares@users.noreply.github.com>
