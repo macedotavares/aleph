@@ -33,10 +33,18 @@ struct NodePage: View {
                 }
                 header(node, in: s)
                     .padding(.bottom, 16)
-                ForEach(rows) { row in
-                    if let child = s.nodes[row.node] {
-                        RowView(row: row, node: child, isOpen: open.contains(row.id)) { toggle(row.id) }
-                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                if node.layout == "document" {
+                    ForEach(Outline.document(of: id, in: s)) { row in
+                        if let child = s.nodes[row.node] {
+                            DocumentRowView(row: row, node: child)
+                        }
+                    }
+                } else {
+                    ForEach(rows) { row in
+                        if let child = s.nodes[row.node] {
+                            RowView(row: row, node: child, isOpen: open.contains(row.id)) { toggle(row.id) }
+                                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                        }
                     }
                 }
                 if let day = graph.derived.dayOf[id] {

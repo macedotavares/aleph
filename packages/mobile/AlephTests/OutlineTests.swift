@@ -284,3 +284,44 @@ private func node(titled title: String) -> String {
     let opened = Outline.rows(of: "library", in: s, open: [top[0].id])
     #expect(opened.map(\.node) == ["saga", "first", "second"])
 }
+
+// A node read as a document (docs/plans/document-view.md, part 5): a row with rows is a heading at its
+// depth, a row without a paragraph, every row open; a search node's results are paragraphs.
+private func tinySnapshot() -> GraphSnapshot {
+    func node(_ title: String, rows: [String] = [], kind: String? = nil, results: [String]? = nil, layout: String? = nil) -> String {
+        let r = rows.map { "{\"id\":\"\($0)\"}" }.joined(separator: ",")
+        let res = results.map { ",\"results\":[" + $0.map { "\"\($0)\"" }.joined(separator: ",") + "]" } ?? ""
+        let k = kind.map { ",\"kind\":\"\($0)\"" } ?? ""
+        let l = layout.map { ",\"layout\":\"\($0)\"" } ?? ""
+        return "{\"title\":\"\(title)\",\"created\":0,\"updated\":0,\"rows\":[\(r)]\(res)\(k)\(l)}"
+    }
+    let json = """
+    {"version":1,"writtenAt":0,"orgSha256":"","resultsSha256":"","roots":{"home":"page","library":"lib","calendar":"cal","tags":"tags","pinned":[]},
+     "days":{},"tags":{},"fields":{},"nodes":{
+      "page":\(node("Essay", rows: ["a", "b", "q"], layout: "document")),
+      "a":\(node("Part one", rows: ["a1", "a2"])),
+      "a1":\(node("Chapter", rows: ["a1x"])),
+      "a1x":\(node("A line")),
+      "a2":\(node("Second line")),
+      "b":\(node("Loose paragraph")),
+      "q":\(node("Pointed", rows: [], kind: "search", results: ["b", "a1"])),
+      "lib":\(node("Library")),"cal":\(node("Calendar")),"tags":\(node("Tags"))}}
+    """
+    return try! JSONDecoder().decode(GraphSnapshot.self, from: Data(json.utf8))
+}
+
+@Test func aDocumentReadsRowsWithRowsAsHeadingsByDepthAndTheRestAsParagraphs() {
+    let s = tinySnapshot()
+    #expect(s.nodes["page"]?.layout == "document")
+    let rows = Outline.document(of: "page", in: s)
+    #expect(rows.map(\.node) == ["a", "a1", "a1x", "a2", "b", "q", "b", "a1"])
+    #expect(rows.map(\.heading) == [1, 2, nil, nil, nil, 1, nil, nil])
+}
+
+@Test func aSearchNodesResultsReadAsParagraphsWithTheirRowsClosed() {
+    let s = tinySnapshot()
+    // a1 holds a row, yet as a result it is a paragraph, not a heading.
+    let rows = Outline.document(of: "q", in: s)
+    #expect(rows.map(\.node) == ["b", "a1"])
+    #expect(rows.allSatisfy { $0.heading == nil })
+}

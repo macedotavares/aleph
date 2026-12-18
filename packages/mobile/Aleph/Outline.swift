@@ -69,6 +69,43 @@ nonisolated enum Outline {
     }
 }
 
+/// A row of a node read as a document: a heading at its depth, or a paragraph.
+nonisolated struct DocumentRow: Identifiable, Sendable, Equatable {
+    let id: String
+    let node: String
+    /// 1 for a row of the page itself, 2 for a row under that, and so on; nil for a paragraph.
+    let heading: Int?
+}
+
+extension Outline {
+    /// The rows under `page` read as the desktop reads Document: every row open, a row with rows a heading at
+    /// its depth and a row without a paragraph. A search node's results are paragraphs, their own rows closed
+    /// (docs/plans/document-view.md, Search results as a document). A row met again on its own path stops there.
+    static func document(of page: String, in snapshot: GraphSnapshot) -> [DocumentRow] {
+        var out: [DocumentRow] = []
+        func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
+            guard let node = snapshot.nodes[id] else { return }
+            let within = filter(of: node, above: above)
+            let below = within?.ownRows == true ? nil : within
+            for (i, row) in children(of: id, node, within: within).enumerated() {
+                guard let child = snapshot.nodes[row.id] else { continue }
+                let k = "\(key)/\(i):\(row.id)"
+                let under = node.kind == "search" || path.contains(row.id)
+                    ? []
+                    : children(of: row.id, child, within: filter(of: child, above: below))
+                if under.isEmpty {
+                    out.append(DocumentRow(id: k, node: row.id, heading: nil))
+                } else {
+                    out.append(DocumentRow(id: k, node: row.id, heading: depth))
+                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
+                }
+            }
+        }
+        walk(page, key: "", depth: 1, path: [page], above: nil)
+        return out
+    }
+}
+
 /// What the phone works out from a snapshot, once a read.
 nonisolated struct Derived: Sendable {
     /// Each node's backlinks: the nodes whose runs or field values name it, latest edit first.

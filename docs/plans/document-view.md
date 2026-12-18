@@ -201,7 +201,7 @@ change.
    and Tab; the sweep. Tests: every edit's row write and undo.
 3. **Print and PDF** (#137).
 4. **Markdown and Word** (#137), with X1 if it comes first.
-5. **The phone**: reading a node in Document, in its own row drawing.
+5. **The phone** (built 2026-12-18, backlog #1588): reading a node in Document, in its own row drawing. `Outline.document` reads the rows as the desktop does (a row with rows a heading at its depth, every row open; a search node's results paragraphs with their rows closed), `DocumentRowView` draws them with no bullet or indent, the titles' serif for depths 1 and 2, Geist semibold below, a task keeping its box; any other layout is still drawn as the outline. Tests: `OutlineTests.swift`; seen in the simulator in both themes.
 
 ## Questions before code
 

@@ -1,0 +1,51 @@
+import SwiftUI
+
+/// A row of a node read as a document (docs/plans/document-view.md, part 5): no bullet and no indent,
+/// a heading for a row with rows, its size falling with its depth, a paragraph for one without,
+/// a task keeping its box. A tap opens the row's node.
+struct DocumentRowView: View {
+    let row: DocumentRow
+    let node: SnapshotNode
+
+    @Environment(Navigator.self) private var nav
+    /// The first line's height, which a task's box centres on.
+    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+
+    /// The type of a heading by its depth: the titles' serif for the first two, then Geist semibold.
+    static func headingFont(_ depth: Int) -> Font {
+        switch depth {
+        case 1: Face.title(.title3)
+        case 2: Face.title(.headline)
+        case 3: Face.text(.headline, weight: .semibold)
+        default: Face.text(.body, weight: .semibold)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .top, spacing: 8) {
+                if let task = node.task {
+                    TaskBox(done: task == "done").frame(height: line)
+                }
+                if let depth = row.heading {
+                    RowContent(id: row.node, node: node, font: Self.headingFont(depth))
+                } else {
+                    RowContent(id: row.node, node: node)
+                }
+                Spacer(minLength: 0)
+            }
+            if let note = node.note, !note.isEmpty {
+                Text(note)
+                    .font(Face.text(.footnote))
+                    .foregroundStyle(Ink.muted)
+                    .lineSpacing(2)
+            }
+        }
+        .padding(.top, row.heading == nil ? gap : gap + 14)
+        .padding(.bottom, gap)
+        .contentShape(Rectangle())
+        .onTapGesture { nav.open(row.node) }
+        .accessibilityAddTraits(row.heading == nil ? [] : .isHeader)
+    }
+}

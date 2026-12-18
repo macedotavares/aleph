@@ -100,6 +100,10 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     /// (docs/plans/page-icons-and-covers.md, part 5).
     var icon: String? = nil
     var cover: String? = nil
+    /// How its rows lay out when not as the outline (`:LAYOUT:`): the phone reads
+    /// `document` as the desktop does and draws any other layout as the outline
+    /// (docs/plans/document-view.md, part 5).
+    var layout: String? = nil
 }
 
 /// A formula row's result as it shows at rest: its name when it has one, and
