@@ -79,6 +79,10 @@ Decided with the plan (2026-09-29):
   does. The site is planned in `plans/website.md` from the author's brief
   (the Website initiative in the workspace, its text and images in its CMS
   node). The code's history is scanned for secrets before it goes public.
+  Amended 2026-12-18, at the author's word: the code goes public before the
+  website, in one repository that also holds the releases
+  (`plans/public-repository.md`). The old downloads-only repository is
+  archived, and the friends' test installs download once by hand.
 - "Apple Design Award grade" names the quality bar. There is no plan to
   enter, so distribution stays a direct download with Developer ID signing,
   outside the App Store's sandbox.
