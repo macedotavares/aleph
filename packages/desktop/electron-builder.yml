@@ -102,7 +102,9 @@ mac:
   # (macOS 26 and later): compiled by Xcode's `actool` into the bundle's
   # Assets.car, which needs Xcode 26 or later to build. The same run makes
   # the .icns that macOS 25 and earlier show.
-  icon: build/icon.icon
+  # The dev channel's own icon (build/icon-dev.icon), so the Dock tells the two
+  # channels apart; electron-builder.release.yml puts build/icon.icon back.
+  icon: build/icon-dev.icon
   target:
     # Both targets on purpose. `zip` is what generates the update metadata;
     # dropping it to ship only a disk image forecloses auto-update later with

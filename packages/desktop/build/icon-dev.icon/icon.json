@@ -1,0 +1,187 @@
+{
+  "features" : [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill" : "system-dark",
+  "groups" : [
+    {
+      "blend-mode-specializations" : [
+        {
+          "value" : "lighten"
+        },
+        {
+          "appearance" : "light",
+          "value" : "screen"
+        }
+      ],
+      "blur-material" : 0.5,
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.09364,0.82191,0.82345,1.00000",
+              "srgb:0.08115,0.47269,0.76058,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : -0.16648260889768798,
+                "y" : 0
+              },
+              "stop" : {
+                "x" : 1.2969486172009415,
+                "y" : 1
+              }
+            }
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "SVG Image 3.svg",
+          "name" : "SVG Image 3",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 0.95,
+            "translation-in-points" : [
+              232,
+              -2
+            ]
+          }
+        }
+      ],
+      "position" : {
+        "scale" : 1.29,
+        "translation-in-points" : [
+          20,
+          0
+        ]
+      },
+      "refractivity" : {
+        "depth" : 0.05671875,
+        "enabled" : false,
+        "strength" : 0.2761328125
+      },
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.6
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    },
+    {
+      "blend-mode" : "lighten",
+      "blur-material" : null,
+      "hidden" : false,
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "extended-gray:1.00000,1.00000",
+              "srgb:0.97766,0.90808,0.12130,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0,
+                "y" : 0
+              },
+              "stop" : {
+                "x" : 1,
+                "y" : 1
+              }
+            }
+          },
+          "image-name" : "SVG Image.svg",
+          "name" : "SVG Image",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 0.86,
+            "translation-in-points" : [
+              -48.62799999999993,
+              0.21200000000004593
+            ]
+          }
+        }
+      ],
+      "position" : {
+        "scale" : 1.29,
+        "translation-in-points" : [
+          20,
+          0
+        ]
+      },
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.3
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.3
+      }
+    },
+    {
+      "blur-material" : null,
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:0.92534,0.78431,0.00000,1.00000",
+              "srgb:0.05433,0.88890,0.11357,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0,
+                "y" : 0
+              },
+              "stop" : {
+                "x" : 1,
+                "y" : 1
+              }
+            }
+          },
+          "image-name" : "SVG Image 2.svg",
+          "name" : "SVG Image 2",
+          "position" : {
+            "scale" : 0.96,
+            "translation-in-points" : [
+              -48.799999999999955,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "position" : {
+        "scale" : 1.25,
+        "translation-in-points" : [
+          20,
+          0
+        ]
+      },
+      "refractivity" : {
+        "depth" : 0.0043359375,
+        "enabled" : true,
+        "strength" : 0.57015625
+      },
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.6
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
