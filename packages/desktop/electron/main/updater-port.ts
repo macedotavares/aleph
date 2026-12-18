@@ -5,11 +5,12 @@
 
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
+import { isReleaseName } from './channel.js'
 import type { UpdaterHandlers, UpdaterPort } from './updates.js'
 
-/** Whether this build can update itself. */
+/** Whether this build can update itself: only the release channel, which the releases repository's builds are. */
 export function canUpdate(): boolean {
-  return app.isPackaged && process.env['ALEPH_UPDATES'] !== '0'
+  return app.isPackaged && isReleaseName(app.getName()) && process.env['ALEPH_UPDATES'] !== '0'
 }
 
 export function electronUpdaterPort(): UpdaterPort {

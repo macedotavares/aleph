@@ -1,21 +1,21 @@
 # electron-builder configuration.
 #
-# Two kinds of build come from this file (docs/plans/test-releases.md). The
-# everyday one (`pnpm package`, the e2e runs, a scratch build) is ad-hoc
-# signed: no certificate, no Apple, no hardened runtime. A release
-# (`pnpm release`, scripts/release.ts) takes the Developer ID, the hardened
-# runtime, the entitlements and notarization from the command line, so no
-# everyday build waits on the keychain or on Apple.
+# Two channels come from this file (docs/plans/test-releases.md, Two channels).
+# This file is the dev channel: "Aleph Dev", com.aleph.desktop.dev, ad-hoc
+# signed (`pnpm package`, the e2e runs, a scratch build), no certificate, no
+# Apple, no hardened runtime, no aleph:// scheme. The release channel is
+# electron-builder.release.yml, which extends this file and renames the app
+# "Aleph", com.aleph.desktop (`pnpm release`, scripts/release.ts). It takes
+# the Developer ID, the hardened runtime, the entitlements and notarization
+# from the command line, so no everyday build waits on the keychain or Apple.
 
-appId: com.aleph.desktop
+appId: com.aleph.desktop.dev
+# The files stay Aleph.app and Contents/MacOS/Aleph in both channels, so every
+# build recipe keeps its paths; the Dock and menu bar name is the bundle's
+# CFBundleDisplayName (mac.extendInfo below). CFBundleName stays Aleph:
+# Electron finds its helper apps ("Aleph Helper") by it.
 productName: Aleph
 copyright: Copyright © Miguel Tavares. GPL-3.0-or-later.
-
-# aleph://id/<uuid> opens a node (packages/shared/src/url-scheme.ts): the
-# bundle declares the scheme, and the main process registers for it.
-protocols:
-  - name: Aleph
-    schemes: [aleph]
 
 # Where a release is published, and where the update service looks
 # (electron/main/updates.ts): a public repository that holds downloads only.
@@ -128,6 +128,7 @@ mac:
   # Where a node was made (docs/plans/where-made.md): macOS asks before
   # Aleph reads where the Mac is, in these words.
   extendInfo:
+    CFBundleDisplayName: Aleph Dev
     NSLocationUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
     NSLocationWhenInUseUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
   hardenedRuntime: false

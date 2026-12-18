@@ -56,6 +56,7 @@ import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
 import { setAppPage } from './app-page.js'
 import { guardWindows } from './window-guard.js'
+import { appName, readBundleMeta } from './channel.js'
 
 // The efficiency audit's counters, before anything they count runs
 // (`ALEPH_AUDIT=1`, ./audit.ts); nothing without the switch.
@@ -65,12 +66,12 @@ installAudit({ app, ipcMain })
 // `app.getPath('userData')`. In a packaged build the name comes from the
 // bundle; in development Electron falls back to its own, which is why the menu
 // bar and the About box would otherwise say "Electron".
-app.setName('Aleph')
+app.setName(appName(app.isPackaged, app.isPackaged ? readBundleMeta(app.getAppPath()) : null))
 // Its version in macOS's About panel (2026-11-14): "Version 0.1.65 (1720 ·
 // 1b7aac98)", read at build (scripts/aleph-version.mjs).
 if (typeof __ALEPH_VERSION__ !== 'undefined') {
   app.setAboutPanelOptions({
-    applicationName: 'Aleph',
+    applicationName: app.getName(),
     applicationVersion: __ALEPH_VERSION__.version,
     version: `${__ALEPH_VERSION__.build} · ${__ALEPH_VERSION__.commit}`,
   })

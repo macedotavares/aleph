@@ -45,6 +45,28 @@ the everyday builds stay ad-hoc (`electron-builder.yml`, its header).
   ahead of the rest of R1. Onboarding, the empty first run and the public
   announcement stay in R1.
 
+## Two channels
+
+Decided 2026-12-18, at the author's word. The author dogfoods the dev build
+daily and needs the view a colleague has: first run, the starter content, the
+update button. Both live on one Mac:
+
+| | Dev | Release |
+|---|---|---|
+| Shown as | Aleph Dev | Aleph |
+| Bundle id | `com.aleph.desktop.dev` | `com.aleph.desktop` |
+| Data | `Application Support/Aleph Dev` | `Application Support/Aleph` |
+| Built by | `pnpm package`, `pnpm dev`, the e2e runs (`electron-builder.yml`) | `pnpm release` (`electron-builder.release.yml`, which extends it) |
+| Updater, `aleph://` links | off | on |
+
+Both bundles are still `Aleph.app` with `Contents/MacOS/Aleph`, so build
+recipes keep their paths. The release bundle's `package.json` carries
+`alephChannel: release` (`extraMetadata`), which `electron/main/channel.ts`
+reads before anything asks for the data folder. `channel.test.ts` holds it.
+A release copy never opens the dev build's data, so it can't migrate it
+(migrations are forward-only, rule 6), and the update test runs on it with no
+effect on the everyday Aleph.
+
 ## What the author does
 
 1. Enrol in the Apple Developer Program as an individual (usually a day or two).

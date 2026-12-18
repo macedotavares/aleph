@@ -107,6 +107,8 @@ async function main(): Promise<void> {
       'exec',
       'electron-builder',
       '--mac',
+      '--config',
+      'electron-builder.release.yml',
       '--publish',
       'never',
       ...versionArgs,

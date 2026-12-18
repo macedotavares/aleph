@@ -613,7 +613,7 @@ index, the vectors and the activity log stay in app data.
   pending, closes the open workspace and opens the other in the same window,
   which reloads; there is no relaunch (P1).
 - **App data** lives in the user-data directory (on macOS,
-  `~/Library/Application Support/Aleph/`): `config.json` (the open workspace
+  `~/Library/Application Support/Aleph Dev/` for a dev build, `Aleph/` for the release channel): `config.json` (the open workspace
   folder and the recents), `app-preferences.json` (Record activity, §11.15, and the global keys),
   `workspaces/<key>/` (one per recent workspace: its index, `index.db`; its
   semantic vectors, `vectors.db`; its activity log, `activity.db`; History's
@@ -919,9 +919,10 @@ verifies publishes by public key regardless of where the handle resolves.
 ### 4.7 Packaging and Distribution
 
 `pnpm package` builds `Aleph.app` for the local machine; `pnpm dist` builds
-the dmg and zip. Builds are ad-hoc signed today, for testers: macOS says it
-can't verify a downloaded copy, and Privacy & Security › Open Anyway lets it
-run. Nothing auto-updates. The zip target is kept because it carries
+the dmg and zip. The everyday build is the dev channel ("Aleph Dev", ad-hoc
+signed, no updater). `pnpm release` makes the release channel ("Aleph"): signed
+with the Developer ID, notarized, published to `aleph-releases` and updating
+itself (docs/plans/test-releases.md). The zip target is kept because it carries
 auto-update's metadata. The first public release (phase 3, R1) adds
 Developer ID signing and notarisation, notify-only updates, the rest of
 onboarding, and a direct download outside the App Store.

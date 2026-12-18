@@ -11,6 +11,7 @@
 // not lost. Nothing is written: the window opens the node as a link would.
 
 import { app, type BrowserWindow } from 'electron'
+import { isReleaseName } from './channel.js'
 import { parseBlockUrl, URL_SCHEME } from '@aleph/shared'
 
 let pending: string | null = null
@@ -31,12 +32,12 @@ export function listenForUrls(host: UrlSchemeHost): void {
 }
 
 /**
- * Registers the packaged app for the scheme; once the app is ready. In
- * development the binary is Electron's own, and registering it would make
- * every aleph:// link on the machine open a development build.
+ * Registers the release build for the scheme; once the app is ready. The dev
+ * channel (channel.ts) leaves it alone, so every aleph:// link on the machine
+ * opens the installed release, never a development build.
  */
 export function registerUrlScheme(): void {
-  if (app.isPackaged) app.setAsDefaultProtocolClient(URL_SCHEME)
+  if (app.isPackaged && isReleaseName(app.getName())) app.setAsDefaultProtocolClient(URL_SCHEME)
 }
 
 /** A link from the OS: given to the front window, or kept until one can take it. */

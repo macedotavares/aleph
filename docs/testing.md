@@ -307,7 +307,12 @@ nine tests on timeouts alone. So:
 
 ## The user's Aleph
 
-The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
+The user runs the packaged dev build, `packages/desktop/release/mac-arm64/Aleph.app`
+(shown as "Aleph Dev", bundle id `com.aleph.desktop.dev`, data in
+`~/Library/Application Support/Aleph Dev`). The release channel, the signed
+"Aleph" he installs from `Aleph.dmg` (`com.aleph.desktop`, data in
+`Application Support/Aleph`), can run beside it
+(`docs/plans/test-releases.md`, Two channels).
 
 - **Never package into `release/` while the user's Aleph runs.** Packaging
   rewrites the bundle the running app reads from: on 2026-11-17 a test
@@ -343,11 +348,11 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
   the app: the VS Code host exports it, and the app then starts as plain
   Node ("bad option: --user-data-dir", or no window at all).
 - **Stop a test's app by its pid**, the process whose path is in your
-  scratchpad. Never by bundle id (`tell application id "com.aleph.desktop"
-  to quit`): every build shares it, the user's included.
+  scratchpad. Never by bundle id (`tell application id "com.aleph.desktop.dev"
+  to quit`): every dev build shares it, the user's included.
 - **Rebuild and relaunch the user's Aleph** at the end of desktop work, in
   this order: check its pid is alive, quit it
-  (`osascript -e 'tell application id "com.aleph.desktop" to quit'`), wait
+  (`osascript -e 'tell application id "com.aleph.desktop.dev" to quit'`), wait
   for the pid to go, `pnpm package`, then
   `env -u ELECTRON_RUN_AS_NODE open release/mac-arm64/Aleph.app`, and
   confirm the new process started after the build
