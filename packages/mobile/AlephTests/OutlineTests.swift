@@ -325,3 +325,23 @@ private func tinySnapshot() -> GraphSnapshot {
     #expect(rows.map(\.node) == ["b", "a1"])
     #expect(rows.allSatisfy { $0.heading == nil })
 }
+
+// A search's results new since its last look (docs/plans/new-since-you-looked.md, the phone's half; #132).
+@Test func resultsNewSinceTheLastLookAreMarkedAndTheFirstLookMarksNothing() {
+    #expect(NewResults.fresh(["a", "b"], seen: nil).isEmpty)
+    #expect(NewResults.fresh(["a", "b", "c"], seen: ["a", "b"]) == ["c"])
+    #expect(NewResults.fresh(["a"], seen: ["a", "b"]).isEmpty)
+    let long = (0...NewResults.most).map(String.init)
+    #expect(NewResults.fresh(long, seen: []).isEmpty)
+}
+
+@Test func theLastLookIsKeptPerNodeAndDroppedPastTheLimit() {
+    let defaults = UserDefaults(suiteName: "aleph.tests.new-results")!
+    defaults.removePersistentDomain(forName: "aleph.tests.new-results")
+    #expect(NewResults.read("n", from: defaults) == nil)
+    NewResults.keep("n", ["a", "b"], in: defaults)
+    #expect(NewResults.read("n", from: defaults) == ["a", "b"])
+    #expect(NewResults.read("other", from: defaults) == nil)
+    NewResults.keep("n", (0...NewResults.most).map(String.init), in: defaults)
+    #expect(NewResults.read("n", from: defaults) == nil)
+}

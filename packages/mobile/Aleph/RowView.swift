@@ -21,6 +21,8 @@ struct RowView: View {
     var pending = false
     /// Set on a search's result: its matches marked, its text cut to four lines, its tags and path under it.
     var search: RowSearch? = nil
+    /// A search's result new since its last look: a light wash on the row.
+    var fresh = false
     let toggle: () -> Void
 
     @Environment(Graph.self) private var graph
@@ -104,6 +106,7 @@ struct RowView: View {
         .padding(.vertical, gap)
         .opacity(pending ? 0.6 : 1)
         .padding(.leading, CGFloat(row.depth) * Self.indent)
+        .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
         .background(alignment: .leading) { guides }
         .contentShape(Rectangle())
         .onTapGesture { if !pending { nav.open(shownId) } }

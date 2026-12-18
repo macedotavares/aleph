@@ -11,6 +11,10 @@ struct NodePage: View {
     @Environment(Navigator.self) private var nav
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var open: Set<String> = []
+    /// A search node's results when its last look ended; nil on the first look.
+    @State private var seen: Set<String>?
+    /// A look is in progress: the page appeared and has not gone. SwiftUI may appear a page twice in a row.
+    @State private var looking = false
 
     var body: some View {
         if let s = graph.snapshot, let node = s.nodes[id] {
@@ -22,6 +26,8 @@ struct NodePage: View {
 
     private func page(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {
         let rows = Outline.rows(of: id, in: s, open: open)
+        let results = node.kind == "search" ? (node.results ?? []) : []
+        let fresh = NewResults.fresh(results, seen: seen)
         let backlinks = graph.derived.backlinks[id] ?? []
         let madeHere = graph.derived.madeHere[id] ?? []
         return ScrollView {
@@ -42,7 +48,7 @@ struct NodePage: View {
                 } else {
                     ForEach(rows) { row in
                         if let child = s.nodes[row.node] {
-                            RowView(row: row, node: child, isOpen: open.contains(row.id)) { toggle(row.id) }
+                            RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: row.depth == 0 && fresh.contains(row.node)) { toggle(row.id) }
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         }
                     }
@@ -82,7 +88,17 @@ struct NodePage: View {
         }
         .titleOnceScrolled(title ?? node.title)
         .bottomBar()
-        .onAppear { openAllForScreenshots(in: s) }
+        .onAppear {
+            openAllForScreenshots(in: s)
+            // A look begins as the page shows: the last one's results are read, then these are kept.
+            if node.kind == "search", !looking {
+                looking = true
+                seen = NewResults.read(id)
+                NewResults.keep(id, results)
+            }
+        }
+        .onDisappear { looking = false }
+        .onChange(of: results) { _, now in NewResults.keep(id, now) }
     }
 
     private func header(_ node: SnapshotNode, in s: GraphSnapshot) -> some View {

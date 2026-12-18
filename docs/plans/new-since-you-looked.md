@@ -72,8 +72,15 @@ look clears the wash.
    - `BlockRowShell` reads the mark (`useNewResultMark`) and gives the row
      `is-new-result`.
    - Tests: `e2e/new-since-you-looked.spec.ts`.
-2. **The phone**: the same rule, in the phone's own row drawing, with its
-   own store. Decided on the Mac, where the phone is built.
+2. **The phone** (built 2026-12-18): the same rule in the phone's own row
+   drawing, with its own store in the app's defaults
+   (`aleph:search-seen:<node id>`, `NewResults.swift`). A look is the search
+   node's page on screen: the page reads the last look's ids as it appears and
+   keeps its results as they show, so a result that arrives while it is open is
+   marked too. The mark is the accent wash on the row (`Ink.newWash`), and a
+   tap leaves the page, which ends the look. Not built: a search node's row
+   opened under another page (the desktop marks those). Tests:
+   `OutlineTests.swift`; seen in the simulator in both themes.
 
 ## Questions
 
