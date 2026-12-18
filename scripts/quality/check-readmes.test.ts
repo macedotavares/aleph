@@ -21,7 +21,7 @@ describe('directoriesNeedingReadme', () => {
     const dirs = directoriesNeedingReadme([
       f('packages/p/src/index.ts'),
       f('packages/p/src/nested/deep/a.tsx'),
-      f('packages/site/src/pages/b.astro', '---\n---\n'),
+      f('packages/p/src/pages/b.astro', '---\n---\n'),
       f('packages/desktop/electron/main/c.ts'),
       f('packages/desktop/electron/main/services/d.mjs'),
     ])
@@ -30,7 +30,7 @@ describe('directoriesNeedingReadme', () => {
       'packages/desktop/electron/main/services',
       'packages/p/src',
       'packages/p/src/nested/deep',
-      'packages/site/src/pages',
+      'packages/p/src/pages',
     ])
   })
 

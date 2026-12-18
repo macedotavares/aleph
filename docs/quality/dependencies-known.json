@@ -84,15 +84,6 @@
     "packages/shared/package.json": [
       "fractional-indexing",
       "typescript"
-    ],
-    "packages/site/package.json": [
-      "@astrojs/check",
-      "@axe-core/playwright",
-      "@fontsource-variable/geist",
-      "@fontsource-variable/geist-mono",
-      "@playwright/test",
-      "astro",
-      "typescript"
     ]
   }
 }

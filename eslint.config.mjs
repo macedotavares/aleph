@@ -34,7 +34,7 @@ import aleph from './scripts/quality/eslint-rules/index.mjs'
 const CODE = ['packages/**/*.{ts,tsx}', 'scripts/quality/eslint-rules/fixtures/**/*.{ts,tsx}']
 
 /** Tests and the harnesses that run the app: long by nature, free to log, free to repeat themselves. */
-const TESTS = ['**/*.test.{ts,tsx}', '**/*.spec.ts', 'packages/desktop/{e2e,audit,test-support}/**', 'packages/site/{e2e,test}/**']
+const TESTS = ['**/*.test.{ts,tsx}', '**/*.spec.ts', 'packages/desktop/{e2e,audit,test-support}/**']
 
 /** Scripts a person runs: their output is the console. */
 const SCRIPTS = ['packages/*/scripts/**', 'packages/desktop/{e2e,audit,test-support}/**', ...TESTS]

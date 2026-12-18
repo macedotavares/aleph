@@ -29,7 +29,6 @@ export const AREAS: ReadonlyArray<{ prefix: string; top: number }> = [
   { prefix: 'packages/embeddings', top: 15 },
   { prefix: 'packages/desktop/electron/main', top: 60 },
   { prefix: 'packages/desktop/src', top: 60 },
-  { prefix: 'packages/site', top: 15 },
 ]
 
 export const LINE_LIMIT = 140

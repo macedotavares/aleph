@@ -83,7 +83,6 @@ const PROGRAMS: Array<[string, string]> = [
   ['embeddings', 'packages/embeddings/tsconfig.json'],
   ['org', 'packages/org/tsconfig.json'],
   ['shared', 'packages/shared/tsconfig.json'],
-  ['site', 'packages/site/tsconfig.json'],
 ]
 
 /**

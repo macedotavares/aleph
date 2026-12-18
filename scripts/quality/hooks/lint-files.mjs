@@ -7,7 +7,7 @@
 //
 //   node scripts/quality/hooks/lint-files.mjs <files...>     (paths from the repo root, or absolute)
 import path from 'node:path'
-import { findBin, relative, repoRoot, run } from './lib.mjs'
+import { relative, repoRoot, run } from './lib.mjs'
 import fs from 'node:fs'
 
 const root = repoRoot()
@@ -17,12 +17,6 @@ const files = process.argv
   .filter((f) => /^packages\/.*\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts') && fs.existsSync(path.join(root, f)))
 
 if (files.length === 0) process.exit(0)
-
-// The website's Astro types are generated; the frozen violations were counted with them present.
-if (files.some((f) => f.startsWith('packages/site/')) && !fs.existsSync(path.join(root, 'packages/site/.astro/types.d.ts'))) {
-  const pnpm = findBin(root, 'pnpm')
-  if (pnpm) await run(pnpm, ['--filter', '@aleph/site', 'exec', 'astro', 'sync'], { cwd: root })
-}
 
 const eslint = path.join(root, 'node_modules', 'eslint', 'bin', 'eslint.js')
 if (!fs.existsSync(eslint)) {

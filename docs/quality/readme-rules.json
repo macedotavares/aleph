@@ -2,8 +2,7 @@
   {
     "folder": "packages/api/src",
     "forbids": [
-      "packages/desktop",
-      "packages/site"
+      "packages/desktop"
     ]
   },
   {
@@ -16,8 +15,7 @@
     "folder": "packages/desktop/electron/main",
     "forbids": [
       "packages/api",
-      "packages/desktop/src",
-      "packages/site"
+      "packages/desktop/src"
     ]
   },
   {
@@ -100,8 +98,7 @@
     "folder": "packages/desktop/src",
     "forbids": [
       "packages/api",
-      "packages/desktop/electron",
-      "packages/site"
+      "packages/desktop/electron"
     ]
   },
   {
@@ -207,8 +204,7 @@
     "forbids": [
       "packages/api",
       "packages/desktop",
-      "packages/org",
-      "packages/site"
+      "packages/org"
     ]
   },
   {
@@ -217,8 +213,7 @@
       "packages/api",
       "packages/desktop",
       "packages/embeddings",
-      "packages/org",
-      "packages/site"
+      "packages/org"
     ]
   },
   {
@@ -226,8 +221,7 @@
     "forbids": [
       "packages/api",
       "packages/desktop",
-      "packages/embeddings",
-      "packages/site"
+      "packages/embeddings"
     ]
   },
   {
@@ -236,8 +230,7 @@
       "packages/api",
       "packages/desktop",
       "packages/embeddings",
-      "packages/org",
-      "packages/site"
+      "packages/org"
     ]
   },
   {
@@ -263,46 +256,6 @@
     "folder": "packages/shared/src/types",
     "forbids": [
       "packages/shared/src/formula"
-    ]
-  },
-  {
-    "folder": "packages/site/src",
-    "forbids": [
-      "packages/api",
-      "packages/desktop",
-      "packages/embeddings"
-    ]
-  },
-  {
-    "folder": "packages/site/src/components",
-    "forbids": [
-      "packages/site/src/pages"
-    ]
-  },
-  {
-    "folder": "packages/site/src/inserts",
-    "forbids": [
-      "packages/site/src/pages"
-    ]
-  },
-  {
-    "folder": "packages/site/src/inserts/drawings",
-    "forbids": [
-      "packages/site/src/pages"
-    ]
-  },
-  {
-    "folder": "packages/site/src/lib",
-    "forbids": [
-      "packages/site/src/components",
-      "packages/site/src/pages"
-    ]
-  },
-  {
-    "folder": "packages/site/src/pages",
-    "forbids": [
-      "packages/api",
-      "packages/desktop"
     ]
   }
 ]

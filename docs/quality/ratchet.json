@@ -9,9 +9,7 @@
       "desktop/tooling": 45,
       "org/test": 5,
       "shared/source": 1,
-      "shared/test": 1,
-      "site/source": 1,
-      "site/test": 2
+      "shared/test": 1
     },
     "eslintDisable": {
       "desktop/source": 6
@@ -22,9 +20,7 @@
       "desktop/test": 2,
       "desktop/tooling": 12
     },
-    "skip": {
-      "site/test": 2
-    },
+    "skip": {},
     "suppressionWithoutReason": {
       "desktop/tooling": 1
     },

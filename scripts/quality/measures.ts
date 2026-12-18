@@ -185,7 +185,6 @@ const TSCONFIG_OF: Record<string, string> = {
   embeddings: 'packages/embeddings/tsconfig.json',
   org: 'packages/org/tsconfig.json',
   shared: 'packages/shared/tsconfig.json',
-  site: 'packages/site/tsconfig.json',
 }
 
 function hits(facts: FileFacts[], pick: (f: FileFacts) => Hit[]): { total: number; byPackage: Obj; byKind: Obj; sites: string[] } {

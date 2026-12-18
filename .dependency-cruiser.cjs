@@ -11,7 +11,7 @@
 const pkg = (name) => `^packages/${name}/`
 const TEST = '(\\.(test|spec)\\.tsx?$|/(e2e|audit|test-support|test)/|/test-[^/]*$)'
 const shipped = { pathNot: TEST }
-const apps = ['desktop', 'api', 'site', 'embeddings', 'org'].map(pkg)
+const apps = ['desktop', 'api', 'embeddings', 'org'].map(pkg)
 
 module.exports = {
   forbidden: [
@@ -110,35 +110,28 @@ module.exports = {
       severity: 'error',
       comment: 'Package direction: org (the format contract) imports shared and nothing else.',
       from: { path: pkg('org'), ...shipped },
-      to: { path: [pkg('desktop'), pkg('api'), pkg('embeddings'), pkg('site')] },
+      to: { path: [pkg('desktop'), pkg('api'), pkg('embeddings')] },
     },
     {
       name: 'embeddings-imports-only-shared',
       severity: 'error',
       comment: 'Package direction: embeddings imports no app package.',
       from: { path: pkg('embeddings'), ...shipped },
-      to: { path: [pkg('desktop'), pkg('api'), pkg('site'), pkg('org')] },
+      to: { path: [pkg('desktop'), pkg('api'), pkg('org')] },
     },
     {
       name: 'api-desktop-apart',
       severity: 'error',
-      comment: 'Two layers: the server never imports the client or the site.',
+      comment: 'Two layers: the server never imports the client.',
       from: { path: pkg('api'), ...shipped },
-      to: { path: [pkg('desktop'), pkg('site'), pkg('embeddings')] },
+      to: { path: [pkg('desktop'), pkg('embeddings')] },
     },
     {
       name: 'desktop-not-api',
       severity: 'error',
       comment: 'Two layers: the client reaches the server through tRPC, never by import.',
       from: { path: pkg('desktop'), ...shipped },
-      to: { path: [pkg('api'), pkg('site')] },
-    },
-    {
-      name: 'site-not-apps',
-      severity: 'error',
-      comment: 'The site imports the format contract and the shared types. It imports no app.',
-      from: { path: pkg('site'), ...shipped },
-      to: { path: [pkg('desktop'), pkg('api'), pkg('embeddings')] },
+      to: { path: [pkg('api')] },
     },
 
     {

@@ -46,7 +46,6 @@ const SEEDS: Array<{ rule: string; from: string; to: string }> = [
   { rule: 'embeddings-imports-only-shared', from: 'packages/embeddings/src/e.ts', to: 'packages/org/src/o1.ts' },
   { rule: 'api-desktop-apart', from: 'packages/api/src/a.ts', to: 'packages/desktop/src/lib/d1.ts' },
   { rule: 'desktop-not-api', from: 'packages/desktop/src/lib/d2.ts', to: 'packages/api/src/a.ts' },
-  { rule: 'site-not-apps', from: 'packages/site/src/s.ts', to: 'packages/desktop/src/lib/d1.ts' },
   { rule: 'source-not-test', from: 'packages/desktop/src/lib/u.ts', to: 'packages/desktop/src/lib/u.test.ts' },
 ]
 /** Two files that import each other. */

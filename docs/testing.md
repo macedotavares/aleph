@@ -462,35 +462,6 @@ worktree of its own, so its build never takes the other's unfinished code
   inside whatever the main process is running: inside a statement reading
   rows, the final save found the connection busy (2026-11-25).
 
-## The site
-
-The website, `packages/site` (`docs/plans/website.md`), has a small suite
-of its own: no database, seconds to run. It runs outside the guard, which
-exists for the desktop's memory-heavy suite and runs only there.
-
-```
-pnpm --filter @aleph/site test        # units, vitest, seconds
-pnpm --filter @aleph/site typecheck   # astro check, 0 errors
-pnpm --filter @aleph/site build       # static HTML in packages/site/dist
-pnpm --filter @aleph/site test:e2e    # Playwright, Chromium and WebKit, one worker
-```
-
-- The e2e builds the site and serves it with `astro preview` on port 4329.
-  `SITE_URL=<address>` runs the same specs against a site served
-  elsewhere, the live one included.
-- Its screenshots, the specimen's light and dark among them, land in
-  `packages/site/test-results/`, which the next run clears. So do the
-  drawings' (`e2e/drawings.spec.ts`): each drawing in both schemes, the
-  frames sampled while each demo plays, and each demo's frames as
-  Chromium's screencast drew them, with a `frames.json` of their times to
-  join them into a video with ffmpeg.
-- WebKit's e2e needs the build Playwright names:
-  `pnpm --filter @aleph/site exec playwright install webkit` once.
-- `public/og.png`, the picture a shared link shows, is made by hand when
-  the mark or the home page's description changes:
-  `MAKE_OG=1 pnpm --filter @aleph/site test:e2e og.spec.ts --project=chromium`.
-  An ordinary run skips that spec.
-- Nothing here touches the user's Aleph.
 
 ## The phone
 

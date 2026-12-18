@@ -110,7 +110,6 @@ async function main(): Promise<number> {
       ['embeddings', 'packages/embeddings', 'tsconfig.json'],
       ['org', 'packages/org', 'tsconfig.json'],
       ['shared', 'packages/shared', 'tsconfig.json'],
-      ['site', 'packages/site', 'tsconfig.json'],
     ]
     const typeCoverage: Inputs['typeCoverage'] = []
     for (const [name, dir, tsconfig] of covPlans) {

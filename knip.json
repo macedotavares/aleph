@@ -34,10 +34,6 @@
     },
     "packages/shared": {
       "ignoreBinaries": ["soffice"]
-    },
-    "packages/site": {
-      "entry": ["test/**/*.ts", "e2e/**/*.ts", "scripts/*.ts"],
-      "project": ["src/**/*.{ts,astro}", "test/**/*.ts", "e2e/**/*.ts", "scripts/*.ts"]
     }
   }
 }
