@@ -24,3 +24,15 @@ mac:
 protocols:
   - name: Aleph
     schemes: [aleph]
+
+# Windows (docs/plans/windows-releases.md): unsigned, so no certificate is
+# bought. electron-updater installs an unsigned update when the app names no
+# publisher. One download link: the installer is always Aleph-Setup.exe.
+win:
+  verifyUpdateCodeSignature: false
+
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Aleph-Setup.exe
+  deleteAppDataOnUninstall: false
