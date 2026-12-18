@@ -4488,11 +4488,14 @@ real photos.
 
 The first screen's pictures showed 659 ms after Cover was chosen, and 0 ms after the
 scroll stopped at the end. The window's memory fell from 1.69 GB at the first scroll's end
-to 0.67 GB three seconds after the second. **The copies came slowly:** 181 of 300 drawn
-when the first scroll ended and 246 after 300 s more, where the cloud drew all 300 in 28 s.
-The frames never waited on them, and a card shows its band at once, but a picture's copy
-(and with it the cheap second showing) arrives late. Filed as an item; the probe's own
-5-minute wait cut the count at 246.
+to 0.67 GB three seconds after the second. **The copies were not slow** (#1676, found 2026-12-18): 181 of 300 were drawn when the
+first scroll ended and 246 after 300 s more, but a copy takes 70 to 190 ms on the Mac
+(the cloud's 28 s for 300 is the same rate), and the queue drained in 40 s. The other 54
+cards never asked: a card asks for its copy when its lazy picture fails to load, and
+at 2,400 px a second some cards pass the window before their picture starts loading.
+Such a card asks when it is next near the window, and its copy is drawn then, in about
+90 ms. The frames never waited on any of it. The probe's wait now ends when the count
+has stopped growing for 15 s.
 
 ## How this ledger plugs into the plans
 

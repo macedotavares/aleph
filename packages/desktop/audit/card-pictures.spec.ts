@@ -267,7 +267,17 @@ test('300 cards, each a 12-megapixel photo: memory and the longest frame, at Non
     const copyCount = () => (existsSync(copiesDir) ? readdirSync(copiesDir).filter((n) => n.endsWith('.webp')).length : 0)
     const drawnAtEnd = copyCount()
     const drawing = Date.now()
-    while (copyCount() < CARDS && Date.now() - drawing < 5 * 60_000) await page.waitForTimeout(500)
+    // A card asks only once its lazy picture has loaded, and a scroll at 2,400 px a second passes some before they do, so
+    // the count can settle under CARDS (54 short on the Mac, 2026-12-18; #1676). The wait ends when it stops growing for 15 s.
+    let last = copyCount()
+    let steady = Date.now()
+    while (copyCount() < CARDS && Date.now() - drawing < 5 * 60_000 && Date.now() - steady < 15_000) {
+      await page.waitForTimeout(500)
+      if (copyCount() !== last) {
+        last = copyCount()
+        steady = Date.now()
+      }
+    }
     note(`copies: ${drawnAtEnd} drawn when the scroll ended; ${copyCount()} after ${Math.round((Date.now() - drawing) / 1000)} s more`)
     const drawn = await memory(app, page)
     note(`Shelf at Cover, copies drawn: ${JSON.stringify(drawn)}`)
