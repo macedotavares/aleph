@@ -345,6 +345,7 @@ export function BlockRowShell({
         data-placement-id={placementId}
         data-library-entry={libraryEntry ? 'true' : undefined}
         data-at-key={atKey ? 'true' : undefined}
+        data-collapsed={collapsed && hasBelow && !asyncBelow ? 'true' : undefined}
         data-parent-block-id={parentBlockId}
         data-not-tree-position={notTreePosition ? 'true' : undefined}
         data-property-value-id={propertyValueId}

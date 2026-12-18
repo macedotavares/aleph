@@ -874,6 +874,15 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   margin-left: 9px;
   padding-left: calc(var(--note-inset, 24px) - 9px);
   background: linear-gradient(var(--surface-active), var(--surface-active)) 0 0 / 1px 100% no-repeat;
+  transition: background-size var(--motion-flow) var(--ease-out);
+}
+
+/* A row collapsing keeps its children's body mounted while it shrinks (`flow`),
+   and these two guides, drawn on the row itself, would hang on as a short
+   segment until the body went and then vanish at once (your Inbox, 2026-12-18).
+   They fade with the body instead, from the collapse's first frame. */
+.outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row[data-collapsed] > :is(.block-note--row, .attachment-previews, .row-view) {
+  background-size: 1px 0;
 }
 
 /* And beside the row's own text, from under its bullet: text that runs to
@@ -890,6 +899,11 @@ body.outliner-dnd-copy .outline-item-row.is-drag-source {
   bottom: -1px;
   background: var(--surface-active);
   pointer-events: none;
+  transition: opacity var(--motion-flow) var(--ease-out);
+}
+
+.outline-item:not(.block-properties-item, .is-day-heading):has(> .outline-item-children) > .outline-item-row[data-collapsed]::before {
+  opacity: 0;
 }
 
 /* Images last under the text reach into the row's 1px bottom margin too,
