@@ -8520,6 +8520,54 @@ button.day-heading-label:hover {
   flex-wrap: nowrap;
 }
 
+/* A strip with more tabs than fit fades at the side that has more beyond it,
+   so it reads as scrollable (your Inbox, 2026-12-18; design-system D169). The
+   fade follows the strip's own scroll: `--tabs-fade-l` grows over the first
+   `--space-7` of scrolling, `--tabs-fade-r` shrinks over the last. A strip
+   that fits has no scroll range, runs neither animation and shows no fade. */
+@property --tabs-fade-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tabs-fade-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes tabs-fade-l {
+  from {
+    --tabs-fade-l: 0px;
+  }
+
+  to {
+    --tabs-fade-l: var(--space-7);
+  }
+}
+
+@keyframes tabs-fade-r {
+  from {
+    --tabs-fade-r: var(--space-7);
+  }
+
+  to {
+    --tabs-fade-r: 0px;
+  }
+}
+
+.titlebar-tabs.node-tabs-strip {
+  mask-image: linear-gradient(to right, transparent, #000 var(--tabs-fade-l), #000 calc(100% - var(--tabs-fade-r)), transparent);
+  animation:
+    tabs-fade-l linear both,
+    tabs-fade-r linear both;
+  animation-timeline: scroll(self inline), scroll(self inline);
+  animation-range:
+    0 var(--space-7),
+    calc(100% - var(--space-7)) 100%;
+}
+
 .node-tabs-strip .titlebar-tabs-list {
   flex: 0 0 auto;
 }
