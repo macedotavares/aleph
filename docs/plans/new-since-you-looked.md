@@ -35,7 +35,10 @@ look clears the wash.
   (`aleph:search-seen:<node id>`). This is transient view state, like a
   row's fold, so it stays out of the files, `.aleph/` and the index. All
   windows on a computer share it. Each computer, and the phone, keeps its
-  own.
+  own. The ids are written as the results show, and not only when the look
+  ends, since a quit reaches no `pagehide` that writes them (found on the Mac,
+  2026-12-18); storage reaches the disk some seconds after a write, so a quit
+  within those seconds of a first look keeps nothing.
 - **A long list**: past 5,000 results, nothing is kept and nothing is
   marked. A light mark doesn't help on a list that long, and the store
   stays small.

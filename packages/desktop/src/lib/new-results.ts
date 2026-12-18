@@ -77,6 +77,10 @@ export function showLook(nodeId: string, ids: readonly string[]): void {
   if (look.shown && now.size === look.now.size && ids.every((id) => look.now.has(id))) return
   look.now = now
   look.shown = true
+  // Kept as it changes, not only when the look ends: a quit ends the window with no `pagehide` that reaches storage
+  // (the relaunch spec lost the last look on the Mac), and storage reaches the disk some seconds after a write.
+  // This look's own marks come from `seen`, read at its start, so they hold.
+  keep(nodeId, now)
   changed()
 }
 

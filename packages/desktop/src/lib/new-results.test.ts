@@ -48,7 +48,8 @@ describe('new results', () => {
     showLook(NODE, ['a', 'b'])
     endLook(NODE)
     expect(isNewResult(NODE, 'b')).toBe(true)
-    expect(readSeen(NODE)).toEqual(new Set(['a']))
+    // Kept as the results show, so a quit mid-look keeps them; the mark reads the set from the look's start.
+    expect(readSeen(NODE)).toEqual(new Set(['a', 'b']))
     endLook(NODE)
     expect(readSeen(NODE)).toEqual(new Set(['a', 'b']))
   })

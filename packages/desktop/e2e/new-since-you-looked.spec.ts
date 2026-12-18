@@ -93,6 +93,8 @@ test('on the search node’s page, the last look is kept across a relaunch', asy
     await expect(editorWithText(page, 'ferry timetable')).toBeVisible()
     expect(await marked(page)).toEqual([])
 
+    // Storage reaches the disk some seconds after a write, and a quit does not flush it.
+    await page.waitForTimeout(7000)
     page = await ws.relaunch()
     await gotoSection(page, 'Notebook')
     await append(page, 'Harbour', ' ferry')
