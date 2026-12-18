@@ -423,7 +423,7 @@ the empty first run and the announcement stay here.
 
 **Amended 2026-12-18, at the author's word:** a Windows installer joins the
 test releases on the same page. It is unsigned (no certificate is bought),
-built on GitHub's Windows machines from `aleph-releases`, and tested on the
+built on GitHub's Windows machines from `aleph`, and tested on the
 author's PC (`plans/windows-releases.md`, backlog #1685).
 
 **Scope**: what the Electron port deferred "until someone other than the

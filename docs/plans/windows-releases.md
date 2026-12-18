@@ -10,7 +10,7 @@ Decide first.**
 
 ## Decided
 
-- **Unsigned, from `aleph-releases`.** No certificate is bought. At the first
+- **Unsigned, from `aleph`.** No certificate is bought. At the first
   install, SmartScreen shows "Windows protected your PC" once, and a person goes
   on with More info › Run anyway. A PC with Windows 11's Smart App Control on,
   and many work PCs, block an unsigned app outright. Set aside for now:
@@ -33,13 +33,11 @@ Decide first.**
     account, with two-factor sign-in on.
   - An update downloaded by the updater carries no mark of the web, so
     SmartScreen asks only at the first install.
-- **Built on GitHub's Windows machines, in the public `aleph-releases`.** The
+- **Built on GitHub's Windows machines, in the public `aleph`.** The
   author's PC tests but doesn't build. A Windows build made on the Mac can't be
   run there to check it, and it would need Windows' git fetched by hand.
-  - GitHub Actions is free for a public repository, so the build neither waits
-    on the private repository's allowance (board #1457) nor spends it.
-  - The workflow checks out the private source at the release's tag with a
-    read-only key. Its file and its logs are public; the source is not.
+  - GitHub Actions is free for a public repository, so the build waits on no allowance (board #1457).
+  - The workflow runs in `aleph`, the one public repository that holds the source and the releases (`public-repository.md`, 2026-12-18). It checks out the release's tag with the job's own token. No key is made.
   - The Ports workflow (`.github/workflows/ports.yml`) built Windows in 4½
     minutes on 2026-12-01, so the toolchain already works there.
 - **x64 first**, which covers nearly every Windows PC. ARM64 follows when a
@@ -50,7 +48,7 @@ Decide first.**
   slipped in (roadmap, Cross-roadmap conventions).
 - **One download link.** The installer is always `Aleph-Setup.exe`
   (`nsis.artifactName`), so
-  `https://github.com/macedotavares/aleph-releases/releases/latest/download/Aleph-Setup.exe`
+  `https://github.com/macedotavares/aleph/releases/latest/download/Aleph-Setup.exe`
   fetches the newest build. `latest.yml` and the `.blockmap` keep their names:
   the updater reads them.
 - **One version and one tag.** A release's Windows build is made from the Mac
@@ -64,7 +62,7 @@ Decide first.**
 
 1. **On the Mac**, `pnpm release` builds, signs and notarizes as now, but makes
    the GitHub release a draft with the Mac's files and sources.
-2. It starts the Windows workflow in `aleph-releases` for that tag and draft
+2. It starts the Windows workflow in `aleph` for that tag and draft
    (`gh workflow run`) and waits for it (`gh run watch`).
 3. **The workflow** runs on `windows-latest`:
    1. It checks out `macedotavares/aleph` at the tag, with full history:
@@ -84,20 +82,10 @@ repository holds no build logic to keep in step.
 
 ## What the author does
 
-1. **A read-only key for the build.**
-   1. On GitHub, go to Settings › Developer settings › Personal access tokens ›
-      Fine-grained tokens › Generate new token.
-   2. Set Repository access to only `macedotavares/aleph`, and Permissions ›
-      Contents to Read-only. Give it an expiry of up to a year; GitHub emails
-      before it ends.
-   3. In `aleph-releases`, go to Settings › Secrets and variables › Actions ›
-      New repository secret, and save it as `ALEPH_SOURCE_TOKEN`.
-
-   The key is never pasted into a chat.
-2. **The first test round, on the PC.** Install the first Windows build, go
+1. **The first test round, on the PC.** Install the first Windows build, go
    through the checklist under Tests, and send what looks wrong. Aleph has never
    run on Windows, so expect a few rounds of a fix and a new build.
-3. **Each release after that:** install it on the PC before telling anyone.
+2. **Each release after that:** install it on the PC before telling anyone.
 4. **Answer Decide first.**
 
 ## What Claude builds
@@ -135,14 +123,14 @@ repository holds no build logic to keep in step.
    - FFmpeg, as for the Mac.
 
    `SOURCES.md` lists both platforms' parts.
-5. **The workflow**, `.github/workflows/windows.yml` in `aleph-releases`, run by
+5. **The workflow**, `.github/workflows/windows.yml` in `aleph`, run by
    hand only (`workflow_dispatch`, with the tag and the draft as inputs). Its
-   permissions are `contents: write` on `aleph-releases` alone. This plan,
+   permissions are `contents: write` on `aleph` alone. This plan,
    approved, is the author's word to add it to that repository.
 6. **`scripts/release.ts`**: the draft, the workflow and its wait, the check
    that both platforms are in the draft, and the publish. `--check` also
    confirms that the workflow exists and that the secret is set.
-7. **The README of `aleph-releases`** gains a Windows section: the link, what
+7. **The README of `aleph`** gains a Windows section: the link, what
    SmartScreen shows and the two clicks past it, and that updates arrive on
    their own. Its words follow `docs/voice-and-words.md` and its UX copy skill.
 8. **The fixes the first test round finds**, each a commit with its test.

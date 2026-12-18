@@ -18,11 +18,11 @@ productName: Aleph
 copyright: Copyright © Miguel Tavares. GPL-3.0-or-later.
 
 # Where a release is published, and where the update service looks
-# (electron/main/updates.ts): a public repository that holds downloads only.
+# (electron/main/updates.ts): the public repository that holds the source and the releases.
 publish:
   provider: github
   owner: macedotavares
-  repo: aleph-releases
+  repo: aleph
   releaseType: release
 
 directories:
@@ -136,7 +136,7 @@ mac:
   hardenedRuntime: false
 
 # The disk image keeps one name in every release, so
-# https://github.com/macedotavares/aleph-releases/releases/latest/download/Aleph.dmg
+# https://github.com/macedotavares/aleph/releases/latest/download/Aleph.dmg
 # always downloads the newest build. The zip and latest-mac.yml keep
 # electron-builder's names: the update service reads them.
 dmg:

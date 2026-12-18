@@ -21,7 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const DESKTOP = resolve(HERE, '..')
 const ROOT = resolve(DESKTOP, '../..')
 const OUT = join(DESKTOP, 'release-signed')
-const REPO = 'macedotavares/aleph-releases'
+const REPO = 'macedotavares/aleph'
 const GH_USER = 'macedotavares'
 
 const args = new Set(process.argv.slice(2))

@@ -1,5 +1,7 @@
 # Test releases: signed downloads and an update button
 
+
+> **Amended 2026-12-18.** The releases moved into the one public repository, `macedotavares/aleph`, which holds the source and the releases (`public-repository.md`). Where this plan says a downloads-only repository, read the source repository's Releases page. The 0.1.75 and 0.1.76 builds checked a repository that no longer ships updates.
 Decided 2026-12-17, at the author's word. A colleague, and perhaps a couple
 more, want to test Aleph. Question: "How can I make it as easy as possible for
 them to download (and get updates to) Aleph? ... an update check, so that when
@@ -8,7 +10,7 @@ a new build is published it is automatically downloaded and a button appears
 
 **Status: shipped 2026-12-18.** Signing, notarization, the release script, the
 update service, the button and About › Updates are built and proven on real
-builds: `v0.1.75` and `v0.1.76` are published at `aleph-releases`, and a copy of
+builds: `v0.1.75` and `v0.1.76` are published at `aleph`, and a copy of
 0.1.75 installed from `Aleph.dmg` updated itself to 0.1.76 through "Restart to
 update". The everyday build is the dev channel (Two channels, below).
 
@@ -19,7 +21,7 @@ update". The everyday build is the dev channel (Two channels, below).
   Ad-hoc signing ends. Notify-only updates were set aside: macOS's updater
   accepts only a build signed by the same Apple identity as the one running,
   so the ad-hoc route would be rebuilt later.
-- **Hosting: a public releases repository**, `macedotavares/aleph-releases`,
+- **Hosting: a public releases repository**, `macedotavares/aleph`,
   holding downloads only. The source stays in the private repository until the
   website goes public (roadmap, 2026-11-21). The updater reads the public
   repository, so no token sits inside the app. Aleph is GPL-3.0-or-later:
@@ -31,14 +33,14 @@ update". The everyday build is the dev channel (Two channels, below).
   can't change once a signed build is out.
 - **One download link.** The disk image is always `Aleph.dmg`
   (`electron-builder.yml`, `dmg.artifactName`), so
-  `https://github.com/macedotavares/aleph-releases/releases/latest/download/Aleph.dmg`
+  `https://github.com/macedotavares/aleph/releases/latest/download/Aleph.dmg`
   fetches the newest build. The zip and `latest-mac.yml` keep their names: the
   updater reads them.
 - **Copyleft source travels with every release.** The bundle holds git
   (GPL-2.0-only, dugite-native's build) and Electron's FFmpeg (LGPL-2.1+).
   `scripts/release-sources.ts` downloads their exact source from the pins in
   `node_modules` and `pnpm release` attaches it, with `SOURCES.md`, to the
-  release. `aleph-releases` opens with a README for the people the link goes to.
+  release. `aleph` opens with a README for the people the link goes to.
 - **A release is made when the author says so**, tagged `v0.phase.stage`'s
   next patch, never per commit.
 - This moves the signing, notarization and auto-update of R1 (roadmap, phase 3)
@@ -76,7 +78,7 @@ effect on the everyday Aleph.
 3. Create an App Store Connect API key (Users and Access › Integrations) for
    notarization and give the session its key id, issuer id and the `.p8`
    file's path. The session stores them in the Mac's keychain, never in the repo.
-4. Create the empty public repository `aleph-releases`.
+4. Create the empty public repository `aleph`.
 
 ## What Claude builds
 
@@ -88,7 +90,7 @@ effect on the everyday Aleph.
 2. **The release script**, `pnpm release` in `packages/desktop`: refuses a
    dirty tree or an untagged commit, builds, signs, notarizes, checks the
    result with `spctl` and `stapler validate`, publishes DMG, zip and
-   `latest-mac.yml` to a GitHub Release of `aleph-releases`. The same steps
+   `latest-mac.yml` to a GitHub Release of `aleph`. The same steps
    become a workflow when Actions is back.
 3. **The updater**, a service in `electron/main/services/` (rule 1: no logic in
    components): `electron-updater` against the releases repository, a check at

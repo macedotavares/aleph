@@ -921,7 +921,7 @@ verifies publishes by public key regardless of where the handle resolves.
 `pnpm package` builds `Aleph.app` for the local machine; `pnpm dist` builds
 the dmg and zip. The everyday build is the dev channel ("Aleph Dev", ad-hoc
 signed, no updater). `pnpm release` makes the release channel ("Aleph"): signed
-with the Developer ID, notarized, published to `aleph-releases` and updating
+with the Developer ID, notarized, published to `aleph` and updating
 itself (docs/plans/test-releases.md). The zip target is kept because it carries
 auto-update's metadata. The first public release (phase 3, R1) adds
 Developer ID signing and notarisation, notify-only updates, the rest of

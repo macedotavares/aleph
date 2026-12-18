@@ -17,7 +17,6 @@ Follow the steps in the [README](README.md). Then, in `packages/desktop`, `pnpm 
 - A change lands with the tests that hold it. A bug fix comes with a test that fails before the fix. Behaviour a person sees comes with an end-to-end spec in `packages/desktop/e2e/`.
 - Run the unit tests for the files you changed, in `packages/desktop`: `pnpm test:guarded <test files>`. The script limits memory, because the suite can take most of a laptop's RAM. Run the whole suite once at the end with `pnpm test:guarded --full`, and never plain `pnpm test`.
 - End-to-end specs run against a build you keep outside `release/`, as testing.md describes.
-- The site has its own tests: `pnpm --filter @aleph/site test`.
 - Before you push, run `pnpm private-scan` in `packages/desktop`. It needs a workspace of the maker's, so contributors can skip it.
 
 ## Send the change

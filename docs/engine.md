@@ -2472,7 +2472,7 @@ counts as Aleph's page.
 
 ## Updates
 
-The update service (`electron/main/updates.ts`, plan `docs/plans/test-releases.md`) keeps Aleph current from the public releases repository `macedotavares/aleph-releases`.
+The update service (`electron/main/updates.ts`, plan `docs/plans/test-releases.md`) keeps Aleph current from the public releases repository `macedotavares/aleph`.
 
 - **One seam.** `createUpdateService` holds the states (`UpdateState` in `@aleph/shared`: off, idle, checking, available, downloading, ready, failed) and takes an `UpdaterPort`. The real port (`updater-port.ts`) is electron-updater; a fake stands in under test. The service checks 30 s after opening and every 6 hours, and a failed check tries again at the next one.
 - **A build that can't update itself** is `off`: an unpackaged build, and every e2e run (`ALEPH_UPDATES=0`, set by `e2e/workspace.ts`). `ALEPH_UPDATE_STATE` (a state as JSON) starts the service in a given state, for the button's spec.

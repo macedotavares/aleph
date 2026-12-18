@@ -8,8 +8,8 @@ You will get a reply within a week. A fix ships as soon as it is checked, and th
 
 ## What is covered
 
-Aleph is a Mac app that works on a folder of files on your computer. Reports about the app, the Org files it writes, the instance server in `packages/api` and the project's site are all welcome.
+Aleph is a Mac app that works on a folder of files on your computer. Reports about the app, the Org files it writes, the instance server in `packages/api` are all welcome.
 
 ## What Aleph sends
 
-Aleph sends nothing over the network without your knowledge. The site's page on this lists every call the app can make and when: address to follow, once the site has its domain.
+Aleph sends nothing over the network without your knowledge. The calls the app can make are in the code under `packages/desktop/electron/main`.

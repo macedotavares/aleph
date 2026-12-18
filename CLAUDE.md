@@ -184,4 +184,6 @@ carry the most weight:
 
 Never put names, places or text from the user's notes into the repository: docs,
 tests, fixtures, comments, commit messages. Invent examples (the user's rule,
-2026-11-23). The repository goes public with the website.
+2026-11-23). The repository is public (2026-12-18). `pnpm private-scan --workspace
+<folder>` lists any match and runs before every push; no CI check can hold it, since
+it reads the user's workspace.

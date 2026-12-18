@@ -4,16 +4,14 @@ Aleph is a Mac app for thinking in outlines. Everything you write is a block in 
 
 ## Where it stands
 
-Aleph is in phase 1 of 5: one person, one Mac, a folder of files. A phone companion, publishing, working together and a federation of instances come in the later phases, in that order ([docs/roadmap.md](docs/roadmap.md)). Testers join by invitation until the first public release. Windows and Linux builds exist in the code, and nobody has tested them yet.
-
-The project's site: address to follow, once its domain exists.
+Aleph is in phase 1 of 5: one person, one Mac, a folder of files. A phone companion, publishing, working together and a federation of instances come in the later phases, in that order ([docs/roadmap.md](docs/roadmap.md)). Test builds are signed and notarized, and sit on the [Releases page](https://github.com/macedotavares/aleph/releases): download `Aleph.dmg`, and the app updates itself from there. Windows and Linux builds exist in the code, and nobody has tested them yet.
 
 ## Build it on a Mac
 
 You need an Apple silicon Mac, Node 22.23 or later, and pnpm 9.
 
 ```
-git clone <this repository's address>
+git clone https://github.com/macedotavares/aleph.git
 cd aleph
 pnpm install
 cd packages/desktop
@@ -34,7 +32,6 @@ To work on the code with live reload, run `pnpm dev` in `packages/desktop`.
 | `packages/api` | The instance server for the published graph (AGPL-3.0). |
 | `packages/embeddings` | The on-device model behind search by meaning and related blocks. |
 | `packages/mobile` | The iPhone companion. |
-| `packages/site` | The project's website, built from content kept in Aleph. |
 
 | In `docs/` | Holds |
 |---|---|
@@ -49,7 +46,7 @@ To work on the code with live reload, run `pnpm dev` in `packages/desktop`.
 
 [`CLAUDE.md`](CLAUDE.md) is the brief that Claude Code works from here: the architecture's rules and how to build and test. It is also the shortest way to learn how the project fits together.
 
-The backlog lives in an Aleph workspace outside the repository. Bugs and ideas from outside arrive as GitHub issues, and the maker files them into it.
+The maker's working backlog is private. Bugs and ideas from outside arrive as GitHub issues here, and each one is tracked there against its issue.
 
 ## Contribute and report
 
