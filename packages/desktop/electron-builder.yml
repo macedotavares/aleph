@@ -144,7 +144,7 @@ dmg:
 
 win:
   target: nsis
-  icon: build/icon.ico
+  icon: build/exports/icon-iOS-Default-1024@1x.png
 
 linux:
   target: [AppImage, deb]
