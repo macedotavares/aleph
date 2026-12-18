@@ -20,6 +20,15 @@ This file goes public with the code. It names no person, client or company from 
    - the current private repository becomes `aleph-archive`, and a fresh public `aleph` starts from the cleaned history.
 5. **The Windows plan simplifies.** One repository means no read-only key from a releases repository into private source: the Windows job runs in the same repository, on GitHub's free runners for public repositories. `plans/windows-releases.md` is revised in phase 3.
 
+## Done 2026-12-18, after the first draft
+
+- **The website left.** It is the private repository `macedotavares/aleph-site`, with its 38 commits, linking to a sibling `aleph` checkout. Phase 4's filter drops `packages/site` from every commit. Removing it from the tree touches protected gate files (`.dependency-cruiser.cjs`, `eslint.config.mjs`, `dependencies-known.json`, the baseline, `scripts/quality/hooks/`), so it waits for a session started with `ALEPH_GATES_OVERRIDE` (board note posted). Its references, for that session: `knip.json`, `package.json` (the two `prelint` scripts), `pnpm-lock.yaml`, `docs/quality/{readme-rules,test-inventory,baseline}.json`, `eslint-suppressions.json`, `scripts/quality/{baseline,files,measures,repo-map-lib}.ts`, two quality tests, six `README.md` files naming it in "Must not import", `docs/{testing,design-system,repo-map}.md`.
+- **The employer's name is out of the tree** (6 files). A dry run of phase 4's filter on a scratch clone left no match in any message, any file version, or any author, committer or tagger address.
+- **Icons.** The production and dev icons and their exports live in `packages/desktop/build/` (`icon.icon`, `icon-dev.icon`, `exports/`). The Windows icon reads one export, unverified until a Windows build runs.
+- **The releases repository's one commit** carried an address the author no longer uses. It came from the GitHub account's default commit address: the commit was made through the contents API with no author given. It is now rewritten under GitHub's private address, and the release tags moved with it. Commits made through the API name their author from now on.
+- **Backups** are in `~/Documents/claude-backups/aleph-2026-12-18` (mirrors, bundle, stash, untracked files, issues, release files) and a zip of the folder.
+- **`showoff`** is the author's own large evaluation workspace and its generator (kept out of git). 95 tracked files mention it, 62 of them plans, plus the defaults of three scripts. Phase 1 renames the term to a generic one and makes the scripts take `--workspace`.
+
 ## What changes for people
 
 | Who | Today | After |
