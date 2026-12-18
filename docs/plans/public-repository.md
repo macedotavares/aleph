@@ -4,7 +4,7 @@ Decided 2026-12-18, at the author's word: "one single public Aleph repo, contain
 
 This file goes public with the code. It names no person, client or company from the workspace.
 
-**Status: phases 0 to 4 done on 2026-12-18. The new `macedotavares/aleph` is private and holds the cleaned history. Phase 5 (the flip to public, the first release there) waits on the author's word.**
+**Status: all phases done on 2026-12-18. `macedotavares/aleph` is public with Discussions, private vulnerability reporting and a ruleset that blocks deleting or force-pushing `main`. v0.1.77 is its first release, and `aleph-releases` is archived with a pointer README.**
 
 ## Decided
 
