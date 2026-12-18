@@ -6,11 +6,11 @@ them to download (and get updates to) Aleph? ... an update check, so that when
 a new build is published it is automatically downloaded and a button appears
 (then the app restarts and the update is installed, like in other apps)."
 
-**Status: steps 2 to 5 built 2026-12-17 (the release script, the update service, the
-button, About › Updates), run so far with no certificate. Step 1 (signing) and the
-first real release wait on the Apple Developer Program enrolment (the author's).**
-The signing keys are a release's command-line overrides, not the file's own, so
-the everyday builds stay ad-hoc (`electron-builder.yml`, its header).
+**Status: shipped 2026-12-18.** Signing, notarization, the release script, the
+update service, the button and About › Updates are built and proven on real
+builds: `v0.1.75` and `v0.1.76` are published at `aleph-releases`, and a copy of
+0.1.75 installed from `Aleph.dmg` updated itself to 0.1.76 through "Restart to
+update". The everyday build is the dev channel (Two channels, below).
 
 ## Decided
 
