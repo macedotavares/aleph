@@ -42,7 +42,7 @@ th,td{padding:.6rem .7rem;text-align:left;vertical-align:top;border-bottom:1px s
 thead th{font-weight:650}
 tbody th{font-weight:600;white-space:normal;min-width:9rem}
 tr:last-child>*{border-bottom:0}
-th:last-child,td:last-child{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+table.al th:last-child,table.al td:last-child{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 figure.bars{display:flex;align-items:flex-end;gap:.5rem;height:11rem;margin:1.2rem 0 2.4rem;padding:1.4rem .5rem 1.6rem;border:1px solid var(--line);border-radius:.6rem;background:var(--card);position:relative}
 .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.2rem;position:relative}
 .bar i{display:block;width:70%;background:linear-gradient(var(--accent-2),var(--accent));border-radius:.25rem .25rem 0 0}
