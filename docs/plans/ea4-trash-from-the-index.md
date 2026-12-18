@@ -4,7 +4,7 @@ The efficiency refactor's second stage
 ([`efficiency-refactor.md`](./efficiency-refactor.md), EA4), taking E4 of
 the ledger ([`docs/efficiency-audit.md`](../efficiency-audit.md)): opening
 the Trash reads every past version back from History, 6.9 / 23 / 32 / 69 s
-at 6k / 25k / 50k / 100k with showoff's History, and a heap of 1.6 GB at
+at 6k / 25k / 50k / 100k with evalspace's History, and a heap of 1.6 GB at
 100k. Planned 2026-10-22.
 
 **Decided**: the trashed rows live in `.aleph/trash.org` (question 1 of the
@@ -179,10 +179,10 @@ changes.
 - `scripts/backlog.ts` loads the two files, makes its ops, writes both, and
   refuses a trash file that changed while it ran or that a load would
   rewrite.
-- **Showoff's `trash.json`** needs no script. A new build's first open is a
+- **Evalspace's `trash.json`** needs no script. A new build's first open is a
   rebuild, and a rebuild with no trash file loads the trash rendered from
   the index it kept, which still holds every block trashed in the session
-  before (compaction comes at an open). Showoff's 15 entries all went
+  before (compaction comes at an open). Evalspace's 15 entries all went
   tonight, in the session the new build follows: simulated on a copy of its
   index and folder, the first open kept 10 of them, the 5 dropped having no
   place left. A workspace whose trash went in an earlier session keeps those

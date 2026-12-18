@@ -104,9 +104,9 @@ machine stays in app data. That is phase 2's first stage, V2, in
 
 ## The dev workspace
 
-The one registered workspace today is `showoff.org`, in the repo root.
+The one registered workspace today is `evalspace.org`, in the repo root.
 Adoption will want to move it into a folder; done in place that puts
-`showoff/` in the source tree (gitignore it), and moving it out of the
+`evalspace/` in the source tree (gitignore it), and moving it out of the
 repo is the cleaner end state. Miguel places it at adoption time.
 
 ## Stage

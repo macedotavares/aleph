@@ -29,7 +29,7 @@ phase 2) comes forward into phase 1 as this stage; phase 2's capture filing
 - CLAUDE.md's rule, "a file changed outside Aleph is never loaded or
   written over without asking", is what the alert enforces.
 
-## Measured (2026-10-19, a copy of `showoff.org`, the packaged build)
+## Measured (2026-10-19, a copy of `evalspace.org`, the packaged build)
 
 | What | Measured |
 | --- | --- |
@@ -176,7 +176,7 @@ above. Where the build differs from the design, it says so.
   Claude or Emacs writes merges like any other; a bare placement line is
   known by the node it names. A row inserted on each side at the same
   place keeps both, Aleph's first, and a row that ended its side's list
-  ends the merged one. On a copy of `showoff.org` (751 KB) the merge gives
+  ends the merged one. On a copy of `evalspace.org` (751 KB) the merge gives
   the text back unchanged in 35–50 ms. `merge.test.ts`.
 - **The session** (`workspace-session.ts`): a watch on the folder, 300 ms
   of quiet, then `reloadFromFile`. The index is built again beside the old

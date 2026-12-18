@@ -156,5 +156,5 @@ the pill is still in the cell and still editable. Then `pnpm -r typecheck`,
 `vitest`, the full e2e suite.
 
 Done 2026-09-25: the new round-trip tests fail on the code before O5 and pass
-after; 500 desktop unit tests, 110 e2e. `ACME.org` and `showoff.org` save
+after; 500 desktop unit tests, 110 e2e. `ACME.org` and `evalspace.org` save
 byte-identically before and after the change.

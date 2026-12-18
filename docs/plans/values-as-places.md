@@ -382,7 +382,7 @@ So three "Today" cells of section 1 were wrong or half wrong: References already
 
 > - **Where a node stands** (`services/value-parity.test.ts` holds each reader's answer for a value to its answer for a row): a node's places are its rows and the fields that hold it. A new read of where a node is, what holds it or what is under a node takes its SQL from `services/node-places.ts` and joins the test. A walk passes through a field only to a node with no row of its own.
 
-**The probe** (section 4), 2026-11-26. The gestures probe, all 84 gestures, one run each on showoff grown to 27,666 and 108,954 blocks, on scratch builds of `b6aeb08a` (the commit before step 1) and of step 9's commit, the measuring lock held, the semantic index's first build not waited for and the model set aside in both builds. Each run took 42 to 45 minutes. A screen frame is 16 ms.
+**The probe** (section 4), 2026-11-26. The gestures probe, all 84 gestures, one run each on evalspace grown to 27,666 and 108,954 blocks, on scratch builds of `b6aeb08a` (the commit before step 1) and of step 9's commit, the measuring lock held, the semantic index's first build not waited for and the model set aside in both builds. Each run took 42 to 45 minutes. A screen frame is 16 ms.
 
 | | 28k before | 28k after | 100k before | 100k after |
 |---|---|---|---|---|

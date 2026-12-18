@@ -186,9 +186,9 @@ Commit: `test(audit): the rename probe samples the main process's heap through t
   ```
 - Check `app.asar` is about 116 to 120 MB.
 - Move the model out into a new folder: `mv $SCRATCH/release-before/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/models-out-before`.
-- Grow the folders, each once, from showoff (only read):
+- Grow the folders, each once, from evalspace (only read):
   ```
-  pnpm grow-workspace --from ~/Documents/showoff --blocks <25000|50000|100000|500000|1000000> --out $SCRATCH/grown-<28k|56k|100k|500k|1m>
+  pnpm grow-workspace --from ~/Documents/evalspace --blocks <25000|50000|100000|500000|1000000> --out $SCRATCH/grown-<28k|56k|100k|500k|1m>
   ```
 - Run the probe at 100k and at a million, each in a command of its own:
   ```
@@ -473,7 +473,7 @@ Hard rules from `docs/testing.md`:
 - Never package into `release/`. Every build goes to `$SCRATCH`.
 - Prefix every app run with `env -u ELECTRON_RUN_AS_NODE`.
 - Stop a test's app by its pid, never by bundle id.
-- Leave the user's running Aleph, his iPhone and the workspace in iCloud alone. Showoff is only read by `grow-workspace`.
+- Leave the user's running Aleph, his iPhone and the workspace in iCloud alone. Evalspace is only read by `grow-workspace`.
 - The grown folders stay in `$SCRATCH` and are deleted after the runs. They hold the user's notes.
 - No text from the user's notes goes into tests, docs or commit messages.
 

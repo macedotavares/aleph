@@ -31,7 +31,7 @@ export function installDrag(run: GraphRun): () => void {
   // the drop loosens too, so collision pushes it out from under — a node
   // never comes to rest on top of another. The rest of the graph holds
   // (anchoring it instead let one drag slide the whole cloud ~14 units on
-  // showoff.org, and the layout is the user's to keep). The neighbourhood
+  // evalspace.org, and the layout is the user's to keep). The neighbourhood
   // settles (`localRun`), and what moved is saved: the node dragged and
   // those under the drop as their own places, the rest as layout (E84).
   // Your report,

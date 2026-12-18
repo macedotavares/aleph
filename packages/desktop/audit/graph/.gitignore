@@ -7,4 +7,4 @@ shots/
 *.bin
 results.jsonl
 # Holds the workspace's own labels.
-showoff-graph.json
+evalspace-graph.json

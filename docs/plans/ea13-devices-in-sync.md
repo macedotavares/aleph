@@ -116,7 +116,7 @@ files stay what Emacs reads.
     nothing to send for them.
   - **Calendar ids from their dates.** A month's and a day's id come from
     its date, as a year's does, so a day two devices make apart is one day.
-    Showoff's months and days are converted once, their ids and the links to
+    Evalspace's months and days are converted once, their ids and the links to
     them, by a scratchpad script (the rule for dev-stage files). Like a
     year, a month and a day with such an id are quiet: the file writes their
     `:ID:` and no times, and a load dates them at their midnight in the home
@@ -162,7 +162,7 @@ files stay what Emacs reads.
 - **The base** is the whole document, 64 packs of 64 buckets, refreshed
   once a month or when the logs past it pass 10 MB, in a new directory named
   for the version it holds; the old one goes once the new one is complete.
-  A device's logs the base holds go after 90 days. In showoff the base is
+  A device's logs the base holds go after 90 days. In evalspace the base is
   about 5 MB; at a million blocks about 400 MB, the size of the org files.
 - A file per bucket was weighed and passed over: 4,096 files would take
   iCloud about 6 minutes to upload at the conversion and on every new
@@ -249,10 +249,10 @@ bucket (10 to 16.5 s at a million, EA7) is how the phone builds its store
 | `snapshot.json` | written by the Mac | written by the writer, until M6 retires it |
 | `captures/` | filed by the Mac | filed by the writer |
 | `history/` | a bundle a month | question 5 |
-| `trash.json` | left over from before EA4 | removed by showoff's conversion |
+| `trash.json` | left over from before EA4 | removed by evalspace's conversion |
 
 Semantic vectors stay each Mac's own, as EA9's answer left them, until a
-second Mac's first build is felt: about a minute at showoff's size, 12
+second Mac's first build is felt: about a minute at evalspace's size, 12
 minutes at 100k in macOS's background band.
 
 ### 10. History (question 5)
@@ -290,7 +290,7 @@ Four parts, each its own run of commits, in this order:
 | EA13a | The document on one Mac: the device, the buckets in app data, the document's triggers and translator, labels derived, calendar ids from their dates, the seed, the log and the base in the folder | L |
 | EA13b | Another device's writes: the watch and the import, the index written from them, the repairs, the role and its handover, edits from outside | L–XL |
 | EA13c | The rest of the folder: settings, positions and widths in the document, the trash, the snapshot and the captures by the writer, History, a new device, the Devices group | M–L |
-| EA13d | Showoff seeded and converted, the live check, the measure, the rules amended | M |
+| EA13d | Evalspace seeded and converted, the live check, the measure, the rules amended | M |
 
 ### EA13a, as built (2026-11-05)
 
@@ -321,7 +321,7 @@ building it, each taken as Claude's call:
   saw (`org_file_state`'s hash and the trash file's), and an open that finds
   others reads the index whole into it.
 
-Measured on a copy of showoff (6,800 blocks, 2026-11-05, the Mac busy
+Measured on a copy of evalspace (6,800 blocks, 2026-11-05, the Mac busy
 with a call): the seed takes 3,280 buckets, 5.7 MB, about 5 s, in ticks of
 8 buckets (about 15 ms each), and the base 0.5 s more. What a write adds
 after the window has its answer:
@@ -698,7 +698,7 @@ reads it as before, and the others leave it to the writer.
   index and the file key it. A tag renamed leaves its place, as today.
 - **The cost to measure in EA13d**: a node is its own owner, so a Reset
   layout, or the graph's first layout, touches a bucket a node. That's
-  about 2,000 buckets in showoff, and every one of the 4,096 at a million
+  about 2,000 buckets in evalspace, and every one of the 4,096 at a million
   blocks: 4 to 16 s of the document's work after the gesture, in ticks of a
   frame.
 
@@ -770,7 +770,7 @@ each computer's beat, and their text changes in place, with no motion.
 
 For EA13d:
 
-- **Showoff's document is seeded again.** A document seeded before EA13c
+- **Evalspace's document is seeded again.** A document seeded before EA13c
   holds no positions, widths or settings, and no read brings them in.
 - **A table the document gains after a release** needs every document read
   again, raised as `LOAD_VERSION` is. Not built: no document outside this
@@ -785,7 +785,7 @@ sessions; the copies' case fails without the naming),
 
 ### EA13d, as built (2026-11-06)
 
-**Showoff's document seeded again** at 13:34, by a scratchpad script's
+**Evalspace's document seeded again** at 13:34, by a scratchpad script's
 steps (app data's `document.db` and the folder's `.aleph/document/` and
 `.aleph/devices/` set aside, then an open): its 2,460 graph positions, 7
 image widths and 24 settings match the index's. Its 181 blocks fewer than
@@ -793,7 +793,7 @@ the index are its 173 date values and 5 image values written as their
 lines, and 2 days the files leave out, as EA13a has them.
 
 **The live check** (your answer of 2026-11-06): two hidden sessions of the
-packaged app over a copy of showoff in iCloud Drive, each with its own app
+packaged app over a copy of evalspace in iCloud Drive, each with its own app
 data and temp folder (the workspace lock lives in the temp folder), driven
 through the app's own calls. Three runs. What held: a computer new to the
 workspace joined from the base and the logs and showed the other's row in
@@ -822,7 +822,7 @@ Found, each fixed with a test that fails without it:
   [[id:…][retalho]]`) has no heading in the files, so no times, and each
   load gave it the load's own. A computer that loaded the files in another
   minute than the seed's read every such value as changed: a join on
-  showoff's copy rewrote 407 blocks. The document keeps no times for them,
+  evalspace's copy rewrote 407 blocks. The document keeps no times for them,
   as the files keep none. `document.test.ts`, loaded a day apart.
 - **A computer's name was read once** (8b6e4ef3): a busy Mac's first open
   timed out reading the name Sharing shows, and kept the host name for
@@ -958,7 +958,7 @@ roadmap, and the backlog's item 0e516424).
 Today `.aleph/` holds the settings, the trash, the phone's snapshot, graph
 positions, image widths and History. EA13 adds each device's changes, and
 what a new device starts from. A case: in a year you set up a new Mac with
-showoff.
+evalspace.
 
 - **Logs and a base** (recommended). Each device writes its changes into a
   folder of its own, a file a day; the Mac that writes the files keeps a
@@ -966,11 +966,11 @@ showoff.
   reads the base and the month since. A new device's start stays the size
   of the workspace at any age, and changes older than 90 days go. It costs
   one more chore for the Mac that writes the files, and a refresh that
-  sends the base to iCloud once a month: about 5 MB in showoff, about 400 MB
+  sends the base to iCloud once a month: about 5 MB in evalspace, about 400 MB
   at a million blocks, as large as the org files there.
 - **Logs alone.** Each device's changes kept for good, and no shared file.
   The least to build. The new Mac replays every change ever made: small in
-  showoff for years, 200 to 370 MB more each year at a million blocks of
+  evalspace for years, 200 to 370 MB more each year at a million blocks of
   heavy use, never trimmed.
 
 Logs and a base, since otherwise a new device's start and the folder grow
@@ -1036,7 +1036,7 @@ survive.
 
 Today History keeps every version of the files in a repository in app data,
 with its copy in `.aleph/history/`, a bundle a month (44 MB for October in
-showoff). A case: you work on the laptop all afternoon while the home Mac
+evalspace). A case: you work on the laptop all afternoon while the home Mac
 sleeps; in the evening, on the home Mac, you open History on today's page.
 
 - **One History** (recommended). The Mac that writes the files commits
@@ -1053,10 +1053,10 @@ sleeps; in the evening, on the home Mac, you open History on today's page.
 
 - **4,096** (recommended). Each gesture's document work stays within its
   10 ms at a million blocks (Tab 3.3 ms cold), and another device's day
-  takes 1.06 s against its 1 s. Showoff's document takes about 5 MB, and a
+  takes 1.06 s against its 1 s. Evalspace's document takes about 5 MB, and a
   new device's first read 0.4 s.
 - **1,024.** Tab and Shift+Tab take 10 to 13 ms cold at a million, past
-  their 10 ms, and another device's day 1.7 s. Showoff's document about
+  their 10 ms, and another device's day 1.7 s. Evalspace's document about
   4 MB, a first read 0.2 s.
 
 **Your answer, 2026-11-04: 4,096.**
@@ -1089,9 +1089,9 @@ iPhone app (`packages/mobile/CRDTMeasure/Host`) writes a file beside them.
 The Devices group and the role's handover are checked with the two
 sessions.
 
-**Your answer, 2026-11-06: a copy of showoff in iCloud Drive.** The live
-check runs two hidden sessions over a copy of showoff's folder in iCloud
-Drive, deleted once the check is done. Showoff itself only has its
+**Your answer, 2026-11-06: a copy of evalspace in iCloud Drive.** The live
+check runs two hidden sessions over a copy of evalspace's folder in iCloud
+Drive, deleted once the check is done. Evalspace itself only has its
 document seeded again. Both sessions read one disk, so iCloud carries
 nothing between them: the order iCloud brings a file and the
 `device.json` naming it waits for a second computer.
@@ -1127,7 +1127,7 @@ with it.
 Found 2026-11-06 by EA13d's measure. A computer opening a workspace for
 the first time loads the files into its index, then joins the document
 (§8) before the window shows anything: the join reads every block in both
-forms and writes what reads differently. It adds 0.6 s at showoff's 6,800
+forms and writes what reads differently. It adds 0.6 s at evalspace's 6,800
 blocks, 2.7 s at 31,000, 6.6 s at 55,000 and 40 s at 109,000, faster than
 the workspace grows: minutes at a million.
 

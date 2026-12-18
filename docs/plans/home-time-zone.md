@@ -8,7 +8,7 @@ became 08:00 for a September meeting), left a few as written, and the mix
 moved 29 of the Library's 309 pages in their files. The files were put
 back the same day and the index read again in Cape Verde time.
 
-**Status: built 2026-11-04** (Built, at the end); showoff's settings and the times written in Cape Verde time converted the same day.
+**Status: built 2026-11-04** (Built, at the end); evalspace's settings and the times written in Cape Verde time converted the same day.
 
 ## Cause
 
@@ -27,7 +27,7 @@ changes file with the zone.
 
 Your answer, 2026-11-04: **a time in the files is a moment.** The files
 write it in the workspace's home zone, which `.aleph/settings.json`
-records (Lisbon for showoff), wherever the Mac is, and Aleph shows each
+records (Lisbon for evalspace), wherever the Mac is, and Aleph shows each
 moment in the Mac's zone. Abroad, Aleph's times differ from the file's
 by the time difference; a trip never rewrites them. This refines your
 answer of 2026-09-29 ([row-ids-and-times.md](row-ids-and-times.md),
@@ -85,7 +85,7 @@ What stays as it is:
    (`workspace.ts`), the rows copied as Org (`rows-clipboard.ts`), and
    `pnpm backlog`, which reads the zone from the settings the same way.
    The type checker finds a caller that passes none.
-5. **Showoff, once, with Aleph quit** (a scratchpad script, as EA12c's
+5. **Evalspace, once, with Aleph quit** (a scratchpad script, as EA12c's
    conversion was): `timeZone: Europe/Lisbon` in its settings, and each
    time written today in Cape Verde time, by this build or `pnpm backlog`
    after the restore, written again in Lisbon time (30 lines in the files

@@ -51,7 +51,7 @@ export const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min:
 /**
  * The tuning's forces in cosmos.gl's terms, tuned to measures (part 1d, your
  * answer of 2026-11-11; docs/plans/ea14-the-graph-at-a-million.md): at
- * today's sliders, cosmos.gl's repulsion 32 spreads showoff's graph as wide
+ * today's sliders, cosmos.gl's repulsion 32 spreads evalspace's graph as wide
  * as today's layout, its linked neighbours nearer than today's; each link's
  * rest length is the same, where cosmos.gl's default varies it by up to a
  * fifth. Then a finish parts the discs it leaves piled up (`FINISH`).

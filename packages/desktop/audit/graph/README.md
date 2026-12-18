@@ -5,9 +5,9 @@ its numbers (the raw rows stay local, in `../results/`, as the probe's do). A hi
 own Electron runs one test at a time.
 
 1. `npm install` here (its own dependencies, out of the pnpm workspace).
-2. `python3 -I export_showoff.py <index.db> showoff-graph.json`: a
+2. `python3 -I export_evalspace.py <index.db> evalspace-graph.json`: a
    workspace's graph as `projectGraph` builds it, from a copy of its index.
-3. `node gen.mjs showoff-graph.json <nodes> graph-<nodes>.bin`, for 100000,
+3. `node gen.mjs evalspace-graph.json <nodes> graph-<nodes>.bin`, for 100000,
    340000 and 1000000.
 4. `./build.sh`, then `./run.sh <test> <nodes> [--key=value]` for one test,
    or `./gpu-run.sh` for every test that draws (about 25 minutes).

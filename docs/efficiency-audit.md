@@ -16,7 +16,7 @@
 > ledgers.
 
 Measured again 2026-10-22 (EA3) at 5,526, 25,907, 51,417 and 102,477
-blocks, the grown workspaces carrying showoff's 668 versions of History;
+blocks, the grown workspaces carrying evalspace's 668 versions of History;
 each finding EA3 fixed gives its numbers then. Measured again 2026-10-23
 (EA4), the same workspaces with the same 13 rows in each trash: E4 gives
 its numbers then. Measured again the same day (EA5), on the same
@@ -38,8 +38,8 @@ every gesture, E21 and E22 their numbers then, and E28 to E35 are its
 findings. A million blocks didn't open (E28).
 
 Last full measure: 2026-10-21 (EA2), on the packaged app with
-`ALEPH_AUDIT=1`, at 5,478 blocks (a copy of showoff), 25,772, 51,157 and
-101,917 blocks (showoff grown by `pnpm grow-workspace`). The target, set
+`ALEPH_AUDIT=1`, at 5,478 blocks (a copy of evalspace), 25,772, 51,157 and
+101,917 blocks (evalspace grown by `pnpm grow-workspace`). The target, set
 the same evening: **1,000,000 blocks, every gesture a quarter of a second
 or less** (the plan, "Your answers, 2026-10-21, the evening").
 
@@ -62,12 +62,12 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
   the last save, the idle check and History's commit at 30 s.
 - **Counts are exact and repeat run to run**; times move with the machine's
   load. The runs shared the machine with an Aleph in use.
-- **The grown workspaces repeat showoff's Library**, its search nodes
+- **The grown workspaces repeat evalspace's Library**, its search nodes
   included: 61, 221, 421 and 821 search nodes at the four sizes. A total
   over every search node overstates the large sizes; the cost of one query
   is the honest figure, and it is given.
 - **They have no History**, so the Trash, which reads History, is measured
-  at showoff's size alone.
+  at evalspace's size alone.
 - **Not measured**: what iCloud uploads of what Aleph writes into the
   folder (since 2026-10-21 the workspace is in iCloud Drive), the semantic
   worker's own reads and writes (it is another process; its CPU is
@@ -98,7 +98,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
-| E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 c3566713) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
+| E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 c3566713) | 5.5 MB, evalspace's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
 | E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d; a change past 512 KiB lands in steps since 2026-11-15, EA15b part 8c; built 2026-11-27 on the branch `ea15b-7`, EA15b part 7: a change of 16 KiB or more lands in units of 25 ms, the gate's size waiting for an answer) | 0.46 s, a Reset layout of 2,503 nodes; a tag deleted from 275 rows taken in 0.42 s (EA15a) | 2.3 s, 10,032 nodes; 1,375 rows 1.7 s; since, at 28k, a tag deleted from 774 rows lands in 24 steps, the longest hold 44 ms | 3.2 s, 17,575 nodes; since, at 56k, 2,043 rows in 65 steps, 78 ms | 5.5 s, 34,543 nodes; 4,675 rows 9.0 s; at 500k, 22,825 rows 139 s; since, 4,164 rows in 158 steps, 81 ms, and a page gaining 1,000 rows one hold of 232 to 237 ms (E76) | every take of another device's Reset layout, and of any write that touches as many rows |
 | E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | 0.21 s, a node 762 values name (EA15a) | 1.8 s | not measured | 1.4 s, a node 12,906 values name; 18.5 s with the kept searches' re-tests counted (EA15a); at 500k 529 s, the gesture 17.5 minutes whole | every save of such a node's text: a word typed in it |
 | E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
@@ -142,7 +142,7 @@ process's event loop feeds, so it waits too.
 
 While it runs, a call from the window waits: at 100k the probe's
 `semantic_status` calls took 440 ms each on average. At 1,000,000 blocks a
-query projects to about 2 s, so even showoff's 61 search nodes would cost
+query projects to about 2 s, so even evalspace's 61 search nodes would cost
 two minutes after every pause.
 
 **Cause.** `org-sync/snapshot.ts` (`buildSnapshot`, `searchResults`);
@@ -216,7 +216,7 @@ probe, 30 s after each gesture:
 | After a write to the Library's month, first build | 142 ms | 559 ms | 1,227 ms |
 | The same, read a level at a time (3edbe264), outside the app | 67 ms | 349 ms | 627 ms |
 
-The grown workspaces made their copies of showoff's pages in one month,
+The grown workspaces made their copies of evalspace's pages in one month,
 so `library/2026-10.org` holds 2,800, 12,500 and 22,300 of their blocks,
 about 45%: a write to it costs more than a full render. The first build
 read each block of the file with a statement of its own (121,000 at
@@ -386,7 +386,7 @@ write's settle 0.1–1 ms. The label pass, the drawing and the layout on the
 window's thread are EA14c's and EA14d's.
 
 **The label pass in motion, 2026-11-09** (your report: the dots moved in
-jumps after Reset layout and under a drag). At showoff's 2,494 nodes, in a
+jumps after Reset layout and under a drag). At evalspace's 2,494 nodes, in a
 window 1582 × 1035 at 2×, each pass held the window 150–550 ms, and while
 the layout moved it ran every 400 ms: the screen changed a few times a
 second. The pass now reads the room from the label floor up (0.6×, below
@@ -401,7 +401,7 @@ is the layout's own step, about 16 ms at that size, EA14d's.
 Part 6). The Graph opens from the kept graph by slot, draws on the GPU, and
 lays out on the GPU in jobs a frame's budget holds, a first layout past
 20,000 nodes in levels, its finish on a thread of its own. Probed at 100k
-(showoff grown to 100,998 blocks, 29,787 nodes) in the packaged app, a
+(evalspace grown to 100,998 blocks, 29,787 nodes) in the packaged app, a
 first layout from nothing: the Graph's scene ready 33 ms after the click,
 the window held once as it opens (86 ms: the drawing made and the layout's
 start; 111 and 78 ms before part 6's palette), then not once in the 17 s
@@ -414,7 +414,7 @@ too (1.13 GB, the window and the GPU, against 1.5); what waits is E27.
 
 ### E4 — The Trash reads every past version back from History *(critical)*
 
-Opening the Trash at showoff's size: 100 calls, **1.9 million statements**,
+Opening the Trash at evalspace's size: 100 calls, **1.9 million statements**,
 7.5 s of SQL, 64 `git cat-file`, 14.6 s busy. It loads 38 past versions of
 the workspace into scratch indexes to find what each trashed row looked
 like. The cost grows with History's length times the workspace's size, and
@@ -428,7 +428,7 @@ the Trash runs no git command and a number of statements independent of
 History's length.
 
 **With a History at every size** (2026-10-22, EA3's grown workspaces carry
-showoff's 668 versions): the Trash costs 6.9 / 23 / 31.7 / 69 s at 6k /
+evalspace's 668 versions): the Trash costs 6.9 / 23 / 31.7 / 69 s at 6k /
 25k / 50k / 100k, all of it `list_trash_entries` on the main process,
 reading 13 past versions back with `git cat-file`. The main process's heap
 reaches 280 MB, 647 MB, 1.2 GB and 1.6 GB while it does. EA2's 25k and 50k figures had no History,
@@ -560,7 +560,7 @@ A day's file now saves in the same time at every size. The grown
 workspaces' Library October, 45% of their blocks, is read whole the first
 time a session writes it, and at 50k it and the day's month passed the
 16 MB of text the writer keeps, so the redo read it again. A month of a
-real Library holds the pages made in it, 1.2 MB in showoff, where a kept
+real Library holds the pages made in it, 1.2 MB in evalspace, where a kept
 save takes 6 ms outside the app.
 
 ### E8 — A change from outside rebuilds the whole index *(high)*
@@ -664,9 +664,9 @@ sizes, the calls:
   ran again with every search node on screen at every change set (EA6's
   plan, As built §8). A row past its list's first 500 reads its own (✅
   2026-10-27, EA10: a window's rows bring theirs). The Trash's entries read
-  for themselves, eight calls each (EA10's probe: 108 calls for showoff's
+  for themselves, eight calls each (EA10's probe: 108 calls for evalspace's
   13 entries). ✅ 2026-11-16: the Trash's read brings its rows whole
-  (`completeRows`); opening it on a copy of showoff, 66 entries drawn 21 at
+  (`completeRows`); opening it on a copy of evalspace, 66 entries drawn 21 at
   a time, makes 22 calls; it made 359 before. The 18 left are the links in
   its rows, each reading its node's name and whether it is trashed
   (`useAutoRenamePills`), as in every list. The late reads also made the
@@ -965,7 +965,7 @@ that many rows can't be deleted. Measured by a scratch script: a list of
 33,000 rows throws; one of 280,000 overflows the call stack first, the ids
 spread as arguments.
 
-The Library holds 1,447 rows in showoff and 27,423 in the grown 100k
+The Library holds 1,447 rows in evalspace and 27,423 in the grown 100k
 workspace, whose proportions reach the limit at about 125,000 blocks. Any
 node's own list reaches it at 32,765 rows. **Fix** (EA10's first step,
 [`plans/ea10-long-lists-by-window.md`](./plans/ea10-long-lists-by-window.md),
@@ -1024,7 +1024,7 @@ whole whenever History has a version the last bundle lacks
 (`history/workspace-history.ts`, `writeBundle`, on the session's timer and
 at close); iCloud then uploads it whole. It took 0.2 s and 1.7 MB for 644
 versions on 2026-10-21 (listed under Measured and fine until today), and
-holds 5.5 MB for showoff's 1,354 versions a week later. Its size grows
+holds 5.5 MB for evalspace's 1,354 versions a week later. Its size grows
 with every version for as long as the workspace lives; at a million blocks
 by month each version adds 1.3 to 3.4 MB before git packs it (EA12,
 Measured).
@@ -1039,7 +1039,7 @@ bundles holds every ref the session's holds.
 Built (EA12d)): a bundle a month in `.aleph/history/`, named for the
 month of its write, holding the refs the months before don't reach with
 the commits since their heads; an open reads them in order. Measured on
-showoff that day, before its conversion: the whole copy had grown to
+evalspace that day, before its conversion: the whole copy had grown to
 45.3 MB for 1,569 versions (EA12a's versions by file), written in 0.75 s;
 a write is November's 51 versions, 1.6 MB in 0.3 s, and stays a month's
 however long the workspace lives. October's bundle, 44.1 MB, is written
@@ -1168,7 +1168,7 @@ Found 2026-11-09 by EA14b's measure
 ([`plans/ea14-the-graph-at-a-million.md`](./plans/ea14-the-graph-at-a-million.md),
 EA14b, as built). A value that names a node keeps the node's text as its
 label (`block_property_values.value`), and a save of the node's text
-rewrites every one of them. On showoff grown to 105,115 blocks, the node
+rewrites every one of them. On evalspace grown to 105,115 blocks, the node
 12,906 values name (an `#iniciativa`, Phase 1, shared by every copy) took
 1.4 s a save of a typed word, the window waiting meanwhile.
 
@@ -1234,7 +1234,7 @@ part 9).
 
 Found 2026-11-11 from your Inbox: on four of your pinned pages the title
 came 0.35 to 0.88 s before the page's rows, over the rows of the page
-before. A probe of the packaged app on a copy of showoff, clicking the pins
+before. A probe of the packaged app on a copy of evalspace, clicking the pins
 in turn, found the main process answering every read in 0 to 6 ms and the
 window frozen for one long frame after the title showed: Pessoas 160 ms,
 Projectos 186 ms, Diário 132 ms, Rascunho 323 ms. The build of 2026-11-08,
@@ -1367,7 +1367,7 @@ matching ids, built whole on the search thread, then the ids each change
 set names re-tested (0.4 to 1.2 ms for 20 ids at those sizes), and its
 windows cut from the Library's kept order (0.5 and 1.4 ms at the far end).
 Its first build at a million is E68. The probe (`audit/library-filter.spec.ts`,
-model set aside) on showoff grown to 31,814 and 63,058 blocks, the Library
+model set aside) on evalspace grown to 31,814 and 63,058 blocks, the Library
 7,301 and 14,597 nodes, for three filters (rows under a node, the letter
 "e", made in the last 30 days):
 
@@ -1400,7 +1400,7 @@ compressed pointers: the main thread's and each worker thread's
 main thread holding 2.3 GB, a worker ran out at 0.9 GB; with the main
 thread holding less, the same worker ran.
 
-- **A million blocks** (showoff grown, 3.3 GB with its last 100 versions of
+- **A million blocks** (evalspace grown, 3.3 GB with its last 100 versions of
   History): the first open with no index ran out after 5¾ minutes, 2.67 GB
   in use and an allocation larger than the 1.2 GB left refused. Aleph quit.
   The last line it logged was History's versions coming in from the folder.
@@ -1532,7 +1532,7 @@ reload reads the headings that differ; changed files of 16 MiB or more are
 read in the jobs process; the save after it renders the headings the reload
 wrote; a reload of 100 headings or more runs through the write line in
 slices. The probe (`audit/outside-reload.spec.ts`, search by meaning off) on
-showoff grown to 31,004, 61,448 and 107,114 blocks, its largest Library
+evalspace grown to 31,004, 61,448 and 107,114 blocks, its largest Library
 month 5.5, 10.9 and 19.1 MB, the main process's longest hold:
 
 | | 28k | 56k | 100k | Main before, at 100k |
@@ -1570,7 +1570,7 @@ in pieces, and the window shows a line from 0.3 s in. The passes after the
 writes run a chunk a step (E55, E56), the commit and the checkpoint are a
 task each (E44), the save after it follows the document (E58), and the
 reload a save's timer makes runs the same way (E59). The same probe, the
-two cases found by a save in its default run, on showoff grown to 31,794,
+two cases found by a save in its default run, on evalspace grown to 31,794,
 63,018 and 102,048 blocks, the month 5.5, 11.1 and 18.0 MB, the main
 process's longest hold:
 
@@ -1597,7 +1597,7 @@ document's, 132 to 168 ms (E44). `reload.test.ts`, `long-reload.test.ts`,
 
 **What a try reads, cut down 2026-11-26** (EA15b part 4c, Part 4c, built).
 A list that changed at one end is read by its window (E53), and a file a
-try asks for by the headings asked of it (E54). The same probe, on showoff
+try asks for by the headings asked of it (E54). The same probe, on evalspace
 grown to 27,714, 63,906 and 100,098 blocks: the older month lands in 1.1,
 3.0 and 6.1 s, the newer one in 1.6, 4.2 and 8.7 s, the page added in
 0.36, 0.79 and 1.1 s; the longest hold of a large case is 141, 134 and
@@ -1608,7 +1608,7 @@ month whole in the last (E54, what stays).
 **Two tries, and no Library month whole, 2026-11-26** (EA15b part 4d,
 Part 4d, built). A Trash entry's place is read with its page's rows, and a
 Library month's window stays as it was (E54, E53). The same probe, on
-showoff grown to 28,139 and 64,895 blocks, on a busy Mac: every large case
+evalspace grown to 28,139 and 64,895 blocks, on a busy Mac: every large case
 takes two tries and reads no Library month whole; the older month lands in
 1.4 and 4.1 s with a heap of 94 and 180 MB (156 and 293 in part 4c), the
 newer one in 1.8 and 6.1 s, the page added in 0.12 and 0.21 s with a heap
@@ -1705,7 +1705,7 @@ call waiting its turn behind it; its statements are prepared once; its save
 renders in the jobs process past 500 named blocks or 8 files; the undo and
 the redo of a tag's delete are one call each; and the window shows its
 count and takes no input from 0.3 s in (your answer of 2026-11-22). The
-probe (`audit/large-write.spec.ts`, search by meaning off) on showoff grown
+probe (`audit/large-write.spec.ts`, search by meaning off) on evalspace grown
 to 30,940, 61,320 and 106,890 blocks, the main process's longest hold:
 
 | | 28k | 56k | 100k | Main before, at 100k |
@@ -1775,7 +1775,7 @@ Measured and fine on 2026-11-13 (v27, below: about 0.7 s at a million rows,
 once). EA15a measured it at 0.015 / 0.046 / 0.11 / 0.54 s at 6k / 25k / 100k
 / 500k, one statement for each day (60,518 at 500k, about 20,000 days in
 the grown copy). Days grow with the years a workspace covers (365 a year),
-and the grown copies repeat showoff's days across years, so a real
+and the grown copies repeat evalspace's days across years, so a real
 workspace reaches 20,000 days after 55 years. It passes a quarter second
 once, the first picker after each load. **Fix** direction: count the days
 as the load writes them. **Test**: a load leaves no day to count.
@@ -1783,7 +1783,7 @@ as the load writes them. **Test**: a load leaves no day to count.
 **Fixed 2026-11-19** (EA15b part 5a): a load counts every day as it ends
 (`fillDayRows`, `services/day-rows.ts`), day by day, a seek down from each,
 which measured faster than one statement over the whole calendar (2.7 ms
-against 21 ms on showoff's 8,052 blocks). A load runs in the jobs process
+against 21 ms on evalspace's 8,052 blocks). A load runs in the jobs process
 since part 8, so the main process counts none; the first picker reads the
 counts. A past version History opens skips the count (`days: false`).
 `day-rows.test.ts` holds that a load leaves no whole count to the first
@@ -2016,7 +2016,7 @@ list twice or a child has no key, nor, the Library aside, where a Trash
 entry has a place under the list. `part.test.ts` and `reload.test.ts` hold
 it: a page added to a month of 2,000 pages hands the comparison 3 headings
 of the month, where it handed it 2,002.
-**What stays.** In the probe on showoff the page added still reads its
+**What stays.** In the probe on evalspace the page added still reads its
 month whole, in a third try, at every size: the Trash names a page of
 that month, which comes back with its rows left out, and the file is then
 asked for whole (E54). The reload lands in 0.36, 0.79 and 1.1 s at 28k, 56k
@@ -2330,7 +2330,7 @@ Settings lagged, the thumbs far behind the pointer. Each step of a drag
 writes the colours on the root, and the Graph, kept mounted once visited,
 resolved its paints again at each one, shown or not. It read them through
 one probe, written and read a paint at a time, three for each tag a colour
-names: 177 style passes a step on a copy of showoff, each restyling the
+names: 177 style passes a step on a copy of evalspace, each restyling the
 Graph's view (495 elements, 1.1 ms). Measured on that copy, a drag of 61
 steps at Miguel's window size: 13.2 s of work and frames 200 ms apart with
 the Graph kept behind the page; 4.9 s and frames up to 67 ms apart with it
@@ -2436,10 +2436,10 @@ of the main process, what part 4b expected of a save's landing.
 
 Found 2026-11-26 in the planning of EA15b part 6, from the launch's
 profiles. Every open reads the 64 files of `.aleph/graph-places` whole and
-hashes each, to learn whether one changed outside this index. At showoff's
+hashes each, to learn whether one changed outside this index. At evalspace's
 2,500 places that takes 3 to 11 ms of the hold before the window (4 to 8
 ms in part 6's own probe, the same at 28k, 56k and 100k, whose grown
-folders share showoff's places). The files grow with the nodes a run of
+folders share evalspace's places). The files grow with the nodes a run of
 the whole graph has placed: about 53 MB at a million nodes, estimated,
 read and hashed before the window at every launch. Since part 6 their
 records are written only when they change; the read stays. **Fix**
@@ -2550,7 +2550,7 @@ It costs battery while a local graph is open, and the budgets suite fails
 the gesture until it is fixed. **Test**: the catalogue's local-graph click
 goes quiet within 3 s.
 
-**Fixed 2026-11-27.** Reproduced on a copy of showoff: the catalogue's node
+**Fixed 2026-11-27.** Reproduced on a copy of evalspace: the catalogue's node
 has one link, to a hub, so its local graph is the two of them, framed at
 zoom 2; once the settle ended (2 s) the Graph still asked for 60 frames a
 second, with the layout, the camera, the fades and the far view's links all
@@ -2560,7 +2560,7 @@ a label's reach around it, and `cameraRegion()` placed the screen and half
 a screen around it. The reach in world units is fixed (`labelReach`, at the
 fade floor) and grows with the largest node: 155 for a radius of 28, the
 cap before node sizes followed links on a log curve (2026-11-15), and 234
-for showoff's largest hub at 68. Half of an 800 px screen at zoom 2 is 200,
+for evalspace's largest hub at 68. Half of an 800 px screen at zoom 2 is 200,
 so no placement covered, and each frame placed the labels again and asked
 for the next. The region now takes the larger of half a screen and the
 reach on each side, so the placement that runs covers. **Test**:
@@ -2895,7 +2895,7 @@ Found 2026-11-28 by EA15b part 16's probe and a headless bench: the undo of the 
 ### E37 — A portal opened every row under its node *(critical)*
 
 Found 2026-11-19 by Miguel: Alt+click on "Aleph" on 19 November held the
-app for a long time. Measured on a copy of showoff: the portal mounted
+app for a long time. Measured on a copy of evalspace: the portal mounted
 17,746 rows (Aleph's backlog, every row open at every depth, each with its
 Properties), 10,424 calls, frozen stretches up to 5.9 s, 46 s to settle. The
 portal's collapse store started rows open, where a page's starts them
@@ -2917,7 +2917,7 @@ Found 2026-11-19 with the clone rule's fields (docs/plans/exact-clones.md,
 revised): a field that holds a node is one of its places, so
 `batchPlaceCounts` (`services/clone-rule.ts`) counts the values naming each
 node it is asked about, a value's holder checked out of the Trash. On
-showoff (8,000 blocks) it reads 1.2 ms for Phase 1 alone (843 values), and
+evalspace (8,000 blocks) it reads 1.2 ms for Phase 1 alone (843 values), and
 11.4 ms for the Library's 1,678 rows, 3.4 ms of that the values. A value's
 cell asks it of its node as it mounts, as `getRenderingCount` and
 `getReferenceCount` already count every value of it there: the same growth,
@@ -3002,7 +3002,7 @@ from `block_places`, which keeps it (migration v41) and which
   0.25 ms on the oldest day, which reads every range. `date-values.test.ts`
   holds it to the old rule over random values and to its two indexes.
 - **The Trash's entries render about twice since EA10**: 1,485 components
-  where 712 for showoff's 13 entries, in 14 commits where 10, each entry's
+  where 712 for evalspace's 13 entries, in 14 commits where 10, each entry's
   path three times where once; its felt time the same (0.36 s).
 - **Cmd+Opt+→ renders more since EA6's rest**: 17,487 components where it
   rendered 13,474, at every size, in the same felt time.
@@ -3044,7 +3044,7 @@ from `block_places`, which keeps it (migration v41) and which
   inside their own measure.
 - Grown workspaces have no History: `pnpm grow-workspace` will grow one,
   for the Trash and History's costs at scale. (✅ 2026-10-22, EA3:
-  `--history` grows every version of the source's, 668 for showoff, with the
+  `--history` grows every version of the source's, 668 for evalspace, with the
   file, by the same copies.)
 - `busy` runs to the last work a gesture causes, its save included. The
   target names the felt time, from the input to the last frame the gesture
@@ -3122,7 +3122,7 @@ million blocks, on the Mac (the plan's "The buckets, measured"):
 At 4,096 buckets every budget is met on the Mac but another device's day,
 at its edge (1.06 s against 1 s). Two devices merged with their crossings
 converge, each repair written by the device whose write lost. Below a
-million nothing grows but the bucket count: showoff in 4,096 buckets is
+million nothing grows but the bucket count: evalspace in 4,096 buckets is
 5.0 MB (3.0 with zstd) where one document is 3.2 MB, and a new device's
 first read takes 0.4 s. On your iPhone 15 Pro a new device reads the
 million in 16.7 s at a peak of 12.5 MB, 2% of its budget. EA7 is done.
@@ -3162,7 +3162,7 @@ ms; and E21.
 ## EA15a, measured (2026-11-14)
 
 The probe's whole catalogue on the packaged build of d41166e8, hidden, on a
-quiet Mac overnight: showoff (6,474 blocks), and showoff grown to 30,674,
+quiet Mac overnight: evalspace (6,474 blocks), and evalspace grown to 30,674,
 103,274 and 502,574 blocks, each with its last 100 versions of History
 grown, in a local folder outside iCloud. A second session on the same
 folder, with its own app data, stands for a second computer. A million
@@ -3261,7 +3261,7 @@ times, with the holders times the kept queries.
 
 The probe's whole catalogue on a scratch build of main at abe821ef (EA15b's
 parts 1 to 8, E81's fix and EA15c), hidden, overnight, on folders grown from
-showoff with their last 100 versions of History, in the scratchpad, deleted
+evalspace with their last 100 versions of History, in the scratchpad, deleted
 after each run: 1,000,000 blocks (2.0 GB) and 500,000 (1.0 GB). The search
 model was in the build, so each first open built the semantic index. Your
 Aleph ran throughout, untouched. Raw runs: `audit/results/500k-ea15.json`
@@ -3309,7 +3309,7 @@ your rule (2026-11-27) they rank with E39.
 
 ## EA15b, measured at a million again (2026-11-28, night)
 
-The whole catalogue at 1,002,812 blocks, grown from showoff with its last 100 History versions, on a scratch build of main at 62337402 (EA15b parts 10 to 18; the search model out, so no semantic index), a second computer included: every gesture ran, in 58 minutes, where the night before the million quit twice (E86, E87). Raw run: `audit/results/1m-ea15b.json` (gitignored). Every gesture of a page, a list, a search, typing and a row's own keys held the main process 250 ms or less but these, ms (a frame is 16 ms, a wait feels slow from about 100 ms):
+The whole catalogue at 1,002,812 blocks, grown from evalspace with its last 100 History versions, on a scratch build of main at 62337402 (EA15b parts 10 to 18; the search model out, so no semantic index), a second computer included: every gesture ran, in 58 minutes, where the night before the million quit twice (E86, E87). Raw run: `audit/results/1m-ea15b.json` (gitignored). Every gesture of a page, a list, a search, typing and a row's own keys held the main process 250 ms or less but these, ms (a frame is 16 ms, a wait feels slow from about 100 ms):
 
 | Gesture | held | Where it goes |
 |---|---|---|
@@ -3418,7 +3418,7 @@ The budgets' run of 2026-12-02, on the three commits, `the Graph`:
 
 Found 2026-11-28: a second computer's join ran `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.kind = 'file' …` once, 541 ms (68 ms at the relaunch, the pages warm). **To find** its plan at a million.
 
-**Its plan, 2026-11-29**: the best it can be. `idx_block_links_kind` (v14) finds the sole file links, covering; each row's block is then read by its id, and the trash by its own index. The index has no `sqlite_stat1`, so the plan is the same at every size; asked on showoff's index (9,890 blocks, 74 file nodes). The cost is the count: the grow multiplies the 74 file nodes to about 7,500 at a million, each a block read by id from pages not yet in memory, and their `content` read whole for the label. The window reads the list at its start and again after each change to file links, clippings or link nodes (`FileNodesContext`, after `REFRESH_MS`): 68 ms warm each time at a million. **Fix** directions: the list kept in the main process as the change sets come (as `holders-kept.ts` keeps holders), or read in the read thread; the first read at a join is then off the main process. The grown million holds 7,236 file nodes (counted in its files, 2026-11-29).
+**Its plan, 2026-11-29**: the best it can be. `idx_block_links_kind` (v14) finds the sole file links, covering; each row's block is then read by its id, and the trash by its own index. The index has no `sqlite_stat1`, so the plan is the same at every size; asked on evalspace's index (9,890 blocks, 74 file nodes). The cost is the count: the grow multiplies the 74 file nodes to about 7,500 at a million, each a block read by id from pages not yet in memory, and their `content` read whole for the label. The window reads the list at its start and again after each change to file links, clippings or link nodes (`FileNodesContext`, after `REFRESH_MS`): 68 ms warm each time at a million. **Fix** directions: the list kept in the main process as the change sets come (as `holders-kept.ts` keeps holders), or read in the read thread; the first read at a join is then off the main process. The grown million holds 7,236 file nodes (counted in its files, 2026-11-29).
 
 **Improved, 2026-12-02** (`docs/plans/e105-e106-graph-send-and-file-nodes.md`, migration v50). The file nodes are kept in `file_nodes`: a row for each block whose whole text is one file link and whose kind is null, its path and its label unescaped, kept by three triggers on `blocks` that a load rests and `fillLinks` fills. `list_file_nodes` is one statement on the table, the trash left out, and reads no block row (`file-nodes.test.ts`). The budgets' run of 2026-12-02, against the run of 2026-11-28:
 
@@ -3476,7 +3476,7 @@ At a million the landings fell from 39 to 11, and the edit's end to the last lan
 
 **A month landed from its parts, 2026-12-03** (macedotavares/aleph-backlog#1304, the finish-line run's abort below). The crash report's faulting thread was a worker of the main process reading a message the main thread sent it (`MessagePort::OnMessage`, `ValueDeserializer::ReadValue`, then V8's `OOMErrorHandler`): the save thread, handed a landing's month whole. Each landing of a large month made whole copies of it in the heap cage the main thread and its workers share: the writer joined the month's text and its pages into a new string (2 bytes a character, its cut beside it), the save thread took that string in one message and made its own copy to encode, and History kept the text of every month the catch-up landed until the catch-up's end. Now a landing takes the month as its parts, never joined: the spans of the text the writer holds between the pages, and the pages (`HeldFile.taken`, `org-sync/text-parts.ts`). The save thread writes the month's file and Aleph's copy from them a chunk at a time, 1 Mi characters at most, each chunk sent once the one before is written, and hashes the blob id from the file written (`SaveBytes.writeParts`, `parts-file.ts`); a save that lands at once writes them the same way on the main process (`writePartsSync`). History takes the landed months from Aleph's copies once the catch-up ends, as it takes a large save's, and git hashes each copy where it lies, scanned in the jobs process (`catchUp`, `LastWritten.fileOf`): no heap holds a month for it. A landing holds a chunk of a month at once, at every size.
 
-Measured with the rename probe, one run each on this Mac (another session's work beside it), before (main at 3a04011f), after the landing from parts (823048e3) and after History's version from the copies (8fdd7250). The million is grown from the finish-line run's source, as that run's was (1,002,272 blocks, 112,968 holders, October 164.8 MiB, November 116.2 MiB); the 500k from the current showoff (500,719 blocks, 6,512 holders, November 42.9 MiB). The probe's MB are MiB.
+Measured with the rename probe, one run each on this Mac (another session's work beside it), before (main at 3a04011f), after the landing from parts (823048e3) and after History's version from the copies (8fdd7250). The million is grown from the finish-line run's source, as that run's was (1,002,272 blocks, 112,968 holders, October 164.8 MiB, November 116.2 MiB); the 500k from the current evalspace (500,719 blocks, 6,512 holders, November 42.9 MiB). The probe's MB are MiB.
 
 | Blocks | Heap peak, MiB | Heap after the last landing, highest, MiB | Steps over 50 ms (slowest) | Landings on the main process | First step to last landing |
 |---|---|---|---|---|---|
@@ -3868,7 +3868,7 @@ line), and nothing waited on the index.
 `docs/plans/values-as-places.md`: a node's places are its rows and the fields
 that hold it, read through `services/node-places.ts`. Its shapes were timed
 before the build, with better-sqlite3 under Node on the place tables of a
-copy of showoff multiplied to 27,940, 101,364 and 964,096 blocks, the
+copy of evalspace multiplied to 27,940, 101,364 and 964,096 blocks, the
 most-named node growing to 106,470 holders. Median of nine runs, in ms.
 
 | Read | 28k | 100k | 1M |
@@ -4521,7 +4521,7 @@ with a counting test:
 
 Since EA15c (2026-11-27) the budgets hold what this ledger found fixed.
 `pnpm test:budgets` in `packages/desktop` runs the catalogue
-(`audit/gestures.spec.ts`) on two workspaces, showoff copied and grown
+(`audit/gestures.spec.ts`) on two workspaces, evalspace copied and grown
 (`~/.aleph-budgets`, 9,847 and 28,397 blocks), and fails a gesture that
 calls, round-trips, runs statements, writes into the folder or renders
 past its ceiling and its slack; a statement that reads a large table

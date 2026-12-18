@@ -406,9 +406,9 @@ Commit: `test(audit): the rename probe reads each large month's writes, the long
    ```
    Check that `app.asar` is about 116 to 120 MB. Then move the model out: `mv $SCRATCH/e107-landing/release/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/e107-landing/models-out`.
 2. For each size in turn (100k, then 500k, then a million), each in commands of its own, under the lock:
-   - Grow the folder (showoff is only read):
+   - Grow the folder (evalspace is only read):
      ```
-     pnpm grow-workspace --from ~/Documents/showoff --blocks <100000|500000|1000000> --out $SCRATCH/e107-landing/grown-<size>
+     pnpm grow-workspace --from ~/Documents/evalspace --blocks <100000|500000|1000000> --out $SCRATCH/e107-landing/grown-<size>
      ```
    - Before the million, check memory with `vm_stat` (free, inactive and speculative pages × 16,384 bytes). It must be 5 GB or more.
    - Run the probe:
@@ -546,7 +546,7 @@ Hard rules from `docs/testing.md`:
 - Never package into `release/`. Every build goes to `$SCRATCH/e107-landing`.
 - Prefix every app run with `env -u ELECTRON_RUN_AS_NODE`.
 - Stop a test's app by its pid, never by bundle id.
-- Leave the user's running Aleph, his iPhone and the workspace in iCloud alone. Showoff is only read.
+- Leave the user's running Aleph, his iPhone and the workspace in iCloud alone. Evalspace is only read.
 - Delete the grown folders after each run.
 - No text from the user's notes goes into tests, docs or commit messages. The renamed node is "the node many values name".
 

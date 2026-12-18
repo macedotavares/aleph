@@ -29,7 +29,7 @@ rows). A change set naming a long list reads it whole again; a list a view
 orders is read whole for any change to a row in it.
 
 The Library is the longest list, and it grows with everything you tag:
-showoff's holds 1,447 nodes; the probe's grown workspace at 100k, 27,423; in
+evalspace's holds 1,447 nodes; the probe's grown workspace at 100k, 27,423; in
 those proportions, about 280,000 at a million blocks. The probe
 (`<size>-p4`, 2026-10-26):
 
@@ -341,7 +341,7 @@ sorts or groups (by name, by a field, by a time; done tasks hidden) once it
 reads only the rows on screen. A window needs the whole list's order to know
 which rows fall in it, and a sort reads every row.
 
-**What you see.** Nothing changes until a sorted list is long. Showoff's
+**What you see.** Nothing changes until a sorted list is long. Evalspace's
 Library holds 1,447 nodes, which sort by name in a few milliseconds. At 100k
 blocks the Library holds 27,000 nodes, sorted by name in 0.14 s. At a
 million blocks it holds about 280,000, sorted by name in 1.4 s. Below about
@@ -397,7 +397,7 @@ under ✅ Tasks, it draws them all.
 
 **Recommended: its first 500, then "Show 500 more".** It meets the target
 now and keeps the queue's order. The button shows only on lists longer than
-any in showoff today, and VZ3 later gives them a window. It is the paging
+any in evalspace today, and VZ3 later gives them a window. It is the paging
 you called acceptable on 2026-10-22 where nothing else can be had yet.
 
 How each can break, and what each leaves for later: the button, where a
@@ -515,7 +515,7 @@ a row at 2.1 s and 1 GB until VZ3.
 
 The probe at the four sizes (`<size>-ea10` in `audit/results/`), run from
 18:04 on a build kept apart from main as it stood after EA10, before S5: a
-fresh copy of showoff (5,909 blocks), and P4's grown workspaces (25,848,
+fresh copy of evalspace (5,909 blocks), and P4's grown workspaces (25,848,
 51,358 and 102,418 blocks), with no History and no trash this time. It is
 compared with P4's run of 2026-10-26 (`<size>-p4`), the last at every
 gesture. EA8, EA9 and P5 shipped between the two runs, so a gesture this

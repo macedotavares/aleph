@@ -15,7 +15,7 @@ went past or away from what's below:
 - **Wrappers at load** go only when nothing links to them and they sit
   under a plain row or Home, and they go outright, with no trash entry:
   they hold nothing but the link (`org-sync/clone-repairs.ts`, the guards
-  shared with the blur as `cloneTarget`). On `showoff.org` the load
+  shared with the blur as `cloneTarget`). On `evalspace.org` the load
   converts one row; no day clone was left.
 - **The rename's labels**: undo restores a receipt of what the relabel
   changed (`RelabelReceipt`). Recomputing backwards had a second loss

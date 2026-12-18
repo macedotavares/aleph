@@ -22,7 +22,7 @@ size and the edges' widths into a stylesheet of the graph's own on every
 zoom frame. The hover highlight raises the lit subgraph into groups at the
 top of the tree, above two veils that fade; the veils follow the camera,
 and a span rect keeps Chromium from giving every raised node a layer. On
-`showoff.org` (1,122 nodes, 1,720 edges) a zoom frame repaints about
+`evalspace.org` (1,122 nodes, 1,720 edges) a zoom frame repaints about
 2,800 elements, and the measured p95 is 18 ms: at best 55 fps, and
 stutter where the frame runs long.
 
@@ -130,7 +130,7 @@ budget on its 300-node fixture.
 
 ## Measurement
 
-A hidden probe on a copy of `showoff.org` with one saved layout, run on
+A hidden probe on a copy of `evalspace.org` with one saved layout, run on
 the SVG build and then on the canvas: a zoom burst from fit to 16× and
 back, zoom around 1× (everything on screen, ~130 labels), a pan at 1×,
 hover hops at 3× and zoom around 16×, each as rAF intervals (p50, p95,
@@ -186,7 +186,7 @@ Yours to change:
   Left Hand of Darkness" fit one line where it wrapped. `.graph-canvas`
   sets `letter-spacing: 0`, so measure and drawing agree with the old
   measurement, and the picture matches side by side.
-- Measured on a copy of `showoff.org` (1,413 nodes, 2,046 edges), one
+- Measured on a copy of `evalspace.org` (1,413 nodes, 2,046 edges), one
   saved layout, hidden window, p95 frame interval, SVG then canvas: a
   zoom burst from fit to 16× and back 50.0 ms then 17.1 (frames over
   16.7 ms: 46% then 5%); zoom around 1× 33.8 then 16.8; a pan at 1× 100.3

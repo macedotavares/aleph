@@ -596,7 +596,7 @@ await step('redo the Search result', 'retype-redo', () => s.page.keyboard.press(
      - Write the trash file first if it changed.
      - Then `writeOrgFiles(folder, staging, changes)`, with a `mkdtempSync` staging folder removed after.
 - Dry-run commands, from `packages/desktop`:
-  - `node_modules/.bin/tsx $SCRATCH/file-typed-values/run.mts --workspace "$HOME/Library/Mobile Documents/com~apple~CloudDocs/showoff" --field <the reported field's name, from the backlog item's filing note>`
+  - `node_modules/.bin/tsx $SCRATCH/file-typed-values/run.mts --workspace "$HOME/Library/Mobile Documents/com~apple~CloudDocs/evalspace" --field <the reported field's name, from the backlog item's filing note>`
   - The same with `--every-search-result-field`, to give the main session the counts for open question 1.
 - Check: the first run files exactly 1 value, in one changed Library month file, plus the holder's file only if its line changes. The second run reports 57 values across 6 fields (1, 1, 1, 48, 4 and 1, measured read-only on 2026-11-24).
 - Report both outputs, ids and counts, to the main session. Keep the texts out of any file in the repo. Leave the script in the scratchpad.
@@ -635,8 +635,8 @@ Commands, run the project's way (`docs/testing.md`), from `packages/desktop` in 
    - To show the new test fails before the fix, run it once against a scratch build of the main checkout. Build into `$SCRATCH/release-main`, or use a `git worktree add $SCRATCH/wt-main main`, removed after. The new test should fail on the Library poll.
    - Stop a test's app by its pid, never by bundle id.
 5. **The probe**, per `docs/plans/ea15-the-budgets.md`'s recipe:
-   - Copy the live folder: `rsync -a --exclude .aleph/history --exclude devices --exclude document --exclude snapshot.json "<live folder>/" $SCRATCH/showoff-copy/`.
-   - Grow: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k`, and the same with `50000` (ws56k) and `100000` (ws100k).
+   - Copy the live folder: `rsync -a --exclude .aleph/history --exclude devices --exclude document --exclude snapshot.json "<live folder>/" $SCRATCH/evalspace-copy/`.
+   - Grow: `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --out $SCRATCH/ws28k`, and the same with `50000` (ws56k) and `100000` (ws100k).
    - Set the scratch build's model aside: `mv $SCRATCH/release/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/models-aside`.
    - Then, for each size: `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 PROBE_ONLY=retype,retype-undo,retype-redo AUDIT_SPEC=large-write.spec.ts AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=retype-28k TMPDIR=$SCRATCH/tmp pnpm efficiency`.
    - Expect, at every size:
@@ -644,7 +644,7 @@ Commands, run the project's way (`docs/testing.md`), from `packages/desktop` in 
      - the write logged as `(change, 1000)` in slices of about 40 ms;
      - `apart: 0`.
    - Estimate about 5, 6 and 10 minutes. The probe copies the workspace and never writes the live folder.
-   - Remove `$SCRATCH/showoff-copy` and the grown folders after.
+   - Remove `$SCRATCH/evalspace-copy` and the grown folders after.
 6. **The full unit suite isn't run.** It runs once a stage, after asking, and this is a backlog item.
 
 ## 5. Risks and stop conditions

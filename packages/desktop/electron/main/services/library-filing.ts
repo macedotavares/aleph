@@ -73,7 +73,7 @@ export function liveBlocks(db: Database): Set<string> {
  * Those of `ids` that `liveBlocks` holds, read upward from each: a block out
  * of the trash with a place under a live block, or the value of one. A
  * search asks this of its few hits, where the whole workspace's read costs a
- * keystroke 9 ms on showoff (2026-10-21). Since EA4 the trash holds the rows
+ * keystroke 9 ms on evalspace (2026-10-21). Since EA4 the trash holds the rows
  * under a trashed block too (`trash-held.ts`), whose settle asks it of the
  * trash's `entries` alone, the rows it holds not yet settled.
  */
@@ -115,7 +115,7 @@ const TRASH_ENTRIES = 'SELECT block_id FROM trash WHERE root_id IS NULL'
  * walk that stopped short of Root, whether a block holding what it stopped
  * at as a value is live. Walked in one query, a value step led from a node
  * many rows hold to every holder's whole path: 680 rows a hit, 50 ms for a
- * picker's query on showoff. `asking` holds the blocks a caller up the
+ * picker's query on evalspace. `asking` holds the blocks a caller up the
  * stack is settling, so a cycle of values settles as dead. Its two passes
  * keep their own SQL beside `node-places.ts`, tuned for that picker.
  */

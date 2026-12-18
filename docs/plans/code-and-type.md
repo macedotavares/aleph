@@ -138,7 +138,7 @@ no whitespace just inside, a closing marker before whitespace, the end or
 whitespace, as Emacs counts it. `uniorg-parse`, the dev oracle the org
 package already crosschecks against, agrees on every case in the test. A
 pair of backticks in a heading also reads as code: a row typed before C2
-holds them literally (`showoff.org` has one). Links are found first, so code
+holds them literally (`evalspace.org` has one). Links are found first, so code
 never spans a link.
 
 **Writing.** A code span writes as `~code~`, or `=code=` when it was read

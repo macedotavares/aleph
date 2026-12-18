@@ -3,7 +3,7 @@
 // asks, in a toast, with two ways on: Proceed, which takes the step, and
 // Hoist into this row, which opens the caret's row as its page.
 //
-// Measured on 2026-10-20 (the packaged build, a copy of showoff.org): plain
+// Measured on 2026-10-20 (the packaged build, a copy of evalspace.org): plain
 // rows cost about 0.45 ms each to show (3,000 at once froze the window for
 // 1.4 s, and scrolled smoothly after); Done's second level, 2,348 rows by
 // this count, put 4,611 rows on screen and froze it for 4 s, with 150 ms

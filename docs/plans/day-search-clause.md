@@ -460,7 +460,7 @@ The build takes about 1 minute and the four specs about 3. All pass. Stop each t
 **Run under the measuring lock**, with the scratch build's `Contents/Resources/models` moved out of the bundle:
 
 ```
-pnpm grow-workspace --from ~/Documents/showoff --blocks 100000 --out $SCRATCH/dsc-100k
+pnpm grow-workspace --from ~/Documents/evalspace --blocks 100000 --out $SCRATCH/dsc-100k
 env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=day-template-search.spec.ts \
   AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_WORKSPACE=$SCRATCH/dsc-100k AUDIT_LABEL=dsc-100k pnpm efficiency
 ```

@@ -1,7 +1,7 @@
 // A Graph node's size from its links (your Inbox and answers of 2026-11-15):
 // each doubling of a node's links adds the same step, about 7px, so the whole
 // range reads, from a node with one link to a hub with hundreds; untagged
-// nodes take the same curve as tagged ones. In showoff a node with one link
+// nodes take the same curve as tagged ones. In evalspace a node with one link
 // draws at 9px, Marta (24 links) at 34, Ximena (47) at 41 and Phase 1 (721)
 // at 68, where a square root capped at 28px drew the last two alike.
 

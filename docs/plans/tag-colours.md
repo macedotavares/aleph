@@ -357,7 +357,7 @@ neutral, as `indigo` read as navy, and the next save writes its name.
   light in the dark one, as navy was: about 7:1 and 6:1 on the surface.
 - The session's first save renders the whole file (the writer starts cold),
   so `:COLOR: navy` lines become `:COLOR: neutral` at the next save. In
-  `showoff.org`: pessoa, reunião and empresa.
+  `evalspace.org`: pessoa, reunião and empresa.
 - The neutral lends a link no colour (design-system D52, revised). Your
   Inbox entry of the same night, "Self-referential links (very common in the
   references) are grey instead of accent. Aliases are grey too", was those

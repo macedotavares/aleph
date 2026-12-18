@@ -119,7 +119,7 @@ minute tie after a reload, and file order breaks the tie.
   default on a file written before this.
 - E2E: Created and Edited search nodes, and the @ menu's order, after a
   relaunch.
-- The real workspaces: the upgrade run on copies of `showoff.org` and
+- The real workspaces: the upgrade run on copies of `evalspace.org` and
   `ACME.org`, the diff read, the sizes recorded, the uniorg cross-check run.
 
 Size: M–L.
@@ -140,7 +140,7 @@ Size: M–L.
   with the property drawers taken out (`org-sync/test-support.ts`), and the
   byte-for-byte ones check that a file in the new format goes through a load
   and a save unchanged.
-- The real workspaces, on copies: `showoff.org` 606 → 1264 lines (17 → 35
+- The real workspaces, on copies: `evalspace.org` 606 → 1264 lines (17 → 35
   KB), `ACME.org` 4283 → 9401 lines (159 → 292 KB), load and save 0.4 s. A
   second pass is identical. Every existing `:ID:` and `:CREATED:` survives.
   With the drawers taken out, the output equals the old writer's on the same

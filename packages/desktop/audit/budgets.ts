@@ -12,7 +12,7 @@
 //   … --set --only <gesture> [--only <gesture>]   writes those gestures' ceilings alone
 //
 // The workspaces live in `~/.aleph-budgets` (`BUDGET_WORKSPACES` names
-// another folder): showoff copied without what one computer keeps for
+// another folder): evalspace copied without what one computer keeps for
 // itself, and that copy grown to about 28,000 blocks. They hold your notes:
 // never in the repository, never in iCloud.
 //
@@ -101,9 +101,11 @@ const made = (dir: string) => existsSync(dir) && readdirSync(dir).length > 0
 
 /** The two workspaces, made once and kept as made (decisions 2 and 3). */
 function makeWorkspaces(): void {
-  const from = resolve((valueOf('from') ?? '~/Documents/showoff').replace(/^~/, homedir()))
+  const given = valueOf('from') ?? process.env['ALEPH_WORKSPACE']
+  if (!given) stop('name the workspace to copy: --from <folder>, or set ALEPH_WORKSPACE')
+  const from = resolve(given.replace(/^~/, homedir()))
   if (!existsSync(join(from, HOME_FILE))) stop(`no ${HOME_FILE} in ${from}: not a workspace folder`)
-  // Its real path: `~/Documents/showoff` is a link to iCloud Drive, and a copy of the link would be the workspace itself.
+  // Its real path: the folder may be a link (iCloud Drive's), and a copy of the link would be the workspace itself.
   const source = realpathSync(from)
   const small = dirOf('small')
   const grown = dirOf('grown')

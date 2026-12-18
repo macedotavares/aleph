@@ -17,7 +17,7 @@ Planned 2026-10-18 by the autopilot; questions at the end, answered.
 below): the file, the name and the emoji. **The second slice built the
 same day with V2** (`docs/plans/v2-self-contained-workspace.md`), the
 settings that move into it, spellcheck among them; today's settings
-reached showoff by a one-off script, and a workspace with no settings
+reached evalspace by a one-off script, and a workspace with no settings
 starts from the open one's (As built, the second slice).
 
 ## What lives where today

@@ -23,14 +23,14 @@ Electron 44's own renderer.
 
 ### The data
 
-Showoff's graph as the app projects it (`projectGraph`), tiled: each tile a
+Evalspace's graph as the app projects it (`projectGraph`), tiled: each tile a
 copy of its blocks and their edges, the tags shared by every tile, and one
 link in ten pointed at the same block in another tile, so the whole is one
-graph with showoff's local shape and tags with many carriers. Three sizes:
+graph with evalspace's local shape and tags with many carriers. Three sizes:
 
 - **100,000 nodes**, the probe's largest workspace drawn whole;
 - **340,000 nodes**, a million blocks if a third of them are in the graph,
-  as in showoff (2,326 nodes of 6,870 blocks);
+  as in evalspace (2,326 nodes of 6,870 blocks);
 - **1,000,000 nodes**, every block in the graph, the bound.
 
 ### What is measured
@@ -72,7 +72,7 @@ installed beside it. What the design keeps moves into the repo with EA14b.
 ### Measured, the CPU's half (2026-11-08)
 
 The graphs: 100,020 nodes and 199,520 edges; 341,820 and 682,080;
-1,002,120 and 1,999,840 (showoff's 2,370 nodes and 4,640 edges tiled 43,
+1,002,120 and 1,999,840 (evalspace's 2,370 nodes and 4,640 edges tiled 43,
 147 and 431 times). Two thirds of the edges are links, drawn as the Graph
 opens; the rest join a block to its tag.
 
@@ -231,12 +231,12 @@ blended over each other in the dense middle.
 - **2026-11-10, the far view's links fade past a limit** (Decide first,
   0, as recommended): links fade by length only while the screen holds
   more links than a frame draws, ramping in so nothing pops, and come back
-  as fewer are on screen; showoff, below the limit, draws every link as
+  as fewer are on screen; evalspace, below the limit, draws every link as
   today. Past 400,000 nodes on screen the rest draw across frames into a
   kept picture.
 - **2026-11-11, "Always show labels" goes**, after part 6's numbers: at
   100,000 nodes it wrote every label on screen, 420 ms a frame in the
-  fitted view and 85 ms eight times in, where showoff's 2,500 take 10 ms.
+  fitted view and 85 ms eight times in, where evalspace's 2,500 take 10 ms.
 - **2026-11-11, the layout cut into jobs, by a patch of cosmos.gl**
   (Decide first, 3, as recommended), after EA14d's measure: 60 frames a
   second at every size while the layout runs, cosmos.gl pinned and its
@@ -247,7 +247,7 @@ blended over each other in the dense middle.
   Graph): cosmos.gl's forces tuned until its layout matches or beats
   today's on each measure (discs not covered, linked neighbours near on
   screen, tag groups apart, link lengths even), and the measures kept as
-  the layout's test. On showoff, at Zoom to fit, today's first layout
+  the layout's test. On evalspace, at Zoom to fit, today's first layout
   covered 2% of its nodes and cosmos.gl's untuned one 78%, about four times
   smaller across; today's far-out nodes are those with about one link, as
   cosmos.gl's are.
@@ -346,7 +346,7 @@ already reads one block's edges by id.
 - **Hover** reads a grid of the places, rebuilt in a worker as the layout
   moves them: 4 µs a lookup at a million.
 - **Test**: `graph-frames.spec.ts` against the scene, the pixel check of
-  the alignment rule for rings and labels, and screenshots of showoff
+  the alignment rule for rings and labels, and screenshots of evalspace
   before and after, side by side.
 
 ### 3. The layout (EA14d)
@@ -369,7 +369,7 @@ already reads one block's edges by id.
 - **Its quirks, tuned**: the square space (8,192 across), sized to the
   graph; the nodes with no link drawn in by gravity, where the measure left
   them in a ring at the space's edge; the forces set to today's feel at
-  showoff's size, the Tuning sliders mapped onto cosmos.gl's settings.
+  evalspace's size, the Tuning sliders mapped onto cosmos.gl's settings.
 - **Test**: the probe at 100k finds no long task while the layout runs; a
   check of the layout's shape (linked nodes nearer each other than the
   rest, on average) fails if an update of cosmos.gl changes it.
@@ -423,7 +423,7 @@ the Graph opens from it; the window keeps its copy by the change sets.
   snapshot holds it across opens, reloads and devices; the window's check
   (EA6) holds the copy to a fresh open in every e2e spec.
 
-**Measured** on showoff grown to 105,115 blocks (34,640 nodes, 86,493
+**Measured** on evalspace grown to 105,115 blocks (34,640 nodes, 86,493
 edges), in a script on the index:
 
 | | Before | Since |
@@ -469,7 +469,7 @@ with EA14c.
   `.aleph/graph-positions.json` by groups of the document's buckets needs
   a group kept on `graph_node_positions` (a migration the document's
   reader of that table meets), each group read, written and named as its
-  own copy, and showoff's file converted once. Today's whole file costs
+  own copy, and evalspace's file converted once. Today's whole file costs
   44 ms of the main process at 100k, a second after places change; it
   costs 600 ms at a million, which first happens when EA14d's layout
   places a million nodes, so it is built there, measured with the
@@ -509,7 +509,7 @@ since it ranks every label there, so that part moved after it (Claude,
    their coverage at the most each pixel gets and are laid down once.
    Discs, rings and dashes are drawn by their distance in the shader, so
    their edges are as smooth as the canvas's at every zoom. Checked by
-   screenshots of showoff before and after, side by side, in both themes,
+   screenshots of evalspace before and after, side by side, in both themes,
    with you, and the pixel check of the rings.
 2. **Labels from the screen.** Today's rule is local: a label's zoom
    reads only the sites within its reach. So it is worked out for the
@@ -527,7 +527,7 @@ since it ranks every label there, so that part moved after it (Claude,
    pointer are read by slot (`graph_names`) as they're needed. Moved into
    EA14d (Claude, 2026-11-09): it reworks how the view holds d3-force's
    nodes, which cosmos.gl replaces there, so it is done once, with the
-   layout. At showoff's size the open's read of every id and label costs
+   layout. At evalspace's size the open's read of every id and label costs
    a few milliseconds; at 100k, 288 ms.
 6. **The level of detail**: a node a few pixels across or less drawn as
    one GPU point, a link long on screen faded, and past 400,000 nodes on
@@ -539,7 +539,7 @@ since it ranks every label there, so that part moved after it (Claude,
 States and motion are today's, except the far view's links catching up,
 which cross-fade at `quick`. A label still fades in with the zoom.
 
-**Part 1, built 2026-11-09** (`lib/graph-gl.ts`). Showoff photographed
+**Part 1, built 2026-11-09** (`lib/graph-gl.ts`). Evalspace photographed
 before and after in both themes, at the fitted view, half way in, a hover,
 close up, a search and Show tags on: the same picture. Close up, no pixel
 differs by more than 4 levels of 255; elsewhere the differences are where
@@ -555,7 +555,7 @@ again when the camera leaves that, at once up to 4,000 sites and on the
 label thread past that, and from half the floor's zoom, so labels are ready
 as the zoom reaches them. `graph-labels.test.ts` holds each zoom to its
 most against every other site alone, a region's to the whole pass, and no
-site past the reach to clash at any zoom from the floor in. On showoff the
+site past the reach to clash at any zoom from the floor in. On evalspace the
 same labels show along a walk of 56 zooms, within the run-to-run spread of
 the layout, at most 92 at once; panning at 1.2× the window paints for
 146 ms of CPU in 9 s where it painted for 741 ms before part 1, and the
@@ -564,7 +564,7 @@ panning come from d3-force finishing its run on the window's thread,
 before and after alike: EA14d's.
 
 "Always show labels" wrote every label on screen, about 2,500 in
-showoff's fitted view. Part 6 measured it at 100,000 nodes, and it went at
+evalspace's fitted view. Part 6 measured it at 100,000 nodes, and it went at
 your word (Your answers).
 
 **Part 3, built 2026-11-09** (`lib/graph-grid.ts`). Hover, a press and a
@@ -595,7 +595,7 @@ the window's rank read the label alone.
 
 **The long links' fade, tried 2026-11-09** on a build kept apart, at
 cosmos.gl's rule (a link fades from 75 px on screen and is gone at 150):
-in showoff's fitted view the faint web of long links thins; half way in
+in evalspace's fitted view the faint web of long links thins; half way in
 (1.7×) nearly every link is gone, since most run past 150 px there. A fade
 by length alone takes the Graph's connections away whenever it's zoomed
 in. Asked of you before part 6 (Decide first, below).
@@ -608,7 +608,7 @@ far view keeps its frames at every size.
   on screen, and how many nodes are on screen. Past the budget the longest
   fade first (`linkFade`): the length the budget reaches is read inside a
   histogram bucket, so it moves smoothly with the camera, and the fade
-  ramps in from that length, by a hair at first. Showoff sits far under
+  ramps in from that length, by a hair at first. Evalspace sits far under
   the budget and draws every link.
 - **The budget fits the machine.** At a window's first frames the GPU
   draws a picture of known size off screen, five times, timed by its own
@@ -629,13 +629,13 @@ far view keeps its frames at every size.
 - **"Always show labels" is gone**, at your word.
 
 **Measured** in `audit/graph` (`app-draw`): the app's own `GraphLayer` and
-overlay, on showoff's graph tiled and laid out by cosmos.gl, the camera
+overlay, on evalspace's graph tiled and laid out by cosmos.gl, the camera
 moving for 120 frames, the gaps between the window's frames as the app
 draws them (16.7 ms is 60 a second). Median, and the slowest 5% after it:
 
 | | Before | Part 6 |
 |---|---|---|
-| Showoff, 2,388 nodes, fitted | 16.7, 17.5 ms | 16.7, 18.3 ms |
+| Evalspace, 2,388 nodes, fitted | 16.7, 17.5 ms | 16.7, 18.3 ms |
 | 100,000 nodes, fitted | 16.7, 33.4 ms | 16.7, 18.5 ms |
 | 100,000, eight times in | 33.3, 34.3 ms | 16.7, 18.4 ms |
 | A million, fitted | 266, 283 ms | 16.7, 18.5 ms |
@@ -647,7 +647,7 @@ little from one launch to the next); 120, 96 and 325 px at 340,000; 180,
 204 and 331 px at a million, kept. At a million the kept picture is whole
 within four frames of the camera stopping, then cross-fades in.
 
-Pictures: showoff with part 6 differs from the code before it in 39 to 414
+Pictures: evalspace with part 6 differs from the code before it in 39 to 414
 pixels of 5.2 million by more than 4 levels of 255, at most 99, in four
 views: where a tag edge crosses a link, and where a small node overlaps a
 larger one (both calls below). With the fade off, the first build's
@@ -751,7 +751,7 @@ Parts in order, each its own commits, each checked before the next.
    slider, many new nodes at once. Saved places pinned, a hidden node out
    of the simulation, what moved saved at the end; the Graph rests while
    hidden. The forces and the Tuning sliders set to today's feel at
-   showoff's size, judged with you on screenshots and a recording.
+   evalspace's size, judged with you on screenshots and a recording.
 2. **A busy node's links in ranges**: the link pass walks a node's links a
    range at a time, across passes, so Show tags at a million keeps the
    frames (a tag's 112,728 links, 1.1 s in one pass).
@@ -837,7 +837,7 @@ placed neighbour on a disc sized to the graph (a window's size gave a
 million nodes no room). The Graph's 17 specs pass.
 
 - **A frame takes several steps where they're cheap, four at most**, so a
-  run at showoff's size glides over about a second, as d3-force's 70 or so
+  run at evalspace's size glides over about a second, as d3-force's 70 or so
   ticks did: a first layout 300 steps, a reflow 200, a slider 150 (part 1d
   sets them with you). With one step a frame the first layout took 17 s
   at the specs' size.
@@ -848,17 +848,17 @@ million nodes no room). The Graph's 17 specs pass.
 
 **Part 1d, tuned 2026-11-11** (`GraphView.tsx`, `cosmosForces` and
 `FINISH`; `audit/graph`, `app-tune`, its measures in `layout-measures.ts`).
-Today's d3-force and cosmos.gl each lay showoff's graph out as the app does
+Today's d3-force and cosmos.gl each lay evalspace's graph out as the app does
 (a first layout with the tags hidden, then a reflow with them shown),
 measured in the world with the nodes' own radii.
 
 - **cosmos.gl's repulsion at 32 times today's slider over 7.3**, so
-  showoff spreads as wide as today's layout, and each link's rest length
+  evalspace spreads as wide as today's layout, and each link's rest length
   the same (cosmos.gl varies it by up to a fifth).
 - **Then a finish: today's forces from full warmth, on a thread of its
   own** (`localRun` over every shown node, ticks as fast as they run). Its
   repulsion is approximate at close range and its collision sees a few
-  nodes a cell, so cosmos.gl alone left 42% of showoff's nodes covered by
+  nodes a cell, so cosmos.gl alone left 42% of evalspace's nodes covered by
   another. Past 50,000 nodes the finish is the collision alone, a hundred
   ticks (today's forces cost about a second a tick at 100,000): part 6
   measures it.
@@ -876,7 +876,7 @@ measured in the world with the nodes' own radii.
   ring of unlinked nodes is the forces' balance, not its edge), the
   collision alone or with today's links as the finish (lengths less even,
   or discs covered), and the repulsion's reach bounded through its grid
-  (the patch can start the force pass at a finer level; at showoff's size
+  (the patch can start the force pass at a finer level; at evalspace's size
   that means leaving cosmos.gl's exact repulsion, and neighbours near fell
   from 20% to 3%).
 - **Found on the way:** a run started right after another reused the
@@ -1008,7 +1008,7 @@ your "next" of the same day.
   `__graph()` answers a promise, and `__graphNow()` answers at once with
   what the last read found. The placement never sees those reads.
 
-**Measured** on showoff grown to 100,335 blocks (33,043 nodes, 82,623
+**Measured** on evalspace grown to 100,335 blocks (33,043 nodes, 82,623
 edges), opened on its kept index, from the click on the Graph to its first
 frame with nodes, two launches each, against a build of the commit before
 (`p3probe` in the session's scratchpad):
@@ -1066,7 +1066,7 @@ Begun at your "next" of the same day.
 - **Each level a run of every node so far**: the first a first layout's
   300 steps from full warmth, each after it 90 steps from half warmth, then
   the finish. Past 20,000 shown nodes with none placed (`LEVELS_FROM`);
-  below it a first layout is one run, as showoff's is, where part 1d tuned
+  below it a first layout is one run, as evalspace's is, where part 1d tuned
   the forces.
 - **A switch during the levels** places what they hadn't reached and runs
   the whole graph; a flipped switch's reflow takes over from it. A node set
@@ -1084,7 +1084,7 @@ distance, needs the scale's square, and had none. At 100,000 nodes it
 pushed 7.7 times too hard: the graph swelled to the space's walls, which
 the pictures showed as a square rim of piled nodes, and linked nodes stood
 apart (neighbours near 0.003). Scaled (`layoutConfig`), the whole run's
-neighbours near is 0.074. Showoff's runs fit at scale 1 (2,000 to 3,600
+neighbours near is 0.074. Evalspace's runs fit at scale 1 (2,000 to 3,600
 units wide), so part 1d's tuning stands. `graph-layout.test.ts` holds each
 force to the same share of the world at every scale, and cosmos.gl's
 repulsion to one over the distance.
@@ -1280,7 +1280,7 @@ group of 64 (`grp`, indexed), set where the kept graph gives a node a slot.
   recorded, named by the computer that writes the files or edited by hand
   on it, becomes the group's layout: each id's place on its slot, an id
   with no slot here left out; own places stand over it.
-- **`graph-positions.json` goes**: nothing reads it. Showoff's is removed
+- **`graph-positions.json` goes**: nothing reads it. Evalspace's is removed
   once, by hand, at your word.
 
 **Claude's calls, for you to overturn:**
@@ -1381,7 +1381,7 @@ E25 and E26 found.
 Begun at your "next" of 2026-11-12. Measured first, then fixed what the
 numbers named, then measured again.
 
-**The probe at 100,000** (the packaged app, showoff grown to 100,998 blocks:
+**The probe at 100,000** (the packaged app, evalspace grown to 100,998 blocks:
 29,787 nodes and 173,556 edges; the scratch probe `p6probe/` in the
 session's scratchpad, from the click on the Graph): a first layout from
 nothing, in levels.
@@ -1591,7 +1591,7 @@ until the travel starts.
   in once the layout rests; the map's places untouched by a drag in it; off,
   the map as it was.
 - **The measure**: Command Center, the backlog item "Edges named by their
-  field" and Sapiens on showoff (nodes, the frames while it settles, every
+  field" and Sapiens on evalspace (nodes, the frames while it settles, every
   label's opacity), and the walk's time at a million from the busiest node.
 - `graph-settle.test.ts` holds a star of 30 books around their held day to
   no two boxes overlapping once it rests, laid out wider than tall, where
@@ -1599,7 +1599,7 @@ until the travel starts.
 
 ### The measure (2026-11-13)
 
-A copy of showoff in the packaged app, hidden, at 1440 by 900 (the scratch
+A copy of evalspace in the packaged app, hidden, at 1440 by 900 (the scratch
 probe `localprobe/` in the session's scratchpad), depth 2, a click on each
 node from the map:
 
@@ -1653,7 +1653,7 @@ For EA14c's part 6, asked 2026-11-09, answered 2026-11-10 (Your answers):
 A frame draws the whole graph's links in 9.5 ms at 100k and 212 ms at a
 million (EA14a); a frame is 16 ms. Something has to give at a million in
 the far view. Fading links by their length alone takes nearly every link
-away on showoff half way in (above). Two ways keep showoff as it is:
+away on evalspace half way in (above). Two ways keep evalspace as it is:
 
 - **Fade only past a budget**: links fade by length only while the screen
   holds more links than a frame draws, the fade ramping in so nothing
@@ -1669,7 +1669,7 @@ For EA14d, asked 2026-11-11, after its measure (above):
 ### 3. The layout and the drawing on one GPU
 
 From 100,000 nodes up, one layout step takes longer than a frame, and a
-frame waits behind it. At showoff's size a step takes about a
+frame waits behind it. At evalspace's size a step takes about a
 millisecond, and the three ways look alike.
 
 - **Cut the step into jobs, by a patch of cosmos.gl**: its passes called

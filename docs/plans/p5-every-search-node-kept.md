@@ -47,7 +47,7 @@ On copies of the EA9 probe's indexes, by scratch scripts, on the MacBook
 Air M4. A clause by meaning gets its pool from the worker's own `nearest`,
 as EA9 keeps it. Medians.
 
-**Showoff** (6k) has 60 search nodes. A re-test keeps 58, and a pause
+**Evalspace** (6k) has 60 search nodes. A re-test keeps 58, and a pause
 names 2: one by meaning ("reunião luso", 10 rows) and one by the clock
 (the backlog's items done within 7 days). The grown workspaces copy them
 with the Library: 10, 20 and 40 at 25k, 50k and 100k. No workspace holds a
@@ -254,7 +254,7 @@ and P5 stays smaller.
 **What's decided.** When to fix the cost of checking each write against
 your saved searches.
 
-**What you see.** At showoff's size a typed word's checks take 14 ms, under
+**What you see.** At evalspace's size a typed word's checks take 14 ms, under
 a frame. At 100k blocks they take 101 ms on the process that handles your
 typing, past the point where a delay feels slow. They grow with the years
 of days in your Calendar.
@@ -350,7 +350,7 @@ on the MacBook Air M4.
 
 Whole runs keep their times: a common word at 100k ran in 80 ms before and
 83 ms after, a tag and a word in 23 and 21. A pause still runs the clock's
-queries whole, one in showoff, each bounded by its window.
+queries whole, one in evalspace, each bounded by its window.
 
 The unit suites pass (2,054 in the desktop package, 203 in shared), and
 the full e2e suite on the packaged build, 731 of 731.

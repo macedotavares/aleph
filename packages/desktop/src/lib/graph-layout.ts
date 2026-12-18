@@ -48,7 +48,7 @@ const BUDGET_LEAST = 1
 const FRAMES_QUEUED = 2
 /**
  * Steps a frame takes at most, however cheap: a run of a few hundred steps
- * glides over about a second at showoff's size, as d3-force's 70 or so
+ * glides over about a second at evalspace's size, as d3-force's 70 or so
  * ticks, one a frame, did.
  */
 const STEPS_A_FRAME_MOST = 4
@@ -423,7 +423,7 @@ export function guessMs(kind: JobKind, n: number): number {
  * it takes the scale's square: unscaled, a graph that needs a space wider
  * than the GPU's (past about 13,000 nodes) was pushed 1/scale² too hard, 7.7
  * times at 100,000, swelled to the space's walls, and linked nodes stood
- * apart (EA14d, part 4). Showoff's runs fit at scale 1.
+ * apart (EA14d, part 4). Evalspace's runs fit at scale 1.
  */
 export function layoutConfig(f: LayoutForces, scale: number) {
   const s = scale

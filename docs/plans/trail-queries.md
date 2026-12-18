@@ -27,7 +27,7 @@ in the file.
 - **The activity log stays**: the walk log, renamed, without its trail-only
   parts; Recent and the new trails' ranking read it. Its switch moves to
   Settings › Storage, "Record activity".
-- **Your five old trails are deleted** from showoff.org ("My first trail –
+- **Your five old trails are deleted** from evalspace.org ("My first trail –
   Using AI for work", "My second trail – Work-Shaped Objects", "novo
   trail", "BlueHosting AB Test Prep", the one under "Acme"), with their
   stop lines and the `#trail` tag, by a one-off script outside the app.
@@ -86,7 +86,7 @@ Everything TR1 to TR3 built, except the log itself:
 - **Your file**: `scripts/oneoff/delete-old-trails.ts`, run once and kept
   out of the app, lists what it removes (each trail heading with what is
   under it: its stop lines, and any comment rows written inside it), then,
-  on your go-ahead, writes showoff.org without them and without `#trail`.
+  on your go-ahead, writes evalspace.org without them and without `#trail`.
   The nodes the stops pointed at stay where they live. Run with Aleph
   closed; the History keeps the version before.
 
@@ -217,7 +217,7 @@ kept one. Keep from there replaces the path, one undo step.
 
 As planned, with these choices and findings:
 
-- **Measured on your workspace** (a copy of `showoff.org`): 5,804 blocks
+- **Measured on your workspace** (a copy of `evalspace.org`): 5,804 blocks
   with edges, 18,066 one-way edges (10,634 under and holds, 4,430 field,
   2,350 clone, 652 link), and 170,266 tag hops through 39 tags, read whole
   in 18 to 21 ms; five questions on your notes took 20 to 84 ms. So the
@@ -306,7 +306,7 @@ lines arrive with the answer, as the page's line does now.
 paths for four sets side by side: explicit only, and thresholds 0.85, 0.88
 and 0.91; `--scale`, `--side` and `--per-block` change the rest. The pairs
 file is a JSON list of `[X, Y]`, each an id, an `aleph://id/` link or a
-heading's text: `showoff.trails.json` at the repo root, gitignored as S1's
+heading's text: `evalspace.trails.json` at the repo root, gitignored as S1's
 queries are.
 
 ### As built (2026-10-20)
@@ -767,7 +767,7 @@ As planned, with these choices and findings:
 
 Your word, using it: "i find it frustrating to select Connect… on a row and then having to pick from a list of *all* the nodes. it feels like trial and error and most of the time it leads nowhere. can't we filter that list to nodes that effectively do have some connecition?"
 
-**Measured** on a copy of showoff.org (5,907 blocks): the blocks a question
+**Measured** on a copy of evalspace.org (5,907 blocks): the blocks a question
 from a node reaches within the hop cap, by the search's own rules, number
 34 at the median, 875 at the most, and none for some (Avelino Ferreira
 Torres); read in under 1 ms a node once the graph is read (24 ms). Checked

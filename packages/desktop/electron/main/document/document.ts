@@ -86,7 +86,7 @@ const TICK_MS = 25
 
 /**
  * How long a tick of the seed works before it yields: half a frame. A bucket
- * costs about 1.5 ms in showoff and grows with the workspace (8 of them held
+ * costs about 1.5 ms in evalspace and grows with the workspace (8 of them held
  * 28 ms a tick at 100k, EA15b part 8), so the tick is boxed by time, a
  * bucket at least.
  */

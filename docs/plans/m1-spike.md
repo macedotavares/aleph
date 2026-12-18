@@ -17,7 +17,7 @@ start of the app, and M3 builds on it.
    no iCloud entitlement, and the folder can sit anywhere in iCloud Drive.
    The app's own iCloud container is the fallback, if the spike finds
    that iOS never tells the app the snapshot changed.
-3. The spike syncs a copy of showoff, so its test captures never reach
+3. The spike syncs a copy of evalspace, so its test captures never reach
    the real file. The real folder moves into iCloud Drive, V2's last step,
    once M1 shows the setup works.
 4. The code stays: M1 creates `packages/mobile`.
@@ -43,13 +43,13 @@ Aleph, the logs.
 
 ## The spike workspace
 
-- **The copy**: `iCloud Drive/Aleph spike/`, a copy of `~/Documents/showoff`
+- **The copy**: `iCloud Drive/Aleph spike/`, a copy of `~/Documents/evalspace`
   (the org file, `.aleph/`, `assets/`), taken after a save settles. Every
   file there is written by a rename, so each one copies whole.
 - **The desktop half is a second Aleph**: the packaged build with its own
   `--user-data-dir` and `ALEPH_BACKGROUND=1`, as the e2e harness launches
   it (`e2e/workspace.ts`), open on the copy. The author's own Aleph stays
-  on showoff. Its snapshot writes and its capture filing are M2's,
+  on evalspace. Its snapshot writes and its capture filing are M2's,
   unchanged.
 - **A snapshot on demand**: a script appends a row to the copy's org file,
   the second Aleph reloads it (LR1) and writes a snapshot.

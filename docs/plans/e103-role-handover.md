@@ -164,8 +164,8 @@ Commit: `test(audit): the take probe measures the role passing each way, on both
 - **Build** in a command of its own, with `npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64"`:
   `node_modules/.bin/electron-vite build && node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release-before`.
   Check that `app.asar` is about 116 to 120 MB. Move the model out into a new folder: `mv $SCRATCH/release-before/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/models-out-before`.
-- **Grow the folders**, each once, from showoff (read only), with History:
-  `pnpm grow-workspace --from ~/Documents/showoff --blocks <25000|50000|100000|500000|1000000> --history 100 --out $SCRATCH/grown-h-<28k|56k|100k|500k|1m>`.
+- **Grow the folders**, each once, from evalspace (read only), with History:
+  `pnpm grow-workspace --from ~/Documents/evalspace --blocks <25000|50000|100000|500000|1000000> --history 100 --out $SCRATCH/grown-h-<28k|56k|100k|500k|1m>`.
   Write down the time each grow takes. These folders hold his notes: they stay in the scratchpad and are deleted at the end.
 - **Run the probe** at 100k and at a million, each in a command of its own:
   `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_OPEN_MINUTES=30 AUDIT_SPEC=take.spec.ts PROBE_ONLY=note,role-there,role-back AUDIT_APP=$SCRATCH/release-before/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_WORKSPACE=$SCRATCH/grown-h-<size> AUDIT_LABEL=e103-before-<size> pnpm efficiency`.

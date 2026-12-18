@@ -3,12 +3,12 @@
 The last of the Emacs decisions in `docs/plans/emacs-org-file.md` (TASKS.md,
 Org file & data integrity). Your answers: 2026-10-08, datetree names for the
 calendar, with Aleph's own labels on screen; 2026-10-13, plan it and convert,
-the app reading only the new names, and a one-off script for `showoff.org`,
+the app reading only the new names, and a one-off script for `evalspace.org`,
 dry-run on a copy with the counts compared before the live file is touched.
 
 **Status: built 2026-10-14**, and the live files converted the same day:
-`showoff.org` (11 months, 224 days) and `aleph-onboarding-2.org` (1 and 1),
-backed up first; the new build rebuilt its index from `showoff.org` and saved
+`evalspace.org` (11 months, 224 days) and `aleph-onboarding-2.org` (1 and 1),
+backed up first; the new build rebuilt its index from `evalspace.org` and saved
 it unchanged.
 
 ## What changes in the file
@@ -21,7 +21,7 @@ it unchanged.
 ```
 
 The year heading stays as it is: Org's datetree names a year by its number.
-In `showoff.org` that is 235 headings (11 months, 224 days); in
+In `evalspace.org` that is 235 headings (11 months, 224 days); in
 `aleph-onboarding-2.org`, 2 (one month, one day); `Aleph-Notes.org` has no
 calendar days. No other line changes.
 
@@ -90,7 +90,7 @@ every `:ID:`, every drawer and every row under a day stay as they are.
    touches only those lines, then the copy opened by the new build in a
    hidden window, its calendar's dates (`listCalendarDays`) compared with the
    dates the script computed, one by one.
-2. **The live file**, with your go-ahead: quit Aleph, back up `showoff.org`,
+2. **The live file**, with your go-ahead: quit Aleph, back up `evalspace.org`,
    convert, open the new build. It asks about the edit made outside it:
    Load the File. History records the change as one version.
 
@@ -106,7 +106,7 @@ every `:ID:`, every drawer and every row under a day stay as they are.
    through the date row, which finds the existing day.
    **Your look, 2026-10-15:** "@mon" and "@12" still listed
    `<2026-09-21 Mon>` rows: a Date field's value is a block with no place
-   of its own (171 in `showoff.org`), matched by its weekday and digits, as
+   of its own (171 in `evalspace.org`), matched by its weekday and digits, as
    before this stage. Your answer: leave the Date and Number fields' values
    out too; a Text field's value stays findable.
    **Your look, 2026-10-15, again:** "@13" listed three "13"s, a Text
@@ -128,7 +128,7 @@ every `:ID:`, every drawer and every row under a day stay as they are.
   `date-value-link`, `undo-only-row`); opening Today writes
   `***** 2026-10-14 Wednesday` and the title reads "Today, Wednesday,
   14 October".
-- Org: batch Emacs on the converted copy of `showoff.org` files a date that
+- Org: batch Emacs on the converted copy of `evalspace.org` files a date that
   has a day into that day, adding no heading.
 
 ## As built
@@ -151,10 +151,10 @@ every `:ID:`, every drawer and every row under a day stay as they are.
   `CALENDAR_BLOCK_IDS_SQL` in `calendar-blocks.ts`. Since P5 a kept
   search's re-test of a few rows asks each row's own places
   (`calendarBlockSql`) instead of building that list.
-- **Dry run, 2026-10-14**, on copies: `showoff.org` 11 months and 224 days
+- **Dry run, 2026-10-14**, on copies: `evalspace.org` 11 months and 224 days
   renamed (235 of 21,187 lines, every `:ID:` the same);
   `aleph-onboarding-2.org` 1 and 1; `Aleph-Notes.org` none. The new build,
-  hidden, read all 224 days of the converted `showoff.org` with the dates the
+  hidden, read all 224 days of the converted `evalspace.org` with the dates the
   script computed, opened today as the one new (empty) day, and wrote
   nothing. Org's datetree, on the converted copy, filed 13 October into its
   day with no heading added, and put a new 14 October between the 13th and

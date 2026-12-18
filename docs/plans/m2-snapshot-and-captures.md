@@ -37,7 +37,7 @@ Settled in planning, from the mapping of 2026-10-20:
   model each time.
 - Row text travels as runs the desktop has already read, from its tokenizer
   moved to `packages/shared`, since the phone never reads the file format.
-  Of showoff's 5,926 rows, 1,300 hold links, code or stamps; an Org reader
+  Of evalspace's 5,926 rows, 1,300 hold links, code or stamps; an Org reader
   in Swift would be a second copy of E1's rules.
 - A filed capture keeps the capture's id as its row's `:ID:` and its time
   as `:CREATED:`, so a file that syncs twice files once, and the phone
@@ -49,7 +49,7 @@ Settled in planning, from the mapping of 2026-10-20:
 
 ## Measured (M1's desktop half)
 
-On showoff, read from its index: 5,926 blocks, 6,595 placements, 2,281
+On evalspace, read from its index: 5,926 blocks, 6,595 placements, 2,281
 values, 40 tags, 229 days, 61 search nodes; the org file 1.99 MB. A
 compact snapshot of it is about 2.06 MB, built in about 27 ms by SQL, and
 about 5 ms to build, stringify and write in Node from the shape alone. The

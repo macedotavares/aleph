@@ -15,7 +15,7 @@ state, History with the activity log, and the save path.
 
 **Your answers, 2026-10-20**:
 
-1. Today's settings reach `showoff` by a one-off script, dry-run on a copy
+1. Today's settings reach `evalspace` by a one-off script, dry-run on a copy
    first; the friend picks theirs again, or runs the script you send.
 2. The activity log stays in app data, per workspace. A moved folder starts
    it empty: Recent refills as you work, and Connect…'s walked hops over
@@ -107,12 +107,12 @@ its output.
 Kept in the scratchpad, never in the repo, under the rule against product
 code for dev-stage state. It copies the app's `Local Storage` folder,
 reads the `aleph.*` keys from the copy with a throwaway Electron page on
-the `file://` origin, reads `app-preferences.json` and showoff's
-`sidebar.json`, and merges them into `showoff/.aleph/settings.json`
+the `file://` origin, reads `app-preferences.json` and evalspace's
+`sidebar.json`, and merges them into `evalspace/.aleph/settings.json`
 beside its name and emoji: accent hue 16, the text settings, Calendar,
 spellcheck, 13 preview answers, the Mod+T binding and Recent's count of 10.
 A dry run writes to a copy of the folder first. It runs after V2 is built
-and before the V2 build first opens showoff, since that build's first
+and before the V2 build first opens evalspace, since that build's first
 write to `app-preferences.json` drops the previews and the keymap. Then
 `sidebar.json` goes.
 
@@ -129,7 +129,7 @@ two. `.aleph/` gets a durable copy of each.
 - **Shapes**, sorted by key: `trash.json`, `{ "<block id>": trashedAt }`
   in ms; `graph-positions.json`, `{ "<node id>": [x, y] }` in whole
   pixels, a node id being a block id or `tag:<name>`; `image-widths.json`,
-  `{ "<block id>": { "assets/<file>": px } }`. On showoff: 54 trash
+  `{ "<block id>": { "assets/<file>": px } }`. On evalspace: 54 trash
   entries (2.9 KB), 2,062 positions (about 100 KB), 7 widths.
 - **The trash stays ids and times.** A trashed block's rows leave the index
   at the next open (`compactUnwritten`, `compact.ts:60-97`) and the Trash
@@ -145,7 +145,7 @@ two. `.aleph/` gets a durable copy of each.
     Mac; a moved folder): the file wins, and for the trash this Mac's
     entries newer than its last write join it;
   - it is missing: the index stands and the file is written. This is how
-    the first V2 open moves showoff's, and the friend's, on any Mac, and
+    the first V2 open moves evalspace's, and the friend's, on any Mac, and
     how an evicted or deleted file comes back;
   - it is unreadable: the index stands, the failure is logged, and the next
     write replaces it.
@@ -207,7 +207,7 @@ settings, trash, positions, widths and History come from `.aleph/`. The
 activity log starts empty (answer 2). The old key's folder stays until it
 leaves the recents, and the prune keeps its `history.git`, a spare copy.
 
-V2 ends with showoff moved into iCloud Drive, your step, after a V2 quit
+V2 ends with evalspace moved into iCloud Drive, your step, after a V2 quit
 has written the bundle. The recent at the old path then reads "Workspace
 not found", and Open… takes the new one.
 

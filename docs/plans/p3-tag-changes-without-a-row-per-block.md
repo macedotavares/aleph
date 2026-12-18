@@ -282,7 +282,7 @@ and the boxes.
 ## Verification in the packaged app
 
 `pnpm package`, relaunched (`pkill`, then `open`) against a copy of a real
-workspace, never the live `~/Documents/showoff/`. Tag a block and fill a
+workspace, never the live `~/Documents/evalspace/`. Tag a block and fill a
 field. Bind a field on a busy tag and time the save in the log. Change a
 tag's Extends. Hide a field, quit, relaunch, and check it stayed hidden. Add
 a Template row on a busy tag. Delete a tag with many carriers. After each

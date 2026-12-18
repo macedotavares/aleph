@@ -651,7 +651,7 @@ with the floor: its page lists the fish dishes at 0.919, and leaves out
 the row naming it (0.928, the nearest of all) and the far three (0.69 to
 0.73).
 
-### The measurement (showoff, 5,914 blocks with vectors)
+### The measurement (evalspace, 5,914 blocks with vectors)
 
 `pnpm related-eval --summary --sample 150 --seed 11`, every score the
 dense ranking gives after the exclusions:
@@ -672,9 +672,9 @@ silenced them. The gate does.
 
 **A fixed floor can't tell a true match from chance.** The e2e's page of
 fish recipes, ten blocks in all, lists a baked sea bream at 0.838, with the
-noise at 0.69–0.73. In showoff the best of 5,900 unrelated blocks reaches
+noise at 0.69–0.73. In evalspace the best of 5,900 unrelated blocks reaches
 0.85–0.88 for most pages, by chance alone. A floor of 0.88 drops that sea
-bream, and drops showoff lists that read as true: the D&D world ideas
+bream, and drops evalspace lists that read as true: the D&D world ideas
 (top 0.861), a 1:1's earlier 1:1s (0.878). A floor of 0.83 brings the junk
 back.
 
@@ -746,7 +746,7 @@ a meeting in a day has the day's other rows. Nothing else in the rule
 moved: the Library is still an ancestor, and an anchor is never a
 suggestion.
 
-### The measurement (showoff, 7,369 blocks with vectors)
+### The measurement (evalspace, 7,369 blocks with vectors)
 
 `pnpm related-eval --summary --sample 150 --seed 11`, the 122 pages that
 ask (the rest under the 48-character gate), before and after:

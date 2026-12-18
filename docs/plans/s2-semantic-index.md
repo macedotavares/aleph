@@ -122,7 +122,7 @@ status says how far it has got. S3 builds the box on these.
   exclusion each re-embed or delete exactly what they should; a different
   model ID starts over.
 - **The bulk documents** equal what `listSemanticDocuments` builds one
-  block at a time today, on S1's fixture and on `showoff.org`'s shape.
+  block at a time today, on S1's fixture and on `evalspace.org`'s shape.
 - **The packaged app** (`e2e/semantic-index.spec.ts`): a small workspace
   is indexed; a search for "cansado" brings back the note that says "i'm
   beat, off to bed"; an edit is searchable after the save; the status
@@ -203,7 +203,7 @@ Measured on the author's Mac, 2026-09-30:
 
 - **The app**: 537 MB on disk, from 329 MB (the model 121 MB, the runtime
   85 MB).
-- **`showoff.org`** (2,429 blocks indexed): about 20 seconds from the
+- **`evalspace.org`** (2,429 blocks indexed): about 20 seconds from the
   worker's start, 90 s of CPU on half the cores at nice 10; `vectors.db`
   3.7 MB; the worker holds 649 MB with the model loaded.
 - **Tests**: `indexer.test.ts` and `vector-store.test.ts` (with a fake

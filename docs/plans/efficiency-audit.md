@@ -23,7 +23,7 @@ graph grows."
 |---|---|---|---|
 | Arrows through the Tags page | leaving a tag row refreshed everything, its name unchanged | 400 to 600 ms a tag, 90 property reads for 10 presses | 2026-10-21 |
 | Any global refresh | every row re-read its properties and landed the read with a synchronous whole-outline render, changed or not | one full render per row: grows with rows² | 2026-10-21 |
-| Cmd+F and the pickers | the trash rule read the whole graph (`liveBlocks`, 9 ms on showoff) where 40 hits needed asking | 50 ms a keystroke with values walked too | c3cec8f1 |
+| Cmd+F and the pickers | the trash rule read the whole graph (`liveBlocks`, 9 ms on evalspace) where 40 hits needed asking | 50 ms a keystroke with values walked too | c3cec8f1 |
 
 Each was invisible in code review and plain in a count.
 
@@ -62,10 +62,10 @@ filed; a minute idle.
 
 ### C. Four sizes
 
-Each gesture at four sizes: a copy of showoff (about 6,000 blocks), and
+Each gesture at four sizes: a copy of evalspace (about 6,000 blocks), and
 generated workspaces of 25,000, 50,000 and 100,000 blocks shaped like
-showoff (days, tags with fields and templates, clones, links, search
-nodes, attachments), made by a script from showoff's proportions. Anything
+evalspace (days, tags with fields and templates, clones, links, search
+nodes, attachments), made by a script from evalspace's proportions. Anything
 whose counts or time grow with size while the gesture's effect stays the
 same is a finding. 100,000 blocks doesn't fit under the test memory guard
 (a load took about 500 MB): it runs by hand, alone, under a watchdog with
@@ -87,7 +87,7 @@ a higher cap, and its numbers go in the ledger beside the others.
 - What each row asks on mount (`OutlineItem`'s hooks): one call a row, or
   one a list.
 - The writes after a save: the org file (P2 writes only what changed),
-  History's commit, the bundle (2.3 MB on showoff) on its interval, the
+  History's commit, the bundle (2.3 MB on evalspace) on its interval, the
   phone's snapshot (2.7 MB, every search node run) after each settle, the
   copies in `.aleph/`, the activity log. Which of them rewrite everything
   for a one-word change.
@@ -131,8 +131,8 @@ Run it:
 ```sh
 cd packages/desktop
 pnpm package
-pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir>
-AUDIT_LABEL=6k pnpm efficiency                          # a copy of showoff
+pnpm grow-workspace --from ~/Documents/evalspace --blocks 25000 --out <dir>
+AUDIT_LABEL=6k pnpm efficiency                          # a copy of evalspace
 AUDIT_WORKSPACE=<dir> AUDIT_LABEL=25k pnpm efficiency   # a grown one
 pnpm efficiency:report                                  # every gesture, a row a size
 pnpm efficiency:report --gesture "type a word"          # one gesture in detail
@@ -160,9 +160,9 @@ pnpm efficiency:report --gesture "type a word"          # one gesture in detail
 - **The sizes.** `scripts/grow-workspace.ts` repeats the source's Library
   rows and its calendar year, each copy with ids of its own and a year
   further back, until the file holds the blocks asked; Home, the tags,
-  fields and options, and the attachments stay one, shared. Showoff's 5,473
+  fields and options, and the attachments stay one, shared. Evalspace's 5,473
   blocks give 5,076 a copy: 25,772, 51,157 and 101,917 blocks for the three
-  sizes, files of 10, 19 and 39 MB. The proportions are showoff's exactly,
+  sizes, files of 10, 19 and 39 MB. The proportions are evalspace's exactly,
   with one schema, as a workspace grows by writing.
 - **The probe.** `audit/harness.ts` clones the folder, opens it in the
   packaged app hidden, and measures each gesture: counters reset, the
@@ -245,7 +245,7 @@ keep Org; the audit's costs come from one file and from the index's
 queries, and no format change removes them. Yours to decide in the plan.
 
 **Trimming the drawers, losing nothing.** In the 25,000-block copy
-(showoff's proportions) drawers are 72% of the file's lines, 98% of them
+(evalspace's proportions) drawers are 72% of the file's lines, 98% of them
 holding only `:ID:`, `:CREATED:` and `:UPDATED:`, and 77% of blocks have
 `:UPDATED:` equal to `:CREATED:` at the minute, which is Org's precision.
 Three trims: `:UPDATED:` written only when its minute differs; the creation

@@ -4213,7 +4213,7 @@ The far view keeps its frames (EA14c's part 6, 2026-11-11,
 drawn as one GPU point, the same disc. Links fade by their length on screen
 only while the screen holds more of them than a frame draws: the longest
 fade first, ramping in, and come back as the camera moves in and fewer are
-on screen. The budget fits the machine, from the GPU's own timer; showoff's
+on screen. The budget fits the machine, from the GPU's own timer; evalspace's
 graph sits far below it and draws every link. With more than 400,000 nodes
 on screen the links draw across a few frames into a picture kept between
 them, which follows the camera as an image while it moves and cross-fades

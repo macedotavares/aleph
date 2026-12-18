@@ -36,7 +36,7 @@ const TAU = Math.PI * 2
 const NO_DASH: number[] = []
 /**
  * The most labels a frame writes, the most important first (EA14c): placed
- * by room they come nowhere near it at showoff's size (89 at most on
+ * by room they come nowhere near it at evalspace's size (89 at most on
  * screen, 2026-11-09), and a million nodes on screen still write a few
  * hundred.
  */

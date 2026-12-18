@@ -14,22 +14,22 @@ parts (The build); its two questions were answered the same day, as
 recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
 **EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
-merged into main on 2026-10-29 with showoff's conversion (Built, below).
+merged into main on 2026-10-29 with evalspace's conversion (Built, below).
 **EA12b built 2026-10-29** (9d8d1455, de78af72; Built (EA12b), below),
 its two questions answered the same day as recommended. **EA12c built
 2026-11-04** (a4a4c624, 4b3fe699, 4db2df20; Built (EA12c), below), and shipped the
-same day with showoff's conversion. **EA12d shipped 2026-11-04** (Built
-(EA12d), below), with showoff's History converted at your word the same
+same day with evalspace's conversion. **EA12d shipped 2026-11-04** (Built
+(EA12d), below), with evalspace's History converted at your word the same
 day, which ends EA12.
 
 ## Built (EA12a, 2026-10-28 and 29)
 
-Merged into main on 2026-10-29, the day showoff converted to the folder.
+Merged into main on 2026-10-29, the day evalspace converted to the folder.
 
 - **The layout** (`@aleph/org`'s `folder.ts`): `serializeFolder` cuts the
   writer's walk into the files, `joinFolder` puts them back into the one
   text a load reads, and `splitText` cuts one text into the files (the e2e
-  harness, the tests, the conversion). A copy of showoff loads back into
+  harness, the tests, the conversion). A copy of evalspace loads back into
   what writes the same 28 files.
 - **The writer, the open, the reload and History by file.** A save writes
   only the files whose text changed, through app data and a rename, several
@@ -41,9 +41,9 @@ Merged into main on 2026-10-29, the day showoff converted to the folder.
 - **The backlog script** reads and writes the folder; `--org <file>` is
   `--workspace <folder>`.
 - **The conversion** (`pnpm convert-to-folder`, a dry run unless `--apply`;
-  run on showoff 2026-10-29, then taken out of the repo the same day, since
+  run on evalspace 2026-10-29, then taken out of the repo the same day, since
   the app has no path for a workspace of one file).
-  Its dry run on showoff: 28 files, and History's 1,379 versions each keep
+  Its dry run on evalspace: 28 files, and History's 1,379 versions each keep
   every line. With `--apply` it refuses while an Aleph holds the
   workspace's lock (this build's, by the folder, or main's, by the file),
   and holds both to the end; an Aleph with another workspace open is no
@@ -103,7 +103,7 @@ Merged into main on 2026-10-29, the day showoff converted to the folder.
   section fade's "Today" label) failing the same way on main's build;
   on its build of 2026-10-29 (3edbe264), 753 of 755, the same two; on the
   build merged with main (a9952aac), 758 of 760, the same two (seven more
-  failed beside a typecheck and four loads of showoff, and passed alone).
+  failed beside a typecheck and four loads of evalspace, and passed alone).
 
 **Settled in the build**, each to check:
 
@@ -118,7 +118,7 @@ Merged into main on 2026-10-29, the day showoff converted to the folder.
 3. **Root's anchors** sit at their fixed keys after every load: the folder
    reads them in one order.
 4. **A row Root holds beside its anchors** has no file: the writer puts it
-   at the end of `home.org`. Showoff has none now. In History, the 211
+   at the end of `home.org`. Evalspace has none now. In History, the 211
    versions from before 2026-10-14 held Schema there, with Tags and
    Properties in it: the conversion puts it under Home, every line kept, a
    level deeper.
@@ -201,15 +201,15 @@ the Library, and is filed in the backlog.
 
   | | The first save | Then, the file kept | The writer holds |
   |---|---|---|---|
-  | Showoff, the backlog's October (1.2 MB) | 88–94 ms | 6 ms | 15 MB |
-  | Showoff, today's month (37 KB) | 20 ms | 2 ms | 3 MB |
+  | Evalspace, the backlog's October (1.2 MB) | 88–94 ms | 6 ms | 15 MB |
+  | Evalspace, today's month (37 KB) | 20 ms | 2 ms | 3 MB |
   | 100k, a Library month (5.7 MB) | 650–950 ms | 21 ms | 65 MB |
   | 100k, a month of days | 44 ms | 6 ms | 3 MB |
 
-  The old writer held 19 MB in showoff and 338 MB at 100k, and walked
-  every heading at each save: 4 ms in showoff, 78 ms at 100k.
+  The old writer held 19 MB in evalspace and 338 MB at 100k, and walked
+  every heading at each save: 4 ms in evalspace, 78 ms at 100k.
 - **Measured in the app** (`pnpm efficiency`, 2026-10-29, the probe's
-  workspaces grown again from showoff; the ledger's E7 has the table).
+  workspaces grown again from evalspace; the ledger's E7 has the table).
   The main process's heap, the median over the gestures: 33.7 → 21 MB at
   6k, 101 → 29 MB at 25k, 168 → 39 MB at 50k. A save to a day's file:
   9–38 / 9–30 / 10–28 ms, where EA12a's grew from 11–28 to 33–75 ms. A
@@ -282,7 +282,7 @@ the Library, and is filed in the backlog.
 - **`LOAD_VERSION` is 6.** The corpus gains a row whose time is its id's
   and one edited in another minute, and loses `calendar.org`,
   `library.org` and `calendar/2026.org`.
-- **Showoff's conversion** (a scratchpad script, `convert-ea12c.mts`,
+- **Evalspace's conversion** (a scratchpad script, `convert-ea12c.mts`,
   never committed): it loads the folder leaving out the three files that
   say nothing, renders it with the new writer, and checks that a load of
   the new files builds what a load of the old ones built, the year's id
@@ -292,7 +292,7 @@ the Library, and is filed in the backlog.
   nothing in the files named. Rows made before keep their `:CREATED:`;
   the trim grows with the rows made from now on, each drawer three lines
   where it was five. Written the same day with Aleph quit, the backup in
-  `~/Documents/Aleph backups/showoff before EA12c 2026-11-04-17-10`.
+  `~/Documents/Aleph backups/evalspace before EA12c 2026-11-04-17-10`.
 - **Found on the way: a launch in another time zone.** The Mac was on
   Cape Verde time (UTC−1). The new build, started there, wrote 1,406
   blocks' times an hour or two earlier at its open, left a few as
@@ -325,17 +325,17 @@ the Library, and is filed in the backlog.
   can't be read is tried again once one before it comes in, and its heads
   count for nothing until then, so a write never names a commit the repo
   lacks: the month's own bundle then holds what that one held.
-- **Measured on showoff**: 1,569 versions, 1,518 of them October's. A
+- **Measured on evalspace**: 1,569 versions, 1,518 of them October's. A
   write was the whole history, 45.3 MB in 0.75 s, every half hour with a
   version and at quit, each uploaded whole by iCloud; it is November's,
   1.6 MB in 0.3 s, and stays a month of versions as the years go.
-- **Showoff's conversion** (`convert-ea12d.sh`, a scratchpad script, never
+- **Evalspace's conversion** (`convert-ea12d.sh`, a scratchpad script, never
   committed), at your word of 2026-11-04, with Aleph quit: the old copy
   cut at October's last version into `2026-10.bundle` (44.1 MB) and
   `2026-11.bundle` (0.3 MB), checked by a repo rebuilt from the two
   holding every version and by November's refs being the ones the app
   writes, then `history.bundle` deleted, its backup in `~/Documents/Aleph
-  backups/showoff before EA12d 2026-11-04-23-22`. The new build opened
+  backups/evalspace before EA12d 2026-11-04-23-22`. The new build opened
   the kept index in 191 ms and rewrote neither bundle.
 - **The Emacs companion** (`~/.emacs.d/init.el`, outside the repo; the
   file before in the session's scratchpad): a drawer that leaves
@@ -344,7 +344,7 @@ the Library, and is filed in the backlog.
   `.aleph/settings.json` (`aleph--created-of-id`, drawn by font-lock, so
   only what is on screen is read), and `org-entry-get` answers it, so
   column view and a sort by the property see every row. Checked in batch
-  Emacs on a copy of showoff: the three rows made since EA12c show 17:18,
+  Emacs on a copy of evalspace: the three rows made since EA12c show 17:18,
   17:20 and 17:20, the times their ids hold in Lisbon; `home.org`'s 229
   drawers, which write their `:CREATED:`, show nothing more; the October
   Library file (1.2 MB) fontifies whole in 0.35 s. `org-id-extra-files`
@@ -386,7 +386,7 @@ open's change detection).
 
 **Your question, 2026-10-28**: whether a few predictable files
 (`calendar.org`, `library.org`, `tags.org`, `properties.org`) would be all
-the improvement needed. In showoff the Library holds 89% of the bytes
+the improvement needed. In evalspace the Library holds 89% of the bytes
 (2.0 of 2.2 MB), the Calendar 7%, Home 2%, Tags 0.8% and Properties 0.6%:
 every tagged row and every named page is written in full in the Library
 (`org-sync/serialize-data.ts`, D1 of
@@ -410,7 +410,7 @@ buckets drop out, since their files mean nothing to a reader of the folder
 
 ## The measurements
 
-**The shapes.** `pnpm grow-workspace` grew showoff to 100,703 blocks (a
+**The shapes.** `pnpm grow-workspace` grew evalspace to 100,703 blocks (a
 38.9 MB file, 2009 to 2026), and a script cut it into both shapes, each
 piece's headings lifted to start at level 1. The grower keeps every Library
 page's `:CREATED:` in 2026, so pages are spread over months by their id: 12
@@ -555,7 +555,7 @@ Four parts, each its own run of commits, in this order:
 | EA12d | What else reads the folder: the Emacs companion, and History's copy in the folder kept in parts | M |
 
 **EA12a is one cut.** Everything that reads or writes the file speaks
-folders on the day showoff converts: a writer that splits beside an open
+folders on the day evalspace converts: a writer that splits beside an open
 that reads one file, or a backlog script that writes one file, would lose
 work. Its writer keeps P2's model and cache, so it changes the format and
 what reaches the disk, held by today's tests. EA12b then changes how the
@@ -566,7 +566,7 @@ app, and History's copy grows slowly.
 ### 1. The folder
 
 ```text
-showoff/
+evalspace/
   home.org               Home: its own lines at the top, its rows
   library.org            the Library's own lines (its sort)
   library/2026-10.org    the pages made in October 2026
@@ -596,7 +596,7 @@ showoff/
   its rows under it, as today one level deeper. Every heading's level is its
   depth under its file's node.
 - **The Library's order** is its pages' creation order: the months in
-  order, each file oldest first, ties by id (your answer to question 1). In showoff the
+  order, each file oldest first, ties by id (your answer to question 1). In evalspace the
   Library's stored order is the order pages were filed: 40 of its 1,493
   neighbouring pairs fall out of month order today.
 - **A file with nothing left in it goes**: a month whose days all emptied,
@@ -690,8 +690,8 @@ file that changed while it ran. A running Aleph reloads them by file.
 **The phone** reads `.aleph/snapshot.json` and writes `captures/`, which
 don't change. Nothing on the phone changes.
 
-**The conversion.** A script, run once on showoff after you say so, with a
-backup of the folder. It splits `showoff.org` by the layout and checks that
+**The conversion.** A script, run once on evalspace after you say so, with a
+backup of the folder. It splits `evalspace.org` by the layout and checks that
 a load of the folder builds what a load of the file builds: every block,
 field, place, id and order, the Library's order aside (question 1).
 **History converts with it**: each of its 1,354 versions is split the same
@@ -736,8 +736,8 @@ point 5).
   on the probe's 100k workspace (109,089 blocks, 244 files, 38.4 MB of
   Org): the model 181 MB, the lines of every placement and the last
   render's texts 157 MB more, 338 MB in all. The probe's main process held
-  a median of 330 MB at 100k (EA10). In showoff, 19 MB. A save's walk over
-  every heading takes 4 ms in showoff and 78 ms at 100k, about 0.8 s at a
+  a median of 330 MB at 100k (EA10). In evalspace, 19 MB. A save's walk over
+  every heading takes 4 ms in evalspace and 78 ms at 100k, about 0.8 s at a
   million blocks.
 - **Two more readers lean on the model.** The phone's snapshot is built
   from it after each pause (`buildSnapshot`, M2), and Copy and Duplicate
@@ -756,7 +756,7 @@ point 5).
 **Measured** (2026-10-29), each file rendered alone from the index, the
 median of five runs:
 
-| File | Showoff (6,661 blocks) | 100k |
+| File | Evalspace (6,661 blocks) | 100k |
 |---|---|---|
 | Today's month, `calendar/2026-10.org` | 37 KB, 4 ms | a few KB, 7 ms |
 | `home.org` | 47 KB, 5 ms | 9 ms |
@@ -819,19 +819,19 @@ question 2). Until then it is written whole, 10 s after the last save,
 from the writer's model.
 
 A case: you type a line in today's page and stop. Ten seconds later the
-Mac builds the snapshot. In showoff that takes the main process about
+Mac builds the snapshot. In evalspace that takes the main process about
 50 ms; at 100k about 0.7 s, and a click in that moment waits for it.
 
 - **Its own copy, kept until M6.** The model moves from the writer to the
   snapshot and stays current as today. Nothing gets slower. The main
-  process keeps the copy: 11 MB in showoff, 181 MB at 100k, about 1.8 GB
+  process keeps the copy: 11 MB in evalspace, 181 MB at 100k, about 1.8 GB
   at a million. The snapshot's 0.7 s at 100k stays on the main process.
   The least work.
 - **Read on a thread of its own at each build** (recommended). The
   snapshot is built on a worker thread from a read of the index, and
   written there. The main process holds nothing for it, and its 0.7 s at
   100k leaves the main process. Each build reads the whole graph again:
-  33 ms in showoff, about 1 s of another core at 100k, about 10 s at a
+  33 ms in evalspace, about 1 s of another core at 100k, about 10 s at a
   million, once after each pause; its memory is held while it builds,
   then freed. About a day more. A new way to break: the thread reads while
   the main process writes; SQLite gives each read one consistent state,
@@ -843,10 +843,10 @@ Either way the writer reads the index, so M6 only removes the snapshot.
 each build.
 
 **2. A save of the file you're writing.** A case: you add a row under a
-backlog item. The save writes `library/2026-10.org`, 1.2 MB in showoff.
+backlog item. The save writes `library/2026-10.org`, 1.2 MB in evalspace.
 
 - **Read again at each save.** Nothing is held. A save of the backlog's
-  month takes 63 ms in showoff, where today's writer takes 4; about
+  month takes 63 ms in evalspace, where today's writer takes 4; about
   200 ms for a month of 3 MB at a million blocks. The least work.
 - **The last files kept, brought up to date at each save** (recommended).
   The files the last saves wrote keep their read, and a save changes in
@@ -878,7 +878,7 @@ Serialization rule 1 and the decision of 2026-09-29 are amended in its
 commit. The page's month (The folder) reads the same time.
 
 **A node's file only when it says something** (your answer, 2026-10-29,
-after seeing showoff's folder: `library.org` and `calendar.org` "always
+after seeing evalspace's folder: `library.org` and `calendar.org` "always
 the same and virtually empty"). A file named for a node is written only
 while its drawer holds something beyond what a load would make anyway, and
 goes, as an emptied month does, when it no longer does:
@@ -889,7 +889,7 @@ goes, as an emptied month does, when it no longer does:
   load on every Mac, so no file has to keep it.
 - `library.org` goes too (your word, 2026-10-29: no file in the folder
   only to remember the Library's sort). The Library's default view becomes
-  Created, newest first, showoff's today, so showoff keeps nothing. A view
+  Created, newest first, evalspace's today, so evalspace keeps nothing. A view
   you change on the Library is kept in `.aleph/settings.json`, beside the
   workspace's name, emoji, colours and sidebar: hidden, synced with the
   folder, kept through an index rebuild and on a second Mac.
@@ -902,10 +902,10 @@ goes, as an emptied month does, when it no longer does:
 
 This amends question 2's answer (a file per node, 2026-10-28).
 
-**Showoff's files, once, outside the app.** The app reads and writes the
+**Evalspace's files, once, outside the app.** The app reads and writes the
 new form alone, with no path for a file an older build wrote (your rule of
 2026-10-13, said again 2026-10-29). When EA12c ships, a script run once
-from the scratchpad, with Aleph quit and a backup kept, puts showoff in
+from the scratchpad, with Aleph quit and a backup kept, puts evalspace in
 that form: it rewrites every drawer as the writer now writes it, gives
 2026 its date's id (nothing in the files points at its old one), and
 removes `calendar.org`, `library.org` (its sort is the new default) and
@@ -919,7 +919,7 @@ removes `calendar.org`, `library.org` (its sort is the new default) and
   more; ids are found across the folder (`org-id-extra-files`, and
   `org-id-update-id-locations` once: 7.7 s at 100k, about 80 s at a
   million); a row's creation time is shown from its id where its drawer
-  leaves `:CREATED:` out. Checked in batch Emacs on a copy of showoff.
+  leaves `:CREATED:` out. Checked in batch Emacs on a copy of evalspace.
   The first three came ahead, with the conversion (2026-10-29): the
   opener takes `home.org`, a file in a workspace folder Aleph knows opens
   read-only, and a link looks for its id in its own file, then in the
@@ -930,14 +930,14 @@ removes `calendar.org`, `library.org` (its sort is the new default) and
   trip leaves it as Aleph's file writes it.
 - **History's copy in the folder, in parts.** `.aleph/history.bundle` is
   written whole whenever History has a version it lacks: 5.5 MB for
-  showoff's 1,354 versions today, growing with every version, and iCloud
+  evalspace's 1,354 versions today, growing with every version, and iCloud
   uploads it whole each time. It becomes a bundle a month
   (`.aleph/history/2026-10.bundle`), each holding the versions since the one
   before, read in order by a new Mac. Filed as E20 in the audit.
 
 #### The build, EA12d (2026-11-04)
 
-Measured first, on showoff's History that day: 1,569 versions, 1,518 of
+Measured first, on evalspace's History that day: 1,569 versions, 1,518 of
 them in October; the bundle is 45 MB, since EA12a's per-file versions,
 and each write uploads all of it. November's versions alone bundle to
 1.6 MB in 0.07 s.
@@ -962,7 +962,7 @@ and each write uploads all of it. November's versions alone bundle to
   Mac's). A bundle that can't be read is never written over; an earlier
   one's heads count only once it has been read, so a write never names a
   commit the repo lacks.
-- **Showoff's conversion** (a scratchpad script, never committed): with
+- **Evalspace's conversion** (a scratchpad script, never committed): with
   Aleph quit, the repo cut at October's last version into
   `2026-10.bundle` and `2026-11.bundle`, checked by a repo rebuilt from
   them holding every ref, and `history.bundle` deleted. Another
@@ -982,7 +982,7 @@ and each write uploads all of it. November's versions alone bundle to
   nothing at its top level (question 1), and a toast naming a file the
   open left out, with the motion of LR1's toast.
 - **In Finder and Emacs**, the folder above. A word typed in today's page
-  writes `calendar/2026-10.org`, 34 KB in showoff, where each save writes
+  writes `calendar/2026-10.org`, 34 KB in evalspace, where each save writes
   2.2 MB today. A backlog item ticked writes `library/2026-10.org`, 1.2 MB,
   since every backlog item was made this month.
 

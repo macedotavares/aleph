@@ -1,4 +1,4 @@
-# Showoff's graph as projectGraph (services/graph.ts) builds it, approximately:
+# Evalspace's graph as projectGraph (services/graph.ts) builds it, approximately:
 # tagged blocks and the ends of kept links, one node per tag in use.
 import sqlite3, sys, json, re
 db = sqlite3.connect(sys.argv[1])

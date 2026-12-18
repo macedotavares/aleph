@@ -91,7 +91,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 ### Calendar
 
 - **Writes:** `*** 2026` / `**** 2026-09 September` / `***** 2026-09-24 Thursday`, Org's datetree names, found by the date they name (✅ 2026-10-14, `docs/plans/datetree-names.md`). Empty days are not written (`org/serialize.ts`). A new day, month or year goes in date order (change 6).
-- **Org:** `org-capture`'s `file+olp+datetree` target under `Root`/`Calendar` files into Aleph's days **(Org)**: checked in Org 9.8.7 on a copy of `showoff.org`, an existing day took the entry with no heading added, and a new one went between its neighbours.
+- **Org:** `org-capture`'s `file+olp+datetree` target under `Root`/`Calendar` files into Aleph's days **(Org)**: checked in Org 9.8.7 on a copy of `evalspace.org`, an existing day took the entry with no heading added, and a new one went between its neighbours.
 - **Before:** `**** September` / `***** 24`, where a lone "24" in agenda, refile or imenu carried no date, and Emacs could not capture into the calendar.
 
 ### What breaks after an Emacs edit
@@ -113,7 +113,7 @@ The file is valid Org. Headings, tags, TODO keywords, `CLOSED:`, drawers, `id:` 
 | 4 | ✅ 2026-09-28. Read `@`, `#` and `%` in tags (`org/heading-tags.ts:17`). | One regex and a test. | Nothing. Stops a silent loss. |
 | 5 | ✅ 2026-09-28. Load a link-only heading with children as a wrapper. | A lookahead in `main/org-sync/load.ts:551-573`. | Those headings gain a drawer and keep their children. |
 | 6 | ✅ 2026-09-28. Insert calendar blocks in date order, and sort existing ones in a load pass. | Small. | Days reorder once. |
-| 7 | ✅ 2026-10-11 (autopilot). Give a user key that matches an Org or Aleph reserved name, ignoring case, the `slug@1a2b3c4d` form the reader already resolves (`org/slugify.ts`). The list, your answer of 2026-10-08 (the wider one), is Org 9.8.7's own: `org-special-properties`, `org-default-properties` and `org-effort-property` (`ORG_PROPERTY_KEYS`, `org/types.ts`), with Aleph's `RESERVED_KEYS`. A file from before keeps its plain key until the line is written again; both read. | Small. | Those keys' lines, once. None of `showoff.org`'s 24 fields match. |
+| 7 | ✅ 2026-10-11 (autopilot). Give a user key that matches an Org or Aleph reserved name, ignoring case, the `slug@1a2b3c4d` form the reader already resolves (`org/slugify.ts`). The list, your answer of 2026-10-08 (the wider one), is Org 9.8.7's own: `org-special-properties`, `org-default-properties` and `org-effort-property` (`ORG_PROPERTY_KEYS`, `org/types.ts`), with Aleph's `RESERVED_KEYS`. A file from before keeps its plain key until the line is written again; both read. | Small. | Those keys' lines, once. None of `evalspace.org`'s 24 fields match. |
 | 8 | ✅ 2026-09-28. Write `:REQUIRED:` as drawer keys, and read both forms. | Small. | `:REQUIRED:` lines, once. |
 
 ## Decisions for the user

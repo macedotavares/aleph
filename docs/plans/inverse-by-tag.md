@@ -19,7 +19,7 @@ field-wide `:INVERSE:` and `:PART_OF:` this refines.
   until one is switched off; per-tag lines in the definition's drawer,
   written only where a tag differs, read in batch Emacs; the settings a
   small table in the field's settings, a row per tag that carries it;
-  showoff's fields keep their meaning with no conversion.
+  evalspace's fields keep their meaning with no conversion.
 
 ## Today
 

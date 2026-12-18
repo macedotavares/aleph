@@ -223,7 +223,7 @@ build again. Two indexes are on disk while the worker runs.
   moved by another tab does (LR1, design system Motion).
 - **A new build**: the window opens as fast as a launch with no new build.
   When the load's rules changed, a core works behind it for the rebuild's
-  length (seconds at showoff's size, about three minutes at a million
+  length (seconds at evalspace's size, about three minutes at a million
   blocks), and what the new rules repair appears once it is done, as an
   edit from outside does. Nothing on screen says it runs: the work has no
   effect you wait for. The log says when it started and swapped.
@@ -308,7 +308,7 @@ the window waits while it does. It reverses P1's answer of 2026-09-30 (a
 new build rebuilds).
 
 **What you see today.** The first open after each build rebuilds:
-3.6 s busy at showoff's size where a kept open takes 2.2 s, 17.4 s at 100k,
+3.6 s busy at evalspace's size where a kept open takes 2.2 s, 17.4 s at 100k,
 about three minutes at a million.
 
 **A scenario.** A typo fixed in a Settings label, then a repair pass added
@@ -409,7 +409,7 @@ million blocks, the second minutes of a core after every build.
     trash holds them. Each full load added one copy per row of the
     template, kept in `.aleph/trash.org`; every live reload was a full
     load until this stage. The broadcast now leaves a trashed row alone.
-    Showoff's trash held none.
+    Evalspace's trash held none.
   - **The Library filed new rows in id order**; it files them in the
     file's order, which a reload can follow.
 - **Tests**: `reload.test.ts` (each of 20 edits on six seeds, the corpus
@@ -428,7 +428,7 @@ million blocks, the second minutes of a core after every build.
 
 A scratch probe of this stage's gestures (`<size>-ea11` in
 `audit/results/`), from a build kept apart at 9c4cabe0, on a copy of
-showoff (5,927 blocks) and on workspaces grown from it to 28,015 and
+evalspace (5,927 blocks) and on workspaces grown from it to 28,015 and
 50,103 blocks; against EA10's run of 2026-10-27 (`<size>-ea10`: 5,909,
 25,848 and 51,358 blocks). The build predates two later savings: the
 session no longer scans both texts again for the toast (5015c5a2, about a

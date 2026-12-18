@@ -20,7 +20,7 @@ export const RELATED_CONFIG = {
   /** A block with less text of its own than this is no suggestion. */
   minCandidateChars: 12,
   /**
-   * The lowest score listed. On showoff the best unrelated block reaches
+   * The lowest score listed. On evalspace the best unrelated block reaches
    * 0.85 to 0.88 by chance, so at 0.88 about 3 pages in 10 list nothing,
    * and a few true lists go with the junk: Miguel's choice of 2026-11-16
    * (docs/plans/related-blocks.md, RB1b).
@@ -29,7 +29,7 @@ export const RELATED_CONFIG = {
   /**
    * A page whose own text and rows hold fewer characters asks for nothing:
    * a few words' vector sits near anything holding them, so a short page's
-   * list is noise however near it scores. Set on showoff with
+   * list is noise however near it scores. Set on evalspace with
    * `related-eval --summary` (docs/plans/related-blocks.md, RB1b).
    */
   minQueryChars: 48,

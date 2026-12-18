@@ -41,7 +41,7 @@ A row either is a node or mentions one.
 
 1. **A link with rows of its own under it draws round, as a link, and is no
    place of its node** (Marta on 19 November with "dsfsdf" under her). It
-   reverses last night's build; 14 rows in showoff lose that diamond.
+   reverses last night's build; 14 rows in evalspace lose that diamond.
 2. **A node made with @ + Create alone on a row, left untagged, always has a
    Library entry.** A row you type is its node's home; a node made with @
    has none, so the Library is its home until it's deleted. It reverses last
@@ -160,7 +160,7 @@ A row either is a node or mentions one.
   dev-stage files), run after your Aleph has the new build, so its reload
   keeps them. Alvalade would be filed by its field anyway.
 
-## What changes in showoff (measured 2026-11-19, 14:05)
+## What changes in evalspace (measured 2026-11-19, 14:05)
 
 - 23 nodes with one row that fields also hold become clones on that row,
   all tagged but Alvalade: Phase 1 (842 items hold it as iniciativa),
@@ -320,7 +320,7 @@ drew as a plain row.
 - **A link-only row** is a row whose whole text is one link to a node,
   outside the Library's top level, with no tag, field, note or task box of
   its own. Rows under it are allowed: they are its notes. A code block is
-  never one. In showoff all 23 such rows qualify.
+  never one. In evalspace all 23 such rows qualify.
 - **A day is never a clone.** Days, definitions, tags and anchors are never
   filed, and keep the older rule: only a reference placement with another
   place is a clone. A link-only row naming one stays a row holding a link.

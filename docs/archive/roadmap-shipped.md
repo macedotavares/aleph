@@ -1597,7 +1597,7 @@ and embeds what changed after each save. The model unloads after ten
 minutes idle. Search by meaning answers through two IPC channels; the box
 is S3's. Every block's document now builds in one pass (0.55 s at 100,000
 blocks, from 1.8 s), with the home-placement ordering written once. The
-app grew from 329 MB to 537 MB; `showoff.org`'s 2,429 blocks index in about
+app grew from 329 MB to 537 MB; `evalspace.org`'s 2,429 blocks index in about
 20 seconds.
 
 #### S2 — The embedding package and its index (M)
@@ -1614,7 +1614,7 @@ What shipped (`docs/plans/s1-semantic-evaluation.md`): `packages/embeddings`
 (the `Embedder` interface and an implementation on `onnxruntime-node` with
 the pure-JS tokenizer), the document builder
 (`services/semantic-documents.ts`) and an on-demand evaluation
-(`pnpm test:semantic`) over `showoff.org` and 38 queries. Searching by
+(`pnpm test:semantic`) over `evalspace.org` and 38 queries. Searching by
 meaning, granite-311m scored MRR 0.596, granite-97m 0.477, bekko-a8m 0.459,
 e5-small 0.391, keyword search 0.23; every fused ranking scored below
 meaning alone. The author picked bekko-a8m for its size and speed. A spike
@@ -1981,7 +1981,7 @@ are gone. The walk log is the activity log: `activity.db`, its events in
 `activity_events` (log migration v04, which drops `kept_walks` and
 `discarded_walks`), its switch Settings › Storage › Record activity
 (`recordActivity`). The author's five old trails, their stop lines and the
-`trail` tag left `showoff.org` through `pnpm backlog apply`'s `trash` op,
+`trail` tag left `evalspace.org` through `pnpm backlog apply`'s `trash` op,
 and their `walks.db` moved to `activity.db` by a one-off, with no app code
 for the old name.
 
@@ -2106,10 +2106,10 @@ folder "restorable almost whole".
 - **Settings belong to the workspace.** A new workspace starts with the
   open one's settings, then keeps its own.
 - **In app data still**: what rebuilds (the index, under a second on
-  `showoff.org`; the vectors, about 20 s) and what belongs to the machine
+  `evalspace.org`; the vectors, about 20 s) and what belongs to the machine
   (recents, window state, recovery files, the lock).
 - **Today's state moves by a one-off script**, dry-run on a copy first:
-  `showoff`'s settings, History and the SQLite-only conveniences, under
+  `evalspace`'s settings, History and the SQLite-only conveniences, under
   the standing rule against product code for dev-stage state. How the
   friend's build moves is the plan's question.
 - CLAUDE.md's "only local conveniences (the trash list, graph positions)
@@ -2146,7 +2146,7 @@ with its title, its text as runs the desktop has already read, its rows as
 the desktop lists them, its tags, fields, note and task state, and every
 search node's results, equal to the snapshot a fresh load of the file
 builds. It is written 10 s after the last save, at most a minute after the
-first save it hasn't taken, and at quit. On showoff it is 2.78 MB, built
+first save it hasn't taken, and at quit. On evalspace it is 2.78 MB, built
 and written in about 65 ms, its 61 searches about half a second spread
 over the event loop. A capture is `captures/<id>.json`, filed at the end
 of its day with its id and time, the day made in date order if needed, and
@@ -2160,12 +2160,12 @@ it. Built by two agents at once, the snapshot and the filer.
 
 Moved from `docs/roadmap.md`'s phase 2 when they shipped:
 
-2. **M1 — Spike** (S). The snapshot of `showoff.org` read on the phone
+2. **M1 — Spike** (S). The snapshot of `evalspace.org` read on the phone
    from iCloud Drive (its size and the time to write it measured in M2:
    2.78 MB, built and written in about 65 ms), whether its temporary file
    uploads too, and a capture file written on the phone reaching the Mac.
    Needs Xcode and the Developer Program. Planned 2026-10-21
-   ([`plans/m1-spike.md`](./plans/m1-spike.md)): a copy of showoff in
+   ([`plans/m1-spike.md`](./plans/m1-spike.md)): a copy of evalspace in
    iCloud Drive, the folder picked in Files, and its code the start of
    `packages/mobile`.
 4. **M3 — Read** (M–L). The SwiftUI app over the snapshot: Home, Calendar,
@@ -2189,8 +2189,8 @@ taken from the Mac (`plans/m3-read.md`). M4's sheet takes one row, its
 `#words` as tags, a note and a box, and each day shows its captures until
 a snapshot holds them (`plans/m4-capture.md`). The contract is held by two
 fixtures in `packages/shared/fixtures/`. The deferred measurements (ten
-writes, cellular, airplane mode, eviction) wait in Diagnostics. showoff
-moved into `iCloud Drive/showoff` the same evening, which ended V2.
+writes, cellular, airplane mode, eviction) wait in Diagnostics. evalspace
+moved into `iCloud Drive/evalspace` the same evening, which ended V2.
 
 ## Phase 1, P4 — the instant row move (✅ shipped 2026-10-26)
 
@@ -2587,7 +2587,7 @@ Rationale:
 - **Semantic search near the end.** S3 takes in the open global-search items
   (fuzziness, weighting, grouping), so global search is reworked once, there.
   S1 shipped 2026-09-30, on a query set written blind against
-  `showoff.org`.
+  `evalspace.org`.
 - **P2 and P3 after the features** (✅ shipped 2026-10-05; the rationale is
   archived).
 - **U3b** (✅ shipped 2026-10-05; its rationale is archived).
@@ -2899,7 +2899,7 @@ the Emacs companion shows a row's creation from its id (EA12d). A typed
 word writes 43 KB at every size where it wrote the whole file, 19 MB at
 50k; a save to a day's file takes 9 to 38 ms at every size; the main
 process's heap at 50k fell from 168 to 39 MB; a History write sends a
-month's versions, 1.6 MB in showoff where 45.3 MB. Showoff was converted
+month's versions, 1.6 MB in evalspace where 45.3 MB. Evalspace was converted
 at each part's end. Found on the way: a launch in another time zone moved
 the files' times, fixed the same day by the workspace's home zone. EA12
 shipped 2026-11-04.
@@ -3147,7 +3147,7 @@ models come out:
   MIT or Apache 2.0.
 - In the UI: a separate semantic mode, or one hybrid search box? The brief
   suggests one box. **Answered 2026-09-30: one hybrid box.**
-- What one document is. The query set (`showoff.queries.json`, 2026-09-30)
+- What one document is. The query set (`evalspace.queries.json`, 2026-09-30)
   assumes a block's heading and note. Six of its 30 queries need the
   parent's heading (a fact under Mãe, a reading note under its book), two the
   field values (a director, a reading status); a recipe's rows sit under
@@ -3471,8 +3471,8 @@ activity log stays in app data. Its write-up is archived
 ([`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md)), the plan
 is [`plans/v2-self-contained-workspace.md`](./plans/v2-self-contained-workspace.md).
 The move into iCloud Drive that ends it was made on 2026-10-21, once M1
-showed the setup works: `iCloud Drive/showoff`, with a link at
-`~/Documents/showoff` until every script and session reads the new path.
+showed the setup works: `iCloud Drive/evalspace`, with a link at
+`~/Documents/evalspace` until every script and session reads the new path.
 
 ### Versioning and history
 

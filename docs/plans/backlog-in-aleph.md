@@ -93,7 +93,7 @@ Shipped this week (`#backlog`, done, changed in the last 7 days).
 
 A one-off script, kept in the scratchpad: it reads `TASKS.md` and writes
 the subtree, the six tags and the four fields into a copy of
-`showoff.org`.
+`evalspace.org`.
 
 1. Built and run against the copy, loaded hidden in the packaged build
    (`ALEPH_BACKGROUND=1` and a throwaway `--user-data-dir`, the probe
@@ -103,7 +103,7 @@ the subtree, the six tags and the four fields into a copy of
    first save writes the copy back unchanged, which is the round trip.
 3. Then the live file: Aleph quit, the file compared with the copy's
    source (`cmp`), backed up, written, Aleph opened. Auto mode refuses
-   writes to `showoff.org`, so this step runs in Manual mode, or as one
+   writes to `evalspace.org`, so this step runs in Manual mode, or as one
    command you paste in Terminal.app.
 
 What moves: the open items of every area, Parked, and the current Next
@@ -156,7 +156,7 @@ below, Done, filled.)
 ## The port, prepared (2026-10-19)
 
 By the backlog autopilot, at your word (TASKS.md, Tests & tooling): the
-script, checked on a copy of `showoff.org`; its run on your workspace is
+script, checked on a copy of `evalspace.org`; its run on your workspace is
 yours.
 
 - **The script** is `packages/desktop/scripts/port-backlog.ts`, run as
@@ -263,7 +263,7 @@ item comes whole.
   code (`~[[id:…][X]]~`), and the link line to each loaded back as a
   block of its own, since a label's `[[` read as a nested link. The
   label's `[[` is escaped now (`link-label-escaping.md`, 2026-10-19).
-- **The check**: on a copy of `showoff.org` and then on the file itself,
+- **The check**: on a copy of `evalspace.org` and then on the file itself,
   every one of the 1,688 rows made holds the text, note, tag and dates
   meant; no heading the file had before changed; a save writes it back
   unchanged. The file went from 855 KB to 1.86 MB; Aleph's rebuild of

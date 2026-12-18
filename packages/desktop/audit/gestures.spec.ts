@@ -1,5 +1,5 @@
 // The efficiency audit's gestures (docs/plans/efficiency-audit.md, section B),
-// measured in order on one workspace: `AUDIT_WORKSPACE` (showoff by default),
+// measured in order on one workspace: `AUDIT_WORKSPACE` (evalspace by default),
 // its results under `AUDIT_LABEL`.
 //
 //   pnpm package && AUDIT_LABEL=6k pnpm efficiency

@@ -29,7 +29,7 @@ keyword only.
   holding most of its trigrams (a typo), by the share they hold, then
   `bm25()`. A query under three characters takes today's prefix search,
   since a trigram needs three. Measured before it is built: a typo set drawn
-  from `showoff.org` (a letter dropped, swapped or replaced, the accents
+  from `evalspace.org` (a letter dropped, swapped or replaced, the accents
   off), recall at 10 for today's search against this one, and the index's
   size and build time at 100,000 blocks.
 - **Inserting a link from a result.** Cmd+F opened while a row is being
@@ -167,7 +167,7 @@ from a result; and a separate item, finding text in notes.
   phrase is a substring), a tag holding it, every word somewhere, then a
   typo's trigrams, kept when a block holds a third of them or more. A typo's
   query matches most of a large workspace, so it runs last. Up to 12.
-- **The typo set**, drawn from `showoff.org` (a letter dropped, swapped or
+- **The typo set**, drawn from `evalspace.org` (a letter dropped, swapped or
   replaced, the accents off): the right block in the top 10 for 4 of 64
   typos with the old search (the four accent ones), 47 of 64 with Matches.
 - **`search_fts`** (V31) reads text and note from `blocks`; its triggers rest
@@ -223,12 +223,12 @@ TASKS.md, Search: "Cmd+F's By meaning returns results unrelated to the
 query", and your word the same day: Matches and By meaning become one
 list.
 
-**The graded set.** 21 searches on `showoff.org`'s own topics, Portuguese
+**The graded set.** 21 searches on `evalspace.org`'s own topics, Portuguese
 and English, several across a language, a short note, slang. Under each,
 what both halves found (each one's top 6), each result once, in no
 particular order, marked by you: 109 wrong, 110 right. Kept out of the
-repo, as S1's queries are: `showoff.meaning-queries.json` and the marked
-page `showoff.meaning-graded.md` at the root, both gitignored.
+repo, as S1's queries are: `evalspace.meaning-queries.json` and the marked
+page `evalspace.meaning-graded.md` at the root, both gitignored.
 
 **What it showed.** The noise was mostly the text half: of its results,
 42 of 109 right, its first right in 10 searches of 21; its typo tier lets
@@ -279,7 +279,7 @@ word, which the word lift already counts.
 **Names first** (2026-10-20, TASKS.md, Search, your search for Noemi
 Sandoval). Typed a letter at a time, "n" to "noemi sando", the list showed
 her only at "noemi", fifth, and first at "noemi sando". Replayed on a copy
-of `showoff.org` with the app's stored vectors, the text search ranked her
+of `evalspace.org` with the app's stored vectors, the text search ranked her
 first from "noe" on, and the merge dropped her: for a name or a fragment,
 granite-97m's cosines sit in a flat band ("noe": "iansd" 0.843, Noemi
 Sandoval 0.788, 207th by meaning), a word half typed earns no lift (whole
@@ -294,7 +294,7 @@ first (in words, then letters), the one edited last breaking a tie. Then
 the one list as before. The same from one or two letters, ahead of the
 prefix search. They come from `blocks_fts` with FTS5's start-of-column
 prefix (`^ "noemi san" *`), accents off, under a millisecond on
-`showoff.org`; years, months, days, Date and Number values (as the prefix
+`evalspace.org`; years, months, days, Date and Number values (as the prefix
 search leaves them), anchors, containers and code blocks name nothing.
 
 | | names first | today | rank fusion (RRF, k 10 / 60) |

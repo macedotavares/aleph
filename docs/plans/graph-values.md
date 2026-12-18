@@ -20,7 +20,7 @@ Planned 2026-11-12; questions at the end.
 Every value is a block (spec §5.5, Values are nodes), and the Graph's rule
 draws every block at either end of a link (§12.2), a field value's line
 from its row among them (§12.3). So each value is a node with a line to
-its row. Measured on showoff's index, 2026-11-12:
+its row. Measured on evalspace's index, 2026-11-12:
 
 | | Nodes | Lines to their rows |
 |---|---|---|
@@ -45,12 +45,12 @@ Your two suggestions, "values that connect to nothing else" and "values
 altogether", name one set in Aleph. A value with no place of its own has
 one holder: picking a saved value another row uses files that value in the
 Library (`rebindPropertyValueRef`, `blocks.ts`), so a value two rows share
-is a placed block. In showoff all 598 unplaced values are leaves, and the
+is a placed block. In evalspace all 598 unplaced values are leaves, and the
 model keeps it so. Two cases join something today and keep doing so:
 
 - **A value whose text links elsewhere**, "Directed by [[Chen Ka-wing]]"
   (§5.5): the link counts as the row's.
-- **A link into a value from another row**: rare (showoff has none).
+- **A link into a value from another row**: rare (evalspace has none).
 
 ## The shape
 
@@ -126,7 +126,7 @@ place pinned, and the visible layout settles again.
   tags, off by default, hiding the options and their lines as Show days
   does its days; "Show in graph" on an option turns it on, and the Graph's
   search finds options.
-- **Measured** on a copy of showoff's index: 2,518 nodes and 4,872 lines
+- **Measured** on a copy of evalspace's index: 2,518 nodes and 4,872 lines
   before, 1,920 and 4,274 after; 598 values folded; 18 options with 1,109
   lines, hidden until Show options. The first settle's build took 68 ms.
 - **Checked by** `graph-data.test.ts` (a value's links from its row, a

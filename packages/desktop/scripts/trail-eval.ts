@@ -10,7 +10,7 @@
 // a hop walked lately costs here what any other does.
 //
 //   pnpm trail-eval --workspace ~/Library/Application\ Support/Aleph/workspaces/<key>
-//     --pairs ../../showoff.trails.json [--scale 10] [--side 300] [--per-block 3]
+//     --pairs ../../evalspace.trails.json [--scale 10] [--side 300] [--per-block 3]
 //
 // The pairs file is a JSON list of [X, Y], each a block id, an aleph://id/
 // link or a heading's text.

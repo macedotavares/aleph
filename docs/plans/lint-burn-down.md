@@ -240,7 +240,7 @@ About 5.5 minutes a run with the typing steps of run 3 added. Read `frames`, `ga
 columns from `audit/results/`; `pnpm test:budgets --read` for the verdict.
 
 **2. The Graph bundles** (`audit/graph`, one-time set-up in its README: `npm install`,
-`export_showoff.py`, `gen.mjs` for 100000 and 1000000, `./build.sh`; the bundles
+`export_evalspace.py`, `gen.mjs` for 100000 and 1000000, `./build.sh`; the bundles
 import `src/lib` directly, so a build per tree covers the lib files):
 
 | Covers | Command, from `packages/desktop/audit/graph`, 1,000,000 nodes unless noted |

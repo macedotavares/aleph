@@ -69,7 +69,7 @@ Later the same night, H2's Decide first:
 
 ## Measured (2026-10-07)
 
-On a 25 MB file of 104,000 blocks (`showoff.org` 36 times, with its IDs
+On a 25 MB file of 104,000 blocks (`evalspace.org` 36 times, with its IDs
 made unique), with the system's git 2.54, plumbing commits from a script:
 
 | What | Cost |
@@ -79,7 +79,7 @@ made unique), with the system's git 2.54, plumbing commits from a script:
 | The same, after `git repack -ad` | 16 MB, the repack taking 4.8 s |
 | A past version's text read back (`cat-file`) | 40 ms |
 | A commit's blocks found by message (`log --grep -F`) | under 10 ms |
-| Which blocks changed: scan the new text by `:ID:` and compare | 163 ms (4 ms on `showoff.org`'s 2,900) |
+| Which blocks changed: scan the new text by `:ID:` and compare | 163 ms (4 ms on `evalspace.org`'s 2,900) |
 
 isomorphic-git is out: it can't repack with deltas, so each version would
 cost about 9 MB on disk for good at that size.

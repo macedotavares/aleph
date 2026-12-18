@@ -19,7 +19,7 @@ offer them an alternative." (filed 2026-10-18), with your answers:
 
 ## The measure
 
-On the packaged build, hidden, with a copy of `showoff.org`:
+On the packaged build, hidden, with a copy of `evalspace.org`:
 
 | Step | Rows the step reveals (the count below) | Rows on screen after | Window frozen | Scroll frames after (p95) |
 |---|---|---|---|---|

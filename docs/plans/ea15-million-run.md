@@ -38,10 +38,10 @@ Grown on 2026-12-03 with [`scripts/grow-workspace.ts`](../../packages/desktop/sc
 | Grown by | `pnpm grow-workspace --from /private/tmp/claude-501/aleph-million/source --blocks 1000000 --history 100 --out …/1m`, in 18.5 minutes (11:01 to 11:20), under the measuring lock |
 | Checked | a scratch build of main at 39b0da20 opened a copy of it with no index and ran the rename probe on it, 11:21 to 11:41: passed, no quit, nothing apart; the folder itself is as grown |
 
-**Its source.** Showoff started a new History on 2026-12-02 and holds 1,850
+**Its source.** Evalspace started a new History on 2026-12-02 and holds 1,850
 blocks since, so the million is grown from the budgets' small copy
-(`~/.aleph-budgets/small`, showoff as of 2026-11-27, 9,851 blocks), the copy
-the budgets' two sizes are made from, with showoff's History of 2026-10-08 to
+(`~/.aleph-budgets/small`, evalspace as of 2026-11-27, 9,851 blocks), the copy
+the budgets' two sizes are made from, with evalspace's History of 2026-10-08 to
 2026-12-01 beside it (4,015 versions, kept in a scratch copy of the folder
 made 2026-12-01). The million is then the third size of the budgets' line,
 and its History's last 100 versions run from 2026-11-27 to 2026-12-01. The

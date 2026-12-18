@@ -27,7 +27,7 @@ This file goes public with the code. It names no person, client or company from 
 - **Icons.** The production and dev icons and their exports live in `packages/desktop/build/` (`icon.icon`, `icon-dev.icon`, `exports/`). The Windows icon reads one export, unverified until a Windows build runs.
 - **The releases repository's one commit** carried an address the author no longer uses. It came from the GitHub account's default commit address: the commit was made through the contents API with no author given. It is now rewritten under GitHub's private address, and the release tags moved with it. Commits made through the API name their author from now on.
 - **Backups** are in `~/Documents/claude-backups/aleph-2026-12-18` (mirrors, bundle, stash, untracked files, issues, release files) and a zip of the folder.
-- **`showoff`** is the author's own large evaluation workspace and its generator (kept out of git). 95 tracked files mention it, 62 of them plans, plus the defaults of three scripts. Phase 1 renames the term to a generic one and makes the scripts take `--workspace`.
+- **`evalspace`** is the author's own large evaluation workspace and its generator (kept out of git). 95 tracked files mention it, 62 of them plans, plus the defaults of three scripts. Phase 1 renames the term to a generic one and makes the scripts take `--workspace`.
 
 ## Phases 1 to 4, as they ran (2026-12-18)
 

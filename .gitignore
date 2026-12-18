@@ -51,14 +51,14 @@ pnpm-debug.log*
 
 # Test workspace files at repo root
 /*.org
-# The search evaluation's queries, written against showoff.org (S1)
-/showoff.queries.json
-# Cmd+F's By meaning, graded against showoff.org (TASKS.md, Search, 2026-10-14)
-/showoff.meaning-queries.json
-/showoff.meaning-graded.md
-# The trail evaluation's pairs, named from showoff.org (TQ2)
-/showoff.trails.json
-/showoff-generator/
+# The search evaluation's queries, written against evalspace.org (S1)
+/evalspace.queries.json
+# Cmd+F's By meaning, graded against evalspace.org (TASKS.md, Search, 2026-10-14)
+/evalspace.meaning-queries.json
+/evalspace.meaning-graded.md
+# The trail evaluation's pairs, named from evalspace.org (TQ2)
+/evalspace.trails.json
+/evalspace-generator/
 
 # Icon-font build cache (5.4 MB; regenerated on demand)
 packages/desktop/src/assets/fonts/.full-font-cache.woff2

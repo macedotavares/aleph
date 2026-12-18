@@ -389,7 +389,7 @@ Create [library-filter.spec.ts](../../packages/desktop/audit/library-filter.spec
 
 Write the results to `audit/results/<label>.json`.
 
-**Run:** grow 28,000- and 56,000-block folders into the scratchpad with `pnpm grow-workspace --from ~/Documents/showoff --blocks <n> --out <dir>`. The script only reads its source. Run with the model set aside, as the long-lists probe does:
+**Run:** grow 28,000- and 56,000-block folders into the scratchpad with `pnpm grow-workspace --from ~/Documents/evalspace --blocks <n> --out <dir>`. The script only reads its source. Run with the model set aside, as the long-lists probe does:
 ```
 AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=library-filter.spec.ts AUDIT_APP=<scratch build> AUDIT_WORKSPACE=<folder> AUDIT_LABEL=lf-28k pnpm efficiency
 ```

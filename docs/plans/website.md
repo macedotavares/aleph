@@ -256,7 +256,7 @@ Why: the visual system needs design judgement, and taste is hard to verify, so t
    - `SITE_URL` and `BASE_PATH`: `'https://macedotavares.github.io'` and `'/aleph'` until question 3's answer.
    - `REPO_URL = 'https://github.com/macedotavares/aleph'`.
    - `PROMPTS_COUNTED_FROM = '2026-10-01'`.
-   - `defaultWorkspace()`: `join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff')`, as `scripts/backlog.ts` reads it, with `--workspace` overriding.
+   - `defaultWorkspace()`: `join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/evalspace')`, as `scripts/backlog.ts` reads it, with `--workspace` overriding.
 3. `packages/site/astro.config.mjs`: `output: 'static'`, `site` and `base` from `site.config.ts`, `vite.server.fs.allow` set to the repository's `packages/` folder, no integrations. `packages/site/tsconfig.json` extends `astro/tsconfigs/strict`.
 4. `packages/site/src/styles/tokens.css`, in two parts with a header comment saying which is which:
    - First part: the shared declarations of decision 21, copied verbatim from the app's `:root`, its `@media (prefers-color-scheme: dark)`, `@media (min-resolution: 2dppx)` and `@media (prefers-reduced-motion: reduce)` blocks. Leave out any token the site doesn't use.

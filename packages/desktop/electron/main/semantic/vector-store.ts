@@ -3,7 +3,7 @@
 // `vectors.db` beside the workspace's index, a file no rebuild touches. Each
 // is kept twice: as int8 with one scale, which the worker holds and a search
 // scores, 388 bytes a block; and as float16, which a search reads back for
-// its best candidates to rank them as the float vectors would. On showoff's
+// its best candidates to rank them as the float vectors would. On evalspace's
 // vectors the int8 search alone keeps 95 to 97% of each top ten, and the
 // re-rank of its best 50 gives the float top ten exactly (2026-10-26). It
 // is a cache, derived from the index and the model: a different model or

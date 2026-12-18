@@ -75,7 +75,7 @@ The trash file holds 5 property headings, 15 more lines. 24 of the 27 files chan
 - The reader goes on reading `:PROPERTY:` drawers, calendar drawers with times, and `:TYPE: free` and `:MULTI: true`. History's older versions hold them, and so does a hand edit.
 - The phone, the snapshot's format and the website change nothing. The website parses with `@aleph/org` and reads the new shapes through it.
 - The index's tables stay as they are. One trigger joins them (decision D10).
-- Miguel's two other workspaces in app data (`Aleph-Notes`, the old `~/Documents/showoff`) are not converted. They read and write the new shapes. Their random-id days keep a drawer with `:ID:` alone.
+- Miguel's two other workspaces in app data (`Aleph-Notes`, the old `~/Documents/evalspace`) are not converted. They read and write the new shapes. Their random-id days keep a drawer with `:ID:` alone.
 
 **States and motion** (CLAUDE.md, Before Writing Any Code, step 6). Nothing new is drawn. What Miguel can notice:
 
@@ -662,7 +662,7 @@ Built 2026-11-25 on `claude/leaner-files`, Parts 1 to 3. Part 4 is the main sess
 - `readInPart` joins the pieces it keeps in the order they stand in the text (`282aa004`). The corpus's new file moved `part.test.ts`'s seeds, and its walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The walk fails the same way with main's reader.
 - The e2e spec's second part edits the tagged node's title (a letter typed) where the plan said to pick another status option: either save writes the holder's outline, and the title edit needs no picker.
 - `convert.mts --rehearsal` passes over the check for a running Aleph, so the rehearsal could write its copy while Miguel's Aleph ran on his folder. The real run has no such flag.
-- The probe's 28k folder is showoff grown by two copies, 27,532 blocks: the workspace grew since the ledger's 30,940.
+- The probe's 28k folder is evalspace grown by two copies, 27,532 blocks: the workspace grew since the ledger's 30,940.
 
 **Checks.**
 - Typechecks clean. Org package 299 tests, shared `block-id` 6, the site 80.

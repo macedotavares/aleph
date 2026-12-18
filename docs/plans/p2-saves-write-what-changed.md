@@ -203,7 +203,7 @@ longer hashes to it was changed by something else: another editor, a sync
 service, `git`. Today a launch rebuilds from it without a word, and a save
 during a session overwrites it without a word. From P2, Aleph asks:
 
-> **"showoff.org" changed outside Aleph**
+> **"evalspace.org" changed outside Aleph**
 > It was changed after Aleph last saved it, by another app, a sync service
 > or git. *[When Aleph holds edits the file lacks:]* Aleph also has edits it
 > hasn't saved to it. The version you don't keep is saved in
@@ -299,7 +299,7 @@ Aleph wrote it.
 - Edit the file in another editor while Aleph runs, then type: the question
   appears, and each answer does what it says.
 - Quit: no divergence log.
-- `showoff.org`, after a session of ordinary edits: the file equals a full
+- `evalspace.org`, after a session of ordinary edits: the file equals a full
   render.
 
 ## As built (2026-10-05)

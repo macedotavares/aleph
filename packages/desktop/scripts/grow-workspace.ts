@@ -2,7 +2,7 @@
 // A workspace grown from another, for the efficiency audit's sizes
 // (docs/plans/efficiency-audit.md, EA1, section C).
 //
-//   pnpm grow-workspace --from ~/Documents/showoff --blocks 25000 --out <dir> [--history [N]] [--long-list <rows>]
+//   pnpm grow-workspace --from ~/Documents/evalspace --blocks 25000 --out <dir> [--history [N]] [--long-list <rows>]
 //
 // The grown workspace is the source with its content repeated: the
 // Library's rows and the calendar's year are copied, each copy with ids of
@@ -393,7 +393,12 @@ function optionsOf(args: string[]): Options {
     const i = args.indexOf(`--${name}`)
     return i === -1 ? undefined : args[i + 1]
   }
-  const from = resolve((arg('from') ?? '~/Documents/showoff').replace(/^~/, homedir()))
+  const given = arg('from') ?? process.env['ALEPH_WORKSPACE']
+  if (!given) {
+    console.error('name the workspace to grow: --from <folder>, or set ALEPH_WORKSPACE')
+    process.exit(1)
+  }
+  const from = resolve(given.replace(/^~/, homedir()))
   const target = Number(arg('blocks'))
   const out = arg('out')
   const history = args.includes('--history') ? (Number.isInteger(Number(arg('history'))) ? Number(arg('history')) : Infinity) : null

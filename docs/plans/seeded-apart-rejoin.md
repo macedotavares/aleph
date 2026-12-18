@@ -228,7 +228,7 @@ its tests, each ending with the attribution lines. Never `--no-verify`, never a
    `docs/test-audit.md` (before turning a test), `docs/quality/gates.md`,
    `docs/design-system.md` (Motion, D145), `docs/voice-and-words.md`.
 2. Check the live workspace still holds one desktop device:
-   `ls ~/Library/Mobile\ Documents/com~apple~CloudDocs/showoff/.aleph/devices` lists one
+   `ls ~/Library/Mobile\ Documents/com~apple~CloudDocs/evalspace/.aleph/devices` lists one
    folder (`8c389ab6-…` on 2026-12-06). Two or more: stop (section 7).
 3. Baseline, measured 2026-12-06 on a82285de:
    - `pnpm test:guarded electron/main/document/devices-seeded-apart.test.ts electron/main/document/devices-joining.test.ts electron/main/document/folder.test.ts`:

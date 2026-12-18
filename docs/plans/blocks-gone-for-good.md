@@ -717,7 +717,7 @@ script's path and the output.**
      the same for `document.db`. The app data folder is `~/Library/Application
      Support/Aleph/workspaces/9841541b0dedf272/`.
    - Copy the workspace's `.aleph/` into `<scratch>/ws/.aleph/`
-     (`showoff/.aleph/` in iCloud Drive).
+     (`evalspace/.aleph/` in iCloud Drive).
    - Run the script on `<scratch>/ad` and `<scratch>/ws`.
    - Expected: about 10 dead settings rows (3 `property_definitions`, 4
      `tag_colors`, 3 `block_search_queries`), 5 records, their trash rows, and

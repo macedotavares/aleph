@@ -14,7 +14,7 @@ day, both as recommended.
 ## Answered (Miguel, 2026-09-30)
 
 1. **Any copy of an answer counts as a hit.**
-2. **Long notes go in first**: 30 to 50 in `showoff.org`, and 6 to 8 blind
+2. **Long notes go in first**: 30 to 50 in `evalspace.org`, and 6 to 8 blind
    queries aimed inside them.
 
 Then a correction from you, the same day: "Aleph's notes don't even allow
@@ -61,14 +61,14 @@ retrieval; Qwen3-Embedding-0.6B and bge-m3, too heavy to ship.
 
 ## What the evaluation runs
 
-**The corpus** is `showoff.org`, loaded by the app's own loader into a fresh
+**The corpus** is `evalspace.org`, loaded by the app's own loader into a fresh
 index, so each block's text, ancestors, field values and FTS5 row are what
 the app has: 2,888 blocks. Besides the original content and the generated
 rows, 32 long items (e-mails, meeting transcripts, clippings, diary entries,
 reading notes; 9,500 words), each an outline under a heading that doesn't
 give its content away, written to agree with what the corpus already says.
 
-**The queries** are `showoff.queries.json`: 38 queries. The first 30: 21 in
+**The queries** are `evalspace.queries.json`: 38 queries. The first 30: 21 in
 Portuguese, 7 in English, 2 mixed; 12 cross a language, 6 need the parent's
 heading, 2 the field values, and one has no answer. q31 to q38, written
 blind by an evaluator agent the same day, each aim at one sentence deep
@@ -176,7 +176,7 @@ caller; S2 lands the real thing with the findings recorded here.
 2. **Long notes** (asked before the correction above). The corpus is mostly headlines: a median of five words,
    87 blocks with a body, 46 over forty words. Truncation at a model's
    window and a long note diluting its one relevant sentence go untested.
-   (a) Add 30 to 50 long notes to `showoff.org` with the generator (pasted
+   (a) Add 30 to 50 long notes to `evalspace.org` with the generator (pasted
    e-mails, meeting transcripts, clippings), and 6 to 8 queries aimed at one
    sentence inside them, written blind by an evaluator agent as the others
    were: one agent run. (b) Leave them out, and test long notes on your
@@ -211,7 +211,7 @@ about 200 MB more in the installer.
 
 ## Results (2026-09-30)
 
-Two runs on `showoff.org`: 2,888 blocks, 2,429 after every rule; 37
+Two runs on `evalspace.org`: 2,888 blocks, 2,429 after every rule; 37
 queries with answers and one without. The reports are in
 `packages/desktop/eval-results/` (gitignored): `…18-05-59` has every
 candidate and granite-97m unquantized, `…18-15-15` the four candidates with

@@ -44,7 +44,7 @@ E26 (SQLite's page cache at its default 2 MB) is to check: a write of 500,000
 rows by id took 15.4 s, 8.2 s with 64 MB.
 
 **The phone's snapshot is M6's.** `.aleph/snapshot.json` is 3.4 MB at
-showoff's size and is written whole after every pause in writing: about 600 MB
+evalspace's size and is written whole after every pause in writing: about 600 MB
 at a million. M6, next in the queue, retires it. EA15 measures it and leaves it
 out of the budgets.
 
@@ -62,7 +62,7 @@ The catalogue (`audit/gestures.spec.ts`) gains what was built since
 - the Graph: open, a drag, the local graph at depth 2;
 - a first open with no index, and a relaunch on the kept index, timed apart.
 
-**Sizes.** 6k, 25k and 100k grown from showoff as before, each with History
+**Sizes.** 6k, 25k and 100k grown from evalspace as before, each with History
 grown. Then a million, by hand, once: grown with the last 100 versions of
 History; opened with no index; relaunched on the kept index; the catalogue; a
 second session joining and taking; memory per process at every gesture's end.
@@ -340,7 +340,7 @@ saved, every kept search re-tests it, the document reads it again. EA15a's
 word typed in Phase 1 held the main process 18.5 s at 100k, 14.2 s of it
 the re-tests, and 529 s at 500k, where the save after it touched 843 files.
 
-**What showoff holds** (its index, 2026-11-19). 3,591 values name a node.
+**What evalspace holds** (its index, 2026-11-19). 3,591 values name a node.
 3,406 carry the node's name: Phase 1 is named by 842 of them, `terminado`
 by 906. 175 are Date values, whose stored text is the date ("2026-01-05"),
 read by the calendar, the date clauses and the Graph's day links; their
@@ -418,7 +418,7 @@ node, and the files catch up once the writes pause.
 A value shows its node as you type, as today; a list sorted or grouped by
 the field moves when the edit ends, as today. In Emacs, a file
 holding a value that names a renamed node shows the old name until the
-writes pause, a second or two in showoff. No new state or motion.
+writes pause, a second or two in evalspace. No new state or motion.
 
 **What holds it.**
 
@@ -442,7 +442,7 @@ writes one row; 2c the files catch up in steps (the writer's steps, the
 quit, the waits, the held files' bound). Work: L.
 
 **Part 2a, built 2026-11-19.** A label that follows its node is stored
-empty (migration v40: its triggers, and the 3,406 in showoff emptied at the
+empty (migration v40: its triggers, and the 3,406 in evalspace emptied at the
 open) and read from the node wherever it shows, sorts, groups, matches or
 is written (`services/value-labels.ts`). A name changed by any path (a
 typed rename once its edit ends, an undo, a reload, another device's take)
@@ -479,14 +479,14 @@ Found while building it:
   when the edit ends. They keep that moment: the holders are re-placed when
   the edit ends, so a sorted list doesn't move under your typing.
 - **A quit writes the catch-up as far as its 2 s hold allows**, the rest at
-  the next launch. In showoff it fits. In a workspace far larger, Emacs and
+  the next launch. In evalspace it fits. In a workspace far larger, Emacs and
   your other devices' copies of those files would show the old name until
   then; Aleph shows the new one everywhere.
 - **History's next version waits for the catch-up**, so no version holds a
   file half caught up: restoring one would read the old name as a label of
   your own.
 - **A label equal to an other name stays stored**, following that name's
-  edits as today. Three values in showoff.
+  edits as today. Three values in evalspace.
 
 **Part 2b, built 2026-11-19.** A rename writes the node's row alone:
 `relabelRename` rewrites the mentions and the trails' ends, and empties a
@@ -617,7 +617,7 @@ Found while building it:
   at each save of its text: `touchedFiles` names them, since its heading
   or line is in a holder's file. A rename of such a node many values name
   still touches all their files at once. Left as it was; the probe will say
-  whether showoff holds one.
+  whether evalspace holds one.
 - **Two tests fail on main as they did before this part.**
   `workspace-trash.test.ts`, "an idle check writes a trash file that lags
   the index": its second connection lacks `aleph_value_label`, which
@@ -627,7 +627,7 @@ Found while building it:
 
 **Part 2, probed 2026-11-20** (the plan's last check, on a build of dfba3b6d, a
 focused probe of the rename alone: `probe2c-` scripts in that night's scratchpad).
-At 100k blocks (103,436, grown from showoff's files), renaming `terminado`, the
+At 100k blocks (103,436, grown from evalspace's files), renaming `terminado`, the
 option 13,967 values name (the grower now copies the Library, so Phase 1 is
 copied with it and only 862 values name the original):
 
@@ -667,7 +667,7 @@ is the first suspect: `valueReadsOf`), are part 2's next work, before part 3.
   holders are behind, since the files differ from a render there until the
   catch-up.
 - **Still open: an edit made in Emacs to a holder's heading while it is
-  behind**, a few seconds in showoff, reloads the old name as a label of
+  behind**, a few seconds in evalspace, reloads the old name as a label of
   your own, since the reload reads that heading anew. So does an open that
   must rebuild from the files after a quit mid-catch-up (a time zone
   changed, an index that won't open). Both were open for the second before
@@ -685,7 +685,7 @@ Three bugs on main were found while checking this plan, each confirmed by a run,
 
 **What ran (the measurements of 2026-11-20, kept):**
 1. **Last night's 100k probe, read again by scope.** Build dfba3b6d, 103,436 blocks. Its saved counters (`probe2c-results/100k.json`).
-2. **The same probe at 28k, with CPU profiles.** Build c4558f24, 28,348 blocks grown from a copy of showoff, 3,746 holders.
+2. **The same probe at 28k, with CPU profiles.** Build c4558f24, 28,348 blocks grown from a copy of evalspace, 3,746 holders.
 3. **A bench of the writer alone.** A vitest file in a scratch worktree, never committed: the grown folder loaded, a full render standing in as every file's marked copy, the rename, then each step timed (its marks, its render, its UTF-8 bytes). At 28k (29,819 index blocks) and 56k (58,363), on main's code and on prototypes of the fixes below.
 4. **A prototype app at 56k.** It carried an early form of decisions 1, 2, 3, 4 and 8. 56,144 blocks, 7,490 holders, profiled. 249 unit tests in 17 files passed on it.
 5. **Encoding and reading the 11.1 MB Library month** under Aleph's own binary as Node (V8 15.2-electron, Node 24.20), and under Node 26.
@@ -699,7 +699,7 @@ Three bugs on main were found while checking this plan, each confirmed by a run,
 
 | | Holders | Held | Of it, the document's translator |
 |---|---|---|---|
-| showoff (14k) | 1,864 | 274 ms | 252 ms |
+| evalspace (14k) | 1,864 | 274 ms | 252 ms |
 | 28k | 3,746 | 548 ms | 510 ms of 779 ms busy (profile) |
 | 100k | 13,967 | 1,746 ms | 1,664 ms, in one task |
 | 56k, prototype | 7,490 | **72 ms** | 32 ms over the whole gesture |
@@ -754,7 +754,7 @@ Other measurements:
 - **C8: a file's first touch reads and cuts its copy.** About 1 ms a MB to read under Electron, and 0.7 to 1.8 ms a MB to cut.
 
 **Found on the way:**
-- **F1: a renamed option leaves tags.org stale.** A tag's task setting writes its field and options as links with their names (`serialize-data.ts`, `link()` reads the node's text). `touchedFiles` never reaches the tag, and the held file compares its globals only when `tags.org` renders. In showoff this is `#tarefa`'s `:TASK_DONE: [[id:…][terminado]]`. Seen on the 28k bench: `tags.org` differs from a full render after the catch-up.
+- **F1: a renamed option leaves tags.org stale.** A tag's task setting writes its field and options as links with their names (`serialize-data.ts`, `link()` reads the node's text). `touchedFiles` never reaches the tag, and the held file compares its globals only when `tags.org` renders. In evalspace this is `#tarefa`'s `:TASK_DONE: [[id:…][terminado]]`. Seen on the 28k bench: `tags.org` differs from a full render after the catch-up.
 - **F2: History's version scans files on the main process**, 237 ms over the 56k catch-up in runs of at most 35 ms. Within budget; watched at 100k.
 - **F3: `settle_labels` reads every value naming the node with a label of its own.** 78 ms at 56k with a cold cache.
 - **F4: a worktree outside the repo packages no `node_modules`** unless `npm_config_user_agent` names pnpm.
@@ -767,7 +767,7 @@ Other measurements:
 
 #### Goal and non-goals
 
-**Goal.** At 100k (showoff grown, the probe's rename of `terminado`, 13,967 holders):
+**Goal.** At 100k (evalspace grown, the probe's rename of `terminado`, 13,967 holders):
 - the main process's longest hold while typing is 250 ms or less;
 - its longest hold from the edit's end to the catch-up's last landing is 250 ms or less;
 - every catch-up step is 50 ms or less, counted from the step's start to its landing;
@@ -1129,7 +1129,7 @@ Work in a worktree of your own (docs/testing.md, Working in a worktree): `git wo
 | Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `Resources/app.asar.unpacked` present, and `save-bytes-worker.js` beside the main bundle | about 2 min | about 1.5 GB |
 | E2E (the harness sends every save through the pool, and after step 9 through the save thread) | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/link-label.spec.ts e2e/other-names.spec.ts e2e/tag-names.spec.ts e2e/history.spec.ts e2e/live-reload.spec.ts e2e/property-value-pills.spec.ts e2e/undo-gestures.spec.ts --workers=1`, once after step 8 and once after step 9 | all pass; the harness checks every save against a full render and every reload against a fresh load | about 3 min each | about 1 GB |
-| Probe at 28k | grow first: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k`, the copy made by `rsync` from the live folder without `.aleph/history`, `devices`, `document` and `snapshot.json`; then step 10's command | typing held under 100 ms; edit's end and catch-up held under 100 ms; every step under 50 ms (expect 15 to 35); no step "nothing to write"; no divergence; no trash lag | about 7 min | about 1 GB |
+| Probe at 28k | grow first: `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --out $SCRATCH/ws28k`, the copy made by `rsync` from the live folder without `.aleph/history`, `devices`, `document` and `snapshot.json`; then step 10's command | typing held under 100 ms; edit's end and catch-up held under 100 ms; every step under 50 ms (expect 15 to 35); no step "nothing to write"; no divergence; no trash lag | about 7 min | about 1 GB |
 | Probe at 56k | `--blocks 56000`, label `rename-56k` | typing under 120 ms (72 on the prototype); every step under 50 ms; the 11.2 MB month read in about 14 ms, cut in about 20, held steps about 187 holders and 30 to 45 ms | about 12 min | about 1.5 GB |
 | Probe at 100k | `--blocks 100000`, label `rename-100k`, only when `vm_stat` shows free plus inactive of 4 GB or more and no other heavy run | typing 250 ms or less (expect 150 to 200: the References' reads); edit's end and catch-up 250 ms or less; every step 50 ms or less (expect 35 to 45 on the 21.6 MB month, about 73 holders a step; its read about 26 ms, its cut about 39 ms) | about 25 min | about 2.5 GB |
 
@@ -1198,7 +1198,7 @@ For the main session to apply with you, once the piece is built:
 - After it: "While a node is listed, the names its holders' files may still hold are kept in `labels_behind_names` (migration v42: the name from before by the trigger, each name a render writes by the writer), and written out as `.aleph/labels-behind.json` by the computer that writes the files, before the files of each save and after the landing that clears a node. A label read from a file for a listed node follows it when it is one of those names (`followBehind`, `services/labels-behind.ts`): a load takes the note as `behind`, a reload reads the index's list and lists a rename it makes itself (`listBehind`). The index is what a load of the files with the note builds: `reload.test.ts` holds a reload to that, and `labels-catch-up.test.ts` a rebuild after a quit mid-catch-up."
 - In the writer's paragraph: "`touchedFiles` reaches a tag whose task setting names a changed block."
 
-**Part 2d, built 2026-11-20 and 21** (three runs by an executor on Fable, each checked by the session before it came to main: 43fcf48e, 91e7b6bc, 260d22cc, 8459617c, 59dd0143, 812befc0, 601db8f3, 66d1b8a3, e76149e0, 0c831f34, b5f9ce71, 0ba31db1, 837db369). Steps 1 to 10 as planned, with two corrections from the build written into the steps (step 5's read-ahead case, step 8's note assertion) and one from the review of run 2: the note is written before the trash file in `commit` too. The probe (`audit/rename.spec.ts`, `AUDIT_SPEC=rename.spec.ts`), renaming `terminado` on showoff grown, no divergence, no trash lag, no failed save thread and no step with nothing to write in any run:
+**Part 2d, built 2026-11-20 and 21** (three runs by an executor on Fable, each checked by the session before it came to main: 43fcf48e, 91e7b6bc, 260d22cc, 8459617c, 59dd0143, 812befc0, 601db8f3, 66d1b8a3, e76149e0, 0c831f34, b5f9ce71, 0ba31db1, 837db369). Steps 1 to 10 as planned, with two corrections from the build written into the steps (step 5's read-ahead case, step 8's note assertion) and one from the review of run 2: the note is written before the trash file in `commit` too. The probe (`audit/rename.spec.ts`, `AUDIT_SPEC=rename.spec.ts`), renaming `terminado` on evalspace grown, no divergence, no trash lag, no failed save thread and no step with nothing to write in any run:
 
 | | 28k (3,758 holders) | 56k (7,514), two runs | 100k (14,087) | Budget | Before part 2d at 100k |
 |---|---|---|---|---|---|
@@ -1280,7 +1280,7 @@ Every file equalled a full render at the end of each run, and `labels_behind` wa
 
 #### Goal and non-goals
 
-**Goal.** At 100k (showoff grown, the probe's rename of `terminado`):
+**Goal.** At 100k (evalspace grown, the probe's rename of `terminado`):
 - one rename lands the largest file 6 times or fewer and 150 MB or less in all (5 times and 126 MB on the prototype);
 - the main process's longest hold from the edit's end through History's version is 250 ms or less (72 ms on the prototype);
 - every catch-up step and every landing is 50 ms or less on the main process, the first rendered step included;
@@ -1577,7 +1577,7 @@ Work in a worktree of your own (docs/testing.md, Working in a worktree): `git wo
 | Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar.unpacked` present | about 2 min | about 1.5 GB |
 | E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/link-label.spec.ts e2e/other-names.spec.ts e2e/tag-names.spec.ts e2e/history.spec.ts e2e/live-reload.spec.ts e2e/property-value-pills.spec.ts e2e/undo-gestures.spec.ts --workers=1`, after step 4 | all pass | about 3 min | about 1 GB |
-| Probe at 28k | grow: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_SPEC=rename.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=rename-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | typing 100 ms or less; longest hold from the edit's end 100 ms or less; every step 35 ms or less; two or three landings of 20 ms or less; every file landed once or twice, 15 MB or less in all | 8 min | about 1 GB |
+| Probe at 28k | grow: `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_SPEC=rename.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=rename-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | typing 100 ms or less; longest hold from the edit's end 100 ms or less; every step 35 ms or less; two or three landings of 20 ms or less; every file landed once or twice, 15 MB or less in all | 8 min | about 1 GB |
 | Probe at 56k | `--blocks 56000` | typing 120 ms or less; hold 100 ms or less (54 on the prototype); steps median 22 to 24 ms, all 40 ms or less; first rendered step 25 ms or less; three or four landings of 30 ms or less; the largest file landed 3 times or fewer; about 31 MB in all on e58cb6fa's files, more on main's | 12 min | about 1.5 GB |
 | Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run; add `PROBE_PROFILE=1` | typing 250 ms or less; hold 250 ms or less (72); steps median about 25 ms; the largest file landed 6 times or fewer; 150 MB or less in all | 35 min | about 2.5 GB |
 
@@ -1627,7 +1627,7 @@ For the main session to apply with you, once the piece is built:
 
 **From the planning, for the runs** (2026-11-21). Executors by step: 1, 3, 4 and 5 fable/medium; 2 fable/high (the save path, and its session half joins two pieces that never ran together). About five hours in two runs: steps 1 to 3, ending on green tests; then steps 4 and 5 with the probes. Not measured: the cause of the 62 ms step at 100k (one sample, another agent's run beside it); the 180 ms step's cause beyond Part 2d's counters; the session's final code as one piece; the seven e2e specs on the prototype; a role lost (as opposed to handed over) with rows rendered and unwritten; anything on main since e58cb6fa, whose files are larger with `:CREATED:` on every heading (ae30b349); 500k and a million. Step 1 (F10) is filed as a critical bug of its own and may ship ahead of the rest.
 
-**Part 2e, built 2026-11-21** (two runs by an executor on Fable: be91c2f6, 43e7c370, 5d178630, 53086a64, 289967a2). Steps 1 to 5 as planned, with one correction from the build written into step 2 (the writer's bound of four files counts only the files no step holds). The seven e2e specs pass on the build with step 4 (97 tests). The probe (`audit/rename.spec.ts`), renaming `terminado` on showoff grown from the folder as it stood that day (7,142 blocks a copy, so 100,542 blocks at 100k where the prototype's run had 105,987): no divergence, no trash lag, no failed save thread and no step with nothing to write in any run.
+**Part 2e, built 2026-11-21** (two runs by an executor on Fable: be91c2f6, 43e7c370, 5d178630, 53086a64, 289967a2). Steps 1 to 5 as planned, with one correction from the build written into step 2 (the writer's bound of four files counts only the files no step holds). The seven e2e specs pass on the build with step 4 (97 tests). The probe (`audit/rename.spec.ts`), renaming `terminado` on evalspace grown from the folder as it stood that day (7,142 blocks a copy, so 100,542 blocks at 100k where the prototype's run had 105,987): no divergence, no trash lag, no failed save thread and no step with nothing to write in any run.
 
 | | 28k (3,854 holders) | 56k (7,706) | 100k (13,484), profiled | Budget | The prototype at 100k | Part 2d at 100k |
 |---|---|---|---|---|---|---|
@@ -1660,7 +1660,7 @@ One bug on main was found and confirmed by a test, and goes first (F12). One que
 #### Read and measured
 
 **What ran (2026-11-21, in a scratch worktree at 4b571cd4, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-3/results/`):**
-1. A new probe, `large-write.spec.ts` (in the results folder, modelled on `audit/rename.spec.ts`), on a scratch build of main at 28k (29,358 blocks), 56k (58,162) and 100k (101,368), showoff grown from the folder as it stood that day (7,789 blocks a copy). It drives seven gestures through the window and records, for each: every hold of the main process with its time, the peak of its memory, the counters' scopes and statements, and a CPU profile of the main process.
+1. A new probe, `large-write.spec.ts` (in the results folder, modelled on `audit/rename.spec.ts`), on a scratch build of main at 28k (29,358 blocks), 56k (58,162) and 100k (101,368), evalspace grown from the folder as it stood that day (7,789 blocks a copy). It drives seven gestures through the window and records, for each: every hold of the main process with its time, the peak of its memory, the counters' scopes and statements, and a CPU profile of the main process.
 2. A prototype (`prototype.patch`), probed in two builds: the first at 28k, 56k and 100k; the second, with the fixes the first run asked for, at 28k and 100k.
 3. Unit tests: F12's test fails on main's code and passes with its fix (`zz-f12.test.ts`); 15 test files of the touched areas ran on the prototype, 212 tests pass and one fails by a shortcut of the prototype that this plan replaces (decision 20).
 
@@ -1730,7 +1730,7 @@ How the numbers were taken: the counters on (`ALEPH_AUDIT=1`), a profiler sampli
 
 #### Goal and non-goals
 
-**Goal.** At 100k (showoff grown, the probe's seven gestures and the tag delete's undo and redo as one call each):
+**Goal.** At 100k (evalspace grown, the probe's seven gestures and the tag delete's undo and redo as one call each):
 - the main process's longest hold is 250 ms or less in every gesture (181 on the prototype);
 - a slice, its steps and its change set together, is 50 ms or less at its median and 100 ms at its slowest, the slice that commits aside;
 - a save that names more than 500 blocks or reaches more than 8 files costs the main process 50 ms or less, its job's fork aside (5 to 24 ms on the prototype);
@@ -1989,7 +1989,7 @@ Work in a worktree of your own (docs/testing.md, Working in a worktree): `git wo
 | Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` about 116 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 2 min | about 1.5 GB |
 | E2E | step 8's command, `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph` | all pass | about 4 min | about 1 GB |
-| Probe at 28k | the model set aside: `mv $SCRATCH/release/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/models-aside`. Grow: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`). Then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=lw-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | every gesture's longest hold 150 ms or less (55 to 111 on the prototype); the paste written in about 0.5 s; each large save 20 ms or less on the main process; the redo brings the rows back; `apart: 0` | 8 min | about 1 GB |
+| Probe at 28k | the model set aside: `mv $SCRATCH/release/mac-arm64/Aleph.app/Contents/Resources/models $SCRATCH/models-aside`. Grow: `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`). Then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=lw-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | every gesture's longest hold 150 ms or less (55 to 111 on the prototype); the paste written in about 0.5 s; each large save 20 ms or less on the main process; the redo brings the rows back; `apart: 0` | 8 min | about 1 GB |
 | Probe at 56k | `--blocks 56000` | longest hold 200 ms or less; the tag's delete (2,920 rows) in slices of 50 ms at their median; the log step 20 ms or less | 9 min | about 1.5 GB |
 | Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run | longest hold 250 ms or less (181); the paste 22 slices or so over about 0.7 s; the tag's delete (5,110 rows) about 5 s, its slices 50 ms at their median and 100 at their slowest, its commit about 120 ms; its save 30 ms or less on the main process and about 2.5 s in the job; the log step 20 ms or less (6); the tag's undo one call, to report (8 to 15 s estimated); `apart: 0` | 10 min | about 2.5 GB |
 
@@ -2040,7 +2040,7 @@ What you see today: you paste a thousand lines, the rows appear, and Aleph is fr
 
 With this part the work is cut into pieces of about 40 ms (a screen frame is 16 ms; a delay feels slow from about 100 ms), so the caret blinks and the window draws throughout. The work itself is as long: about 0.7 s for the paste and 5 s for the tag at 100,000 nodes. The question is what you can do in those seconds.
 
-Your case: showoff has 7,789 nodes and #bug is on 365 of them. A paste of 1,000 lines is written in about 0.4 s and #bug comes off in about 0.3 s. Both end before either option would show anything, so at your size the two look the same. They differ in a workspace ten times larger, or on a change ten times larger.
+Your case: evalspace has 7,789 nodes and #bug is on 365 of them. A paste of 1,000 lines is written in about 0.4 s and #bug comes off in about 0.3 s. Both end before either option would show anything, so at your size the two look the same. They differ in a workspace ten times larger, or on a change ten times larger.
 
 | | A. Block, and show progress | B. Keep the window working |
 |---|---|---|
@@ -2092,7 +2092,7 @@ For the main session to apply with you, once the part is built:
 
 The e2e specs of step 8 pass on the build with step 8, with `expansion-guard.spec.ts` and `blur-cleanup.spec.ts` added for the toast and the row's blur: 106 tests, 105 passing in the run and one (`selection.spec.ts`, a text drag past its line's start) failing once and passing three times alone.
 
-The probe (`audit/large-write.spec.ts`, search by meaning off, the counters and the profiler on), on showoff grown from the folder as it stood on 2026-11-22 (8,155 blocks a copy), with no divergence in any run (`apart: 0`, no `differs from a full render`, `lagged the index` or `found the index and the files apart` line):
+The probe (`audit/large-write.spec.ts`, search by meaning off, the counters and the profiler on), on evalspace grown from the folder as it stood on 2026-11-22 (8,155 blocks a copy), with no divergence in any run (`apart: 0`, no `differs from a full render`, `lagged the index` or `found the index and the files apart` line):
 
 | | 28k (30,940 blocks) | 56k (61,320) | 100k (106,890) | Budget | The prototype at 100k | Main at 100k |
 |---|---|---|---|---|---|---|
@@ -2131,14 +2131,14 @@ The calls above stand as written. Filed in the ledger: E33 and E25 fixed, E42 to
 
 A live reload is what Aleph does when a file of the workspace changes outside it: Emacs, `pnpm backlog apply`, iCloud bringing another version. Today it reads the whole file twice, hashes it three or four times, and then renders it whole again for the save that follows. The budgets are 250 ms for a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
 
-What changes for you: nothing you see at your size. The largest file of showoff is 1.4 MB, and a reload of it already takes under a tenth of a second. At 100,000 nodes, with a 19 MB Library month, a word changed in Emacs freezes Aleph for 2.9 s today and for about 0.2 s after this part. No migration, `LOAD_VERSION` stays, no new file in the folder. Desktop only.
+What changes for you: nothing you see at your size. The largest file of evalspace is 1.4 MB, and a reload of it already takes under a tenth of a second. At 100,000 nodes, with a 19 MB Library month, a word changed in Emacs freezes Aleph for 2.9 s today and for about 0.2 s after this part. No migration, `LOAD_VERSION` stays, no new file in the folder. Desktop only.
 
 One latent bug was found while testing the prototype and goes first (F13). No question blocks the build. Step 7 waits for part 3's write line and takes the answer to part 3's question about the window.
 
 #### Read and measured
 
 **What ran (2026-11-21 and 22, on a scratch export of main at 550f693e, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-4/results/`):**
-1. A new probe, `outside-reload.spec.ts` (modelled on `audit/rename.spec.ts` and part 3's `large-write.spec.ts`), on a scratch build of main, at 28k (30,810 blocks), 56k (61,062) and 100k (106,440), showoff grown from a copy of the folder as it stood. It changes the largest Library month from outside seven ways and records, for each: every hold of the main process, the peak of its memory, what it read and wrote, the counters' scopes and statements, the app's own lines, and a CPU profile. The file is `library/2026-10.org`: 5.4, 10.9 and 19.0 MB, with 14,508, 29,016 and 50,778 headings (8,960 of them pages at 100k).
+1. A new probe, `outside-reload.spec.ts` (modelled on `audit/rename.spec.ts` and part 3's `large-write.spec.ts`), on a scratch build of main, at 28k (30,810 blocks), 56k (61,062) and 100k (106,440), evalspace grown from a copy of the folder as it stood. It changes the largest Library month from outside seven ways and records, for each: every hold of the main process, the peak of its memory, what it read and wrote, the counters' scopes and statements, the app's own lines, and a CPU profile. The file is `library/2026-10.org`: 5.4, 10.9 and 19.0 MB, with 14,508, 29,016 and 50,778 headings (8,960 of them pages at 100k).
 2. A prototype (`prototype.patch`, 13 files), probed at the three sizes.
 3. A micro-bench of the cut under Aleph's own binary as Node (`cut-bench.mjs`, `cut-bench.txt`).
 4. Unit tests on the prototype: `reload.test.ts` whole (64 tests, its walk by file reading every changed file in part), a deeper run of that walk (400 seeds, up to 6 edits), and the session's, the writer's and the open's files (172 tests in 6 files, and 186 in 10 on an earlier state). `e2e/live-reload.spec.ts` on the prototype build: 7 pass, each reload checked against a fresh load (`ALEPH_VERIFY_RELOAD`).
@@ -2212,7 +2212,7 @@ How the numbers were taken: counters on (`ALEPH_AUDIT=1`), a profiler sampling e
 
 #### Goal and non-goals
 
-**Goal.** At 100k (showoff grown, the probe's cases on the 19 MB month):
+**Goal.** At 100k (evalspace grown, the probe's cases on the 19 MB month):
 - a word changed, a row added, 20 rows moved, the file at launch, and a word changed with an unsaved edit elsewhere: the main process's longest hold is 250 ms or less (192 to 267 on the prototype, read on the main process; step 6 moves the read out);
 - each of those reads 100 headings or fewer and one file, in one try;
 - the reload's peak heap stays under 200 MB (123 to 156);
@@ -2371,7 +2371,7 @@ Work in a worktree of your own (docs/testing.md): `git worktree add .claude/work
 | Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` about 116 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 1 min | about 1.5 GB |
 | E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/live-reload.spec.ts e2e/history.spec.ts --workers=1` | all pass | about 2 min | about 1 GB |
-| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`); grow with `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=or-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the five small cases hold 160 ms or less (91 to 159); each reads one file in one try; `apart: 0` | 8 min | about 1 GB |
+| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`); grow with `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=or-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the five small cases hold 160 ms or less (91 to 159); each reads one file in one try; `apart: 0` | 8 min | about 1 GB |
 | Probe at 56k | `--blocks 56000` | 270 ms or less (127 to 265), read on the main process (10.9 MB is under the bound) | 9 min | about 1.5 GB |
 | Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run | the five small cases 250 ms or less, the 19 MB file read in the jobs process, the fork a hold of its own; the older file and the newer one in slices of 50 ms at their median; `apart: 0` | 14 min | about 2.5 GB |
 | The page case | the 100k probe with `PROBE_PAGE=1 PROBE_ONLY=page` | to report (1,697 ms on the prototype) | 3 min | |
@@ -2427,7 +2427,7 @@ For the main session to apply with you, once the part is built:
 
 **Part 4, built 2026-11-22** (six runs by an executor on Fable: 88471b12, 67ef3054, c1e50262, 9e422879, ae8c593d, 79c77374, 24411435, ba13d896, and this write-up). Steps 1 to 8 as planned. The small cases meet every goal at every size. A change of thousands of headings met two stop conditions at 100k, both in step 7, and holds past the budget in four more places: they are part 4b, below.
 
-The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on), on showoff grown from the folder as it stood on 2026-11-22 (8,175 blocks a copy), `library/2026-10.org` at 5.5, 10.9 and 19.1 MB with 14,572, 29,144 and 51,002 headings, with no divergence in any run (`apart: 0`). The main process's longest hold, ms:
+The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on), on evalspace grown from the folder as it stood on 2026-11-22 (8,175 blocks a copy), `library/2026-10.org` at 5.5, 10.9 and 19.1 MB with 14,572, 29,144 and 51,002 headings, with no divergence in any run (`apart: 0`). The main process's longest hold, ms:
 
 | | 28k (31,004 blocks) | 56k (61,448) | 100k (107,114) | Budget | Main before, at 100k |
 |---|---|---|---|---|---|
@@ -2485,7 +2485,7 @@ No question blocks the build. Steps 1 to 6 are prototyped and measured; step 7 h
 
 **What ran (2026-11-22, in a scratch worktree of main at 2ebac431, before part 5b's commits, removed after; results kept in the session's scratchpad, `ea15b-4b/results/`):**
 1. Part 4's own profiles and holds at 100k (`ea15b-4-run6/results/`), read hold by hold: each hold of 100 ms or more matched to the functions inside its window of the profile (`holds.cjs`, `win.cjs`, `busy.cjs` in the results folder).
-2. Benches on SQLite alone, on indexes a load builds from showoff grown to 31,028, 61,492 and 107,188 blocks (`zz-mkindex.ts`; the folder copied as it stood, 8,180 blocks): the Library's refile old and new (`bench-refile.txt`), the day clones' read (`bench-days-commit.txt`), a large transaction's commit with the WAL's checkpoint in it and apart (`bench-commit.txt`), and the parser on a whole text and in chunks (`bench-parse.txt`).
+2. Benches on SQLite alone, on indexes a load builds from evalspace grown to 31,028, 61,492 and 107,188 blocks (`zz-mkindex.ts`; the folder copied as it stood, 8,180 blocks): the Library's refile old and new (`bench-refile.txt`), the day clones' read (`bench-days-commit.txt`), a large transaction's commit with the WAL's checkpoint in it and apart (`bench-commit.txt`), and the parser on a whole text and in chunks (`bench-parse.txt`).
 3. A prototype (`prototype.patch`, 5 files): steps 1 to 6 below. Unit tests on it: `reload.test.ts` whole, `long-reload.test.ts`, `write-line.test.ts`, `library-filing.test.ts`, `long-write.test.ts`, `live-reload.test.ts`, `found-reload.test.ts` and `clone-repairs.test.ts`, 181 of 182 passing. The one that fails tests the rollback step 6 removes (below). The deeper walk of the reload by file (400 seeds, up to 6 edits): no seed differs.
 4. The probe (`audit/outside-reload.spec.ts`, its two large cases and the two of `PROBE_PENDING=1`) on a scratch build of the prototype, at 28k and 56k, twice at 28k: the first build kept a second check in the steps, which the log showed asking for a file nothing needed (decision 9).
 
@@ -2569,7 +2569,7 @@ In the app the refile took 5,277 ms where the bench takes 962: the probe's reloa
 
 #### Goal and non-goals
 
-**Goal.** At 100k (showoff grown, the probe's cases on the 19 to 20 MB month, `PROBE_PENDING=1` among them):
+**Goal.** At 100k (evalspace grown, the probe's cases on the 19 to 20 MB month, `PROBE_PENDING=1` among them):
 - an older version of the month, a tenth of its pages gone, and the newer one back, each found by the watch and each found by the save of an unsaved edit: the main process's longest hold is 250 ms or less in every one;
 - a slice is 50 ms or less at its median and 100 ms at its slowest, the tasks of the commit and the checkpoint aside, each of which is 250 ms or less;
 - no try writes anything it rolls back, a field renamed with the change aside: a reload's log line says its tries, and `a large write (outside, …)` is logged once a reload;
@@ -2790,7 +2790,7 @@ Work in a worktree of your own (docs/testing.md): `git worktree add .claude/work
 | Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` 110 to 116 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 2 min | about 1.5 GB |
 | E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/live-reload.spec.ts e2e/large-write.spec.ts e2e/history.spec.ts --workers=1` | all pass | about 3 min | about 1 GB |
-| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`); grow with `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=or-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the five small cases as part 4 measured them (150 ms or less); the four large cases: no hold past 250 ms (the prototype, with no step 7, holds 1,088 ms in its tries and 114 ms or less everywhere else), each in 3 or 2 tries with none rolled back; one `a large write (outside, …)` a reload; `apart: 0` | about 11 min | about 1 GB |
+| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`); grow with `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=or-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the five small cases as part 4 measured them (150 ms or less); the four large cases: no hold past 250 ms (the prototype, with no step 7, holds 1,088 ms in its tries and 114 ms or less everywhere else), each in 3 or 2 tries with none rolled back; one `a large write (outside, …)` a reload; `apart: 0` | about 11 min | about 1 GB |
 | Probe at 56k | `--blocks 56000` | the small cases 169 ms or less; the large ones no hold past 250 ms (the prototype: 1,846 ms in its tries, 166 ms or less elsewhere) | about 12 min | about 1.5 GB |
 | Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive, no other heavy run, and no simulator booted that you didn't boot | the small cases 145 ms or less; the large ones 250 ms or less in every task, their slices 50 ms at the median and 100 at the slowest, the commit and the checkpoint under 250 ms each, the save's landing 50 ms or less, the heap about 0.8 GB while a file is read whole; `apart: 0` | about 14 min | about 2.5 GB |
 | The page case | the 100k probe with `PROBE_PAGE=1 PROBE_ONLY=page` | to report (2,050 ms on main, one task; here its tries in tasks of 100 ms or less) | 3 min | |
@@ -2872,7 +2872,7 @@ For the main session to apply with you, once the part is built. In "The Org File
 
 **Part 4b, built 2026-11-23 to 25** (six runs, five by an executor on Fable and step 7b's in a cloud session on Opus, its check run again on the Mac: c3c876b4, bfdda17b, 7b388f3a, 1501da9b, 27346e67, 6dcdeee5, 710a87bf, a68b94cd, and this write-up). Steps 1 to 8 as planned. At 100k a change of thousands of headings now holds the main process 204 ms at the most, where it held 5.3 s, and 12.2 s when a save found it. Every goal is met but one, a slice's slowest, and one stop condition was met in the measure: slices past 100 ms at 100k on more than three slices, in one of the four large cases (below).
 
-The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on, the two cases found by a save in the default run), on showoff grown from the folder as it stood on 2026-11-25 (8,380 blocks a copy), `library/2026-10.org` at 5.5, 11.1 and 18.0 MB with 14,780, 29,560 and 48,035 headings. In every run: no divergence (`apart: 0`), no try rolled back (the line's `fail` is in no profile), one `a large write (outside, …)` a reload, no checkpoint refused, no answer of the found job dropped. The four large cases ran twice at 100k, and a cell there gives both runs. The main process's longest hold, ms, where a row names nothing else:
+The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on, the two cases found by a save in the default run), on evalspace grown from the folder as it stood on 2026-11-25 (8,380 blocks a copy), `library/2026-10.org` at 5.5, 11.1 and 18.0 MB with 14,780, 29,560 and 48,035 headings. In every run: no divergence (`apart: 0`), no try rolled back (the line's `fail` is in no profile), one `a large write (outside, …)` a reload, no checkpoint refused, no answer of the found job dropped. The four large cases ran twice at 100k, and a cell there gives both runs. The main process's longest hold, ms, where a row names nothing else:
 
 | | 28k (31,794 blocks) | 56k (63,018) | 100k (102,048) | Expected | Part 4, at 100k |
 |---|---|---|---|---|---|
@@ -2959,7 +2959,7 @@ Planned on Opus at medium effort, at Miguel's word of 2026-11-25 (EA15 resumes b
 
 #### Read and measured
 
-**What ran (2026-11-25, main at b6aeb08a, headless, under the measuring lock):** showoff copied without its history, devices, document, snapshot or assets, and grown to 27,676 and 108,928 blocks (`pnpm grow-workspace`). Each copy was loaded, rendered by the writer, and loaded again from that render, so the base text is what the first open's save writes. On that index `reloadByFiles` ran in one go on the largest month, `library/2026-10.org` (5 M characters and 22,260 headings at 28k; 18 M and 89,040 at 100k), for two cases from `audit/outside-reload.spec.ts`: the last tenth of its pages gone, and a page added at its end. `IndexFiles`' lookups were wrapped, so each try's asks are traced to the ids that caused them. Then a scratch copy of `part.ts` with the two new behaviours (below) was run on the same texts.
+**What ran (2026-11-25, main at b6aeb08a, headless, under the measuring lock):** evalspace copied without its history, devices, document, snapshot or assets, and grown to 27,676 and 108,928 blocks (`pnpm grow-workspace`). Each copy was loaded, rendered by the writer, and loaded again from that render, so the base text is what the first open's save writes. On that index `reloadByFiles` ran in one go on the largest month, `library/2026-10.org` (5 M characters and 22,260 headings at 28k; 18 M and 89,040 at 100k), for two cases from `audit/outside-reload.spec.ts`: the last tenth of its pages gone, and a page added at its end. `IndexFiles`' lookups were wrapped, so each try's asks are traced to the ids that caused them. Then a scratch copy of `part.ts` with the two new behaviours (below) was run on the same texts.
 
 The scripts and results are kept in the planning session's scratchpad, `ea15-4c/bench/` and `ea15-4c/r2-*.txt`. The grown copies were removed. Another session's scratch build overlapped the first runs, so every number here comes from a second run taken after it had ended. The part reader's cuts ran twice, and both runs are within 5 ms of each other.
 
@@ -3174,7 +3174,7 @@ For the main session to apply, once the part is built. In the **Launch and reloa
 
 **Part 4c, built 2026-11-26** (four runs by executors on Fable: 9c1db56e; 2530a218 with 663aac3c; 91c67a79; e3b973ee and c871ef59 with this write-up). Steps 1 to 5. A file a reload asks for is cut to the headings asked for, a list that changed at one end is read by its window, and a try asks at once for everything the index can name. At 100k the older month's reload takes 6.1 s where it took 8.2 to 8.4, reads one large file whole where it read 27 files whole, and its heap peaks at 438 MB where it peaked at 673 to 716. Two goals are missed at every size, from one cause: every large case still takes 3 tries, and the changed month is read whole in the last one. That is a stop condition of this part (more than 2 tries), met in the measure and left as measured (below).
 
-The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on showoff grown from the folder as it stood on 2026-11-26 (9,048 blocks a copy), `library/2026-10.org` at 4.6, 10.6 and 16.7 MB. In every run: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The main process's longest hold, ms, where a row names nothing else:
+The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on evalspace grown from the folder as it stood on 2026-11-26 (9,048 blocks a copy), `library/2026-10.org` at 4.6, 10.6 and 16.7 MB. In every run: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The main process's longest hold, ms, where a row names nothing else:
 
 | | 28k (27,714 blocks) | 56k (63,906) | 100k (100,098) | Goal | Part 4b, at 100k |
 |---|---|---|---|---|---|
@@ -3203,7 +3203,7 @@ The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning
 | Its slices: count, longest, holds past 100 ms; its commit, its checkpoint | 23, 54, none; 30, 26 | 71, 62, none; 42, 64 | 157, 171, 6; 75, 123 | | 180 and 179, 199 and 185, 16 and 14; 87 and 85, 141 and 140 |
 | The changed file's first cut | on the main process, 20 to 38 ms | on the main process, 26 to 66 ms | in the jobs process, 211 to 370 ms there | | 204 to 361 ms there |
 
-How the rows were taken, as part 4b's. "Files read, whole" is the last try's count. In the older month's cases the files read whole are the changed month and the files of the nodes above the files read in part (a year's file, or its first month where it has none), which `withNodes` adds. Part 4b's numbers are from a showoff of 8,380 blocks a copy, so its sizes sit a few per cent off these.
+How the rows were taken, as part 4b's. "Files read, whole" is the last try's count. In the older month's cases the files read whole are the changed month and the files of the nodes above the files read in part (a year's file, or its first month where it has none), which `withNodes` adds. Part 4b's numbers are from a evalspace of 8,380 blocks a copy, so its sizes sit a few per cent off these.
 
 **The stop condition met: more than 2 tries, in every large case at every size.** The asks, from a second scratch build that logs them, at 28k (`trace-28k.log`; the Trash is the same file at every size):
 
@@ -3211,7 +3211,7 @@ How the rows were taken, as part 4b's. "Files read, whole" is the last try's cou
 - **Try 2.** The Trash asks for `library/2026-10.org` whole, and for nothing else. The heading it asked of that file in try 1 is a page with 10 rows that six of the Trash's ten entries name as a place. Kept by its heading, the page comes back with its rows left out (`ajar`), and an entry placed under an ajar heading asks for that heading's file whole: part 4's rule in `trashRead`, which decision 8 left as a file ask.
 - **Try 3.** The month is read whole, the other files in part, and the reload lands.
 
-So the page added reads its month whole in its last try, 7 headings of November's month beside it, where the goal was 10 headings or fewer of its own month. The older month's heap reaches 435 to 438 MB at 100k, where the goal was under 400. Step 3 had reported the shape: a parent asked by heading comes back ajar unless every child is kept, and the next try asks for its file whole. Nothing was changed for it in this run. One way to close it, to plan: ask for such a parent with its rows, the `open` input "What 4c takes" named, so the heading comes back whole and its file stays in part. In showoff one page of the largest month causes it. A Trash entry under any page of a large month a reload touches does the same.
+So the page added reads its month whole in its last try, 7 headings of November's month beside it, where the goal was 10 headings or fewer of its own month. The older month's heap reaches 435 to 438 MB at 100k, where the goal was under 400. Step 3 had reported the shape: a parent asked by heading comes back ajar unless every child is kept, and the next try asks for its file whole. Nothing was changed for it in this run. One way to close it, to plan: ask for such a parent with its rows, the `open` input "What 4c takes" named, so the heading comes back whole and its file stays in part. In evalspace one page of the largest month causes it. A Trash entry under any page of a large month a reload touches does the same.
 
 **Against the goal, at 100k.**
 
@@ -3253,7 +3253,7 @@ Filed in the ledger: E53 and E54 with what is built and what stays, E31 with thi
 
 Part 4c left every large change from outside at three tries, with the changed month read whole in the last one. This part closes that. It also fixes a fault part 4c brought in, found while planning this one (F15).
 
-When you delete a row, the Trash keeps where it stood: the page it was under and the row before it. A reload reads those places so it can compare the Trash's rows with the files. Part 4c asked for such a page by its heading. The page came back without its rows, and the rule for that case read the page's whole file. In showoff one page of the largest month causes it: six of the Trash's ten rows once stood under it. Any page with a deleted row does the same once a reload touches its month.
+When you delete a row, the Trash keeps where it stood: the page it was under and the row before it. A reload reads those places so it can compare the Trash's rows with the files. Part 4c asked for such a page by its heading. The page came back without its rows, and the rule for that case read the page's whole file. In evalspace one page of the largest month causes it: six of the Trash's ten rows once stood under it. Any page with a deleted row does the same once a reload touches its month.
 
 What changes for you: nothing you see at your size. At 56k (64,403 nodes, the largest Library month 10.6 MB), a page added to that month from outside lands in 0.2 s where it took 1.0 s, and the memory it takes peaks at 136 MB where it peaked at 294. An older version of the month coming back spends 0.4 s of the main process reading and comparing before its first write, where it spent 2.1 s. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. At a million nodes that month is about 190 MB of text, and reading it whole would not fit in memory (E28). After this part no Library month is read whole in any of the measured cases.
 
@@ -3267,7 +3267,7 @@ Planned on Fable at high effort.
 
 #### Read and measured
 
-**What ran (2026-11-26, under the measuring lock).** The prototype was built on main at 95c4e0ab and moved to b1f727a1 when the `links.ts` change landed (`LOAD_VERSION` 33). That change touches `reload.test.ts`'s edits and the corpus, and none of the functions the steps change. Showoff was copied without its history, devices, document, snapshot or assets (9,693 blocks, 9,119 a copy, 10 entries in the Trash) and grown with `pnpm grow-workspace --blocks 28000` and `--blocks 56000`: 37,046 and 64,403 blocks in the index, since the script rounds its copies up. `library/2026-10.org` is 6.1 and 10.6 MB there. Three kinds of run:
+**What ran (2026-11-26, under the measuring lock).** The prototype was built on main at 95c4e0ab and moved to b1f727a1 when the `links.ts` change landed (`LOAD_VERSION` 33). That change touches `reload.test.ts`'s edits and the corpus, and none of the functions the steps change. Evalspace was copied without its history, devices, document, snapshot or assets (9,693 blocks, 9,119 a copy, 10 entries in the Trash) and grown with `pnpm grow-workspace --blocks 28000` and `--blocks 56000`: 37,046 and 64,403 blocks in the index, since the script rounds its copies up. `library/2026-10.org` is 6.1 and 10.6 MB there. Three kinds of run:
 
 - **Headless:** `reloadByFiles` in one go on the largest month, as part 4c's planning ran it, each result held to a full load of the folder (the tables' row counts and every list's order).
 - **The probe:** `audit/outside-reload.spec.ts` with `PROBE_PAGE=1` on scratch builds with the model set aside. The prototype ran whole at 28k and 56k. Then main at b1f727a1 and the prototype ran back to back at 56k, the large cases found by the watch (`PROBE_ONLY=word,much-older,newer,page PROBE_PENDING=0`).
@@ -3527,7 +3527,7 @@ For the main session to apply with Miguel, once the part is built. In the **Laun
 
 **Part 4d, built 2026-11-26** (three runs by executors on Fable: a571f2b2; 250af6ba, 83b83c73, 2ee57507 and 8c151062; 8d3990ca with this write-up). Steps 1 to 6. A Trash entry's place is read with its page's rows, a Library month's window stays as it was, and a list written across files reads the pages between its two neighbours where a row that stays is placed again. At 28k and 56k every large change from outside now takes 2 tries where it took 3, and no Library month is read whole in any case. At 56k the older month's heap peaks at 180 MB where it peaked at 293, and the page added lands in 0.21 s with a heap of 136 MB where it took 0.79 s. No stop condition was met. 100k was not run: the Mac had 3.6 to 3.7 GB free plus inactive before and after the probes, under the 4 GB the rule asks, so the goal's lines, which are set at 100k, stay predictions. Two things differ from what the plan expected at 56k, both below: the five small cases held longer than in part 4c, past the 250 ms budget in two holds, on a busy Mac; and the page added keeps 13 headings where 12 were expected. The small cases were then run on main and on the branch back to back: the two builds hold alike, and on a quieter Mac both are back at part 4c's numbers ("The small cases, paired with main", below).
 
-The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on showoff grown from the folder as it stood on the afternoon of 2026-11-26 (9,765 blocks, 9,189 a copy), `library/2026-10.org` at 4.6 and 10.6 MB with 22,338 and 52,122 headings. In both runs: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The Mac was busy throughout, as in the planning: a video-call app held 0.6 of a core with the camera on, and the load average stood between 2 and 3.7. Tries, files, headings and heaps are firm. The times carry the load. The main process's longest hold, ms, where a row names nothing else:
+The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on evalspace grown from the folder as it stood on the afternoon of 2026-11-26 (9,765 blocks, 9,189 a copy), `library/2026-10.org` at 4.6 and 10.6 MB with 22,338 and 52,122 headings. In both runs: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The Mac was busy throughout, as in the planning: a video-call app held 0.6 of a core with the camera on, and the load average stood between 2 and 3.7. Tries, files, headings and heaps are firm. The times carry the load. The main process's longest hold, ms, where a row names nothing else:
 
 | | 28k (28,139 blocks) | 56k (64,895) | Expected | Part 4c, at 28k and 56k |
 |---|---|---|---|---|
@@ -3587,7 +3587,7 @@ The goal's own lines are set at 100k and were not measured (below).
 
 **The checks.** After step 5, run again by the main session: the org package's two files pass (58 tests), step 1's eight unit files pass (202 tests), the three walks have no seed differ (the deeper walk and the walk with two entries more at 400 seeds, this part's at 600), and `pnpm typecheck` is clean. Each new case failed before its code, the one named in call 1 before step 4's. On the scratch build (`app.asar` 119.5 MB, better-sqlite3 unpacked): `e2e/live-reload.spec.ts`, `e2e/large-write.spec.ts` and `e2e/history.spec.ts` pass, 17 tests, in 2.3 minutes. The probes took 11.1 and 11.8 minutes, the second run of the small cases 4. After 8d3990ca, on the branch: `pnpm typecheck` is clean and step 1's eight unit files pass, 202 tests. The full unit suite was not run.
 
-**The small cases, paired with main** (2026-11-26, after the probes). Two scratch builds, main at a571f2b2 (step 1 alone) and the branch at bc983642, each with the model set aside, on one copy of showoff grown to 64,895 blocks. The five small cases alone (`PROBE_ONLY=word,added,moved,older,merge PROBE_PENDING=0`), in the order main, branch, main, branch from 17:31 to 17:56, with the video call on and a load average of 2.2 to 3.6. Many apps were closed at about 17:57. One more pair ran from 18:12 to 18:25, at a load average of 1.1 to 2.5. Each cell is the longest hold of the main process and, after the slash, the main process's CPU inside the reload from the profile, ms. Every run: `apart: 0`, one try, no file whole, the same headings kept on both builds.
+**The small cases, paired with main** (2026-11-26, after the probes). Two scratch builds, main at a571f2b2 (step 1 alone) and the branch at bc983642, each with the model set aside, on one copy of evalspace grown to 64,895 blocks. The five small cases alone (`PROBE_ONLY=word,added,moved,older,merge PROBE_PENDING=0`), in the order main, branch, main, branch from 17:31 to 17:56, with the video call on and a load average of 2.2 to 3.6. Many apps were closed at about 17:57. One more pair ran from 18:12 to 18:25, at a load average of 1.1 to 2.5. Each cell is the longest hold of the main process and, after the slash, the main process's CPU inside the reload from the profile, ms. Every run: `apart: 0`, one try, no file whole, the same headings kept on both builds.
 
 | | Main, busy | Branch, busy | Main, quieter | Branch, quieter | Part 4c |
 |---|---|---|---|---|---|
@@ -3623,7 +3623,7 @@ No question blocks the build. One bug was seen on main on the way and is not dia
 #### Read and measured
 
 **What ran (2026-11-22, in two scratch worktrees at ba13d896, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/1b98bc45-2aa6-4983-8177-91c9f7e5ba9a/scratchpad/ea15b-5b/results/`):**
-1. A new probe, `long-lists.spec.ts` (modelled on `audit/large-write.spec.ts`), on a scratch build of main and of the prototype, at 28k (36,005 blocks) and 56k (71,449), showoff grown from a copy of the folder as it stood (8,175 blocks). Each grown folder got one page more, "A long list", of 5,000 and 10,000 plain rows in your order (`add-long-list.mjs`), since growing repeats the Library and the calendar and makes no long list of its own. The probe opens the Library, the long page, the most used tag's page, the node the most values name and a search node; reads windows of the first two at their start and end through `read_children_windows`; makes a row at the long page's end; relaunches on the kept index and opens both again. For each it records every hold of the main process, each call's time, the statements by time, and a CPU profile.
+1. A new probe, `long-lists.spec.ts` (modelled on `audit/large-write.spec.ts`), on a scratch build of main and of the prototype, at 28k (36,005 blocks) and 56k (71,449), evalspace grown from a copy of the folder as it stood (8,175 blocks). Each grown folder got one page more, "A long list", of 5,000 and 10,000 plain rows in your order (`add-long-list.mjs`), since growing repeats the Library and the calendar and makes no long list of its own. The probe opens the Library, the long page, the most used tag's page, the node the most values name and a search node; reads windows of the first two at their start and end through `read_children_windows`; makes a row at the long page's end; relaunches on the kept index and opens both again. For each it records every hold of the main process, each call's time, the statements by time, and a CPU profile.
 2. A bench on SQLite alone under Aleph's own binary as Node (`bench.cjs`): the three tables with their indexes, a list of 28,000, 140,000 and 280,000 rows in an index of 112,000, 560,000 and 1,120,000 blocks (the Library's share at 100k, 500k and a million), and one list of 1,000,000 rows. It times each read of today and of the prototype, on a connection just opened and five times after.
 3. Benches of what the triggers add to a write (`trigger-bench*.cjs`) and of a kept order's columns crossing from the search thread (`columns-bench.cjs`).
 4. A prototype (`prototype.patch`, 17 files; it still applied on main at 0bff3e97), probed in two builds: the table and its nine triggers, the load's fill, the reads, the page read ahead by window, and in the second build the count from both ends by stretches. Unit tests on its last state: 18 files, 429 tests pass, the walks of step 2 among them; `load-version.test.ts` fails by its digest alone, which moves as planned (decision 8). E2E on its builds: 27 tests pass on the first (`e2e/long-lists.spec.ts`, `windowed-outline.spec.ts`, `hoist-return.spec.ts`, `crumb-fold.spec.ts` and the new case), 22 on the second (the first two and the new case).
@@ -3840,7 +3840,7 @@ Work in a worktree of your own (docs/testing.md): `git worktree add .claude/work
 | Types | `pnpm typecheck` | clean | about 1 min | about 1 GB |
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar` about 111 MB, `app.asar.unpacked/node_modules/better-sqlite3` present | about 2 min | about 1.5 GB |
 | E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/long-lists.spec.ts e2e/windowed-outline.spec.ts e2e/hoist-return.spec.ts e2e/crumb-fold.spec.ts --workers=1` | all pass | about 2 min | about 1 GB |
-| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`, to a folder that holds none yet); grow with `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --long-list 5000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=ll-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the Library's two first opens run no `SELECT COUNT(*) FROM placements p`; the long page opens with under 500 statements in under 40 ms and no `get_children`; a row made at its end: under 2,500 statements, `read_children_windows` under 20 ms | 3 min | about 1 GB |
+| Probe at 28k | the model set aside (`mv …/Contents/Resources/models $SCRATCH/models-aside`, to a folder that holds none yet); grow with `pnpm grow-workspace --from $SCRATCH/evalspace-copy --blocks 25000 --long-list 5000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=ll-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | the Library's two first opens run no `SELECT COUNT(*) FROM placements p`; the long page opens with under 500 statements in under 40 ms and no `get_children`; a row made at its end: under 2,500 statements, `read_children_windows` under 20 ms | 3 min | about 1 GB |
 | Probe at 56k | `--blocks 56000 --long-list 10000` | the same; the row made at the end holds about 195 ms, the document's tick (E46) | 3 min | about 1 GB |
 | Probe at 100k | `--blocks 100000 --long-list 20000`, only with 4 GB free plus inactive and no other heavy run | the same counts; the row made at the end holds past 250 ms by E46 alone (about 0.7 s by the square): report its `writeLists` time | about 4 min | about 1.5 GB |
 | The large-write probe, before step 1 and after step 3 | `AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts … AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=lw-28k pnpm efficiency`, on a build of each | the paste of 1,000 rows and the tag's delete take within 15% of before, in their slices and in their whole | 10 min each | about 1 GB |
@@ -3898,7 +3898,7 @@ For the main session to apply with you, once the part is built. In "The Org File
 - **F14 did not show** in four runs of the new e2e case on the build with step 4. It is still undiagnosed, and the main session's to file.
 - **Step 5's `--long-list`** stamps the page and its rows with the time of the grow in the Mac's zone (`formatOrgTimestamp`), and gives each row a `newBlockId()`, so the rows' ids hold their time, as a paste's do.
 
-The probe (`audit/long-lists.spec.ts`, search by meaning off, the counters and the profiler on, so a hold under 50 ms is the floor), on showoff grown from the folder as it stood on 2026-11-22 (8,178 blocks) with `--long-list 5000`, `10000` and `20000`:
+The probe (`audit/long-lists.spec.ts`, search by meaning off, the counters and the profiler on, so a hold under 50 ms is the floor), on evalspace grown from the folder as it stood on 2026-11-22 (8,178 blocks) with `--long-list 5000`, `10000` and `20000`:
 
 | | 28k (36,033 blocks) | 56k (71,505) | 100k (127,213) | Goal | Main before (ba13d896), at 56k, from the planning |
 |---|---|---|---|---|---|
@@ -3950,7 +3950,7 @@ The calls above stand as written. Filed in the ledger: E34 fixed; E60 fixed for 
 
 Each time Aleph starts on a workspace it already knows, and each time you switch workspace, it checks the fields of every node before the window appears. Three things can be left by a session that a fresh read of the files would give otherwise: a field's row whose last value went, a field its tag stopped giving, and a field typed by hand that a tag now gives. Aleph keeps them through the session so an undo finds them, and settles them at the next open. Today that open reads every field row of the workspace three times to find them.
 
-What changes for you: nothing you see at your size. Showoff holds 9,794 nodes and 4,048 field rows, and the three reads take 15 ms. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. At 100k (101,761 nodes) the three reads take 152 ms of a 330 ms hold before the window appears, at every launch. They cost 1.5 ms per thousand nodes at 28k, 56k and 100k alike, so about 1.5 s at a million. After this part a launch reads the fields of the nodes the last session touched: a node tagged or untagged, a value written or removed, a tag whose fields or Extends changed. A launch after a session that touched none of them reads one row of a log and writes nothing. The hold before the window is then 168 to 182 ms at 28k, 56k and 100k alike: the window's own creation (63 ms) and the open's fixed work.
+What changes for you: nothing you see at your size. Evalspace holds 9,794 nodes and 4,048 field rows, and the three reads take 15 ms. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. At 100k (101,761 nodes) the three reads take 152 ms of a 330 ms hold before the window appears, at every launch. They cost 1.5 ms per thousand nodes at 28k, 56k and 100k alike, so about 1.5 s at a million. After this part a launch reads the fields of the nodes the last session touched: a node tagged or untagged, a value written or removed, a tag whose fields or Extends changed. A launch after a session that touched none of them reads one row of a log and writes nothing. The hold before the window is then 168 to 182 ms at 28k, 56k and 100k alike: the window's own creation (63 ms) and the open's fixed work.
 
 EA15a's "12,614 rows rewritten at a quiet launch" was checked first. That launch came after its catalogue deleted a tag from the rows carrying it. The fields those rows held keep their tag's mark for the session, and the next open turns them into loose fields, as a read of the files gives them: 742 field rows in each of 17 copies. That is work to keep. On main today a launch with nothing in between rewrites no field row at any size measured.
 
@@ -3962,7 +3962,7 @@ Planned on Fable at high effort.
 
 #### Read and measured
 
-**What ran (2026-11-26, 22:48, to 2026-11-27, 00:33, under the measuring lock).** Two scratch worktrees, removed after: main at 27ba66ba and the prototype at 6a520a33. The commits between them, and 75be6985 after, touch search by meaning and the connection tools, nothing an open runs. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks, 4,048 field rows, 13 of its tags extending another) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,192, 64,965 and 101,761 blocks, 12,134 and 44,478 field rows at the first and the last.
+**What ran (2026-11-26, 22:48, to 2026-11-27, 00:33, under the measuring lock).** Two scratch worktrees, removed after: main at 27ba66ba and the prototype at 6a520a33. The commits between them, and 75be6985 after, touch search by meaning and the connection tools, nothing an open runs. Evalspace was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks, 4,048 field rows, 13 of its tags extending another) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,192, 64,965 and 101,761 blocks, 12,134 and 44,478 field rows at the first and the last.
 
 - **Headless:** `openWorkspaceIndex` on a copy, a first open then three on the kept index, each statement counted (`bench/kept.mts`), at 9,794 and 28,192 blocks.
 - **A new probe, `audit/relaunch.spec.ts`:** the workspace opened once, then quit and launched five times: twice with nothing between, once after a note written on a row, once after the largest tag (#bug) is deleted from its rows, and once more. For each launch: the main process's longest hold, the statements the open ran outside any call from the window, the rows they wrote, the large tables they read whole, and a CPU profile of the main process from its start. A probe attaches after the workspace has opened, so `audit.ts` gains `ALEPH_AUDIT_PROFILE=1`, which starts the profile with the counters. Scratch builds, the model set aside, search by meaning off.
@@ -3975,7 +3975,7 @@ Times: main's probes ran 22:53 to 23:11, load average 1.4 to 2.2, 4.6 to 6.1 GB 
 
 **A launch with nothing written since the last one.** Three launches a size on each build (quiet, quiet again, after a note). 100k includes the re-take.
 
-| | showoff, 9,794 (headless) | 28k | 56k | 100k |
+| | evalspace, 9,794 (headless) | 28k | 56k | 100k |
 |---|---|---|---|---|
 | Main: the longest hold | | 205–230 ms | 271–276 ms | 325–337 ms |
 | Main: the session's `open`, from the profile | 24 ms (the index's open alone) | 113–115 ms | 159–161 ms | 214–223 ms |
@@ -4006,7 +4006,7 @@ At 100k the prototype's 148 ms is the rows themselves: 76 ms rewriting 14,246 ro
 
 **What the numbers say.**
 - **The cost is the reads.** The three statements find nothing at a quiet launch and take 1.5 ms per thousand nodes.
-- **A log by block is not enough.** A first prototype logged every block whenever a tag's fields or Extends changed. A tag's delete removes its bindings and trashes its block, and 13 of showoff's tags extend another, so the launch after it read everything again. The log now names the tag (by name, for a binding) and the tag's block (for its Extends, its place under Tags, its name, its trash), and the settle reads them as the blocks carrying that tag or a tag that extends it.
+- **A log by block is not enough.** A first prototype logged every block whenever a tag's fields or Extends changed. A tag's delete removes its bindings and trashes its block, and 13 of evalspace's tags extend another, so the launch after it read everything again. The log now names the tag (by name, for a binding) and the tag's block (for its Extends, its place under Tags, its name, its trash), and the settle reads them as the blocks carrying that tag or a tag that extends it.
 - **After a large tag is deleted, the launch still pays for the rows it rewrites:** 148 ms at 100k for 14,246 rows, once. That is the designed settle. It stays in the hold before the window (non-goals).
 - **The counting test fails on main:** each case reports the three statements (four plan lines).
 
@@ -4221,7 +4221,7 @@ Stop and report on any of these:
 
 #### Claude's calls, to overturn
 
-- **The log names tags, and the settle works out which blocks carry them.** The simpler log, a block or everything, read the whole table after any change to a tag's fields or Extends, and after a tag's delete. Showoff has 13 tags that extend another.
+- **The log names tags, and the settle works out which blocks carry them.** The simpler log, a block or everything, read the whole table after any change to a tag's fields or Extends, and after a tag's delete. Evalspace has 13 tags that extend another.
 - **The rows a settle rewrites stay in the hold before the window.** After a tag on 4,554 rows is deleted at 100k that is 148 ms, once. Moving it behind the window means a row can show "No tag gives this field any more" for a moment after a launch.
 - **The first launch after the update reads everything once.**
 - **A tag renamed logs its name twice and its block,** so the launch after it settles its carriers' rows, which a rename leaves right. Kept: the triggers cannot tell a rename from a binding moved to another tag.
@@ -4246,7 +4246,7 @@ For the main session to apply with Miguel, once the part is built. In **What a l
 
 #### Part 6, built (2026-11-27)
 
-Built on the branch `ea15b-6` in three commits, as the plan's steps: the probe (5c728a95), the log, its triggers and its settle (d2c22beb, migration v46), and the open that settles by the log and records the folder's copies only when they change (872a3931). Measured the same night on a scratch build of 872a3931, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,226, 65,098 and 101,970 blocks as the probe counts them, #bug on 1,254, 2,926 and 4,598 rows.
+Built on the branch `ea15b-6` in three commits, as the plan's steps: the probe (5c728a95), the log, its triggers and its settle (d2c22beb, migration v46), and the open that settles by the log and records the folder's copies only when they change (872a3931). Measured the same night on a scratch build of 872a3931, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Evalspace was copied again without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,226, 65,098 and 101,970 blocks as the probe counts them, #bug on 1,254, 2,926 and 4,598 rows.
 
 For scale: a frame is 16 ms, a delay feels slow from about 100 ms, the budget for a hold of the main process is 250 ms, and this part's goal is 200 ms at a quiet launch.
 
@@ -4295,13 +4295,13 @@ At 100k the settle's 148 ms is the rows themselves, as the plan measured: 76 ms 
 
 **For CLAUDE.md, waiting for Miguel's word.** The plan's line under "For CLAUDE.md" is the main session's to apply. Nothing in `CLAUDE.md` changed in this run.
 
-Filed in the ledger: E32 fixed with these numbers and the correction about its 12,614 rows, E73 and E74 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-6-s4/` (`results/`, `logs/`); the build, the copy of showoff, the grown folders and the temp folders were removed.
+Filed in the ledger: E32 fixed with these numbers and the correction about its 12,614 rows, E73 and E74 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-6-s4/` (`results/`, `logs/`); the build, the copy of evalspace, the grown folders and the temp folders were removed.
 
 ### Part 7, E21: another computer's change lands a few rows at a time, and what you write meanwhile is merged with it (planned 2026-11-27)
 
 When another of your computers changes many rows at once (a tag deleted from the rows that carry it, a paste of a thousand rows, a day's work arriving as you open the laptop), this computer reads the change from that computer's log and writes it into its own index. While it writes, Aleph answers no key. Part 8c (2026-11-15) sent a change of 512 KiB of log or more through the jobs process and wrote it 200 rows a step. This part measures what is left and plans it.
 
-What changes for you: when a change past about 55 rows arrives from another computer, Aleph keeps answering. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. Today, in showoff (9,794 nodes), a tag taken off 419 rows on the other Mac holds this one 0.38 s. At 28k the same tag is on 1,255 rows and holds 1.1 s; a paste of 1,000 rows holds 0.9 s. Both are under the 512 KiB gate, so they are written in one go. Past the gate (the tag's 4,599 rows at 100k), each step holds 169 to 208 ms, 22 times, and the last one 761 ms; in the app, 212 to 278 ms and 669. After this part the same changes land in steps of about 30 ms, the longest 37 to 82 ms, at every size measured, and the last steps are as short; in the app at 100k the tag's delete holds 80 ms at most. A change of fewer than about 55 rows is written in one go, as today: 10 ms for a typed word, about 100 ms at the most at 100k.
+What changes for you: when a change past about 55 rows arrives from another computer, Aleph keeps answering. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. Today, in evalspace (9,794 nodes), a tag taken off 419 rows on the other Mac holds this one 0.38 s. At 28k the same tag is on 1,255 rows and holds 1.1 s; a paste of 1,000 rows holds 0.9 s. Both are under the 512 KiB gate, so they are written in one go. Past the gate (the tag's 4,599 rows at 100k), each step holds 169 to 208 ms, 22 times, and the last one 761 ms; in the app, 212 to 278 ms and 669. After this part the same changes land in steps of about 30 ms, the longest 37 to 82 ms, at every size measured, and the last steps are as short; in the app at 100k the tag's delete holds 80 ms at most. A change of fewer than about 55 rows is written in one go, as today: 10 ms for a typed word, about 100 ms at the most at 100k.
 
 Two holds are left after it, each measured and filed for a part of its own. A page that gains a thousand rows at once is written in one step: 170 to 200 ms in the app. And a computer that reads the files (the one you are not typing on) renders whole files a second after a change of 60 to 500 rows lands, to see which it holds back: 0.4 s at 28k and 1.5 s at 100k for a tag off 100 rows. Past 500 rows that render already runs in the jobs process.
 
@@ -4320,7 +4320,7 @@ Planned on Fable at high effort.
 
 #### Read and measured
 
-**What ran (2026-11-27, 00:51 to 03:55, under the measuring lock).** Two scratch worktrees, removed after: main at 2a6644e3 and the prototype on it. Main moved to 9f630ed1 meanwhile (part 6 and three fixes to the outliner and the fields), none of it in the take. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,230, 65,102 and 101,993 blocks.
+**What ran (2026-11-27, 00:51 to 03:55, under the measuring lock).** Two scratch worktrees, removed after: main at 2a6644e3 and the prototype on it. Main moved to 9f630ed1 meanwhile (part 6 and three fixes to the outliner and the fields), none of it in the take. Evalspace was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,230, 65,102 and 101,993 blocks.
 
 - **Headless, two devices over one folder** (`bench/take.mts` in the scratchpad): each opens its own index of the folder and seeds its document, one writes a change and logs it, the other takes it, every phase timed. In one pass (`take()`), and through the record as the jobs process and the session run it (`runTakeImport`, `beginTakeApply`, `takeStep`). The changes: a word typed; the largest tag taken off 100 and 400 rows; the largest tag deleted; 1,000 rows made under one page; 1,000 rows' texts edited; 1,000 rows trashed. The taker writing the files, and reading them.
 - **A new probe, `audit/take.spec.ts`:** the packaged app, a second session joined on the folder, the first writing six changes through its window's calls, the second measured as it takes each: its holds one by one, its scopes, what it logged, a CPU profile. Scratch builds, hidden, the model set aside.
@@ -4331,7 +4331,7 @@ Times: main's bench ran 00:57 to 01:24, the prototype's 02:24 to 02:33, load ave
 
 **Today, headless: what a take holds the main process, ms.** One pass is the path under 512 KiB of log; the steps are the path past it.
 
-| The change, and its log | showoff, 9,794 | 28k | 56k | 100k |
+| The change, and its log | evalspace, 9,794 | 28k | 56k | 100k |
 |---|---|---|---|---|
 | A word typed | | 10 | 9 | 12 |
 | A tag off 100 rows, 28 KB: one pass, then its change set | | 111, 15 | 117, 30 | 145, 33 |
@@ -4386,7 +4386,7 @@ After the tag came off 100 rows, the second session's save held 1,472 ms more on
 The second session takes as a computer that reads the files. A second run wrote a note in its window before each change, to make it the writer: the first session's own write passed the role back 2 s before each take, so its takes were the same kind. The taker that writes the files is the headless bench's.
 
 **What the numbers say.**
-- **The gate is too high.** Under 512 KiB a take costs 0.9 ms a row at showoff's size and 1.1 to 1.5 ms at 100k, in one hold: 0.38 s for 419 rows today, up to 1.6 s at 28k and 2.5 s at 100k.
+- **The gate is too high.** Under 512 KiB a take costs 0.9 ms a row at evalspace's size and 1.1 to 1.5 ms at 100k, in one hold: 0.38 s for 419 rows today, up to 1.6 s at 28k and 2.5 s at 100k.
 - **A step of 200 ids is 125 to 240 ms, at every size.** The cost follows the row: its fields rewritten, its triggers. It grows little with the workspace.
 - **The tail is the size of the change:** the take's own writes read by the translator (0.09 ms an id), then the merge's follow-ups.
 - **The change set of everything landed so far is drained by the next call from the window,** inside that call, when one comes before the landing ends.
@@ -4553,7 +4553,7 @@ For the main session to apply with Miguel, once the part is built. In **Devices 
 
 #### Part 7, built (2026-11-27)
 
-Built on the branch `ea15b-7`: the probe (acfb3e5e), the landing in units (51faf8f1), a merge of main (1dd5c0c6, bringing 0be24914), then step 3 in two commits: each step's change set and the wait for the translator (3822b816), and the gate at 16 KiB alone (f06167fc). Measured the same night on a scratch build of f06167fc, the gate on, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,821 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,307, 56,042 and 102,267 blocks as the probe counts them, the largest tag on 1,272, 2,544 and 4,664 rows.
+Built on the branch `ea15b-7`: the probe (acfb3e5e), the landing in units (51faf8f1), a merge of main (1dd5c0c6, bringing 0be24914), then step 3 in two commits: each step's change set and the wait for the translator (3822b816), and the gate at 16 KiB alone (f06167fc). Measured the same night on a scratch build of f06167fc, the gate on, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Evalspace was copied again without its history, devices, document, snapshot, assets or captures (9,821 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,307, 56,042 and 102,267 blocks as the probe counts them, the largest tag on 1,272, 2,544 and 4,664 rows.
 
 For scale: a frame is 16 ms, a delay feels slow from about 100 ms, the budget is 250 ms for a hold of the main process and 100 ms for a slice, and this part's goal is 100 ms at most at a time while a change lands.
 
@@ -4622,7 +4622,7 @@ With the gate at 16 KiB every change past about 55 rows goes through the jobs pr
 
 **For CLAUDE.md, waiting for Miguel's word.** The plan's line under "For CLAUDE.md" is the main session's to apply. Nothing in `CLAUDE.md` changed in this run.
 
-Filed in the ledger: E21 built with these numbers, with the correction that the 500k catalogue of 2026-11-15 stopped before the take, and E75 to E80 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-7-s4/` (`results/`, `logs/`); the build, the copy of showoff, the grown folders and the temp folders were removed.
+Filed in the ledger: E21 built with these numbers, with the correction that the 500k catalogue of 2026-11-15 stopped before the take, and E75 to E80 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-7-s4/` (`results/`, `logs/`); the build, the copy of evalspace, the grown folders and the temp folders were removed.
 
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
@@ -4824,7 +4824,7 @@ easy upgrade if the wait reads badly.
   spawn can cost more than a frame, and E29's bar is 16 ms.
 - **The threshold for a large take** starts at 512 KiB of new log bytes,
   measured and adjusted when the probe runs: the 100k case (4,675 rows,
-  9 s) must cross it, and showoff's takes today (hundreds of rows, under
+  9 s) must cross it, and evalspace's takes today (hundreds of rows, under
   half a second) must stay under.
 - **The job process is recycled after a big job** (an open, a join, a
   large take) and kept for small ones (the idle check), with an idle
@@ -4840,7 +4840,7 @@ The night run (2026-11-27/28) found a word typed in `terminado`, the node 56,484
 
 **What the night run measured, in fact.** The catalogue gets ready to type by clicking the page's title and pressing End. On the Mac, End scrolls the page to its end, even with the caret in the title. The page ends with References, whose "Appears as estado" list holds every holder: 56,484 rows at 500k. The scroll sweeps the References' window through the whole list in about 200 ms, and the window asks for the rows around each place it passes: 8 calls at 100k. Then the first typed key scrolls back to the title, and the window asks for the first rows again. Each of those calls reads every holder of the node to cut a window of a few hundred (`holderRefs`, `services/placements.ts`): 0.1 s a call at 100k, 0.65 s at 500k, about 1.6 s at a million. Ten such calls are the 7.2 s and 16.9 s the night counted. The word itself is a smaller cost: its save names the node alone in its change set (measured), and its own reads add up to about 0.7 s at 500k and 1.3 s at a million, spread over five calls. Each of those reads also reads every value naming the node.
 
-What changes for you: in showoff (about 10,000 nodes) nothing you see changes. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and EA15's budget is 250 ms for a hold of the main process. At 500k and a million, a word typed in a node many values name holds the main process a few tens of ms per call at most. Opening that node's page holds it under 250 ms. Scrolling through its References asks a window of rows a call, about 3 ms per 100 rows at every size. A node's References lists stay in the same order, with the same counts.
+What changes for you: in evalspace (about 10,000 nodes) nothing you see changes. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and EA15's budget is 250 ms for a hold of the main process. At 500k and a million, a word typed in a node many values name holds the main process a few tens of ms per call at most. Opening that node's page holds it under 250 ms. Scrolling through its References asks a window of rows a call, about 3 ms per 100 rows at every size. A node's References lists stay in the same order, with the same counts.
 
 One migration (a kept count and an index), no change to the files, `LOAD_VERSION` as it is. No new string on screen, no new state, no motion. Desktop only. No question blocks the build.
 
@@ -4848,7 +4848,7 @@ Planned on Opus.
 
 #### Read and measured
 
-**What ran (2026-11-28, 10:30 to 12:45, under the measuring lock, each run in a command of its own).** Main at 4125e7c3. Showoff grown with `pnpm grow-workspace --blocks 100000` and `500000`, no History: 102,634 and 501,556 blocks, `terminado` named by 11,506 and 56,484 values. Indexes built headless (`openWorkspaceIndex`, 15.8 s and 100.4 s). Benches with `tsx` on those indexes (`part9/bench/*.mts` in the planning session's scratchpad). A scratch build of main (app.asar 119.6 MB, the model set aside) and four probes of the app at 100k (`part9/probe/probe*.spec.ts`), logging each `read_entries_windows` call in the main process with its windows, and sampling the References window's virtualizer every 40 ms. The night's raw runs read with `pnpm efficiency:report`. Unit tests on main: 24 files, 521 tests pass (2.7 min). The grown folders, indexes and the build were deleted after. Your Aleph ran throughout, untouched.
+**What ran (2026-11-28, 10:30 to 12:45, under the measuring lock, each run in a command of its own).** Main at 4125e7c3. Evalspace grown with `pnpm grow-workspace --blocks 100000` and `500000`, no History: 102,634 and 501,556 blocks, `terminado` named by 11,506 and 56,484 values. Indexes built headless (`openWorkspaceIndex`, 15.8 s and 100.4 s). Benches with `tsx` on those indexes (`part9/bench/*.mts` in the planning session's scratchpad). A scratch build of main (app.asar 119.6 MB, the model set aside) and four probes of the app at 100k (`part9/probe/probe*.spec.ts`), logging each `read_entries_windows` call in the main process with its windows, and sampling the References window's virtualizer every 40 ms. The night's raw runs read with `pnpm efficiency:report`. Unit tests on main: 24 files, 521 tests pass (2.7 min). The grown folders, indexes and the build were deleted after. Your Aleph ran throughout, untouched.
 
 **Headless, ms (median of 7 unless said; the node named by 11,506 and 56,484 values).**
 
@@ -5104,7 +5104,7 @@ A growth check, used by several tests below: run the act once to warm, then five
    - **Commit:** `chore(audit): a node many values name opened, scrolled to its end and typed in, three gestures with their budgets`. Its message names each ceiling that moved and why.
 
 6. **Measure, then write it down.** Executor: opus/medium.
-   - The build of step 5 (or one again from the branch's head). Showoff grown to 100k, 500k and, with 6 GB free plus inactive or more, a million (`pnpm grow-workspace --from ~/Documents/showoff --blocks <n> --out $SCRATCH/ws-<n>`), each deleted after its run. The rename probe on each (Verification). Headless at 500k and a million: the keeper's first build on a worker thread, a window of 100 rows from it, the settle after a value names the node, `fieldsNaming`, and `value_fields`' fill, each against this plan's tables.
+   - The build of step 5 (or one again from the branch's head). Evalspace grown to 100k, 500k and, with 6 GB free plus inactive or more, a million (`pnpm grow-workspace --from ~/Documents/evalspace --blocks <n> --out $SCRATCH/ws-<n>`), each deleted after its run. The rename probe on each (Verification). Headless at 500k and a million: the keeper's first build on a worker thread, a window of 100 rows from it, the settle after a value names the node, `fieldsNaming`, and `value_fields`' fill, each against this plan's tables.
    - `docs/plans/ea15-the-budgets.md`: "Part 9, built", the probe's table and what differs from this plan. `docs/efficiency-audit.md`: E39 measured again and fixed (the End sweep, the window reads, the word's reads, the numbers), E38 fixed, the EA15b table's E39 row, and the findings of this plan's planning and of the run, for the main session to file. `docs/engine.md`: the text below. `docs/testing.md`: the rename probe's row with its times at 500k and a million, and the budgets' time if it moved. The main session applies the `CLAUDE.md` lines.
    - **Commit:** `docs(ea15): part 9 built and probed`. No version raise, no tag.
 
@@ -5141,18 +5141,18 @@ Stop and report on any of these:
 #### Claude's calls, to overturn
 
 - **The holders kept in memory, sorted on the search thread after each launch.** From scratch, a node's holders would sit in a table of the index, ordered by their newest edit and kept by triggers: no sort after a launch, at the cost of a migration, 40 to 75 MB of index at a million, and a trigger at every save of a block that holds a value. The practical way follows the project's sorted lists (`ListKeeper`), and leads to that design if the first sort at a million proves too slow: the probe will say.
-- **A heavy node's References show a beat after its page the first time a session asks**: about 0.25 s at 500k and an estimated 0.6 s at a million, while Aleph answers every key. Today they show after the main process has read every holder twice: 1.3 s at 500k, frozen. In showoff, the first read is instant.
+- **A heavy node's References show a beat after its page the first time a session asks**: about 0.25 s at 500k and an estimated 0.6 s at a million, while Aleph answers every key. Today they show after the main process has read every holder twice: 1.3 s at 500k, frozen. In evalspace, the first read is instant.
 - **The order of every list stays as it is.**
 - **A definition or a tag's setting changed, a value block coming to mention the node, or a change past 2,000 ids lets a kept node's list go,** and its next read sorts it again on the search thread.
-- **The fields naming each node are counted in the index** (`value_fields`, five triggers). Its fill at the first open after this part costs 436 ms at 500k, about 40 ms at 100k, a few ms in showoff, once.
+- **The fields naming each node are counted in the index** (`value_fields`, five triggers). Its fill at the first open after this part costs 436 ms at 500k, about 40 ms at 100k, a few ms in evalspace, once.
 - **The task boxes' read follows only a value block whose text says "true"** before or after the write.
 - **The catalogue gains two gestures:** the node's page and its End.
 - **Tag a row and paste three rows at a million are the next part's,** with the causes in "Read and measured".
-- **A node with fewer than 500 values naming it is read whole at each read**, about 2 ms. A node with few direct values and many values naming its mentions would be read whole too; showoff holds no value block with a mention.
+- **A node with fewer than 500 values naming it is read whole at each read**, about 2 ms. A node with few direct values and many values naming its mentions would be read whole too; evalspace holds no value block with a mention.
 
 #### Questions for you
 
-None. The one change you could notice is at a million: a heavy node's References appear about half a second after its page the first time, where today the window freezes for about three seconds. In showoff nothing you see changes.
+None. The one change you could notice is at a million: a heavy node's References appear about half a second after its page the first time, where today the window freezes for about three seconds. In evalspace nothing you see changes.
 
 #### For docs/engine.md
 
@@ -5186,7 +5186,7 @@ For the main session to apply with Miguel, once the part is built.
 - **Step 6, found by the probe at 500k and fixed** (17fda288): End held 157 ms. The sweep asked 31 windows in 9 calls, and a window's rows cost about 10 ms per 100 at that size, where the plan counted 3 for their places and rows alone; their paths, a statement a level above each row, are most of the rest. `readEntriesWindowsKept` now reads a node's holders a window at a time, the main process let go between two. And the catch-up after the edit counted the values naming the node in each step (`serialize-data.ts`, 5.4 ms a step at 500k, 284 steps): the save's two counts read `value_fields`.
 - **The rename probe's count of values** read the drawer lines files wrote before fields became rows, and printed 2: it reads the catalogue's targets now.
 
-The probe (`audit/rename.spec.ts`), on showoff grown with no History, the build's model set aside, the node `terminado`. 100k and 500k on the build of 17fda288; the million on the same build with the phone's snapshot off (an environment switch in a throwaway patch, never committed), since a million with the snapshot on runs the main process out of memory as the first open settles (E86, met again at 16:31). Main process's longest hold, ms (a frame is 16 ms, a wait feels slow from about 100 ms, EA15's budget is 250):
+The probe (`audit/rename.spec.ts`), on evalspace grown with no History, the build's model set aside, the node `terminado`. 100k and 500k on the build of 17fda288; the million on the same build with the phone's snapshot off (an environment switch in a throwaway patch, never committed), since a million with the snapshot on runs the main process out of memory as the first open settles (E86, met again at 16:31). Main process's longest hold, ms (a frame is 16 ms, a wait feels slow from about 100 ms, EA15's budget is 250):
 
 | Gesture | 100k (11,506 values) | 500k (56,484) | 1m (112,968) | The night before, 500k / 1m |
 |---|---|---|---|---|
@@ -5211,13 +5211,13 @@ No question for you. The two `CLAUDE.md` lines below ("For CLAUDE.md") wait for 
 
 The night run (2026-11-27/28) found opening a page holding the main process 1.15 s at 500k and 2.0 s at a million, nearly all `get_unlinked_mentions`. This part measured where that time goes and plans it away. Planned and built by the main session, at your word of 2026-11-28 ("be autonomous and try to complete as much of EA15 as possible").
 
-**What changes for you.** In showoff nothing you see changes. At 500k and a million a page opens with the main process held well under 250 ms. A page whose name thousands of rows say shows its References at once; its "Unlinked mentions" header can come a moment after, at a million about a third of a second, in place below the rest, as a late list's rows land (D45, rule 2): no motion. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and EA15's budget is 250 ms for a hold of the main process.
+**What changes for you.** In evalspace nothing you see changes. At 500k and a million a page opens with the main process held well under 250 ms. A page whose name thousands of rows say shows its References at once; its "Unlinked mentions" header can come a moment after, at a million about a third of a second, in place below the rest, as a late list's rows land (D45, rule 2): no motion. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and EA15's budget is 250 ms for a hold of the main process.
 
 No migration, no change to the files, `LOAD_VERSION` as it is. No new string. Desktop only.
 
 #### Read and measured
 
-Showoff grown to 501,534 blocks (`pnpm grow-workspace --blocks 500000`), its index built headless (105 s), a bench with `tsx` on it (this session's scratchpad, `e88/bench.mts`, `e88/fast.mts`), under the measuring lock. The page: the catalogue's, the node with the most rows of its own, one word, 32,617 rows matching it in the full-text index.
+Evalspace grown to 501,534 blocks (`pnpm grow-workspace --blocks 500000`), its index built headless (105 s), a bench with `tsx` on it (this session's scratchpad, `e88/bench.mts`, `e88/fast.mts`), under the measuring lock. The page: the catalogue's, the node with the most rows of its own, one word, 32,617 rows matching it in the full-text index.
 
 | Read, at 500k | ms |
 |---|---|
@@ -5264,7 +5264,7 @@ Showoff grown to 501,534 blocks (`pnpm grow-workspace --blocks 500000`), its ind
 5. **The list is let go when** the change set reads `all`, says `definitions` (a row that becomes a field's definition leaves), names more than 2,000 ids, or names the page itself with its names changed (a rename: its query changes). The page named with its names as they were moves nothing. Reason: those change the list's rule, or touch more than a re-test is worth.
 6. **At most 4 pages and 500,000 entries kept**, the least recently asked let go first: one entry is about 100 bytes. Reason: `holders-kept.ts`'s bounds.
 7. **`get_unlinked_mentions` and an unlinked window wait for the keeper** (`getUnlinkedMentionsKept`, and `readEntriesWindowsKept`'s unlinked lists); the sync reads read the kept list when there is one and read whole otherwise. A large write of your own holds the thread's reads (`hold`/`unhold`), as the other keepers.
-8. **The page's References don't wait for its Unlinked mentions past 100 ms.** The hook asks both at once, as today; when the Unlinked mentions haven't come 100 ms after References, References show, and Unlinked mentions show when they come. Reason: at showoff's size both come together and nothing changes; at scale References come at once. 100 ms is where a wait starts to feel slow.
+8. **The page's References don't wait for its Unlinked mentions past 100 ms.** The hook asks both at once, as today; when the Unlinked mentions haven't come 100 ms after References, References show, and Unlinked mentions show when they come. Reason: at evalspace's size both come together and nothing changes; at scale References come at once. 100 ms is where a wait starts to feel slow.
 9. **No version raise, no tag, no backlog change.** Reason: EA15 has not shipped.
 
 #### Ordered steps
@@ -5417,7 +5417,7 @@ None.
 
 At a million blocks the phone's snapshot ran the main process out of memory 18 s after the first open (E86). Your answer of 2026-11-28 (backlog 01a22200-07dd, Desktop and Phone): past a size measured to fit, with room, the desktop stops writing the snapshot, the phone keeps its last one and says the workspace has grown past what it reads, until M6 retires the snapshot. Planned and built by the main session, at your word of 2026-11-28.
 
-**What changes for you.** In showoff nothing (9,853 blocks). Past 400,000 blocks the Mac stops updating what the phone reads. The phone shows the workspace as it was, and its list says, under its last date:
+**What changes for you.** In evalspace nothing (9,853 blocks). Past 400,000 blocks the Mac stops updating what the phone reads. The phone shows the workspace as it was, and its list says, under its last date:
 
 > The workspace has grown past 400,000 nodes, more than the phone reads until a later version of Aleph. It shows the workspace as it was then. Captures still reach the Mac.
 
@@ -5597,7 +5597,7 @@ commit that adds it.
 
 ### EA15c, how it is built: the budgets suite (planned 2026-11-27)
 
-The fixes of EA15b hold only as long as nothing undoes them. This part builds the check that says when something does: one command, run by hand before a release, that measures every gesture of the efficiency catalogue on a copy of showoff and on a copy grown to about 28,000 blocks, and fails when a gesture reads, writes or renders more than it did, reads a large table whole, costs more on the grown copy for no named reason, makes you wait past a quarter second, or holds memory that would not fit at a million blocks.
+The fixes of EA15b hold only as long as nothing undoes them. This part builds the check that says when something does: one command, run by hand before a release, that measures every gesture of the efficiency catalogue on a copy of evalspace and on a copy grown to about 28,000 blocks, and fails when a gesture reads, writes or renders more than it did, reads a large table whole, costs more on the grown copy for no named reason, makes you wait past a quarter second, or holds memory that would not fit at a million blocks.
 
 What changes for you: nothing in Aleph. A release gets a check that takes about an hour on the Mac and says, gesture by gesture, what moved. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the line the budgets hold is 250 ms. Today every gesture but two answers within 63 ms at both sizes, and holds the main process 159 ms at most outside a launch. The two that don't are found by this planning: a local graph that keeps drawing for as long as anyone waits, and an undo of a tag deleted from 400 rows or more, which shows nothing for 0.4 to 0.6 s.
 
@@ -5607,7 +5607,7 @@ Planned on Opus at high effort, from a planner on another model that stopped on 
 
 #### Read and measured
 
-**What ran (2026-11-27, 05:24 to 07:45, under the measuring lock).** A copy of main at 0be24914 in the scratchpad, with the prototype on it; two scratch builds of it, hidden, the model set aside. Showoff copied without its History, devices, document, snapshot, assets and captures (9,817 blocks), and grown with `pnpm grow-workspace --blocks 25000` (28,307 blocks; the grown copy's Library months hold three times the pages, its calendar two earlier years). The catalogue (`pnpm efficiency`, `AUDIT_INDEX_MINUTES=0`, `AUDIT_PEER=0`) four times: on each size at 05:26 and 05:57 with the probe as main has it, and at 06:28 and 06:59 with the probe's new counts (`land`, `firstChange`, the live heaps) and the capture on the busiest day. 31 minutes a run at either size, five of them the local graph's wait. The runner's `--read --set` and `--read` on the second pair, the reasons below written in; the 15 unit tests of the rules with the scans test and the targets test (86 tests, 3 files, pass); `pnpm typecheck` clean; `--list` of the catalogue. Load average 1.3 to 2.0, 4.9 to 5.1 GB free plus inactive, nothing else busy at any run's start or end. Your Aleph ran throughout, untouched.
+**What ran (2026-11-27, 05:24 to 07:45, under the measuring lock).** A copy of main at 0be24914 in the scratchpad, with the prototype on it; two scratch builds of it, hidden, the model set aside. Evalspace copied without its History, devices, document, snapshot, assets and captures (9,817 blocks), and grown with `pnpm grow-workspace --blocks 25000` (28,307 blocks; the grown copy's Library months hold three times the pages, its calendar two earlier years). The catalogue (`pnpm efficiency`, `AUDIT_INDEX_MINUTES=0`, `AUDIT_PEER=0`) four times: on each size at 05:26 and 05:57 with the probe as main has it, and at 06:28 and 06:59 with the probe's new counts (`land`, `firstChange`, the live heaps) and the capture on the busiest day. 31 minutes a run at either size, five of them the local graph's wait. The runner's `--read --set` and `--read` on the second pair, the reasons below written in; the 15 unit tests of the rules with the scans test and the targets test (86 tests, 3 files, pass); `pnpm typecheck` clean; `--list` of the catalogue. Load average 1.3 to 2.0, 4.9 to 5.1 GB free plus inactive, nothing else busy at any run's start or end. Your Aleph ran throughout, untouched.
 
 **The second pair, at both sizes** (small; grown). Answer, hold and felt in ms; KB written into the folder.
 
@@ -5684,7 +5684,7 @@ For the main session to file, under the next free numbers after part 7's E80 (he
 
 1. **One command, `pnpm test:budgets` in `packages/desktop`, runs `tsx audit/budgets.ts`, and nothing else calls it.** No turbo task, no hook, no workflow, no step of `pnpm package`. Reason: your rule, tests are a tool run on demand; the suite takes about an hour.
 2. **It runs the catalogue twice, on two workspaces made once and kept as made: `~/.aleph-budgets/small` and `~/.aleph-budgets/grown`** (`BUDGET_WORKSPACES` names another folder). `pnpm test:budgets --workspaces [--from <folder>]` makes them and refuses to replace them without `--again`. Reason: a count that moves must be the code's; a workspace that changed between two runs would move every count. They stay on this Mac, outside the repository and outside iCloud: they hold your notes.
-3. **The small workspace is showoff copied without its History, devices, document, snapshot, assets and captures; the grown one is that copy grown with `pnpm grow-workspace --blocks 25000`.** 9,817 and 28,307 blocks on 2026-11-27. Reason: as part 7 measured; what is left out is per-computer state a copy can't share, and History grown adds hours the budgets don't hold. The design's "6k" and "25k" are these two, named for showoff's size in October.
+3. **The small workspace is evalspace copied without its History, devices, document, snapshot, assets and captures; the grown one is that copy grown with `pnpm grow-workspace --blocks 25000`.** 9,817 and 28,307 blocks on 2026-11-27. Reason: as part 7 measured; what is left out is per-computer state a copy can't share, and History grown adds hours the budgets don't hold. The design's "6k" and "25k" are these two, named for evalspace's size in October.
 4. **A gesture's counts are six:** its IPC calls and round trips; its statements, those the ticking jobs ran left out (`watch-poll`, `captures-poll`, `activity-sample`, whose number follows the clock); the files and the bytes it wrote into the folder; its renders. Reason: the design's list.
 5. **A file written into the folder is counted where it lands.** A save writes beside the index and renames into the folder (`writeOrgFiles`), the jobs process stages its renders the same way, and History builds its bundle aside, so today's counters never see an org file reach the folder. The probe counts a rename at its destination, with the size the file has there (`land`). A path's bytes are what landed there plus the most one layer of `node:fs` wrote at it directly (an append is counted by the append and by the write under it). A path renamed away was a temporary name and is left out. Reason: without it the budgets would hold the document's log and the Graph's places and miss every save; with it a Tab counts the 351 KB it writes at 10k and the 1.0 MB at 28k.
 6. **The phone's snapshot is left out: its job's statements (the `snapshot` scope) and its file, `.aleph/snapshot.json`.** Reason: your call of 2026-11-13, the snapshot is M6's, measured and ledgered, out of the budgets. Its job was every difference between the sizes in the after-lines (120 statements at 10k, 181 at 28k).
@@ -5734,7 +5734,7 @@ Work in a worktree of your own: `git worktree add .claude/worktrees/ea15c main`,
    - **Commit:** `feat(audit): pnpm test:budgets, the catalogue held to a ceiling a gesture, by hand before a release`.
 
 4. **The workspaces, the first ceilings, and a second run that passes.** Executor: fable/medium. About 2½ hours, most of it the two runs. It starts once E81's fix (the local graph that keeps drawing) is on main, and the main session has given the numbers of E82 to E84.
-   - `pnpm test:budgets --workspaces --from ~/Documents/showoff`. It copies the folder without what decision 3 leaves out and grows the copy; check the line it prints (`made …/small and …/grown`) and that `pnpm grow-workspace` printed about 28,000 blocks.
+   - `pnpm test:budgets --workspaces --from ~/Documents/evalspace`. It copies the folder without what decision 3 leaves out and grows the copy; check the line it prints (`made …/small and …/grown`) and that `pnpm grow-workspace` printed about 28,000 blocks.
    - A scratch build, as docs/testing.md says, output to `$SCRATCH/release`, its `Contents/Resources/models` moved out of the bundle; `app.asar` about 119.5 MB with `app.asar.unpacked/node_modules/better-sqlite3`.
    - `AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets --set`, under the lock, with `env -u ELECTRON_RUN_AS_NODE`. It writes `audit/budgets.json` and fails on the counts that differ between the sizes, whose reasons are empty.
    - Write the reasons into `audit/budgets.json` from the table "The first file's reasons", word for word: each `grows` entry, each `reads` entry, each `waits` entry, with the finding numbers the main session gave. Then `pnpm test:budgets --read` (no app, no lock) exits 0, its notes listed.
@@ -5800,7 +5800,7 @@ Stop and report on any of these:
 #### Claude's calls, to overturn
 
 - **The workspaces live in `~/.aleph-budgets`,** a folder of its own in your home, outside the repository and iCloud. They hold your notes, so they can't be in the repository, and the scratchpad is cleared between sessions.
-- **The small workspace is showoff as it is today, about 9,800 blocks.** The design's "6k" was showoff's size in October. A copy made later is larger, and every ceiling is set again with it.
+- **The small workspace is evalspace as it is today, about 9,800 blocks.** The design's "6k" was evalspace's size in October. A copy made later is larger, and every ceiling is set again with it.
 - **The felt time is printed and never fails.** It holds a view's motion; the answer and the hold are what a key waits for (Questions for you, 1).
 - **Memory is held at a million by a straight line through the two sizes,** at 1,024 MB a process, until a million opens and sets its own ceiling.
 - **The phone's snapshot is left out of the counts,** its statements and its file, as your call of 2026-11-13 left it out of the budgets.
@@ -5817,7 +5817,7 @@ Five gestures of the catalogue run only with a second session on the folder: `a 
 
 **For either value of part 7's gate.** The ceilings are whatever that commit's run measures, so the gate changes their numbers. This plan holds for either. What it changes is whether they pass the time rule. In the catalogue the second session takes the tag's delete: 424 rows and 116 KB of log on the small workspace, 1,255 rows and 330 KB on the grown one.
 - At 16 KiB both land in steps. Part 7's probe held the main process 44 to 66 ms at 28k for the tag's takes (a frame is 16 ms; the line is 250 ms).
-- At 512 KiB both are taken in one pass: 0.38 s at showoff's size and 1.1 s at 28k by part 7's measure, past the line. The suite would fail them, and this plan names no hold of the main process as a wait.
+- At 512 KiB both are taken in one pass: 0.38 s at evalspace's size and 1.1 s at 28k by part 7's measure, past the line. The suite would fail them, and this plan names no hold of the main process as a wait.
 
 So with 512 KiB they would join only after another fix of the take. Either way, the second session reads the files, and E75 may hold it past the line after the tag's take on the small workspace (424 rows, under E75's 500): the first run with the second session says, and if it does, they join once E75 is fixed.
 
@@ -5827,7 +5827,7 @@ None blocks the build: each has a default in the plan, and changing it later is 
 
 1. **Which time fails a gesture.** The design says the felt time: from your key to the last change on screen. Measured, it holds the motion of a view and of rows arriving: 43 of the 52 gestures pass a quarter second on it at both sizes, and none of them makes you wait. Opening Tags shows its first change 3 ms after the click and finishes moving at 649 ms. The plan fails on the answer (your key to the first change on screen) and on the main process's longest hold (what your next key would wait for), and prints the felt time every run. Recommended: the answer and the hold, since they are what you notice as a wait and what EA15b's parts held. From scratch it would be built the same way.
 2. **The slack the counts get.** The design says no margin, since counts repeat run to run. Measured, most do; the window's renders moved up to 7.6% between two runs of the same build, and statements up to 25 on a short gesture. With no margin the suite would fail on its own second run. The plan gives each count a slack sized from those runs (renders 8%, statements 1% or 30, calls 2, files none) and reads a count as growing with the workspace only past a quarter between the sizes. What it costs: a change that adds 5% to a gesture's renders passes unseen. A file more, or a cost that grows with the workspace, still fails. Recommended: the slack. From scratch, renders would be counted by what they change on screen. Today's count moves with how React batches a frame's updates, and no counter here sees past that.
-3. **Part 7's gate, for the second computer's gestures.** Its ceilings are set whenever it joins, so either value works for this plan. At 16 KiB the second computer's take of the tag's delete lands in steps of about 50 ms and passes the quarter second; at 512 KiB it lands in one pass of 0.4 s at showoff's size and 1.1 s at 28k, which the suite fails, and they would join only after another fix. Recommended: 16 KiB. The brief for the gate itself went with part 7's report.
+3. **Part 7's gate, for the second computer's gestures.** Its ceilings are set whenever it joins, so either value works for this plan. At 16 KiB the second computer's take of the tag's delete lands in steps of about 50 ms and passes the quarter second; at 512 KiB it lands in one pass of 0.4 s at evalspace's size and 1.1 s at 28k, which the suite fails, and they would join only after another fix. Recommended: 16 KiB. The brief for the gate itself went with part 7's report.
 
 **Your answers, 2026-11-27, each as recommended:** 1, the answer and the hold fail a gesture past 250 ms, the felt time printed and never failing (decision 10); 2, the slack of decision 7; 3, the gate at 16 KiB, part 7 merged the same day.
 
@@ -5843,7 +5843,7 @@ And a section after "The user's Aleph":
 >
 > `pnpm test:budgets` (EA15c, `docs/plans/ea15-the-budgets.md`) runs the efficiency catalogue (`audit/gestures.spec.ts`) on two workspaces and holds every gesture to its ceilings in `audit/budgets.json`: its IPC calls and round trips, its statements, the files and bytes it writes into the folder, its renders; no statement reading a large table whole; no count growing with the workspace without a reason the file names; its answer and the main process's longest hold under 250 ms; each process's heap, carried to a million blocks, under the ceiling the file names. Run it by hand before a release, on the Mac, under the measuring lock while EA15 runs. Nothing in the build or a deploy runs it.
 >
-> - **The workspaces**, once on a Mac: `pnpm test:budgets --workspaces` copies showoff (`--from <folder>` names another) without its History, devices, document, snapshot, assets and captures into `~/.aleph-budgets/small`, and grows it to about 28,000 blocks in `~/.aleph-budgets/grown`. They stay as made. They hold your notes: never in the repository, never in iCloud. Made again (`--again`), every ceiling is set again with them.
+> - **The workspaces**, once on a Mac: `pnpm test:budgets --workspaces` copies evalspace (`--from <folder>` names another) without its History, devices, document, snapshot, assets and captures into `~/.aleph-budgets/small`, and grows it to about 28,000 blocks in `~/.aleph-budgets/grown`. They stay as made. They hold your notes: never in the repository, never in iCloud. Made again (`--again`), every ceiling is set again with them.
 > - **The build**: as for e2e, in your scratchpad, with `Contents/Resources/models` moved out of the bundle so search by meaning is off. The runner refuses a build in `release/`, and one holding the model.
 > - **A run**: `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets`. Exit 0: every gesture inside its budget. Exit 1: the list of what passed a ceiling, each with its rule. Exit 2: a run could not be made. `--read` checks the last two runs again (`audit/results/budget-small.json` and `budget-grown.json`).
 > - **A gesture added to Aleph** joins the catalogue and gets its budget in the same commit: run the budgets with `--set`, write the reason of any count that differs between the sizes, and say in the commit why each ceiling that moved did. The suite fails a gesture with no budget.
@@ -5860,7 +5860,7 @@ For the main session to apply with Miguel, once step 4 has landed. In **Running 
 
 Steps 1 to 3 landed as 7a982166, 18c32274 and 511e5455, and step 4 as 48cb0324: `audit/budgets.json`, the first ceilings, with the reasons of "The first file's reasons" written in word for word. Built on Opus at the main session's word, Fable's allowance being used up until 2 December.
 
-**What ran.** Main merged in first (E81's fix, 482d8c78). `pnpm test:budgets --workspaces --from ~/Documents/showoff` made `~/.aleph-budgets/small` at 9,847 blocks and `~/.aleph-budgets/grown` at 28,397. A scratch build of the branch, its model set aside (`app.asar` 119.6 MB, `better-sqlite3` unpacked). Then two runs of the suite under the measuring lock, with the second computer out (`AUDIT_PEER=0`):
+**What ran.** Main merged in first (E81's fix, 482d8c78). `pnpm test:budgets --workspaces --from ~/Documents/evalspace` made `~/.aleph-budgets/small` at 9,847 blocks and `~/.aleph-budgets/grown` at 28,397. A scratch build of the branch, its model set aside (`app.asar` 119.6 MB, `better-sqlite3` unpacked). Then two runs of the suite under the measuring lock, with the second computer out (`AUDIT_PEER=0`):
 
 | Run | Started | Took | Load at each workspace's start | Free plus inactive | Exit |
 |---|---|---|---|---|---|
@@ -5933,7 +5933,7 @@ Each saving gesture's after-line counts 0 to 4 statements and writes nothing, at
 **The second run's notes.** `open, index built` answers and holds within 250 ms at both sizes, so its wait can go; `type a word in a node many values name` ran 554 statements at 28k, under its ceiling of 1,169, and no longer grows with the workspace.
 
 **What differs from this plan.**
-- The workspaces hold 9,847 and 28,397 blocks, against the planning's 9,817 and 28,307: showoff grew between the two copies.
+- The workspaces hold 9,847 and 28,397 blocks, against the planning's 9,817 and 28,307: evalspace grew between the two copies.
 - A run takes 51 minutes, about 25.6 a workspace, with the local graph quiet 2.0 to 2.7 s after its click at both sizes.
 - **A word typed in a node many values name grows for a reason the file doesn't give.** At 28k the first run ran 1,169 statements and the second 554, the small workspace's count. The 615 between them are one window read, `read_entries_windows`, which only the first run's grown copy made during the gesture; the save (`org-save`) ran 222 statements in both runs at 28k. The planning's 596 and 1,213 differ by the same amount. The reason written in, word for word, names the files catching up; the measured difference is that read. The ceiling at 28k stays at 1,169 until the next `--set`, which a regression of up to 615 statements there would pass. The main session's answer, the same day: the read is E39, the node's References reading every row that names it (open since EA15b part 2d), and the reason now names it; the ceiling at 28k holds the runs with the read, until E39's fix.
 - `open, index built`'s wait stays as the table writes it, though both runs answered within 63 ms and held 237 ms at most.
@@ -6135,7 +6135,7 @@ before.
    Today the first open of a workspace with no index freezes Aleph for 21 s
    at 100k and 2 minutes at 500k, and at a million it runs out of memory
    and quits. A second computer's first join freezes it for 36 s at 100k
-   and 4 minutes at 500k. Your case: a second Mac opening showoff for the
+   and 4 minutes at 500k. Your case: a second Mac opening evalspace for the
    first time, or a rebuild after an update. Aleph's main process and its
    threads share one ceiling of about 4 GB; a separate process has its own.
 
@@ -6159,7 +6159,7 @@ before.
    the fix, and a miss comes back to you.
 5. **What a rename does to the fields that name the node** (E22). Today a
    word typed in a node that many rows name in a field rewrites the name
-   in every one of them, in the index and in the files: 0.2 s in showoff
+   in every one of them, in the index and in the files: 0.2 s in evalspace
    for `terminado` (762 values), 18.5 s at 100k for Phase 1 (12,906
    values), and 9 minutes at 500k. Your case: renaming
    "Phase 1 — Local single player", which every backlog item's
@@ -6184,7 +6184,7 @@ before.
 Claude's calls, written here for you to overturn:
 
 - The million's History is its last 100 versions grown. Every version of
-  showoff's, grown to a million, would be several GB to measure nothing more.
+  evalspace's, grown to a million, would be several GB to measure nothing more.
 - Workspaces in a local folder outside iCloud, deleted after the run.
 - The snapshot is M6's: measured and ledgered, out of the budgets.
 - The budgets' shape, as in EA15c.

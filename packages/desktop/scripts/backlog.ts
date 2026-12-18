@@ -18,7 +18,7 @@
 //   pnpm backlog apply … --dry-run          the same, with the file left as it is
 //   pnpm backlog watch                      a line on stdout for each row that lands in the Inbox
 //
-// `--workspace <folder>` names another workspace (default showoff, in iCloud Drive since 2026-10-21).
+// `--workspace <folder>` names another workspace (default: `ALEPH_WORKSPACE`).
 //
 // A ref is a block id or a unique start of one (8 characters or more), a
 // list (`tasks`, `inbox`), or `$name`, a row an earlier `add` in the
@@ -384,7 +384,12 @@ function readOps(source: string): WorkspaceOp[] {
 }
 
 function main(): void {
-  const folder = resolve(flag('workspace')?.replace(/^~/, homedir()) ?? join(homedir(), 'Library/Mobile Documents/com~apple~CloudDocs/showoff'))
+  const given = flag('workspace') ?? process.env['ALEPH_WORKSPACE']
+  if (!given) {
+    console.error('name the workspace: --workspace <folder>, or set ALEPH_WORKSPACE')
+    process.exit(1)
+  }
+  const folder = resolve(given.replace(/^~/, homedir()))
   const valued = new Set(['--workspace', '--depth'])
   const [command, operand] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && !valued.has(all[i - 1] ?? ''))
   if (command === 'show') {

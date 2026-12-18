@@ -76,7 +76,7 @@ two join it today as E13 and E14, with the probe's numbers from EA2's runs.
 - **What the probe doesn't count**: memory, above; and the window's own CPU
   at rest, 1.3 s in the window and 2.6 s in the GPU process over a minute
   idle, at every size.
-- **Gestures past the quarter second at showoff's size already**, by
+- **Gestures past the quarter second at evalspace's size already**, by
   `busy`: Cmd+F 0.4 to 0.6 s at every size, a tag's page 0.6 s, Undo 1.4 s.
   The felt time will say how much of each is the save that follows.
 
@@ -96,7 +96,7 @@ the files should hold the Trash.
 A case: on Monday you delete a meeting's notes, forty rows. On Friday,
 after an update of the app, you open the Trash. It loads past versions of
 the whole file into scratch indexes to find those rows: 14.6 s and 1.9
-million statements at showoff's size, growing with History's length times
+million statements at evalspace's size, growing with History's length times
 the workspace's. Kept as Org beside the index, they load with it and list at
 once, on any Mac the folder reaches.
 
@@ -473,7 +473,7 @@ Takes E4, by question 1's answer.
   its reads of History and `lostIds` go. Restore, Delete for good and Empty
   trash work on the index and the file.
 - `scripts/backlog.ts` adds a trashed row's Org with its id
-  (`addToTrashFile`). Showoff's `trash.json` is converted once, by a script
+  (`addToTrashFile`). Evalspace's `trash.json` is converted once, by a script
   that reads its rows from History.
 
 **Test**: opening the Trash runs no git command and a number of statements
@@ -498,7 +498,7 @@ after a new build.
 - **Found on the way**: deleting a tag put the fields its Fields bind in
   the trash; the delete now trashes the tag block alone, and the fields
   stay with their values (your Inbox item of 2026-10-22).
-- **Not built**: the conversion of showoff's old trash from History, at your
+- **Not built**: the conversion of evalspace's old trash from History, at your
   word (2026-10-22: rows of a workspace used while building don't matter
   unless real data could be lost in normal use). A new build's first open
   rebuilds the index and, with no trash file, loads the trash the old index
@@ -751,7 +751,7 @@ the kept query, a window per query, a node's ancestry kept).
 - **The snapshot's searches by change.** The phone's snapshot runs only the
   queries a write could change, off the main process's way, and keeps the
   others' last results. It is still written whole until M6 gives the phone
-  the document and retires it: 2.8 MB at showoff's size, 53 MB at 100k, the
+  the document and retires it: 2.8 MB at evalspace's size, 53 MB at 100k, the
   cost left to the transition.
 
 **Test**: a one-word edit runs only the search queries its write could
@@ -884,7 +884,7 @@ what reads the folder.
 - **What reads the folder.** The Emacs companion finds ids across the files
   (`org-id-extra-files`) and shows a row's creation time from its id,
   checked in batch Emacs; `scripts/backlog.ts` reads and writes the folder;
-  showoff is converted once, by a script, with a backup, after you say so.
+  evalspace is converted once, by a script, with a backup, after you say so.
 - **The rules that change**, in the stage's commit: CLAUDE.md's "The
   workspace is a single `.org` file" and its write path, serialization rule
   1, the spec's file chapters, and `docs/plans/workspace-vault.md`.
@@ -988,7 +988,7 @@ EA3 → EA4 → EA5 → EA6 → EA7 → EA8 → EA9 → EA10 → EA11 → EA12 �
   minutes of long tasks after the Graph (E3), History stalled behind the
   snapshot. Every later measure stands on its probe: the felt time, memory,
   long tasks in the quiet, a grown History.
-- **EA4 next.** The Trash costs 14.6 s on every visit at showoff's size
+- **EA4 next.** The Trash costs 14.6 s on every visit at evalspace's size
   today, and its fix stands alone.
 - **EA5 before the renderer's stages.** The whole-table statements are why a
   gesture making the same calls grows with the workspace. Its search queries

@@ -41,9 +41,9 @@ export const TUNE_RUN = { alpha: 0.3, decay: 150 }
  * gives the arrangement, and today's d3-force settles it, a run from full
  * warmth. cosmos.gl's repulsion is approximate at close range and its
  * collision sees a few nodes a cell, so discs pile up where nodes are dense
- * (42% of showoff's covered by another, where today's layout covers 1.5%);
+ * (42% of evalspace's covered by another, where today's layout covers 1.5%);
  * finished, the layout beats today's on every measure (docs/plans/
- * ea14-the-graph-at-a-million.md, part 1d), in 0.6 s at showoff's size.
+ * ea14-the-graph-at-a-million.md, part 1d), in 0.6 s at evalspace's size.
  * Today's forces cost about a second a tick at 100,000 nodes: past
  * `fullMost` the finish is the collision alone, a hundred ticks, its pairs
  * found by a grid (lib/graph-settle.ts): 2.1 s at 100,000 nodes, 28 s at a
@@ -55,7 +55,7 @@ export const FINISH = { alpha: 1, fullMost: 50_000, ticks: 100, pad: 1 }
  * The first layout in levels (EA14d, part 4; lib/graph-levels.ts), past this
  * many shown nodes and none placed: a summary of a few thousand first, each
  * level after about eight times as many. Below it a first layout is one run,
- * as showoff's is, where the forces were tuned (part 1d). At 100,000 nodes
+ * as evalspace's is, where the forces were tuned (part 1d). At 100,000 nodes
  * the shape shows at 1.5 s where one run took 10.4 s, and the runs end at
  * 7.0 s, its linked neighbours nearer and its tag groups further apart.
  */
@@ -68,7 +68,7 @@ export const LEVEL_RUN = { alpha: 0.5, decay: 100 }
  * of cosmos.gl's, four steps a frame where they're cheap, 0.65 µs a node a
  * step where they aren't (EA14d, part 4, at 100,000 and a million); the
  * finish, 0.28 µs a node a tick (the collision alone, 0.21 at 100,000 and
- * 0.28 at a million, part 6), 3.4 today's forces (showoff's, 74 ticks from
+ * 0.28 at a million, part 6), 3.4 today's forces (evalspace's, 74 ticks from
  * full warmth).
  */
 export function runMs(count: number, run: { alpha: number; decay: number }): number {
@@ -82,7 +82,7 @@ export function finishMs(count: number): number {
 export const LAYING_OUT_AFTER_MS = 300
 /**
  * A first layout is named; another whole layout only when it's expected to
- * take this long: a reflow at showoff's size moves for about 1.4 s, its
+ * take this long: a reflow at evalspace's size moves for about 1.4 s, its
  * nodes travelling, and a badge flashing at each switch would be noise.
  */
 export const NAMED_FROM_MS = 3_000

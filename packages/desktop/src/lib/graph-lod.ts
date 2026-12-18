@@ -32,7 +32,7 @@ export const DEFAULT_PX = 24_000_000
 /** The measures taken; the cheapest stands, the GPU's clock up to speed. */
 export const MEASURES = 5
 /**
- * The least the budget falls to: showoff's links cover about half a million
+ * The least the budget falls to: evalspace's links cover about half a million
  * pixels in its fitted view, so its graph never fades on any machine.
  */
 export const LEAST_PX = 4_000_000

@@ -1,4 +1,4 @@
-// Tile showoff's graph up to N nodes: block nodes copied per tile, tags
+// Tile evalspace's graph up to N nodes: block nodes copied per tile, tags
 // shared by every tile, one link in ten pointed at the same block in
 // another tile. Writes graph-<N>.bin:
 //   Int32 [nodes, edges, tags], Uint8 kind[nodes], Int16 tag[nodes],

@@ -4,7 +4,7 @@ Miguel's rule of 2026-10-13: **we shall not shape the product around
 development-stage test files.** Aleph has no users; every org file that
 exists is a development artefact. Code whose only job is to read, repair or
 migrate what an older build wrote goes, and the working file
-(`~/Documents/showoff/showoff.org`) is converted once, by a script run on
+(`~/Documents/evalspace/evalspace.org`) is converted once, by a script run on
 the file. Reading what *Emacs* writes stays: that is product.
 
 The test: would a brand-new user, with a brand-new workspace, ever reach

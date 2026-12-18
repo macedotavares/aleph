@@ -285,7 +285,7 @@ Run everything from `packages/desktop` of the checkout you build in. Check `vm_s
 - Stop if any test needs a migration. None is planned.
 - E2E build: from a worktree set up by `worktree-deps.sh`, my scratch build packed no node_modules (`app.asar` was 38 MB, with no `app.asar.unpacked/node_modules/better-sqlite3`; the release in packages/desktop is 116 MB). The first two value-children tests then timed out at 90 s. If your build's `app.asar` is under about 100 MB, or lacks that folder, stop and report. Fixing the build tooling is outside this item.
 - `takeAwayMade` keeps a record in memory that a rolled-back `unwrapValue` doesn't undo. That's harmless: the row still exists, so restoring it finds it. If an undo of the wrap fails because the row went to the Trash (something else holds it), the history store reports the failure. Leave it.
-- Never package into `packages/desktop/release/`, and never touch your running Aleph or the showoff folder. Rebuilding your Aleph is the session's job.
+- Never package into `packages/desktop/release/`, and never touch your running Aleph or the evalspace folder. Rebuilding your Aleph is the session's job.
 
 ## 8. Claude's calls, to overturn
 

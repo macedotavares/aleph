@@ -151,12 +151,14 @@ export interface Peer {
 }
 
 /**
- * The workspace folder to copy: `AUDIT_WORKSPACE`, or showoff. Its real
- * path: `~/Documents/showoff` is a link to iCloud Drive since 2026-10-21, and
- * a copy of the link would be the workspace itself.
+ * The workspace folder to copy: `AUDIT_WORKSPACE`, or `ALEPH_WORKSPACE`. Its
+ * real path: the folder may be a link (iCloud Drive's), and a copy of the link
+ * would be the workspace itself.
  */
 export function sourceFolder(): string {
-  return realpathSync(resolve((process.env['AUDIT_WORKSPACE'] ?? '~/Documents/showoff').replace(/^~/, homedir())))
+  const given = process.env['AUDIT_WORKSPACE'] ?? process.env['ALEPH_WORKSPACE']
+  if (!given) throw new Error('name the workspace to copy: set AUDIT_WORKSPACE or ALEPH_WORKSPACE')
+  return realpathSync(resolve(given.replace(/^~/, homedir())))
 }
 
 /** The main process's lines a run keeps. */

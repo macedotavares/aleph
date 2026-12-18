@@ -1,7 +1,7 @@
 // EA14d, part 1d: cosmos.gl's forces tuned to measures (your answer of
 // 2026-11-11). Today's layout (d3-force, today's forces and seeding) and the
 // app's layout on the GPU (src/lib/graph-layout.ts, `--forces` over the
-// app's own) each lay showoff's graph out as the app does: a first layout
+// app's own) each lay evalspace's graph out as the app does: a first layout
 // with the tags hidden, then a reflow with them shown. Each is measured
 // (layout-measures.ts) in the world, with the nodes' own radii.
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationNodeDatum } from 'd3-force'

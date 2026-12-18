@@ -187,12 +187,12 @@ Sizes have no budget. They are measured for EA12 and EA13.
 
 - **100,000 blocks**: the probe's grown workspace (`pnpm grow-workspace`):
   39 MB of Org, and an index of 192 MB.
-- **A million**: grown the same way from showoff, about 390 MB of Org,
+- **A million**: grown the same way from evalspace, about 390 MB of Org,
   loaded once into an index of about 1.9 GB in the scratchpad. A load takes
   14 s at 100,000, so this one about two and a half minutes. The Mac has
   16 GB of memory, so each document is built and measured alone.
-- The grown workspace repeats showoff's content, so its text lengths and
-  fields per block are showoff's. What is measured is a cost per block and
+- The grown workspace repeats evalspace's content, so its text lengths and
+  fields per block are evalspace's. What is measured is a cost per block and
   per operation, which is what the bounds need.
 
 ## The code
@@ -622,10 +622,10 @@ device's first read of all of them.
 
 | | One document (Lists) | 1,024 buckets | 4,096 buckets |
 |---|---|---|---|
-| showoff, 6,225 blocks: all (zstd) | 3.2 MB (2.2) | 4.0 MB (2.3) | 5.0 MB (3.0) |
-| showoff: a first write after an open | 11 ms | 0.08 ms, the bucket's load with it | 0.06 ms |
-| showoff: memory held | 16 MB | 1.5 MB at most | 1.4 MB at most |
-| showoff: a new device reads everything | 0.07 s | 0.2 s | 0.4 s |
+| evalspace, 6,225 blocks: all (zstd) | 3.2 MB (2.2) | 4.0 MB (2.3) | 5.0 MB (3.0) |
+| evalspace: a first write after an open | 11 ms | 0.08 ms, the bucket's load with it | 0.06 ms |
+| evalspace: memory held | 16 MB | 1.5 MB at most | 1.4 MB at most |
+| evalspace: a new device reads everything | 0.07 s | 0.2 s | 0.4 s |
 | 100,000 blocks: all (zstd) | 58 MB (39) | 61 MB (44) | 65 MB (40) |
 | 100,000: a first write after an open | 133 ms | 0.5 ms | 0.2 ms |
 | 100,000: a new device reads everything | 1.6 s | 1.5 s | 1.5 s |
@@ -757,7 +757,7 @@ is about half the 15 Pro's, holds it as easily.
 
 - **4,096 buckets.** The only count whose cold writes meet 10 ms, and the
   quickest to take a day. A smaller workspace pays for it in documents:
-  showoff becomes 4,096 buckets of one or two blocks, 5.0 MB (3.0 with
+  evalspace becomes 4,096 buckets of one or two blocks, 5.0 MB (3.0 with
   zstd) where one document is 3.2 MB, and a new device's first read takes
   0.4 s where it would take 0.07.
 - **A cache of 64 buckets**, about 40 MB at a million.

@@ -14,7 +14,7 @@ D5 reversed whole, and a link-only row with rows under it counted as a
 place.
 
 `TASKS.md`, [CRITICAL] 2026-09-27: two clones of one node behave
-differently. In `showoff.org`, "clone pill inconsistency" is in Home and on
+differently. In `evalspace.org`, "clone pill inconsistency" is in Home and on
 27 September. Enter and Tab after the pill add a child to the node in Home,
 and make a link-only node on the day. Filed with it, the Inbox's
 "leave the Library placement out of reference counts and lists".

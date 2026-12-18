@@ -1,7 +1,7 @@
 import { present } from '@aleph/shared'
 
 // What the gestures act on, found in the workspace's file by its shape, so
-// the same catalogue runs on showoff and on any workspace grown from it.
+// the same catalogue runs on evalspace and on any workspace grown from it.
 
 export interface Targets {
   /** The node with the most rows of its own, outside the calendar. */

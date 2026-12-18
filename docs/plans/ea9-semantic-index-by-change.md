@@ -37,9 +37,9 @@ full-text search again at every pause.
 ## Measured while planning (2026-10-26)
 
 On your MacBook Air M4 (4 performance and 6 efficiency cores, 16 GB, no
-fan), with granite-97m as the app ships it, over 2,000 of showoff's 4,858
+fan), with granite-97m as the app ships it, over 2,000 of evalspace's 4,858
 documents (median 32 tokens, 90th percentile 157, longest 507). Scratch
-scripts, outside the repo. Documents are 88% of blocks in showoff, so 100k
+scripts, outside the repo. Documents are 88% of blocks in evalspace, so 100k
 blocks make about 88,000 documents.
 
 **The model, by engine:**
@@ -84,7 +84,7 @@ first 183 ms).
 The kernel's scores sit within 0.0017 of the float ones. No approximate
 index is needed: the refactor plan's line was 50 ms.
 
-**What int8 changes**, on showoff's real vectors (2,000 documents, 500 of
+**What int8 changes**, on evalspace's real vectors (2,000 documents, 500 of
 them as the queries): each top 10 keeps 96.8% of its entries with a scale
 per vector (94.9% with the 7-bit query relaxed SIMD needs, 96.2% with a
 scale per dimension), and the top 1 stays the same 95% of the time.
@@ -188,7 +188,7 @@ far, as today. How it runs is Decide first 1.
   vectors, scaled back: an average of a page's rows, where the rounding
   washes out.
 - **The format changes**: today's float32 vectors are dropped and embedded
-  again, in one first build (showoff: about 35 s at half the cores, 3 min
+  again, in one first build (evalspace: about 35 s at half the cores, 3 min
   in the background band). No conversion code.
 - **The embedder's batch** goes from 8,192 tokens to 1,024: the same speed,
   half the memory, and a query never waits behind more than one small
@@ -411,7 +411,7 @@ planned, but for these:
   And a typed word still cost the worker 1.6 s at 100k, where the pass read
   one document: every search node by meaning runs whole after each pause
   (EA8's rule), and each run asked the model to embed its clause's text
-  again, 40 nodes in the probe's 100k workspace (2 in showoff, the rest its
+  again, 40 nodes in the probe's 100k workspace (2 in evalspace, the rest its
   Library's copies). The worker answers a clause's pool as kept until a
   pass names it, and searches a named one again with the vector it kept
   (9b0dfda4). The nodes still run whole on the main process at every

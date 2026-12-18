@@ -35,7 +35,7 @@ and Show paths, its criteria all in its query.
   workspace's file changes).
 - **A search node's View panel** keeps Sort, Group, Show and Show paths;
   Completed leaves it, its query's Task: open saying the same. A search node
-  whose file holds `:FILTER: hide-done` (none of showoff's 62) keeps it,
+  whose file holds `:FILTER: hide-done` (none of evalspace's 62) keeps it,
   the panel showing the row only while it is set, to turn it off.
 
 ## States and motion

@@ -135,9 +135,9 @@ Commit: `fix(graph): a layout run's places are written in one statement a call (
 2. Unit tests of the half, each file once: `pnpm test:guarded electron/main/audit-size.test.ts src/lib/graph-save.test.ts electron/main/services/graph-kept.test.ts electron/main/graph-places.test.ts electron/main/statement-scans.test.ts electron/main/open-workspace.test.ts`. Expect all pass, a few minutes.
 3. E2E on the scratch build (`env -u ELECTRON_RUN_AS_NODE E2E_APP=… node_modules/.bin/playwright test e2e/graph-rest.spec.ts e2e/graph-drag.spec.ts e2e/graph-layout-shape.spec.ts e2e/graph-show-in-graph.spec.ts --workers=1`). Expect all pass, about 3 min. They hold that a first layout reaches the kept places (a reopen starts with no layout) and that a drag is saved.
 4. The budgets: `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets` (28k and the small copy). Read the minutes from the last run's log and say them before starting. Expect exit 0 and `the Graph` held 250 ms or less. The gesture's statements fall below 1,000 at both sizes (the grown copy's ceiling was 6,779, mostly one statement a place). If either size stays above 1,000, stop and report: a statement a place is left in the path. Then `pnpm test:budgets --set`. Compare `audit/budgets.json` with its version before `--set` (copy it first into your scratchpad) and write back every row except `the Graph`: other items own their rows. Delete the `grows.statements` entry of `the Graph`: its statements no longer grow with the places. The commit message names each ceiling that moved and why.
-5. The probe at 500k and at a million, each in a command of its own, on a folder grown from showoff:
+5. The probe at 500k and at a million, each in a command of its own, on a folder grown from evalspace:
    ```
-   pnpm grow-workspace --from ~/Documents/showoff --blocks <500000|1000000> --out $SCRATCH/grown-<500k|1m>
+   pnpm grow-workspace --from ~/Documents/evalspace --blocks <500000|1000000> --out $SCRATCH/grown-<500k|1m>
    env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_OPEN_MINUTES=30 AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph AUDIT_WORKSPACE=$SCRATCH/grown-<500k|1m> AUDIT_LABEL=e105-<500k|1m> pnpm efficiency
    ```
    The whole catalogue ran 58 minutes at a million on 2026-11-28; say the 500k's length from its log before starting (the 500k record is `500k-ea15b-found`). Follow `docs/testing.md`'s row for a million (the phone's snapshot off). Keep `audit/results/e105-*.json`. The E106 half runs its own probes in step 7.
@@ -257,7 +257,7 @@ The probe is the whole catalogue (`audit/gestures.spec.ts`) with the measuring l
 | `list_file_nodes`, before (join) | 0 ms | n/a | 2 ms | 277 ms | 541 ms |
 | `list_file_nodes`, target | 10 ms or less, cold or warm | same | same | same | same |
 | Expected warm read | ~0.05 ms | ~0.1 | ~0.2 | ~1 | ~2 ms (bench 1.4 to 2.0 at 7,236 rows) |
-| File nodes held (scaled from showoff's 74 in 9,890 blocks) | ~210 | ~420 | ~750 | ~3,750 | 7,236 |
+| File nodes held (scaled from evalspace's 74 in 9,890 blocks) | ~210 | ~420 | ~750 | ~3,750 | 7,236 |
 
 For scale: a drop's save is a handful of statements; the hold's budget is 250 ms; a join as a whole passed 1,225 ms at a million, of which `list_file_nodes` was 541 ms and the Calendar's days 741 ms (part 19 since).
 

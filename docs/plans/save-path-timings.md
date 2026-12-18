@@ -81,7 +81,7 @@ Judge each number against its bound (decision 6). Each result past its bound bec
 7. **A result past its bound is written as a miss in E121 or E122, with where its time went.** The session files it as a new item, and no fix happens in this item. #1368 closes once both sizes are measured. That is the issue's brief.
 8. **No `budgets.json` change.** `pnpm test:budgets` runs the catalogue on the two small workspaces, and has no place for a probe needing three launches and a base taken out of the folder. This keeps to `seeded-apart-rejoin.md`'s decision 30.
 9. **The workspaces are grown with `pnpm grow-workspace --from ~/.aleph-budgets/small`, without `--history`.**
- - The source is the budgets' line: showoff as of 2026-11-27, 9,851 blocks, with no devices and no document.
+ - The source is the budgets' line: evalspace as of 2026-11-27, 9,851 blocks, with no devices and no document.
  - History is left out because it adds 4.5 minutes to a join at a million (E116), plus 18.5 minutes of grow, and measures History, which this item doesn't.
  - The grow takes a few seconds at 100k and about a minute at a million (`docs/testing.md`, the relaunch probe's row, 2026-12-02), at about 2 GB of heap.
 10. **The writes.**

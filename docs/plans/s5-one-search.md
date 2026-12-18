@@ -97,7 +97,7 @@ A trigram index can't look up a word under three letters ("da", "de", a
 picker's first letter): FTS5 matches nothing for one. Cmd+F hands those to
 the pickers' word index today, so trigrams always come with a second index.
 
-**Typos.** 80 misspelled names of tagged nodes, drawn from showoff by a
+**Typos.** 80 misspelled names of tagged nodes, drawn from evalspace by a
 seeded script: a letter dropped, two swapped, one replaced by its keyboard
 neighbour, or one doubled; 60 inside a word, 20 in its first letter. A name
 counts as found when its node is among the first 10.
@@ -111,7 +111,7 @@ counts as found when its node is among the first 10.
 
 The dictionary costs nothing to keep: FTS5 lists the index's own words
 (`fts5vocab`), each with how many rows hold it. Your workspace holds 10,886
-distinct words. The grown workspaces repeat showoff's words (10,354 to
+distinct words. The grown workspaces repeat evalspace's words (10,354 to
 10,686), so the dictionary's growth was measured on made-up ones:
 
 | Distinct words | 10k | 50k | 200k | 500k |
