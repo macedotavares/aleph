@@ -1,0 +1,54 @@
+name: Bug
+description: Something in Aleph does not work.
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Say what you saw. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The steps, one a line, from a fresh start.
+      placeholder: |
+        1. Open a page.
+        2. Type a line.
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Aleph's version
+      description: Settings, About.
+      placeholder: "0.1.65 (1720 · 1b7aac98)"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system and its version
+      placeholder: "macOS 15.5, Apple silicon"
+    validations:
+      required: true
+  - type: dropdown
+    id: synced
+    attributes:
+      label: Does your workspace sit in a synced folder?
+      description: iCloud Drive, Dropbox or similar.
+      options:
+        - "No"
+        - "Yes"
+        - "I don't know"
+    validations:
+      required: true

@@ -30,6 +30,7 @@
     "backlog": "tsx scripts/backlog.ts",
     "backlog:check": "tsx scripts/backlog-check.ts",
     "quality:baseline": "tsx ../../scripts/quality/baseline.ts",
+    "private-scan": "tsx scripts/private-scan.ts",
     "grow-workspace": "tsx scripts/grow-workspace.ts",
     "kernel": "tsx scripts/assemble-kernel.ts",
     "related-eval": "tsx scripts/related-eval.ts",

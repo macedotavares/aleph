@@ -43,7 +43,7 @@ export default defineConfig({
           // `test-support/`: the harnesses' own helpers (`quit-app.ts`).
           // The quality gates' own tests (`scripts/quality`, docs/plans/code-health.md):
           // their seeded fixtures hold violations on purpose and are no tests.
-          include: ['electron/**/*.test.ts', 'test-support/**/*.test.ts', '../../scripts/quality/**/*.test.ts'],
+          include: ['electron/**/*.test.ts', 'scripts/**/*.test.ts', 'test-support/**/*.test.ts', '../../scripts/quality/**/*.test.ts'],
           exclude: ['**/node_modules/**', '../../scripts/quality/**/fixtures/**'],
           // A turn of the event loop after each test (macedotavares/aleph-backlog#1268).
           setupFiles: ['./test-support/turn-between-tests.ts', './test-support/no-base-wait.ts'],
