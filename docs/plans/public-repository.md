@@ -4,7 +4,7 @@ Decided 2026-12-18, at the author's word: "one single public Aleph repo, contain
 
 This file goes public with the code. It names no person, client or company from the workspace.
 
-**Status: planned. Phases 0 to 3 and 5 can start now. Phase 4 (the history) waits on the author's word.**
+**Status: phases 0 to 4 done on 2026-12-18. The new `macedotavares/aleph` is private and holds the cleaned history. Phase 5 (the flip to public, the first release there) waits on the author's word.**
 
 ## Decided
 
@@ -28,6 +28,22 @@ This file goes public with the code. It names no person, client or company from 
 - **The releases repository's one commit** carried an address the author no longer uses. It came from the GitHub account's default commit address: the commit was made through the contents API with no author given. It is now rewritten under GitHub's private address, and the release tags moved with it. Commits made through the API name their author from now on.
 - **Backups** are in `~/Documents/claude-backups/aleph-2026-12-18` (mirrors, bundle, stash, untracked files, issues, release files) and a zip of the folder.
 - **`showoff`** is the author's own large evaluation workspace and its generator (kept out of git). 95 tracked files mention it, 62 of them plans, plus the defaults of three scripts. Phase 1 renames the term to a generic one and makes the scripts take `--workspace`.
+
+## Phases 1 to 4, as they ran (2026-12-18)
+
+- **Names.** 25 workspace names were replaced by invented ones in 87 files, then 32 in the whole history through a rewrite callback that keeps the case of what it replaces. Prefix queries in the search tests and fixtures follow the new names. Two tests of `blocks.test.ts` and two of `outline-edit.test.ts` fail with and without this work. The Swift tests and the e2e specs that changed were not run.
+- **The history.** One pass of `git filter-repo` on a single-branch clone of main: `packages/site` dropped from every commit, both addresses mapped to GitHub's private address, the employer's name and the work address replaced in files and messages, names replaced. Checks on the result: 3,650 commits, 12 tags, `pnpm private-scan --history` finds 0 matches, no match for the employer in any message, file version or path, authors and committers only the private address, Claude and GitHub, gitleaks' 7 known false positives (their fingerprints moved to the new ids). The tree equals main's except three identifiers and two stray names the history pass caught.
+- **Where things are.** `macedotavares/aleph-archive` (private) is the old repository, with its parked branches (`f9-repro`, `vz3-nested-windows`, `website-p7`) and all history. The new `macedotavares/aleph` is private until phase 5. The checkout at `~/Documents/claude/aleph` points at it. `release/` and the untracked files are untouched.
+- **References.** 3,699 commit ids in 126 files moved to the new history (`docs/quality/security-findings.md` keeps its old ids, since a changed line there trips the secrets scan). The ids quoted in the backlog's issues and comments (not the board's notes) moved too, by the same map. The workspace needed nothing: its Done list left with the move to issues.
+- **Releases.** `electron-builder.yml` and `scripts/release.ts` publish to `macedotavares/aleph`. The first release there is part of phase 5. The two test releases stay on `aleph-releases` until it is archived with its pointer README.
+
+## What phase 5 still holds
+
+1. The author's word to flip the repository public.
+2. `gh repo edit macedotavares/aleph --visibility public --accept-visibility-change-consequences`, then private vulnerability reporting, Discussions, Actions and branch rules.
+3. The first signed release from `pnpm release`, so the Releases page and the updater's feed exist.
+4. `aleph-releases` gets its pointer README and is archived. The friends are told once.
+5. Phase 2's contributor path is walked from a fresh clone: it installs and runs the `shared` and `org` tests. A full app build from the README has not been walked.
 
 ## What changes for people
 
