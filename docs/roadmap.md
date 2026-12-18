@@ -417,6 +417,11 @@ notarization and auto-update come ahead of the rest of R1, for colleagues who
 test from a public releases repository (`plans/test-releases.md`). Onboarding,
 the empty first run and the announcement stay here.
 
+**Amended 2026-12-18, at the author's word:** a Windows installer joins the
+test releases on the same page. It is unsigned (no certificate is bought),
+built on GitHub's Windows machines from `aleph-releases`, and tested on the
+author's PC (`plans/windows-releases.md`, backlog #1685).
+
 **Scope**: what the Electron port deferred "until someone other than the
 author needs a build" (`plans/electron-port.md`, D6).
 - Developer ID signing and notarization (the Apple Developer Program).
