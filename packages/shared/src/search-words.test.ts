@@ -124,7 +124,7 @@ describe('a list held in memory, ranked by the rule', () => {
 
   it('takes a typo and a word inside another when the list has room', () => {
     expect(ranked('lusomra')).toEqual([['Lusomar', WordMatch.Typo]])
-    expect(ranked('sofie')).toEqual([['Marta Miranda', WordMatch.Typo]])
+    expect(ranked('marte')).toEqual([['Marta Miranda', WordMatch.Typo]])
     expect(ranked('banco')).toEqual([['Multibanco', WordMatch.Inside]])
     // A respelling finds the name; named from what's typed reads the words as written.
     expect(ranked('projeto')).toEqual([['Projecto novo', WordMatch.EveryWord]])
@@ -176,7 +176,7 @@ describe('where a text shows what was typed', () => {
   })
 
   it('marks the typed words found in order as one run, short words with them', () => {
-    expect(marks('o pedido da Marta', 'pedido da sof')).toEqual(['pedido da Sof'])
+    expect(marks('o pedido da Marta', 'pedido da mar')).toEqual(['pedido da Mar'])
     expect(marks('o pedido da Marta', 'da')).toEqual(['da'])
   })
 
@@ -255,7 +255,7 @@ describe('the tiers a list ranks by', () => {
 
   it('names a text from its first words: the earlier typed words whole, the last begun', () => {
     expect(startsWithWords(['marta', 'miranda'], ['marta', 'mir'])).toBe(true)
-    expect(startsWithWords(['marta', 'miranda'], ['sofie', 'mir'])).toBe(false)
+    expect(startsWithWords(['marta', 'miranda'], ['marte', 'mir'])).toBe(false)
     expect(startsWithWords(['x', 'marta', 'miranda'], ['marta', 'mir'])).toBe(false)
     expect(startsWithWords(['marta'], ['marta', 'mir'])).toBe(false)
   })

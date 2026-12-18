@@ -277,8 +277,8 @@ cost 3 to 6 right results in the first ten, since their phrase is their
 word, which the word lift already counts.
 
 **Names first** (2026-10-20, TASKS.md, Search, your search for Noemi
-Sandoval). Typed a letter at a time, "n" to "noemi sanch", the list showed
-her only at "noemi", fifth, and first at "noemi sanch". Replayed on a copy
+Sandoval). Typed a letter at a time, "n" to "noemi sando", the list showed
+her only at "noemi", fifth, and first at "noemi sando". Replayed on a copy
 of `showoff.org` with the app's stored vectors, the text search ranked her
 first from "noe" on, and the merge dropped her: for a name or a fragment,
 granite-97m's cosines sit in a flat band ("noe": "iansd" 0.843, Noemi
@@ -301,7 +301,7 @@ search leaves them), anchors, containers and code blocks name nothing.
 |---|---|---|---|
 | Your 21 graded searches, first result right | 19 | 19 | 13 / 11 |
 | Top 5 right / wrong | 70 / 23 | 70 / 23 | 59 / 41, 47 / 40 |
-| Noemi Sandoval's place, "noe" to "noemi sanch" | 1 at each | none, none, 5, 2, 5, 1 | |
+| Noemi Sandoval's place, "noe" to "noemi sando" | 1 at each | none, none, 5, 2, 5, 1 | |
 
 Replayed on `eval-results/cmdf-graded.json`'s saved features: none of the
 21 searches has a result whose text starts with the query, so the rule

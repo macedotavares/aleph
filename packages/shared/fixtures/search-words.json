@@ -13,8 +13,8 @@
   "matches": [
     { "text": "pedido da Marta Miranda", "query": "pedido da marta", "match": true },
     { "text": "pedido da Marta Miranda", "query": "marta pedido", "match": true },
-    { "text": "pedido da Marta Miranda", "query": "ped da sof mir", "match": true },
-    { "text": "pedido da Marta Miranda", "query": "pedido da sofie", "match": false },
+    { "text": "pedido da Marta Miranda", "query": "ped da mar mir", "match": true },
+    { "text": "pedido da Marta Miranda", "query": "pedido da marte", "match": false },
     { "text": "pedido da Marta Miranda", "query": "edido", "match": false },
     { "text": "Reuniões de equipa", "query": "reunião", "match": true },
     { "text": "reunião de equipa", "query": "reuniões", "match": true },

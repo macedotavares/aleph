@@ -290,7 +290,7 @@ describe("a long list's kept order", () => {
     const view = present(getBlockView(db, list))
     expect(lists.kept(ctx, list, view, false)).not.toBeNull()
     // Typed: the files keep "Ana", and so does the list's order.
-    updateBlock(ctx, ana, 'Marta', null, { labels: 'later' })
+    updateBlock(ctx, ana, 'Sonia', null, { labels: 'later' })
     step()
     expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
     expect(await directors()).toEqual([ana, ana, ana, ana, rui, rui, rui, rui])

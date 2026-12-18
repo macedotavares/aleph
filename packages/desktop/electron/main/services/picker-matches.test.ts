@@ -155,11 +155,11 @@ describe("the pickers and the search rule (S5)", () => {
 
   it('list what a typo may have meant after the rest, marked near', () =>
     { withCtx((ctx) => {
-      // No word starts with "sofie", and "marta" is one edit away: the node
+      // No word starts with "marte", and "marta" is one edit away: the node
       // is listed, marked so the picker keeps Enter from picking it.
-      const sofie = found(ctx, 'sofie')
-      expect(sofie.map((r) => r.id)).toEqual(expect.arrayContaining([MARTA, PEDIDO]))
-      expect(sofie.every((r) => r.near?.includes('marta'))).toBe(true)
+      const marte = found(ctx, 'marte')
+      expect(marte.map((r) => r.id)).toEqual(expect.arrayContaining([MARTA, PEDIDO]))
+      expect(marte.every((r) => r.near?.includes('marta'))).toBe(true)
       // Words every row holds bring no row a typo found.
       expect(found(ctx, 'marta').every((r) => r.near === undefined)).toBe(true)
     }, WORDS_ORG) })

@@ -25,7 +25,7 @@ const MARTA = 'sw000000-0000-4000-a000-000000000001'
 const ORG =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Marta Miranda', MARTA, ':ALIASES: "Sofi"\n') +
+  h(3, 'Marta Miranda', MARTA, ':ALIASES: "Mart"\n') +
   h(3, `pedido da [[id:${MARTA}][Marta Miranda]]`, 'sw000000-0000-4000-a000-000000000002') +
   h(3, 'Reuniões de equipa', 'sw000000-0000-4000-a000-000000000003') +
   'A note about the *Projecto* Lusomar\n'
@@ -45,11 +45,11 @@ const TEXTS = [
   '',
 ]
 const NOTES = ['', '', 'a marta diz que sim', 'notas da reunião', 'projecto antigo', 'id 1234']
-const NAMES = [[], ['Sofi'], ['Lusomar SA', 'Luso'], ['Reunião geral']]
+const NAMES = [[], ['Mart'], ['Lusomar SA', 'Luso'], ['Reunião geral']]
 const QUERIES = [
   'pedido da marta',
   'marta',
-  'sof',
+  'mar',
   'reuniao',
   'reunioes',
   'projeto',
@@ -150,10 +150,10 @@ describe('the one full-text index', () => {
       const withNote: SearchScope = 'text names note'
       // A word, whole or begun, and every row holding it, a link by its label.
       expect(contents('marta', names)).toEqual([REQUEST, MARTA_ROW].sort())
-      expect(contents('sof', names)).toEqual([REQUEST, MARTA_ROW].sort())
+      expect(contents('mar', names)).toEqual([REQUEST, MARTA_ROW].sort())
       expect(contents('pedido da marta', names)).toEqual([REQUEST])
       // Another name of a row is a name it answers to.
-      expect(contents('sofi', names)).toEqual([REQUEST, MARTA_ROW].sort())
+      expect(contents('mart', names)).toEqual([REQUEST, MARTA_ROW].sort())
       // Accents and case are folded, and a plural answers to its singular.
       expect(contents('reuniao', names)).toEqual([MEETING])
       expect(contents('REUNIOES', names)).toEqual([MEETING])

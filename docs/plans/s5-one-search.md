@@ -391,7 +391,7 @@ Lusomar first.
 
 **A scenario.** Two risks pull apart. "@lusomra" and Enter makes a
 misspelled node today. And "@Sofie", for a new person: no word in your
-workspace starts with "sofie", and "marta" is one edit away. If Enter
+workspace starts with "marte", and "marta" is one edit away. If Enter
 picks a row found by a typo, "@Sofie" and Enter links Marta, a wrong link
 written into the row. "@Mariana" would link Marina the same way.
 
@@ -473,7 +473,7 @@ table: 90 ms, 371 ms, 720 ms and 1.5 s at the four sizes.
 |---|---|---|---|---|
 | A picker, "p" (203 ms at 100k before) | 3.4 ms | 8.8 ms | 9.2 ms | 10.5 ms |
 | a picker, "lusomra", 20 rows under the label | 3.5 ms | 5.2 ms | 6.5 ms | 9.0 ms |
-| a picker, "sofie", Marta under the label | 3.2 ms | 4.5 ms | 5.0 ms | 7.5 ms |
+| a picker, "marte", Marta under the label | 3.2 ms | 4.5 ms | 5.0 ms | 7.5 ms |
 | a picker, "banco" | 5.0 ms | 1.7 ms | 2.7 ms | 4.1 ms |
 | Cmd+F, no meaning, "reuniao" (13.6 ms at 100k before) | 2.2 ms | 6.0 ms | 9.6 ms | 12.1 ms |
 | Cmd+F, no meaning, "de" (111 ms before) | 7.3 ms | 14.5 ms | 18.1 ms | 29.0 ms |

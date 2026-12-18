@@ -31,18 +31,18 @@ const SPOUSE = 'aa000000-0000-4000-a000-000000000007'
 const TAG = 'aa000000-0000-4000-a000-000000000008'
 
 /**
- * "marta", also "Sofi" (written twice, and her own name once), mentioned
+ * "marta", also "Mart" (written twice, and her own name once), mentioned
  * three ways: by her name, by a label of the user's own ("Marta"), and by her
- * other name. One row says "Sofi" unlinked; one field holds her as a value.
+ * other name. One row says "Mart" unlinked; one field holds her as a value.
  */
 const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
   `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}` +
-  `*** marta\n${drawer(MARTA, ':ALIASES: Sofi marta Sofi\n')}` +
+  `*** marta\n${drawer(MARTA, ':ALIASES: Mart marta Mart\n')}` +
   `*** Jantar com [[id:${MARTA}][marta]] hoje\n${drawer(DINNER)}` +
   `*** Liguei à [[id:${MARTA}][Marta]]\n${drawer(CALLED)}` +
-  `*** A [[id:${MARTA}][Sofi]] riu-se\n${drawer(NICK)}` +
-  `*** a Sofi disse que sim\n${drawer(PLAIN)}` +
+  `*** A [[id:${MARTA}][Mart]] riu-se\n${drawer(NICK)}` +
+  `*** a Mart disse que sim\n${drawer(PLAIN)}` +
   `*** Eu\n${drawer(ME, `:spouse: [[id:${MARTA}][marta]]\n`)}` +
   `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
   `*** pessoa\n${drawer(TAG)}` +
@@ -72,17 +72,17 @@ const valueLabel = (ctx: Ctx) =>
 describe('other names in the file', () => {
   it('load trimmed to the names kept: no repeat, not the main name', () => {
     withCtx((ctx) => {
-      expect(getBlock(ctx, MARTA).aliases).toEqual(['Sofi'])
+      expect(getBlock(ctx, MARTA).aliases).toEqual(['Mart'])
     })
   })
 
   it('write back after the times, quoted where they hold a space, and load again', () => {
     withCtx((ctx) => {
-      setOtherNames(ctx, MARTA, ['Sofi', 'Marta T.'], [])
+      setOtherNames(ctx, MARTA, ['Mart', 'Marta T.'], [])
       const file = serializeWorkspace(ctx.db)
-      expect(file).toContain(':ALIASES: Sofi "Marta T."\n')
+      expect(file).toContain(':ALIASES: Mart "Marta T."\n')
       withCtx((again) => {
-        expect(getBlock(again, MARTA).aliases).toEqual(['Sofi', 'Marta T.'])
+        expect(getBlock(again, MARTA).aliases).toEqual(['Mart', 'Marta T.'])
       }, file)
     })
   })
@@ -109,7 +109,7 @@ describe('a rename relabels once, when the edit ends', () => {
       // The label the user wrote, which the typing passed through, stays.
       expect(text(ctx, CALLED)).toBe(`Liguei à [[id:${MARTA}][Marta]]`)
       // And so does the other name.
-      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Sofi]] riu-se`)
+      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Mart]] riu-se`)
     })
   })
 
@@ -135,21 +135,21 @@ describe('a rename relabels once, when the edit ends', () => {
 
   it('the main name taking an other name drops that one, and its mentions follow the main name', () => {
     withCtx((ctx) => {
-      updateBlock(ctx, MARTA, 'Sofi', null)
+      updateBlock(ctx, MARTA, 'Mart', null)
       expect(getBlock(ctx, MARTA).aliases).toBeUndefined()
-      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Sofi]] hoje`)
-      updateBlock(ctx, MARTA, 'Sofi T', null)
-      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Sofi T]] riu-se`)
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Mart]] hoje`)
+      updateBlock(ctx, MARTA, 'Mart T', null)
+      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Mart T]] riu-se`)
     })
   })
 
   it('an in-between state equal to an other name keeps it', () => {
     withCtx((ctx) => {
-      updateBlock(ctx, MARTA, 'Sofi', null, { labels: 'later' })
+      updateBlock(ctx, MARTA, 'Mart', null, { labels: 'later' })
       updateBlock(ctx, MARTA, 'Marta Pereira', null, { labels: 'later' })
       settleLabels(ctx, MARTA)
-      expect(getBlock(ctx, MARTA).aliases).toEqual(['Sofi'])
-      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Sofi]] riu-se`)
+      expect(getBlock(ctx, MARTA).aliases).toEqual(['Mart'])
+      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Mart]] riu-se`)
     })
   })
 })
@@ -157,16 +157,16 @@ describe('a rename relabels once, when the edit ends', () => {
 describe('setting other names', () => {
   it('an edited name takes its mentions with it; a removed one leaves them', () => {
     withCtx((ctx) => {
-      expect(setOtherNames(ctx, MARTA, ['Sofí'], [{ from: 'Sofi', to: 'Sofí' }])).toEqual(['Sofí'])
-      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Sofí]] riu-se`)
+      expect(setOtherNames(ctx, MARTA, ['Martí'], [{ from: 'Mart', to: 'Martí' }])).toEqual(['Martí'])
+      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Martí]] riu-se`)
       expect(setOtherNames(ctx, MARTA, [], [])).toEqual([])
-      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Sofí]] riu-se`)
+      expect(text(ctx, NICK)).toBe(`A [[id:${MARTA}][Martí]] riu-se`)
     })
   })
 
   it('keeps them trimmed, apart, and off the main name', () => {
     withCtx((ctx) => {
-      expect(setOtherNames(ctx, MARTA, [' Sofi ', 'marta', '', 'Sofi', 'mãe'], [])).toEqual(['Sofi', 'mãe'])
+      expect(setOtherNames(ctx, MARTA, [' Mart ', 'marta', '', 'Mart', 'mãe'], [])).toEqual(['Mart', 'mãe'])
     })
   })
 
@@ -183,8 +183,8 @@ describe('setting other names', () => {
 describe('Make main', () => {
   it('swaps the names and changes no label; undo swaps them back', () => {
     withCtx((ctx) => {
-      setOtherNames(ctx, MARTA, ['Sofi', 'Marta Pereira'], [])
-      expect(makeMainName(ctx, MARTA, 'Marta Pereira')).toEqual({ content: 'Marta Pereira', names: ['Sofi', 'marta'] })
+      setOtherNames(ctx, MARTA, ['Mart', 'Marta Pereira'], [])
+      expect(makeMainName(ctx, MARTA, 'Marta Pereira')).toEqual({ content: 'Marta Pereira', names: ['Mart', 'marta'] })
       expect(text(ctx, MARTA)).toBe('Marta Pereira')
       expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][marta]] hoje`)
       expect(valueLabel(ctx)).toBe('marta')
@@ -194,8 +194,8 @@ describe('Make main', () => {
       expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][marta]] hoje`)
       updateBlock(ctx, MARTA, 'Marta Pereira', null)
 
-      restoreNames(ctx, MARTA, 'marta', ['Sofi', 'Marta Pereira'])
-      expect(getBlock(ctx, MARTA)).toMatchObject({ content: 'marta', aliases: ['Sofi', 'Marta Pereira'] })
+      restoreNames(ctx, MARTA, 'marta', ['Mart', 'Marta Pereira'])
+      expect(getBlock(ctx, MARTA)).toMatchObject({ content: 'marta', aliases: ['Mart', 'Marta Pereira'] })
       expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][marta]] hoje`)
     })
   })
@@ -210,12 +210,12 @@ describe('Make main', () => {
 describe('finding a node by an other name', () => {
   it('the pickers list it once, with the names that matched where its own name did not', () => {
     withCtx((ctx) => {
-      setOtherNames(ctx, MARTA, ['Sofi', 'Mãe'], [])
-      // "marta" and Sofi both start with "sof": her own row alone, as the
+      setOtherNames(ctx, MARTA, ['Mart', 'Mãe'], [])
+      // "marta" and Mart both start with "mar": her own row alone, as the
       // @ menu lists it (your answer of 2026-10-22).
-      const bySofi = searchBlocks(ctx, 'sof').filter((h) => h.block.id === MARTA)
-      expect(bySofi).toHaveLength(1)
-      expect(bySofi[0]?.matchedNames).toBeUndefined()
+      const byMart = searchBlocks(ctx, 'mar').filter((h) => h.block.id === MARTA)
+      expect(byMart).toHaveLength(1)
+      expect(byMart[0]?.matchedNames).toBeUndefined()
       const byMae = searchBlocks(ctx, 'mae').find((h) => h.block.id === MARTA)
       expect(byMae?.matchedNames).toEqual(['Mãe'])
       // A word inside a name starts a match too; the middle of one doesn't.
@@ -230,15 +230,15 @@ describe('finding a node by an other name', () => {
       const ids = getUnlinkedMentions(ctx, MARTA, 50, 0).entries.map((e) => e.block.id)
       expect(ids).toContain(PLAIN)
       linkUnlinkedMention(ctx, PLAIN, MARTA)
-      expect(text(ctx, PLAIN)).toBe(`a [[id:${MARTA}][Sofi]] disse que sim`)
+      expect(text(ctx, PLAIN)).toBe(`a [[id:${MARTA}][Mart]] disse que sim`)
     })
   })
 
   it('the link takes the longer name where two start at one place', () => {
     withCtx((ctx) => {
-      setOtherNames(ctx, MARTA, ['Sofi', 'Sofi disse'], [])
+      setOtherNames(ctx, MARTA, ['Mart', 'Mart disse'], [])
       linkUnlinkedMention(ctx, PLAIN, MARTA)
-      expect(text(ctx, PLAIN)).toBe(`a [[id:${MARTA}][Sofi disse]] que sim`)
+      expect(text(ctx, PLAIN)).toBe(`a [[id:${MARTA}][Mart disse]] que sim`)
     })
   })
 })

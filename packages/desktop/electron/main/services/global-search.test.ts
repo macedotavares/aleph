@@ -176,7 +176,7 @@ describe('the one list', () => {
     const c = withMeaning({ [COD]: 0.84, [SHOP]: 0.83, [NOEMI]: 0.79, [NOEMI_SAYS]: 0.81 })
     // At "noe", Noelia Ruiz, tagged and shorter, comes first, then Noemi.
     expect((await listed(c, 'noe')).slice(0, 2)).toEqual([NOELIA, NOEMI])
-    for (const typed of ['noem', 'noemi', 'noemi san', 'noemi sanch']) expect((await listed(c, typed))[0]).toBe(NOEMI)
+    for (const typed of ['noem', 'noemi', 'noemi san', 'noemi sando']) expect((await listed(c, typed))[0]).toBe(NOEMI)
     // Then the untagged names, the shorter first: Noémia, then a line Noemi said.
     expect((await listed(c, 'noemi')).slice(0, 3)).toEqual([NOEMI, NOEMI_BARE, NOEMI_SAYS])
     expect((await listed(c, 'noemi san')).slice(0, 1)).toEqual([NOEMI])
