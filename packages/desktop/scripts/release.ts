@@ -11,9 +11,11 @@
 // tagged `v<version>` (the root package.json's version).
 
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { fetchSources } from './release-sources'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DESKTOP = resolve(HERE, '..')
@@ -78,7 +80,7 @@ function problems(id: string | null, key: unknown): string[] {
   return found
 }
 
-function main(): void {
+async function main(): Promise<void> {
   console.log(`Release ${tag}`)
   const id = identity()
   const key = notaryKey()
@@ -93,6 +95,8 @@ function main(): void {
   }
   if (id === null || key === null) return
   const env = { ...process.env, ...key }
+  // A folder left by an earlier run would put its files into this release.
+  rmSync(OUT, { recursive: true, force: true })
   const versionArgs = out('node', ['scripts/aleph-version.mjs', '--builder'], DESKTOP).split(' ')
   run('node', ['scripts/fetch-model.mjs'])
   run('pnpm', ['exec', 'tsx', 'scripts/map-world.ts'])
@@ -121,11 +125,14 @@ function main(): void {
   run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', app])
   run('spctl', ['--assess', '--type', 'execute', '--verbose=2', app])
   run('xcrun', ['stapler', 'validate', app])
-  const files = readdirSync(OUT)
+  const built = readdirSync(OUT)
     .filter((f) => /\.(dmg|zip|blockmap)$/.test(f) || f === 'latest-mac.yml')
     .map((f) => join(OUT, f))
-  if (!files.some((f) => f.endsWith('latest-mac.yml')) || !files.some((f) => f.endsWith('.zip')) || !files.some((f) => f.endsWith('.dmg'))) {
-    throw new Error(`the build left no dmg, zip and latest-mac.yml in ${OUT}`)
+  if (!built.some((f) => f.endsWith('Aleph.dmg'))) throw new Error(`the disk image is not named Aleph.dmg in ${OUT}: the fixed download link would break`)
+  // The source of the copyleft parts goes with every release (release-sources.ts).
+  const files = [...built, ...(await fetchSources(join(OUT, 'sources')))]
+  if (!built.some((f) => f.endsWith('latest-mac.yml')) || !built.some((f) => f.endsWith('.zip'))) {
+    throw new Error(`the build left no zip and latest-mac.yml in ${OUT}`)
   }
   if (dryRun) {
     console.log(`Dry run: ${String(files.length)} files in ${OUT}, nothing published.`)
@@ -146,4 +153,4 @@ function main(): void {
   console.log(`Published https://github.com/${REPO}/releases/tag/${tag}`)
 }
 
-main()
+await main()

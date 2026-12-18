@@ -132,6 +132,13 @@ mac:
     NSLocationWhenInUseUsageDescription: Aleph records where each note was made, when you turn it on in Settings › Places.
   hardenedRuntime: false
 
+# The disk image keeps one name in every release, so
+# https://github.com/macedotavares/aleph-releases/releases/latest/download/Aleph.dmg
+# always downloads the newest build. The zip and latest-mac.yml keep
+# electron-builder's names: the update service reads them.
+dmg:
+  artifactName: Aleph.dmg
+
 win:
   target: nsis
   icon: build/icon.ico

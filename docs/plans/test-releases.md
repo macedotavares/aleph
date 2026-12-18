@@ -25,6 +25,20 @@ the everyday builds stay ad-hoc (`electron-builder.yml`, its header).
   repository, so no token sits inside the app. Aleph is GPL-3.0-or-later:
   anyone who receives a build may ask for its source. The author checks what
   that asks of him before the first build leaves.
+- **The bundle id stays `com.aleph.desktop`** (the author, 2026-12-18). It needs
+  no domain, a later domain or product name leaves it unchanged, and it matches
+  the phone's `com.aleph.mobile`. The updater's signature check names it, so it
+  can't change once a signed build is out.
+- **One download link.** The disk image is always `Aleph.dmg`
+  (`electron-builder.yml`, `dmg.artifactName`), so
+  `https://github.com/macedotavares/aleph-releases/releases/latest/download/Aleph.dmg`
+  fetches the newest build. The zip and `latest-mac.yml` keep their names: the
+  updater reads them.
+- **Copyleft source travels with every release.** The bundle holds git
+  (GPL-2.0-only, dugite-native's build) and Electron's FFmpeg (LGPL-2.1+).
+  `scripts/release-sources.ts` downloads their exact source from the pins in
+  `node_modules` and `pnpm release` attaches it, with `SOURCES.md`, to the
+  release. `aleph-releases` opens with a README for the people the link goes to.
 - **A release is made when the author says so**, tagged `v0.phase.stage`'s
   next patch, never per commit.
 - This moves the signing, notarization and auto-update of R1 (roadmap, phase 3)
