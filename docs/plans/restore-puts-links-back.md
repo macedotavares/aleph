@@ -6,7 +6,7 @@ Backlog items:
 - 01a1e1d4-e53c (Outliner, bug, App: Desktop).
 - 01a1fb96-ca21 (Properties & tags, improvement, App: Desktop).
 
-Paths in the steps are relative to the repo root, /Users/migueltavares/Documents/claude/aleph. Absolute links to the main files are at the end. Line numbers were read at main b562a544. Check each one again at build time, since EA15b lands first.
+Paths in the steps are relative to the repo root, /Users/migueltavares/Documents/claude/aleph. Absolute links to the main files are at the end. Line numbers were read at main 1daf0269. Check each one again at build time, since EA15b lands first.
 
 ## 1. Goal and non-goals
 
@@ -60,7 +60,7 @@ The Trash then draws that entry's line as the row's path, ending at the row, the
 3. **What the record holds:**
    - `{ mentions: [{ blockId, before }], values: [{ holderId, plainId }] }`.
    - The JSON is built in that key order by one helper (`unlinkedColumn`). It is NULL when both lists are empty.
-   - Reason: measured at 72327148, a plain value node is written as `:book: [[id:<plain>][Alpha]]`, so its id survives a save and load, a rebuild and another device. The field isn't needed to find it.
+   - Reason: measured at 3bfab728, a plain value node is written as `:book: [[id:<plain>][Alpha]]`, so its id survives a save and load, a rebuild and another device. The field isn't needed to find it.
 4. **Mention rule:** a recorded row counts as unchanged when all of these hold:
    - it is live;
    - `content === unlink(before, nodeId)` exactly, using `unlink` exported from `library-dissolve.ts`.
@@ -176,7 +176,7 @@ The Trash then draws that entry's line as the row's path, ending at the row, the
     - Expect the plain node in the trash.
     - Expect `withoutPropertyDrawers(serializeWorkspace(db))` to equal what it was before the delete.
 - Create `services/trash-relink.ts` with a skeleton `restoreFromTrash(ctx, blockId): RestoredFromTrash` that returns `{ ...bringBack(ctx, blockId), relinked: null, from: null }`.
-- Check: `pnpm test:guarded electron/main/services/trash-relink.test.ts` fails on the mention assertion: the text stays `see Alpha here`. That is the bug, measured at 72327148.
+- Check: `pnpm test:guarded electron/main/services/trash-relink.test.ts` fails on the mention assertion: the text stays `see Alpha here`. That is the bug, measured at 3bfab728.
 - *Added 2026-11-21 for 01a1fb96-ca21:* in `services/trash-view.test.ts`, add a `describe('a value taken out of its field')`.
   - Its own source, written with the file's `h`: Home holding "Draft" (`ae…0011`) with `:participantes: [[id:ae…0012][Ana]]`, Ana (`ae…0012`) on Home, and Properties holding the definition `participantes` (`ae…0013`, `:TYPE: free\n:MULTI: true\n`).
   - Make a value the way `value-removal.test.ts`'s `madeInField` does: `createBlock(ctx, 'Second thoughts', null, null, '')`, then `addPropertyValue` on Draft's field.
@@ -314,7 +314,7 @@ The Trash then draws that entry's line as the row's path, ending at the row, the
 - **`src/services/history/recorded-data-service.ts`, `restoreFromTrash`** (line 139 today):
   - Call `flushTextEdit()`.
   - Await `raw.restoreFromTrash`.
-  - When `relinked` is non-null, mirror the `linked` texts as `record.ts`'s `recordDissolveLibraryNode` mirrors its rows today: `mirrorBlockTexts(relinked.mentions.map(m => ({ id: m.blockId, content: m.linked })), (id, content) => historyStore.rebaseText(id, content))`. If 024a0978's editors fix has since made `recordDissolveLibraryNode` drop its mirror, drop this one too and say so in As built.
+  - When `relinked` is non-null, mirror the `linked` texts as `record.ts`'s `recordDissolveLibraryNode` mirrors its rows today: `mirrorBlockTexts(relinked.mentions.map(m => ({ id: m.blockId, content: m.linked })), (id, content) => historyStore.rebaseText(id, content))`. If 89be55ce's editors fix has since made `recordDissolveLibraryNode` drop its mirror, drop this one too and say so in As built.
   - When `joinedInto` is null, run `historyStore.run({ kind: 'restoreFromTrash', blockId, ...(relinked ? { relinked } : {}), ...(from ? { from } : {}) }, blockId)`.
   - Return the result.
 - **`history/types.ts`** (line 61 today): add `relinked?: RelinkedFromTrash` and *(added 2026-11-21 for 01a1fb96-ca21)* `from?: TrashValueFrom` to the command.
@@ -508,8 +508,8 @@ Run from `packages/desktop` unless noted. Unit tests only through `pnpm test:gua
 |---|---|
 | `cd packages/org && node_modules/.bin/vitest run src/trash.test.ts` | passes, under 1 s |
 | `pnpm test:guarded electron/main/services/trash-relink.test.ts electron/main/services/library-filing.test.ts electron/main/services/trash-view.test.ts electron/main/org-sync/trash-render.test.ts electron/main/org-sync/load-version.test.ts electron/main/services/activity-channels.test.ts src/lib/relinked-toast.test.ts src/services/history/history-store.test.ts electron/main/services/value-removal.test.ts electron/main/services/value-rebind.test.ts src/lib/paths.test.ts` | all pass, about 6 s (the last three added 2026-11-21 for 01a1fb96-ca21) |
-| The six walk and writer files from step 10 | pass; about 105 s and 0.85 GB peak at 72327148 (248 tests), a little more with the third op and the second case |
-| The five other walk importers from step 10 | pass; about 12 s at 72327148 |
+| The six walk and writer files from step 10 | pass; about 105 s and 0.85 GB peak at 3bfab728 (248 tests), a little more with the third op and the second case |
+| The five other walk importers from step 10 | pass; about 12 s at 3bfab728 |
 | `pnpm typecheck` in packages/shared, packages/org, packages/desktop | clean |
 | Scratch build: `node_modules/.bin/electron-vite build && node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | builds in about 1 min. **Never into `release/`.** |
 | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/home-and-library.spec.ts e2e/trash-view.spec.ts e2e/property-value-editing.spec.ts --workers=1` | all pass, about a minute (property-value-editing added 2026-11-21 for 01a1fb96-ca21) |
@@ -532,7 +532,7 @@ Stop and report in any of these cases:
 - `kept-index.test.ts`, `document.test.ts` or `devices.test.ts` differ on anything beyond the new columns. That would mean the document's reader or applier special-cases `trash`, against what is read here (`columnsOf`, `writeSettings`).
 - *Added 2026-11-21 for 01a1fb96-ca21:* `document.test.ts` or `kept-index.test.ts` differ on `value_from` alone, as two JSON texts of one record. That means a writer skipped `valueFromColumn`. Find the writer. Don't loosen the comparison.
 - A walk test fails with the new ops on something these changes don't touch. Report the seed and step; don't fix around it.
-- A load mints a fresh id for a dissolve's plain value node. It didn't at 72327148: the file wrote `:book: [[id:<plain>][Alpha]]` and the load kept that id.
+- A load mints a fresh id for a dissolve's plain value node. It didn't at 3bfab728: the file wrote `:book: [[id:<plain>][Alpha]]` and the load kept that id.
 - `load-version.test.ts` moves for any reason besides the columns and the corpus lines.
 - *Added 2026-11-21:* the next free migration or `LOAD_VERSION` moves while you build (EA15b landing). Take the new numbers, and report it in As built.
 - *Added 2026-11-21 for 01a1fb96-ca21:* the e2e harness's shown check (`useShownCheck`) flags the Trash after a rename of a value's row or field. That means decision 22's ids miss a write. Report it.

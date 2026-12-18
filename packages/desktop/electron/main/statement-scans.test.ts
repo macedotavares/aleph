@@ -737,7 +737,7 @@ describe("the statements a gesture's services run", () => {
 
   // A delete asks whether anything outside the row keeps it: a live row
   // linking to it, a live clipping of its PDF placed elsewhere. One live
-  // one answers, so the delete asks no more of them (fca61b9e's cap): row
+  // one answers, so the delete asks no more of them (4fc10300's cap): row
   // 1 is linked from every fifth row, the PDF clipped every tenth. Row 1
   // keeps a place under row 3: a delete that leaves a node in the Library
   // alone counts its every mention for the note it shows.

@@ -37,7 +37,7 @@ the first commit after its reset, in ms:
 | Redo | 15 | 19 | 18 | 44 |
 
 The clock takes in the harness's own steps and the key's way through the
-main process, which the probe tells apart from 767a7a98 on (`input`). The
+main process, which the probe tells apart from bc01a78a on (`input`). The
 main process's share grows with the workspace (`move_placement` takes 4 ms
 at 6k and 10 ms at 100k), and each round trip runs on the main process's
 thread, which every key crosses on its way to the window. A paste of lines
@@ -301,8 +301,8 @@ Answered 2026-10-26, each as recommended.
 
 ## As built (2026-10-26)
 
-Built on main: a1c6885d (the path, Tab and Shift+Tab, the read ahead),
-531d1cbc (every other gesture), 042a58dd and dea6227c (fixes the full suite
+Built on main: 53e7102e (the path, Tab and Shift+Tab, the read ahead),
+b0444129 (every other gesture), 32016ca6 and 3223b75e (fixes the full suite
 and the probe found), and the docs with the probe's numbers. The keyboard's
 gestures and the drops, pastes and undo landed together: their rules share
 one file and one test, so the second PR became the same commit.
@@ -473,7 +473,7 @@ first frame is its settled outline.
 
 ## Measured (2026-10-26)
 
-The probe at 042a58dd (`<size>-p4` in `audit/results/`), with three
+The probe at 32016ca6 (`<size>-p4` in `audit/results/`), with three
 gestures added to its catalogue (three Tabs and three Shift+Tabs pressed
 at once, the tick, a merge). Each cell is the time from the key's event to
 the first commit it causes, in ms (`firstCommit − input`), on the probe's
@@ -510,7 +510,7 @@ column counts from the counters' reset, a few ms earlier:
 - **The paste fell back in this run.** The probe tags its row just before
   the paste, and a tag change forgot what rows made under a block take, so
   the paste's Enter went the main process's way (`create_block`, 16 to
-  88 ms). Fixed after the run (dea6227c, a test in `at-key.spec.ts`); the
+  88 ms). Fixed after the run (3223b75e, a test in `at-key.spec.ts`); the
   next run measures it at the key. Undo, redo and delete in the catalogue
   undo a tag and delete by Cmd+Shift+Backspace, both still the main
   process's way.

@@ -1,6 +1,6 @@
 # What names a block gone for good, from the shared record to the index
 
-Planned 2026-11-30 on Opus (high effort), on main at 5808d0a0, for backlog
+Planned 2026-11-30 on Opus (high effort), on main at 24d92509, for backlog
 01a21aa9 (critical: a reopen after a property is deleted for good) and
 01a210b1-0c86 (ask first: a computer new to the workspace joins it).
 Executor: opus/medium. Desktop only. No migration. No change to what a load
@@ -15,7 +15,7 @@ The user's answer of 2026-11-30 fixes the order: the reading end first, then
 the source. The reading end is two commits here (steps 1 and 2), for the
 reason in decision 2.
 
-## Read and measured (2026-11-30, on main at 5808d0a0)
+## Read and measured (2026-11-30, on main at 24d92509)
 
 These were checked with throwaway scripts and a scratch build in the planning
 session's scratchpad. Nothing was written in the repo.
@@ -112,7 +112,7 @@ session's scratchpad. Nothing was written in the repo.
 - **One test already fails on main:** `org-sync/load-version.test.ts` asks
   for `LOAD_VERSION` 34 (`digest: '4284698f2af1c000'`, version 33 recorded).
   Nothing in this plan touches the load. (The main session found the cause
-  the same day: 31972092, E39, whose migration v47 adds `value_fields` and
+  the same day: d476d866, E39, whose migration v47 adds `value_fields` and
   fills it itself; filed in the Inbox.)
 
 ## 1. Goal and non-goals

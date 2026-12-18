@@ -355,11 +355,11 @@ One commit each, on main:
 
 ## As built (2026-10-26)
 
-Built on main: 8f4b2e24 (the documents by id), 200dc356 (the store, the
-kernel, the re-rank), 6f23c16e (the pass by change), fc33b8fe (whole passes
-in slices, the kept vectors, the band), 438ef17a (what a pass changed,
-named; Settings), and three the probe led to: 4ae2aa44 (the embedder's
-threads), f475773b (a quit with no worker running) and 88e036ee (a clause's
+Built on main: 987fc82f (the documents by id), 888eb568 (the store, the
+kernel, the re-rank), 180e3d6f (the pass by change), 778f8fc8 (whole passes
+in slices, the kept vectors, the band), 67407ff3 (what a pass changed,
+named; Settings), and three the probe led to: 05f42d99 (the embedder's
+threads), a9b96fbc (a quit with no worker running) and 9b0dfda4 (a clause's
 pool answered as kept); then the docs with the probe's numbers. As
 planned, but for these:
 
@@ -407,19 +407,19 @@ planned, but for these:
   as planned; a list paged past what it shows reads again at every pause.
 - **Found by the probe**: ONNX Runtime's threads spin between runs, which
   cost a typed word 0.3 s of the worker's CPU at 6k; off, a lone document
-  costs 21 ms where it cost 127, and a first build half its CPU (4ae2aa44).
+  costs 21 ms where it cost 127, and a first build half its CPU (05f42d99).
   And a typed word still cost the worker 1.6 s at 100k, where the pass read
   one document: every search node by meaning runs whole after each pause
   (EA8's rule), and each run asked the model to embed its clause's text
   again, 40 nodes in the probe's 100k workspace (2 in showoff, the rest its
   Library's copies). The worker answers a clause's pool as kept until a
   pass names it, and searches a named one again with the vector it kept
-  (88e036ee). The nodes still run whole on the main process at every
+  (9b0dfda4). The nodes still run whole on the main process at every
   pause, which EA8's rule asks; P5 keeps them
   ([`p5-every-search-node-kept.md`](./p5-every-search-node-kept.md)).
 - **A quit with no worker running**, inside the launch's first ten seconds
   or after the worker died, dropped what changed that session; the main
-  process now writes it into `vectors.db`'s pending rows (f475773b).
+  process now writes it into `vectors.db`'s pending rows (a9b96fbc).
 - **Each pass by change logs** what it read, embedded and took out, and its
   CPU, as the org writer logs each save.
 
@@ -429,7 +429,7 @@ A probe of its own (in the session's scratchpad, as EA8's was): each of
 the probe's workspaces opened by the packaged app in a fresh folder, the
 first build waited for, a word typed in a row twice, 25 s apart, with the
 worker's CPU and its pass's log line, then a relaunch. Run twice: before
-88e036ee (the clauses by meaning asked the model at every pause) and
+9b0dfda4 (the clauses by meaning asked the model at every pause) and
 after. The builds ran lifted, you away from a Mac on power; the band's
 rate is the bench's (40 ms a document).
 
@@ -440,7 +440,7 @@ rate is the bench's (40 ms a document).
 | A typed word's pass, documents read and embedded | 1 and 1 | 1 and 1 | 1 and 1 | 1 and 1 |
 | The pass's time, and its CPU | 32–52 ms, 80–96 ms | 25–45 ms, 49–85 ms | 23–31 ms, 53–56 ms | 45–51 ms, 100–112 ms |
 | The worker's CPU over the 25 s after the word | 0.11–0.15 s | 0.07–0.21 s | 0.08–0.21 s | 0.14–0.30 s |
-| The same, before 88e036ee | 0.12–0.15 s | 0.18–0.29 s | 0.42–1.38 s | 1.57–1.64 s |
+| The same, before 9b0dfda4 | 0.12–0.15 s | 0.18–0.29 s | 0.42–1.38 s | 1.57–1.64 s |
 | EA2's, a whole pass after every save | 0.14 s | 0.81 s | 1.43 s | 3.07 s |
 | A relaunch: ready, the worker's CPU | 13 s, 0.13 s | 13 s, 0.16 s | 13 s, 0.17 s | 13 s, 0.27 s |
 

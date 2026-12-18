@@ -6,7 +6,7 @@ The third of CH3's large files, in the hotspot order of
 178 commits, hotspot 110,182. Planned 2026-12-04 in a cloud session, read-only,
 for the Mac to run: a split raises gate numbers, which needs the user's word
 (a `ratchet:` commit) and a session started with `ALEPH_GATES_OVERRIDE`. The
-pattern is the OutlineItem split, `3593bb25`: code moved as it is, by script
+pattern is the OutlineItem split, `e3395510`: code moved as it is, by script
 where it can be, one module per concern, then tidied.
 
 Nothing a person sees changes: no state, no motion, no string, no gesture. So
@@ -14,7 +14,7 @@ no entry joins `audit/gestures.spec.ts` and the efficiency ledger is untouched.
 
 ## What the file holds
 
-Five concerns in seven functions, each named by its lines on `3593bb25`:
+Five concerns in seven functions, each named by its lines on `e3395510`:
 
 | Lines | Function | What it does | Size |
 |---|---|---|---|
@@ -134,7 +134,7 @@ machine's specs drive; they move verbatim and keep their lines.
 
 ## The numbers the split moves
 
-Measured on `3593bb25` with ESLint over the two files and an empty suppressions
+Measured on `e3395510` with ESLint over the two files and an empty suppressions
 file; the figures after are estimates, and the commit gives the measured ones
 (`pnpm lint`, `pnpm depcruise`, `pnpm jscpd` before and after).
 
@@ -143,7 +143,7 @@ file; the figures after are estimates, and the commit gives the measured ones
 | `max-lines-per-function` | 5 | 5 to 6 | `HoistTitle`'s JSX (about 270 lines), `useHoistNavigation`, `useTitleEditor`, `OutlinerInner` and `CalendarTitle` stay over 100; `handleKeyDown` cut in three falls under |
 | `complexity` | 6 | 5 to 8 | `HoistTitle`'s 96 spreads across the hooks; its JSX and `hoist` stay over 20 |
 | `sonarjs/cognitive-complexity` | 6 | 5 to 7 | as above; `handleKeyDown`'s 69 goes to three handlers |
-| `react-hooks/exhaustive-deps` | 2 | 0, after listing | the `bump` pair fixed; a ref or a setter passed into a hook is not known stable to the rule and is listed, as `3593bb25` did for its +16 |
+| `react-hooks/exhaustive-deps` | 2 | 0, after listing | the `bump` pair fixed; a ref or a setter passed into a hook is not known stable to the rule and is listed, as `e3395510` did for its +16 |
 | `max-lines` | 1 | 0 | no file over 1,000 lines |
 | Other rules (`no-misused-promises` 13, `no-confusing-void-expression` 23, `aleph/catch-explains` 7, and the rest) | as frozen | the same totals | they move with their lines; a new file may hold them, a file that stood may not gain a rule it lacked |
 | dependency-cruiser known violations | 4 for this file | 0 | its imports of `services/local-data-service`, `services/history`, `services/tag-names` and `lib/ipc` move to hooks under `src/hooks/` |
@@ -165,7 +165,7 @@ suppressions), `pnpm depcruise`, `pnpm jscpd`, `pnpm knip` (a moved export
 nothing imports), `pnpm check:ratchet`; the unit tests that name the outliner's
 pieces (`pnpm test:guarded src/components/outliner src/hooks`); the specs in the
 table above on a scratch build, then the whole e2e suite once at the end, as
-`3593bb25` ran its 103; the user's Aleph rebuilt and relaunched.
+`e3395510` ran its 103; the user's Aleph rebuilt and relaunched.
 
 ## Routing
 

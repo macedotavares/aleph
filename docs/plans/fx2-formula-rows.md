@@ -1,6 +1,6 @@
 # FX2: formula rows
 
-Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programmability.md) (every round's answers) and [`fx1-the-formula-language.md`](./fx1-the-formula-language.md), against the code at `e154f6e6`. Examples are invented. Steps 1 to 5 run beside EA15 in a worktree. Steps 6 to 13 wait for EA15 to ship. **Section 6's two questions are answered before step 1.**
+Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programmability.md) (every round's answers) and [`fx1-the-formula-language.md`](./fx1-the-formula-language.md), against the code at `330bbf97`. Examples are invented. Steps 1 to 5 run beside EA15 in a worktree. Steps 6 to 13 wait for EA15 to ship. **Section 6's two questions are answered before step 1.**
 
 **Revised 2026-12-02, before step 1, at your word:** the phone has no editing yet and reads only a snapshot, so it works out no formula. The Mac writes each formula row's result into the snapshot, as it already writes search results and filters, and the phone draws it. The bundle, JavaScriptCore and the snapshot's reach are gone (2.10; steps 3, 4 and 9). How the phone runs the evaluator is M7's to plan, when the phone becomes an editor.
 

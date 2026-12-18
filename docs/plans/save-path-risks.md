@@ -1,7 +1,7 @@
 # Six risks the save-path pass noticed (backlog #1346)
 
 Checked 2026-12-05 by an Opus planner, from the code and from throwaway
-probes (in the scratchpad, the repo untouched), on `main` at e3c55a3a. Five of
+probes (in the scratchpad, the repo untouched), on `main` at 13b14c97. Five of
 the six are confirmed. Risk 2 splits: its writer half is cleared and its join
 half found a worse fault (2b).
 

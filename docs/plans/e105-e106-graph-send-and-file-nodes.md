@@ -1,6 +1,6 @@
 # E105 and E106: the Graph's hold at a million, and the file nodes' list
 
-Planned 2026-12-01 against main at 23468a0c. Fixes E105 and E106 in `docs/efficiency-audit.md`. Desktop only. One migration (v50, E106). No `LOAD_VERSION` change, no version raise, no tag (ledger fixes with no stage). Two halves, in this order: E105 (steps 1 to 4), then E106 (steps 5 to 7). One worktree, `.claude/worktrees/e105-e106`.
+Planned 2026-12-01 against main at c67e9565. Fixes E105 and E106 in `docs/efficiency-audit.md`. Desktop only. One migration (v50, E106). No `LOAD_VERSION` change, no version raise, no tag (ledger fixes with no stage). Two halves, in this order: E105 (steps 1 to 4), then E106 (steps 5 to 7). One worktree, `.claude/worktrees/e105-e106`.
 
 Scales used below: a frame is 16 ms. A wait feels slow from about 100 ms. The target for a hold of the main process (the process that answers every call from the window) is 250 ms or less. Copying through the pipe between the two processes runs near 1 GB a second, so 11 MB takes about 11 ms and 122 MB would take about 120 ms.
 

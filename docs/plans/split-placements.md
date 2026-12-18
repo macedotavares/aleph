@@ -9,9 +9,9 @@ session, read-only, for the Mac to run, after
 this plan names the modules that split leaves. Like it, the split rewrites the
 protected gate files, so it needs a session started with
 `ALEPH_GATES_OVERRIDE`, and a number that rises needs the user's word (a
-`ratchet:` commit). The pattern is the workspace-session split, `c57ff14`:
+`ratchet:` commit). The pattern is the workspace-session split, `55a9262`:
 code moved as it is, by script, then formatted. Line numbers are on `main` at
-`7b80687`.
+`e3ee529`.
 
 Nothing a person sees changes: no state, no motion, no string, no gesture.
 **The SQL moves verbatim**, for the reasons `split-blocks.md` gives (the
@@ -107,7 +107,7 @@ depcruise`, the commit naming the count.
 The file's one jscpd clone, two 30-line statements inside
 `getBlockReferences` (2277–2306 and 2315–2346), moves with it into
 `references.ts`: its fingerprint changes file, one removed from
-`.jscpd-baseline.json` and one added, the count as it was, as `c57ff14`'s two
+`.jscpd-baseline.json` and one added, the count as it was, as `55a9262`'s two
 did. Merging them means rewriting the 376-line function, a pass of its own.
 
 2026-12-07: the swap could not be made. The permission check refused the
@@ -221,7 +221,7 @@ readers through `entries-window.ts` (`list-window`, `holders-kept`,
 
 ## The numbers the split moves
 
-Measured on `7b80687` with ESLint over the file and an empty suppressions
+Measured on `e3ee529` with ESLint over the file and an empty suppressions
 file (37 findings, all frozen today); the figures after are estimates, and
 each commit gives the measured ones.
 

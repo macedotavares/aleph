@@ -32,7 +32,7 @@ The audit's ten sections are the stages, one at a time.
 
 0. **Catch up.** In `packages/desktop`, `node scripts/copy-strings.cjs --since
    <rev>` lists the strings added since `<rev>`: the audit's commit,
-   `8de49fb7`, at first, then the commit that applied the last section. Sort the new ones into the
+   `3b6b0e34`, at first, then the commit that applied the last section. Sort the new ones into the
    audit, labels left out as before.
 1. **Propose.** Read the section's strings and, for any whose meaning isn't
    plain from the audit, the code that shows them. Write each string anew in
@@ -99,7 +99,7 @@ Fix these in their section:
   `lib/error-words.ts` strips the prefix for Places and the Map. Read from the
   code. Nobody has seen it on screen yet.
 - Two first-run tips are out of date: the Library, Tags and Properties
-  shortcuts moved on 2026-11-18 (⌘5, ⌘6, ⌘7; commit 8de49fb7), and the tip
+  shortcuts moved on 2026-11-18 (⌘5, ⌘6, ⌘7; commit 3b6b0e34), and the tip
   about files describes one file where the workspace has been a folder of
   `.org` files since EA12a.
 - Several strings repeat word for word in different places ("Reading where

@@ -83,7 +83,7 @@ Each with its reason, so the executor reopens none.
 
 ## The inventory (2026-11-21)
 
-Measured from the CSS in bundle order (`out/renderer/assets/index-*.css`: outliner, graph, pdf-viewer, primitives, tokens, then global last) and from pixels in a scratch build of `main` at 9338340c, both themes. "Follows" means it draws D1–D5's look as the ledger records it.
+Measured from the CSS in bundle order (`out/renderer/assets/index-*.css`: outliner, graph, pdf-viewer, primitives, tokens, then global last) and from pixels in a scratch build of `main` at c54d60e3, both themes. "Follows" means it draws D1–D5's look as the ledger records it.
 
 ### Text fields: 32 `<input>`s, 29 of them text
 
@@ -545,7 +545,7 @@ None. Q1, a field's fill at rest, answered 2026-11-21: A.
 ## How it was planned
 
 **What I measured and how.**
-- I built `main` (9338340c) into `out/` and packaged it into my scratchpad, never `release/`. I drove it with throwaway Playwright specs (hidden window, `env -u ELECTRON_RUN_AS_NODE`), with no real pointer or keys, both themes.
+- I built `main` (c54d60e3) into `out/` and packaged it into my scratchpad, never `release/`. I drove it with throwaway Playwright specs (hidden window, `env -u ELECTRON_RUN_AS_NODE`), with no real pointer or keys, both themes.
 - For the six fields Miguel named plus the Settings field, I read computed style and pixels at rest and on focus. The fills and ground came from `mainColour`; each edge was the pixel farthest from the fill in a strip across it; distances are OKLab.
 - I then injected a candidate look and measured it the same way (the plan's table).
 - On test boxes I measured squircle support and its interplay with borders, outlines, shadow rings, `overflow` clips and backdrop blur. I found the 1.84 factor by reading each corner's diagonal from the pixels.

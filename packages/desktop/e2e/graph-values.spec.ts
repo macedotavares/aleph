@@ -21,7 +21,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
 ${drawer(ANA)}*** In the Mood for Love  :film:
 ${drawer(FILM, `:director: Directed by [[id:${ANA}][Ana]]\n`)}*** Fix the thing  :task:
-${drawer(ITEM, `:commit: 5ae0c18f\n:status: [[id:${TODO}][Todo]]\n`)}** Tags
+${drawer(ITEM, `:commit: 4539f4ee\n:status: [[id:${TODO}][Todo]]\n`)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 *** film
 *** task
@@ -42,7 +42,7 @@ test("a field's values draw no node, and an option waits for Show options", asyn
     const { page } = ws
     await gotoSection(page, 'Graph')
     const scene = await waitForGraph(page)
-    // The rows, their tags and the option: "5ae0c18f" and "Directed by Ana"
+    // The rows, their tags and the option: "4539f4ee" and "Directed by Ana"
     // have no node, and the film's line reaches Ana.
     expect(scene.nodes.map(n => n.id).sort()).toEqual([ANA, FILM, ITEM, TODO, 'tag:film', 'tag:person', 'tag:task'].sort())
     expect(scene.edges.some(e => e.source === FILM && e.target === ANA && e.kind === 'link')).toBe(true)

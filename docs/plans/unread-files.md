@@ -1,7 +1,7 @@
 # A file or folder the reload can't read keeps its rows (backlog #1345)
 
 Planned 2026-12-05 by an Opus planner, read-only, from the checks it ran on
-`main` at c2840486. Outcome: only a missing file (`code === 'ENOENT'`) is gone.
+`main` at 3e4669de. Outcome: only a missing file (`code === 'ENOENT'`) is gone.
 Any other failure (`EACCES`, `EIO`, an iCloud file that has not downloaded) is
 unread: the file keeps its rows, its record and Aleph's copy, is logged once
 when it starts failing and once when it reads again, is tried again on later

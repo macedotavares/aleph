@@ -49,7 +49,7 @@ What the drawer costs today, each answered by a step below:
 | Today | After |
 |---|---|
 | A typed value is a link to a node with no heading (`:age: [[id:…][13]]`). Emacs can't follow it. | The value is a heading with that id. `C-c C-o` and org-id find it. |
-| A value has no times. A stopgap dates it from its id (63e63717); an edit's time is lost at the next read. | Each value heading carries `:CREATED:` and `:UPDATED:`, kept across every read. |
+| A value has no times. A stopgap dates it from its id (30362b1f); an edit's time is lost at the next read. | Each value heading carries `:CREATED:` and `:UPDATED:`, kept across every read. |
 | A value with rows is written twice: on the drawer line and as a `:KIND: value` heading (FD5). | Written once, its rows under it. |
 | A drawer line is one line: no note, no second line. | A value is a heading: a note, rows under it. |
 | Keys are slugs, with `@` and an id's start on a clash (`status@01a20b1d`), and `:key+:` lines for more values. | The property's name as written, accents and spaces kept; one heading per value. |
@@ -420,7 +420,7 @@ bytes. *Your answer, 2026-11-24:* A, marker only.
 
 **What and why now.** It sets this stage's size. **Today** a value is a
 `block_property_values` row; lists, pickers and counts each have a rule for it
-(79514871 was one). **Scenario**: the lists of nodes edited last, References'
+(5dfa9925 was one). **Scenario**: the lists of nodes edited last, References'
 Cloned in, the Library's filing of a node a property holds.
 
 | | A: the file now, the index in a stage after | B: both in this stage |
@@ -565,27 +565,27 @@ Found on the way, for the backlog:
 - The reload failure Part 1 filed apart ("by file, after one edit:
   retitle", and the deeper walk's seed 290) was the test's: its walk by
   file loaded its fresh copy without the note of renames behind. Main's
-  c49bd85 fixes it; merged here, `reload.test.ts` passes whole.
+  1c1e13a fixes it; merged here, `reload.test.ts` passes whole.
 
 Checks, in `docs/cloud-runs.md`, 2026-11-24, fields-as-rows Part 2.
 
-**Checked on the Mac** (2026-11-25, main merged at 98944ecc):
+**Checked on the Mac** (2026-11-25, main merged at d8441fc3):
 
 - Unit: the files each part touched and the held walks, 377 tests, one
   failing: main's newer walk of the role's catch-up read drawer lines
-  (86d896b9). The org package, 279.
+  (dbf6456f). The org package, 279.
 - E2E, the whole suite on a scratch build: 988 passed, 16 failed. Eleven
   were the build's (the meaning model and the Map's world are files git
   doesn't track, missing in a new worktree); two were specs that found a
   definition's heading by a plain match a node's own outline now also
-  holds (857aab51); two were main's, the tag chip's specs after 115592a2
-  (98944ecc); one waits for a decision on main (a field's count under
-  Properties after bfbf46aa). Each failed file again: 47 passed.
+  holds (eb38404e); two were main's, the tag chip's specs after a0561bce
+  (d8441fc3); one waits for a decision on main (a field's count under
+  Properties after 858ae4c9). Each failed file again: 47 passed.
 - The conversion's dry run on the workspace (Verification 5) compares the
   index loaded from the converted files with the one from the files
   before, table by table. It found the fold reading a value heading's
   title as its words alone: seven file-link values lost their address
-  (3748d33a). After the fix every table matches: 11 of 27 files change and
+  (abecf58b). After the fix every table matches: 11 of 27 files change and
   the trash; 3.26 to 3.69 MB (+13%); 10,084 to 19,753 headings (+96%).
 - Bytes, parse and load (Verification 7), on copies grown from the
   workspace, the old format with main's code and the new with this

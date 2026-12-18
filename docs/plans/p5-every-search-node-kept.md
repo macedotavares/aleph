@@ -9,7 +9,7 @@ relations past a block and for meaning, takes what EA9 left
 As built), and makes each write's re-tests cost what they test, which the
 measure found growing with the Calendar. Size M. No migration.
 
-**Status: shipped 2026-10-26** (5ed2cbe0, 73a812c0, 943285a0, d7a16f0c;
+**Status: shipped 2026-10-26** (0373a269, 7c8ac60b, c43bf5b7, 564a91b2;
 As built and Measured at the end). Planned the same day from the measures
 below, Decide first answered in three rounds.
 
@@ -58,7 +58,7 @@ for the measure, X picked by the outline's shape at each size.
 |---|---|---|---|---|
 | By meaning, on the main process | 26 ms | 15 ms | 17 ms | 20 ms |
 | of it, the rows it reads and cuts | 23 ms | 11 ms | 12 ms | 13 ms |
-| Done within 7 days, before 5ed2cbe0 | 3.3 ms | 8.3 ms | 21 ms | 68 ms |
+| Done within 7 days, before 0373a269 | 3.3 ms | 8.3 ms | 21 ms | 68 ms |
 | Done within 7 days, after it | 1.3 ms | 2.3 ms | 3.2 ms | 5.3 ms |
 | Descendant of the largest page | 12 ms | 65 ms | 143 ms | 323 ms |
 | Descendant of a page of 360 to 390 rows | 1.8 ms | 2.1 ms | 2.8 ms | 3.7 ms |
@@ -77,7 +77,7 @@ for the measure, X picked by the outline's shape at each size.
 - **The clock's run read every block.** A time clause gives a whole run
   its candidates (EA5), and the run wrapped them in SELECT DISTINCT. SQLite
   has no statistics on a range, so it read those distinct ids by scanning
-  every block in id order. Fixed in 5ed2cbe0, P5's first commit: a run
+  every block in id order. Fixed in 0373a269, P5's first commit: a run
   reads its window by its index, 0.2 ms with an empty window at every
   size, and grows with the window alone.
 - **Descendant of X grows with the rows under X**, about 2.5 ms for each
@@ -144,7 +144,7 @@ the text (EA9, §4). A query by meaning joins the keeper:
 ## The clock stays at pauses
 
 At your second answer, a clock query keeps running whole at each pause and
-at midnight, as EA8 built it: 5ed2cbe0 bounds its run by its window, so its
+at midnight, as EA8 built it: 0373a269 bounds its run by its window, so its
 cost grows with what falls inside the window, never with the workspace.
 
 ## What you see
@@ -157,7 +157,7 @@ each typed word, on the process that handles your typing.
 
 - `statement-scans.test.ts`: a re-test lists nothing from the Calendar or
   the tag lineage, by its query plan; two time clauses read their windows
-  by their indexes (5ed2cbe0).
+  by their indexes (0373a269).
 - `search-kept.test.ts`'s walk takes the relations past a block and
   meaning among its queries, with a pool a fake pass changes. After each
   write, every node equals a run of its query.
@@ -169,7 +169,7 @@ each typed word, on the process that handles your typing.
 ## Order
 
 1. The plan and the roadmap.
-2. A time clause's window read by its index (5ed2cbe0).
+2. A time clause's window read by its index (0373a269).
 3. A re-test costs what it tests.
 4. Past a block, kept by X's lookup.
 5. By meaning, kept by its pool, on the search thread, its rows after the
@@ -234,7 +234,7 @@ A timer would take it out at 15:00 with nothing typed.
 
 **The correction between the rounds.** The first round put its run at
 68 ms at 100k, growing with the done tasks. The growth came from a fault:
-the run read every block (fixed in 5ed2cbe0). After the fix the run takes
+the run read every block (fixed in 0373a269). After the fix the run takes
 0.2 ms with nothing in the window and 5 ms with 660 rows, in the
 background, and grows with the window alone.
 
@@ -276,12 +276,12 @@ checks to each write, so the checks get cheap first.
 
 ## As built (2026-10-26)
 
-- **A time clause's window, read by its index** (5ed2cbe0). A candidate
+- **A time clause's window, read by its index** (0373a269). A candidate
   source whose ids come from `blocks` itself, each once (a time clause, a
   task state, a kind), skips the DISTINCT around it
   (`CandidateSource.unique`). With one, SQLite read a range's distinct ids
   by scanning every block in id order.
-- **A re-test reads its rows alone** (73a812c0). `retestBlocks` leaves the
+- **A re-test reads its rows alone** (7c8ac60b). `retestBlocks` leaves the
   Calendar out by each row's own places (`calendarBlockSql`,
   `LISTABLE_ROW_SQL`). A whole run, Cmd+F and the @ menu keep the list
   (`CALENDAR_BLOCK_IDS_SQL`): over thousands of rows, three lookups a row
@@ -291,7 +291,7 @@ checks to each write, so the checks get cheap first.
   the rows its words match: asked one row at a time, the full-text index
   expands each word's prefix again for every row, and a whole run of "de"
   took 6.7 s at 100k.
-- **Past a block** (943285a0). `keptByRetest` keeps every relation. A query
+- **Past a block** (c43bf5b7). `keptByRetest` keeps every relation. A query
   compiles a second form for its re-tests (`CompiledQuery.rows`,
   `Resolved.rows`), in which Descendant of and Part of walk up from the row
   (`ABOVE_ROW_SQL`, `partOfRowSql`). Any write reaches these queries, since
@@ -301,7 +301,7 @@ checks to each write, so the checks get cheap first.
   Linked from's block, any part-of value, more than 2,000 rows moved under
   a Descendant of (`MOVED_ROWS`). The rows under a smaller move are
   re-tested with the write's own.
-- **By meaning** (d7a16f0c). A query by meaning is kept like the others,
+- **By meaning** (564a91b2). A query by meaning is kept like the others,
   its pool held in its compiled form. Its whole run reads every match of
   its pool, orders them closest first (`orderOf`) and keeps its window;
   `meaningCut` reads its root clause's count from the query. `byMeaning`
@@ -312,7 +312,7 @@ checks to each write, so the checks get cheap first.
   `compileQuery`'s `given`). A run without the keeper (tests, a past
   version) reads its rows after the cut too.
 - **Found on the way**: EA9 broke the two eval scripts, which no typecheck
-  covered (38bfc54a); `pnpm typecheck` covers `scripts/` since.
+  covered (95484201); `pnpm typecheck` covers `scripts/` since.
 - **The tests**. `statement-scans.test.ts` holds each clause's re-test to
   build no list from the tables, but a text clause's match list and the
   chain above one block, and two time clauses to their indexes.

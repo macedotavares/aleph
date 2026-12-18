@@ -415,7 +415,7 @@ Each is asked through the picker, from a brief with your own fields and counts, 
 ## As built
 
 Built 2026-11-24 on branch `claude/one-field-type`. Part 1 was begun on Fable
-(87fb391, stopped at the account's Fable limit) and finished on Opus in a
+(e594424, stopped at the account's Fable limit) and finished on Opus in a
 cloud session; Part 2 was built on Opus there. The cloud session had no Mac,
 no copy of the workspace and Node 22.
 
@@ -437,7 +437,7 @@ no copy of the workspace and Node 22.
 On the Mac, 2026-11-24, evening:
 
 - `semantic/indexer.test.ts` 39 of 39; the phone's tests 57 of 57.
-- Main merged in (c2db5d60: EA15b part 4b step 7b, the take-away test
+- Main merged in (64d8c4ff: EA15b part 4b step 7b, the take-away test
   list's fix, the cloud's Linux e2e harness). No conflicts; the branch's
   five new Cmd presses are written `ControlOrMeta`. `LOAD_VERSION` stays 28.
 - Four e2e failures, each an expectation, none a behaviour:

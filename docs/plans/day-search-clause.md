@@ -1,6 +1,6 @@
 # "Due on this day": a search clause that reads the day it sits on
 
-Backlog macedotavares/aleph-backlog#1587, filed 2026-12-12 from your answers on #59. It builds on #1586, parts 3 and 4: Template rows drawn on days (c8bf3c40), and a Template search that runs while its day is on screen (c6b90ce7). Planned 2026-12-16.
+Backlog macedotavares/aleph-backlog#1587, filed 2026-12-12 from your answers on #59. It builds on #1586, parts 3 and 4: Template rows drawn on days (28af4a11), and a Template search that runs while its day is on screen (be06e99a). Planned 2026-12-16.
 
 ## 1. Goal and non-goals
 

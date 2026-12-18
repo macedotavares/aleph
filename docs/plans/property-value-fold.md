@@ -190,13 +190,13 @@ covered by `e2e/tag-page.spec.ts` and is no longer waiting on the fold.
 Four commits. The characterisation suite passed unchanged through all of
 them, which is what the method was for.
 
-1. `02eba76` — a row's identity stops being its placement. `rowKeyFor()`,
+1. `520df66` — a row's identity stops being its placement. `rowKeyFor()`,
    and `BlockRowShell` keyed on it.
-2. `2c9991f` — `item.placement` becomes nullable, and the ten structural
+2. `6158a07` — `item.placement` becomes nullable, and the ten structural
    handlers guard on it.
-3. `be44039` — `Decoration.contentCell`, `RowGestures`,
+3. `42a9a82` — `Decoration.contentCell`, `RowGestures`,
    `propertyValueRow()`. Additive, no consumer.
-4. `e856fdb` — the fold. 1,220 lines → 582, most of them comments.
+4. `25df05f` — the fold. 1,220 lines → 582, most of them comments.
 
 ### Where this plan was wrong
 

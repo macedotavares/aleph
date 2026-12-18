@@ -2,7 +2,7 @@
 
 **Shipped 2026-12-08 and 2026-12-09**, steps 1 to 9. Step 9 landed on 2026-12-09, after three hours with no edit to `session/*`: the five importers take their names from the new modules and `reload.ts` is gone. The text below records the state at step 8.
 
-Steps 1 to 8 (2026-12-08), from `40fab8d5` to the commit that adds
+Steps 1 to 8 (2026-12-08), from `4335698a` to the commit that adds
 this line. Step 9 (the held importers) is parked: `session/*` and
 `reload-rebuild.test.ts` are held by the save-path session (board note 1383,
 and `docs/plans/folder-reads.md`, which edits `session/reload.ts`,
@@ -30,7 +30,7 @@ The last two source files over 2,000 lines, in the hotspot order of
 one seam per commit, code moved by script, **SQL text verbatim**, each seam's
 importers pointed at the new module in its own commit, no re-export hub, and a
 one-way re-export only for files another session holds, named in the commit
-and removed in a last step. Line numbers are on `main` at `60b46896`.
+and removed in a last step. Line numbers are on `main` at `2a917050`.
 
 Nothing a person sees changes: no state, no motion, no string, no gesture, no
 statement. The reload's writes, its steps and their `yield` points, the order
@@ -228,7 +228,7 @@ commit), and they are the check at every seam.
 
 ## The numbers the split moves
 
-Measured on `60b46896`; the figures after are estimates, and each commit gives
+Measured on `2a917050`; the figures after are estimates, and each commit gives
 the measured ones.
 
 | Gate | Today | After | Why |

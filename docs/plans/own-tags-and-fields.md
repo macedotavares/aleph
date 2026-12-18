@@ -62,7 +62,7 @@ would have added a second field called "within".
   script with Aleph closed.
 - **Found on the way**: a reading took the smallest place around it
   whatever its grain, so a note in Areeiro recorded "Lisboa" and one
-  elsewhere in the country "Portugal"; fixed first (d46cafd0,
+  elsewhere in the country "Portugal"; fixed first (5b2d9ea8,
   `docs/plans/where-made.md`, The grain you chose).
 
 ## States and motion

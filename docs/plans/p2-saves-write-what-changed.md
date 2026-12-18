@@ -343,7 +343,7 @@ Aleph wrote it.
 - **Found on the way.** P2's random walk took the machine down: trashing a
   block inside its own subtree sent the template cascade round the cycle
   for ever, its frontier growing until memory ran out. Fixed the same day in
-  its own commit (7180932): the walk keeps a visited set, and
+  its own commit (76ac8bd): the walk keeps a visited set, and
   `createPlacement` refuses a block inside itself, as moves and mentions
   did. And a load holds about 33 KB of native memory per block, 3.3 GB at
   100,000, most likely the statements it prepares per block inside one

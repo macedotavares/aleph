@@ -389,8 +389,8 @@ Each part is a commit that ships alone.
 
 ## Where the next part starts
 
-Written 2026-12-16 at the seam after part 3a (03f63768, 2f511098,
-835c5c04), for the session that picks it up; brought up to date when 3b
+Written 2026-12-16 at the seam after part 3a (7274a0d7, 4da6f7de,
+467c44ac), for the session that picks it up; brought up to date when 3b
 was built.
 
 **3b** is built: "Part 3b, as built" above. #94 stays open for the phone.

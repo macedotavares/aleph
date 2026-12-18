@@ -1,6 +1,6 @@
 # The row menu in two columns
 
-Planned and built 2026-12-16 against main at 3e30c27b, for backlog item
+Planned and built 2026-12-16 against main at 3c8241a8, for backlog item
 macedotavares/aleph-backlog#1625. It came from your question in a cloud
 session ("My right-click context menu is getting huge. I though about turning
 it into a multi-column panel instead of vertical-only."), Claude's answer

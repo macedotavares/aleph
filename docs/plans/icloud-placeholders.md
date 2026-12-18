@@ -1,7 +1,7 @@
 # A file iCloud keeps online only keeps its rows (backlog #1363)
 
 Planned 2026-12-06 by an Opus planner, read-only, from the checks it ran on `main` at
-e27a9817. The user's answer of 2026-12-06: Aleph supports macOS 13 and later, Electron
+a10eb178. The user's answer of 2026-12-06: Aleph supports macOS 13 and later, Electron
 44's own floor, so this item is built. Routing: Opus plans and builds (the issue's
 comment of 2026-12-06).
 
@@ -31,7 +31,7 @@ one.
    `library/2026-10.org` from the index and write it beside the placeholder, and iCloud
    then holds two versions of one file.
 
-#1345 (`docs/plans/unread-files.md`, shipped e3c55a3a) built the model this item reuses:
+#1345 (`docs/plans/unread-files.md`, shipped 13b14c97) built the model this item reuses:
 a file Aleph can't read keeps its rows, its record and Aleph's copy, is tried again with
 a growing wait, and no save writes it. It reaches a file only when a listing or a read
 reports it. A placeholder reports nothing, so it never joins.

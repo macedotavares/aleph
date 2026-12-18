@@ -59,7 +59,7 @@ The trash file holds 5 property headings, 15 more lines. 24 of the 27 files chan
 
 **Folder state.** `.aleph/devices/` holds one device. `captures/` is empty.
 
-**Canonical check.** `pnpm backlog apply '[]' --dry-run` at main `dbc500ed` passes: the files are as Aleph writes them. Three loads of the folder took 5.1 s.
+**Canonical check.** `pnpm backlog apply '[]' --dry-run` at main `76e93d31` passes: the files are as Aleph writes them. Three loads of the folder took 5.1 s.
 
 ## 3. Goal and non-goals
 
@@ -651,15 +651,15 @@ Each goes to Miguel through the picker with this brief. Answer both before Part 
 
 Built 2026-11-25 on `claude/leaner-files`, Parts 1 to 3. Part 4 is the main session's, with Miguel.
 
-**Part 1** (`cafdc6e2`, and `ab1d0fb5`): Steps 1 to 5 as written. `LOAD_VERSION` 31, digest `4a0a89eaf514bfe3`, which Part 2 left where it was.
+**Part 1** (`a16f1666`, and `282aa004`): Steps 1 to 5 as written. `LOAD_VERSION` 31, digest `4a0a89eaf514bfe3`, which Part 2 left where it was.
 
-**The stop at Step 8, and the answer.** The first build wrote a month or a day bare (D11's first form). The held walks then failed: the reload refused every text holding one (`planReloadSteps` counts it minted), a save in the jobs process counted them left out of the files (`idsIn` in `file-scope.ts` reads `:ID:` lines), and History's scan (`sections.ts`) passed a bare day's rows to its parent, so a day's page would have listed no version. Miguel's answer, 2026-11-25: every month and day keeps its drawer with `:ID:` alone and loses only its times (D11 as it stands now). Those readers are unchanged. The wip commit (`81efe07d`) holds the first form; `87df6afc` replaces it.
+**The stop at Step 8, and the answer.** The first build wrote a month or a day bare (D11's first form). The held walks then failed: the reload refused every text holding one (`planReloadSteps` counts it minted), a save in the jobs process counted them left out of the files (`idsIn` in `file-scope.ts` reads `:ID:` lines), and History's scan (`sections.ts`) passed a bare day's rows to its parent, so a day's page would have listed no version. Miguel's answer, 2026-11-25: every month and day keeps its drawer with `:ID:` alone and loses only its times (D11 as it stands now). Those readers are unchanged. The wip commit (`14bc2639`) holds the first form; `58f81e6d` replaces it.
 
-**Part 2** (`87df6afc`, `d6330b76`): Steps 6 to 10 with D11's answer. The org-writer walk keeps one day case, a note set and cleared. `reload.test.ts`'s two edits that found nothing once the writer stopped writing the old shapes became `propertyAsDrawer` and `freeTypeOn`, the shapes a hand edit or a History version brings back.
+**Part 2** (`58f81e6d`, `b48ddb8c`): Steps 6 to 10 with D11's answer. The org-writer walk keeps one day case, a note set and cleared. `reload.test.ts`'s two edits that found nothing once the writer stopped writing the old shapes became `propertyAsDrawer` and `freeTypeOn`, the shapes a hand edit or a History version brings back.
 
 **Calls beyond the plan, to overturn.**
 - The trash's calendar chain gives a sibling it finds by its heading, with no id, the id its date gives it (`withCalendarPlaces`). Without it the graft filed an entry from a hand-typed bare day in the Library.
-- `readInPart` joins the pieces it keeps in the order they stand in the text (`ab1d0fb5`). The corpus's new file moved `part.test.ts`'s seeds, and its walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The walk fails the same way with main's reader.
+- `readInPart` joins the pieces it keeps in the order they stand in the text (`282aa004`). The corpus's new file moved `part.test.ts`'s seeds, and its walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The walk fails the same way with main's reader.
 - The e2e spec's second part edits the tagged node's title (a letter typed) where the plan said to pick another status option: either save writes the holder's outline, and the title edit needs no picker.
 - `convert.mts --rehearsal` passes over the check for a running Aleph, so the rehearsal could write its copy while Miguel's Aleph ran on his folder. The real run has no such flag.
 - The probe's 28k folder is showoff grown by two copies, 27,532 blocks: the workspace grew since the ledger's 30,940.
@@ -676,7 +676,7 @@ Built 2026-11-25 on `claude/leaner-files`, Parts 1 to 3. Part 4 is the main sess
 
 **Part 4, with Miguel** (2026-11-25, the main session, at his "go now"):
 
-- Merged into main as e59b33c7 and pushed. The dry run again on the live folder, Aleph running: the same counts as the rehearsal, the comparison empty.
+- Merged into main as a815de4e and pushed. The dry run again on the live folder, Aleph running: the same counts as the rehearsal, the comparison empty.
 - His Aleph quit at 19:08; `base.mts` again (canonical), then `convert.mts --write` at 19:10: 24 org files, the trash file and 61 place groups written, the kept index moved to the backup; 79,387 → 67,229 lines, 19,896 headings both sides.
 - Packaged from main and opened at 19:11. The open rebuilt the index from the files: all 255 days on their date ids, every calendar block at its date's midnight with its edit time equal, and no org file written by the open.
 - Miguel looked: the Calendar and the Graph look fine. Ticked in the backlog the same evening.

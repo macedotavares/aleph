@@ -1,6 +1,6 @@
 # A window's check of the settings file reads an edit made by hand (backlog #1403)
 
-Planned 2026-12-07 by an Opus planner, read-only, on `main` at 1924002c, from the code, one timing on this Mac and one run of every test set named below. A follow-up of #1367 (`docs/plans/settings-unknown-keys.md`, Follow-ups, item 1), whose probe found it. Routing: Opus plans and builds (the issue's line). Nothing here waits on the user.
+Planned 2026-12-07 by an Opus planner, read-only, on `main` at cdd14853, from the code, one timing on this Mac and one run of every test set named below. A follow-up of #1367 (`docs/plans/settings-unknown-keys.md`, Follow-ups, item 1), whose probe found it. Routing: Opus plans and builds (the issue's line). Nothing here waits on the user.
 
 ## Goal and non-goals
 
@@ -350,7 +350,7 @@ The executor does not push, post on the board, change labels or relaunch the use
 
 ## Verification
 
-All commands run in `packages/desktop` unless the line says the repo root. Times are from this planner's runs on main at 1924002c.
+All commands run in `packages/desktop` unless the line says the repo root. Times are from this planner's runs on main at cdd14853.
 
 1. **The tests written with the change**: step 1's seven cases and step 5's end-to-end case. Before step 2, cases 1, 3, 6 and 7 fail (the bug). After step 3, all pass.
 2. **The touched unit files**: `pnpm test:guarded electron/main/workspace-files.test.ts electron/main/workspace-settings.test.ts`. Expect every case to pass. Before the change, these two files and `graph-places.test.ts` held 56 cases, run in 5.7 s; expect about 63 after.

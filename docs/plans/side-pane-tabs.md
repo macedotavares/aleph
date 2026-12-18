@@ -182,7 +182,7 @@ otherwise.
 - `git worktree add $SCRATCH/wt-side-tabs -b side-pane-tabs`, then
   `git merge --ff-only main` in it, then
   `bash packages/desktop/scripts/worktree-deps.sh` from its root.
-- Check: `pnpm typecheck` passes, as it did on main 6a1e4e88. The renderer
+- Check: `pnpm typecheck` passes, as it did on main ae30b349. The renderer
   half takes about 4 s and 0.8 GB.
 
 **Step 1. `src/lib/side-tabs.ts` and `src/lib/side-tabs.test.ts`.**

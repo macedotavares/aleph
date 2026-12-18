@@ -28,9 +28,9 @@ opened by hand.
 
 ## History
 
-A prompt was built on 2026-05-12 (ab54a76): a strip under the tagged row
+A prompt was built on 2026-05-12 (bf0ad2d): a strip under the tagged row
 listing the missing fields, with its own inputs, and a ⚠ N chip on the row.
-It was removed the next day (d79449e) as "the wrong shape", and the marker in
+It was removed the next day (4622479) as "the wrong shape", and the marker in
 the field replaced it. The strip drew property fields a second time, which
 rule §10 now forbids.
 

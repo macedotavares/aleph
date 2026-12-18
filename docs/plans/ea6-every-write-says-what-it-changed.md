@@ -263,7 +263,7 @@ rows, where it renders 1,257; an undo, a restore and a filed capture read
 what they changed, where each reads every list on screen; typing reads no
 list.
 
-**Measured 2026-10-24**, the probe at 61e28e06 on EA4's four workspaces,
+**Measured 2026-10-24**, the probe at 732d2c90 on EA4's four workspaces,
 against EA5's runs (the ledger has the tables, under E9, E10 and E11):
 
 - **A page** in 38 calls at every size, where it made 507, felt in 0.33 s
@@ -286,10 +286,10 @@ against EA5's runs (the ledger has the tables, under E9, E10 and E11):
 - **What grew**: the Library, whose read brings every row's facts, 0.82 to
   1.08 s at 100k (Question 4); and the write gestures' renders on the
   day, each write reading its References and Related again as new objects
-  (a7dddda4, below).
+  (2d5f845c, below).
 
 **Measured again 2026-10-24**, with the questions' answers built (As built
-§8), the probe at e854c142 on the same four workspaces (`<size>-ea6d`,
+§8), the probe at 4080f5cc on the same four workspaces (`<size>-ea6d`,
 against the first run's; the ledger has them, under E9, E11 and E2):
 
 - **A tag's page** in 39 calls and 18 round trips where it made 1,639 in
@@ -358,7 +358,7 @@ second, through a build kept apart (`E2E_APP`):
 
 2. **The kept counts (§5), after EA5's follow-up.** §5 was for a tag's
    count of its carriers, run at every list read: 69 of a page's 132 SQL ms
-   at 6k when it was planned. EA5's follow-up (f2b55008) took most of it: a
+   at 6k when it was planned. EA5's follow-up (f5069a30) took most of it: a
    list with no tag counts nothing now, and the Tags page's list counts in
    42 ms at 100k where it took 1.4 s. What §5 would still take is those
    42 ms on the Tags page, and the search's "in more than one place", which
@@ -682,12 +682,12 @@ The first part of §3; what is left of it closes this section.
 
 ### 7. The probe, and what it found (2026-10-24)
 
-- **The probe** ran at 61e28e06 on EA4's four workspaces (Measured, above;
+- **The probe** ran at 732d2c90 on EA4's four workspaces (Measured, above;
   the ledger's E9, E10 and E11). Its one fault came from its script: zsh
   passed the four sizes as one folder's name, and the run was started
   again on the same build.
 - **References and Related read again as they were render nothing**
-  (a7dddda4). A write under a node reads its References and Related again,
+  (2d5f845c). A write under a node reads its References and Related again,
   since both leave out what sits under the node, and each read came back
   as new objects: every entry and its path rendered, and the refresh's
   landing moved every row that travels. On the probe's day, whose
@@ -713,14 +713,14 @@ The first part of §3; what is left of it closes this section.
 
 - **The kept counts go to EA8** (Question 2): the refactor plan's EA8 holds
   both tables, and EA6 builds neither.
-- **A long list's facts** (Question 4, 1e463837): a list's read gives its
+- **A long list's facts** (Question 4, bb7f014e): a list's read gives its
   facts to its first 500 rows in the order its view shows them
   (`ROW_FACTS_CAP`, by the ranks `placeInView` gives), and a row past them
   reads its own as it mounts. On the 100k workspace, by a script: the facts
   cost 0.37 ms for 100 rows, 1.7 ms for 500, 3.8 ms for 1,000 and 167 ms for
   the Library's 27,891, and the Library's read takes 333 ms where it took
   493.
-- **An entry is a row** (04ba72df): References' sections, inverse
+- **An entry is a row** (ba2e1152): References' sections, inverse
   relations, unlinked mentions, Related and a tag's page make their rows
   what a node's own list makes them (`completeRows`): each block whole, its
   tags, renderings and placement mark, then the counts, clone mark and
@@ -729,7 +729,7 @@ The first part of §3; what is left of it closes this section.
   since nothing lands on it. `row-facts.test.ts` holds every entry to the
   reads its row would make, and `change-sets.test.ts` each entry's row to
   the kinds that land it.
-- **A search's results read their own facts until EA8.** 04ba72df completed
+- **A search's results read their own facts until EA8.** ba2e1152 completed
   them too, and the probe priced it (`<size>-ea6c`): every search node on
   screen runs again at every change set until EA8, a save while typing
   included, and listing up to 1,000 rows each (200 by default), it made
@@ -737,8 +737,8 @@ The first part of §3; what is left of it closes this section.
   can put on screen, any number of search nodes at their limit, so the
   window's search went back to its rows reading their facts as they mount,
   once; EA8 lands a search's change in place, where its rows can come whole.
-- **A link's tint comes with its row's read** (Question 3, fd4d071a,
-  2978b28a). Each row's facts carry the nodes its text links to, with their
+- **A link's tint comes with its row's read** (Question 3, 03daa5bc,
+  1096d8ec). Each row's facts carry the nodes its text links to, with their
   tags (`RowFacts.links`), null for one in the trash or gone; each row holds
   them while it shows (`lib/link-tags.ts`), and the stylesheet names the
   nodes held. The map reads a list again, or a list of entries, whose rows
@@ -753,16 +753,16 @@ The first part of §3; what is left of it closes this section.
   a tag taken and lost, a trash and a restore, and a row past the first
   500; with the map's rule and the read for unheld links switched off,
   three of its four cases fail.
-- **An open row's own reads join the batch** (Question 5, 1bd66fd8): its
+- **An open row's own reads join the batch** (Question 5, ea94771e): its
   tags, whether it can be ticked, its inverse relations, its tags' fields
   and whether it is in the trash, beside the block, fields, counts and
   lists the batch carried since 2026-10-16.
-- **An entry renders again only when it changed** (12943d63): a list of
+- **An entry renders again only when it changed** (f1bf6347): a list of
   entries read again keeps the object of every entry as it was
   (`keepUnchanged`, `keepUnchangedReferences`), in References, unlinked
   mentions, Related, a tag's page and inverse relations, and the entry
   components are memoized on it, their siblings compared by their places.
-- **A row a change set names is read alone** (8a7e2003): the landing reads
+- **A row a change set names is read alone** (144d2562): the landing reads
   it (`getChildUnder`) and puts it into its list as shown, where no view
   orders the list, no block shows in it twice, and it is neither the roots
   nor the Library; typing's save reads no list. A list named, one a view

@@ -1,6 +1,6 @@
 # The day page's Previous and Next: a press lands at once, and a fade never holds the next one
 
-Planned 2026-12-14 against main at acd8a10. It covers the day page's half of backlog item macedotavares/aleph-backlog#1502 ("Day Previous and Next take you to the day at once, and the transitions never hold a click back"). The continuous calendar's half shipped in 9d8a459a (`docs/plans/continuous-calendar-reach.md`, decision 9). This plan finishes the item.
+Planned 2026-12-14 against main at e251266. It covers the day page's half of backlog item macedotavares/aleph-backlog#1502 ("Day Previous and Next take you to the day at once, and the transitions never hold a click back"). The continuous calendar's half shipped in 3215516d (`docs/plans/continuous-calendar-reach.md`, decision 9). This plan finishes the item.
 
 Desktop only, and only the paged Calendar: a day's page, hoisted, with "Previous day", "Today", "Next day" and the picker under its title. The files, the index, the change sets, History and the continuous calendar are untouched.
 
@@ -53,7 +53,7 @@ Paths are from `packages/desktop/`.
 - Today and the picker on the same page (`useCalendarDayNav.ts:26-39`) take the same path, a jump. They keep their fade in this plan, and share the aim.
 - A past version's steps (`goToPastDay`, `:67-74`) read the version's days, with no IPC, and fade the same way. They count from the shown day too (`pastPrev`, `pastNext`, `:64-65`).
 - The sidebar's "Go to Today" (`src/App.tsx:259-263`), Cmd+Shift+1 (`goToday`, `App.tsx:683-692`), a link to a day, Back and Forward reach a day's page by `navigateToBlock`, `jumpToBlock` or `navigateBack`. Only Back and Forward fade. None of them goes through `navigateToDate`, so none is changed here.
-- The continuous calendar's steps (`DayControls.tsx`, `DayStream.goTo`) never call `crossFade` for a step since 9d8a459a. A pick there still does (`DayStream.tsx:438`, `:466`), and keeps doing so.
+- The continuous calendar's steps (`DayControls.tsx`, `DayStream.goTo`) never call `crossFade` for a step since 3215516d. A pick there still does (`DayStream.tsx:438`, `:466`), and keeps doing so.
 - No keyboard shortcut steps a day. `src/lib/keymap.ts` and `src/lib/actions.ts` name none.
 
 **Suspects for "flaky and inconsistent", and what would confirm each**
@@ -172,7 +172,7 @@ Build HEAD into the scratchpad (`docs/testing.md`, The user's Aleph) and run it 
 
 If case E shows a `get_or_create_date` call over 100 ms behind a save, file "a day's page shows a day never made without making it" after the push, with those numbers.
 
-If the executor runs in the cloud, write the probe here, post a hand-off on the board for the Mac to run it on a build of acd8a10, and go on: the "before" numbers come from that build whenever they are taken. The commit waits for both runs.
+If the executor runs in the cloud, write the probe here, post a hand-off on the board for the Mac to run it on a build of e251266, and go on: the "before" numbers come from that build whenever they are taken. The commit waits for both runs.
 
 **Step 2. The e2e spec, written before the change.**
 File: new `e2e/day-page-steps.spec.ts`, with `await awayFromMidnight()` at its top. It imports `dated`, `dayName`, `datetree` from `./calendar-days.js`, `launchWith`, `gotoSection`, `tapInvokes` and `invokedCalls` from `./workspace.js`, and `drawer` from `../test-support/org-headings.js`. Invent the rows' text.

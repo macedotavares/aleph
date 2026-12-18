@@ -195,7 +195,7 @@ const isMadeWithAt = (op: unknown): op is MadeWithAt => (op as { op?: string }).
 
 /**
  * The node's row under `parent` becomes one made with @ (`is_reference`), as
- * the build of 2026-11-19 (7112b8e6) left none: the four nodes it took out
+ * the build of 2026-11-19 (4632af90) left none: the four nodes it took out
  * of the Library come back by it, filed as the rule files a node whose only
  * row was made with @ (docs/plans/exact-clones.md, revised 2026-11-19).
  */

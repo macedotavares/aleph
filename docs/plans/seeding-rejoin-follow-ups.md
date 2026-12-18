@@ -1,6 +1,6 @@
 # Seeding and rejoin follow-ups (#1390, #1391, #1392)
 
-Backlog items macedotavares/aleph-backlog#1390, #1391 and #1392. Planned 2026-12-07, at main 6943e396. Routing for each item: subagent, Plan required, Planner opus/high, Executor opus/high. Why: the save path (devices in step).
+Backlog items macedotavares/aleph-backlog#1390, #1391 and #1392. Planned 2026-12-07, at main 52959241. Routing for each item: subagent, Plan required, Planner opus/high, Executor opus/high. Why: the save path (devices in step).
 
 These are the follow-ups of #1378 (`docs/plans/seeded-apart-rejoin.md`). #1391 is its follow-up 1 and #1392 its follow-up 2. #1390 was found while #1378 was built. #1392 extends what #1363, #1399 and #1400 did for the org files and `.aleph/` (`docs/plans/icloud-placeholders.md`, `docs/plans/icloud-placeholders-reads.md`) to `.aleph/document/` and `.aleph/devices/`.
 
@@ -19,7 +19,7 @@ These are the follow-ups of #1378 (`docs/plans/seeded-apart-rejoin.md`). #1391 i
 - A spec against real iCloud. macOS 13 can't run on this Mac (macOS 27), and #1399's real spec (`e2e/online-only.spec.ts`) already covers detecting a dataless file.
 - Clearing attachments while another computer is apart. This is filed as a follow-up (below).
 
-## What the code does today (main at 6943e396)
+## What the code does today (main at 52959241)
 
 Paths are under `packages/desktop/electron/main/` unless named.
 
@@ -130,10 +130,10 @@ None is dropped. #1390 and #1391 both touch the lineage but change different thi
 
 ## Before starting
 
-- **The gates session.** Its repoint commits are on main: `3848eca2` (`blocks.ts` goes) and `2b67dc11` (`placements.ts` goes). Its comment of 17:35 on board note #1383 says `document/` and `session/` are free of its repoint. It now runs a lint burn-down (`no-non-null-assertion`), one folder per commit from a worktree, and skips files that hold someone else's uncommitted edits.
+- **The gates session.** Its repoint commits are on main: `e151e826` (`blocks.ts` goes) and `b4009261` (`placements.ts` goes). Its comment of 17:35 on board note #1383 says `document/` and `session/` are free of its repoint. It now runs a lint burn-down (`no-non-null-assertion`), one folder per commit from a worktree, and skips files that hold someone else's uncommitted edits.
   - The session that briefs the executor reads the board (#1383 and every `working` note) before the spawn and between steps.
   - The executor runs `git log --oneline -20` and `git status --short` before each step.
-  - If a gates commit since 6943e396 touches a file a step edits, the executor reads that commit before editing.
+  - If a gates commit since 52959241 touches a file a step edits, the executor reads that commit before editing.
   - No `!` (non-null assertion) is added anywhere.
 - **Other uncommitted state.** Never touch or stage `docs/plans/big-file-save.md` (staged by another session) or `packages/desktop/build/icon.icon/icon.json` (the user's). Commit by path: `git commit -m "…" -- <paths>`.
 - **The board.** The briefing session sets `in-progress` on the three issues and posts a `working` note naming the files below before the spawn.
@@ -595,7 +595,7 @@ Stop and report when:
 - `.aleph/devices/` of the live workspace holds more than one device folder. The plan assumes one; with two, existing pending operations need a decision.
 - A test written to fail first passes before its fix.
 - `document.ts` goes over 1651 lines, or `pnpm check:ratchet` reports any rise. Never write a `ratchet:` commit.
-- A baseline test that passed at 6943e396 fails.
+- A baseline test that passed at 52959241 fails.
 - The format check fails on `document.ts`, `folder.ts`, `take-import.ts` or `store.ts`. These were not clean at HEAD; never prettier them.
 - `pnpm depcruise` finds a new cycle through `workspace-files.ts`, or `knip` finds an export unused.
 - A fix fails twice.
@@ -624,9 +624,9 @@ Shipped on main in four commits, each with its failing-first tests:
 
 | Step | Commit | What |
 |---|---|---|
-| 1 | `f53e221e` | #1390: the lineage fixed as the seed begins; `setLineage`; the seed's end logged; the probe reads it |
-| 2 | `e49e8c3f` | #1391: a log names its lineage (`ALG2`); the three readers take only their own lineage's logs |
-| 3 | `fe47687b` | #1392, part 1: a base kept online only is asked for, joined once downloaded, and kept by the writer |
+| 1 | `8740e3c3` | #1390: the lineage fixed as the seed begins; `setLineage`; the seed's end logged; the probe reads it |
+| 2 | `ee889272` | #1391: a log names its lineage (`ALG2`); the three readers take only their own lineage's logs |
+| 3 | `1f1abc66` | #1392, part 1: a base kept online only is asked for, joined once downloaded, and kept by the writer |
 | 4 | this commit | #1392: device files and logs kept online only; the wait and the rejoin wait for the logs past the base |
 
 Where the build left the plan:
@@ -640,7 +640,7 @@ Where the build left the plan:
 
 Measured outcome: the unit checks of each step pass (step 4's: 366 of 366, the devices walks and `writer-role.test.ts` among them), and `e2e/seeded-apart-rejoin.spec.ts` and `e2e/opening-base.spec.ts` pass on a scratch build, 6 of 6. The devices probe at 10k and 100k (decision 20) is owed: it needs a quiet window.
 
-## Measured on 2026-12-07 (main at 6943e396)
+## Measured on 2026-12-07 (main at 52959241)
 
 - `pnpm test:guarded` on `devices-seeded-apart`, `folder`, `devices-joining`, `role`, `take-line` and `store` tests: 61 of 61 pass, 3.0 s.
 - `pnpm test:guarded` on `open-offload`, `devices-in-step` and `asset-hold`: 21 of 21 pass, 7.4 s.

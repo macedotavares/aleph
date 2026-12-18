@@ -1,6 +1,6 @@
 # The backlog in GitHub issues
 
-Planned 2026-12-02 in a cloud session, against main at 21dff39, for the Mac's
+Planned 2026-12-02 in a cloud session, against main at e6123f1, for the Mac's
 session to carry out on 2026-12-03. It replaces the backlog's home of
 2026-10-19 ([`backlog-in-aleph.md`](./backlog-in-aleph.md)). The items move
 to the issues of a private repository, and every session, on the Mac and in
@@ -21,7 +21,7 @@ script's trim, after the import and its checks.
   the backlog should gain, and the Mac's session types it in. FX1's entry in
   `docs/cloud-runs.md` (2026-12-01) has a "The backlog" bullet. The
   brainstorm of 2026-11-26 was a 181-line file, `docs/backlog-handoff-2026-11-26.md`,
-  merged (e01dfa7), filed, then deleted (e154f6e).
+  merged (fb94d98), filed, then deleted (330bbf9).
 - **No hand-off waits.** `origin` holds `main` only, so no cloud branch
   carries backlog changes for the Mac.
 - **The size.** On 2026-11-21 the workspace's backlog held 929 items

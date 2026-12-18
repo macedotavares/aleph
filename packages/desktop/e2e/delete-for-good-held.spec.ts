@@ -1,5 +1,5 @@
 // Delete for good keeps what a live field names (step 5 of
-// docs/plans/values-as-places.md, commit faa7bed3). A node whose only row is
+// docs/plans/values-as-places.md, commit b15fe146). A node whose only row is
 // under a trashed block, and that a field of a live node names, is held by
 // that field: Delete for good takes the trashed block and leaves the node,
 // with its text. Before the step it went with the block, and the field was

@@ -379,7 +379,7 @@ Stop and report in each of these cases:
 
 10. As built
 
-Built on main at `6ca5ab1b` with the steps of section 5, in a scratch build (`rel-1557`), never in `release/`.
+Built on main at `1f34f47f` with the steps of section 5, in a scratch build (`rel-1557`), never in `release/`.
 
 **The choice.** Section 9's one question was the layout, and the user answered F on 2026-12-12. No other open question.
 

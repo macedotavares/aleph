@@ -1,6 +1,6 @@
 # E104: a relaunch settles the fields the last session owed in turns, and the Map's pins stop hearing them
 
-Planned 2026-12-01 against main at e3c6c43f. Ledger fix, no stage: no version raise, no tag, no `LOAD_VERSION` change, no change to the files.
+Planned 2026-12-01 against main at e2ae6870. Ledger fix, no stage: no version raise, no tag, no `LOAD_VERSION` change, no change to the files.
 
 ## The cause, from the ledger and the code
 
@@ -264,7 +264,7 @@ None. No option here changes what Miguel's workspace holds. The one visible chan
 
 ## Built (2026-12-02)
 
-Built on branch `e104` in `.claude/worktrees/e104`, from main at b2ff34b7: e5710bc5 (step 1, migration v49), 1ab84e40 (step 2), 2efdd01a (step 3), 504a8610 (the open after the last turn a task later), 34067ea0 and 7657e774 (step 4), c12ad525 (`docs/engine.md`), and this commit. E104 is improved: the million's hold is past 250 ms.
+Built on branch `e104` in `.claude/worktrees/e104`, from main at 3c22b14f: 0bb4192e (step 1, migration v49), 93c21368 (step 2), 067ff6bb (step 3), 6df46c52 (the open after the last turn a task later), b42914c4 and 2d6490c7 (step 4), aca1cc32 (`docs/engine.md`), and this commit. E104 is improved: the million's hold is past 250 ms.
 
 **Measured** with `audit/relaunch.spec.ts` on a scratch build with the model set aside, each size alone on the Mac, its folder grown from `~/.aleph-budgets/small` and deleted after its run. The launch after the largest tag's delete:
 
@@ -284,8 +284,8 @@ Every quiet launch wrote no row and read no large table whole, `owed` null; the 
 
 **What differed from the plan.**
 - **The 28k target** was restated from 200 to 250 ms (above, after the targets). Before the open after the last turn was given a task of its own, the 28k hold was 225 and 228 ms in two runs.
-- **The open after the last turn runs a task later** (504a8610, the coordinator's word after the first stop). The turns answered in the task of their last turn, and the session's continuation ran in that task's microtasks, so the last turn and the whole open held the main process as one stretch, 81 ms at 28k. `open-settle.test.ts` holds a task between them.
-- **The probe reads the turns from the open's statements** when their line is missing (7657e774). The turns print their line during the open, before Playwright hands the probe the app's output, so at 28k to 100k, where the turns end before the window, the log never holds it. The nodes and turns then come from the log's chunk delete, and the longest turn is not read. At 500k and a million the line arrived.
+- **The open after the last turn runs a task later** (6df46c52, the coordinator's word after the first stop). The turns answered in the task of their last turn, and the session's continuation ran in that task's microtasks, so the last turn and the whole open held the main process as one stretch, 81 ms at 28k. `open-settle.test.ts` holds a task between them.
+- **The probe reads the turns from the open's statements** when their line is missing (2d6490c7). The turns print their line during the open, before Playwright hands the probe the app's output, so at 28k to 100k, where the turns end before the window, the log never holds it. The nodes and turns then come from the log's chunk delete, and the longest turn is not read. At 500k and a million the line arrived.
 - **The kept-index guard's values name a node.** As written, each row held a text value with no node (`addPropertyValue(…, 'step i', null)`); the file writes it as a bare heading under the field, which a load builds as a node, so the kept index differed from a rebuild on main already, with or without the tag delete. The fixture's values name one node, as the e2e fixture's do. The definition's type is `free`: `text` is no type in the code.
 - **`open-settle.test.ts`'s fixture settles the first session's pins** before it closes: its 1,100 values left 2,200 rows in `pin_changes`, which "the log of pins is empty" would have read as the open's.
 - **The turns log through `console.warn`**: the lint allows a new file warn and error alone. The session's branch is a helper, `settleOwedFirst`, so `open()` gains no branch of its own.
@@ -298,7 +298,7 @@ Every quiet launch wrote no row and read no large table whole, `owed` null; the 
 - `deviceIdentity` runs a process for the computer's name at every open (about 11 ms at 28k).
 - `open-workspace.ts` still settles the log inline after the compaction of unwritten blocks (`settleOwedFields(kept)`), by design of part 6.
 - The quiet launch at a million reads `DELETE FROM block_search_queries WHERE block_id NOT IN (…)` for 104 ms cold and 7 to 30 warm.
-- `change-sets.test.ts`'s case "after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)" fails on main at b2ff34b7 too.
+- `change-sets.test.ts`'s case "after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)" fails on main at 3c22b14f too.
 - `addPropertyValue` with a text and no node leaves a kept index that differs from a rebuild.
 - The audit harness loses the app's lines printed before `electron.launch` returns, every relaunch's `[startup] … index kept` among them.
 - Section 8's findings stand.

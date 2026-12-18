@@ -769,7 +769,7 @@ node.", lists other items about nodes and the outline from other areas
 Rafaela's page (in the Library alone) and leaves out its sibling under
 Home; Rafaela's page lists a meeting in a day; the meeting leaves out the
 row beside it in the day and lists what stands beside it only in the
-Library. The case at 57cac3fa, a row inside a tagged item listed as the
+Library. The case at 0c969a29, a row inside a tagged item listed as the
 item, now lists the item with the page filed or not.
 `e2e/related-blocks.spec.ts`: a page of fish recipes that a dinner's field
 names, filed in the Library, lists the fish dishes, tagged and filed there

@@ -1,6 +1,6 @@
 # E107: a rename's catch-up renders a Library month by the pages its holders are in
 
-Planned 2026-11-30 against main at 2e0437fe. This fixes E107 in `docs/efficiency-audit.md`: at a million blocks, the catch-up after a rename ran the main process up to 2,976 MB of the 4,192 MB heap cage. The cage is the one block of memory that the main thread and its worker threads share. The run reached that peak with one Library month of 118 to 163 M characters ahead.
+Planned 2026-11-30 against main at 35b28db8. This fixes E107 in `docs/efficiency-audit.md`: at a million blocks, the catch-up after a rename ran the main process up to 2,976 MB of the 4,192 MB heap cage. The cage is the one block of memory that the main thread and its worker threads share. The run reached that peak with one Library month of 118 to 163 M characters ahead.
 
 Nothing changes in Aleph's window, and the files keep the same bytes. The changes are in what the writer keeps in memory and what a catch-up step renders. Desktop only.
 
@@ -55,7 +55,7 @@ So the copy was unnecessary, and decision 7 was dropped. A test that kept the cu
 - `home.org` is 60 KB, every calendar month 37 KB or less, and `tags.org` and `properties.org` under 20 KB.
 - `grow-workspace` copies the Library and the calendar's year, shares Home, and pushes each calendar copy a year back. So only the Library months grow with the folder's size.
 
-**Checks run once on main (2e0437fe):**
+**Checks run once on main (35b28db8):**
 
 - `labels-catch-up`, `labels-steps` and `save-job` tests: 41 passed in 6 s.
 - `org-writer.test.ts`: 59 passed in 123 s.
@@ -483,7 +483,7 @@ None. Nothing the user sees changes, so there is no state or motion to list (`do
 
 ## Built (2026-12-01)
 
-Merged as dc731875 (commits eacb8907, 27c88c91, ca737352, f78e9f36, 84721eb6, 837377dd, cb9adaa6). Step 2 (the ids copy) was dropped: measured on Node 26 and Electron 44, a cut's block index copies its ids already, so `own()` freed nothing (held after dropping the text: 4.7 MB against 4.0 MB with it). Two gaps the executor found were closed (a `CutSet` answering from the cut that holds a subtree, and `byPages` only for a month held with a cut). A second round added month-at-a-time ordering, holders sorted by page, a step bounded by 4 M characters (`stepChars`) and a size landing at 32 M characters (`landChars`).
+Merged as 11ecd983 (commits 4a5f2f73, 0572b05c, 327f372f, 0c207dc0, 181bce73, d4ddab7e, 3698a1d3). Step 2 (the ids copy) was dropped: measured on Node 26 and Electron 44, a cut's block index copies its ids already, so `own()` freed nothing (held after dropping the text: 4.7 MB against 4.0 MB with it). Two gaps the executor found were closed (a `CutSet` answering from the cut that holds a subtree, and `byPages` only for a month held with a cut). A second round added month-at-a-time ordering, holders sorted by page, a step bounded by 4 M characters (`stepChars`) and a size landing at 32 M characters (`landChars`).
 
 Result at a million: no quit, 56.5 s from first step to last landing (target 60 s), heap peak 2,685 MiB against the 1,500 MiB gate, so the gate is not met. At 500k the peak is 1,561 MiB against 1,180; at 100k 318 MiB, median step 21 ms (target 25), slowest 28 ms. The peak comes from the landings of a 164 M-character month (23 in a run), each joining the month, copying it to the save thread and building a new cut. Fixing that touches the landing cadence the user chose on 2026-11-20 and waits for his word.
 

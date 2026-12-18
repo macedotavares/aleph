@@ -4,7 +4,7 @@ Between EA10 and EA11, at your word of 2026-10-27: one full-text index in
 place of the three Aleph keeps, and one rule for what a search finds, which
 every place a search is typed calls, each keeping its scope
 ([`../roadmap.md`](../roadmap.md), S5). Its first case is the Move to… bug
-of 2026-10-27 (backlog, Search), whose quick fix (d50db4bd) it replaces.
+of 2026-10-27 (backlog, Search), whose quick fix (4db61a15) it replaces.
 Size M–L. Two migrations.
 
 **Status: shipped 2026-10-27** (As built and Measured at the end). Decide first answered the same evening, each as
@@ -27,7 +27,7 @@ row in all three:
 
 | Where you type | What finds a row today |
 |---|---|
-| Move to…, the @ menu, any node in a field, a search node's node picker | every word typed starts a word of the text, in any order (since d50db4bd); a link's address counts as text, so 383 of your rows match "id" |
+| Move to…, the @ menu, any node in a field, a search node's node picker | every word typed starts a word of the text, in any order (since 4db61a15); a link's address counts as text, so 383 of your rows match "id" |
 | Cmd+F, Connect… | a name starting with what's typed; what's typed anywhere in text or note, inside words too; every word of three letters or more somewhere; a typo, by the share of three-letter runs it shares; under three letters, the pickers' search |
 | A search node's "contains" | every word starts a word, all of them in the text or all in the note |
 | A search node's "contains exactly" | the letters as typed, inside words too; accents count; case is aside for plain English letters only; a link's address counts |
@@ -411,10 +411,10 @@ You see the row you probably meant, and Enter keeps today's meaning.
 
 ## As built (2026-10-27)
 
-Commits 0f92208e (the rule), 3e6de3e0 (the index, v18), 79d10fae,
-2a1f9b20 and 426f3801 (the readers moved), b0917b88 (the old indexes gone,
-v19), 867c3cbd (a short search bounded), f7b5250e and 4ed1280f (the near
-rows and the marks), d8781d2a (the lists held in memory).
+Commits 67e5fb44 (the rule), 687c36b4 (the index, v18), 14dad416,
+75dcf072 and ba9e8300 (the readers moved), 796c7e85 (the old indexes gone,
+v19), 74719a9d (a short search bounded), 701e533c and 5b965be2 (the near
+rows and the marks), 31e7bb56 (the lists held in memory).
 
 - **The rule** is `@aleph/shared`'s `search-words.ts`: `searchWords` cuts a
   text, `typedWords` cuts a query with each word's forms (`wordVariants`:
@@ -448,10 +448,10 @@ rows and the marks), d8781d2a (the lists held in memory).
   first row unasked or goes back to the row, take the match alone. The
   Graph's search takes them only when nothing matched.
 - **Found on the way**: a time clause's test failed late in the evening for
-  three days after the clocks went back (beb52dea); the statement scans'
+  three days after the clocks went back (24281e3a); the statement scans'
   test exempted the old indexes by their `_fts` suffix, and now exempts the
   one.
-- **End to end**: the full suite on a build of d8781d2a failed two specs.
+- **End to end**: the full suite on a build of 31e7bb56 failed two specs.
   `property-value-pills.spec.ts` expected "do" to find "Todo" in a field's
   options, letters inside a word: it now finds Doing alone, by the rule, and
   the spec says so. `bullet-click.spec.ts`'s "twice hoists, and Back finds

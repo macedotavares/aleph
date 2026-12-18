@@ -10,7 +10,7 @@ the file. Reading what *Emacs* writes stays: that is product.
 The test: would a brand-new user, with a brand-new workspace, ever reach
 this path, by using Aleph or by editing the file in Emacs?
 
-**Shipped 2026-10-13**, in five commits and a sweep (9cd0773e … 3767840e),
+**Shipped 2026-10-13**, in five commits and a sweep (6e594945 … dd30f48c),
 and the live file converted the same day.
 
 ## What the live file held (scan of 2026-10-13, 21,033 lines)

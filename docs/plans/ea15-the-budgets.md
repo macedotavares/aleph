@@ -275,7 +275,7 @@ Calls made while building, for you to overturn:
   cut before it, with no scan: 5 ms at 106 MB, where a scan takes 90. A
   scan cuts only a copy the writer starts from.
 
-Found on the way, fixed apart (2ab344c9): the file walk took a pinned
+Found on the way, fixed apart (da78dc71): the file walk took a pinned
 row's heading where its first place was, while the files have it where
 another place is reached since EA13d. The walk that keeps one file found
 it.
@@ -622,10 +622,10 @@ Found while building it:
   `workspace-trash.test.ts`, "an idle check writes a trash file that lags
   the index": its second connection lacks `aleph_value_label`, which
   migration v40's trigger calls (`registerIndexFunctions` registers none of
-  the query functions; the test registers them since d4d5b96a). `list-kept.test.ts`, the walk with each sort
+  the query functions; the test registers them since 581874d0). `list-kept.test.ts`, the walk with each sort
   answered late, fails one run in three on main too (`moved` under 20).
 
-**Part 2, probed 2026-11-20** (the plan's last check, on a build of c12fd51f, a
+**Part 2, probed 2026-11-20** (the plan's last check, on a build of dfba3b6d, a
 focused probe of the rename alone: `probe2c-` scripts in that night's scratchpad).
 At 100k blocks (103,436, grown from showoff's files), renaming `terminado`, the
 option 13,967 values name (the grower now copies the Library, so Phase 1 is
@@ -684,13 +684,13 @@ Three bugs on main were found while checking this plan, each confirmed by a run,
 #### Read and measured
 
 **What ran (the measurements of 2026-11-20, kept):**
-1. **Last night's 100k probe, read again by scope.** Build c12fd51f, 103,436 blocks. Its saved counters (`probe2c-results/100k.json`).
-2. **The same probe at 28k, with CPU profiles.** Build 810eb94b, 28,348 blocks grown from a copy of showoff, 3,746 holders.
+1. **Last night's 100k probe, read again by scope.** Build dfba3b6d, 103,436 blocks. Its saved counters (`probe2c-results/100k.json`).
+2. **The same probe at 28k, with CPU profiles.** Build c4558f24, 28,348 blocks grown from a copy of showoff, 3,746 holders.
 3. **A bench of the writer alone.** A vitest file in a scratch worktree, never committed: the grown folder loaded, a full render standing in as every file's marked copy, the rename, then each step timed (its marks, its render, its UTF-8 bytes). At 28k (29,819 index blocks) and 56k (58,363), on main's code and on prototypes of the fixes below.
 4. **A prototype app at 56k.** It carried an early form of decisions 1, 2, 3, 4 and 8. 56,144 blocks, 7,490 holders, profiled. 249 unit tests in 17 files passed on it.
 5. **Encoding and reading the 11.1 MB Library month** under Aleph's own binary as Node (V8 15.2-electron, Node 24.20), and under Node 26.
 
-**What ran while this plan was written (small unit checks in a scratch worktree at 305f8d44, removed after):**
+**What ran while this plan was written (small unit checks in a scratch worktree at ff09d8b9, removed after):**
 6. The document's translator under three rules, on a node 52 values name (table below), then `document.test.ts` and `devices.test.ts` whole under the rule this plan takes: 74 tests passed in 16 s.
 7. A reload by heading of three edits made outside Aleph (F6, F7, and case A).
 8. A session with a trashed holder through a typed rename (F5).
@@ -1198,7 +1198,7 @@ For the main session to apply with you, once the piece is built:
 - After it: "While a node is listed, the names its holders' files may still hold are kept in `labels_behind_names` (migration v42: the name from before by the trigger, each name a render writes by the writer), and written out as `.aleph/labels-behind.json` by the computer that writes the files, before the files of each save and after the landing that clears a node. A label read from a file for a listed node follows it when it is one of those names (`followBehind`, `services/labels-behind.ts`): a load takes the note as `behind`, a reload reads the index's list and lists a rename it makes itself (`listBehind`). The index is what a load of the files with the note builds: `reload.test.ts` holds a reload to that, and `labels-catch-up.test.ts` a rebuild after a quit mid-catch-up."
 - In the writer's paragraph: "`touchedFiles` reaches a tag whose task setting names a changed block."
 
-**Part 2d, built 2026-11-20 and 21** (three runs by an executor on Fable, each checked by the session before it came to main: 7f3b9984, 7ea2d220, 601b1c84, e35bf342, 4efaef4e, 2d4ed4ff, 3fcdaa29, f786fcb7, 760ae875, 5761659c, 36ccd269, 5922d07b, 93b79732). Steps 1 to 10 as planned, with two corrections from the build written into the steps (step 5's read-ahead case, step 8's note assertion) and one from the review of run 2: the note is written before the trash file in `commit` too. The probe (`audit/rename.spec.ts`, `AUDIT_SPEC=rename.spec.ts`), renaming `terminado` on showoff grown, no divergence, no trash lag, no failed save thread and no step with nothing to write in any run:
+**Part 2d, built 2026-11-20 and 21** (three runs by an executor on Fable, each checked by the session before it came to main: 43fcf48e, 91e7b6bc, 260d22cc, 8459617c, 59dd0143, 812befc0, 601db8f3, 66d1b8a3, e76149e0, 0c831f34, b5f9ce71, 0ba31db1, 837db369). Steps 1 to 10 as planned, with two corrections from the build written into the steps (step 5's read-ahead case, step 8's note assertion) and one from the review of run 2: the note is written before the trash file in `commit` too. The probe (`audit/rename.spec.ts`, `AUDIT_SPEC=rename.spec.ts`), renaming `terminado` on showoff grown, no divergence, no trash lag, no failed save thread and no step with nothing to write in any run:
 
 | | 28k (3,758 holders) | 56k (7,514), two runs | 100k (14,087) | Budget | Before part 2d at 100k |
 |---|---|---|---|---|---|
@@ -1228,7 +1228,7 @@ One bug on main was found and confirmed by a run, and goes first (F10): during a
 
 #### Read and measured
 
-**What ran (2026-11-21, in a scratch worktree at d0ea8bc4, removed after; results kept in the scratchpad's `ea15b-2e/results/`):**
+**What ran (2026-11-21, in a scratch worktree at e58cb6fa, removed after; results kept in the scratchpad's `ea15b-2e/results/`):**
 1. Part 2d's probe results read again by statement and by scope (28k, 56k, 100k), and its two 56k CPU profiles.
 2. A prototype of this plan: `results/prototype.patch`.
 3. A bench of the writer alone on the prototype (`results/zz-2e-bench.test.ts`), at 28k and 56k: steps render, and a save lands every step (as built) or about once a second.
@@ -1276,7 +1276,7 @@ Every file equalled a full render at the end of each run, and `labels_behind` wa
 - **F11, read from the code, no run.** The hand-over's flush (`roleHooks.flush`) saves an unsaved edit with no look at the folder either. Left as it is, filed.
 - **E41, for the ledger.** The document's database takes a commit with a sync of its own at each save's landing and at each save's log tick. Left as it is, filed.
 - **The read of a large file's copy** took 45 ms for 20.2 MB at 100k (25 ms in Part 2d's run), on the main process, once a file a catch-up.
-- **Main moved.** Since d0ea8bc4 every heading writes `:CREATED:` again (6a1e4e88), so files are larger. The executor's probe gives the numbers on main.
+- **Main moved.** Since e58cb6fa every heading writes `:CREATED:` again (ae30b349), so files are larger. The executor's probe gives the numbers on main.
 
 #### Goal and non-goals
 
@@ -1355,7 +1355,7 @@ Every file equalled a full render at the end of each run, and `labels_behind` wa
 
 Work in a worktree of your own (docs/testing.md, Working in a worktree): `git worktree add .claude/worktrees/ea15b-2e main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/ebff0164-b621-49a0-9448-c19e967c103a/scratchpad/ea15b-2e/results/`. If that folder is gone, build from this text.
 
-1. **A catch-up's save asks the folder first (F10).** *Built 2026-11-21 (3aa3fa3d), ahead of the rest, as the critical bug it fixes; the next run starts at step 2.* Reference: `step1-f10.patch` and `step1-labels-steps.test.ts`, both run on main.
+1. **A catch-up's save asks the folder first (F10).** *Built 2026-11-21 (be91c2f6), ahead of the rest, as the critical bug it fixes; the next run starts at step 2.* Reference: `step1-f10.patch` and `step1-labels-steps.test.ts`, both run on main.
    - **Code, `workspace-session.ts`:**
      - Beside `catchTimer`: `let landWaited = 0`, documented "a catch-up's save waited for a file still being written outside Aleph, this many times".
      - After `catchUpNow`, add:
@@ -1578,7 +1578,7 @@ Work in a worktree of your own (docs/testing.md, Working in a worktree): `git wo
 | Scratch build | `node_modules/.bin/electron-vite build && npm_config_user_agent="pnpm/9.0.0 npm/? node/$(node -v) darwin arm64" node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) --config.directories.output=$SCRATCH/release` | `app.asar.unpacked` present | about 2 min | about 1.5 GB |
 | E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/link-label.spec.ts e2e/other-names.spec.ts e2e/tag-names.spec.ts e2e/history.spec.ts e2e/live-reload.spec.ts e2e/property-value-pills.spec.ts e2e/undo-gestures.spec.ts --workers=1`, after step 4 | all pass | about 3 min | about 1 GB |
 | Probe at 28k | grow: `pnpm grow-workspace --from $SCRATCH/showoff-copy --blocks 25000 --out $SCRATCH/ws28k` (the copy by `rsync` without `.aleph/history`, `devices`, `document`, `snapshot.json`); then `env -u ELECTRON_RUN_AS_NODE AUDIT_SPEC=rename.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=$SCRATCH/ws28k AUDIT_LABEL=rename-28k TMPDIR=$SCRATCH/tmp pnpm efficiency` | typing 100 ms or less; longest hold from the edit's end 100 ms or less; every step 35 ms or less; two or three landings of 20 ms or less; every file landed once or twice, 15 MB or less in all | 8 min | about 1 GB |
-| Probe at 56k | `--blocks 56000` | typing 120 ms or less; hold 100 ms or less (54 on the prototype); steps median 22 to 24 ms, all 40 ms or less; first rendered step 25 ms or less; three or four landings of 30 ms or less; the largest file landed 3 times or fewer; about 31 MB in all on d0ea8bc4's files, more on main's | 12 min | about 1.5 GB |
+| Probe at 56k | `--blocks 56000` | typing 120 ms or less; hold 100 ms or less (54 on the prototype); steps median 22 to 24 ms, all 40 ms or less; first rendered step 25 ms or less; three or four landings of 30 ms or less; the largest file landed 3 times or fewer; about 31 MB in all on e58cb6fa's files, more on main's | 12 min | about 1.5 GB |
 | Probe at 100k | `--blocks 100000`, only with 4 GB free plus inactive and no other heavy run; add `PROBE_PROFILE=1` | typing 250 ms or less; hold 250 ms or less (72); steps median about 25 ms; the largest file landed 6 times or fewer; 150 MB or less in all | 35 min | about 2.5 GB |
 
 The full unit suite waits for EA15's end, after asking.
@@ -1625,9 +1625,9 @@ For the main session to apply with you, once the piece is built:
 
 ---
 
-**From the planning, for the runs** (2026-11-21). Executors by step: 1, 3, 4 and 5 fable/medium; 2 fable/high (the save path, and its session half joins two pieces that never ran together). About five hours in two runs: steps 1 to 3, ending on green tests; then steps 4 and 5 with the probes. Not measured: the cause of the 62 ms step at 100k (one sample, another agent's run beside it); the 180 ms step's cause beyond Part 2d's counters; the session's final code as one piece; the seven e2e specs on the prototype; a role lost (as opposed to handed over) with rows rendered and unwritten; anything on main since d0ea8bc4, whose files are larger with `:CREATED:` on every heading (6a1e4e88); 500k and a million. Step 1 (F10) is filed as a critical bug of its own and may ship ahead of the rest.
+**From the planning, for the runs** (2026-11-21). Executors by step: 1, 3, 4 and 5 fable/medium; 2 fable/high (the save path, and its session half joins two pieces that never ran together). About five hours in two runs: steps 1 to 3, ending on green tests; then steps 4 and 5 with the probes. Not measured: the cause of the 62 ms step at 100k (one sample, another agent's run beside it); the 180 ms step's cause beyond Part 2d's counters; the session's final code as one piece; the seven e2e specs on the prototype; a role lost (as opposed to handed over) with rows rendered and unwritten; anything on main since e58cb6fa, whose files are larger with `:CREATED:` on every heading (ae30b349); 500k and a million. Step 1 (F10) is filed as a critical bug of its own and may ship ahead of the rest.
 
-**Part 2e, built 2026-11-21** (two runs by an executor on Fable: 3aa3fa3d, a1d693e8, 67c836a6, 40f91772, 289967a2). Steps 1 to 5 as planned, with one correction from the build written into step 2 (the writer's bound of four files counts only the files no step holds). The seven e2e specs pass on the build with step 4 (97 tests). The probe (`audit/rename.spec.ts`), renaming `terminado` on showoff grown from the folder as it stood that day (7,142 blocks a copy, so 100,542 blocks at 100k where the prototype's run had 105,987): no divergence, no trash lag, no failed save thread and no step with nothing to write in any run.
+**Part 2e, built 2026-11-21** (two runs by an executor on Fable: be91c2f6, 43e7c370, 5d178630, 53086a64, 289967a2). Steps 1 to 5 as planned, with one correction from the build written into step 2 (the writer's bound of four files counts only the files no step holds). The seven e2e specs pass on the build with step 4 (97 tests). The probe (`audit/rename.spec.ts`), renaming `terminado` on showoff grown from the folder as it stood that day (7,142 blocks a copy, so 100,542 blocks at 100k where the prototype's run had 105,987): no divergence, no trash lag, no failed save thread and no step with nothing to write in any run.
 
 | | 28k (3,854 holders) | 56k (7,706) | 100k (13,484), profiled | Budget | The prototype at 100k | Part 2d at 100k |
 |---|---|---|---|---|---|---|
@@ -1659,14 +1659,14 @@ One bug on main was found and confirmed by a test, and goes first (F12). One que
 
 #### Read and measured
 
-**What ran (2026-11-21, in a scratch worktree at afce3ce1, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-3/results/`):**
+**What ran (2026-11-21, in a scratch worktree at 4b571cd4, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-3/results/`):**
 1. A new probe, `large-write.spec.ts` (in the results folder, modelled on `audit/rename.spec.ts`), on a scratch build of main at 28k (29,358 blocks), 56k (58,162) and 100k (101,368), showoff grown from the folder as it stood that day (7,789 blocks a copy). It drives seven gestures through the window and records, for each: every hold of the main process with its time, the peak of its memory, the counters' scopes and statements, and a CPU profile of the main process.
 2. A prototype (`prototype.patch`), probed in two builds: the first at 28k, 56k and 100k; the second, with the fixes the first run asked for, at 28k and 100k.
 3. Unit tests: F12's test fails on main's code and passes with its fix (`zz-f12.test.ts`); 15 test files of the touched areas ran on the prototype, 212 tests pass and one fails by a shortcut of the prototype that this plan replaces (decision 20).
 
 How the numbers were taken: the counters on (`ALEPH_AUDIT=1`), a profiler sampling every 500 µs, both of which slow what they time a little; search by meaning off (the scratch build's model set aside, since its first build takes 22 to 30 minutes and shares the CPU); no second computer on the folder. Each run ended with the idle check finding every file equal to its render.
 
-**Main today (afce3ce1). The main process's longest hold, ms.**
+**Main today (4b571cd4). The main process's longest hold, ms.**
 
 | | 28k | 56k | 100k | Budget |
 |---|---|---|---|---|
@@ -2080,9 +2080,9 @@ For the main session to apply with you, once the part is built:
 - A fact a file's text reads joins `touchedFiles` and `renderFiles` as before; a large save reads both in the jobs process, and `save-job.test.ts` with `org-writer.test.ts`'s walk through the job hold it to a full render.
 
 
-**From the planning, for the runs** (2026-11-21). Executors by step: 1, 2, 4, 5, 8 and 9 fable/medium; 3 (the line, the session's parks), 6 (the document and the role's rule) and 7 (the save path) fable/high. About eleven hours in five runs: steps 1 and 2; steps 3 and 4; steps 5 and 6; step 7; steps 8 and 9 with the probes, step 8 once the question is answered. Step 1 (F12) is a bug of its own and may ship ahead of the rest. Not measured: 500k and a million; a save that reaches hundreds of files (the probe's writes reach 7), so the landing of that many and the job's memory in groups; the tag delete's undo and redo as one call (8 to 15 s at 100k estimated from the per-row statements); `paste_rows` and its undo and redo, since the probe's paste is made at the key; the window's state; a second computer on the folder; search by meaning on; Record where notes are made on; anything without the counters and the profiler; the prototype at 56k on its second build; the e2e suite on the prototype; main since afce3ce1, whose desktop code is unchanged at fb86cc5f.
+**From the planning, for the runs** (2026-11-21). Executors by step: 1, 2, 4, 5, 8 and 9 fable/medium; 3 (the line, the session's parks), 6 (the document and the role's rule) and 7 (the save path) fable/high. About eleven hours in five runs: steps 1 and 2; steps 3 and 4; steps 5 and 6; step 7; steps 8 and 9 with the probes, step 8 once the question is answered. Step 1 (F12) is a bug of its own and may ship ahead of the rest. Not measured: 500k and a million; a save that reaches hundreds of files (the probe's writes reach 7), so the landing of that many and the job's memory in groups; the tag delete's undo and redo as one call (8 to 15 s at 100k estimated from the per-row statements); `paste_rows` and its undo and redo, since the probe's paste is made at the key; the window's state; a second computer on the folder; search by meaning on; Record where notes are made on; anything without the counters and the profiler; the prototype at 56k on its second build; the e2e suite on the prototype; main since 4b571cd4, whose desktop code is unchanged at e1b0b668.
 
-**Part 3, built 2026-11-21 and 22** (five runs by an executor on Fable: c4ac7bc7, a8e7f9ec, 40e0a18c, 20cc53e4, 4ceca9cc, da6f4090, 4fe5469f, 7dc536de, bc4640b3, e8804f96). Steps 1 to 9 as planned, with what the build changed or added:
+**Part 3, built 2026-11-21 and 22** (five runs by an executor on Fable: ec17a8f3, f8c33f1c, de9f359a, 43ad811b, 7122cdf0, 3737eba9, 88f1148b, efb29be6, bc4640b3, e8804f96). Steps 1 to 9 as planned, with what the build changed or added:
 
 - **Step 7, from its run:** History's `catchUp` runs in the landing's tick in the common case (`afterFlight`, `armCatchUp`, `caughtUp`), ahead of the planned `setImmediate`, which then finds nothing owed. `giveBack` writes the redated table with `INSERT OR REPLACE`. A negative `ALEPH_SAVE_JOB_BLOCKS` turns off all three bounds.
 - **Step 7b, added 2026-11-22** (bc4640b3): a large save's job renders from the index and reads no file, so a file changed outside Aleph while it ran was written over at the landing, a window as long as the job (2.4 s at 100k). LR1's rule covers it and no decision was needed. The landing asks first, of the files it would write (`outsideAmong`): with one changed, nothing of the flight lands, the writer takes its record back (`giveBack`), and the file loads through the reload in place, merged with what Aleph holds. A file the job did not stage is the watch's to load after the landing. A flight that `settle` stops asks about the whole folder before it renders here, and leaves the edit to the merge its caller takes next (a reload, a quit) or to the save it arms. Four tests in `save-away.test.ts`, two of them failing before. The reload's own save renders on the main process, as every reload's does: in that rare case the hold is the one a save had before step 7.
@@ -2137,7 +2137,7 @@ One latent bug was found while testing the prototype and goes first (F13). No qu
 
 #### Read and measured
 
-**What ran (2026-11-21 and 22, on a scratch export of main at 498dfd62, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-4/results/`):**
+**What ran (2026-11-21 and 22, on a scratch export of main at 550f693e, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/26764846-6736-4760-a193-612aeca6848a/scratchpad/ea15b-4/results/`):**
 1. A new probe, `outside-reload.spec.ts` (modelled on `audit/rename.spec.ts` and part 3's `large-write.spec.ts`), on a scratch build of main, at 28k (30,810 blocks), 56k (61,062) and 100k (106,440), showoff grown from a copy of the folder as it stood. It changes the largest Library month from outside seven ways and records, for each: every hold of the main process, the peak of its memory, what it read and wrote, the counters' scopes and statements, the app's own lines, and a CPU profile. The file is `library/2026-10.org`: 5.4, 10.9 and 19.0 MB, with 14,508, 29,016 and 50,778 headings (8,960 of them pages at 100k).
 2. A prototype (`prototype.patch`, 13 files), probed at the three sizes.
 3. A micro-bench of the cut under Aleph's own binary as Node (`cut-bench.mjs`, `cut-bench.txt`).
@@ -2145,7 +2145,7 @@ One latent bug was found while testing the prototype and goes first (F13). No qu
 
 How the numbers were taken: counters on (`ALEPH_AUDIT=1`), a profiler sampling every 500 µs, search by meaning off (the model set aside), no second computer. Every run ended with the idle check finding the files equal to their render (`apart: 0`).
 
-**Main today (498dfd62). The main process's longest hold, ms.**
+**Main today (550f693e). The main process's longest hold, ms.**
 
 | | 28k | 56k | 100k | Budget |
 |---|---|---|---|---|
@@ -2208,7 +2208,7 @@ How the numbers were taken: counters on (`ALEPH_AUDIT=1`), a profiler sampling e
 - **E55.** `refileInLibrary` builds its list of moving pages again at each neighbour query: 6.7 s for 910 pages at 100k. Fixed in step 7.
 - **E56, left.** `convertDayClonesToLinks` runs one statement of 774 ms for about 5,000 touched blocks.
 - **E57, left, read from the code.** A reload the files refuse rebuilds the index on the main process, and the swap of an index built behind the window reads every copy and renders the folder there.
-- **Main moved.** Part 3's steps 1 and 2 are on main (c4ac7bc7, a8e7f9ec). `prototype.patch` still applies on 77a06378.
+- **Main moved.** Part 3's steps 1 and 2 are on main (ec17a8f3, f8c33f1c). `prototype.patch` still applies on 709c7be9.
 
 #### Goal and non-goals
 
@@ -2425,7 +2425,7 @@ For the main session to apply with you, once the part is built:
 
 **From the planning, for the runs** (2026-11-22). Executors by step: 2, 4 and 8 fable/medium; 1 and 5 (the load path), 3 (the save path), 6 (the session and History) and 7 (the load path in slices) fable/high. About thirteen hours in six runs: steps 1 and 2; steps 3 and 4; step 5; step 6; step 7, once part 3's line and gate are on main; step 8 with the probes. Steps 1 to 5 are prototyped and probed. Step 6's job function is prototyped with its test; its wiring is not. Step 7 has no prototype.
 
-**Part 4, built 2026-11-22** (six runs by an executor on Fable: 2fc0cf6d, fd1066f1, 5a808b95, 0b77ac2d, 1d6bea80, 28cb105e, e4ec5440, 01db9177, and this write-up). Steps 1 to 8 as planned. The small cases meet every goal at every size. A change of thousands of headings met two stop conditions at 100k, both in step 7, and holds past the budget in four more places: they are part 4b, below.
+**Part 4, built 2026-11-22** (six runs by an executor on Fable: 88471b12, 67ef3054, c1e50262, 9e422879, ae8c593d, 79c77374, 24411435, ba13d896, and this write-up). Steps 1 to 8 as planned. The small cases meet every goal at every size. A change of thousands of headings met two stop conditions at 100k, both in step 7, and holds past the budget in four more places: they are part 4b, below.
 
 The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on), on showoff grown from the folder as it stood on 2026-11-22 (8,175 blocks a copy), `library/2026-10.org` at 5.5, 10.9 and 19.1 MB with 14,572, 29,144 and 51,002 headings, with no divergence in any run (`apart: 0`). The main process's longest hold, ms:
 
@@ -2483,7 +2483,7 @@ No question blocks the build. Steps 1 to 6 are prototyped and measured; step 7 h
 
 #### Read and measured
 
-**What ran (2026-11-22, in a scratch worktree of main at 4a66078f, before part 5b's commits, removed after; results kept in the session's scratchpad, `ea15b-4b/results/`):**
+**What ran (2026-11-22, in a scratch worktree of main at 2ebac431, before part 5b's commits, removed after; results kept in the session's scratchpad, `ea15b-4b/results/`):**
 1. Part 4's own profiles and holds at 100k (`ea15b-4-run6/results/`), read hold by hold: each hold of 100 ms or more matched to the functions inside its window of the profile (`holds.cjs`, `win.cjs`, `busy.cjs` in the results folder).
 2. Benches on SQLite alone, on indexes a load builds from showoff grown to 31,028, 61,492 and 107,188 blocks (`zz-mkindex.ts`; the folder copied as it stood, 8,180 blocks): the Library's refile old and new (`bench-refile.txt`), the day clones' read (`bench-days-commit.txt`), a large transaction's commit with the WAL's checkpoint in it and apart (`bench-commit.txt`), and the parser on a whole text and in chunks (`bench-parse.txt`).
 3. A prototype (`prototype.patch`, 5 files): steps 1 to 6 below. Unit tests on it: `reload.test.ts` whole, `long-reload.test.ts`, `write-line.test.ts`, `library-filing.test.ts`, `long-write.test.ts`, `live-reload.test.ts`, `found-reload.test.ts` and `clone-repairs.test.ts`, 181 of 182 passing. The one that fails tests the rollback step 6 removes (below). The deeper walk of the reload by file (400 seeds, up to 6 edits): no seed differs.
@@ -2648,7 +2648,7 @@ In the app the refile took 5,277 ms where the bench takes 962: the probe's reloa
 
 #### Ordered steps
 
-Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-4b main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`, with no `TMPDIR` of your own on a unit run (the guard's lock lives there). The reference is `prototype.patch` in the results folder named above: it applies with `git apply` on 4a66078f, where it was made, and on 5b487b32, where main stood when this plan was handed over. If the folder is gone, build from this text. Part 5b's steps 1 to 4 landed on main while this was planned (a13d682d to c7c045dd): `list_rows` and its triggers, and the reload's walks now hold it (`listRowsApart`). It touches `org-sync/load.ts`, `services/placements.ts`, `services/list-window.ts` and `services/row-facts.ts`, none of which this part edits. The prototype's unit runs were on 4a66078f, before those walks: step 1's and step 2's checks run them. Merge main before each run.
+Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-4b main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`, with no `TMPDIR` of your own on a unit run (the guard's lock lives there). The reference is `prototype.patch` in the results folder named above: it applies with `git apply` on 2ebac431, where it was made, and on 3581399c, where main stood when this plan was handed over. If the folder is gone, build from this text. Part 5b's steps 1 to 4 landed on main while this was planned (c4d495bf to 5560f128): `list_rows` and its triggers, and the reload's walks now hold it (`listRowsApart`). It touches `org-sync/load.ts`, `services/placements.ts`, `services/list-window.ts` and `services/row-facts.ts`, none of which this part edits. The prototype's unit runs were on 2ebac431, before those walks: step 1's and step 2's checks run them. Merge main before each run.
 
 1. **The Library's refile (E55).** *The load path.* Reference: the patch's hunks for `services/library-filing.ts` (`creationKey`, `refileInLibrarySteps`).
    - **Code, `services/library-filing.ts`:**
@@ -2870,7 +2870,7 @@ For the main session to apply with you, once the part is built. In "The Org File
 
 **From the planning, for the runs** (2026-11-22). Executors by step: 1 and 8 fable/medium; 2 and 6 (the load path), 3 (the write line), 4 and 5 (the save path) and 7 (the load path, the line and the window) fable/high. About twelve hours in six runs: steps 1 and 2; steps 3 and 4; step 5; steps 6 and 7a together; step 7b; step 8 with the probes. Steps 1 to 6 are prototyped, their unit tests run. Step 7 has no prototype: its two halves are commits of their own so the first can land alone. Not measured: the prototype at 100k (a simulator stayed booted), so the slices, the commit, the checkpoint and the tries' pieces at that size are step 8's to confirm; step 7 in any form; 500k and a million; a second computer on the folder; search by meaning on; the e2e specs on the prototype; the page case; a reload whose file passes 16 MiB found by a save's timer (the prototype's files were under it at 28k and 56k).
 
-**Part 4b, built 2026-11-23 to 25** (six runs, five by an executor on Fable and step 7b's in a cloud session on Opus, its check run again on the Mac: 8ff17129, 8160bec4, 9c829d1f, 4a281c74, c819201e, 7f49d920, 8c8411c7, a3ed56dd, and this write-up). Steps 1 to 8 as planned. At 100k a change of thousands of headings now holds the main process 204 ms at the most, where it held 5.3 s, and 12.2 s when a save found it. Every goal is met but one, a slice's slowest, and one stop condition was met in the measure: slices past 100 ms at 100k on more than three slices, in one of the four large cases (below).
+**Part 4b, built 2026-11-23 to 25** (six runs, five by an executor on Fable and step 7b's in a cloud session on Opus, its check run again on the Mac: c3c876b4, bfdda17b, 7b388f3a, 1501da9b, 27346e67, 6dcdeee5, 710a87bf, a68b94cd, and this write-up). Steps 1 to 8 as planned. At 100k a change of thousands of headings now holds the main process 204 ms at the most, where it held 5.3 s, and 12.2 s when a save found it. Every goal is met but one, a slice's slowest, and one stop condition was met in the measure: slices past 100 ms at 100k on more than three slices, in one of the four large cases (below).
 
 The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on, the two cases found by a save in the default run), on showoff grown from the folder as it stood on 2026-11-25 (8,380 blocks a copy), `library/2026-10.org` at 5.5, 11.1 and 18.0 MB with 14,780, 29,560 and 48,035 headings. In every run: no divergence (`apart: 0`), no try rolled back (the line's `fail` is in no profile), one `a large write (outside, …)` a reload, no checkpoint refused, no answer of the found job dropped. The four large cases ran twice at 100k, and a cell there gives both runs. The main process's longest hold, ms, where a row names nothing else:
 
@@ -2929,7 +2929,7 @@ How the rows were taken. A hold is a gap the probe's 5 ms timer saw in the main 
 10. A try rolled back under a reservation reports its own end, so the window's line fades and comes back, and the window takes input between the two while the line still holds every call. Rare: a field renamed outside with many headings changed. Not seen in the probe.
 11. `docs/copy-audit.md`'s line links for rows 398 to 405 are 4 to 6 lines off.
 12. `long-reload.test.ts`'s case for a try past a million characters counts two turns or more before the first slice.
-13. The ledger's number: the plan calls the document's cost a record E67, which the kept Graph's colours took the same day (c1c2a4d6), and the Library filter's plan names E68. It is filed as E69.
+13. The ledger's number: the plan calls the document's cost a record E67, which the kept Graph's colours took the same day (4c69f2cd), and the Library filter's plan names E68. It is filed as E69.
 
 **The role can step between a reload's turns** (read from the code; no test ran it). The watch's poll, every 5 s, and `devicesSoon` call `role.tick()` when no save flies, no take applies and no large write runs. `writing` is true inside the line's slices alone: between a reload's tries and the pieces of its plan it is false, with `slicing` set. With a second computer on the folder, used after this one while a reload is in turns, the tick yields the role there. `flush` saves what Aleph holds in one go, the tenure ends, and the reload goes on to its landing on a computer that no longer writes the files. It writes the change into its index, which a computer without the role leaves to the writer (`reloadFiles` starts with that check); its save holds the files back, and its log carries the change to the new writer, which reloads the same file itself. A heading with an `:ID:` then arrives twice with the same content. A heading written outside with no drawer gets an id on each computer, and would land twice. The gap is older than this part: since part 4 the tick runs while changed files are read in the jobs process (`reading`). Closing it is one condition in two places (`!reloading()` beside `!writing`) and a case in `writer-role.test.ts`. The role then waits for a reload's landing as it waits for a large write's: 2 s at 28k, up to 11 s at 100k. Not built, since no step of this plan names it.
 
@@ -2959,7 +2959,7 @@ Planned on Opus at medium effort, at Miguel's word of 2026-11-25 (EA15 resumes b
 
 #### Read and measured
 
-**What ran (2026-11-25, main at 03bf7e7e, headless, under the measuring lock):** showoff copied without its history, devices, document, snapshot or assets, and grown to 27,676 and 108,928 blocks (`pnpm grow-workspace`). Each copy was loaded, rendered by the writer, and loaded again from that render, so the base text is what the first open's save writes. On that index `reloadByFiles` ran in one go on the largest month, `library/2026-10.org` (5 M characters and 22,260 headings at 28k; 18 M and 89,040 at 100k), for two cases from `audit/outside-reload.spec.ts`: the last tenth of its pages gone, and a page added at its end. `IndexFiles`' lookups were wrapped, so each try's asks are traced to the ids that caused them. Then a scratch copy of `part.ts` with the two new behaviours (below) was run on the same texts.
+**What ran (2026-11-25, main at b6aeb08a, headless, under the measuring lock):** showoff copied without its history, devices, document, snapshot or assets, and grown to 27,676 and 108,928 blocks (`pnpm grow-workspace`). Each copy was loaded, rendered by the writer, and loaded again from that render, so the base text is what the first open's save writes. On that index `reloadByFiles` ran in one go on the largest month, `library/2026-10.org` (5 M characters and 22,260 headings at 28k; 18 M and 89,040 at 100k), for two cases from `audit/outside-reload.spec.ts`: the last tenth of its pages gone, and a page added at its end. `IndexFiles`' lookups were wrapped, so each try's asks are traced to the ids that caused them. Then a scratch copy of `part.ts` with the two new behaviours (below) was run on the same texts.
 
 The scripts and results are kept in the planning session's scratchpad, `ea15-4c/bench/` and `ea15-4c/r2-*.txt`. The grown copies were removed. Another session's scratch build overlapped the first runs, so every number here comes from a second run taken after it had ended. The part reader's cuts ran twice, and both runs are within 5 ms of each other.
 
@@ -3088,7 +3088,7 @@ Steps 2 to 4 wait until the index stage (`docs/plans/values-as-places.md`) has m
      - The walk by file (`'after random edits, … reading fewer files than the folder holds'`) holds with no assertion changed.
    - **Check.** `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/long-reload.test.ts electron/main/found-reload.test.ts electron/main/live-reload.test.ts electron/main/org-sync/kept-index.test.ts` passes, about 4 min. Then the deeper walk once: `RELOAD_SEEDS=400 RELOAD_EDITS=6 NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest run --maxWorkers=1 electron/main/org-sync/reload.test.ts -t 'reading fewer files than the folder holds'`. It prints no `seed N (` line; ignore its count of files read, as part 4b did. `pnpm typecheck` passes.
    - **Commit:** `perf(reload): a list that changed at one end is read by its window`.
-   - **Built 2026-11-26 (`acf5e574`), with three guards the list above lacks:** decision 2's block placed twice (`part.ts`, with its case in `part.test.ts`), decision 3a (`trashRead`) and decision 3b (the list loop). Built as listed, the step made four cases of `reload.test.ts` differ from a full load. `placedNeeds` needed no change: its test for a place in a file read in part, under a parent neither text shows the block under, covers a place a window leaves out. The deeper walk had 2 differing seeds, 295 and 317, which main at `fcf406ea` has with none of part 4c's code; it runs again once they are fixed on main and merged.
+   - **Built 2026-11-26 (`2530a218`), with three guards the list above lacks:** decision 2's block placed twice (`part.ts`, with its case in `part.test.ts`), decision 3a (`trashRead`) and decision 3b (the list loop). Built as listed, the step made four cases of `reload.test.ts` differ from a full load. `placedNeeds` needed no change: its test for a place in a file read in part, under a parent neither text shows the block under, covers a place a window leaves out. The deeper walk had 2 differing seeds, 295 and 317, which main at `6ecef01b` has with none of part 4c's code; it runs again once they are fixed on main and merged.
 
 3. **Asks by heading (E54).** *The load path and the session.* Executor: fable/high.
    - **`org-sync/reload.ts`:**
@@ -3154,7 +3154,7 @@ Stop and report on any of these:
 - **The rare asks still read whole files:** a copied heading, a gone heading the index places elsewhere, an ajar list that changed, a field renamed.
 - **A try runs its comparison even when the Trash asks.** The work is spent to save a try, and a plan that comes out of it is set aside.
 - **A list with a trashed row under it gets no window, the Library aside** (decision 3a). Such a list is read whole when it changes at one end, so part 4c gains nothing for it. The narrower rule would keep the window for most of those lists, at the price of more code in the reload's Trash read. Decided by the main session on 2026-11-26, with Miguel asleep, so step 2 could land with no divergence.
-- **Merged with the stop met** (09a76c02). Every large case still takes 3 tries (below), and the plan said to stop and report. The branch is no worse than part 4b on any measured row but the tries, and its reloads land sooner. The main session ran the check again before the merge: the eight unit files (192 tests), the deeper walk (0 of 400 differ), the typecheck. The case left, a parent asked by heading coming back ajar, is the next piece of this part. Decided on 2026-11-26, with Miguel asleep.
+- **Merged with the stop met** (a9795fd3). Every large case still takes 3 tries (below), and the plan said to stop and report. The branch is no worse than part 4b on any measured row but the tries, and its reloads land sooner. The main session ran the check again before the merge: the eight unit files (192 tests), the deeper walk (0 of 400 differ), the typecheck. The case left, a parent asked by heading coming back ajar, is the next piece of this part. Decided on 2026-11-26, with Miguel asleep.
 
 #### Questions for you
 
@@ -3172,7 +3172,7 @@ For the main session to apply, once the part is built. In the **Launch and reloa
 
 **From the planning, for the runs** (2026-11-25). Executors by step: 1, 2 and 3 fable/high (the part reader's rules and the load path, no prototype past step 1's sketch); 4 and 5 fable/medium. Four runs: step 1, beside the index stage; step 2; step 3; steps 4 and 5 with the probes. Not measured: steps 2 to 4 in any form, so the tries, the heap and the tasks above are predictions from the trace; the app at any size; 500k and a million.
 
-**Part 4c, built 2026-11-26** (four runs by executors on Fable: d0e18982; acf5e574 with e67db732; e583e7b8; 25c66924 and c6fcf637 with this write-up). Steps 1 to 5. A file a reload asks for is cut to the headings asked for, a list that changed at one end is read by its window, and a try asks at once for everything the index can name. At 100k the older month's reload takes 6.1 s where it took 8.2 to 8.4, reads one large file whole where it read 27 files whole, and its heap peaks at 438 MB where it peaked at 673 to 716. Two goals are missed at every size, from one cause: every large case still takes 3 tries, and the changed month is read whole in the last one. That is a stop condition of this part (more than 2 tries), met in the measure and left as measured (below).
+**Part 4c, built 2026-11-26** (four runs by executors on Fable: 9c1db56e; 2530a218 with 663aac3c; 91c67a79; e3b973ee and c871ef59 with this write-up). Steps 1 to 5. A file a reload asks for is cut to the headings asked for, a list that changed at one end is read by its window, and a try asks at once for everything the index can name. At 100k the older month's reload takes 6.1 s where it took 8.2 to 8.4, reads one large file whole where it read 27 files whole, and its heap peaks at 438 MB where it peaked at 673 to 716. Two goals are missed at every size, from one cause: every large case still takes 3 tries, and the changed month is read whole in the last one. That is a stop condition of this part (more than 2 tries), met in the measure and left as measured (below).
 
 The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on showoff grown from the folder as it stood on 2026-11-26 (9,048 blocks a copy), `library/2026-10.org` at 4.6, 10.6 and 16.7 MB. In every run: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The main process's longest hold, ms, where a row names nothing else:
 
@@ -3231,13 +3231,13 @@ At 28k the small cases hold 63 to 131 ms (131 expected). At 56k they hold 124 to
 
 **Calls beyond the plan.**
 
-1. *Step 1* (d0e18982), three places where the part keeps more than the plan's sentence names, so a part reads as the whole text does: an id asked for that a Properties outline writes keeps the outline's holder; a link line asked for, or on the way to a heading asked for, is kept whole; in a list where a key repeats or a child has no key, every child stays. A fourth came out at step 2: a child is keyed by its block, whatever the kind of its line (decision 2, `placedOnce`).
-2. *Step 2* (acf5e574, e67db732): the three guards of decisions 2, 3a and 3b, in "Built" under step 2.
-3. *Step 3* (e583e7b8), two guards. A file asked again for headings its part was already cut to keep is read whole (`readTries`' `ask`), so every ask reads something more: a day written bare has no `:ID:` for `trashRead` to find, and came back asked for. It fired 10 times in the deeper walk's 400 seeds, each on the corpus's `calendar/2026-11.org`. And `readInPart` cuts a text once when both sides are the same text. One seed of that walk took 6 tries at step 3.
-4. *Decision 8, finished in this run* (25c66924). Step 3 had left two of `placedNeeds`' asks as file asks, since two cases of `reload.test.ts` asserted a file read whole: a place the index holds in the part of a file the texts leave out, and the heading of a value's node neither text holds. Both ask by heading now. The two assertions (`reads.whole` above 0, in 'a value’s node placed under a row files in the file’s order, its heading in the part a read leaves out' and 'a placement line added, to a row of an unchanged page of the same file') became what holds: a second try reads the month in part with the asked heading kept, and no file whole. Each case's comparison with a full load stays empty. Decided by the main session.
-5. *Step 4* (c6fcf637), two calls from one failure. Built as written, with the comparison run on every entry that touches the texts and its asks by file joined, `found-reload.test.ts`'s 'a part the job cut is cut again here when a try asks a heading of it' read its month whole. The entry that asked for the page it stood after was grafted last under the Library, that page not being held yet; the windowed list read as changed past a neighbour, and the comparison asked for the file whole. So an entry that asks for something is left out of the comparison run beside the asks, and only that comparison's asks by heading join the Trash's. An ask for a file whole is dropped, as an ask for every file is, and the next try makes it again if it still holds. No try reads more than it did before the step.
+1. *Step 1* (9c1db56e), three places where the part keeps more than the plan's sentence names, so a part reads as the whole text does: an id asked for that a Properties outline writes keeps the outline's holder; a link line asked for, or on the way to a heading asked for, is kept whole; in a list where a key repeats or a child has no key, every child stays. A fourth came out at step 2: a child is keyed by its block, whatever the kind of its line (decision 2, `placedOnce`).
+2. *Step 2* (2530a218, 663aac3c): the three guards of decisions 2, 3a and 3b, in "Built" under step 2.
+3. *Step 3* (91c67a79), two guards. A file asked again for headings its part was already cut to keep is read whole (`readTries`' `ask`), so every ask reads something more: a day written bare has no `:ID:` for `trashRead` to find, and came back asked for. It fired 10 times in the deeper walk's 400 seeds, each on the corpus's `calendar/2026-11.org`. And `readInPart` cuts a text once when both sides are the same text. One seed of that walk took 6 tries at step 3.
+4. *Decision 8, finished in this run* (e3b973ee). Step 3 had left two of `placedNeeds`' asks as file asks, since two cases of `reload.test.ts` asserted a file read whole: a place the index holds in the part of a file the texts leave out, and the heading of a value's node neither text holds. Both ask by heading now. The two assertions (`reads.whole` above 0, in 'a value’s node placed under a row files in the file’s order, its heading in the part a read leaves out' and 'a placement line added, to a row of an unchanged page of the same file') became what holds: a second try reads the month in part with the asked heading kept, and no file whole. Each case's comparison with a full load stays empty. Decided by the main session.
+5. *Step 4* (c871ef59), two calls from one failure. Built as written, with the comparison run on every entry that touches the texts and its asks by file joined, `found-reload.test.ts`'s 'a part the job cut is cut again here when a try asks a heading of it' read its month whole. The entry that asked for the page it stood after was grafted last under the Library, that page not being held yet; the windowed list read as changed past a neighbour, and the comparison asked for the file whole. So an entry that asks for something is left out of the comparison run beside the asks, and only that comparison's asks by heading join the Trash's. An ask for a file whole is dropped, as an ask for every file is, and the next try makes it again if it still holds. No try reads more than it did before the step.
 6. *Step 4's second case*, beside the plan's: 'a trash entry’s page and a block’s other place are asked in the same try' holds decision 11 (3 tries before, 2 now). The plan's case, 'a trash entry that reaches a third file through a page asked for is asked in the same try', holds decision 10 (3 before, 2 now).
-7. *Step 5's probe change was there already.* The log's `read N changed files in part … K of H headings` line has carried the headings kept since part 4 (1d6bea80), and the probe prints it. `H` counts the headings a cut walks, so it leaves out the children a window skips: it reads 23,122 for a month of 41,514.
+7. *Step 5's probe change was there already.* The log's `read N changed files in part … K of H headings` line has carried the headings kept since part 4 (ae8c593d), and the probe prints it. `H` counts the headings a cut walks, so it leaves out the children a window skips: it reads 23,122 for a month of 41,514.
 
 **Found by the runs, left as they are.**
 1. The stop condition above: a parent asked by heading comes back ajar, and its file is then read whole.
@@ -3257,7 +3257,7 @@ When you delete a row, the Trash keeps where it stood: the page it was under and
 
 What changes for you: nothing you see at your size. At 56k (64,403 nodes, the largest Library month 10.6 MB), a page added to that month from outside lands in 0.2 s where it took 1.0 s, and the memory it takes peaks at 136 MB where it peaked at 294. An older version of the month coming back spends 0.4 s of the main process reading and comparing before its first write, where it spent 2.1 s. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. At a million nodes that month is about 190 MB of text, and reading it whole would not fit in memory (E28). After this part no Library month is read whole in any of the measured cases.
 
-The fault (F15): since part 4c, when a row of the Trash is put back from outside Aleph (a script, or an edit in Emacs) and another row of the Trash stood right after it, two Library pages made in the same minute can swap places. Nothing is lost. The Library's order then differs from the one a fresh load builds, and the next save writes that order into the month's file. It is on main since 09a76c02. Its fix is step 1, which can land alone.
+The fault (F15): since part 4c, when a row of the Trash is put back from outside Aleph (a script, or an edit in Emacs) and another row of the Trash stood right after it, two Library pages made in the same minute can swap places. Nothing is lost. The Library's order then differs from the one a fresh load builds, and the next save writes that order into the month's file. It is on main since a9795fd3. Its fix is step 1, which can land alone.
 
 No migration. `LOAD_VERSION` stays 33. No new file in the folder, no new string on screen. Desktop only.
 
@@ -3267,10 +3267,10 @@ Planned on Fable at high effort.
 
 #### Read and measured
 
-**What ran (2026-11-26, under the measuring lock).** The prototype was built on main at 19fbe8f0 and moved to 7d0fdd14 when the `links.ts` change landed (`LOAD_VERSION` 33). That change touches `reload.test.ts`'s edits and the corpus, and none of the functions the steps change. Showoff was copied without its history, devices, document, snapshot or assets (9,693 blocks, 9,119 a copy, 10 entries in the Trash) and grown with `pnpm grow-workspace --blocks 28000` and `--blocks 56000`: 37,046 and 64,403 blocks in the index, since the script rounds its copies up. `library/2026-10.org` is 6.1 and 10.6 MB there. Three kinds of run:
+**What ran (2026-11-26, under the measuring lock).** The prototype was built on main at 95c4e0ab and moved to b1f727a1 when the `links.ts` change landed (`LOAD_VERSION` 33). That change touches `reload.test.ts`'s edits and the corpus, and none of the functions the steps change. Showoff was copied without its history, devices, document, snapshot or assets (9,693 blocks, 9,119 a copy, 10 entries in the Trash) and grown with `pnpm grow-workspace --blocks 28000` and `--blocks 56000`: 37,046 and 64,403 blocks in the index, since the script rounds its copies up. `library/2026-10.org` is 6.1 and 10.6 MB there. Three kinds of run:
 
 - **Headless:** `reloadByFiles` in one go on the largest month, as part 4c's planning ran it, each result held to a full load of the folder (the tables' row counts and every list's order).
-- **The probe:** `audit/outside-reload.spec.ts` with `PROBE_PAGE=1` on scratch builds with the model set aside. The prototype ran whole at 28k and 56k. Then main at 7d0fdd14 and the prototype ran back to back at 56k, the large cases found by the watch (`PROBE_ONLY=word,much-older,newer,page PROBE_PENDING=0`).
+- **The probe:** `audit/outside-reload.spec.ts` with `PROBE_PAGE=1` on scratch builds with the model set aside. The prototype ran whole at 28k and 56k. Then main at b1f727a1 and the prototype ran back to back at 56k, the large cases found by the watch (`PROBE_ONLY=word,much-older,newer,page PROBE_PENDING=0`).
 - **The walks:** `reload.test.ts`'s deeper walk (400 seeds, up to 6 edits), the same walk with two entries more in the Trash, and a walk of 600 seeds written for this part.
 
 The Mac was busy during the timings: a video-call app held about a core throughout, and another worker's tests ran at times. Tries, files, headings and heaps are firm. The main-process times below are CPU time from the profiles. Wall-clock times carry the load.
@@ -3290,7 +3290,7 @@ The heaps start at 44 to 66 MB. The pages that come back (3,187 and 5,563 headin
 
 **The probe at 56k, main then the prototype, back to back.**
 
-| | Main (7d0fdd14) | Prototype |
+| | Main (b1f727a1) | Prototype |
 |---|---|---|
 | Older month, 2,919 headings gone: tries; files read, whole | 3; 15, 7 | 2; 15, 6 (the years' files) |
 | Its main-process time in the tries, before the first write | 2,066 ms (reading the files 312, comparing 1,698) | 401 ms (144 and 248) |
@@ -3306,7 +3306,7 @@ Main's 11.1 s is the load on the Mac: part 4c's own run of the same change took 
 
 **The prototype's whole probe.** At 28k (37,046 blocks) and 56k, all ten cases: `apart: 0`, every large case in 2 tries, no Library month whole. At 28k the small cases hold 115 to 163 ms, the page added lands in 161 ms with a heap of 88 MB, and the older month's heap peaks at 117 MB. That run was the first build, before decision 7: its older month had one task of 209 ms. At 56k the large cases hold 99 to 156 ms and the older month's heap peaks at 174 MB. The 56k run's first two small cases carry holds of 541 and 644 ms: 512 ms of the first one's profile is the garbage collector, 31 s after the reload had landed, while another process took 1.6 cores. The paired run above has the same case at 177 ms.
 
-**The walks, on 7d0fdd14, 400 reloads each.** No reload differs from a full load in any run of the prototype.
+**The walks, on b1f727a1, 400 reloads each.** No reload differs from a full load in any run of the prototype.
 
 | | Part 4c's behaviour | Prototype |
 |---|---|---|
@@ -3316,12 +3316,12 @@ Main's 11.1 s is the load on the Mac: part 4c's own run of the same change took 
 | Its files read whole | 1,014 | 767 |
 | This part's walk, 600 seeds: reloads by tries; files read whole | 93 whole reads in 81 of the first 120 seeds | 176 in one try, 424 in two; none |
 
-**F15, the fault on main.** A test case, by file: seven pages of a month made in one minute, three pages of that minute in the Trash, one of them standing after another. The first is put back outside, under Home. On main at 7d0fdd14 the reload takes 2 tries, reads no file whole, and leaves the Library as `…, page 12, page 14, entry, page 13, entry, page 15, …` where a load builds `…, page 12, page 13, page 14, entry, page 15, page 16, entry, …`. At aa86aadb, the commit before part 4c merged, the same case reads the month whole and passes. The cause: the entry that stood after the page put back now goes last under the Library, so the Library's list is written from page 12 on. The texts hold only the pages part 4c asked for by heading (12 and 14). The new keys land among the pages left out, and the refile puts pages back by their time, which cannot order pages of one minute.
+**F15, the fault on main.** A test case, by file: seven pages of a month made in one minute, three pages of that minute in the Trash, one of them standing after another. The first is put back outside, under Home. On main at b1f727a1 the reload takes 2 tries, reads no file whole, and leaves the Library as `…, page 12, page 14, entry, page 13, entry, page 15, …` where a load builds `…, page 12, page 13, page 14, entry, page 15, page 16, entry, …`. At c3e01d43, the commit before part 4c merged, the same case reads the month whole and passes. The cause: the entry that stood after the page put back now goes last under the Library, so the Library's list is written from page 12 on. The texts hold only the pages part 4c asked for by heading (12 and 14). The new keys land among the pages left out, and the refile puts pages back by their time, which cannot order pages of one minute.
 
 **What the numbers say.**
 - **The parent's rows are what the graft needs.** The Trash's read holds one rule since part 4: each list an entry stood in is there in full, or its file is read whole. Asking for the parent with its rows keeps that rule and reads the page alone: 22 heading lines for the page added.
 - **Asked for with its rows alone, the page added still read 5,773 heading lines of its month at 28k.** Part 4c widens a window to reach a heading kept in the run it leaves out, so the month came back from the Trash's page to its end. The Library's list is written between two neighbours whatever lies between them, as it is across months. With a Library month's window left as it was: 22.
-- **The whole-file read was hiding F15.** With the rows asked and no fix for F15, 9 of 400 reloads of the walk with two entries more differed from a load (seeds 25, 34, 50, 61, 206, 216, 337, 343, 376 at 19fbe8f0), each with a Trash entry put back or deleted for good. With the fix, none.
+- **The whole-file read was hiding F15.** With the rows asked and no fix for F15, 9 of 400 reloads of the walk with two entries more differed from a load (seeds 25, 34, 50, 61, 206, 216, 337, 343, 376 at 95c4e0ab), each with a Trash entry put back or deleted for good. With the fix, none.
 - **Reading the pages between is needed only when a row that stays is placed again.** Asked for at every gap, the page added read 1,407 pages of the next month and took 4 tries. A page that comes or goes alone moves no other row.
 - **Two months changed in one reload read the second whole today**, Trash or no Trash: a page added to one month and a word changed in a row of another. The Library is held with pages left out in the second month, and its list is read as changed in the first. A session's write to the backlog does this whenever an item's page and the page that lists it sit in two months. Decision 6 takes it, and holds only with step 1 under it: alone it broke seeds 76 and 83 of the deeper walk.
 - **Part 4c's comparison beside the Trash's asks shares a task with the try's read** while the texts are under a million characters: one task of 209 ms at 28k, 133 ms of it in `reloadByFiles`. Decision 7 ends the task at the read: 91 and 101 ms at 56k.
@@ -3369,7 +3369,7 @@ Main's 11.1 s is the load on the Mac: part 4c's own run of the same change took 
 
 #### Ordered steps
 
-Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-4d main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. The prototype is `ea15-4d/part-4d-prototype.patch` in the planning session's scratchpad: it holds every step's code and every test named below, and applies on main at 7d0fdd14 and b71b0f1e. The steps land it in five commits. This plan rules where the two differ: `FilesReload.texts`' fourth argument is required here and optional there, and step 6's line is not in it. If the scratchpad is gone, the text below is enough.
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-4d main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. The prototype is `ea15-4d/part-4d-prototype.patch` in the planning session's scratchpad: it holds every step's code and every test named below, and applies on main at b1f727a1 and 644e6f0f. The steps land it in five commits. This plan rules where the two differ: `FilesReload.texts`' fourth argument is required here and optional there, and step 6's line is not in it. If the scratchpad is gone, the text below is enough.
 
 1. **F15: the pages between two neighbours.** *The load path. Can land alone.* Executor: fable/high.
    - **`org-sync/reload.ts`:**
@@ -3525,7 +3525,7 @@ For the main session to apply with Miguel, once the part is built. In the **Laun
 
 **From the planning, for the runs** (2026-11-26). Executors by step: 1 to 4 fable/high (the load path and the part reader's rules); 5 and 6 fable/medium. Three runs: step 1 alone, since it fixes main; steps 2 to 5; step 6 with the probes. Prototyped and run once: every step's code, every test named, the eight unit files (202 tests), the three walks, the typecheck, the three e2e specs (17 tests), the probe at 28k and 56k. Not measured: 100k in any form; 500k and a million; a second computer on the folder; search by meaning on; the probe on a quiet Mac; each new part test before its code; step 4's first case with step 3 alone under it (it was run with every rule off).
 
-**Part 4d, built 2026-11-26** (three runs by executors on Fable: 6faf0f4d; a75194ce, bd5cd855, c67acb10 and 1450207c; 459ae26a with this write-up). Steps 1 to 6. A Trash entry's place is read with its page's rows, a Library month's window stays as it was, and a list written across files reads the pages between its two neighbours where a row that stays is placed again. At 28k and 56k every large change from outside now takes 2 tries where it took 3, and no Library month is read whole in any case. At 56k the older month's heap peaks at 180 MB where it peaked at 293, and the page added lands in 0.21 s with a heap of 136 MB where it took 0.79 s. No stop condition was met. 100k was not run: the Mac had 3.6 to 3.7 GB free plus inactive before and after the probes, under the 4 GB the rule asks, so the goal's lines, which are set at 100k, stay predictions. Two things differ from what the plan expected at 56k, both below: the five small cases held longer than in part 4c, past the 250 ms budget in two holds, on a busy Mac; and the page added keeps 13 headings where 12 were expected. The small cases were then run on main and on the branch back to back: the two builds hold alike, and on a quieter Mac both are back at part 4c's numbers ("The small cases, paired with main", below).
+**Part 4d, built 2026-11-26** (three runs by executors on Fable: a571f2b2; 250af6ba, 83b83c73, 2ee57507 and 8c151062; 8d3990ca with this write-up). Steps 1 to 6. A Trash entry's place is read with its page's rows, a Library month's window stays as it was, and a list written across files reads the pages between its two neighbours where a row that stays is placed again. At 28k and 56k every large change from outside now takes 2 tries where it took 3, and no Library month is read whole in any case. At 56k the older month's heap peaks at 180 MB where it peaked at 293, and the page added lands in 0.21 s with a heap of 136 MB where it took 0.79 s. No stop condition was met. 100k was not run: the Mac had 3.6 to 3.7 GB free plus inactive before and after the probes, under the 4 GB the rule asks, so the goal's lines, which are set at 100k, stay predictions. Two things differ from what the plan expected at 56k, both below: the five small cases held longer than in part 4c, past the 250 ms budget in two holds, on a busy Mac; and the page added keeps 13 headings where 12 were expected. The small cases were then run on main and on the branch back to back: the two builds hold alike, and on a quieter Mac both are back at part 4c's numbers ("The small cases, paired with main", below).
 
 The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on showoff grown from the folder as it stood on the afternoon of 2026-11-26 (9,765 blocks, 9,189 a copy), `library/2026-10.org` at 4.6 and 10.6 MB with 22,338 and 52,122 headings. In both runs: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The Mac was busy throughout, as in the planning: a video-call app held 0.6 of a core with the camera on, and the load average stood between 2 and 3.7. Tries, files, headings and heaps are firm. The times carry the load. The main process's longest hold, ms, where a row names nothing else:
 
@@ -3585,9 +3585,9 @@ The goal's own lines are set at 100k and were not measured (below).
 4. *One hold of 265 ms at 28k, 30 s after the word changed had landed,* in no task of the profile. The planning saw the same kind of hold at 56k and found the garbage collector under another process's load.
 5. *The reloads' whole times are longer than part 4c's* (the older month 4.1 s in 83 slices at 56k, 3.0 s in 49 there), as the planning's paired run was (11.1 s on main that afternoon). Slices are cut by time, so a slower Mac makes more of them.
 
-**The checks.** After step 5, run again by the main session: the org package's two files pass (58 tests), step 1's eight unit files pass (202 tests), the three walks have no seed differ (the deeper walk and the walk with two entries more at 400 seeds, this part's at 600), and `pnpm typecheck` is clean. Each new case failed before its code, the one named in call 1 before step 4's. On the scratch build (`app.asar` 119.5 MB, better-sqlite3 unpacked): `e2e/live-reload.spec.ts`, `e2e/large-write.spec.ts` and `e2e/history.spec.ts` pass, 17 tests, in 2.3 minutes. The probes took 11.1 and 11.8 minutes, the second run of the small cases 4. After 459ae26a, on the branch: `pnpm typecheck` is clean and step 1's eight unit files pass, 202 tests. The full unit suite was not run.
+**The checks.** After step 5, run again by the main session: the org package's two files pass (58 tests), step 1's eight unit files pass (202 tests), the three walks have no seed differ (the deeper walk and the walk with two entries more at 400 seeds, this part's at 600), and `pnpm typecheck` is clean. Each new case failed before its code, the one named in call 1 before step 4's. On the scratch build (`app.asar` 119.5 MB, better-sqlite3 unpacked): `e2e/live-reload.spec.ts`, `e2e/large-write.spec.ts` and `e2e/history.spec.ts` pass, 17 tests, in 2.3 minutes. The probes took 11.1 and 11.8 minutes, the second run of the small cases 4. After 8d3990ca, on the branch: `pnpm typecheck` is clean and step 1's eight unit files pass, 202 tests. The full unit suite was not run.
 
-**The small cases, paired with main** (2026-11-26, after the probes). Two scratch builds, main at 6faf0f4d (step 1 alone) and the branch at 5f500b84, each with the model set aside, on one copy of showoff grown to 64,895 blocks. The five small cases alone (`PROBE_ONLY=word,added,moved,older,merge PROBE_PENDING=0`), in the order main, branch, main, branch from 17:31 to 17:56, with the video call on and a load average of 2.2 to 3.6. Many apps were closed at about 17:57. One more pair ran from 18:12 to 18:25, at a load average of 1.1 to 2.5. Each cell is the longest hold of the main process and, after the slash, the main process's CPU inside the reload from the profile, ms. Every run: `apart: 0`, one try, no file whole, the same headings kept on both builds.
+**The small cases, paired with main** (2026-11-26, after the probes). Two scratch builds, main at a571f2b2 (step 1 alone) and the branch at bc983642, each with the model set aside, on one copy of showoff grown to 64,895 blocks. The five small cases alone (`PROBE_ONLY=word,added,moved,older,merge PROBE_PENDING=0`), in the order main, branch, main, branch from 17:31 to 17:56, with the video call on and a load average of 2.2 to 3.6. Many apps were closed at about 17:57. One more pair ran from 18:12 to 18:25, at a load average of 1.1 to 2.5. Each cell is the longest hold of the main process and, after the slash, the main process's CPU inside the reload from the profile, ms. Every run: `apart: 0`, one try, no file whole, the same headings kept on both builds.
 
 | | Main, busy | Branch, busy | Main, quieter | Branch, quieter | Part 4c |
 |---|---|---|---|---|---|
@@ -3601,10 +3601,10 @@ The reading: no case is slower on the branch beyond the spread between two runs 
 
 **Calls beyond the plan.**
 
-1. *Step 3's second case landed with step 4* (c67acb10). 'a row added to a long page a trash entry stood under reads the page’s rows, and no file whole' needs decision 7 to pass: the entry's place under the Library asks for January whole while January's pages read alike. With step 3 alone it read one file whole. The branch's final tree is the plan's.
+1. *Step 3's second case landed with step 4* (2ee57507). 'a row added to a long page a trash entry stood under reads the page’s rows, and no file whole' needs decision 7 to pass: the entry's place under the Library asks for January whole while January's pages read alike. With step 3 alone it read one file whole. The branch's final tree is the plan's.
 2. *The 28k probe is grown with part 4b's command* (`--blocks 25000`, 2 copies, 28,139 blocks), as the Verification table says. The planning grew its 28k with `--blocks 28000` (37,046 blocks), so the heaps it expected at 28k come from a larger folder.
 3. *A second run of the five small cases at 56k,* to read the first run's holds (item 1 above), and then the pairs with main, asked for by the main session. Beyond the two pairs asked for: the rows-moved case alone, three times on each build, and one more pair once the Mac was quieter.
-4. *Decision 11's line is a commit of its own* (459ae26a), ahead of this write-up.
+4. *Decision 11's line is a commit of its own* (8d3990ca), ahead of this write-up.
 
 **Not measured.** 100k in any form, so every line of the goal: the 2 tries, the page's 20 headings or fewer, the older month's heap under 300 MB, the page's under 150 MB above the small cases', each task before the first slice 150 ms or less, the holds of part 4b. The large cases on a quiet Mac. 500k and a million, a second computer on the folder, search by meaning on, each try's asks (the tries and the parts are read from the session's log lines).
 
@@ -3622,18 +3622,18 @@ No question blocks the build. One bug was seen on main on the way and is not dia
 
 #### Read and measured
 
-**What ran (2026-11-22, in two scratch worktrees at 01db9177, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/1b98bc45-2aa6-4983-8177-91c9f7e5ba9a/scratchpad/ea15b-5b/results/`):**
+**What ran (2026-11-22, in two scratch worktrees at ba13d896, removed after; results kept in `/private/tmp/claude-501/-Users-migueltavares-Documents-claude-aleph/1b98bc45-2aa6-4983-8177-91c9f7e5ba9a/scratchpad/ea15b-5b/results/`):**
 1. A new probe, `long-lists.spec.ts` (modelled on `audit/large-write.spec.ts`), on a scratch build of main and of the prototype, at 28k (36,005 blocks) and 56k (71,449), showoff grown from a copy of the folder as it stood (8,175 blocks). Each grown folder got one page more, "A long list", of 5,000 and 10,000 plain rows in your order (`add-long-list.mjs`), since growing repeats the Library and the calendar and makes no long list of its own. The probe opens the Library, the long page, the most used tag's page, the node the most values name and a search node; reads windows of the first two at their start and end through `read_children_windows`; makes a row at the long page's end; relaunches on the kept index and opens both again. For each it records every hold of the main process, each call's time, the statements by time, and a CPU profile.
 2. A bench on SQLite alone under Aleph's own binary as Node (`bench.cjs`): the three tables with their indexes, a list of 28,000, 140,000 and 280,000 rows in an index of 112,000, 560,000 and 1,120,000 blocks (the Library's share at 100k, 500k and a million), and one list of 1,000,000 rows. It times each read of today and of the prototype, on a connection just opened and five times after.
 3. Benches of what the triggers add to a write (`trigger-bench*.cjs`) and of a kept order's columns crossing from the search thread (`columns-bench.cjs`).
-4. A prototype (`prototype.patch`, 17 files; it still applied on main at fc491473), probed in two builds: the table and its nine triggers, the load's fill, the reads, the page read ahead by window, and in the second build the count from both ends by stretches. Unit tests on its last state: 18 files, 429 tests pass, the walks of step 2 among them; `load-version.test.ts` fails by its digest alone, which moves as planned (decision 8). E2E on its builds: 27 tests pass on the first (`e2e/long-lists.spec.ts`, `windowed-outline.spec.ts`, `hoist-return.spec.ts`, `crumb-fold.spec.ts` and the new case), 22 on the second (the first two and the new case).
+4. A prototype (`prototype.patch`, 17 files; it still applied on main at 0bff3e97), probed in two builds: the table and its nine triggers, the load's fill, the reads, the page read ahead by window, and in the second build the count from both ends by stretches. Unit tests on its last state: 18 files, 429 tests pass, the walks of step 2 among them; `load-version.test.ts` fails by its digest alone, which moves as planned (decision 8). E2E on its builds: 27 tests pass on the first (`e2e/long-lists.spec.ts`, `windowed-outline.spec.ts`, `hoist-return.spec.ts`, `crumb-fold.spec.ts` and the new case), 22 on the second (the first two and the new case).
 5. The new counting test and the new e2e case both fail on main and pass on the prototype. A check of SQLite's order at a block's delete (`order-check.cjs`, decision 6).
 
 How the numbers were taken: the counters on (`ALEPH_AUDIT=1`), a profiler sampling every 500 µs, search by meaning off (the model set aside), no second computer. The profiler's own start and stop hold the main process 30 to 45 ms in every measure, so a hold under 50 ms here is the floor.
 
 **Not run: the probe at 100k.** A simulator another session booted stayed up through the planning, with 3.5 to 4.1 GB free plus inactive, and the rule says wait. The numbers at 100k below are the bench's and EA15a's (the Library's count 9.8 ms, a hold of 25 ms). Step 5 runs it.
 
-**Main today (01db9177). In the app.**
+**Main today (ba13d896). In the app.**
 
 | | 28k | 56k | What it is |
 |---|---|---|---|
@@ -3712,7 +3712,7 @@ The second build ran the same statements at both sizes (1,579, 359 and 1,851 at 
 - **An index that holds the block halves the count and still walks the list.** Left out.
 
 **Found on the way.**
-- **F14, on main, undiagnosed.** A page of 1,200 rows opened from a link, the view scrolled to its end, Enter on the last row and a phrase typed at once: two rows were made, "made" and " at the end", the caret in the second. Twice in two runs on main, in none of three on the prototype, where the page holds a window. `long-page-by-link.spec.ts` in the results folder shows it in 16 s against a build of 01db9177. It may be the stray line break on Enter the backlog's notes describe. A list that grows past 500 rows while its page is open is still held whole, so the cause stays after this part.
+- **F14, on main, undiagnosed.** A page of 1,200 rows opened from a link, the view scrolled to its end, Enter on the last row and a phrase typed at once: two rows were made, "made" and " at the end", the caret in the second. Twice in two runs on main, in none of three on the prototype, where the page holds a window. `long-page-by-link.spec.ts` in the results folder shows it in 16 s against a build of ba13d896. It may be the stray line break on Enter the backlog's notes describe. A list that grows past 500 rows while its page is open is still held whole, so the cause stays after this part.
 - **E60, fixed here for pages.** A page read ahead of its view reads its whole list (`usePrefetchPage`), at every jump, link, crumb, Back and hoist, a jump to the Library by Cmd+K included. The continuous calendar's preload reads each day whole the same way (`useDayPreload`, `get_children_of`): left.
 - **E61, left.** A landing reads the own list of every row its lists hold outside the view (`fetchWithNewRows`): 132 lists for a window, 9,971 for a list held whole.
 - **E62, left.** The Library's orphans are found on the main process at their first ask: 12.7 µs a row, 182 ms at 14,221 rows, about 3.6 s at 280,000. Asked when the Library's View panel opens. Direction: on the search thread, as a sort is.
@@ -3782,7 +3782,7 @@ The second build ran the same statements at both sizes (1,579, 359 and 1,851 at 
 
 #### Ordered steps
 
-Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-5b main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in the results folder named above: `prototype.patch` applies on 01db9177 with `git apply`. If the folder is gone, build from this text.
+Work in a worktree of your own (docs/testing.md): `git worktree add .claude/worktrees/ea15b-5b main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Stage only your own files. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Run every test from the worktree's `packages/desktop`. The reference files are in the results folder named above: `prototype.patch` applies on ba13d896 with `git apply`. If the folder is gone, build from this text.
 
 1. **The kept counts: the table, its triggers, the load's fill.** *The write and load paths.* Reference: the patch's `db/migrations/v43.ts`, `db/migrations/index.ts`, `services/list-rows.ts`, `org-sync/load.ts`, `test-support/list-rows.ts`, `services/list-rows.test.ts`.
    - **`db/migrations/v43.ts`, new** (if main holds a v43 by then, take the next number, in the file's name and in `index.ts`). `CREATE TABLE list_rows (parent_id TEXT PRIMARY KEY, rows INTEGER NOT NULL DEFAULT 0, tasks …, done …, held …, held_tasks …, held_done …) WITHOUT ROWID`. Three helpers build the triggers' SQL:
@@ -3891,7 +3891,7 @@ For the main session to apply with you, once the part is built. In "The Org File
 
 **From the planning, for the runs** (2026-11-22). Executors by step: 1 fable/high (the write and load paths); 2, 3, 4 and 5 fable/medium (settled, prototyped, each held by a test that ran). About four hours in three runs: steps 1 and 2; steps 3 and 4; step 5 with the probes, the large-write probe's two runs among them. Every step is prototyped but step 5's script flag and docs. The probe at 100k has not run.
 
-**Part 5b, built 2026-11-22** (three runs by an executor on Fable: a13d682d, 2b82cb76, 2abf0f44, c7c045dd, and this write-up). Steps 1 to 5 as planned, with what the build changed or found:
+**Part 5b, built 2026-11-22** (three runs by an executor on Fable: c4d495bf, 5b51211c, 3fcf4623, 5560f128, and this write-up). Steps 1 to 5 as planned, with what the build changed or found:
 
 - **Step 1's delete case** deletes a done task from a list that keeps other rows, and fails with the trigger set `AFTER DELETE`. The plan's reference case passed with either trigger, its list emptying with the delete.
 - **Decision 17 took no code.** `navigateTo` already records no origin for a row past the window.
@@ -3900,7 +3900,7 @@ For the main session to apply with you, once the part is built. In "The Org File
 
 The probe (`audit/long-lists.spec.ts`, search by meaning off, the counters and the profiler on, so a hold under 50 ms is the floor), on showoff grown from the folder as it stood on 2026-11-22 (8,178 blocks) with `--long-list 5000`, `10000` and `20000`:
 
-| | 28k (36,033 blocks) | 56k (71,505) | 100k (127,213) | Goal | Main before (01db9177), at 56k, from the planning |
+| | 28k (36,033 blocks) | 56k (71,505) | 100k (127,213) | Goal | Main before (ba13d896), at 56k, from the planning |
 |---|---|---|---|---|---|
 | The Library's rows | 7,113 | 14,221 | not run | | 14,221 |
 | Its first open after a load: statements | 1,579 in 25 ms, no count | 1,621 in 19 ms, no count | not run | no count | 1,620 in 55 ms, the count 23.7 ms |
@@ -3923,7 +3923,7 @@ The probe (`audit/long-lists.spec.ts`, search by meaning off, the counters and t
 
 The probe keeps each gesture's ten slowest statements. "No count" is read from those and from the profiles: `countChildRows` takes 0 ms in the Library's first open, where it took 24 of `readListWindows`' 56 ms at 56k. The long page's opens and the row made at its end call no `get_children` of the page at any size run.
 
-The large-write probe (`audit/large-write.spec.ts`) at 28k, on a build of 4a66078f (before step 1) and one of c7c045dd (after step 4), two runs each in the order before, after, after, before. Each write's slices and their whole, ms:
+The large-write probe (`audit/large-write.spec.ts`) at 28k, on a build of 2ebac431 (before step 1) and one of 5560f128 (after step 4), two runs each in the order before, after, after, before. Each write's slices and their whole, ms:
 
 | | Before | After |
 |---|---|---|
@@ -3956,13 +3956,13 @@ EA15a's "12,614 rows rewritten at a quiet launch" was checked first. That launch
 
 One migration of the index (v46), which marks every row to settle once: the first launch after the update runs today's three reads one last time. `LOAD_VERSION` stays 33. Nothing changes in the folder's files. No new string on screen, no new state, no motion. Desktop only.
 
-No question blocks the build. Every step is prototyped and its tests have run: the prototype is one patch on main, `ea15-6/part-6-prototype.patch` in the planning session's scratchpad (16 files; it applies on main at 9ffcfacf).
+No question blocks the build. Every step is prototyped and its tests have run: the prototype is one patch on main, `ea15-6/part-6-prototype.patch` in the planning session's scratchpad (16 files; it applies on main at 75be6985).
 
 Planned on Fable at high effort.
 
 #### Read and measured
 
-**What ran (2026-11-26, 22:48, to 2026-11-27, 00:33, under the measuring lock).** Two scratch worktrees, removed after: main at 967f3dec and the prototype at 503aacb5. The commits between them, and 9ffcfacf after, touch search by meaning and the connection tools, nothing an open runs. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks, 4,048 field rows, 13 of its tags extending another) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,192, 64,965 and 101,761 blocks, 12,134 and 44,478 field rows at the first and the last.
+**What ran (2026-11-26, 22:48, to 2026-11-27, 00:33, under the measuring lock).** Two scratch worktrees, removed after: main at 27ba66ba and the prototype at 6a520a33. The commits between them, and 75be6985 after, touch search by meaning and the connection tools, nothing an open runs. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks, 4,048 field rows, 13 of its tags extending another) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,192, 64,965 and 101,761 blocks, 12,134 and 44,478 field rows at the first and the last.
 
 - **Headless:** `openWorkspaceIndex` on a copy, a first open then three on the kept index, each statement counted (`bench/kept.mts`), at 9,794 and 28,192 blocks.
 - **A new probe, `audit/relaunch.spec.ts`:** the workspace opened once, then quit and launched five times: twice with nothing between, once after a note written on a row, once after the largest tag (#bug) is deleted from its rows, and once more. For each launch: the main process's longest hold, the statements the open ran outside any call from the window, the rows they wrote, the large tables they read whole, and a CPU profile of the main process from its start. A probe attaches after the workspace has opened, so `audit.ts` gains `ALEPH_AUDIT_PROFILE=1`, which starts the profile with the counters. Scratch builds, the model set aside, search by meaning off.
@@ -4171,7 +4171,7 @@ Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-6 main
    - **`org-sync/load.ts`:** `const fieldsOwedTable = tableExists(db, 'fields_owed')` beside the others; `const fieldsOwedBack = fieldsOwedTable ? restFieldsOwedTriggers(db) : null` after `listRowsBack`'s line; `fieldsOwedBack?.()` after `listRowsBack?.()`.
    - **`services/take-away.ts`:** `'fields_owed'` joins `KEPT_FROM`.
    - **`services/tag-deletion.test.ts`:** its `tables()` skips `fields_owed` beside `pin_changes`, the comment saying why. The one change to an existing test's helper.
-   - **`org-sync/load-version.test.ts`:** run it, then record the digest it prints with `version: 33`, and the comment "Its digest moved without a raise with migration v46 (EA15b part 6): an empty table, `fields_owed`…". At 503aacb5 the digest is `19ce45699e4aee9d`.
+   - **`org-sync/load-version.test.ts`:** run it, then record the digest it prints with `version: 33`, and the comment "Its digest moved without a raise with migration v46 (EA15b part 6): an empty table, `fields_owed`…". At 6a520a33 the digest is `19ce45699e4aee9d`.
    - **Check.** `pnpm test:guarded electron/main/services/fields-owed.test.ts electron/main/org-sync/load-version.test.ts electron/main/services/tag-deletion.test.ts electron/main/services/take-away.test.ts electron/main/services/write-line.test.ts electron/main/db/index.test.ts electron/main/org-sync/kept-index.test.ts` passes. `FIELDS_SEEDS=300 pnpm test:guarded electron/main/services/fields-owed.test.ts` passes, 25 s. `pnpm typecheck` clean.
    - **Commit:** `feat(index): a log of the field rows an open settles, kept by triggers (migration v46)`. The open still reads everything until step 3, and the log only grows until then.
 
@@ -4246,7 +4246,7 @@ For the main session to apply with Miguel, once the part is built. In **What a l
 
 #### Part 6, built (2026-11-27)
 
-Built on the branch `ea15b-6` in three commits, as the plan's steps: the probe (1d2aa320), the log, its triggers and its settle (ab55c30a, migration v46), and the open that settles by the log and records the folder's copies only when they change (f258b6a6). Measured the same night on a scratch build of f258b6a6, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,226, 65,098 and 101,970 blocks as the probe counts them, #bug on 1,254, 2,926 and 4,598 rows.
+Built on the branch `ea15b-6` in three commits, as the plan's steps: the probe (5c728a95), the log, its triggers and its settle (d2c22beb, migration v46), and the open that settles by the log and records the folder's copies only when they change (872a3931). Measured the same night on a scratch build of 872a3931, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,226, 65,098 and 101,970 blocks as the probe counts them, #bug on 1,254, 2,926 and 4,598 rows.
 
 For scale: a frame is 16 ms, a delay feels slow from about 100 ms, the budget for a hold of the main process is 250 ms, and this part's goal is 200 ms at a quiet launch.
 
@@ -4288,7 +4288,7 @@ At 100k the settle's 148 ms is the rows themselves, as the plan measured: 76 ms 
 2. *The probe's "rows written" for that launch reads 5,191, 12,107 and 19,023.* It is `total_changes()`, which counts the triggers' rows: the rows rewritten, plus the log's own rows written and emptied in the settle. The field rows rewritten are the first statement's changes, the numbers in item 1.
 3. *One quiet hold at 28k is 190 ms,* 8 ms past the prototype's range and inside the goal. Its profile shows the same stretch as the others with the window's creation at 68 ms (56 to 65 elsewhere).
 4. *Each size was probed once.* The counts are the same at every launch of every size, and the holds stand within 25 ms of each other across the nine quiet launches, on a Mac whose load average stayed under 2.8. No hold was taken again.
-5. *Main moved during the run* (47522f05, a fix to the Enter key's wait in the window's code and its tests) and was merged after the probes. The scratch build predates the merge. Nothing an open runs changed, and none of the nine specs covers that fix.
+5. *Main moved during the run* (3a6407d1, a fix to the Enter key's wait in the window's code and its tests) and was merged after the probes. The scratch build predates the merge. Nothing an open runs changed, and none of the nine specs covers that fix.
 6. *The ledger gains two findings:* E73, the Graph's places files, and E74, the two fixed costs the plan's non-goals name (the computer's name asked twice, History's git call). The plan asked for "the new findings" without numbering them.
 
 **Not measured.** Main on this night's folders. The first launch after the update on a workspace in use, through the migration by the app (the `all` path is held by two unit cases). A second computer on the folder. Search by meaning on. 500k and a million. The full unit suite and the full e2e suite.
@@ -4314,13 +4314,13 @@ The first and the third are rare today: a change must pass 512 KiB, and you must
 
 No migration, no change to the files, `LOAD_VERSION` as it is. No new string on screen, no new state, no motion. Desktop only.
 
-No question blocks the build. Every step is prototyped and its tests have run: the prototype is one patch on main, `ea15-7/part-7-prototype.patch` in the planning session's scratchpad (10 files, 1,250 lines added and 241 removed; it applies on main at 8834c1c8).
+No question blocks the build. Every step is prototyped and its tests have run: the prototype is one patch on main, `ea15-7/part-7-prototype.patch` in the planning session's scratchpad (10 files, 1,250 lines added and 241 removed; it applies on main at 9f630ed1).
 
 Planned on Fable at high effort.
 
 #### Read and measured
 
-**What ran (2026-11-27, 00:51 to 03:55, under the measuring lock).** Two scratch worktrees, removed after: main at 6f61bfd4 and the prototype on it. Main moved to 8834c1c8 meanwhile (part 6 and three fixes to the outliner and the fields), none of it in the take. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,230, 65,102 and 101,993 blocks.
+**What ran (2026-11-27, 00:51 to 03:55, under the measuring lock).** Two scratch worktrees, removed after: main at 2a6644e3 and the prototype on it. Main moved to 9f630ed1 meanwhile (part 6 and three fixes to the outliner and the fields), none of it in the take. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,230, 65,102 and 101,993 blocks.
 
 - **Headless, two devices over one folder** (`bench/take.mts` in the scratchpad): each opens its own index of the folder and seeds its document, one writes a change and logs it, the other takes it, every phase timed. In one pass (`take()`), and through the record as the jobs process and the session run it (`runTakeImport`, `beginTakeApply`, `takeStep`). The changes: a word typed; the largest tag taken off 100 and 400 rows; the largest tag deleted; 1,000 rows made under one page; 1,000 rows' texts edited; 1,000 rows trashed. The taker writing the files, and reading them.
 - **A new probe, `audit/take.spec.ts`:** the packaged app, a second session joined on the folder, the first writing six changes through its window's calls, the second measured as it takes each: its holds one by one, its scopes, what it logged, a CPU profile. Scratch builds, hidden, the model set aside.
@@ -4445,7 +4445,7 @@ The second session takes as a computer that reads the files. A second run wrote 
 
 #### Ordered steps
 
-Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-7 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. `$PATCH` is the prototype patch, `ea15-7/part-7-prototype.patch` in the planning session's scratchpad (10 files, made on main at 6f61bfd4; it applies on main at 8834c1c8). Each step applies its files from it with `git apply --include='packages/desktop/<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below and "Decisions already made" are enough. Hold the measuring lock for every test run, typecheck, build and probe, each in a command of its own.
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-7 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. `$PATCH` is the prototype patch, `ea15-7/part-7-prototype.patch` in the planning session's scratchpad (10 files, made on main at 2a6644e3; it applies on main at 9f630ed1). Each step applies its files from it with `git apply --include='packages/desktop/<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below and "Decisions already made" are enough. Hold the measuring lock for every test run, typecheck, build and probe, each in a command of its own.
 
 1. **The probe.** Executor: fable/medium.
    - `packages/desktop/audit/take.spec.ts` (new): one session opens the workspace, a second joins the folder (`s.joinPeer()`), and the first writes six changes through `window.aleph.invoke`: a note on the busiest day (`set_block_note`), the largest tag taken off 100 rows and off the next 400 (`remove_tag_from_blocks`, the carriers read from the files' headings), a paste of 1,000 rows at the end of the largest page (`paste_rows`), those rows trashed (`trash_blocks`, the ids from the paste's receipt), and the tag deleted (`delete_tag`). For each, on the second session: `peer.watch()` before the write, `peer.took()` after it; its holds one by one (a 5 ms timer in its main process, every gap past 20 ms with its time), its scopes' and statements' counts and times, the window's long tasks, the `[document]` and `[role]` lines it printed, and a CPU profile of its main process (`process.getBuiltinModule('node:inspector')`, as `large-write.spec.ts`). It prints one `[probe] taken: …` line a take and writes `<label>-takes.json`. `PROBE_ONLY=note,tag-100,tag-400,paste,trash,tag-delete` picks takes, and `PROBE_PROFILE=0` leaves the profiler off. The second session takes as a computer that reads the files: a write in the first session's window passes that one the role before its log lands (tried with a note written in the second session's window before each change; its `[role]` lines show it give the files up 2 s before the take). The taker that writes the files is held by `devices.test.ts` and timed headless.
@@ -4553,7 +4553,7 @@ For the main session to apply with Miguel, once the part is built. In **Devices 
 
 #### Part 7, built (2026-11-27)
 
-Built on the branch `ea15b-7`: the probe (dd8c6f43), the landing in units (8086b8cf), a merge of main (421e19b0, bringing 87ca9081), then step 3 in two commits: each step's change set and the wait for the translator (a29e3f60), and the gate at 16 KiB alone (6f44003e). Measured the same night on a scratch build of 6f44003e, the gate on, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,821 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,307, 56,042 and 102,267 blocks as the probe counts them, the largest tag on 1,272, 2,544 and 4,664 rows.
+Built on the branch `ea15b-7`: the probe (acfb3e5e), the landing in units (51faf8f1), a merge of main (1dd5c0c6, bringing 0be24914), then step 3 in two commits: each step's change set and the wait for the translator (3822b816), and the gate at 16 KiB alone (f06167fc). Measured the same night on a scratch build of f06167fc, the gate on, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,821 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,307, 56,042 and 102,267 blocks as the probe counts them, the largest tag on 1,272, 2,544 and 4,664 rows.
 
 For scale: a frame is 16 ms, a delay feels slow from about 100 ms, the budget is 250 ms for a hold of the main process and 100 ms for a slice, and this part's goal is 100 ms at most at a time while a change lands.
 
@@ -4597,15 +4597,15 @@ Each line of the goal:
 
 **What differs from the plan.**
 
-1. *Step 3 is two commits.* The gate (`TAKE_JOB_BYTES` at 16 KiB, with its test) sits alone in 6f44003e, so it can be taken or left by itself. The plan had one commit.
+1. *Step 3 is two commits.* The gate (`TAKE_JOB_BYTES` at 16 KiB, with its test) sits alone in f06167fc, so it can be taken or left by itself. The plan had one commit.
 2. *The pasted page's list holds 232 to 237 ms at 100k,* where the planning measured 204 and the plan's exception reads "170 to 200 ms". Taken twice, the same within 5 ms. It is the same part, inside the 250 ms budget and past the 100 ms slice. At 0.24 ms a row, a page gaining about 1,050 rows at once passes the budget at 100k, where the plan counted about 1,300 (E76).
 3. *The tag's delete at 100k took 6.8 s from first step to last in the full run,* 1.62 ms a row, where the planning measured 5.7 s, 1.27 ms a row. Taken again alone it took 6.2 s for 4,662 rows, 1.33 ms a row. In the full run its steps held 41 to 46 ms each, and 32 to 35 ms the second time; the full run's delete follows five other takes in the same two sessions, 1,000 rows in the Trash among them. How long a landing takes is a non-goal; the holds are the goal's, and they read alike.
 4. *The folders are a few rows larger, and the middle one smaller:* 28,307, 56,042 and 102,267 blocks, where the planning's were 28,230, 65,102 and 101,993. The copy was made again some hours later, and `pnpm grow-workspace --blocks 56000` made 5 copies here.
-5. *Main with the gate off was not probed tonight.* The one-pass numbers beside the gate's question are the planning's, on main at 6f61bfd4.
+5. *Main with the gate off was not probed tonight.* The one-pass numbers beside the gate's question are the planning's, on main at 2a6644e3.
 6. *One statement in the tag's delete reads a large table whole,* once a take at every size (the probe's count, `whole: 1`). It is not among the take's 12 longest statements, so the probe's record does not name it. To find.
 7. *The ledger gains six findings,* E75 to E80, from the planning's report. The plan asked for "the findings above" without numbering them.
 
-**The gate at 16 KiB, your answer of 2026-11-27: 16 KiB, as recommended.** Merged with the part the same day. It is its own commit, 6f44003e, on top of the landing in units. What the numbers say for each choice, on the computer taking the change:
+**The gate at 16 KiB, your answer of 2026-11-27: 16 KiB, as recommended.** Merged with the part the same day. It is its own commit, f06167fc, on top of the landing in units. What the numbers say for each choice, on the computer taking the change:
 
 | A change from another computer | The gate at 16 KiB (measured tonight) | The gate left at 512 KiB (one pass, the planning's measure on main) |
 |---|---|---|
@@ -4766,8 +4766,8 @@ moved onto it, and the first open through it, with the `opening` status
 and the plain screen; 8b the join and `intoIndex`; 8c the large take;
 8d the idle check (part 1d). Work: L.
 
-**Built 2026-11-15** (8a 3aa76915 and f9831da7, 8b 83c58688, 8c 333c0bc6,
-8d be34cb26, E28's heap test d1f16372), each as planned above, with these
+**Built 2026-11-15** (8a 7186c416 and 7166d53f, 8b d799190d, 8c 054fc52c,
+8d 5b1f97cc, E28's heap test d8ccc0ac), each as planned above, with these
 turns found while building:
 
 - The jobs process is forked per job and killed once its answer lands, in
@@ -4789,7 +4789,7 @@ turns found while building:
 - The entry's answer is flushed by the host killing the child on receipt;
   an exit from inside the process could drop the message first.
 - What the first probe at 100k named in the continuation was fixed after
-  (b295897f): the kept re-entry skips the passes the job just ran (216 →
+  (415679cf): the kept re-entry skips the passes the job just ran (216 →
   8 ms), History's open-time catch-up and bundle read-in moved behind the
   chain or into the job, the seed's tick is boxed by time, and the open
   checks the phone's snapshot by two hashes scanned from the raw text
@@ -4848,7 +4848,7 @@ Planned on Opus.
 
 #### Read and measured
 
-**What ran (2026-11-28, 10:30 to 12:45, under the measuring lock, each run in a command of its own).** Main at 8e4c894b. Showoff grown with `pnpm grow-workspace --blocks 100000` and `500000`, no History: 102,634 and 501,556 blocks, `terminado` named by 11,506 and 56,484 values. Indexes built headless (`openWorkspaceIndex`, 15.8 s and 100.4 s). Benches with `tsx` on those indexes (`part9/bench/*.mts` in the planning session's scratchpad). A scratch build of main (app.asar 119.6 MB, the model set aside) and four probes of the app at 100k (`part9/probe/probe*.spec.ts`), logging each `read_entries_windows` call in the main process with its windows, and sampling the References window's virtualizer every 40 ms. The night's raw runs read with `pnpm efficiency:report`. Unit tests on main: 24 files, 521 tests pass (2.7 min). The grown folders, indexes and the build were deleted after. Your Aleph ran throughout, untouched.
+**What ran (2026-11-28, 10:30 to 12:45, under the measuring lock, each run in a command of its own).** Main at 4125e7c3. Showoff grown with `pnpm grow-workspace --blocks 100000` and `500000`, no History: 102,634 and 501,556 blocks, `terminado` named by 11,506 and 56,484 values. Indexes built headless (`openWorkspaceIndex`, 15.8 s and 100.4 s). Benches with `tsx` on those indexes (`part9/bench/*.mts` in the planning session's scratchpad). A scratch build of main (app.asar 119.6 MB, the model set aside) and four probes of the app at 100k (`part9/probe/probe*.spec.ts`), logging each `read_entries_windows` call in the main process with its windows, and sampling the References window's virtualizer every 40 ms. The night's raw runs read with `pnpm efficiency:report`. Unit tests on main: 24 files, 521 tests pass (2.7 min). The grown folders, indexes and the build were deleted after. Your Aleph ran throughout, untouched.
 
 **Headless, ms (median of 7 unless said; the node named by 11,506 and 56,484 values).**
 
@@ -5176,17 +5176,17 @@ For the main session to apply with Miguel, once the part is built.
 
 **From the planning, for the runs** (2026-11-28). Executors by step: 1, 3 and 6 opus/medium, 2 and 4 opus/high, 5 sonnet/medium. Two runs: steps 1 to 4, then 5 and 6 with the build, the budgets and the probes, the million at night. Measured before planning: every read this plan changes, today and in its new form, at 100k and 500k headless; the app at 100k on main, four probes. Not run: any step's code (the keeper was not prototyped; its pieces were timed one by one), the triggers of v47, the probes at a million, the app with the fix, the full unit suite, the e2e suite.
 
-**Part 9, built 2026-11-28** (by the main session, no executor, at your word of the day: 4c924b3f, 31972092, 632167b4, ae745030, a106c615, 85d80351, 8d79cb76, and this write-up). Steps 1 to 6 as planned, with what the build changed or added:
+**Part 9, built 2026-11-28** (by the main session, no executor, at your word of the day: 91c7ad7f, d476d866, 6ee65e99, 7bdd8b06, 31a4b45e, bba07969, 17fda288, and this write-up). Steps 1 to 6 as planned, with what the build changed or added:
 
 - **Step 1.** The plan's check for a heavy node named `value` bare inside the values' subquery, which SQLite resolves to the values' own column: it scanned the table. Aliased, and bounded with `LIMIT 1 OFFSET 1000`. Two cases kept `batchPlaceCounts` exact where `block_places` alone wasn't: a block neither placed nor named by a value has no row there, yet its stand-ins count (`connection-tools.test.ts` met one); its stand-ins are read for it. And a load's repair passes ask the clone rule while the count triggers rest and the table waits for its fill (`kept-index.test.ts`): while a load rests them, `keptPlaces` counts from the tables with the fill's own SQL.
 - **Step 2.** Checked before writing v47: a trigger's upsert holds under an outer `OR IGNORE` and `OR REPLACE`, and a field row's values are deleted by its foreign key after its `BEFORE DELETE` trigger ran, an `INSERT OR REPLACE` of the row included. The triggers are the plan's.
-- **Step 3.** A window's holders are placed in one statement, a lookup a holder inside it (`canonicalPlaces`, a106c615): the budgets' first run counted 320 statements on the node's page and 400 on its End at 9,847 blocks. 0.08 ms against 0.18 for 100 rows. The two holder statements stay two: one `UNION` costs 41 ms and one `UNION ALL` 22, against 15 for the two, at 20,000 holders.
+- **Step 3.** A window's holders are placed in one statement, a lookup a holder inside it (`canonicalPlaces`, 31a4b45e): the budgets' first run counted 320 statements on the node's page and 400 on its End at 9,847 blocks. 0.08 ms against 0.18 for 100 rows. The two holder statements stay two: one `UNION` costs 41 ms and one `UNION ALL` 22, against 15 for the two, at 20,000 holders.
 - **Step 4.** As planned. The keeper asks whether a node is heavy enough from `value_fields` (a row a definition), where the plan counted its values.
 - **Step 5.** Three gestures, and the rename probe measures the first two. The budgets ran twice (`--set`); End's counts swing between runs as much as between sizes, so its ceilings are the higher run's. The ceilings that rose against 2026-11-27's rose on main's code too, run the same afternoon (`p9-base-small`), save Cmd+Opt+→ (+80 statements, part 9's second holder statement, once an expanded row). The commit lists each.
-- **Step 6, found by the probe at 500k and fixed** (8d79cb76): End held 157 ms. The sweep asked 31 windows in 9 calls, and a window's rows cost about 10 ms per 100 at that size, where the plan counted 3 for their places and rows alone; their paths, a statement a level above each row, are most of the rest. `readEntriesWindowsKept` now reads a node's holders a window at a time, the main process let go between two. And the catch-up after the edit counted the values naming the node in each step (`serialize-data.ts`, 5.4 ms a step at 500k, 284 steps): the save's two counts read `value_fields`.
+- **Step 6, found by the probe at 500k and fixed** (17fda288): End held 157 ms. The sweep asked 31 windows in 9 calls, and a window's rows cost about 10 ms per 100 at that size, where the plan counted 3 for their places and rows alone; their paths, a statement a level above each row, are most of the rest. `readEntriesWindowsKept` now reads a node's holders a window at a time, the main process let go between two. And the catch-up after the edit counted the values naming the node in each step (`serialize-data.ts`, 5.4 ms a step at 500k, 284 steps): the save's two counts read `value_fields`.
 - **The rename probe's count of values** read the drawer lines files wrote before fields became rows, and printed 2: it reads the catalogue's targets now.
 
-The probe (`audit/rename.spec.ts`), on showoff grown with no History, the build's model set aside, the node `terminado`. 100k and 500k on the build of 8d79cb76; the million on the same build with the phone's snapshot off (an environment switch in a throwaway patch, never committed), since a million with the snapshot on runs the main process out of memory as the first open settles (E86, met again at 16:31). Main process's longest hold, ms (a frame is 16 ms, a wait feels slow from about 100 ms, EA15's budget is 250):
+The probe (`audit/rename.spec.ts`), on showoff grown with no History, the build's model set aside, the node `terminado`. 100k and 500k on the build of 17fda288; the million on the same build with the phone's snapshot off (an environment switch in a throwaway patch, never committed), since a million with the snapshot on runs the main process out of memory as the first open settles (E86, met again at 16:31). Main process's longest hold, ms (a frame is 16 ms, a wait feels slow from about 100 ms, EA15's budget is 250):
 
 | Gesture | 100k (11,506 values) | 500k (56,484) | 1m (112,968) | The night before, 500k / 1m |
 |---|---|---|---|---|
@@ -5302,12 +5302,12 @@ In "Long lists", after the paragraph on `services/holders-kept.ts`: a paragraph 
 
 For the main session to apply with Miguel, once built. In **Long lists**, after the holders' sentence: "A page's Unlinked mentions are kept in `services/unlinked-kept.ts`: a write that changes a row's text, kind, place or trash without naming the row in `blocks` or `places` joins its `take`, which `unlinked-kept.test.ts` holds to a whole read."
 
-**Part 10, built 2026-11-28** (by the main session, at your word of the day: 9fd538df the plan, 53a6edd7, fb6f8ebf, f8527e74, and this write-up). Steps 1 to 4 as planned, with what the build found:
+**Part 10, built 2026-11-28** (by the main session, at your word of the day: 93462930 the plan, e69c4acc, 30002001, 19dc1e60, and this write-up). Steps 1 to 4 as planned, with what the build found:
 
 - **Step 1.** On the grown 500k, 41 pages (the catalogue's and 40 of one short word each): no row the read lists is one the old test refuses, and the catalogue's page lists the same 32,562 places. The whole read: 650 ms to 140.
 - **Step 2.** The keeper as planned. The re-test reads the touched rows by the list's own query, the index asked by row inside an `EXISTS`; the index's whole list of matches as a set cost 23 ms for 60 rows, where by row costs 1.4. Two mutations checked that the walk can fail: a keeper that re-tests `blocks` alone, leaving out `places`, failed it on two of the four walks; one that keeps a renamed page's list, on all four and four of the cases one at a time. `kept-during-write.test.ts` holds the keeper through a large write with the page renamed in its middle, and `search-runs.test.ts` the thread's read.
 - **Step 3.** As planned. The hook's test holds both cases: Unlinked mentions late, the other lists showing at once; and within the wait, no frame showing the other lists without them.
-- **Step 4.** A scratch probe (this session's scratchpad, `probe/unlinked.spec.ts`) on builds kept apart of 29bbd213 (before the part) and f8527e74, the model taken out of each, on the grown 500k, one run each.
+- **Step 4.** A scratch probe (this session's scratchpad, `probe/unlinked.spec.ts`) on builds kept apart of 9d53d543 (before the part) and 19dc1e60, the model taken out of each, on the grown 500k, one run each.
 
 | At 500k, main process's longest hold, ms | before | since |
 |---|---|---|
@@ -5317,7 +5317,7 @@ For the main session to apply with Miguel, once built. In **Long lists**, after 
 
 - **What the plan said and the probe found otherwise.** Unlinked mentions came from the search thread 958 ms after the page's open, where the plan reckoned about a third of a second at a million: the thread's first read of the list, on a connection that had read little yet, and a thread other work shares (a search node's run on the same page took 1.2 s there). The main process waits for none of it. At a million it will be about twice as long; the header comes then, in place.
 - **Found by the probe, outside the part:** the first save of the page's file after the open held the main process 283 and 319 ms, on both builds (E100).
-- **Run besides:** `e2e/unlinked-mentions.spec.ts` and `e2e/related-blocks.spec.ts` on the build of f8527e74, 4 of 4. **Not run:** a million; the budgets suite, with E89's part, since neither changes what 9,847 and 28,397 blocks read beyond the shortcut.
+- **Run besides:** `e2e/unlinked-mentions.spec.ts` and `e2e/related-blocks.spec.ts` on the build of 19dc1e60, 4 of 4. **Not run:** a million; the budgets suite, with E89's part, since neither changes what 9,847 and 28,397 blocks read beyond the shortcut.
 
 No question for you. The `CLAUDE.md` line above ("For CLAUDE.md") waits for your word.
 
@@ -5329,9 +5329,9 @@ The night run (2026-11-27/28) found Home holding the main process 822 ms at 500k
 
 #### Read and measured
 
-On today's main (f8527e74), the grown 500k (501,530 blocks), a build kept apart with no model, this session's scratch probe (`probe/home.spec.ts`), one run:
+On today's main (19dc1e60), the grown 500k (501,530 blocks), a build kept apart with no model, this session's scratch probe (`probe/home.spec.ts`), one run:
 
-| At 500k, main process's longest hold, ms | the night (2362b297) | today |
+| At 500k, main process's longest hold, ms | the night (abe821ef) | today |
 |---|---|---|
 | Home, right after the first open | 822 | 118 |
 | Home again, after a page | not measured | 68 |
@@ -5363,10 +5363,10 @@ On today's main (f8527e74), the grown 500k (501,530 blocks), a build kept apart 
 
 None.
 
-**Part 11, built 2026-11-28** (by the main session: fb3d1ad0 the plan, 7f47c8a5, and this write-up). Steps 1 and 2 as planned.
+**Part 11, built 2026-11-28** (by the main session: 55e8ffa0 the plan, 79751467, and this write-up). Steps 1 and 2 as planned.
 
 - **Step 1.** `readSearchResults` keeps each open index's last read and chains the next to it, then a turn (`setImmediate`), then the read in the line's turn. Its test asks three reads together and takes a turn of the event loop again until they are done: it sees one done, then two. Read straight through `executeSearchQuery` the three finish in one turn (it saw 3 alone), so the test holds the turn. The four kept reads of parts 9 and 10 read in the line's turn after their keeper.
-- **Step 2.** The probe (`probe/home.spec.ts` in this session's scratchpad) on builds kept apart of f8527e74 and 7f47c8a5, the model taken out, on the grown 500k, one run each:
+- **Step 2.** The probe (`probe/home.spec.ts` in this session's scratchpad) on builds kept apart of 19dc1e60 and 79751467, the model taken out, on the grown 500k, one run each:
 
 | At 500k, main process's longest hold, ms | before | since |
 |---|---|---|
@@ -5375,7 +5375,7 @@ None.
 | a relaunch on the kept index, Home on screen | 188 | 200 |
 
 - **Felt times as they were**: Home 397 and 394 ms, Home again 377 and 374. The relaunch's hold is the launch's own (part 6 measured 177 to 179 ms at 100k); its 8 search nodes run on the search thread, 2.6 and 3.5 s of runs, which the window shows as they come.
-- **Budgets**, once, on 7f47c8a5's build: every gesture inside its ceilings but two, neither from parts 10 and 11. "Move to…, typing" counted 13 calls and two files written at both sizes: a race in the catalogue, whose word reached the page's row before the picker's field took the focus; the build from before part 10 met it too, and a probe stopping after it, on 7f47c8a5's build, did not (c4f610b5 types into the field, focused first). The Graph wrote 37 to 38 files at 9,847 blocks against a ceiling of 36 with no slack, 35 on the build before part 10: its places saved vary as the layout settles (E84). The suite runs again after part 13.
+- **Budgets**, once, on 79751467's build: every gesture inside its ceilings but two, neither from parts 10 and 11. "Move to…, typing" counted 13 calls and two files written at both sizes: a race in the catalogue, whose word reached the page's row before the picker's field took the focus; the build from before part 10 met it too, and a probe stopping after it, on 79751467's build, did not (cc8bc87a types into the field, focused first). The Graph wrote 37 to 38 files at 9,847 blocks against a ceiling of 36 with no slack, 35 on the build before part 10: its places saved vary as the layout settles (E84). The suite runs again after part 13.
 
 ### Part 12, E87: History's scan of a large version reads its texts in bounded calls, and never falls back to the main process (planned 2026-11-28)
 
@@ -5407,7 +5407,7 @@ The snapshot-off million (2026-11-28, 02:32) quit right after the paste of 1,000
 
 None.
 
-**Part 12, built 2026-11-28** (by the main session: 56cc54f1 the plan, b4cb5973, 23057321, and this write-up). Steps 1 and 2 as planned; the code was written before the plan's commit, in the same hour.
+**Part 12, built 2026-11-28** (by the main session: 48482088 the plan, 6cd22011, d2fe9085, and this write-up). Steps 1 and 2 as planned; the code was written before the plan's commit, in the same hour.
 
 - **The test that fails before the fix**: git's output cap is read at each call (`ALEPH_GIT_MAX_OUTPUT`). Under a cap of 1 MB, one call of `cat-file --batch` for every text of the test's version throws, as the night's did at 512 MB; the bounded calls read the same scan.
 - **A version of a 120 MB month** (`pnpm test:perf`): its two texts read alone, 420 blocks named, 4.6 s, 2.4 GB resident for the whole test process. Two texts of 128 MB would have stayed under the old cap; the night's failure took the month with the 14 other files of its call.
@@ -5466,7 +5466,7 @@ The snapshot built and written headless on the grown 500k (501,556 blocks, this 
 
 None.
 
-**Part 13, built 2026-11-28** (by the main session: 2607964f the plan, 4c980c39 the desktop, 376b5d1f the phone, and this write-up). Steps 1 to 3 as planned, with two changes:
+**Part 13, built 2026-11-28** (by the main session: 5e399c32 the plan, cd00ef2e the desktop, 1face833 the phone, and this write-up). Steps 1 to 3 as planned, with two changes:
 
 - **The marker is written when it is missing or names another limit**: a workspace past the limit would otherwise rewrite a file the folder syncs after every save. So the phone's words name the limit, not the workspace's count: "The workspace has grown past 400,000 nodes, the most the phone reads until a later version of Aleph." The list's footer adds "It shows the workspace as it was then. Captures still reach the Mac." The empty screen's title is "Workspace too large for the phone", with Choose Folder (no capture is offered there, so it doesn't mention them). The two strings are #446 and #447 in `docs/copy-audit.md`.
 - **The limit can be lowered for a test** (`ALEPH_SNAPSHOT_MAX_BLOCKS`), as git's cap in part 12.
@@ -5502,7 +5502,7 @@ The night run found deleting the tag on the most rows holding the main process 0
 
 #### Read and measured
 
-A probe on today's main (ec6efcce's build, the model out, the grown 500k; this session's scratchpad `probe/bigwrites.spec.ts`), each gesture with a CPU profile of the main process, and the write line's own lines:
+A probe on today's main (602c86ca's build, the model out, the grown 500k; this session's scratchpad `probe/bigwrites.spec.ts`), each gesture with a CPU profile of the main process, and the write line's own lines:
 
 | At 500k | main held | the write line's line |
 |---|---|---|
@@ -5552,7 +5552,7 @@ E99 (part 9's probe): End on the page of the node many values name held the main
 
 **Questions for you.** None.
 
-**Part 18, built 2026-11-28** (bc9cbb6a): as planned; 231 tests of the lists that show paths pass, `ancestor-paths.test.ts` among them. The catalogue at 500k the same night (`500k-ea15b-found`): End on the page of the node many values name held the main process 93 ms (part 9's probe: 129), under the plan's 100.
+**Part 18, built 2026-11-28** (62337402): as planned; 231 tests of the lists that show paths pass, `ancestor-paths.test.ts` among them. The catalogue at 500k the same night (`500k-ea15b-found`): End on the page of the node many values name held the main process 93 ms (part 9's probe: 129), under the plan's 100.
 
 ### Part 19: a write under a day leaves the Calendar's days list as it was (planned and built 2026-11-28)
 
@@ -5601,13 +5601,13 @@ The fixes of EA15b hold only as long as nothing undoes them. This part builds th
 
 What changes for you: nothing in Aleph. A release gets a check that takes about an hour on the Mac and says, gesture by gesture, what moved. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the line the budgets hold is 250 ms. Today every gesture but two answers within 63 ms at both sizes, and holds the main process 159 ms at most outside a launch. The two that don't are found by this planning: a local graph that keeps drawing for as long as anyone waits, and an undo of a tag deleted from 400 rows or more, which shows nothing for 0.4 to 0.6 s.
 
-No question blocks the build. Three are yours (Questions for you): the time the suite fails on, the slack its counts are given, and part 7's gate, which decides when the second computer's gestures can join. The prototype is one patch on main, `ea15c/ea15c-prototype.patch` in the planning session's scratchpad (12 files, 795 lines added and 29 removed; it applies on main at 87ca9081), with the first ceilings file as the planning wrote it beside it, `ea15c/budgets.planning.json`.
+No question blocks the build. Three are yours (Questions for you): the time the suite fails on, the slack its counts are given, and part 7's gate, which decides when the second computer's gestures can join. The prototype is one patch on main, `ea15c/ea15c-prototype.patch` in the planning session's scratchpad (12 files, 795 lines added and 29 removed; it applies on main at 0be24914), with the first ceilings file as the planning wrote it beside it, `ea15c/budgets.planning.json`.
 
 Planned on Opus at high effort, from a planner on another model that stopped on a usage limit at 06:00; its runs and its prototype were carried on.
 
 #### Read and measured
 
-**What ran (2026-11-27, 05:24 to 07:45, under the measuring lock).** A copy of main at 87ca9081 in the scratchpad, with the prototype on it; two scratch builds of it, hidden, the model set aside. Showoff copied without its History, devices, document, snapshot, assets and captures (9,817 blocks), and grown with `pnpm grow-workspace --blocks 25000` (28,307 blocks; the grown copy's Library months hold three times the pages, its calendar two earlier years). The catalogue (`pnpm efficiency`, `AUDIT_INDEX_MINUTES=0`, `AUDIT_PEER=0`) four times: on each size at 05:26 and 05:57 with the probe as main has it, and at 06:28 and 06:59 with the probe's new counts (`land`, `firstChange`, the live heaps) and the capture on the busiest day. 31 minutes a run at either size, five of them the local graph's wait. The runner's `--read --set` and `--read` on the second pair, the reasons below written in; the 15 unit tests of the rules with the scans test and the targets test (86 tests, 3 files, pass); `pnpm typecheck` clean; `--list` of the catalogue. Load average 1.3 to 2.0, 4.9 to 5.1 GB free plus inactive, nothing else busy at any run's start or end. Your Aleph ran throughout, untouched.
+**What ran (2026-11-27, 05:24 to 07:45, under the measuring lock).** A copy of main at 0be24914 in the scratchpad, with the prototype on it; two scratch builds of it, hidden, the model set aside. Showoff copied without its History, devices, document, snapshot, assets and captures (9,817 blocks), and grown with `pnpm grow-workspace --blocks 25000` (28,307 blocks; the grown copy's Library months hold three times the pages, its calendar two earlier years). The catalogue (`pnpm efficiency`, `AUDIT_INDEX_MINUTES=0`, `AUDIT_PEER=0`) four times: on each size at 05:26 and 05:57 with the probe as main has it, and at 06:28 and 06:59 with the probe's new counts (`land`, `firstChange`, the live heaps) and the capture on the busiest day. 31 minutes a run at either size, five of them the local graph's wait. The runner's `--read --set` and `--read` on the second pair, the reasons below written in; the 15 unit tests of the rules with the scans test and the targets test (86 tests, 3 files, pass); `pnpm typecheck` clean; `--list` of the catalogue. Load average 1.3 to 2.0, 4.9 to 5.1 GB free plus inactive, nothing else busy at any run's start or end. Your Aleph ran throughout, untouched.
 
 **The second pair, at both sizes** (small; grown). Answer, hold and felt in ms; KB written into the folder.
 
@@ -5708,7 +5708,7 @@ For the main session to file, under the next free numbers after part 7's E80 (he
 
 #### Ordered steps
 
-Work in a worktree of your own: `git worktree add .claude/worktrees/ea15c main`, then `bash packages/desktop/scripts/worktree-deps.sh` from inside it. Merge main before each step's check. Paths are under `packages/desktop/` unless they say otherwise. `$PATCH` is the prototype, `ea15c/ea15c-prototype.patch` in the planning session's scratchpad (it applies on main at 87ca9081). Each step applies its files from it with `git apply --include='<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below and "Decisions already made" are enough. Hold the measuring lock for every test run, typecheck, build and run of the catalogue, each in a command of its own, and check it right before each command: other workers have run tests without it.
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15c main`, then `bash packages/desktop/scripts/worktree-deps.sh` from inside it. Merge main before each step's check. Paths are under `packages/desktop/` unless they say otherwise. `$PATCH` is the prototype, `ea15c/ea15c-prototype.patch` in the planning session's scratchpad (it applies on main at 0be24914). Each step applies its files from it with `git apply --include='<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below and "Decisions already made" are enough. Hold the measuring lock for every test run, typecheck, build and run of the catalogue, each in a command of its own, and check it right before each command: other workers have run tests without it.
 
 1. **The probe counts what lands in the folder, a gesture's first change on screen, and what each process holds alive.** Executor: fable/medium.
    - `packages/shared/src/types/audit.ts`: `AuditFile.op` gains `'land'`, with its comment (a rename counted at its destination, with the size the file has there). `AuditRenderer` gains `firstChange?: number | null`, with its comment.
@@ -5858,9 +5858,9 @@ For the main session to apply with Miguel, once step 4 has landed. In **Running 
 
 ### EA15c, built (2026-11-27)
 
-Steps 1 to 3 landed as 455d81d5, d2d654eb and f844a0ae, and step 4 as b1807d44: `audit/budgets.json`, the first ceilings, with the reasons of "The first file's reasons" written in word for word. Built on Opus at the main session's word, Fable's allowance being used up until 2 December.
+Steps 1 to 3 landed as 7a982166, 18c32274 and 511e5455, and step 4 as 48cb0324: `audit/budgets.json`, the first ceilings, with the reasons of "The first file's reasons" written in word for word. Built on Opus at the main session's word, Fable's allowance being used up until 2 December.
 
-**What ran.** Main merged in first (E81's fix, c06e8269). `pnpm test:budgets --workspaces --from ~/Documents/showoff` made `~/.aleph-budgets/small` at 9,847 blocks and `~/.aleph-budgets/grown` at 28,397. A scratch build of the branch, its model set aside (`app.asar` 119.6 MB, `better-sqlite3` unpacked). Then two runs of the suite under the measuring lock, with the second computer out (`AUDIT_PEER=0`):
+**What ran.** Main merged in first (E81's fix, 482d8c78). `pnpm test:budgets --workspaces --from ~/Documents/showoff` made `~/.aleph-budgets/small` at 9,847 blocks and `~/.aleph-budgets/grown` at 28,397. A scratch build of the branch, its model set aside (`app.asar` 119.6 MB, `better-sqlite3` unpacked). Then two runs of the suite under the measuring lock, with the second computer out (`AUDIT_PEER=0`):
 
 | Run | Started | Took | Load at each workspace's start | Free plus inactive | Exit |
 |---|---|---|---|---|---|
@@ -6026,7 +6026,7 @@ renders) are written down; the budgets hold them at their two sizes alone.
   [`test-support/rename-landings.test.ts`](../../packages/desktop/test-support/rename-landings.test.ts)).
   A month landed by the clock, as before E107's landing change, still fails
   it. The rename probe at a million passed on 2026-12-03, on the grown
-  million and a scratch build of main at f004e919, in 19.6 minutes: October
+  million and a scratch build of main at 39b0da20, in 19.6 minutes: October
   (164.8 MB) was written four times and November twice, each allowed five
   (four landings the bound may have owed, and the end), where the size rule
   allowed October three; the idle check after it found nothing apart.

@@ -640,7 +640,7 @@ main process (`deleteRendering`). Deleting a top-level Library row deletes
 the node, after a warning with counts when anything uses it, and leaves plain
 text behind: a copy with its own children at each place, labels for
 mentions, plain blocks for values. Undo puts everything back, byte for byte.
-Two serializer bugs found in planning shipped first (`29f516a`).
+Two serializer bugs found in planning shipped first (`9fe2e87`).
 
 **Decided 2026-09-26 (user), replacing 2026-08-27's "keep the copy, make
 it visible".** The Library stops being a place the user writes to and
@@ -1720,7 +1720,7 @@ of 2,000 steps), checked on every save in e2e, and once at quit and after
 written over without asking: at launch, at a save and at quit, with the
 version not kept in a recovery file. Found on the way: trashing a block
 inside its own subtree ran the main process out of memory (fixed the same
-day, 7180932).
+day, 76ac8bd).
 
 #### P2 — Saves write what changed (M–L)
 
@@ -2947,7 +2947,7 @@ waits behind the GPU (E27), left open. EA14 shipped 2026-11-13.
 **Measured at a million, 2026-12-03 and 04** (EA15's finish-line run, the
 catalogue on 1,002,272 blocks with History's last 100 versions; the ledger's
 section [EA15, the finish-line run at a million](efficiency-audit.md#ea15-the-finish-line-run-at-a-million-2026-12-03-and-04)
-holds the tables). Pass 1 ran whole at main 0c48736b in 66 minutes (its first
+holds the tables). Pass 1 ran whole at main 9e2c4ac9 in 66 minutes (its first
 attempt aborted out of memory in a rename's catch-up, E107, since fixed), and
 pass 2's semantic build ended whole in 120.6 minutes (755.8 MB resident), so
 the measuring is complete. The one step that failed was Cancel, inside the full

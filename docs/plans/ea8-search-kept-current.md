@@ -293,9 +293,9 @@ One commit each, on main:
 
 ## As built (2026-10-26)
 
-Built on main: b37c842a (§1), 78fca04f (§7), 81b94936 (§2 to §4),
-e97f246c (§5), a726759e (§6 and §8), 96b24b70 (a result's row with its
-facts), a6374197 (the reach through a node alone, which the probe found,
+Built on main: 06b79d0f (§1), 10f4de09 (§7), ba8781f8 (§2 to §4),
+50a316c3 (§5), 737e8b3a (§6 and §8), 14194fd7 (a result's row with its
+facts), a195d1c7 (the reach through a node alone, which the probe found,
 and the clock's queries named at midnight), and the docs with the probe's
 numbers.
 
@@ -432,7 +432,7 @@ slower at 25k and 50k, faster at 100k.
 1.3 s: a row filed in the Library named the Library's list, and the reach
 to the queries that need a node took every row under each list named, so
 every Template copy of a "this node" search was re-tested, 210 / 360 / 660
-of them at 25k / 50k / 100k. Fixed (a6374197) and measured again at 50k
+of them at 25k / 50k / 100k. Fixed (a195d1c7) and measured again at 50k
 and 100k (`<size>-ea8b`): 60 re-tests at both sizes, felt 1,375 / 1,412 ms
 and SQL 191 / 376 ms, where EA6 took 1,270 / 1,311 ms and 146 / 368 ms.
 

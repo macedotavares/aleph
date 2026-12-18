@@ -1,6 +1,6 @@
 # Formula field chips (backlog #1562)
 
-Plan for `macedotavares/aleph-backlog#1562`: a formula shows each property reference as a chip, with no `[@`, no `]` and no `@` on the screen, and the stored text stays as it is. Planned 2026-12-11 on `main` at `593195f5`, root version 0.1.74, `LOAD_VERSION` 39. Nothing was changed while planning.
+Plan for `macedotavares/aleph-backlog#1562`: a formula shows each property reference as a chip, with no `[@`, no `]` and no `@` on the screen, and the stored text stays as it is. Planned 2026-12-11 on `main` at `b3698e96`, root version 0.1.74, `LOAD_VERSION` 39. Nothing was changed while planning.
 
 One answer is the user's: the mark that says "this node's" (ASK FIRST, section 6). Steps 1 to 6 are the same for every answer. Step 7 applies it.
 
@@ -454,7 +454,7 @@ Found while planning, outside this item, for the main session to file: the phone
 
 ## As built (2026-12-16)
 
-Built on `main` after `3e30c27b`, in the eight steps, with the answer B (THIS).
+Built on `main` after `3c8241a8`, in the eight steps, with the answer B (THIS).
 
 **Step 5's probe** (a throwaway spec in the executor's scratchpad, on the scratch build, the app's key handlers held off by a capture listener on the window, then on):
 

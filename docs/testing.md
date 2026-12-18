@@ -195,7 +195,7 @@ that hold it, run before the commit.
   ```
 
 - **What it costs.** The repository is private, so each run spends the
-  account's Actions minutes for as long as it runs. The first run (e69ee46,
+  account's Actions minutes for as long as it runs. The first run (fdf653e,
   2026-12-03) took 20 minutes in all: the install 23 s, desktop 19 minutes
   on two workers, the other three packages 23 s. Its summary names the
   cores the machine had. The rehearsal in the cloud's container, as a user

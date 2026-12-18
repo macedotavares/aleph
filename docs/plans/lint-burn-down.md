@@ -135,7 +135,7 @@ Lessons the codemod carries:
 ### Source phase, state (2026-12-07, evening)
 
 Pushed: `packages/shared` sources and the formula oracle, `packages/embeddings`,
-`packages/org` (origin/main 2b34420a). Lessons from the source phase:
+`packages/org` (origin/main 49325ac7). Lessons from the source phase:
 
 - `@typescript-eslint/non-nullable-type-assertion-style` rejects `x as T` for a
   value that only loses `undefined`. A hot site takes `?? ''` or `?? 0`, `charAt(i)`,
@@ -151,7 +151,7 @@ Pushed: `packages/shared` sources and the formula oracle, `packages/embeddings`,
   `components/graph-view/`, `lib/map/clusters.ts`) and `lib/editor-dom.ts` (typing)
   are left for the measured pass.
 
-End state of the source phase (2026-12-07, night): origin/main c5282394 holds
+End state of the source phase (2026-12-07, night): origin/main a4391c22 holds
 every folder but the deferred ones. Verification on a scratch build: 270 of 273
 e2e specs pass (the 3 others lacked the model or flaked once and pass on rerun),
 a second run of 27 selection and graph specs passes, and the budgets run shows
@@ -204,7 +204,7 @@ Lessons from this round:
 ### Timing runs owed
 
 Nothing below has run: the Mac has to be quiet. Each run compares a base build
-(origin/main at 8a803888, the last commit before this round) with a head build
+(origin/main at e57aabda, the last commit before this round) with a head build
 (the head of this round, origin/main after it), on the same workspace, one run
 after the other, three times each, alternating. A file whose number moves past
 the run-to-run spread of the base is reverted alone (`git revert <its commit>`).
@@ -214,7 +214,7 @@ the model set aside in each (`Contents/Resources/models` moved out of the bundle
 
 ```
 cd packages/desktop
-git worktree add $SCRATCH/base 8a803888        # node_modules symlinked in, as docs/testing.md says
+git worktree add $SCRATCH/base e57aabda        # node_modules symlinked in, as docs/testing.md says
 # in each of $SCRATCH/base/packages/desktop and the head's packages/desktop:
 node_modules/.bin/electron-vite build && \
 node_modules/.bin/electron-builder --mac --dir $(node scripts/aleph-version.mjs --builder) \
@@ -288,7 +288,7 @@ specs are its only check.
 
 ### Timing and e2e results (2026-12-07, night)
 
-Base 8a803888 against head b70f50b9, three alternating runs each, on the grown
+Base e57aabda against head cdbbf07b, three alternating runs each, on the grown
 budget workspace, models set aside, no other load by this session. Nothing was
 reverted.
 
@@ -981,13 +981,13 @@ Checks: eslint on every touched file, `lint:prune` (no suppression changed), `ts
 
 | Rule | Before | After | Commit |
 | --- | --- | --- | --- |
-| `no-unnecessary-type-assertion` | 55 | 35 | `61cfd130` |
-| `no-unsafe-member-access` | 131 | 95 | `f8704fe3` |
-| `no-unsafe-assignment` | 76 | 57 | `f8704fe3` |
-| `no-unsafe-call` | 71 | 60 | `f8704fe3` |
-| `no-unsafe-argument` | 43 | 29 | `f8704fe3` |
-| `no-unsafe-return` | 23 | 15 | `f8704fe3` |
-| `restrict-plus-operands` | 7 | 5 | `5e59f2fc` |
+| `no-unnecessary-type-assertion` | 55 | 35 | `45be0910` |
+| `no-unsafe-member-access` | 131 | 95 | `70cc2b97` |
+| `no-unsafe-assignment` | 76 | 57 | `70cc2b97` |
+| `no-unsafe-call` | 71 | 60 | `70cc2b97` |
+| `no-unsafe-argument` | 43 | 29 | `70cc2b97` |
+| `no-unsafe-return` | 23 | 15 | `70cc2b97` |
+| `restrict-plus-operands` | 7 | 5 | `ac53c02e` |
 
 How: a cast that only named an element type became a typed query (`querySelector<HTMLElement>`, `getSource<GeoJSONSource>`, `getByLabelText<HTMLInputElement>`); a ref took the type the cast gave it (`useRef<ProbeHost>`); a cast that `isPhoneCapture` had already made true went (the version check after the guard was dead). The camera's d3-zoom `filter` and `zoom` handler take `MouseEvent | TouchEvent | WheelEvent` and `D3ZoomEvent`. Electron types `MenuItem.click` as `Function`, so the menu helpers in the e2e specs call `item.click.call(item)`. An empty `new Map()` or `new Array(n)` names its element type; each `JSON.parse` of a settings or package file names the field it reads; `Object.fromEntries` takes typed tuples; `Reflect.get` reads the history store's private lists (the ratchet's `as unknown as` counter stays put).
 
@@ -1009,12 +1009,12 @@ Findings the five structural rules froze, at the start of the pass and now: `son
 
 | Files | Rules cleared | Commit |
 | --- | --- | --- |
-| `org/src/links.ts` | cognitive-complexity 3 | `5e6c4882` |
-| `org/src/part.ts` | cognitive-complexity 4 | `cc828b23` |
-| `org/src/cut.ts`, `folder.ts`, `merge.ts`, `trash.ts` | cognitive-complexity 14, complexity 3, max-lines-per-function 1 | `3695e688` |
-| `shared/src/link-spans.ts`, `origin.ts`, `formula/{criteria,parse,values,functions}.ts`, `types/sidebar.ts` | cognitive-complexity 7 | `a0844296` |
-| `desktop/src/lib/{block-role,caret-lines,row-leave,selection-atoms,code-highlight,held-list,keymap}.ts` | cognitive-complexity 7 | `2b59cb2d` |
-| `desktop/electron/main/services/{clones,tag-colors,take-away}.ts` | max-lines-per-function 3, cognitive-complexity 2 | `878b98e5` |
+| `org/src/links.ts` | cognitive-complexity 3 | `56bd6d56` |
+| `org/src/part.ts` | cognitive-complexity 4 | `ece34ac3` |
+| `org/src/cut.ts`, `folder.ts`, `merge.ts`, `trash.ts` | cognitive-complexity 14, complexity 3, max-lines-per-function 1 | `47252f15` |
+| `shared/src/link-spans.ts`, `origin.ts`, `formula/{criteria,parse,values,functions}.ts`, `types/sidebar.ts` | cognitive-complexity 7 | `aae7c80f` |
+| `desktop/src/lib/{block-role,caret-lines,row-leave,selection-atoms,code-highlight,held-list,keymap}.ts` | cognitive-complexity 7 | `91d3cef7` |
+| `desktop/electron/main/services/{clones,tag-colors,take-away}.ts` | max-lines-per-function 3, cognitive-complexity 2 | `313cd8f5` |
 
 How: each function that was over a limit gave a named step to the module (a label-end scanner shared by the id, file and ref walkers; `readDrawer`; `calendarFiles`; `settleCalendarHeading`; the merge's `liveLines`, `parentsOf`, `mergedChildren`, `placeLost` and `writeMerged` over one `Merge` state object; the trash graft's `Graft` state with `placeEntry`, `insertsOf` and `withInserts`; `pressedKey`; `removeContainer`; `unchangedWrapper`). Bodies were moved as written, SQL text verbatim, no `prepare()` in a loop, no await added. The org scan (`scanHeadings`) keeps its character-level loop; only its planning-line skip, placement id, drawer id and outline test left it as small functions.
 

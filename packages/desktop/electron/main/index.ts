@@ -68,7 +68,7 @@ installAudit({ app, ipcMain })
 // bar and the About box would otherwise say "Electron".
 app.setName(appName(app.isPackaged, app.isPackaged ? readBundleMeta(app.getAppPath()) : null))
 // Its version in macOS's About panel (2026-11-14): "Version 0.1.65 (1720 ·
-// 1b7aac98)", read at build (scripts/aleph-version.mjs).
+// 151357f0)", read at build (scripts/aleph-version.mjs).
 if (typeof __ALEPH_VERSION__ !== 'undefined') {
   app.setAboutPanelOptions({
     applicationName: app.getName(),

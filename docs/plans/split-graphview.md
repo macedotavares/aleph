@@ -1,6 +1,6 @@
 # Splitting `GraphView.tsx` (CH3 step 4, backlog #78)
 
-**Shipped 2026-12-06**, step 4 from `f25d7ede` to the commit that adds this
+**Shipped 2026-12-06**, step 4 from `ecd10b89` to the commit that adds this
 line (seam 20, `graph-view/layout-local.ts`). The second pass named below
 (The numbers the split moves), lifting each installer's inner functions to
 the module's top level to bring `max-lines-per-function` down, is not done.
@@ -13,7 +13,7 @@ The fifth of CH3's large files, in the hotspot order of
 lines, 76 commits, hotspot 64,448. Planned 2026-12-04 in a cloud session,
 read-only, for the Mac to run: a split raises gate numbers, which needs the
 user's word (a `ratchet:` commit) and a session started with
-`ALEPH_GATES_OVERRIDE`. The pattern is the OutlineItem split, `3593bb25`, with
+`ALEPH_GATES_OVERRIDE`. The pattern is the OutlineItem split, `e3395510`, with
 one difference this file forces, below (The build effect).
 
 Nothing a person sees changes: no state, no motion, no string, no gesture.
@@ -60,11 +60,11 @@ cleanup. Its sections, by their comments:
 
 **Its sections share their state.** 203 names are declared at the effect's
 top level; 115 of them are used in another section than their own (counted on
-`3593bb25` by name, comments left out), about 25 of those only by the cleanup.
+`e3395510` by name, comments left out), about 25 of those only by the cleanup.
 The calls run both ways: a frame runs the layout's step and the labels'
 placement, the layout asks for frames and moves the camera, the context's
 restore ends the layout's run. So the sections can't move out as hooks, which
-is how `3593bb25` split a component's scope: the effect runs outside React.
+is how `e3395510` split a component's scope: the effect runs outside React.
 
 **The shape: one run record, one installer a concern.** `graph-view/run.ts`
 defines `GraphRun`: the scene's constants from the setup (the shape, the scene,
@@ -81,7 +81,7 @@ cleanup. A name used only inside its section stays a local of its installer.
 move is checked by the compiler before any spec runs.
 
 The installers run in the sections' order, as the effect's statements run
-today. Checked on `3593bb25`: no statement the effect runs while it builds
+today. Checked on `e3395510`: no statement the effect runs while it builds
 calls a function of a later section. The three names it reaches forward (the
 names' forget reads the labels' `lastPlaced` and `placedBox`, the drag's
 behaviour calls `applyHover` and `holdLayout`, the switches' applier calls
@@ -200,7 +200,7 @@ node (`is-over-node`) are drawn states no spec reads; each moves verbatim.
 
 ## The numbers the split moves
 
-Measured on `3593bb25` with ESLint over the file and an empty suppressions
+Measured on `e3395510` with ESLint over the file and an empty suppressions
 file; the figures after are estimates, and each commit gives the measured
 ones (`pnpm lint`, `pnpm depcruise`, `pnpm jscpd` before and after).
 
@@ -209,7 +209,7 @@ ones (`pnpm lint`, `pnpm depcruise`, `pnpm jscpd` before and after).
 | `max-lines-per-function` | 2 | about 13 | the component and the effect stay over 100, and each installer over 100 lines is one long function: 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, and the card (10) |
 | `complexity` | 4 | 3 to 5 | `GraphView`'s 38 and the effect's 49 spread across the hooks and installers; `paint` (27) and `applyVisibility` (21) keep theirs |
 | `sonarjs/cognitive-complexity` | 7 | 6 to 8 | the effect's 50 spreads; `seedPlaces` keeps `seeded`'s 19 |
-| `react-hooks/exhaustive-deps` | 0 | 0, after listing | a ref or a setter passed into a hook is listed, as `3593bb25` did |
+| `react-hooks/exhaustive-deps` | 0 | 0, after listing | a ref or a setter passed into a hook is listed, as `e3395510` did |
 | `max-lines` | 1 | 0 | no file over 1,000 lines |
 | Other rules (`no-non-null-assertion` 165, the `no-unsafe-*` 33 from d3's types, `unbound-method` 6, and the rest) | as frozen | the same totals | they move with their lines |
 | dependency-cruiser known violations | 1 | 0 | the six data calls leave `components/` (above) |

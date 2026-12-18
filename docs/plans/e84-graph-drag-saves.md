@@ -1,6 +1,6 @@
 # E84: a drop in the Graph saves what a person placed, and the layout keeps the rest
 
-Planned 2026-11-30 against main at 2687c394. This fixes E84 in `docs/efficiency-audit.md`, on the answer of 2026-11-30 (answer A): a drop saves into the shared record the node dragged, the nodes it pushed out from under it, and the neighbours that already hold a place of their own. The other neighbours the settle moved keep their new places as layout places (`saveLayout`, by chunk). Desktop only. No migration, no new table, no file format change.
+Planned 2026-11-30 against main at 1fafcd08. This fixes E84 in `docs/efficiency-audit.md`, on the answer of 2026-11-30 (answer A): a drop saves into the shared record the node dragged, the nodes it pushed out from under it, and the neighbours that already hold a place of their own. The other neighbours the settle moved keep their new places as layout places (`saveLayout`, by chunk). Desktop only. No migration, no new table, no file format change.
 
 ## Read and measured
 
@@ -38,7 +38,7 @@ So "a neighbour that already holds a place of its own" means: **a node with a ro
 1. `PlacesCopy` (`electron/main/graph-places.ts`) marks every one of the 64 groups changed on any `graph_layout` write (`LAYOUT_CHANGED`: "a run moves nearly all"). It writes a group file whole, whenever the group's text changed. A drop's loose neighbours spread over every group, so saving them as layout places the usual way would still write about 64 files at the drop. That is 129 KB at the small size and 372 KB at the grown size, and no gain in bytes. Step 2 fixes it.
 2. Written file by file, a place's group file still grows with the graph, because a group holds a 64th of the nodes. After this fix a drop writes a few group files (64 today). Their bytes still grow with the graph, by 2.0 KB and then 5.8 KB a file. That is a property of the places files' format (64 groups, each written whole) and is outside this item. See Risks.
 
-**Checks run once on main (2687c394).**
+**Checks run once on main (1fafcd08).**
 
 - `pnpm test:guarded electron/main/services/graph-kept.test.ts electron/main/graph-places.test.ts`: 2 files, 48 tests pass, 2.8 s.
 - `pnpm test:guarded electron/main/statement-scans.test.ts electron/main/org-sync/kept-index.test.ts electron/main/open-workspace.test.ts src/lib/graph-settle.test.ts`: 4 files, 159 tests pass, 10.6 s.

@@ -1,6 +1,6 @@
 # E103: the role passes between computers without holding either one
 
-Planned 2026-12-01 against main at 9f82d07a. This plan fixes E103 in `docs/efficiency-audit.md`. At a million blocks, the second computer held its main process for 8.4 s while it took a typed word. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and the project's target is 250 ms or less.
+Planned 2026-12-01 against main at 736fa8a5. This plan fixes E103 in `docs/efficiency-audit.md`. At a million blocks, the second computer held its main process for 8.4 s while it took a typed word. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and the project's target is 250 ms or less.
 
 Desktop only. Nothing changes in Aleph's window, and the files keep the same bytes. What changes is where History's git work runs when the role passes from one computer to the other, what the computer taking the role reads, and which window calls count as your gesture.
 

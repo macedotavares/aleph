@@ -36,7 +36,7 @@ Grown on 2026-12-03 with [`scripts/grow-workspace.ts`](../../packages/desktop/sc
 | History | its last 100 versions, in `.aleph/history/2026-12.bundle` |
 | Size | 2.5 GB: about 390 MB of Org, and History's bundle 2.1 GB |
 | Grown by | `pnpm grow-workspace --from /private/tmp/claude-501/aleph-million/source --blocks 1000000 --history 100 --out …/1m`, in 18.5 minutes (11:01 to 11:20), under the measuring lock |
-| Checked | a scratch build of main at f004e919 opened a copy of it with no index and ran the rename probe on it, 11:21 to 11:41: passed, no quit, nothing apart; the folder itself is as grown |
+| Checked | a scratch build of main at 39b0da20 opened a copy of it with no index and ran the rename probe on it, 11:21 to 11:41: passed, no quit, nothing apart; the folder itself is as grown |
 
 **Its source.** Showoff started a new History on 2026-12-02 and holds 1,850
 blocks since, so the million is grown from the budgets' small copy

@@ -16,8 +16,8 @@ depth, and every press after it stopped there:
 | When | The row | Why the fold did nothing |
 |---|---|---|
 | 2026-10-16 (bcb69a7a) | a clone closed in the continuous calendar | its body stayed mounted while another copy was open |
-| 2026-10-21 (f9be1e91) | a field under a tag's Fields | it folds under `propdef:`, the key folded its placement |
-| 2026-10-21, now | a Fields showing only inherited fields | 6fc629a8 keeps a list with no rows of its own open whatever its state, and it counted own rows alone |
+| 2026-10-21 (3445d09a) | a field under a tag's Fields | it folds under `propdef:`, the key folded its placement |
+| 2026-10-21, now | a Fields showing only inherited fields | 21e5c7f3 keeps a list with no rows of its own open whatever its state, and it counted own rows alone |
 
 Found on a copy of your workspace with your app's saved open/closed state:
 seven such Fields (the tags that extend another), 143 rows before and
@@ -30,7 +30,7 @@ after three presses.
    reports `foldable: false`, from the same value that keeps it open
    (`OutlineItem`), so the two can't disagree. The level keys and Collapse
    All skip it, and fold the rest by the key each reports (`collapseKey`,
-   f9be1e91). `stayOpen` keeps its one other meaning, a calendar day that
+   3445d09a). `stayOpen` keeps its one other meaning, a calendar day that
    is no row to select (`selection-rows.ts`).
 2. **An empty list is one that shows nothing.** A Fields or Template is
    open whatever its state only while it shows no row: none of its own and

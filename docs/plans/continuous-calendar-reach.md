@@ -1,7 +1,7 @@
 
 # The continuous calendar's reach: it ends at its oldest day, and long empty runs fold into one line
 
-Planned 2026-12-12 against main at 57fb2bb9. It covers backlog item macedotavares/aleph-backlog#1351 ("Scrolling back in the continuous calendar stops at the first day with something in it, with a way to reach earlier days"). It also covers the continuous calendar's half of #1502 ("Day Previous and Next take you to the day at once, and the transitions never hold a click back"). The day page's half of #1502 stays open on its issue.
+Planned 2026-12-12 against main at b563c2e0. It covers backlog item macedotavares/aleph-backlog#1351 ("Scrolling back in the continuous calendar stops at the first day with something in it, with a way to reach earlier days"). It also covers the continuous calendar's half of #1502 ("Day Previous and Next take you to the day at once, and the transitions never hold a click back"). The day page's half of #1502 stays open on its issue.
 
 Desktop only, and only the continuous mode (Settings › Calendar › Continuous scrolling). The paged Calendar, the files, the index and the change sets are untouched.
 
@@ -13,7 +13,7 @@ For scale:
 **Words used below**
 
 - **The list**: the continuous calendar, `DayStream` (`packages/desktop/src/components/DayStream.tsx`), its entries windowed by `RowWindow`.
-- **A made day**: a day the index holds (`listCalendarDays`, kept in the main process since E110). Since #1350 (commit 44aec315), a day emptied of its rows that nothing links, names or holds as a value leaves the index at the next open. After an open, the made days are the days with something in them or pointing at them. A day made during a session stays until the next open.
+- **A made day**: a day the index holds (`listCalendarDays`, kept in the main process since E110). Since #1350 (commit eb47044d), a day emptied of its rows that nothing links, names or holds as a value leaves the index at the next open. After an open, the made days are the days with something in them or pointing at them. A day made during a session stays until the next open.
 - **A date never made**: a date with no made day. The list shows it as a muted heading and a + row (`EmptyDay`). Writing there makes the day, with its date's id (`dayBlockId`).
 - **The near fortnight**: every date from a week before today to a week after it.
 - **A fold**: one line standing for a run of three or more dates never made, older than a week back.
@@ -57,7 +57,7 @@ For scale:
 - The new list holds at most twice the made days plus 17 entries.
 - At 1,000,000 blocks the Calendar holds about 380 blocks a year of use (E17), so its size follows the years of use, not the block count.
 
-**Checks run once, at 57fb2bb9**
+**Checks run once, at b563c2e0**
 
 - `pnpm test:guarded src/lib/day-stream.test.ts src/hooks/useCalendarDays.test.tsx`: 9 tests pass.
 - ESLint (`scripts/quality/hooks/lint-files.mjs`) on `DayStream.tsx`, `day-stream.ts`, `RowWindow.tsx` and `DayControls.tsx`: clean.

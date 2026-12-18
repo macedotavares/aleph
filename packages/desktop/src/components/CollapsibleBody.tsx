@@ -17,7 +17,7 @@ interface CollapsibleBodyProps {
   /**
    * Shut, the body stays mounted, its height and opacity at 0 and inert, so
    * what it holds keeps its state: Pinned's rows, whose halos came in late
-   * when they mounted again (235d4ebc).
+   * when they mounted again (10f8ebc7).
    */
   keepMounted?: boolean
   /**

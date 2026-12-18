@@ -673,7 +673,7 @@ kept the sync's copy.
 
 Snapshot, captures and the trash file already waited for the computer that
 writes the files (EA13b). EA13c built the rest of §8 to §10 and the Devices
-group, in six commits (3dc334d9 to 0a9c180a).
+group, in six commits (14b85815 to 1c11a006).
 
 **The base** (§4). Every computer wrote a base of its own, and a base named
 only its maker's log, so another device's logs never went. The computer
@@ -806,25 +806,25 @@ writer's line on both.
 
 Found, each fixed with a test that fails without it:
 
-- **A quit macOS asks for left Aleph running** (1c3a07c7), since M2
+- **A quit macOS asks for left Aleph running** (f85657a3), since M2
   (2026-10-21), and not EA13's: Cmd+Q, the Dock's Quit and a logout call
   the quit from native code, and with no phone snapshot due the session's
   quit settled inside Electron's first quit, which marked the second one
   cancelled. The windows closed and the process stayed, idle, until
   another quit. Your Aleph did so at the seed's quit. `e2e/quit.spec.ts`.
-- **A diverged line a copy carries again was kept again** (82fbb6db): the
+- **A diverged line a copy carries again was kept again** (f559b369): the
   computer that stopped writing the files logged its own old line as kept
   at every bundle it read in. And the background commit the handover's held
   commit took said a version was not kept, though the handover had
   committed it. `workspace-history.test.ts`.
-- **A field's value with no heading kept the load's times** (44b6ee47): a
+- **A field's value with no heading kept the load's times** (c739e6c3): a
   value its holders' lines name by link alone (`:sector:
   [[id:…][retalho]]`) has no heading in the files, so no times, and each
   load gave it the load's own. A computer that loaded the files in another
   minute than the seed's read every such value as changed: a join on
   showoff's copy rewrote 407 blocks. The document keeps no times for them,
   as the files keep none. `document.test.ts`, loaded a day apart.
-- **A computer's name was read once** (c78fc14e): a busy Mac's first open
+- **A computer's name was read once** (8b6e4ef3): a busy Mac's first open
   timed out reading the name Sharing shows, and kept the host name for
   good ("Miguels-MacBook-Air" in the Devices group). It is read at each
   open, which follows a rename too.
@@ -871,7 +871,7 @@ ledger, filed under Performance.
 
 The full unit suite, single worker, at the stage's end: the desktop's
 2,316 of 2,317 (the activity log's channel map lacked EA13b's
-`keep_device_text`, 25eca4bc), the org package's 244 and the shared
+`keep_device_text`, 6d7595d6), the org package's 244 and the shared
 package's 229.
 
 ## Tests
@@ -1237,7 +1237,7 @@ block failed too, about one run of 20 seeds in three: its passes at 20
 seeds had been luck, since the ids hold the real clock and each run lays
 the buckets out anew.
 
-- **Operations waiting for one they build on were lost** (341c390b). A
+- **Operations waiting for one they build on were lost** (162284f2). A
   computer joining reads one device's log, then the next. The first
   device's operations that build on the second's wait meanwhile, and Loro
   leaves them out of a snapshot. A bucket folded between the two logs (as
@@ -1246,7 +1246,7 @@ the buckets out anew.
   fold keeps them past the snapshot as the bucket's one update, and the
   base writes them after the bucket's snapshot. `store.test.ts`.
 - **The translator compared the index with a stale picture of the
-  document** (9a4330d6). It writes a record only where the index reads
+  document** (675b10f7). It writes a record only where the index reads
   otherwise than the record's projection, the hash of what it last wrote,
   and an import changed records under it without one. A day another
   computer gave its first row kept its record here once emptied, and a day
@@ -1269,7 +1269,7 @@ document. Every first difference came right after an exchange, never
 after a device's own write: a state the merge left that no gesture makes,
 which a load builds otherwise. Three kinds, each now settled by the
 merge's upkeep on the computer that writes the files (`merge-upkeep.ts`,
-2673d595), as the gestures settle them on their own device:
+77fbc965), as the gestures settle them on their own device:
 
 - **The Library's filing**, a rule over a row's tags and places. One
   device took a clone's second place away, which unfiles it, as the other

@@ -4,7 +4,7 @@ Backlog, Graph (`f853a3f2`, Ask first): the Graph shows what a field's
 values connect, without a spoke to every value that links nothing else.
 Filed 2026-10-24 from your Inbox, with a screenshot of the whole graph:
 around the clusters of #improvement, #bug and #chore, a fringe of thin
-spokes to small nodes, values such as commit hashes (5ae0c18f, 02aa9d44)
+spokes to small nodes, values such as commit hashes (4539f4ee, c3cec8f1)
 and the flag Critical. Your words: "this is meaningless most of the time.
 there's a lot of numbers, hashes, dates, etc. with nothing inside them and
 no connection to anything else on the graph"; consider "hiding values

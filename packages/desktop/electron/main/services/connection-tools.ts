@@ -947,7 +947,7 @@ const HANDLERS: Record<string, Handler> = {
   edit_search_node: editSearchNode,
 }
 
-/** Tools renamed since an app may have read the list (docs/plans/mcp-guide.md, the renames, 6e1eda0c); each answers with its replacement, and none is an alias. */
+/** Tools renamed since an app may have read the list (docs/plans/mcp-guide.md, the renames, a6a7ecd1); each answers with its replacement, and none is an alias. */
 export const FORMER_TOOL_NAMES: Record<string, string> = {
   add_rows: 'add_nodes',
   edit_row: 'edit_node',

@@ -1,6 +1,6 @@
 // A field's later values (docs/plans/fields-as-rows.md): Aleph writes each of a key's values as a heading under its
 // property's heading, in order, and reads `:key+:`, the line Org's `org-entry-get` adds to a repeated key. From
-// 2026-10-08 to 4f3544b7 (2026-11-24) Aleph wrote a later value as `:key+:` itself (O12, docs/test-audit.md).
+// 2026-10-08 to f58505ab (2026-11-24) Aleph wrote a later value as `:key+:` itself (O12, docs/test-audit.md).
 
 import { describe, expect, it } from 'vitest'
 import { hostTimeZone, present } from '@aleph/shared'

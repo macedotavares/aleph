@@ -399,8 +399,8 @@ nodes, as EA14a's).
 
 ## EA14b, as built (2026-11-09)
 
-Built overnight at your word to work on your own (commits 4aaa73bd,
-fc7d9199, 6cc421a9 and the one after it). The graph is kept in the index and
+Built overnight at your word to work on your own (commits 5b0446c4,
+73aa80ca, 4dd65fd7 and the one after it). The graph is kept in the index and
 the Graph opens from it; the window keeps its copy by the change sets.
 
 - **The kept graph is its edges** (`services/graph-kept.ts`, migration
@@ -881,7 +881,7 @@ measured in the world with the nodes' own radii.
   from 20% to 3%).
 - **Found on the way:** a run started right after another reused the
   ended simulation for a frame before its data loaded, and ended after one
-  step (fixed, f6575735).
+  step (fixed, c564c828).
 - **The layout's test** (`e2e/graph-layout-shape.spec.ts`, its measures in
   `e2e/layout-measures.ts`): 480 blocks in 8 tags whose links stay mostly
   within their tag, and 60 untagged ones, laid out from nothing and with the
@@ -1315,7 +1315,7 @@ open, a rebuild and the graph built again; `workspace-files.test.ts`,
 written where they changed and read as a layout; `graph-drag.spec.ts`
 reads the group files.
 
-**5a, 5b and 5c built 2026-11-12** (9faaa54f, e546fa2a and the commit after
+**5a, 5b and 5c built 2026-11-12** (e95460da, 1eb9920e and the commit after
 it).
 
 - **5b, the layout by slot** (`graph_layout`, migration v26; the load

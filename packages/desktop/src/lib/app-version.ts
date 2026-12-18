@@ -1,6 +1,6 @@
 // Aleph's version as Settings › About shows it (2026-11-14): 0.phase.stage
 // until the first public release, which is 1.0, then this build's count of
-// commits and its commit, "0.1.65 (1720 · 1b7aac98)". Read at build
+// commits and its commit, "0.1.65 (1720 · 151357f0)". Read at build
 // (`scripts/aleph-version.mjs`); a test run has none.
 
 export interface AppVersion {
@@ -14,7 +14,7 @@ export function appVersion(): AppVersion | null {
   return typeof __ALEPH_VERSION__ === 'undefined' ? null : __ALEPH_VERSION__
 }
 
-/** "0.1.65 (1720 · 1b7aac98)". */
+/** "0.1.65 (1720 · 151357f0)". */
 export function versionLine(v: AppVersion): string {
   return `${v.version} (${v.build} · ${v.commit})`
 }

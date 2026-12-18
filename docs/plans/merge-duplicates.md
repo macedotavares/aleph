@@ -16,7 +16,7 @@ merged, the canonical ones written into `docs/engine.md` by area". Written
 
 ## The 36, by what to do
 
-Numbers are jscpd's order, largest first, on main at cb55c8d.
+Numbers are jscpd's order, largest first, on main at 5e3c100.
 
 ### Merge: one helper written twice or more
 

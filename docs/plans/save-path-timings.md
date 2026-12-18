@@ -2,7 +2,7 @@
 
 **Done 2026-12-07.** Steps 0 to 9 ran; the numbers are in [Measured](#measured-2026-12-07), at the end, and in `docs/efficiency-audit.md`, E121 and E122.
 
-Planned 2026-12-07 by an Opus planner, on `main` at c93daff2, from issue #1368 and its comments, `docs/plans/seeded-apart-rejoin.md`, `docs/plans/save-path-risks.md`, `docs/efficiency-audit.md` (E80, E116, E121), `docs/engine.md` (Devices in step; Launch), `docs/testing.md`, `docs/plans/ea15-million-run.md`, and the code. The planner changed no file.
+Planned 2026-12-07 by an Opus planner, on `main` at 0916c18d, from issue #1368 and its comments, `docs/plans/seeded-apart-rejoin.md`, `docs/plans/save-path-risks.md`, `docs/efficiency-audit.md` (E80, E116, E121), `docs/engine.md` (Devices in step; Launch), `docs/testing.md`, `docs/plans/ea15-million-run.md`, and the code. The planner changed no file.
 
 What it ran, and what each run gave:
 
@@ -832,7 +832,7 @@ None.
 
 ## Measured (2026-12-07)
 
-**Main's commit:** 0fd9841d, built in a scratch worktree, the model set aside (`app.asar` 115 MB).
+**Main's commit:** 734c39f0, built in a scratch worktree, the model set aside (`app.asar` 115 MB).
 
 **The run, from `run.log`:** 10:05:57 to 10:35:09, 29 minutes, the user's Aleph open beside it. The runner found 5 GB of free and inactive memory, its floor, and 97 GB of disk.
 

@@ -31,7 +31,7 @@ body:
     attributes:
       label: Aleph's version
       description: Settings, About.
-      placeholder: "0.1.65 (1720 · 1b7aac98)"
+      placeholder: "0.1.65 (1720 · 151357f0)"
     validations:
       required: true
   - type: input

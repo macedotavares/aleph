@@ -255,7 +255,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Ana  :person:
 ${drawer(PERSON)}*** In the Mood for Love  :film:
 ${drawer(FILM, `:director: Directed by [[id:${PERSON}][Ana]]\n`)}*** Fix the thing  :task:
-${drawer(ITEM, `:commit: 5ae0c18f\n:status: [[id:${TODO}][Todo]]\n`)}*** Lunch  :meeting:
+${drawer(ITEM, `:commit: 4539f4ee\n:status: [[id:${TODO}][Todo]]\n`)}*** Lunch  :meeting:
 ${drawer(MEETING, ':hora: <2026-09-25 Fri 13:00>\n')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
@@ -308,7 +308,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}`
   it("lands a link to a value on its row, and draws the value once it has a place", () => {
     withCtx(VALUES, ctx => {
       const commit = valueOf(ctx, ITEM, 'commit')
-      createBlock(ctx, `See [[id:${commit}][5ae0c18f]]`, null, HOME_ID, 'z0')
+      createBlock(ctx, `See [[id:${commit}][4539f4ee]]`, null, HOME_ID, 'z0')
       const linker = ctx.db.prepare('SELECT id FROM blocks WHERE content LIKE ?').pluck().get('See %') as string
       settleGraph(ctx.db)
       expect(readGraph(ctx).edges).toContainEqual({ source: linker, target: ITEM, kind: 'link' })

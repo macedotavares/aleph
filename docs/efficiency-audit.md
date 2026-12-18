@@ -98,7 +98,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E17 | Each re-test lists the Calendar (✅ fixed 2026-10-26) | 14 ms a typed word; 0.5 ms since | 32 ms; 1.4 ms since | 51 ms; 2.6 ms since | 101 ms; 5.4 ms since | every write, at each kept query it reaches |
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
-| E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
+| E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 c3566713) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
 | E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d; a change past 512 KiB lands in steps since 2026-11-15, EA15b part 8c; built 2026-11-27 on the branch `ea15b-7`, EA15b part 7: a change of 16 KiB or more lands in units of 25 ms, the gate's size waiting for an answer) | 0.46 s, a Reset layout of 2,503 nodes; a tag deleted from 275 rows taken in 0.42 s (EA15a) | 2.3 s, 10,032 nodes; 1,375 rows 1.7 s; since, at 28k, a tag deleted from 774 rows lands in 24 steps, the longest hold 44 ms | 3.2 s, 17,575 nodes; since, at 56k, 2,043 rows in 65 steps, 78 ms | 5.5 s, 34,543 nodes; 4,675 rows 9.0 s; at 500k, 22,825 rows 139 s; since, 4,164 rows in 158 steps, 81 ms, and a page gaining 1,000 rows one hold of 232 to 237 ms (E76) | every take of another device's Reset layout, and of any write that touches as many rows |
 | E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | 0.21 s, a node 762 values name (EA15a) | 1.8 s | not measured | 1.4 s, a node 12,906 values name; 18.5 s with the kept searches' re-tests counted (EA15a); at 500k 529 s, the gesture 17.5 minutes whole | every save of such a node's text: a word typed in it |
 | E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
@@ -159,7 +159,7 @@ written through it waits as the pipe did, 2.1 s for 10 MB with the loop
 held. `writeWhole` (`workspace-folder.ts`) writes a file in one request;
 the saves and History's commits use it.
 
-**History's wait ✅ fixed 2026-10-22** (EA3, 2f6abb07, 617f482d): git
+**History's wait ✅ fixed 2026-10-22** (EA3, ead88f8e, 3ebf278a): git
 reads the commit's text from a file in app data, one for each of its
 drivers, and a text HEAD holds is checked by its blob id, worked out in the
 process, with nothing written. A save's commit during the snapshot, measured
@@ -177,8 +177,8 @@ the snapshot's queries: the rest of the 1.6 s at 50k and of the 5.4 s at
 the rest of E1, is EA8's. `workspace-history.test.ts` commits 10 MB while
 the loop is held 50 ms at a time: under a second, where it took 5 s.
 
-**The snapshot's searches ✅ fixed 2026-10-26** (EA8: b37c842a, 81b94936,
-e97f246c, a726759e, a6374197; `plans/ea8-search-kept-current.md`):
+**The snapshot's searches ✅ fixed 2026-10-26** (EA8: 06b79d0f, ba8781f8,
+50a316c3, 737e8b3a, a195d1c7; `plans/ea8-search-kept-current.md`):
 every search node's results are kept and re-tested by change, a query run
 whole goes to the search thread, and a snapshot asks again only the nodes
 a change set named. Its searches, timed by its own log in the probe's
@@ -198,7 +198,7 @@ a node by meaning took 15 to 26 ms of the main process at every size,
 and Descendant of X about 2.5 ms for each 1,000 rows under X. Done within
 7 days took 3.3 / 8.3 / 21 / 68 ms of the search thread because its run
 read every block, the time clause's window wrapped in a DISTINCT SQLite
-served by scanning `blocks` (fixed in 5ed2cbe0: 0.2 ms with an empty
+served by scanning `blocks` (fixed in 0373a269: 0.2 ms with an empty
 window at every size). The measure also found E17. **Since P5 (shipped
 2026-10-26)** the relations past a block and the queries by meaning are
 kept by change, and a pause runs only the clock's queries whole, each
@@ -214,7 +214,7 @@ probe, 30 s after each gesture:
 | The idle check, a full render (above) | 0.07 s | 0.2 s | 0.4 s |
 | After any other write of the probe | 17–34 ms | 22–36 ms | 28–58 ms |
 | After a write to the Library's month, first build | 142 ms | 559 ms | 1,227 ms |
-| The same, read a level at a time (be3fd8bb), outside the app | 67 ms | 349 ms | 627 ms |
+| The same, read a level at a time (3edbe264), outside the app | 67 ms | 349 ms | 627 ms |
 
 The grown workspaces made their copies of showoff's pages in one month,
 so `library/2026-10.org` holds 2,800, 12,500 and 22,300 of their blocks,
@@ -226,7 +226,7 @@ hold less than about a quarter of the workspace. A month of a real
 Library holds the pages made in it, so the share falls as the workspace
 grows.
 
-**A small file read alone reads only its own blocks** (f5eac817,
+**A small file read alone reads only its own blocks** (540ec1bf,
 2026-10-29): at 100k the check read about 60,000 blocks for a month of a
 few KB, 0.7 s a file, its level-by-level read going ahead into every
 sibling list on the way down; 7 ms since.
@@ -273,8 +273,8 @@ their tags, fields and kinds, with the scan in update order only as a last
 resort. **Test**: a budget that fails when a statement on a gesture's
 path scans `blocks` or `placements` whole (the counters report `scans`).
 
-**✅ Fixed 2026-10-23** (EA5: 4bb788ee, 9ab2d026, d921ca59, 06f1ab04,
-89c1c7de, e242d5af, 458a0e56; after its probe, f2b55008): the links kept on
+**✅ Fixed 2026-10-23** (EA5: 20a162c6, d3122247, a13e6c1d, cd50ea52,
+0e30c541, 612e79bf, e4cc5b62; after its probe, f5069a30): the links kept on
 write, liveness asked of the ids at hand, a search query that starts from
 the clause that looks up the fewest blocks, a tag's page and the @ menu read
 by index (`statement-scans.test.ts`). Measured again at the four sizes, the
@@ -305,7 +305,7 @@ And the gestures, their SQL time:
 | Home | 183 → 123 | 983 → 607 | 1,954 → 1,317 | 3,683 → 2,700 | 3.0 → 2.7 s |
 | Undo | 229 → 159 | 843 → 489 | 1,631 → 943 | 4,346 → 2,226 | 3.9 → 3.0 s |
 
-- **What the probe left, and f2b55008 took**: the last three still grew,
+- **What the probe left, and f5069a30 took**: the last three still grew,
   almost all of it one statement, a tag's count of its carriers, run on
   every list read, tags or none, counting every carrier of every tag before
   keeping the list's: 1,400 of a page's 1,434 ms at 100k, 2,067 of Home's
@@ -314,7 +314,7 @@ And the gestures, their SQL time:
   nothing, and the Tags page's list takes 42 ms where it took 1.4 s, timed
   on the 100k workspace by a script. EA6's probe measures these gestures
   again.
-- **What EA5 cost, and f2b55008 took back**: the links' triggers ran for
+- **What EA5 cost, and f5069a30 took back**: the links' triggers ran for
   every row a load wrote, 3.6 s more SQL in a load at 100k (`open, index
   built`; `a live reload` with it). The load now fills the links in one
   statement after its rows: a load of the 100k workspace takes 13.7 s where
@@ -322,12 +322,12 @@ And the gestures, their SQL time:
 - **Left**: a search node's query still grows (EA8: ✅ 2026-10-26, kept and
   re-tested by change, a whole run on the search thread); a tag's page reads
   every carrier of the tag, 65 ms at 100k (EA10: ✅ 2026-10-27, by window,
-  its ids ordered first since b0a0ab51); the whole lists
+  its ids ordered first since d4f38107); the whole lists
   read after every write, the tagged blocks, file nodes, clippings and the
   calendar's days (EA6, read since only when a change set names them: a
   typed word reads none of them, where it read 2.9 MB of them at 100k; the
   tagged blocks' list went on 2026-10-24, a link's tint coming with its
-  row's read, fd4d071a, and the other three stay whole lists, EA6's
+  row's read, 03daa5bc, and the other three stay whole lists, EA6's
   Question 3); the Graph's whole-table reads (EA14), and the graph's
   membership read at every row the caret settles in (E16).
 
@@ -352,7 +352,7 @@ a product decision. The probe missed the tail: it counted the window quiet,
 since the simulation neither commits nor refreshes. Its quiet will count
 long tasks too.
 
-**The plain half ✅ fixed 2026-10-22** (EA3, 2bff91df, db008cf7): the
+**The plain half ✅ fixed 2026-10-22** (EA3, 909f319e, aa910ec3): the
 layout stops where it stands at the commit that hides the view, nothing is
 painted while it's away, and it goes on when the view shows. The probe now
 counts long tasks in its quiet and measures the Graph last, so the
@@ -362,7 +362,7 @@ the ten seconds after:
 | | 6k | 25k | 50k | 100k |
 |---|---|---|---|---|
 | The Graph, its own long tasks | 0.5 s | 63 s | 64 s | 74 s, still settling when the probe gave up at a minute |
-| Leaving it: busy, and its long tasks | 0.3 s, none | 17 s, 15.7 s, before the rest moved to the commit (db008cf7) | 6.0 s, 4.6 s | 18.7 s, 15.3 s |
+| Leaving it: busy, and its long tasks | 0.3 s, none | 17 s, 15.7 s, before the rest moved to the commit (aa910ec3) | 6.0 s, 4.6 s | 18.7 s, 15.3 s |
 
 Leaving still costs the tick of the layout in flight, up to 5.5 s at 50k,
 and the page you go to: Home's reads at 50k (E2). At 100k a tick can hold
@@ -434,7 +434,7 @@ reading 13 past versions back with `git cat-file`. The main process's heap
 reaches 280 MB, 647 MB, 1.2 GB and 1.6 GB while it does. EA2's 25k and 50k figures had no History,
 and carried the Graph's layout, which ran on into the gesture after it.
 
-**✅ Fixed 2026-10-23** (EA4, 2ced7a8f, 3d52c876, 8855f8b1): a trashed
+**✅ Fixed 2026-10-23** (EA4, 165b09b2, 3cd10e2d, 4e72c0fe): a trashed
 block keeps its rows in the index across opens, and `.aleph/trash.org`
 holds them as Org, which a rebuild loads with the org file
 ([`plans/ea4-trash-from-the-index.md`](./plans/ea4-trash-from-the-index.md)).
@@ -478,7 +478,7 @@ open that kept its index still wrote.
 the last writes nothing and starts no snapshot and no commit. **Test**:
 opening the app and the Calendar on an unchanged workspace writes nothing.
 
-**✅ Fixed 2026-10-22** (EA3, 3302b020): `getOrCreateDate` asks for a save
+**✅ Fixed 2026-10-22** (EA3, 55218d90): `getOrCreateDate` asks for a save
 only when it made a year, a month or a day. The writer's update triggers
 record only a column that changed, and the two tables it reads whole, the
 tags' bindings and the preamble, record that they changed, so a write that
@@ -506,7 +506,7 @@ answered: a write re-tests only the blocks it touched against each query
 on screen; a query that can't be checked that way reruns when writing
 pauses. The same machinery keeps the phone's results current (E1).
 
-**✅ Fixed 2026-10-26** (EA8: 81b94936, a726759e, 96b24b70): a change set
+**✅ Fixed 2026-10-26** (EA8: ba8781f8, 737e8b3a, 14194fd7): a change set
 names the search nodes whose results changed, and a window reads only
 those. Writing on the probe's day, with six search nodes pinned in the
 sidebar, ran each again at every change set: `Enter, a new row` made 6
@@ -543,12 +543,12 @@ them, which EA12b ends. A write to a file the grown workspaces made
 large (the Library's month, 11 MB at 50k) saves in 114–134 ms. The
 snapshot, 10 s later, is still written whole into the folder (E1).
 
-**By file, from the index, 2026-10-29** (EA12b, 9aa62ed0, ad4c70fc,
-939dfb64; `plans/ea12-the-folder-of-org-files.md`): the writer keeps no
+**By file, from the index, 2026-10-29** (EA12b, 9d8d1455, de78af72,
+d42505cb; `plans/ea12-the-folder-of-org-files.md`): the writer keeps no
 model of the workspace. A save renders the files its writes reach, each
 alone from the index, the last four written kept with what they read.
 The probe's saves, the log's line (6k and 50k on the build before
-939dfb64, which also rendered each month's year):
+d42505cb, which also rendered each month's year):
 
 | | 6k | 25k | 50k |
 |---|---|---|---|
@@ -610,8 +610,8 @@ trips. The counts stay put across sizes; each call grows with E2. **Fix**:
 one read per list, returning each row's decorations. **Test**: opening a
 page makes a number of calls independent of its rows.
 
-**✅ Fixed 2026-10-24 for a list's rows** (EA6: 63aec0f3, 2552daa9,
-f103ce79): a list's read brings each row's facts (the places an edit
+**✅ Fixed 2026-10-24 for a list's rows** (EA6: 21d2494b, 8fa043a3,
+4eaff72d): a list's read brings each row's facts (the places an edit
 reaches, its fields, its own list's count of rows and of tasks), and a row
 reads its block from its list's copy, so a closed row of a page reads
 nothing as it mounts, where it made seven calls. Measured again at the four
@@ -630,7 +630,7 @@ sizes, the calls:
 | Cmd+Opt+→ | 2,401 → 984 | 2,401 → 984 | 2,401 → 984 | 2,401 → 984 | 0.99 → 0.92 s |
 | A tag's page | 1,647 → 1,641 | 1,645 → 1,639 | 1,645 → 1,639 | 1,645 → 1,639 | 0.60 → 0.59 s |
 
-- **The felt times count EA5's follow-up too** (f2b55008, a tag's count of
+- **The felt times count EA5's follow-up too** (f5069a30, a tag's count of
   its carriers), which the EA5 runs predate: most of the SQL time a page,
   Home and the Tags page lost is its (a page's 1,434 ms at 100k, 30 since).
   The calls are EA6's.
@@ -640,8 +640,8 @@ sizes, the calls:
   1.08 s felt where it took 0.82 s; 0.74 s where it took 0.64 s at 50k.
   EA10's windows read the rows in view (EA6's plan, Limits); until then,
   its plan's Question 4 asks what a long list does meanwhile.
-- **What EA6's rest took, measured again 2026-10-24** (1e463837,
-  04ba72df, fd4d071a, 1bd66fd8, 12943d63, 8a7e2003; the probe at e854c142,
+- **What EA6's rest took, measured again 2026-10-24** (bb7f014e,
+  ba2e1152, 03daa5bc, ea94771e, f1bf6347, 144d2562; the probe at 4080f5cc,
   `<size>-ea6d`): a list of entries brings its rows whole (`completeRows`),
   so a tag's page makes 39 calls in 18 round trips where it made 1,639 in
   223, 0.42 s at 100k where it took 0.65 s, and a day makes 34 calls at
@@ -680,7 +680,7 @@ whole page, with no read; Cmd+Opt+← renders 6,500; Cmd+Opt+→ 17,700. The
 counts follow the page's size and stay flat as the workspace grows. **Fix**: a collapse
 change renders its row and what it shows or hides.
 
-**✅ Fixed 2026-10-24** (EA6, 8dac8da0): a row reads its own key in the
+**✅ Fixed 2026-10-24** (EA6, 8bb1646e): a row reads its own key in the
 collapse store, and a change notifies the keys it changed. The renders,
 alike at every size:
 
@@ -709,8 +709,8 @@ a paste's collapse states; a live reload; a write made in another window.
 **Fix**: each narrowed to what its write changed, or its reason written
 beside it.
 
-**✅ Fixed 2026-10-24** (EA6: 550f3400, a5e39e87, 76777b71, 5433bdf6,
-61e28e06): every call's writes name what they changed in one change set,
+**✅ Fixed 2026-10-24** (EA6: f1d4bf5b, 18fc9876, 1c51dc0f, d8cebea2,
+732d2c90): every call's writes name what they changed in one change set,
 recorded by temporary triggers and sent to every window, and a window reads
 again what it names on screen (`lib/land-changes.ts`), with the edit that
 made it. Two refreshes of everything stay, their reasons beside them:
@@ -725,7 +725,7 @@ History, opened and closed, and the live reload until EA11 (your answer,
 | A filed phone capture | 591 → 9 | 591 → 9 | 597 → 9 | 597 → 9 | 5,698 → 22 renders |
 | A live reload | 587 → 185 | 592 → 185 | 598 → 185 | 598 → 185 | 24.0 → 21.6 s |
 
-- **What the probe found, and a7dddda4 took**: a write under a node reads
+- **What the probe found, and 2d5f845c took**: a write under a node reads
   its References and Related again, since both leave out what sits under
   it, and each read came back as new objects: every entry and its path
   rendered, and the refresh's landing moved every row that travels. On the
@@ -735,8 +735,8 @@ History, opened and closed, and the live reload until EA11 (your answer,
   A read that finds them as they were renders nothing now. Measured again
   at 100k with it: a new row 1,418, three rows pasted 4,350, Tab 1,805
   where 2,548, an undo 1,868 where 2,605; a typed word stays at 367.
-- **Measured again 2026-10-24** (12943d63, 8a7e2003, bd833ac7; the probe
-  at e854c142): an entry renders again only when it changed, a row a change
+- **Measured again 2026-10-24** (f1bf6347, 144d2562, 561646d7; the probe
+  at 4080f5cc): an entry renders again only when it changed, a row a change
   set names is read alone, and References lands an entry changed in place
   with no row travel. At 100k a new row renders 535 components where it
   rendered 1,418, a typed word 84 where 367, Tab 888 where 1,805,
@@ -747,7 +747,7 @@ History, opened and closed, and the live reload until EA11 (your answer,
   an undo in 0.63 s. Tab and Shift+Tab had taken 1.1 s at 6k and 25k on
   the first build of these: References landed an entry the edit changed
   with a second row travel, every row springing again after the edit's
-  own (bd833ac7 lands it still).
+  own (561646d7 lands it still).
 - **Left**: the live reload's refresh (EA11; ✅ 2026-10-28, its change set
   names what the reload by heading wrote); the search nodes on screen
   run again at every change set, six queries for a row's gesture on the
@@ -771,7 +771,7 @@ lifted to half the cores while the Mac is on power and has had no input
 for two minutes. The GPU was measured and left aside: WebGPU frees the CPU
 at the same speed, holding the GPU at 98 to 99% the whole time; Core ML
 can't run the model through onnxruntime. Measured with ONNX Runtime's
-spinning threads off (4ae2aa44), on the probe's workspaces, the builds
+spinning threads off (05f42d99), on the probe's workspaces, the builds
 lifted:
 
 | | 6k | 25k | 50k | 100k |
@@ -806,8 +806,8 @@ parent and grandparent, tags and fields); a whole pass only for a new model.
 **Test**: a one-word save embeds one document and reads a number of
 documents independent of the workspace.
 
-**✅ Fixed 2026-10-26** (EA9: 8f4b2e24, 6f23c16e, fc33b8fe, 4ae2aa44,
-88e036ee): the session gathers what each change set names, and once the
+**✅ Fixed 2026-10-26** (EA9: 987fc82f, 180e3d6f, 778f8fc8, 05f42d99,
+9b0dfda4): the session gathers what each change set names, and once the
 saves settle (10 s after the last) the worker builds by id the documents
 it reaches: the blocks named, the rows under a block renamed or moved,
 the holders of a value naming a renamed node. A typed word's pass, from
@@ -824,10 +824,10 @@ the worker's own log, at the four sizes:
 two sizes, and every pass leaves the store as a whole pass would, through
 the writer's cases, a rule apiece and a walk. Two costs the probe found on
 the way: ONNX Runtime's threads spinning between runs (a lone document
-127 ms of CPU where it needs 21, 4ae2aa44), and every search node by
+127 ms of CPU where it needs 21, 05f42d99), and every search node by
 meaning asking the model for its clause's text again after each pause, 40
 nodes 1.6 s at 100k (the worker answers a clause's pool as kept until a
-pass names it, 88e036ee). Those nodes still run whole on the main
+pass names it, 9b0dfda4). Those nodes still run whole on the main
 process after each pause, by EA8's rule for a query by meaning; P5 keeps
 them.
 
@@ -946,7 +946,7 @@ and a tag's lineage read once as its query compiles. **Test**:
 `statement-scans.test.ts` holds a re-test's plan to list nothing from the
 Calendar or the tag lineage.
 
-**✅ Fixed 2026-10-26** (73a812c0, P5): a typed word's re-tests take 0.5 /
+**✅ Fixed 2026-10-26** (7c8ac60b, P5): a typed word's re-tests take 0.5 /
 1.4 / 2.6 / 5.4 ms at the four sizes, and a re-test of one row by a tag
 0.01 ms at every size. A whole run, Cmd+F and the @ menu keep the
 Calendar's list, which over thousands of rows costs less than three
@@ -973,11 +973,11 @@ node's own list reaches it at 32,765 rows. **Fix** (EA10's first step,
 since EA5, and a list read by window, which never holds that many. **Test**:
 a list of 33,000 rows opens, and a tag on 33,000 rows is deleted.
 
-**✅ Fixed 2026-10-27** (418c5ae8, EA10 §1): the three statements take a
+**✅ Fixed 2026-10-27** (6ef3132b, EA10 §1): the three statements take a
 list's ids as one JSON parameter, and a tag's delete files its carriers as
 one array. `long-lists.test.ts` opens a list of 33,000 rows and deletes a
 tag on 33,000; both failed before. A list past 500 rows is read by window
-since (d6715687), 500 rows at a time.
+since (33e6fc3f), 500 rows at a time.
 
 ### E19 — A short search lists every match before keeping 40 *(high)*
 
@@ -1011,7 +1011,7 @@ the index, so the names a short search lists first take 0.14 ms at every
 size. **Test**: `picker-hits.test.ts` holds the walk and the list to the
 same 40, in the same order, for 17 queries.
 
-**✅ Fixed 2026-10-27** (867c3cbd, S5). What still grows: Cmd+F's "de"
+**✅ Fixed 2026-10-27** (74719a9d, S5). What still grows: Cmd+F's "de"
 (7 ms to 29 ms), its names read 400 rows the values' check reads; under the
 100 ms a delay starts to feel slow at every size measured.
 
@@ -1035,7 +1035,7 @@ month's alone; a new Mac reads them in order. **Test**: a version made
 writes only the current month's bundle, and a repo rebuilt from the
 bundles holds every ref the session's holds.
 
-**✅ Fixed 2026-11-04 ba42491a** (EA12d, `plans/ea12-the-folder-of-org-files.md`,
+**✅ Fixed 2026-11-04 c3566713** (EA12d, `plans/ea12-the-folder-of-org-files.md`,
 Built (EA12d)): a bundle a month in `.aleph/history/`, named for the
 month of its write, holding the refs the months before don't reach with
 the commits since their heads; an open reads them in order. Measured on
@@ -1092,7 +1092,7 @@ written: a walk where a large take runs through the job while the session
 writes, and a count of the statements the main process runs while the job
 applies. Part 7 writes the walk and a count of a landing's units.
 
-**Measured 2026-11-27, before part 7** (its planning, main at 6f61bfd4,
+**Measured 2026-11-27, before part 7** (its planning, main at 2a6644e3,
 [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), Part 7). Under
 512 KiB of log a take ran in one pass at 0.9 to 1.5 ms a row: in the app at
 28k a tag off 100 rows held the taking computer 194 ms, off 400 rows 540 ms,
@@ -1107,8 +1107,8 @@ key when the row's step came first, and nothing arrived from that computer
 after; and a call made while a change landed drained every row landed so far
 inside that call, 0.42 s at 100k for 4,599 rows.
 
-**Built 2026-11-27** (EA15b part 7, on the branch `ea15b-7`: 8086b8cf,
-a29e3f60, and the gate in 6f44003e, which waits for an answer). A landing is
+**Built 2026-11-27** (EA15b part 7, on the branch `ea15b-7`: 51faf8f1,
+3822b816, and the gate in f06167fc, which waits for an answer). A landing is
 one generator of units (`WorkspaceDocument.landing`), run by `takeStep`
 until 25 ms have passed: the ids ten a part, each part a transaction, a
 value's node the take has still to make joining its holder's part; then the
@@ -1300,7 +1300,7 @@ that many rows still does. Direction: the log takes what the ticks have
 read, and the rest waits for the next pause; the close alone reads all.
 
 **Fixed 2026-11-22** (EA15b part 3, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
-4fe5469f), in the other direction: the role's rule is that a writer names
+88f1148b), in the other direction: the role's rule is that a writer names
 its files with how far its own log goes, so the log must hold everything
 before a landing. A tick translates 10 ids at a time for 25 ms, and a save
 that comes due with more than 20 ids still to translate waits for the
@@ -1526,7 +1526,7 @@ and read only the headings whose text differs. **Test**: `reload.test.ts`'s
 walk at a 20 MB file, one heading edited, reads one heading.
 
 **Fixed 2026-11-22 for a change of few headings** (EA15b part 4, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
-Part 4, built: 2fc0cf6d to 01db9177). A changed file and the text Aleph last
+Part 4, built: 88471b12 to ba13d896). A changed file and the text Aleph last
 wrote to it are cut by heading and walked together (`readInPart`), and the
 reload reads the headings that differ; changed files of 16 MiB or more are
 read in the jobs process; the save after it renders the headings the reload
@@ -1562,7 +1562,7 @@ hold it, and the kept views are held through a reload in slices by
 `test-support/outside-reload.ts`'s cases in their five tests.
 
 **Fixed 2026-11-25 for a change of thousands of headings** (EA15b part 4b,
-Part 4b, built: 8ff17129 to a3ed56dd). A reload asks for the files it needs
+Part 4b, built: c3c876b4 to a68b94cd). A reload asks for the files it needs
 before its first write. It goes in turns once a try asks for more files,
 reads a text past a million characters or writes 100 headings or more: the
 write line is held, each try is a task, a large text is parsed and compared
@@ -1648,7 +1648,7 @@ main before the fix a launch with nothing in between rewrote no field row
 at any size measured; it wrote 66 rows, the records of the folder's copies
 (the Graph's 64 places files, the image widths, the settings), each
 recorded again with what it already held.
-**Fixed** (ab55c30a, f258b6a6; EA15b part 6,
+**Fixed** (d2c22beb, 872a3931; EA15b part 6,
 [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md)): triggers log
 into `fields_owed` (migration v46) what a write can leave with a field row
 no load builds: the block, the tag's name, or the tag's block. The open
@@ -1699,7 +1699,7 @@ rows a tick, a gesture made meanwhile merged after it. **Test**: a paste of
 1,000 rows at 100k spends no tick past a frame.
 
 **Fixed 2026-11-22** (EA15b part 3, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
-Part 3, built: c4ac7bc7 to e8804f96). A write of 100 rows or more runs in
+Part 3, built: ec17a8f3 to e8804f96). A write of 100 rows or more runs in
 slices of 40 ms inside one transaction held open across ticks, every other
 call waiting its turn behind it; its statements are prepared once; its save
 renders in the jobs process past 500 named blocks or 8 files; the undo and
@@ -1741,7 +1741,7 @@ the main process held 276 ms (25 ms at 100k). **Fix** direction: keep each
 long list's length, changed by the change sets, as `list-kept.ts` keeps a
 sorted list's order. **Test**: `list-window.test.ts` holds the kept length
 to a count after each write of its walk.
-**Fixed** (a13d682d, 2abf0f44; EA15b part 5b,
+**Fixed** (c4d495bf, 3fcf4623; EA15b part 5b,
 [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md)): `list_rows`
 holds each list's rows, tasks and done, kept by nine triggers on
 `placements`, `trash` and a block's `task_state`, and a list's length and a
@@ -1831,7 +1831,7 @@ times), and as much again in Aleph's copies, for one rename; at 56k
 part 2e, steps that render with a save landing about once a second,
 measured first. **Test**: one rename at 100k lands each file a few times.
 
-**Fixed 2026-11-21** (EA15b part 2e, a1d693e8, 67c836a6, 40f91772): a step
+**Fixed 2026-11-21** (EA15b part 2e, 43e7c370, 5d178630, 53086a64): a step
 renders its holders into the writer's kept files and writes nothing, and
 one save lands what the steps rendered about once a second, at eight files
 ahead, or at their end. One rename at 100k lands 101 MB in the folder
@@ -1898,7 +1898,7 @@ rows; 165 and 159 ms after its undo and its redo at 100k; 114 ms after
 1,000 rows taken away at 100k; 2 to 6 ms after a Delete of 1,014 rows or
 its undo.
 
-**Its cause, and what part 4b took off it** (9c829d1f, 2026-11-23). Two
+**Its cause, and what part 4b took off it** (7b388f3a, 2026-11-23). Two
 thirds of a large commit was the WAL's checkpoint: SQLite checkpoints
 inside the commit that takes the WAL past 1,000 pages. The line turns
 `wal_autocheckpoint` off for its commit and checkpoints in the task after
@@ -1967,14 +1967,14 @@ each has a twin in `services/write-line.test.ts`.
 
 Found 2026-11-22 in the planning of EA15b part 4 ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
 Part 4): 168 ms at 100k for a 19 MB file, on the main process. **Fixed**
-(fd1066f1): a changed file is read as bytes and hashed once, 6 ms, and the
+(67ef3054): a changed file is read as bytes and hashed once, 6 ms, and the
 record, Aleph's copy, the role's file and History take that blob.
 `workspace-files.test.ts` holds it.
 
 ### E50 — The save after a reload renders its file whole *(high at scale, ✅ fixed 2026-11-22)*
 
 Found by the same planning: 1,146 ms at 100k, 43,940 rows read, since the
-reload left the writer no base for the file. **Fixed** (5a808b95): the
+reload left the writer no base for the file. **Fixed** (c1e50262): the
 writer holds each changed file from the text its last save wrote before the
 copy moves (`prime`), and a file whose render is the text found has its
 copy marked the writer's again. Measured 2026-11-22: 83 to 115 ms at 100k,
@@ -1984,7 +1984,7 @@ copy marked the writer's again. Measured 2026-11-22: 83 to 115 ms at 100k,
 ### E51 — A stub's label asks for the files of every text linking it, a few a try *(high at scale, ✅ fixed 2026-11-22)*
 
 Found by the same planning: 7 tries and all 196 files at 100k for an older
-version of one file. **Fixed** (2fc0cf6d): a candidate that has its row asks
+version of one file. **Fixed** (88471b12): a candidate that has its row asks
 the index, and the others' files are asked for in one throw. Measured
 2026-11-22: 3 tries and 31 of 196 files for the same change.
 `reload.test.ts` holds it.
@@ -1992,7 +1992,7 @@ the index, and the others' files are asked for in one throw. Measured
 ### E52 — An unsaved edit in any file makes the reload render and merge every file it reads *(high at scale, ✅ fixed 2026-11-22)*
 
 Found by the same planning: 6.4 s at 100k for a word changed outside while a
-day's row waited for its save. **Fixed** (1d6bea80): an unsaved edit counts
+day's row waited for its save. **Fixed** (ae8c593d): an unsaved edit counts
 only where it reaches (`OrgWriter.reaching`). Measured 2026-11-22: 145 ms at
 100k. An unsaved edit in the same file that changed outside is still merged
 whole. `live-reload.test.ts` holds it.
@@ -2008,7 +2008,7 @@ Measured 2026-11-22 with E54: a page added at the end of the 19 MB month
 holds the main process 2,050 ms at 100k (2,988 ms before part 4).
 
 **The window, built 2026-11-26** (EA15b part 4c, [`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
-Part 4c, built: d0e18982, acf5e574). A list whose children changed at one
+Part 4c, built: 9c1db56e, 2530a218). A list whose children changed at one
 end is read without the alike children at its start and its end, but for
 one neighbour on each side, and is written between the neighbours' keys;
 a windowed list is never written whole. No window where a block is in the
@@ -2024,7 +2024,7 @@ and 100k (1.5 s at 100k in part 4b), its longest hold 75, 134 and 133 ms,
 its heap 298 MB at 100k (410).
 
 **The page added reads its page, built 2026-11-26** (EA15b part 4d,
-Part 4d, built: a75194ce, bd5cd855, c67acb10). What stayed above is closed
+Part 4d, built: 250af6ba, 83b83c73, 2ee57507). What stayed above is closed
 at 28k and 56k: the Trash's page is asked for with its rows (E54), and a
 Library month's window does not widen to a heading asked for
 (`readInPart`'s `topSpans`), since the Library's list is written between
@@ -2034,7 +2034,7 @@ lands in 0.12 and 0.21 s at 28k and 56k (28,139 and 64,895 blocks), its
 heap 61 and 136 MB. Its longest hold at 56k, 154 ms, is the save after it
 (E72). Where a write between two neighbours places again a row that
 stays, the pages the index holds between them are asked for by their
-headings first (`runAsks`, 6faf0f4d): two Library pages made in one minute
+headings first (`runAsks`, a571f2b2): two Library pages made in one minute
 could swap places after a Trash row was put back outside Aleph, on main
 from part 4c until that commit. `part.test.ts` and `reload.test.ts` hold
 both. Not measured at 100k.
@@ -2061,7 +2061,7 @@ takes 3 tries at every size: the trash asks first for `library/2026-11.org`,
 step asks, about 17 slices in at 28k, for `library/1970-01.org` and each
 year's October, and the try rolls back.
 Measured 2026-11-25 on part 4b, which asks before the first write
-(7f49d920): no try rolls back, and `library/1970-01.org` is asked for no
+(6dcdeee5): no try rolls back, and `library/1970-01.org` is asked for no
 more. The older month still takes 3 tries and reads 9, 17 and 27 files
 whole at 28k, 56k and 100k; at 100k that is 2.8 s before its first slice
 and a heap of 673 to 716 MB. The newer one takes 2 tries and 2 files. The
@@ -2076,7 +2076,7 @@ deeper walk of the reload by file: 415 asks by the Trash, 157 by the
 comparison, 64 by a step. Part 4c.
 
 **Asks by heading, built 2026-11-26** (EA15b part 4c, Part 4c, built:
-e583e7b8, 25c66924, c6fcf637). What a try needs of a file it left out it
+91c67a79, e3b973ee, c871ef59). What a try needs of a file it left out it
 asks by heading where it can name them (`NeedFiles`' headings): the rows
 and places a Trash entry names, the places of a block placed again, its
 heading where it lives in a field, the texts linking a heading gone, the
@@ -2113,7 +2113,7 @@ back whole. **Test**: a Trash entry under a page of an unchanged part of a
 large month, and a page added at the month's end: two tries, no file whole.
 
 **A Trash entry's place asked with its parent's rows, built 2026-11-26**
-(EA15b part 4d, Part 4d, built: a75194ce, bd5cd855, c67acb10, 1450207c).
+(EA15b part 4d, Part 4d, built: 250af6ba, 83b83c73, 2ee57507, 8c151062).
 The parent of a Trash entry's place is asked for by its heading with every
 row of it, each by its own lines (`readInPart`'s `open`), where the texts
 leave it out, hold it with rows left out, or hold its list by a window.
@@ -2154,7 +2154,7 @@ for by heading is still read as text and cut on the main process (E71).
 
 Found by the same planning: `refileInLibrary` took 6.7 s for 910 pages at
 100k, each neighbour query building the list of moving pages again.
-**Fixed in part** (e4ec5440): the moving pages are kept in one temp table
+**Fixed in part** (24411435): the moving pages are kept in one temp table
 for the run. Measured 2026-11-22: the refile is still one step of 225 ms,
 1,385 ms and 5,277 ms at 28k, 56k and 100k for 368, 732 and 1,281 pages
 back in the Library, 5,067 ms of the last in `nearestTime`: the query walks
@@ -2164,7 +2164,7 @@ Library's own pages (an index on the placements under the Library by their
 block's time, or the list read once and walked), and the refile cut into
 steps. **Test**: 1,000 pages refiled at 100k take no step past 50 ms.
 
-**Fixed 2026-11-23** (EA15b part 4b, 8ff17129). A refile of 64 pages or
+**Fixed 2026-11-23** (EA15b part 4b, c3c876b4). A refile of 64 pages or
 more reads the pages that stay into a temp table once, 2,000 a step, finds
 each moving page's neighbours there by two lookups, and places 50 pages a
 step (`refileInLibrarySteps`); a smaller one keeps the list form. Measured
@@ -2181,7 +2181,7 @@ headings, 241 and 256 ms at 56k, 64 ms at 28k. **Fix** direction, part 4b:
 the pass by the blocks the reload touched, in steps. **Test**: a reload of
 5,000 headings at 100k spends no step past 50 ms in it.
 
-**Fixed 2026-11-23** (EA15b part 4b, 8160bec4). SQLite's own join order
+**Fixed 2026-11-23** (EA15b part 4b, bfdda17b). SQLite's own join order
 walked the Calendar from its years. The read is written from the touched
 blocks up (`CROSS JOIN`), ordered by the Calendar's keys, the order the old
 walk gave its rows. Measured 2026-11-25 from the probe's profiles: 1 to
@@ -2209,7 +2209,7 @@ your own shows 7 ms there (E25). **Fix** direction, part 4b: the reload's
 rows handed to the document's timed ticks, as a large write's are. **Test**:
 the landing after a reload of 5,000 headings at 100k holds 50 ms or less.
 
-**Fixed 2026-11-23** (EA15b part 4b, 4a281c74). The save after a reload in
+**Fixed 2026-11-23** (EA15b part 4b, 1501da9b). The save after a reload in
 slices is the debounced one, which waits for the document's translator and
 reads the folder first; the timer that writes the document's log waits for
 the translator too, which ends a hold of 2.2 s that part 4b's planning
@@ -2234,8 +2234,8 @@ A of part 3 and his rule of no hampered usage), part 4b: that reload takes
 the sliced path too, the window showing its count. **Test**: a twin of
 `long-reload.test.ts`'s first case with a row typed before the file changes.
 
-**Fixed 2026-11-23** (EA15b part 4b, c819201e, with the turns of
-8c8411c7). The save's timer lists the folder, hands changed files of
+**Fixed 2026-11-23** (EA15b part 4b, 27346e67, with the turns of
+710a87bf). The save's timer lists the folder, hands changed files of
 16 MiB or more to the jobs process, and its reload goes in turns and lands
 in slices, as the watch's does. Measured 2026-11-25, a word typed and the
 month replaced 800 ms later: the longest hold is 70, 88 and 132 to 134 ms
@@ -2251,7 +2251,7 @@ Part 5b). `usePrefetchPage` called `get_children` for the page it was about
 to show, at every jump, link, crumb, Back and hoist, a jump to the Library
 by Cmd+K included: 77 ms for a page of 10,000 rows, 7.7 µs a row, so 0.8 s
 at 100,000 rows. The page then held the list whole, which undid EA10 for
-every page opened that way. **Fixed** for pages (c7c045dd): the read ahead
+every page opened that way. **Fixed** for pages (5560f128): the read ahead
 takes the list's first window through the context's own read (`readList`).
 Measured 2026-11-22: the page of 5,000 and 10,000 rows opens with
 359 and 357 statements in 11 and 10 ms at 28k and 56k, and no `get_children`
@@ -2578,7 +2578,7 @@ read the same way. **Fix** direction: an index on `template_tag` (a
 migration). **Test**: `statement-scans.test.ts` holds the three statements
 to their index.
 
-**Fixed 2026-11-28 by EA15b part 14** (0393821c): migration v48's partial index `idx_blocks_template_tag`, on `template_tag` where it is set. `statement-scans.test.ts` holds the three statements to it (it fails without the index), and a tag renamed and renamed back to reading no table whole.
+**Fixed 2026-11-28 by EA15b part 14** (e30d9382): migration v48's partial index `idx_blocks_template_tag`, on `template_tag` where it is set. `statement-scans.test.ts` holds the three statements to it (it fails without the index), and a tag renamed and renamed back to reading no table whole.
 
 ### E83 — The undo of a large tag delete shows nothing for 0.4 to 0.6 s *(medium; its hold cut 2026-11-28, part 16)*
 
@@ -2621,14 +2621,14 @@ the rest). **Test** as above, and a drop that survives a relaunch with no
 neighbour's place lost.
 
 **Fixed 2026-12-02** (`docs/plans/e84-graph-drag-saves.md`; commits
-64b644b4, 974001a6, f0490445, bf51cd24). A drop's settle names the nodes a
+2aab12bc, 1ff84fe6, 6cf9266b, a972365b). A drop's settle names the nodes a
 person placed: the node dragged and the nodes under the drop. The main
 process saves those as own places, and any neighbour that holds one
 already. The other neighbours the settle moved are layout places, patched
 into their chunks and written in one statement, and they mark no places
 file: the close or a workspace switch writes them. The window hears each by
 its slot's record. The budgets' run of 2026-12-02 (the second of the day,
-on bf51cd24), the catalogue's drag at both sizes:
+on a972365b), the catalogue's drag at both sizes:
 
 | | 9,847 blocks, before | after | 28,397 blocks, before | after |
 |---|---|---|---|---|
@@ -2646,9 +2646,9 @@ with 20 neighbours to the statements of one with 2,000, and its change set
 to a record a slot). The change set is about 18 bytes a place moved, and a
 settle moves 2,000 nodes at most, so a drop sends about 36 KB at any size.
 A relaunch shows every node where the drop left it
-(`e2e/graph-drag.spec.ts`). The day's first run, on f0490445, sent the
+(`e2e/graph-drag.spec.ts`). The day's first run, on 6cf9266b, sent the
 neighbours as whole node chunks, 2.8 MB at both sizes, and read 526 and 125
-statements with the same files and bytes; bf51cd24 sends the records.
+statements with the same files and bytes; a972365b sends the records.
 
 What stays open:
 
@@ -2660,11 +2660,11 @@ What stays open:
   tells a hand's place from a settle's afterwards.
 
 **The open's settle, fixed 2026-12-02** (the user's answer that day:
-layout only; commit 3ff035fc). A settle's end always names who placed its
+layout only; commit df95c019). A settle's end always names who placed its
 nodes (`movementSavedAs`, `src/lib/graph-saves.ts`): a drop's hand, or no
 one for an open's. The open's new nodes are layout places by E84's path,
 one statement whatever their count, and the shared document keeps none.
-The budgets' run of 2026-12-02 on 3ff035fc:
+The budgets' run of 2026-12-02 on df95c019:
 
 | | 9,847 blocks, before | after | 28,397 blocks, before | after |
 |---|---|---|---|---|
@@ -2783,7 +2783,7 @@ window from the kept results (P5's keeper) and a run yields between
 queries; the window asks for the ones on screen first. **Test**: Home at a
 million within 250 ms of the main process.
 
-**Fixed 2026-11-28 by EA15b part 11** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 11, built"). Measured again on main before it (f8527e74, the grown 500k): Home held the main process 118 ms, Home again 68, a relaunch 188, parts 9 and 10 having taken most of the night's. What was left of Home was its 11 search nodes' rows, built back to back in one task once their results were kept. A window's search reads now go one at a time, each in a turn of the event loop of its own (`readSearchResults`): Home 59 ms, Home again 22, the felt times as they were (394 and 374 ms). The relaunch's 200 ms is the launch's own floor (E32); its search nodes run on the search thread, 3.5 s of runs in all, the window showing them as they come. A second computer's join was not measured again.
+**Fixed 2026-11-28 by EA15b part 11** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 11, built"). Measured again on main before it (19dc1e60, the grown 500k): Home held the main process 118 ms, Home again 68, a relaunch 188, parts 9 and 10 having taken most of the night's. What was left of Home was its 11 search nodes' rows, built back to back in one task once their results were kept. A window's search reads now go one at a time, each in a turn of the event loop of its own (`readSearchResults`): Home 59 ms, Home again 22, the felt times as they were (394 and 374 ms). The relaunch's 200 ms is the launch's own floor (E32); its search nodes run on the search thread, 3.5 s of runs in all, the window showing them as they come. A second computer's join was not measured again.
 
 ### E90 — History's commit after a save holds the main process 0.43 to 0.46 s at a million *(medium at a million)*
 
@@ -2813,7 +2813,7 @@ once for each row carrying the largest tag. **Fix** direction: one
 statement over the set. **Test**: `statement-scans.test.ts`'s count of the
 call's statements stays flat between two sizes.
 
-**Fixed 2026-11-28 by EA15b part 15** (608c598c). Read from the night's raw run, the statement was the Map's pins: the tag deleted from 22,951 rows earlier in the catalogue logged each row in `pin_changes`, and the first read of the pins after the relaunch (the page's inverse relations, with its Made here) settled them a note at a time, two statements each and one more asking whether it was a place. They are settled 1,000 at a time, three statements a chunk (`settleNotes`, `services/place-pins.ts`). `place-pins.test.ts` settles 2,500 logged notes in at most 6 reads, the kept tables equal to a count from scratch. Not measured again in the app.
+**Fixed 2026-11-28 by EA15b part 15** (d5d60fb1). Read from the night's raw run, the statement was the Map's pins: the tag deleted from 22,951 rows earlier in the catalogue logged each row in `pin_changes`, and the first read of the pins after the relaunch (the page's inverse relations, with its Made here) settled them a note at a time, two statements each and one more asking whether it was a place. They are settled 1,000 at a time, three statements a chunk (`settleNotes`, `services/place-pins.ts`). `place-pins.test.ts` settles 2,500 logged notes in at most 6 reads, the kept tables equal to a count from scratch. Not measured again in the app.
 
 ### E93 — After a relaunch at 500k the semantic index worked past the probe's two-hour wait *(to check)*
 
@@ -2880,7 +2880,7 @@ References window mounts with one read.
 
 Found 2026-11-28 by EA15b part 9's probe. End on the Mac scrolls the page through every row of the node's References; the sweep asks a window of rows at each place it passes (29 windows of 100 rows at 500k), and since part 9 the main process is let go between two windows. Each window's statements add up to about 9 ms at 500k: most of it the rows' paths, read a statement a level above each row (11,778 statements for 2,884 rows, `buildAncestorPaths`), and their facts. The longest hold is still 129 ms at 500k and 163 at a million, inside EA15's 250 and past the plan's 100: what fills it beyond a window's SQL is to find (a profile of the main process over End). Your word on the line (2026-11-28): "0.1 s of wait to go to the bottom of a page seems acceptable". **Fix** directions: a row's path read for a window in one statement; the stretch's cause. **Test**: End on that page at 500k with no hold past 100 ms.
 
-**Fixed 2026-11-28 by EA15b part 18** (bc9cbb6a): a list's paths climb a level at a time for every row, one statement a level and one for the ancestors' texts (`buildAncestorPaths`). The catalogue at 500k the same night: End held 93 ms.
+**Fixed 2026-11-28 by EA15b part 18** (62337402): a list's paths climb a level at a time for every row, one statement a level and one for the ancestors' texts (`buildAncestorPaths`). The catalogue at 500k the same night: End held 93 ms.
 
 ### E100 — The first save of a large file after an open holds the main process 0.3 s at 500k *(medium at scale, once a file after each open)*
 
@@ -3161,7 +3161,7 @@ ms; and E21.
 
 ## EA15a, measured (2026-11-14)
 
-The probe's whole catalogue on the packaged build of ec88c58a, hidden, on a
+The probe's whole catalogue on the packaged build of d41166e8, hidden, on a
 quiet Mac overnight: showoff (6,474 blocks), and showoff grown to 30,674,
 103,274 and 502,574 blocks, each with its last 100 versions of History
 grown, in a local folder outside iCloud. A second session on the same
@@ -3259,7 +3259,7 @@ times, with the holders times the kept queries.
 
 ## EA15b, measured at 500k and a million (2026-11-27/28)
 
-The probe's whole catalogue on a scratch build of main at 2362b297 (EA15b's
+The probe's whole catalogue on a scratch build of main at abe821ef (EA15b's
 parts 1 to 8, E81's fix and EA15c), hidden, overnight, on folders grown from
 showoff with their last 100 versions of History, in the scratchpad, deleted
 after each run: 1,000,000 blocks (2.0 GB) and 500,000 (1.0 GB). The search
@@ -3309,7 +3309,7 @@ your rule (2026-11-27) they rank with E39.
 
 ## EA15b, measured at a million again (2026-11-28, night)
 
-The whole catalogue at 1,002,812 blocks, grown from showoff with its last 100 History versions, on a scratch build of main at bc9cbb6a (EA15b parts 10 to 18; the search model out, so no semantic index), a second computer included: every gesture ran, in 58 minutes, where the night before the million quit twice (E86, E87). Raw run: `audit/results/1m-ea15b.json` (gitignored). Every gesture of a page, a list, a search, typing and a row's own keys held the main process 250 ms or less but these, ms (a frame is 16 ms, a wait feels slow from about 100 ms):
+The whole catalogue at 1,002,812 blocks, grown from showoff with its last 100 History versions, on a scratch build of main at 62337402 (EA15b parts 10 to 18; the search model out, so no semantic index), a second computer included: every gesture ran, in 58 minutes, where the night before the million quit twice (E86, E87). Raw run: `audit/results/1m-ea15b.json` (gitignored). Every gesture of a page, a list, a search, typing and a row's own keys held the main process 250 ms or less but these, ms (a frame is 16 ms, a wait feels slow from about 100 ms):
 
 | Gesture | held | Where it goes |
 |---|---|---|
@@ -3331,15 +3331,15 @@ The whole catalogue at 1,002,812 blocks, grown from showoff with its last 100 Hi
 
 Parts 19 and 20 (built after this run) take the Calendar's days and the calendar check out of every write under a day; a million was not run again after them.
 
-**At 500k the same night** (`500k-ea15b-found`, ae275308's build, 100 History versions, every changed file read in the jobs process to put E102's question; no file was found apart), past 250 ms, against the night of 2026-11-27: taken: a word 2,173 (145; E103), open, index built 1,387 (1,394), open, index kept 1,174 (1,584), taken: a tag deleted 653 (592), a second computer joins 553 (415), delete the tag on the most rows 478 (603), the Graph 442 (446), paste a thousand rows 364 (409), the delete's after 343 (343), a live reload 342 (387). A page, Home and typing in the node many values name are under 250 (1,151, 822 and 5,759 the night before).
+**At 500k the same night** (`500k-ea15b-found`, 5bf2f4fd's build, 100 History versions, every changed file read in the jobs process to put E102's question; no file was found apart), past 250 ms, against the night of 2026-11-27: taken: a word 2,173 (145; E103), open, index built 1,387 (1,394), open, index kept 1,174 (1,584), taken: a tag deleted 653 (592), a second computer joins 553 (415), delete the tag on the most rows 478 (603), the Graph 442 (446), paste a thousand rows 364 (409), the delete's after 343 (343), a live reload 342 (387). A page, Home and typing in the node many values name are under 250 (1,151, 822 and 5,759 the night before).
 
 ### E102 — After a live reload at a million the idle check finds a file apart and renders everything on the main process *(high at a million; fixed 2026-11-30: the check read two moments of the index)*
 
 Found 2026-11-28 by the million's catalogue: the live reload (the catalogue page's heading a word longer, outside Aleph) read the file in the jobs process (the file is past `FOUND_JOB_BYTES`), and the idle check 40 s later said `the idle check found the index and the files apart (library/2026-10.org differs from its render); everything is rendered`: `checkFull` rendered the whole folder on the main process, 13.4 s. The same gesture at 9,847 and 28,397 blocks (four runs today) found nothing apart; `found-reload.test.ts` holds a reload read in the jobs process to a full render equal to the files. At a million the reload came after the catalogue's large writes and the rename catch-up of the node many values name, whose holders fill the Library's months. **To find**: what differed, from the file and a render of the index at that point. **Fix** directions, apart from the cause: the job names every file apart, and the heal renders those files alone, in the jobs process, as a large save does.
 
-**Captured, 2026-11-29** (`1m-ea15b-e102`, main at 95808d7c with a throwaway capture: when the check finds a file apart, the job saves its render and the session saves the file and Aleph's last-written copy). It met E102 again, the same file. The file on disk and the last-written copy are the same bytes, and their blob is the file's record. The job's render differs from them by one line out of 1.4 million: the catalogue page's heading without the word the live reload added outside Aleph. The log in order: the rename's catch-up ended (23:50:34), History packed, the reload read the file by heading in the jobs process (23:51:43, `1 headings and 0 lists written, 1 headings changed outside`), the save after it found `nothing to write` (857 ms, 1 block named, 1 file rendered), and 35 s later the job's check, over its own read-only connection, rendered the heading without the word. So the reload took the file as current and wrote the heading; the main process's writer saw the new text; the check's connection did not. Two causes fit: the reload's write sits in a transaction the main connection hasn't committed (a second connection can't see it), or a write between 23:51:44 and 23:52:19 put the old text back. The second would mean the heal wrote the old heading over the change from outside (LR1). The catalogue works on a copy of the grown folder and deletes it, so what the heal wrote is gone. **Next**: the capture renders the file on the main connection too, beside `db.inTransaction`, at the moment the check reports; a run with it meets E102 or E107 (run 2 of the night met E107 first).
+**Captured, 2026-11-29** (`1m-ea15b-e102`, main at 52968b04 with a throwaway capture: when the check finds a file apart, the job saves its render and the session saves the file and Aleph's last-written copy). It met E102 again, the same file. The file on disk and the last-written copy are the same bytes, and their blob is the file's record. The job's render differs from them by one line out of 1.4 million: the catalogue page's heading without the word the live reload added outside Aleph. The log in order: the rename's catch-up ended (23:50:34), History packed, the reload read the file by heading in the jobs process (23:51:43, `1 headings and 0 lists written, 1 headings changed outside`), the save after it found `nothing to write` (857 ms, 1 block named, 1 file rendered), and 35 s later the job's check, over its own read-only connection, rendered the heading without the word. So the reload took the file as current and wrote the heading; the main process's writer saw the new text; the check's connection did not. Two causes fit: the reload's write sits in a transaction the main connection hasn't committed (a second connection can't see it), or a write between 23:51:44 and 23:52:19 put the old text back. The second would mean the heal wrote the old heading over the change from outside (LR1). The catalogue works on a copy of the grown folder and deletes it, so what the heal wrote is gone. **Next**: the capture renders the file on the main connection too, beside `db.inTransaction`, at the moment the check reports; a run with it meets E102 or E107 (run 2 of the night met E107 first).
 
-**Found and fixed, 2026-11-30** (`1m-ea15b-e102c`, the capture with the main connection's render). It met E102 again, the same file, the same line. The main connection's render, the file on disk and the last-written copy are the same bytes: the main process had the reload's word, and the heal wrote nothing wrong. Only the job's render lacked it. The cause is the job's two reads: it rendered the files (tens of seconds at a million) and then read the files' records, each in a read of its own. The reload landed between them, moving the heading and the record together: the render from before, the record from after. The session discards a check that a save overtook (`saveGen`), and a reload's landing moves no `saveGen`, so it trusted the answer and rendered the whole folder (13.4 s). The same run caught the tear across a save too (`calendar/2026-09.org`, 36 characters short of a save made during the render), which the session discarded as it should. The render's length is why only a million met it: about a second at 28k. **Fix**: the job's render and records are read in one read transaction (`check-job.ts`); `idle-check.test.ts` lands a reload's write between the two reads, which failed before. What it costs: during a check the index's write-ahead log can't be checkpointed past the job's moment, so it grows with the writes made meanwhile, until the first checkpoint after the check ends. **Run at a million with the fix** (`1m-ea15b-e102fix`, 03e23ea3): the reload's check found nothing apart; the run met E108.
+**Found and fixed, 2026-11-30** (`1m-ea15b-e102c`, the capture with the main connection's render). It met E102 again, the same file, the same line. The main connection's render, the file on disk and the last-written copy are the same bytes: the main process had the reload's word, and the heal wrote nothing wrong. Only the job's render lacked it. The cause is the job's two reads: it rendered the files (tens of seconds at a million) and then read the files' records, each in a read of its own. The reload landed between them, moving the heading and the record together: the render from before, the record from after. The session discards a check that a save overtook (`saveGen`), and a reload's landing moves no `saveGen`, so it trusted the answer and rendered the whole folder (13.4 s). The same run caught the tear across a save too (`calendar/2026-09.org`, 36 characters short of a save made during the render), which the session discarded as it should. The render's length is why only a million met it: about a second at 28k. **Fix**: the job's render and records are read in one read transaction (`check-job.ts`); `idle-check.test.ts` lands a reload's write between the two reads, which failed before. What it costs: during a check the index's write-ahead log can't be checkpointed past the job's moment, so it grows with the writes made meanwhile, until the first checkpoint after the check ends. **Run at a million with the fix** (`1m-ea15b-e102fix`, 3ea3144e): the reload's check found nothing apart; the run met E108.
 
 ### E103 — The second computer taking a typed word held its main process 8.4 s at a million *(improved 2026-12-02: the role's hand-over holds no process for git, and an open moves no role; the window's own reads after a typed word still hold up to 2.4 s at a million)*
 
@@ -3347,7 +3347,7 @@ Found 2026-11-28 by the million's catalogue: `taken: a word` held 8,397 ms while
 
 **Cause, found 2026-12-01** (`docs/plans/e103-role-handover.md`). The role moved during the gesture because the second computer's window opened on the Calendar, whose `get_or_create_today` made today's page, and every write inside a window's call counted as your gesture: the untouched computer pulled the role, the typed word pulled it back. Each hand-over then held both main processes for git. The computer giving the role up wrote its month's bundle with `spawnSync` (`bundle` 8,071 ms at a million) and renamed it in with `renameSync` (285 ms). The one taking it fetched the bundle with `spawnSync` too (39.6 s at 500k). **Correction**: this entry said that fetch ran off the main process. It ran on it: the role's `devices` scope reads 42.9 s at 500k, and `held` reported 2,173 ms only because the probe's reset lands between two synchronous steps of a block ("The probe's own gaps"). The computer taking the role also read and copied every file the last writer named, whole, on its main process: 193 ms of reads and 315 ms of copies at 500k, Library months of 18 to 86 MB. The plan inferred that the first computer's own yield at a million had held it about two minutes; "before" below does not confirm it: its yields held 3.2 and 3.7 s.
 
-**Fixed in part, 2026-12-02** (branch `e103`: 96448d9f the probe, 7195092f History, cda1143f the role in phases, 0196ee6d the taker's reads, 6957a57d gestures). The role passes in phases: the computer giving it up lands its last writes through the saves and the catch-up it runs every day, then seals its files while History commits and writes the month's bundle in a child process, and gives the role up once the version is named, or past two minutes with the version named so far. The computer taking it asks History at once and reads the folder's copy in a child process while the role waits, and reads no file its index records as named. Only a write of yours moves the role (`isGesture`). A read of changed files still in the jobs process at a hand-over is not waited for: the save lands past it and the read's older answer is dropped. In the two-minute cap's case, the tenure can end between the bundle's last check and its rename landing a moment later: a narrow window, accepted (the coordinator's word, 2026-12-01).
+**Fixed in part, 2026-12-02** (branch `e103`: f27c2211 the probe, 1b23dc48 History, 12fac2b6 the role in phases, a3a11ba6 the taker's reads, cc6d7d3e gestures). The role passes in phases: the computer giving it up lands its last writes through the saves and the catch-up it runs every day, then seals its files while History commits and writes the month's bundle in a child process, and gives the role up once the version is named, or past two minutes with the version named so far. The computer taking it asks History at once and reads the folder's copy in a child process while the role waits, and reads no file its index records as named. Only a write of yours moves the role (`isGesture`). A read of changed files still in the jobs process at a hand-over is not waited for: the save lands past it and the read's older answer is dropped. In the two-minute cap's case, the tenure can end between the bundle's last check and its rename landing a moment later: a narrow window, accepted (the coordinator's word, 2026-12-01).
 
 Measured with `audit/take.spec.ts`'s two new cases, on folders grown with `--history 100` (at a million `--history 30`: the grow with 100 ran out of node's 4 GB heap, 2026-12-02), each case a note typed in the window of the computer about to take the role. The longest hold of each main process from the note to the taker's "writes the files" line, giving up / taking, before and after; the hand-over's time from the note to that line:
 
@@ -3372,7 +3372,7 @@ The whole take probe at 100k after the fix (`e103-after-100k-all`), against 2026
 
 Found 2026-11-28 by the million's catalogue: the relaunch held 2,579 ms: part 6's settle of the fields the last session logged (`fields_owed`), after the tag deleted from 45,901 rows, ran `UPDATE block_properties SET source = 'adhoc' … fields_owed` 1,014 ms and its `DELETE` 537 ms; and the first page's inverse relations settled the Map's pins, 45,901 logged notes in 46 chunks (part 15), 706 ms in that one call. **Fix** directions: the owed fields settled a chunk a turn, or during the session after a large write; the pins' settle a chunk a turn.
 
-**Improved 2026-12-02** (`docs/plans/e104-relaunch-fields-owed.md`, branch `e104`: e5710bc5 the pins, 1ab84e40 the settle by chunks, 2efdd01a and 504a8610 the turns, 34067ea0 and 7657e774 the probe). Two halves. The Map's pins hear a field's source only when it turns to or from `trashed`, the one source they read (migration v49): the settle's 144,722 rows turned from `tag` to `adhoc` log nothing for them, and the first page's 706 ms is gone. And an open that owes more than a turn (1,000 logged nodes, or a logged tag) settles them before it serves, a chunk a turn on the main process, each in its own transaction, the window showing its opening card meanwhile (`open-settle.ts`); the first turn runs inside the open, and the open after the last turn runs a task later. `open-settle.test.ts` holds the turns, `kept-index.test.ts` the index they leave, `fields-owed.test.ts`'s walk the settle in chunks of one to three nodes.
+**Improved 2026-12-02** (`docs/plans/e104-relaunch-fields-owed.md`, branch `e104`: 0bb4192e the pins, 93c21368 the settle by chunks, 067ff6bb and 6df46c52 the turns, b42914c4 and 2d6490c7 the probe). Two halves. The Map's pins hear a field's source only when it turns to or from `trashed`, the one source they read (migration v49): the settle's 144,722 rows turned from `tag` to `adhoc` log nothing for them, and the first page's 706 ms is gone. And an open that owes more than a turn (1,000 logged nodes, or a logged tag) settles them before it serves, a chunk a turn on the main process, each in its own transaction, the window showing its opening card meanwhile (`open-settle.ts`); the first turn runs inside the open, and the open after the last turn runs a task later. `open-settle.test.ts` holds the turns, `kept-index.test.ts` the index they leave, `fields-owed.test.ts`'s walk the settle in chunks of one to three nodes.
 
 Measured with `audit/relaunch.spec.ts` (`e104-<size>`, a scratch build with the model set aside, folders grown from `~/.aleph-budgets/small`), the launch after the largest tag is deleted. The hold is the main process's longest; a frame is 16 ms, a wait feels slow from about 100 ms. "Before" is the last measure of the same launch (EA15b).
 
@@ -3432,9 +3432,9 @@ The statements of `open, index kept` stay at 1,221 and 1,259, and `open, index b
 
 ### E107 — A rename's catch-up at a million can run the main process out of memory *(improved 2026-12-01, 2026-12-02 and 2026-12-03: no quit at a million; a large month lands at most four times, from its parts, a chunk at a time; heap peak 1,823 MiB, from 2,564)*
 
-Found 2026-11-30 by the million's catalogue (`1m-ea15b-e102b`, main at c347a395): 28 minutes in, during the catch-up of the rename of the node many values name, the app quit with SIGABRT; the crash report's faulting thread is a `WorkerThread` of the main process, in `node::OOMErrorHandler`. The main thread and its worker threads share one V8 heap cage of 4,192 MB (EA15a). The catch-up's last line: `rendered 108 of its holders in 173 ms (2 files ahead, 280.8 M characters)`, the rendered text held in the writer until its landing (`unsaved`). Landings came steadily, one every 1.4 s. The run before it on the same grown folder (`1m-ea15b-e102`) reached the same 280.8 M characters ahead and lived, as did the night of 2026-11-28's: one run in three, at the edge. **To find**: what the main process holds at that point (the files ahead as strings, the copies a landing stages, the save thread's share), from a heap snapshot or `process.memoryUsage()` at each step. **Fix** directions: the steps stop rendering ahead past a size in characters, landing first; a file ahead held as its parts once; the landing's render staged in the jobs process, as a large save is.
+Found 2026-11-30 by the million's catalogue (`1m-ea15b-e102b`, main at cf3e0f99): 28 minutes in, during the catch-up of the rename of the node many values name, the app quit with SIGABRT; the crash report's faulting thread is a `WorkerThread` of the main process, in `node::OOMErrorHandler`. The main thread and its worker threads share one V8 heap cage of 4,192 MB (EA15a). The catch-up's last line: `rendered 108 of its holders in 173 ms (2 files ahead, 280.8 M characters)`, the rendered text held in the writer until its landing (`unsaved`). Landings came steadily, one every 1.4 s. The run before it on the same grown folder (`1m-ea15b-e102`) reached the same 280.8 M characters ahead and lived, as did the night of 2026-11-28's: one run in three, at the edge. **To find**: what the main process holds at that point (the files ahead as strings, the copies a landing stages, the save thread's share), from a heap snapshot or `process.memoryUsage()` at each step. **Fix** directions: the steps stop rendering ahead past a size in characters, landing first; a file ahead held as its parts once; the landing's render staged in the jobs process, as a large save is.
 
-**Measured, 2026-11-30** (`1m-e107mem`, main at ab316f58, a scratch build
+**Measured, 2026-11-30** (`1m-e107mem`, main at 9dc4cd35, a scratch build
 logging `process.memoryUsage()` at each of the catch-up's 529 steps, never
 committed): this run lived. The catch-up took 2 min 8 s (17:16:31 to
 17:18:39). The main thread's heap rose from 91 MB to a peak of 2,976 MB of
@@ -3452,7 +3452,7 @@ holders it changes, the file ahead held cut by heading (part 1b's
 the month's size. The other two directions above hold memory down without
 removing the whole-file render, and are dropped.
 
-**Improved 2026-12-01** (`docs/plans/e107-catch-up-memory.md`, merged as dc731875: a step renders the pages its holders sit in, a month is joined once at its landing, one large month is held at a time, and a step stops before its pages pass 4 M characters). Measured with the rename probe's heap sampler (MiB, peak used):
+**Improved 2026-12-01** (`docs/plans/e107-catch-up-memory.md`, merged as 11ecd983: a step renders the pages its holders sit in, a month is joined once at its landing, one large month is held at a time, and a step stops before its pages pass 4 M characters). Measured with the rename probe's heap sampler (MiB, peak used):
 
 | Blocks | Before | After | Gate |
 |---|---|---|---|
@@ -3476,7 +3476,7 @@ At a million the landings fell from 39 to 11, and the edit's end to the last lan
 
 **A month landed from its parts, 2026-12-03** (macedotavares/aleph-backlog#1304, the finish-line run's abort below). The crash report's faulting thread was a worker of the main process reading a message the main thread sent it (`MessagePort::OnMessage`, `ValueDeserializer::ReadValue`, then V8's `OOMErrorHandler`): the save thread, handed a landing's month whole. Each landing of a large month made whole copies of it in the heap cage the main thread and its workers share: the writer joined the month's text and its pages into a new string (2 bytes a character, its cut beside it), the save thread took that string in one message and made its own copy to encode, and History kept the text of every month the catch-up landed until the catch-up's end. Now a landing takes the month as its parts, never joined: the spans of the text the writer holds between the pages, and the pages (`HeldFile.taken`, `org-sync/text-parts.ts`). The save thread writes the month's file and Aleph's copy from them a chunk at a time, 1 Mi characters at most, each chunk sent once the one before is written, and hashes the blob id from the file written (`SaveBytes.writeParts`, `parts-file.ts`); a save that lands at once writes them the same way on the main process (`writePartsSync`). History takes the landed months from Aleph's copies once the catch-up ends, as it takes a large save's, and git hashes each copy where it lies, scanned in the jobs process (`catchUp`, `LastWritten.fileOf`): no heap holds a month for it. A landing holds a chunk of a month at once, at every size.
 
-Measured with the rename probe, one run each on this Mac (another session's work beside it), before (main at 4a81158d), after the landing from parts (28e1251d) and after History's version from the copies (832a92f9). The million is grown from the finish-line run's source, as that run's was (1,002,272 blocks, 112,968 holders, October 164.8 MiB, November 116.2 MiB); the 500k from the current showoff (500,719 blocks, 6,512 holders, November 42.9 MiB). The probe's MB are MiB.
+Measured with the rename probe, one run each on this Mac (another session's work beside it), before (main at 3a04011f), after the landing from parts (823048e3) and after History's version from the copies (8fdd7250). The million is grown from the finish-line run's source, as that run's was (1,002,272 blocks, 112,968 holders, October 164.8 MiB, November 116.2 MiB); the 500k from the current showoff (500,719 blocks, 6,512 holders, November 42.9 MiB). The probe's MB are MiB.
 
 | Blocks | Heap peak, MiB | Heap after the last landing, highest, MiB | Steps over 50 ms (slowest) | Landings on the main process | First step to last landing |
 |---|---|---|---|---|---|
@@ -3489,7 +3489,7 @@ What stays. The peak at a million now comes between two of October's landings, i
 
 ### E108 — With E102's fix, the main process sends a graph change every 6 s after gestures at a million *(closed 2026-11-30: the run's build kept the search model; the harness now refuses one)*
 
-Found 2026-11-30 by the first million run with E102's fix (`1m-ea15b-e102fix`, 03e23ea3): 20 of the 27 `<gesture>, after` steps ran to the harness's 300 s cap (none in the three runs before), and the run took 2.5 h where they took 57 min. In each, the main process sent `aleph:graph-changed` about once per watch poll (52 sends of about 200 bytes in `Enter, a new row, after`; none in `1m-ea15b-e102c`), and the window answered each with a `made_under` read (400 calls in the run; 12 to 14 in each run before). The only code between the two builds is E102's fix, which holds the check job's read open for its whole render; one run, so not yet proof. Ruled out: a checkpoint that blocks writers (both are PASSIVE); `made_under` failing (it follows the sends). **To find**: what each send names and which write makes it, at a million (or at 28k, if it shows there); then whether a long reader elsewhere (the read thread, the semantic index) makes it too.
+Found 2026-11-30 by the first million run with E102's fix (`1m-ea15b-e102fix`, 3ea3144e): 20 of the 27 `<gesture>, after` steps ran to the harness's 300 s cap (none in the three runs before), and the run took 2.5 h where they took 57 min. In each, the main process sent `aleph:graph-changed` about once per watch poll (52 sends of about 200 bytes in `Enter, a new row, after`; none in `1m-ea15b-e102c`), and the window answered each with a `made_under` read (400 calls in the run; 12 to 14 in each run before). The only code between the two builds is E102's fix, which holds the check job's read open for its whole render; one run, so not yet proof. Ruled out: a checkpoint that blocks writers (both are PASSIVE); `made_under` failing (it follows the sends). **To find**: what each send names and which write makes it, at a million (or at 28k, if it shows there); then whether a long reader elsewhere (the read thread, the semantic index) makes it too.
 
 **Found, 2026-11-30** (from the four runs' results, with no new run). The run's build held the search model, so the semantic index made its first build of a million blocks through the whole catalogue: 23,681 s of its process's CPU in the run, about 2.8 cores in every `<gesture>, after` step. Each of the three runs before spent 0 s there: their builds had the model moved out. Each of the index's passes ends with a change set naming `meaning` and the Related page on screen (`sendMeaning`, 203 bytes), and every send in the 20 steps is that size: 52 in the first (about 6 s apart), 14 to 17 in each of the others (about 20 s apart). The window answers a change set naming any global by forgetting what a row made under a block takes and reading the latest 16 again (`forgetMadeUnder`, `src/lib/child-tags.ts`): one `made_under` call a send, one to one in every step. No step found 1.5 s of quiet, so each ran to its cap. How the model stayed in: each night's script moved `Contents/Resources/models` out of its fresh build to one folder, `models-out`, its errors hidden. The first move made the folder, the second put the model inside it, and the fourth, run 4's own build, found `models-out/models` there and failed (`Directory not empty`, reproduced in a scratch folder). E102's fix is clear of it: no send in the 20 steps is of another size, and the main process's own work in them (the watch poll, History's commit, two idle checks) is the work of the runs before. The night of 2026-11-28 (`1m-nosnap`) ran a build with the model: about 20,000 s of the index's CPU while the harness waited for it, and settles of 28 s once it was done. Run 4's gesture times don't compare with the other runs': the index shared the CPU with them. **Fixed in the harness**: with `AUDIT_INDEX_MINUTES=0` it refuses a build that holds the model, as `pnpm test:budgets` did (`audit/model.ts`, `docs/testing.md`). **Seen beside it**, small and left as is: `forgetMadeUnder` forgets on `meaning`, `days` and `clippings`, and none of the three changes what a row made under a block takes. Each costs one `made_under` read of up to 16 ids, about 0.2 ms on the main process; while the semantic index builds, one a pass.
 
@@ -3504,8 +3504,8 @@ Found 2026-12-02 in E103's runs: after a note typed on a day, `list_calendar_day
 **Cause** (`docs/plans/calendar-days-list.md`). `set_block_note` writes the day's own `blocks` row, so the change set names the day in `blocks`. EA15b part 19 had stopped a write under a day from reading the days again, and kept the day's own row as a trigger: `useShowDays` registered every shown day as a block shown by its own row, and `landingFor` notified `days` for any change set naming one. Both hooks that read the list (`useCalendarDays` and `useDayYearCss`, in every window) then read the whole list 400 ms later, and the second computer did the same when it took the note. A write to a day's row, and a row that links to the day alone, did the same.
 
 **Fix, in three commits** (branch `calendar-days`):
-- `0e8a371e`: the days come by their own global alone. `ShownEntries.own` and `useShowDays` go. The drain names `days` for a list of the Calendar, a year or a month changing, and for a day's heading changing its date (the new raw kind `dayText`, only an edit outside Aleph makes it). `sameDays` compares the year too, so a month moved to another year outside Aleph shows its new year in the links to its days.
-- `151afb20`: the main process keeps the days (`services/days-kept.ts`): the years in the Calendar's order, each with its days. The first read runs on the search thread; after it, each change set names the years to read again (`daysIn`, at most 366 days a year). `list_calendar_days` answers from the kept list, and the past versions, the phone's snapshot and the tests keep the whole read.
+- `2bca7b06`: the days come by their own global alone. `ShownEntries.own` and `useShowDays` go. The drain names `days` for a list of the Calendar, a year or a month changing, and for a day's heading changing its date (the new raw kind `dayText`, only an edit outside Aleph makes it). `sameDays` compares the year too, so a month moved to another year outside Aleph shows its new year in the links to its days.
+- `9735156b`: the main process keeps the days (`services/days-kept.ts`): the years in the Calendar's order, each with its days. The first read runs on the search thread; after it, each change set names the years to read again (`daysIn`, at most 366 days a year). `list_calendar_days` answers from the kept list, and the past versions, the phone's snapshot and the tests keep the whole read.
 - the documents' commit: this entry, the plan's Built section and `docs/engine.md`.
 
 **Measured** with the take probe's `note`, `role-there` and `role-back` cases (`days-after-<size>`, a scratch build with the model set aside, folders grown from `~/.aleph-budgets/small` with no History). In every case, on both computers, at every size, no `ipc:list_calendar_days` scope and no `list_calendar_days` call:
@@ -3528,7 +3528,7 @@ The relaunch probe at a million (`days-relaunch-1m`, quiet launches, 9.1 min), w
 
 E104's relaunch read the list in 255 and 324 ms on the main process; the same call now takes 126 ms of wall time and holds none of its SQL on the main process. The main heap is 22.5 MB, 7.1 MB over E104's 15.4. The plan's target for the main process's own time at `ipc:list_calendar_days` (20 ms at a million) cannot be read from the audit's scope: that scope spans the wait for the thread (128 ms), since the handler is asynchronous. The main-process profile of the two quiet launches puts `calendarDays` and `daysOfYears` at 0.8 and 0.7 ms of JavaScript. The two copies of the list (the thread's message in, the answer to the window out) are native work the profile does not split; the plan's bench measured them at 6 to 13 and 4 to 8 ms for 27,757 days. So the 20 ms target is likely met and is not measured as one number. The 5 and 10 ms targets for 28k to 500k have no probe that reads the days again: a read happens only at a window's open or a day's making, and no case here makes one.
 
-**Budgets**: `pnpm test:budgets` ran on the scratch build (25.6 and 25.8 min for the small and the grown workspace, 51.4 min in all, 2026-12-02) and exited 1 with 10 failures. None names the Calendar's days: `list_calendar_days` is called twice at `open, index built` and once at `open, index kept`, as before, and in no other gesture. The same gestures on a build of the commit before this work (main at 27389b3c) show the failures that are not the days': `redo` renders 1,047 at the grown size against a ceiling of 965, the same count on main; the tag-extends walk in `delete the tag on the most rows` and `undo the tag deleted` reads `blocks` whole (4 failures), on main too; `undo the tag deleted` writes 10 files against 9 (163 and 164 files listed on the two builds). Two gestures could not be set against main: `the end of a node many values name` (calls 89 and trips 75 against ceilings of 64 and 56, 2 failures) and `open, index kept` at the grown size (1,259 statements against a ceiling of 1,197; the small size reads 1,221 here and 1,222 on main). Main's run did not reach them: someone quit the app by its bundle id four times during its two attempts, which closes every Aleph on the Mac, scratch builds included. No count of any days gesture rose. Counts under their ceilings are the run's notes (`audit/results`, `budget-small.json`, `budget-grown.json`), for the main session's next `--set`.
+**Budgets**: `pnpm test:budgets` ran on the scratch build (25.6 and 25.8 min for the small and the grown workspace, 51.4 min in all, 2026-12-02) and exited 1 with 10 failures. None names the Calendar's days: `list_calendar_days` is called twice at `open, index built` and once at `open, index kept`, as before, and in no other gesture. The same gestures on a build of the commit before this work (main at 9e0857ab) show the failures that are not the days': `redo` renders 1,047 at the grown size against a ceiling of 965, the same count on main; the tag-extends walk in `delete the tag on the most rows` and `undo the tag deleted` reads `blocks` whole (4 failures), on main too; `undo the tag deleted` writes 10 files against 9 (163 and 164 files listed on the two builds). Two gestures could not be set against main: `the end of a node many values name` (calls 89 and trips 75 against ceilings of 64 and 56, 2 failures) and `open, index kept` at the grown size (1,259 statements against a ceiling of 1,197; the small size reads 1,221 here and 1,222 on main). Main's run did not reach them: someone quit the app by its bundle id four times during its two attempts, which closes every Aleph on the Mac, scratch builds included. No count of any days gesture rose. Counts under their ceilings are the run's notes (`audit/results`, `budget-small.json`, `budget-grown.json`), for the main session's next `--set`.
 
 **Other holds still in those windows** (each run's scopes over 100 ms; a scope's time is its wall time, and the longest hold is the number above):
 - `ipc:execute_search_query`: 401 to 421 ms at 500k, 842 to 2,441 ms at a million, once in each case (`execute_search_query` was 263 to 511 ms in E103's runs). It has no entry of its own yet: it is the main session's to file.
@@ -3543,7 +3543,7 @@ E104's relaunch read the list in 255 and 324 ms on the main process; the same ca
 
 ### E111 — At a million, a typed word's first change on screen comes 572 to 664 ms after its key *(open; filed on #172, 2026-12-04)*
 
-Found 2026-12-04 by the finish-line run (`1m-finish-2`, main at 0c48736b). "Type a word" answers 572 ms after its key and "type a word in a node many values name" 664 ms, against the 250 ms bound. The main process held 35 and 41 ms. The report's one large call in each is `execute_search_query` (2 calls, 859 ms and 1,302 ms), the call #172 holds. With `suggestd` paused, "type a word" answered 273 ms after its key and its felt time was 2,981 ms (625 ms in the full run). Comment on #172 with these numbers; no new item.
+Found 2026-12-04 by the finish-line run (`1m-finish-2`, main at 9e2c4ac9). "Type a word" answers 572 ms after its key and "type a word in a node many values name" 664 ms, against the 250 ms bound. The main process held 35 and 41 ms. The report's one large call in each is `execute_search_query` (2 calls, 859 ms and 1,302 ms), the call #172 holds. With `suggestd` paused, "type a word" answered 273 ms after its key and its felt time was 2,981 ms (625 ms in the full run). Comment on #172 with these numbers; no new item.
 
 ### E112 — Tag a row, undo and redo hold the main process 1.2 to 1.4 s at a million *(open; macedotavares/aleph-backlog#1315)*
 
@@ -3585,7 +3585,7 @@ Found 2026-12-04 in every run of the night (pass 1 at 00:03:49, the probes at 01
 
 Added 2026-12-06 with #1378 ([plan](plans/seeded-apart-rejoin.md)). The rejoin (`document/rejoin.ts`) builds the joined document in the jobs process: the base's packs and the other devices' logs read into a second store, then one pass over all 4,096 buckets, each forked at the seed's frontiers, its own changes merged three ways into the joined one, and the differing names collected. Its landing in the index is in proportion to what differs from the old document, a part a step through the take line, as any large take. The poll adds reads while a computer waits or is apart: the wait for the base reads `baseState` and the device files once a second for at most two minutes (`base-wait.ts`), and the session's `rejoinDue` reads `baseState` once a role tick (0.41 ms measured on the live folder, 2026-12-06). Neither the rejoin at 100k and a million blocks nor its landing is measured yet: #1368 measures them.
 
-Measured 2026-12-07 (main at 0fd9841d, `audit/seed-and-rejoin.spec.ts`, labels `dv-100k` and `dv-1m`, the runner of [the plan](plans/save-path-timings.md), 10:05 to 10:35, the scratch build's model set aside, folders grown with `pnpm grow-workspace` and no History). The user's Aleph stayed open beside it. Past a fifth of a core in the 10 s samples: WindowServer (43 samples, at most 47%), a Dia browser and its renderer (21 samples, at most 115%), Dropbox (12 samples, at most 82%), Microsoft Defender (6 samples, at most 28%) and Spotlight's import (2 samples, at most 61%). Free and inactive memory fell to 2.5 GB at its lowest, during the million's first open.
+Measured 2026-12-07 (main at 734c39f0, `audit/seed-and-rejoin.spec.ts`, labels `dv-100k` and `dv-1m`, the runner of [the plan](plans/save-path-timings.md), 10:05 to 10:35, the scratch build's model set aside, folders grown with `pnpm grow-workspace` and no History). The user's Aleph stayed open beside it. Past a fifth of a core in the 10 s samples: WindowServer (43 samples, at most 47%), a Dia browser and its renderer (21 samples, at most 115%), Dropbox (12 samples, at most 82%), Microsoft Defender (6 samples, at most 28%) and Spotlight's import (2 samples, at most 61%). Free and inactive memory fell to 2.5 GB at its lowest, during the million's first open.
 
 | | 100k | a million |
 |---|---|---|
@@ -3606,11 +3606,11 @@ Measured 2026-12-07 (main at 0fd9841d, `audit/seed-and-rejoin.spec.ts`, labels `
 - Memory: pass. The heaps held alive stay under 40 MB after the rejoin, the jobs process peaks at 719 MB, and no process quit.
 - The poll: `baseState()` reads in under 2 ms at both sizes, a count of files that does not grow with blocks.
 - Since #1390 (2026-12-07, [plan](plans/seeding-rejoin-follow-ups.md)) a lineage's `seededAt` marks its seed's start: the probe reads each seed's end from the line `[document] seeded its document: <n> buckets`.
-- Since #1392 the wait's poll also lists the other devices' logs past a whole base, and asks for a base or a log kept online only at most once a minute a file (`askAway`). The work added per poll is a listing of the logs' months, which does not grow with blocks; the devices probe's re-run at 10k and 100k ran on 2026-12-07 (main at 17d88eff, labels `dv-10k` and `dv-100k`, the scratch build's model set aside, the Mac quiet, 19:08 to 19:12) and held every figure of E121 and E122 at 100k within a few percent: the first open 19,700 ms (19,616 before), the seed 15,543 ms (15,479), the base 89 ms (83), a new computer's join 28,181 ms busy with the main process held 110 ms (28,551 and 113), the seed apart 15,570 ms with a longest hold of 29 ms (15,513 and 30). The rejoin took 8.5 s to import and 0.69 s to land (a longest hold of 220 ms), wrote 1,037 names and left no operation pending. `baseState` took 0.38 ms at the median at 100k. The writes while apart still hold 1,066 ms (E122's miss, #1415). Both sizes ended with the computers converged. The million was not re-run.
+- Since #1392 the wait's poll also lists the other devices' logs past a whole base, and asks for a base or a log kept online only at most once a minute a file (`askAway`). The work added per poll is a listing of the logs' months, which does not grow with blocks; the devices probe's re-run at 10k and 100k ran on 2026-12-07 (main at 883ffb80, labels `dv-10k` and `dv-100k`, the scratch build's model set aside, the Mac quiet, 19:08 to 19:12) and held every figure of E121 and E122 at 100k within a few percent: the first open 19,700 ms (19,616 before), the seed 15,543 ms (15,479), the base 89 ms (83), a new computer's join 28,181 ms busy with the main process held 110 ms (28,551 and 113), the seed apart 15,570 ms with a longest hold of 29 ms (15,513 and 30). The rejoin took 8.5 s to import and 0.69 s to land (a longest hold of 220 ms), wrote 1,037 names and left no operation pending. `baseState` took 0.38 ms at the median at 100k. The writes while apart still hold 1,066 ms (E122's miss, #1415). Both sizes ended with the computers converged. The million was not re-run.
 
 ### E122 — A computer's first document at scale: its seed, the base it writes, and a new computer's join *(measured 2026-12-07; misses: the writes on the computer apart hold 1,070 ms at 100k and 17,522 ms at a million; #1368)*
 
-Measured in the same run as E121 (main at 0fd9841d, labels `dv-100k` and `dv-1m`). The probe's first four steps: a first computer opens the folder with no index and no document, seeds its document and writes the workspace's base; a new computer opens the folder and joins that base; with the base taken out of the folder, a third computer finds other devices and no base, and seeds a document of its own (the issue's case); that computer then writes apart, a note and a paste of 100 rows at the busiest page's end, while the first computer pastes 1,000 rows at the same place (E113's paste). The rejoin that follows is E121's.
+Measured in the same run as E121 (main at 734c39f0, labels `dv-100k` and `dv-1m`). The probe's first four steps: a first computer opens the folder with no index and no document, seeds its document and writes the workspace's base; a new computer opens the folder and joins that base; with the base taken out of the folder, a third computer finds other devices and no base, and seeds a document of its own (the issue's case); that computer then writes apart, a note and a paste of 100 rows at the busiest page's end, while the first computer pastes 1,000 rows at the same place (E113's paste). The rejoin that follows is E121's.
 
 | | 100k | a million |
 |---|---|---|
@@ -3645,7 +3645,7 @@ model back. Pass 1 ran twice. Its second run is whole, and so is pass 2, so
 EA15's measuring is complete, with one exception: the Cancel step failed inside
 the full run (E119) and passed when run alone.
 
-**First attempt, main at 50e0d4f6 (2026-12-03, 17:27 to 20:07).** Pass 1
+**First attempt, main at 36f73a9d (2026-12-03, 17:27 to 20:07).** Pass 1
 aborted at 17:55:44 at its 36th step (SIGABRT, V8's `OOMErrorHandler` in a
 worker thread), 40 s into a rename's catch-up that the typed word in a node many
 values name started, during "paste a thousand rows". Filed as
@@ -3654,7 +3654,7 @@ a chunk at a time). Pass 2 ran whole in that attempt, and its numbers stand
 below. The Mac ran that attempt with macOS's `suggestd` holding a whole core
 (98%) and VS Code 40%, which share the CPU with the app.
 
-**Pass 1, second run (main at 0c48736b, with E107's fix, 23:58 to 01:04, 66
+**Pass 1, second run (main at 9e2c4ac9, with E107's fix, 23:58 to 01:04, 66
 minutes, exit 0, label `1m-finish-2`).** No app quit and no window crashed. It
 holds 86 steps: 59 gestures and 27 `<gesture>, after` steps (a gesture's later
 work). One step failed: Cancel, inside "a second computer" (below). `suggestd`
@@ -3807,7 +3807,7 @@ live heaps (821 MB and 203.9 MB) replace it, is the user's call; #159 counts the
 heap. The first attempt's highest live heaps were main 176.8 MB and window 204 MB,
 read before the paste step it never reached.
 
-**The budgets on the two small workspaces, main at 0c48736b** (9,847 and 28,397
+**The budgets on the two small workspaces, main at 9e2c4ac9** (9,847 and 28,397
 blocks, 25.6 and 25.8 minutes, exit 1): 19 failures, all counts above ceilings,
 whole-table reads and one growth check; none is a run-time failure. They are on
 #175 as a comment, with the Cancel budget's (#1228) need of a workspace of 100,000
@@ -3855,7 +3855,7 @@ stay under 150 ms in most gestures in both runs (the misses above are the
 exceptions). The probe's relaunch on the kept index took 4,898 ms felt, the main
 process held 477 ms.
 
-**Pass 2, the semantic index** (the first attempt, main at 50e0d4f6, whole). The first
+**Pass 2, the semantic index** (the first attempt, main at 36f73a9d, whole). The first
 open with the model back: 362,155 ms felt, 2,875 ms longest main hold. The first
 build ran 120.6 minutes (18:05:03 to 20:06:02, less the 25 s the harness waits for
 quiet), with 19,787 s of CPU in the semantic index's process and 755.8 MB resident
@@ -4180,7 +4180,7 @@ after the write) and "edit a property's formula" (its column worked out again fo
 426 and the 1,276 nodes that have it, 1 statement and 20). No other entry of
 `audit/budgets.json` moved.
 
-**The tag gestures, measured again after #1526** (a scratch build of `dec5c158`, the
+**The tag gestures, measured again after #1526** (a scratch build of `152e4704`, the
 search model set aside, under the measuring lock, 2026-12-11 00:28 to 00:59). The
 lineage's triggers run inside every write that moves a tag, so the catalogue's tag
 gestures ran alone on both budget workspaces: "a tag", "delete the tag on the most
@@ -4247,7 +4247,7 @@ it, and a write with no time to wait reads for a quarter second at most
 the whole read ran 2 and 1. The total time is the same.
 
 **The gestures in the catalogue** (step 13, `audit/gestures.spec.ts`, after FX4's
-steps; a scratch build of `52160186` with the search model set aside, under the
+steps; a scratch build of `797fc0e9` with the search model set aside, under the
 measuring lock, the five steps alone on each budget workspace, 2026-12-11 12:33 to
 12:48). The set-up makes a row on the busiest day holding 200 number rows, each
 followed by a sentence reading it, "Audit line N {=[[…]]*2}"; the row is the page the
@@ -4403,7 +4403,7 @@ among a step's five slowest. The candidate's query plan reads `idx_bpv_date_day`
 
 **Finding, older than this item.** Part 4's step "a row written on the day" held the
 main process 523 ms in this run, past the 250 ms ceiling, where part 4's run measured
-74 ms. The same probe on the commit before #1587's feature (023e30f9, a folder grown
+74 ms. The same probe on the commit before #1587's feature (ac636201, a folder grown
 alike) held it 518 ms: whole reads of `blocks` (67 ms) and `placements` (39 ms) after
 the first write of the session, which no search makes.
 
@@ -4420,7 +4420,7 @@ Part 4's folder, grown before that day was added, held each year once. The grow 
 copies the year holding the most blocks into the years below the calendar's earliest,
 so no year is held twice (`test-support/grow-workspace.test.ts`).
 
-The probe at HEAD (e60ff952), the same build on both folders, 2026-12-16:
+The probe at HEAD (8e7b402f), the same build on both folders, 2026-12-16:
 
 | Folder | Blocks | "A row written on the day": longest hold | Statements | Whole reads |
 |---|---|---|---|---|

@@ -11,7 +11,7 @@ roots first, so the split resumes with no `ratchet:` commit. Scoped
 Nothing a person sees changes: no state, no motion, no string, no gesture.
 The cuts move types and one pure string function. No statement moves.
 
-## What the known list holds (step 0, measured 2026-12-07 on `5bd9bdfd`)
+## What the known list holds (step 0, measured 2026-12-07 on `2c0d2fde`)
 
 `pnpm depcruise` on main passes, and `.dependency-cruiser-known-violations.json`
 holds 261 entries with none stale: 162 `no-circular`, 81

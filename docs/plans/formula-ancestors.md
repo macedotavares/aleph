@@ -1,6 +1,6 @@
 # Formulas read the nodes above them: PARENT, ANCESTOR and node[@Field] (backlog #1576)
 
-Plan for `macedotavares/aleph-backlog#1576`. Planned 2026-12-16 on `claude/trusting-bell-j2qh2p` at c6865af (equal to `main`), root `package.json` version 0.1.74, `LOAD_VERSION` 40. Planner: Opus, high effort, in a cloud session, in place of the routing line's Fable, which was unavailable (it needed usage credits). Nothing was changed while planning but this file; a read-only probe of the statement the plan adds ran in the scratchpad (section 8).
+Plan for `macedotavares/aleph-backlog#1576`. Planned 2026-12-16 on `claude/trusting-bell-j2qh2p` at 4ed2a43 (equal to `main`), root `package.json` version 0.1.74, `LOAD_VERSION` 40. Planner: Opus, high effort, in a cloud session, in place of the routing line's Fable, which was unavailable (it needed usage credits). Nothing was changed while planning but this file; a read-only probe of the statement the plan adds ran in the scratchpad (section 8).
 
 Two answers were the user's (ASK FIRST, section 6), both given on 2026-12-16: 1, A, the link's rule; 2, yes, `#` opens the tags. The user accepted D2 and D3 the same day. Step 1 applies the first answer and step 5 the second. Every string in this plan is a draft: `docs/voice-and-words.md` says a cloud session drafts none and hands them to a session on the Mac, which passes them through the ux-writing skill before step 5.
 

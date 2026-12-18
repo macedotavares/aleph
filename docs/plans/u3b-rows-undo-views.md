@@ -22,7 +22,7 @@ under "As built".
 
 ## What the app does today
 
-Measured 2026-10-05 against the packaged app (build of d6c4044), with a
+Measured 2026-10-05 against the packaged app (build of 080445b), with a
 recorder that reads the outline on every animation frame. U1's inventory
 (`plans/ui-polish.md` §1) is the fuller picture; these are the rows U3b
 changes, re-measured after U3a.

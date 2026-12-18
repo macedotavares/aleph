@@ -2,7 +2,7 @@
 
 Backlog item `01a22f36-f418` (filing rows `01a22f39-…`). Desktop only. This is a backlog item outside the roadmap's stages, so the version doesn't change and the commit gets no tag.
 
-Measured for this plan on 2026-12-01, at commit `9f82d07a`:
+Measured for this plan on 2026-12-01, at commit `736fa8a5`:
 - The desktop typecheck passes (`pnpm typecheck`, exit 0).
 - Eight test files of the area pass: 127 tests in 157 s.
 - A scratch probe timed a selection's Delete and its undo at about 30,000 blocks (Appendix A). Today, 1,200 empty rows take 509 ms to delete and 535 ms to undo. 1,200 rows with text take 503 ms and 526 ms. The full check of whether a row is empty costs 6.5 µs a row, about 8 ms for 1,200 rows, and the cost was the same at 1,200 and at 31,000 blocks. For scale: a screen frame is 16 ms, a delay starts to feel slow at about 100 ms, and Aleph's target is 250 ms per gesture.
@@ -520,7 +520,7 @@ Built on branch `empty-rows` as one commit. Steps 1 to 10 as written, with these
 - **T3 goes through `trashBlock`.** `deleteRendering` only detaches a row with a second place or a link to it, so it never reaches the Trash's door for two of the five cases. T3 calls `trashBlock` for all five, which is where the rule lives.
 - **The random walks moved.** Two seeded walks in `outline-edit.test.ts` hold coverage counts ("met often enough"), and an empty row's delete no longer leaves a trashed row for the walk to pick later, so the walks' paths moved. Neither reported a difference between the window's lists and the main process's reads. The counts fell short (a link-alone count in the main walk; a refusal count in the configuration walk). The seeds are bumped as the file's earlier bumps were: the main walk to `0x9ab4` (the first seed tried, which clears every count) and the configuration walk to `0xc10e` (the first seed to clear every count; the 29 from `0xc0f1` to `0xc10d` each fell short, and `0xc10c` finds a difference in the lists after a refused move, which the parent commit shows too). Step 6's `writer-workspace.ts` change keeps that walk's own empty-row step on the same path.
 - **`trash-render.test.ts` needed one change**, as the plan expected for six files. 'finds the row before an entry past the rows neither file writes' made its 40 empty trashed rows with `trashBlock`. It now inserts their trash entries directly, as a file written elsewhere makes them. The other five files named in section 4 needed no change.
-- **Two unit tests fail on the parent commit too**, `change-sets.test.ts` ("after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)") and `semantic-documents.test.ts` ("is the version the store was made under", a pinned digest). Both fail the same way at `bbb8aa87` and are left alone.
+- **Two unit tests fail on the parent commit too**, `change-sets.test.ts` ("after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)") and `semantic-documents.test.ts` ("is the version the store was made under", a pinned digest). Both fail the same way at `4d4ea620` and are left alone.
 - **Step 6, other files.** A grep of `docs/` and `packages/` outside `.ts` and `.tsx` (md, json, swift, mjs, js) found the retired names only in this plan.
 - **Probe** (`delete-1200.mts`, Appendix A, about 30,000 blocks; the after run twice):
 

@@ -1,6 +1,6 @@
 # E110: the Calendar's list of days is read again only when the days change, and the main process keeps it
 
-Planned 2026-12-02 against main at 5b4b0ede. This plan covers the backlog item 01a23466-83bd-72 (Performance): "After a note is typed on a day, the calendar's day list holds the main process 1.1 to 2.4 seconds at 500,000 and a million blocks, on both computers; it should stay under a quarter of a second." For scale: a frame is 16 ms, a wait starts to feel slow at about 100 ms, and the project's target for a gesture is 250 ms or less.
+Planned 2026-12-02 against main at 78ca58e8. This plan covers the backlog item 01a23466-83bd-72 (Performance): "After a note is typed on a day, the calendar's day list holds the main process 1.1 to 2.4 seconds at 500,000 and a million blocks, on both computers; it should stay under a quarter of a second." For scale: a frame is 16 ms, a wait starts to feel slow at about 100 ms, and the project's target for a gesture is 250 ms or less.
 
 Desktop only. Nothing changes in what you see. The files keep the same bytes. Two things change: when a window reads the Calendar's list of days again, and where that list comes from.
 
@@ -652,11 +652,11 @@ No open question remains for Miguel.
 
 ## Built
 
-Built 2026-12-02 on the branch `calendar-days`, from main at 27389b3c, by the steps above in order.
+Built 2026-12-02 on the branch `calendar-days`, from main at 9e0857ab, by the steps above in order.
 
 **Commits.**
-- `0e8a371e`, step 1: the days list is read again only when a day comes, goes, moves or changes its date.
-- `151afb20`, step 2: the Calendar's days kept in the main process, a year read again where a change names it, the first read on the search thread.
+- `2bca7b06`, step 1: the days list is read again only when a day comes, goes, moves or changes its date.
+- `9735156b`, step 2: the Calendar's days kept in the main process, a year read again where a change names it, the first read on the search thread.
 - The documents' commit, step 5: `docs/engine.md`, `docs/efficiency-audit.md` (E110) and this section.
 
 **What differs from the plan.**
@@ -674,7 +674,7 @@ Built 2026-12-02 on the branch `calendar-days`, from main at 27389b3c, by the st
 - `pnpm test:budgets` exits 1 with 10 failures, none on the days (E110 in the ledger).
 
 **What failed, and not through this work.**
-- `change-sets.test.ts`, scenario V1 ("its group field deleted for good"): fails the same way on main's test file at 27389b3c.
+- `change-sets.test.ts`, scenario V1 ("its group field deleted for good"): fails the same way on main's test file at 9e0857ab.
 - `continuous-calendar.spec.ts`, "ahead, every day for a week": fails on a build of main as well. The day a month ahead, 1 January 2027 at the time of the run, is not in the list: the spec depends on today's date.
 - The budgets' 10 failures, as listed in E110.
 

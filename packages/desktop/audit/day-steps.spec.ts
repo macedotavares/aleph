@@ -11,7 +11,7 @@
 //   C  three presses 80 ms apart.             D  three presses 40 ms apart.
 //   E  case C, through days never made.
 //
-// Run it on the Mac, before the change (a build of acd8a10) and after it, on `small` and on `grown`:
+// Run it on the Mac, before the change (a build of e251266) and after it, on `small` and on `grown`:
 //
 //   env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=day-steps.spec.ts \
 //     AUDIT_APP=<build> AUDIT_WORKSPACE=~/.aleph-budgets/small AUDIT_LABEL=steps-<before|after> pnpm efficiency

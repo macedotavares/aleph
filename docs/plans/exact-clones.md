@@ -9,8 +9,8 @@ keeps its Library entry. A field that holds a node now counts as one of its
 places.
 
 **Revised 2026-11-19, evening**: a mention of a node in no other place is a
-link, and stays one (decision 9). A first build that evening (cca805b6,
-314248ed) kept the row a placement of the node and dressed it as a link;
+link, and stays one (decision 9). A first build that evening (5372e0dc,
+34df2445) kept the row a placement of the node and dressed it as a link;
 it is taken back.
 
 ## The rule

@@ -29,7 +29,7 @@ The node sits in four places, of two kinds:
 - **Library**: O7's filing entry, also a plain placement.
 - **28 September**: a reference placement (`[[ref:…]]`), made when an
   @-mention alone on a row was left. Children added under it go into a new
-  local wrapper (`72869db`, 2026-05-05: "so notes don't propagate to every
+  local wrapper (`0d744cb`, 2026-05-05: "so notes don't propagate to every
   placement of the canonical").
 - **27 September**: was a reference too; the Tab turned it into that
   wrapper.

@@ -8,7 +8,7 @@ Filed line, its labelled rows and its dates. Every item finished since goes
 there too, a dated row per filing ([`docs/plans/backlog-in-aleph.md`](../plans/backlog-in-aleph.md),
 Done, filled).
 
-The file as it was: `git show c027bd5f:docs/archive/done.md`.
+The file as it was: `git show 7f7cb2d6:docs/archive/done.md`.
 
 Older history: [`fixes-and-improvements.md`](./fixes-and-improvements.md), the
 backlog before 2026-09-25, and [`roadmap-shipped.md`](./roadmap-shipped.md), the

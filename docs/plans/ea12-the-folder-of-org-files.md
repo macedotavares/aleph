@@ -15,9 +15,9 @@ recommended (Decide first, the build, at the end): the Library keeps its
 pages in creation order, and a file per node holds each node's own lines.
 **EA12a shipped 2026-10-29**: built on the branch `ea12a` from 2026-10-28,
 merged into main on 2026-10-29 with showoff's conversion (Built, below).
-**EA12b built 2026-10-29** (9aa62ed0, ad4c70fc; Built (EA12b), below),
+**EA12b built 2026-10-29** (9d8d1455, de78af72; Built (EA12b), below),
 its two questions answered the same day as recommended. **EA12c built
-2026-11-04** (aa6030a4, 267ff918, df00714f; Built (EA12c), below), and shipped the
+2026-11-04** (a4a4c624, 4b3fe699, 4db2df20; Built (EA12c), below), and shipped the
 same day with showoff's conversion. **EA12d shipped 2026-11-04** (Built
 (EA12d), below), with showoff's History converted at your word the same
 day, which ends EA12.
@@ -74,7 +74,7 @@ Merged into main on 2026-10-29, the day showoff converted to the folder.
   can't scope (two years under one heading, an anchor below Root), takes
   the full render. At quit, a write that forgot to ask for its save is
   taken from the writer's record. Its walk reads a level at a time, a
-  statement each for the frontier's lists, values and rows (be3fd8bb).
+  statement each for the frontier's lists, values and rows (3edbe264).
 - **The toast naming a file the layout leaves out** (2026-10-29): "Left
   out of the workspace: home 2.org", once a session, at the open (a window
   asks as it starts) or within the watch's next look.
@@ -101,8 +101,8 @@ Merged into main on 2026-10-29, the day showoff converted to the folder.
   breaking any of its asks fails it. The full e2e suite on the branch's
   build: 752 of 754, the two left (the continuous calendar's and the
   section fade's "Today" label) failing the same way on main's build;
-  on its build of 2026-10-29 (be3fd8bb), 753 of 755, the same two; on the
-  build merged with main (31324e83), 758 of 760, the same two (seven more
+  on its build of 2026-10-29 (3edbe264), 753 of 755, the same two; on the
+  build merged with main (a9952aac), 758 of 760, the same two (seven more
   failed beside a typecheck and four loads of showoff, and passed alone).
 
 **Settled in the build**, each to check:
@@ -192,7 +192,7 @@ the Library, and is filed in the backlog.
   between builds is gone.
 - **Found on the way.** The idle check read about 60,000 blocks for a
   small file at 100k (0.7 s a file), and the Library's month read every
-  Library page: fixed in f5eac817, 7 ms a small month. Eleven more seeds
+  Library page: fixed in 540ec1bf, 7 ms a small month. Eleven more seeds
   of the writer's walk found `IndexFiles` naming one year's file for two
   year headings reading the same year; the first in order takes it, as
   the writer's walk gives it (`firstDated`).
@@ -229,13 +229,13 @@ the Library, and is filed in the backlog.
   `WRITER_SEED_FROM`). `snapshot.test.ts` holds the thread's snapshot to
   the main process's. The desktop unit suite passes, the History pack
   test aside, which times out under the suite's load on main's code too.
-  The full e2e suite on the build of 939dfb64, every save checked against
+  The full e2e suite on the build of d42505cb, every save checked against
   a full render: 758 of 760, the two left (the continuous calendar's and
   the section fade's "Today" label) the two that fail on main's build.
 
 ## Built (EA12c, 2026-11-04)
 
-- **A new block's id carries its time** (aa6030a4). `@aleph/shared`'s
+- **A new block's id carries its time** (a4a4c624). `@aleph/shared`'s
   `newBlockId` makes a UUIDv7 holding the millisecond a block is made, and
   every place that makes a block calls it: the services, the window's
   instant edits (P4), paste, wrappers, captures, copies, merges, the
@@ -245,7 +245,7 @@ the Library, and is filed in the backlog.
   phone makes (Swift's `UUID()`), so a capture writes its `:CREATED:`, as
   any id that holds no time does; the phone makes UUIDv7s when it makes
   rows itself (M7).
-- **The drawer trimmed** (267ff918). *Reversed for `:CREATED:` on
+- **The drawer trimmed** (4b3fe699). *Reversed for `:CREATED:` on
   2026-11-21, at the user's answer of 2026-11-20: every heading writes
   `:CREATED:` again, whatever its id holds, since a time held only in an id
   is lost to plain Emacs and any other Org tool. `:UPDATED:` keeps the
@@ -259,7 +259,7 @@ the Library, and is filed in the backlog.
   minute as a drawer writes one (`createdOfId`): kept to the millisecond,
   two pages made in one minute sorted otherwise after a reload than
   after a load, which the reload's walk found.
-- **A node's file only when it says something** (df00714f). The
+- **A node's file only when it says something** (4db2df20). The
   Calendar, the Library and a year write no times (`isQuietNode`), and
   their file goes while it holds only its id and title (`quietTop`). The
   join makes them where no file holds them, a year with its date's id
@@ -750,7 +750,7 @@ point 5).
   2).
 - **The idle check read half the workspace for a small file** at 100k,
   0.7 s a file: its level-by-level read went ahead into every sibling list
-  on the way down. Fixed in f5eac817, with the Library month's read by
+  on the way down. Fixed in 540ec1bf, with the Library month's read by
   creation time. A small month renders alone in 7 ms, Home in 9, Tags in 4.
 
 **Measured** (2026-10-29), each file rendered alone from the index, the

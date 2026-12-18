@@ -1,6 +1,6 @@
 # A name typed before `=` makes a named formula (backlog #1511)
 
-Planned 2026-12-16 from macedotavares/aleph-backlog#1511 and the user's request of the same day ("formulas: let's make automatically convert rows like "Isto=20" into variables, thus no longer requiring the user to start with the value and then go back to write the name"), against the code at `2ec45450`. The examples are invented, apart from his own `Isto=20`. Read beside `docs/plans/fx2-formula-rows.md` (2.1, 2.5, 2.7) and `docs/engine.md`, Formulas.
+Planned 2026-12-16 from macedotavares/aleph-backlog#1511 and the user's request of the same day ("formulas: let's make automatically convert rows like "Isto=20" into variables, thus no longer requiring the user to start with the value and then go back to write the name"), against the code at `3c29a1d6`. The examples are invented, apart from his own `Isto=20`. Read beside `docs/plans/fx2-formula-rows.md` (2.1, 2.5, 2.7) and `docs/engine.md`, Formulas.
 
 ## 0. Goal and non-goals
 

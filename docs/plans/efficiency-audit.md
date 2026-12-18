@@ -23,7 +23,7 @@ graph grows."
 |---|---|---|---|
 | Arrows through the Tags page | leaving a tag row refreshed everything, its name unchanged | 400 to 600 ms a tag, 90 property reads for 10 presses | 2026-10-21 |
 | Any global refresh | every row re-read its properties and landed the read with a synchronous whole-outline render, changed or not | one full render per row: grows with rows² | 2026-10-21 |
-| Cmd+F and the pickers | the trash rule read the whole graph (`liveBlocks`, 9 ms on showoff) where 40 hits needed asking | 50 ms a keystroke with values walked too | 02aa9d44 |
+| Cmd+F and the pickers | the trash rule read the whole graph (`liveBlocks`, 9 ms on showoff) where 40 hits needed asking | 50 ms a keystroke with values walked too | c3cec8f1 |
 
 Each was invisible in code review and plain in a count.
 
@@ -111,7 +111,7 @@ before a release, as the tests are today, kept out of the build.
 
 ## Stages
 
-1. **EA1, the counters and the harness** (✅ shipped 2026-10-21, 45c1ce10):
+1. **EA1, the counters and the harness** (✅ shipped 2026-10-21, 75e7235c):
    the switch, the counters, the probe that prints a gesture's table, the
    workspace generator.
 2. **EA2, the measure** (✅ shipped 2026-10-21): every gesture at the four

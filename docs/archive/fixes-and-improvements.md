@@ -97,7 +97,7 @@
 	- Reordering values failed in the backend on any swap (`UNIQUE (property_id, position)` checked row by row), which also broke Enter in the middle of a multi-value field. Now written in two phases.
 	- Typing beside a pill value made a Library wrapper per keystroke and never showed the text — the wrapper had two renderings, came back as a pill, and the next key reified again. The wrapper is now an orphan like every value block, and keys typed while it is created are held and typed into it. The text + pill survives until a restart; persisting it is [81], Stage O5.
 	- Removing a field's last value hands the caret to the field's + row, which draws a caret: Enter or a typed character starts the replacement, Backspace does nothing, ↑/↓ move on. The row above is the key pill, where one more Backspace took the property off the block.
-	- Options and saved values filter on what is typed again. The fold of value rows into `OutlineItem` (`e856fdb`) had dropped the live text, so the list filtered on the text the value had when it mounted.
+	- Options and saved values filter on what is typed again. The fold of value rows into `OutlineItem` (`25df05f`) had dropped the live text, so the list filtered on the text the value had when it mounted.
 	- An empty field's + row spans the cell, so its hover wash does too.
 	- The removed-field tray (`+ Gender`) is a bare chip row: no floating card, chips on the table's left edge, 8px from the label and from the table. Closes the tray half of design-system D16.
 - [x] allow creation of node by selecting text and using the “@“ shortcut

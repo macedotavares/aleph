@@ -1,7 +1,7 @@
 // Aleph's version (the backlog's item of 2026-10-20, your answers of
 // 2026-11-14): 0.phase.stage until the first public release, which is 1.0,
 // with the build's count of commits and its commit, "0.1.65 (1709 ·
-// e46ca933)". One source holds the number, the repo's root package.json;
+// 4ebd8fb5)". One source holds the number, the repo's root package.json;
 // the commit that ships a stage raises the stage there, and a phase's first
 // stage the phase (docs/roadmap.md, Cross-roadmap conventions). The desktop
 // build reads it here (electron.vite.config.ts, the package script), and the
@@ -33,7 +33,7 @@ export function alephVersion() {
   return { version, build, commit }
 }
 
-/** As the app shows it: "0.1.65 (1709 · e46ca933)". */
+/** As the app shows it: "0.1.65 (1709 · 4ebd8fb5)". */
 export function versionLine(v = alephVersion()) {
   return `${v.version} (${v.build} · ${v.commit})`
 }

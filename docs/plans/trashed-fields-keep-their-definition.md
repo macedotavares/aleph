@@ -2,7 +2,7 @@
 
 Backlog #1366, planned 2026-12-05.
 
-The plan changes no file. Every number below was measured on `main` at 47ffc770 on 2026-12-05. The probes were throwaway vitest files in `/private/tmp/claude-501/s/440919233738/scratchpad/probe1366/`, and the working tree is still clean.
+The plan changes no file. Every number below was measured on `main` at ab7bad64 on 2026-12-05. The probes were throwaway vitest files in `/private/tmp/claude-501/s/440919233738/scratchpad/probe1366/`, and the working tree is still clean.
 
 ## What happens today (probed)
 

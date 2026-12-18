@@ -8,7 +8,7 @@ empty value from the row above, once.
 
 ## Built (2026-11-14 and 2026-11-16)
 
-The first part, 2026-11-14 (85d3c47c): the switch (`:FROM_PARENT: t`,
+The first part, 2026-11-14 (4e2461c1): the switch (`:FROM_PARENT: t`,
 `property_definitions.from_parent`, migration v30, LOAD_VERSION 13, the
 field's settings row), and the fill whenever a tag brings the field to a
 row under a parent holding it or being one of its values: a tag typed, a
@@ -44,7 +44,7 @@ In `field-from-parent.ts` (`fillOnMove`, `unfillOnMove`, `moveFilling`),
 ## What it does
 
 - **Switched on per field**, in the field's settings rows: "Fill from the
-  parent" (named "Fill from the row above" until 2026-11-24, 0157ff44), a
+  parent" (named "Fill from the row above" until 2026-11-24, 2ee8b468), a
   Switch (D92), off by default. On, the definition's drawer
   writes `:FROM_PARENT: t`; off, nothing (a new key is written only when it
   differs from the default, CLAUDE.md rule 4). projecto turns it on; a Date

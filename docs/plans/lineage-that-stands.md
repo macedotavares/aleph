@@ -17,7 +17,7 @@ Repo root: [aleph](/Users/migueltavares/Documents/claude/aleph). Paths below are
 
 ## Root cause, with the reproduction I ran
 
-**Reproduction.** A scratch vitest file outside the repo, run under the repo's guard. It used `pnpm test:guarded --config <scratch config>`, with `node_modules` symlinked in and absolute imports. It copies `trash-view.test.ts`'s fresh-index case without the `waitFor` that 8c02a702 added. Session 1 opens, trashes two rows, flushes and closes at once. Then `pruneWorkspaceIndexes`, then session 2 opens. A second case leaves out the edit. Output (the computer's name is left out here):
+**Reproduction.** A scratch vitest file outside the repo, run under the repo's guard. It used `pnpm test:guarded --config <scratch config>`, with `node_modules` symlinked in and absolute imports. It copies `trash-view.test.ts`'s fresh-index case without the `waitFor` that ec7c96c8 added. Session 1 opens, trashes two rows, flushes and closes at once. Then `pruneWorkspaceIndexes`, then session 2 opens. A second case leaves out the edit. Output (the computer's name is left out here):
 
 | | With an edit before the quit | No edit (control) |
 |---|---|---|
@@ -65,7 +65,7 @@ Repo root: [aleph](/Users/migueltavares/Documents/claude/aleph). Paths below are
 11. **No new words or window states.** The held line and the rejoin's take line already exist, with their words (#1378 Q1).
 12. **No `LOAD_VERSION` change, no migration, no efficiency budget, no catalogue gesture.** A load builds the same index. `document.db`'s meta keys are unchanged (`base` exists already). No gesture or per-row work is added.
 13. **Two commits.** Part 1 (the device file names its base, and a baseless computer beats alone) is safe alone. Part 2 needs it.
-14. **The trash-view test drops the base wait 8c02a702 added.** That wait worked around this hole. The test then holds the real case.
+14. **The trash-view test drops the base wait ec7c96c8 added.** That wait worked around this hole. The test then holds the real case.
 15. **Names:** `lineageStands`, `workspaceLineage`, `WorkspaceDocument.heldBase()`, `RoleHooks.base()`, `WorkspaceDocument.writeFacts()` (private, replacing `publishLineage`), `WriterRole.ofMyLineage()`. The field `workspace` replaces `oldest` in `WriterRole`, and the parameter `workspace` replaces `oldest` in `decideRole`.
 16. **`docs/plans/seeded-apart-rejoin.md` stays as written.** It is the record of #1378. engine.md is the current text, and the new plan doc records the change.
 

@@ -37,7 +37,7 @@ column shows both.
 
 A wrapped line's end and the next line's start are one offset. The DOM
 selection has no affinity, so nothing says which line the caret is on. A
-probe against the packaged app (build of 495467a's parent, 2026-10-05)
+probe against the packaged app (build of d65e614's parent, 2026-10-05)
 painted the native caret red and found it in screenshots after each
 gesture. At a wrap offset:
 

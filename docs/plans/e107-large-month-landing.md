@@ -1,6 +1,6 @@
 # E107, the landing: a large month lands at the end of its steps, or once 64 Mi characters of its pages are waiting
 
-Planned 2026-12-02 against main at 7d4106d7. This builds on `docs/plans/e107-catch-up-memory.md`, including its Built section and its measured table, and repeats none of it. It carries out the user's answer of 2026-12-02 (B). The backlog item is 01a23437-3ef2 (Performance). The from-scratch design, where a month is written from its parts and no whole copy is held in memory, is item 01a23437-3ef3. That item comes after this one, and nothing here assumes it.
+Planned 2026-12-02 against main at 438f2d55. This builds on `docs/plans/e107-catch-up-memory.md`, including its Built section and its measured table, and repeats none of it. It carries out the user's answer of 2026-12-02 (B). The backlog item is 01a23437-3ef2 (Performance). The from-scratch design, where a month is written from its parts and no whole copy is held in memory, is item 01a23437-3ef3. That item comes after this one, and nothing here assumes it.
 
 Some words used below:
 - **A step** is one turn of the rename's catch-up. It renders some of the holders into the texts the writer keeps, and it writes nothing.
@@ -25,7 +25,7 @@ The probe prints "MB", and those are MiB (1,048,576 bytes). For scale, the budge
 
 The writer's `render()` also takes every file in `unsaved`, whoever calls it. So any other save lands a large month too: a typed word's debounced save, a reload's save, a quit.
 
-**Today's landings come from the second.** I split the probe logs of 2026-12-01 at each landing (`e107-after2-*`, the last runs on the code main still holds; the writer, `file-scope.ts` and the probe have not changed since dc731875). Large months were written this many times:
+**Today's landings come from the second.** I split the probe logs of 2026-12-01 at each landing (`e107-after2-*`, the last runs on the code main still holds; the writer, `file-scope.ts` and the probe have not changed since 11ecd983). Large months were written this many times:
 
 | Blocks | Large months, written (times) | Bytes landed in the folder | Longest wait from a rendered step to its landing | Edit's end to last landing | Heap peak |
 |---|---|---|---|---|---|
@@ -65,7 +65,7 @@ None of these may gain a line. So step 1 moves a block of `org-writer.ts` that h
 
 In this model, fewer landings lower the peak by a sixth to a quarter, and 64 Mi peaks lower than 32 Mi. The app at a million peaked about 1,050 MiB above the model at today's cadence. The model can't tell how much of that extra memory the landings make. Only the probe at a million can.
 
-**Checks run once on main (7d4106d7):**
+**Checks run once on main (438f2d55):**
 - `pnpm test:guarded electron/main/org-sync/step-pages.test.ts electron/main/labels-steps.test.ts electron/main/labels-catch-up.test.ts`: 26 passed, 8.6 s.
 - `pnpm --filter @aleph/desktop typecheck`: clean, 7 s.
 - `pnpm check:ratchet --scoreboard`: every counter at its ceiling, 35 files over the limit, 2.3 s.
@@ -115,7 +115,7 @@ The planner did not run `org-writer.test.ts` (123 s on 2026-11-30) or the role a
 8. **`StepCosts`, `STEP_COSTS`, `fileCost` and `primesFirst` move verbatim to `org-sync/step-costs.ts`, in a commit of their own.** `org-writer.ts` re-exports `STEP_COSTS` and `StepCosts` for the six test files that import them from there. Reason: room under the ceilings with no import line added to `org-writer.test.ts`, which also has no room. The moved lines carry no lint violation.
 9. **A helper `tooLargeForAStep(bytes, costs)` in `step-costs.ts`** replaces `stepLabels`' inline `primesFirst({ mb: …, held: false }, costs)`. The probe uses it too. Reason: one definition of "large" for the app and the probe. `step-costs.ts` imports nothing, so the probe's Node process loads no native module through it.
 10. **No migration, no `LOAD_VERSION`, no file-format change, no version bump.** Reason: the files' bytes after the catch-up are unchanged, and this is a ledger fix with no stage.
-11. **No "before" probe run.** The 2026-12-01 runs in the table above are the "before". Reason: the catch-up's code is unchanged since then (`git log dc731875..HEAD` on the writer, `file-scope.ts` and the probe shows nothing). The session's changes since are in the role and the open.
+11. **No "before" probe run.** The 2026-12-01 runs in the table above are the "before". Reason: the catch-up's code is unchanged since then (`git log 11ecd983..HEAD` on the writer, `file-scope.ts` and the probe shows nothing). The session's changes since are in the role and the open.
 12. **Measured at 100k, 500k and a million, once each, one size at a time.** Reason: the brief. 28k holds no large month, and 56k holds one (October, 9.2 MiB) that 100k covers.
 13. **The work happens in a worktree of its own, `.claude/worktrees/e107-landing`, on branch `e107-landing` from main.** Reason: the probes build the app, and another session may be working in the main checkout (`docs/testing.md`, Working in a worktree).
 14. **The executor runs on Opus 5.5 at high effort.** Reasons:
@@ -556,7 +556,7 @@ None. The cadence, the bound and the trade in the files' lag are the user's answ
 
 ## Built (2026-12-02)
 
-On branch `e107-landing`: 3a2624a4 (step 1, the step costs in a file of their own), 794af87a (steps 2 and 3, the tests with the landing rule), 3b2a9464 (step 4, the probe), and the documents' commit. Two cases of `org-writer.test.ts` ("a large file read and cut ... is rendered by the next step", two and four files kept) asserted the order decision 4 replaces; on the coordinator's word they now land the small months first, with the file's line count unchanged. The bug they were written for is still reachable by a large file outside the Library, read among the small files with files ahead: a new case in `step-pages.test.ts` holds that shape, and fails with the old bound on kept files. In `labels-steps.test.ts` the source's page dates stay inside a month past the 28th, the large-month cases start from an empty folder, and S2 types a word the folder doesn't hold yet.
+On branch `e107-landing`: e5d3fdc0 (step 1, the step costs in a file of their own), 750b5b3d (steps 2 and 3, the tests with the landing rule), 76a124e6 (step 4, the probe), and the documents' commit. Two cases of `org-writer.test.ts` ("a large file read and cut ... is rendered by the next step", two and four files kept) asserted the order decision 4 replaces; on the coordinator's word they now land the small months first, with the file's line count unchanged. The bug they were written for is still reachable by a large file outside the Library, read among the small files with files ahead: a new case in `step-pages.test.ts` holds that shape, and fails with the old bound on kept files. In `labels-steps.test.ts` the source's page dates stay inside a month past the 28th, the large-month cases start from an empty folder, and S2 types a word the folder doesn't hold yet.
 
 Tests: `step-pages.test.ts` and `labels-steps.test.ts` 19 and 8 pass; the save group 60; `org-writer.test.ts` 60; the role and reload group 141. Before step 3, exactly W1, W2, W3, W4, W6, S1 and S2 failed.
 

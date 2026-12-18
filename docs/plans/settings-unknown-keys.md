@@ -1,6 +1,6 @@
 # A settings file holding only keys Aleph doesn't know (backlog #1367)
 
-Planned 2026-12-06 by an Opus planner, on `main` at cba1115b, from the code,
+Planned 2026-12-06 by an Opus planner, on `main` at 982b325c, from the code,
 three throwaway probes in the scratchpad (the repo untouched) and one run of
 every test set named below. A follow-up of `docs/plans/save-path-risks.md`
 (#1346). The issue has no comments; nothing in it waits on the user.

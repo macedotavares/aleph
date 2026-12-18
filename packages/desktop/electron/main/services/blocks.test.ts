@@ -3,7 +3,7 @@
 // (`spliceFirstWholeWord`, mention-links.ts), the values a field's picker offers (`propertyValueSuggestions`,
 // on the index's own schema), and a field's values put in a new order (`reorderPropertyValues`), both in
 // block-properties.ts. The first three began as a port of the Rust app's tests, which went on 2026-09-22 with
-// src-tauri (a118e778), and hold the TypeScript as it is (MA3, docs/test-audit.md).
+// src-tauri (cac1e970), and hold the TypeScript as it is (MA3, docs/test-audit.md).
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'

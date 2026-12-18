@@ -1,6 +1,6 @@
 # Code health: measure it, then hold it with gates that pass or fail
 
-Planned 2026-11-30 on Sonnet 5.5, on main at ab316f58. Stage CH. Desktop,
+Planned 2026-11-30 on Sonnet 5.5, on main at 9dc4cd35. Stage CH. Desktop,
 org, api, shared, site and embeddings (every package). No migration. No
 change to what a load builds, so `LOAD_VERSION` stays as it is. No screen, no
 string a person reads, no motion. Examples are invented.

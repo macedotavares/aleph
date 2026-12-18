@@ -695,7 +695,7 @@ with versioning's design and the comparisons with other tools of 2026-10-05 and 
   `1.0`, held in the repo's root `package.json` alone, which the desktop
   build (`packages/desktop/scripts/aleph-version.mjs`) and the phone's
   (its Version build phase) read, each adding the build's count of commits
-  and its commit: "0.1.65 (1720 · 1b7aac98)", shown in Settings › About,
+  and its commit: "0.1.65 (1720 · 151357f0)", shown in Settings › About,
   macOS's About panel and the phone's root list. The commit that ships a
   stage raises the stage; a phase's first stage raises the phase and sets
   the stage to 1. That commit gets a local tag, `v0.phase.stage`, pushed

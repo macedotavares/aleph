@@ -407,8 +407,8 @@ nothing into the folder and commits no version (the counters' files and
 git); leaving the Graph, the window has no long task in the next 10 s; a
 History commit during a snapshot takes git's own time.
 
-**As built, 2026-10-22** (3302b020, 2f6abb07, 617f482d, 2bff91df,
-db008cf7, 0fad675a, 1dfa59c6):
+**As built, 2026-10-22** (55218d90, ead88f8e, 3ebf278a, 909f319e,
+aa910ec3, 06270096, b17489fc):
 
 - **Nothing for nothing.** `OrgWriter.changed()` says whether a write since
   the last render touched what the file holds: the update triggers run only
@@ -480,7 +480,7 @@ Takes E4, by question 1's answer.
 independent of History's length (the probe, on a grown History); the same
 after a new build.
 
-**As built, 2026-10-22 and 23** (2ced7a8f, 3d52c876, 8855f8b1), its plan
+**As built, 2026-10-22 and 23** (165b09b2, 3cd10e2d, 4e72c0fe), its plan
 [`ea4-trash-from-the-index.md`](./ea4-trash-from-the-index.md):
 
 - **The trash file.** `.aleph/trash.org` holds each entry as the org file
@@ -508,7 +508,7 @@ after a new build.
   6.9 / 23 / 31.7 / 69 s, in 706 / 693 / 693 / 699 statements, where it ran
   0.87 / 1.9 / 3.7 / 7.4 million, and no git command, where it ran 22 to
   46. The main process's heap ends it at 352 MB at 100k, where it reached
-  1.6 GB. The e2e suite passes, 697 of 697 (3d52c876). The numbers are in
+  1.6 GB. The e2e suite passes, 697 of 697 (3cd10e2d). The numbers are in
   the ledger, under E4.
 
 ### EA5 — Statements that read what they need (L) (✅ shipped 2026-10-23)
@@ -535,7 +535,7 @@ to 45 times slower at 100k. Planned 2026-10-23 in
   (`liveBlocks`, `services/library-filing.ts:43`; 13 ms at 6k and 282 ms at
   100k, at every tag, move, delete and restore) leaves every gesture's path:
   the filing asks `liveAmong` of the blocks it holds, up their places, as
-  Cmd+F has since 02aa9d44. Its whole-workspace callers go with their
+  Cmd+F has since c3cec8f1. Its whole-workspace callers go with their
   stages: the semantic pass (EA9), dissolving a Library node, and TQ's edge
   reader (`services/trail-graph.ts`), which asks per node from its frontier.
 - **Search queries that start from an index.** `matchSearchQuery`
@@ -560,12 +560,12 @@ a test fails when a statement on a gesture's path scans `blocks`,
 `placements`, `block_properties` or `block_property_values` whole. A
 property test holds the links table equal to a scan of every text.
 
-**As built, 2026-10-23** (4bb788ee, 9ab2d026, d921ca59, 06f1ab04,
-89c1c7de, e242d5af, 458a0e56, f2b55008), detailed in its plan's As built:
+**As built, 2026-10-23** (20a162c6, d3122247, a13e6c1d, cd50ea52,
+0e30c541, 612e79bf, e4cc5b62, f5069a30), detailed in its plan's As built:
 
 - **The links** in `block_links`, kept by triggers through the
   connection's `aleph_links`, read by about thirty sites where they searched
-  every text. A load fills them in one statement after its rows (f2b55008,
+  every text. A load fills them in one statement after its rows (f5069a30,
   after the probe found the triggers cost a load at 100k 2.5 s).
 - **Liveness** asked of the ids at hand by the filing at every gesture, the
   Library's listing, a delete's decision and the dissolve.
@@ -573,7 +573,7 @@ property test holds the links table equal to a scan of every text.
   counted no further than the walk would read; the joins pinned where the
   planner guessed wrong, and no `ANALYZE`.
 - **Counts**: a tag's count of its carriers starts from the tags a list
-  holds (f2b55008, after the probe found it counted every tag's carriers for
+  holds (f5069a30, after the probe found it counted every tag's carriers for
   every list); kept on write in EA6, with a block's places.
 - **Measured again** at 6k, 25k, 50k and 100k: a row's reference count
   takes 0.02 ms at every size, where it took 0.65 to 16.4 ms; tagging,
@@ -581,7 +581,7 @@ property test holds the links table equal to a scan of every text.
   259, 602 and 285 ms at 100k; a tag's page shows in 0.6 s at 100k where it
   took 8.0 s, the Library in 0.8 s where it took 12.2 s, Cmd+Opt+→ in 1.0 s
   where it took 7.0 s. What still grew in a page, Home and undo was the tag
-  count f2b55008 takes. The e2e suite passed 700 of 701 before the probe,
+  count f5069a30 takes. The e2e suite passed 700 of 701 before the probe,
   the one failure the calendar drag, which passed 3 of 3 alone. The numbers
   are in the ledger, under E2.
 
@@ -634,9 +634,9 @@ Takes E11, E9, E10, and E2's whole lists. Planned 2026-10-23 in
 an undo makes calls in proportion to what it changed; opening a row renders
 it and what it shows (the counters' renders).
 
-**Built in part, 2026-10-24** (550f3400, a5e39e87, 76777b71, 63aec0f3,
-8dac8da0, 2552daa9, f103ce79, 5433bdf6, 61e28e06; after its probe,
-a7dddda4), detailed in its plan's As built:
+**Built in part, 2026-10-24** (f1d4bf5b, 18fc9876, 1c51dc0f, 21d2494b,
+8bb1646e, 8fa043a3, 4eaff72d, d8cebea2, 732d2c90; after its probe,
+2d5f845c), detailed in its plan's As built:
 
 - **Change sets** recorded by triggers, sent with every call's answer, and
   landed by one map in the window, with the window's check under
@@ -657,8 +657,8 @@ a7dddda4), detailed in its plan's As built:
   list brings the facts of its first rows until EA10 (Question 4); an open
   row's own reads cross in each turn's batch (Question 5).
 
-**Finished 2026-10-24** (1e463837, 04ba72df, fd4d071a, 1bd66fd8,
-12943d63, 8a7e2003; after its second probe, bd833ac7 and e6e03c5c):
+**Finished 2026-10-24** (bb7f014e, ba2e1152, 03daa5bc, ea94771e,
+f1bf6347, 144d2562; after its second probe, 561646d7 and bee6533c):
 
 - **A long list's facts** go to its first 500 rows in the order its view
   shows them, and a row past them reads its own.

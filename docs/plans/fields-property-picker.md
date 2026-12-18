@@ -13,7 +13,7 @@
 As planned, with these notes:
 
 - **Characterisation first worked as intended.** The eight cases went in
-  green on the pre-picker build (commit a395a8b) and caught two things.
+  green on the pre-picker build (commit de2c1b6) and caught two things.
   Escape closing the `#` popup revealed the picker underneath; Escape now
   dismisses the picker whichever popup it closed. And case 3 turned out
   flaky on BOTH builds: Shift+Tab out from under a bound field loses the

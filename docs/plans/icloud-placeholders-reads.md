@@ -1,8 +1,8 @@
 # Reads of a file kept online only, off the main process, and the `.aleph/` files under iCloud's placeholder (backlog #1399, #1400)
 
-Planned 2026-12-07 by an Opus planner, read-only, from the code on `main` at 3be6b4c2 and the checks it ran
+Planned 2026-12-07 by an Opus planner, read-only, from the code on `main` at 3e6ae708 and the checks it ran
 on this Mac (macOS 27.2.1). Both items are follow-ups of #1363 (`docs/plans/icloud-placeholders.md`, shipped
-449396b7) and extend its design: `cloudPlaceholder`, `askCloudForFile`, `CLOUD_ONLY_CODE`, and the session's
+df18cfd8) and extend its design: `cloudPlaceholder`, `askCloudForFile`, `CLOUD_ONLY_CODE`, and the session's
 unread machinery of #1345. Routing: Opus plans and builds both (each issue's routing line). One executor builds
 #1400 first and commits it, then builds #1399 and commits it.
 

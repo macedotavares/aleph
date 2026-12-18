@@ -9,9 +9,9 @@ rewrites `eslint-suppressions.json`, `.jscpd-baseline.json`,
 `.dependency-cruiser-known-violations.json` and `file-size-ceilings.json`,
 which needs a session started with `ALEPH_GATES_OVERRIDE`, and a number that
 rises needs the user's word (a `ratchet:` commit). The pattern is the
-workspace-session split, `c57ff14`: code moved as it is, by script, each name
+workspace-session split, `55a9262`: code moved as it is, by script, each name
 another module needs rewritten by the type checker's symbols, then formatted,
-since a new file must match Prettier. Line numbers are on `main` at `7b80687`.
+since a new file must match Prettier. Line numbers are on `main` at `e3ee529`.
 
 Nothing a person sees changes: no state, no motion, no string, no gesture.
 **The SQL moves verbatim.** The statement cache (`db/statements.ts`) keys on
@@ -90,7 +90,7 @@ an `ORDER BY`.
 196 files import `blocks.ts`: 39 modules, 154 tests and 3 under
 `test-support/`. 107 of them take names from more than one of the new
 modules. Each seam's commit rewrites the imports of its own names by script
-(since 2026-12-07, The cycles), the same way `c57ff14` rewrote its names: each
+(since 2026-12-07, The cycles), the same way `55a9262` rewrote its names: each
 specifier goes to its new module, one import line a module, `import type` kept
 as written. `ipc/registry.ts` imports the file as a namespace (`import * as
 blocks`) and calls `blocks.getBlock` and the rest; it gets one namespace a
@@ -149,7 +149,7 @@ function that names `Ctx`, `AppError` or `nowMs`, so each moves its importers
 the same way. Step 7 shrinks to what is left (Order, below).
 
 **2026-12-07: step 5 waits, and the split as a whole raises the count.**
-Measured on `dc76225d`, with 261 known violations:
+Measured on `78219841`, with 261 known violations:
 
 - No seam of step 5 lands clean alone. Seam 9 leaves `blocks.ts` importing
   `readDeclaration`, `liveVariable`, `findOrCreatePropertyDefinition` and
@@ -337,7 +337,7 @@ the search runs, `reconcileTagFields` and `fieldsParentsOfBlock` through
 
 ## The numbers the split moves
 
-Measured on `7b80687` with ESLint over the file and an empty suppressions
+Measured on `e3ee529` with ESLint over the file and an empty suppressions
 file (87 findings, all frozen today); the figures after are estimates, and
 each commit gives the measured ones (`pnpm lint`, `pnpm depcruise`, `pnpm
 jscpd` before and after).
@@ -345,7 +345,7 @@ jscpd` before and after).
 | Gate | Today | After, about | Why |
 |---|---|---|---|
 | `max-lines` | 1 | 0 | no file over 1,000 lines; the largest is `block-properties.ts`, about 545 |
-| `max-lines-per-function` | 3 | 3 | `createBlock`, `updateBlock` and `getBlockProperties` move whole; Prettier's breaks in a new file can add a line or two, as `save` gained two in `c57ff14` |
+| `max-lines-per-function` | 3 | 3 | `createBlock`, `updateBlock` and `getBlockProperties` move whole; Prettier's breaks in a new file can add a line or two, as `save` gained two in `55a9262` |
 | `complexity` | 3 | 3 | they move with their functions |
 | `sonarjs/cognitive-complexity` | 7 | 7 | as above |
 | `sonarjs/no-duplicate-string` | 8 | 4 to 9 | counted per file: a statement repeated across the file (the `INSERT INTO placements` nine times, `AND b.id NOT IN (SELECT block_id FROM trash)` five) falls under three in most new files, but one repeated in two may count in both. The statements stay as written |

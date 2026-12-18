@@ -9,7 +9,7 @@
   2. On a page with Properties, the options open right under the title, above the Properties.
   3. The References count takes the pressed look now.
 
-**Read at `main` caf418bb** (FX2's four commits landed during planning and touch none of these files).
+**Read at `main` 3ef9c5b1** (FX2's four commits landed during planning and touch none of these files).
 
 **What I ran:**
 - `pnpm test:guarded` on these six files: `Button.test.tsx`, `building-blocks.test.ts`, `tokens.test.ts`, `corners.test.ts`, `surface-ratchet.test.ts` and `lib/appearance-color.test.ts`. **6 files, 67 tests, all passed.** The run waited about 5 minutes behind another session's full run.

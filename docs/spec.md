@@ -4629,7 +4629,7 @@ sidebar's bottom (2026-10-09); the account will get a place of its own
 when it comes. Either way in, it opens the Settings pane: a floating window with a section rail, Appearance
 (2026-10-01, `docs/plans/appearance-settings.md`), Storage, Shortcuts
 (§11.4), Previews (§4.2a) and About, last (2026-11-14): Aleph's version,
-"0.1.65 (1720 · 1b7aac98)", 0.phase.stage until the first public release
+"0.1.65 (1720 · 151357f0)", 0.phase.stage until the first public release
 (1.0), then the build's count of commits and its commit, with where it
 stands ("Phase 1 of 5, stage 65"); macOS's About panel and the phone's root
 list show the same. It casts no scrim, since the app behind it shows what it

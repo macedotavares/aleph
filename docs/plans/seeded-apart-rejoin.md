@@ -1,6 +1,6 @@
 # A computer that seeded apart joins the workspace's document (backlog #1378, with #1365)
 
-Planned 2026-12-06 by an Opus planner, on `main` at 54084eb9, from the code, the
+Planned 2026-12-06 by an Opus planner, on `main` at a82285de, from the code, the
 issues #1378, #1365, #1368 and the board note #1379 with all their comments, and
 three throwaway probes run in the scratchpad (the repo untouched). The user decided
 the design on #1378 (2026-12-06): the Mac fixes it; a computer waits on the opening
@@ -230,7 +230,7 @@ its tests, each ending with the attribution lines. Never `--no-verify`, never a
 2. Check the live workspace still holds one desktop device:
    `ls ~/Library/Mobile\ Documents/com~apple~CloudDocs/showoff/.aleph/devices` lists one
    folder (`8c389ab6-…` on 2026-12-06). Two or more: stop (section 7).
-3. Baseline, measured 2026-12-06 on 54084eb9:
+3. Baseline, measured 2026-12-06 on a82285de:
    - `pnpm test:guarded electron/main/document/devices-seeded-apart.test.ts electron/main/document/devices-joining.test.ts electron/main/document/folder.test.ts`:
      3 files, 11 tests pass (the probe passes as `it.fails`), 2.5 s.
    - `pnpm test:guarded electron/main/document/role.test.ts electron/main/writer-role.test.ts electron/main/document/devices.test.ts electron/main/document/take-line.test.ts electron/main/document/take-progress.test.ts electron/main/open-offload.test.ts src/lib/opening-words.test.ts`:
@@ -883,14 +883,14 @@ Shipped on main in nine commits, each with its tests:
 
 | Step | Commit | What |
 |---|---|---|
-| 1 | `7b277d70` | A document names its lineage in its store, its base and its device file; `baseState` joins the newest base of the oldest lineage, `finishBase` keeps older lineages' whole bases, the old logs can retire (`retireLogs`) |
-| 2 | `7603d6d7` | The role never passes to a computer apart, a holder that finds itself apart drops it, and the writer never yields to one |
-| 3 | `ba5fe15d` | The three-way merges of a record, a child list and a settings row (`three-way.ts`), the document read apart from the store (`doc-read.ts`) |
-| 4 | `28a84bbf` | The rejoin: built in the jobs process (`rejoin.ts`), landed as a take, a write during the landing merged against the old value (`Beside.was`), the store on a new peer, the old log retired |
-| 5 | `f9658518` | The wait for the base on the opening card (`base-wait.ts`), its skip channel, and a whole base joined in the jobs process at once |
-| 6 | `6c325355` | The card's words and the quiet line's held state (Q1, answered yes on 2026-12-06), written with the ux-writing skill |
-| 7 | `87530103` | The card's skip block, its motion and its tests |
-| 8 | `51ef0517` | `e2e/opening-base.spec.ts` and `e2e/seeded-apart-rejoin.spec.ts`, beside `opening-card.spec.ts` and `device-take-line.spec.ts` |
+| 1 | `46a5dd30` | A document names its lineage in its store, its base and its device file; `baseState` joins the newest base of the oldest lineage, `finishBase` keeps older lineages' whole bases, the old logs can retire (`retireLogs`) |
+| 2 | `2d80ff78` | The role never passes to a computer apart, a holder that finds itself apart drops it, and the writer never yields to one |
+| 3 | `8b01e3b4` | The three-way merges of a record, a child list and a settings row (`three-way.ts`), the document read apart from the store (`doc-read.ts`) |
+| 4 | `64885adc` | The rejoin: built in the jobs process (`rejoin.ts`), landed as a take, a write during the landing merged against the old value (`Beside.was`), the store on a new peer, the old log retired |
+| 5 | `19763243` | The wait for the base on the opening card (`base-wait.ts`), its skip channel, and a whole base joined in the jobs process at once |
+| 6 | `d6ea7e79` | The card's words and the quiet line's held state (Q1, answered yes on 2026-12-06), written with the ux-writing skill |
+| 7 | `cfd87f58` | The card's skip block, its motion and its tests |
+| 8 | `fc2479da` | `e2e/opening-base.spec.ts` and `e2e/seeded-apart-rejoin.spec.ts`, beside `opening-card.spec.ts` and `device-take-line.spec.ts` |
 | 9 | this commit | The docs |
 
 Where the build left the plan:

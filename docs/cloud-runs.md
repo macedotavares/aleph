@@ -27,8 +27,8 @@ took, and every failure sorted three ways:
 
 ## 2026-12-17, a card's picture on the card, drawn small (#1649, part 4b of the icons and covers)
 
-Branch `claude/trusting-bell-j2qh2p`, from b912c9e7 to the commit that
-carries this row (ba9bdf58 and the docs after it). The machine: the cloud's
+Branch `claude/trusting-bell-j2qh2p`, from dedcf439 to the commit that
+carries this row (366989c8 and the docs after it). The machine: the cloud's
 container, Linux, 4 cores, software drawing under `xvfb`, Node 24 first on
 the `PATH`; e2e against a build in the scratchpad.
 
@@ -55,7 +55,7 @@ the `PATH`; e2e against a build in the scratchpad.
 
 ## 2026-12-17, a card's picture in the file and the index (#1649, part 4a of the icons and covers)
 
-Branch `claude/trusting-bell-j2qh2p`, from b7c7f088 to the commit that
+Branch `claude/trusting-bell-j2qh2p`, from 751ee355 to the commit that
 carries this row. The machine: the cloud's container, Linux, Node 24 first on
 the `PATH`. No e2e: 4a draws nothing yet.
 
@@ -75,7 +75,7 @@ the `PATH`. No e2e: 4a draws nothing yet.
 
 ## 2026-12-17, a cover's Reposition (#94, part 3b of the icons and covers)
 
-Branch `claude/trusting-bell-j2qh2p`, from b43edb44 to the commit that
+Branch `claude/trusting-bell-j2qh2p`, from 325becb3 to the commit that
 carries this row. The machine: the cloud's container, Linux, Node 24 first on
 the `PATH`, the Linux build in the scratchpad under xvfb.
 
@@ -104,7 +104,7 @@ the `PATH`, the Linux build in the scratchpad under xvfb.
 
 ## 2026-12-16, a page's cover (#94, part 3a of the icons and covers)
 
-Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+Branch `claude/trusting-bell-j2qh2p`, on main at 902f9109, to the commit that
 carries this row. The machine: the cloud's container, Linux, Node 24 first on
 the `PATH`, the Linux build in the scratchpad under xvfb.
 
@@ -135,7 +135,7 @@ the `PATH`, the Linux build in the scratchpad under xvfb.
 
 ## 2026-12-16, a node's icon (#12, part 2 of the icons and covers)
 
-Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+Branch `claude/trusting-bell-j2qh2p`, on main at 902f9109, to the commit that
 carries this row. The machine: the cloud's container, Linux, Node 24 first on
 the `PATH`, the Linux build in the scratchpad under xvfb.
 
@@ -170,7 +170,7 @@ elsewhere: run it there once.
 
 ## 2026-12-16, a layout's switch froze the window for 4 s (#1646)
 
-Branch `claude/trusting-bell-j2qh2p`, on main at ca568bda, to the commit that
+Branch `claude/trusting-bell-j2qh2p`, on main at 902f9109, to the commit that
 carries this row. The machine: the cloud's container, Linux, Node 24 first on
 the `PATH`, the Linux build in the scratchpad under xvfb, a build before the
 fix and one after.
@@ -210,12 +210,12 @@ Sorted:
 
 ## 2026-12-16, the row menu in two columns (#1625)
 
-Branch `claude/trusting-bell-j2qh2p`, from 3e30c27b to the commit that
+Branch `claude/trusting-bell-j2qh2p`, from 3c8241a8 to the commit that
 carries this row. The machine: the cloud's container, Linux, Node 24 first
 on the `PATH`, the Linux build in the scratchpad under xvfb, and a second
-build of 3e30c27b beside it.
+build of 3c8241a8 beside it.
 
-- **At 3e30c27b's build:** the new test of `e2e/row-menu-groups.spec.ts`
+- **At 3c8241a8's build:** the new test of `e2e/row-menu-groups.spec.ts`
   fails at its first check (no columns); the groups test, with its list
   brought up to date, passes. A plain row's menu at 1280 × 720 is 200 × 702
   px and scrolls, 565 px of its 692 shown.
@@ -229,7 +229,7 @@ build of 3e30c27b beside it.
   `tags-and-properties`, `property-value-editing`, `trash-view`,
   `quick-capture`, `wrap-rows`, `sidebar-pins`): 86 passed, 5 failed.
   Each of the 5 is listed under 2026-11 as the cloud's, and `corners`
-  fails the same way at 3e30c27b's build.
+  fails the same way at 3c8241a8's build.
 
 Sorted:
 
@@ -238,19 +238,19 @@ Sorted:
   `quick-capture.spec.ts` › "a draft lands at the end of today on Enter…"
   (the Mac's Dock) and "the global key is held…" (key names);
   `corners.spec.ts` › "a field, a button, a chip, a menu…" (drawing at 1×:
-  the row menu's corner cuts 5.00 px against 4.14, at 3e30c27b too).
+  the row menu's corner cuts 5.00 px against 4.14, at 3c8241a8 too).
 - **To check on the Mac:** `row-menu-groups.spec.ts` and `corners.spec.ts`
   on the Mac's build, with a look at the menu in both themes.
 
 ## 2026-12-14, the day page's Previous and Next land at once and a press counts from the day the last one asked for (#1502)
 
-Branch `claude/trusting-bell-j2qh2p`, from e5e0b37 (the plan) to the commit
+Branch `claude/trusting-bell-j2qh2p`, from ff62d61 (the plan) to the commit
 that carries this row. The machine: the cloud's container, Linux, Node 24
 first on the `PATH`, the Linux build in the scratchpad under xvfb. The
 probe (`audit/day-steps.spec.ts`) was written and typechecked here and not
 run: its numbers are the Mac's.
 
-- **At HEAD (e5e0b37's build), `e2e/day-page-steps.spec.ts`**, 42 s: 3 of 4
+- **At HEAD (ff62d61's build), `e2e/day-page-steps.spec.ts`**, 42 s: 3 of 4
   fail, the single press passes as the plan says. Test 1 (three presses 60
   ms apart) lands on the day before, "Sunday, 13 December" for "Friday, 11
   December"; test 2 (the answers 150 ms late) fails on the same
@@ -291,7 +291,7 @@ Sorted:
   (`Meta+ArrowLeft` goes by word on Linux, the key names Linux reads
   otherwise); `map.spec.ts` › the four listed under 2026-11 (the built-in
   world is not in the cloud's build). All five fail the same at HEAD's build.
-- **To check on the Mac:** the probe, before (a build of acd8a10) and after,
+- **To check on the Mac:** the probe, before (a build of e251266) and after,
   on `small` and `grown`; and that the main column takes no pointer during a
   fade there as here.
 
@@ -463,7 +463,7 @@ Sorted:
   line counts 0 at line 385, though the run logs it ("a large write
   (outside, 31) ran in 80 slices over 400 ms"). Run it on the Mac at this
   branch; it may be the cloud's timing, or vitest 4's fake timers
-  (e1faf0d8).
+  (ea0061ee).
 
 ## 2026-12-11, a node whose last row a merge deletes goes with the trashed holder (#98)
 
@@ -640,13 +640,13 @@ Sorted:
 Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
 Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`.
 
-- **At d8d5f5e** (before #111): `devices.test.ts -t "another device"` with
+- **At 15556ac** (before #111): `devices.test.ts -t "another device"` with
   `DEVICES_SEEDS=6`, five runs: 20 passed each, the two walks at six seeds
   (60 walks), about 2 min a run. #169's walk had failed about one run in
   ten, and #109 at seed 4; neither failed. `document.test.ts`, 71 passed.
-  Their cause was fixed by 71eb423d (#1406): #108, #169 and #109 are closed
+  Their cause was fixed by 9f06bd58 (#1406): #108, #169 and #109 are closed
   by hand, with no commit of their own.
-- **At 2fd456f** (#111): `devices-waiting.test.ts`, 5 passed; its first case
+- **At 4ab9afa** (#111): `devices-waiting.test.ts`, 5 passed; its first case
   fails without the translator's change, its second without the store's
   meta. The document folder's 17 files with `long-write.test.ts` and
   `writer-role.test.ts`, 424 passed, 4.5 min. The walks with
@@ -665,13 +665,13 @@ Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
 Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
 working tree.
 
-- **At 9258fd5** (#1380): `startup-layers.test.ts` and the style tests it
+- **At ac179f8** (#1380): `startup-layers.test.ts` and the style tests it
   touches (`surface-ratchet`, `building-blocks`, `primitive-classes`) and the
   two screens' own tests, 47 passed. E2E on a package of the change:
   `startup-screens.spec.ts` (6), `welcome.spec.ts`, `opening-card.spec.ts`
   and `opening-base.spec.ts`, 16 passed in all. The fade-out read by frame
   took 267 ms, and 118 ms under reduced motion.
-- **At 339e0d3** (#72): `first-run.test.ts` (8, the two new cases among
+- **At f2edd73** (#72): `first-run.test.ts` (8, the two new cases among
   them) and `SettingsPane.test.tsx`, 20 passed. E2E on a package of the
   change: `tips-again.spec.ts`, passed (5.1 s); `welcome.spec.ts`, both
   passed; `workspace-settings.spec.ts`, 3 of 6 passed. The package was
@@ -696,7 +696,7 @@ Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
 Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
 working tree.
 
-- **At 1cc7ea6** (#1521), e2e on a Linux package of the change:
+- **At 4a706e9** (#1521), e2e on a Linux package of the change:
   `field-content-disc.spec.ts`, `required-fields.spec.ts`,
   `field-defaults.spec.ts` and `properties-anchor.spec.ts`, all passed once
   two cases were brought to the change. Then the specs that tag rows and
@@ -705,23 +705,23 @@ working tree.
   `adhoc-properties`, `tag-authoring`, `tag-page` and `bullet-halo`: 171
   passed, 5 failed, 16.7 min. The three not explained by the list below,
   run again alone: failed again, each for its key.
-- **At 77e6250** (#1477): `search-queries.test.ts` (2, and both fail with the
+- **At e402589** (#1477): `search-queries.test.ts` (2, and both fail with the
   check taken out), the shared check's own test (4), and twelve files that
   read searches, 139 passed; `search-unreadable.spec.ts` on a package of
   the change, passed.
-- **At 2e5efdd** (#93): the companion's code in Emacs 29.3, run without a
+- **At 77e2835** (#93): the companion's code in Emacs 29.3, run without a
   window over an agenda of a node with a Date value: the line reads the
   time, then "A film › screening"; with a `%b` prefix of the user's, the
   prefix stays and the name follows it; without the new code the line
   holds the time alone.
-- **At 702d027** (#66): `alfred-log-search.spec.ts`, passed (3.1 s), with
+- **At 961b1dd** (#66): `alfred-log-search.spec.ts`, passed (3.1 s), with
   Python 3 from the container.
 
 Sorted:
 
 - **Any machine:** `title-row.spec.ts`, "the title's menu is the row's
   menu": the row's menu has Put under a new row and Unwrap (#143, #150,
-  merged at 38bb081) and the title's has neither. Main's own, not this
+  merged at 6699a5e) and the title's has neither. Main's own, not this
   branch's; handed to the Mac on the board (#1520).
 - **The cloud's:** `undo-gestures.spec.ts`, "a deleted word comes back" and
   "a value's text edited is put back", press Alt+Backspace, which deletes a
@@ -738,7 +738,7 @@ Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
 Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux packages of the
 working tree.
 
-- **At a6d6f0d** (#1237), e2e on a Linux package of the change:
+- **At 4ef89a5** (#1237), e2e on a Linux package of the change:
   `bullet-click.spec.ts` (6), `collapse-all.spec.ts`,
   `collapse-others.spec.ts`, `bullet-halo.spec.ts`, `row-presence.spec.ts`
   and `one-commit-edits.spec.ts`: 30 passed, 1 failed, 2.1 min. The new
@@ -746,9 +746,9 @@ working tree.
   case failed twice (161 and 174 ms against 220), and a first open after a
   launch showed its rows in one frame in two of three runs (34, 35 and
   172 ms), which is why the case opens the row once first.
-- **At 94d035b** (#179): the site's suite, 82 passed; astro check, 0 errors.
+- **At 6d697b9** (#179): the site's suite, 82 passed; astro check, 0 errors.
   The reader against the real backlog: 1,521 issues in about 21 s.
-- **At cdae252** (#5): WorkspaceMenu, WorkspaceSetup, paste-step and
+- **At 7a25749** (#5): WorkspaceMenu, WorkspaceSetup, paste-step and
   recorded-data-service, 46 passed; the type check.
 
 Sorted:
@@ -767,24 +767,24 @@ Branch `claude/keen-knuth-g075y8`. The machine: the cloud's container,
 Linux, Node 24 first on the `PATH`. Unit tests only, under `test:guarded`;
 no e2e ran.
 
-- **At 21e1266** (#1481): `paste-rows.test.ts` and `take-away.test.ts`,
+- **At 28f708f** (#1481): `paste-rows.test.ts` and `take-away.test.ts`,
   44 passed; then the 18 files that reach the paste and the clipboard
   (long-write, kept-index, org-writer, clippings, field-from-parent,
   file-nodes, origin, outline-edit, removed-rows, tag-children, trail-keep,
   write-line and the six History files): 452 passed, 1 expected fail (the
   listed `it.fails` case in kept-index, there before the change).
-- **At eb015bd** (#80): asset-widths, trash-view, asset-links,
+- **At d39ddfc** (#80): asset-widths, trash-view, asset-links,
   reader-columns, document, devices, kept-index, workspace-files,
   walk-paths, workspace-index and writer-role: 314 passed, 1 expected fail,
   1 failed (writer-role's #1435 case, #1489, before its fix), about 3.7 min.
-- **At 4ae460e** (#1489): the #1435 case alone three times, 3 passed; then
+- **At 3a33eac** (#1489): the #1435 case alone three times, 3 passed; then
   writer-role, role, base-wait and devices-seeded-apart: 71 passed. A bisect
-  of the case alone, in a second checkout, from 29e71269 to eb015bd: first
-  failing commit 58a02013, every run.
+  of the case alone, in a second checkout, from 7dfcb1b3 to d39ddfc: first
+  failing commit e8490bc4, every run.
 
 Sorted:
 
-- **Any machine:** writer-role's #1435 case, fixed in the test at 4ae460e
+- **Any machine:** writer-role's #1435 case, fixed in the test at 3a33eac
   (the case checked a passing moment of the role; macedotavares/aleph-backlog#1489).
 - **To check on the Mac:** the #1435 case and #80's new case, on the Mac's
   FSEvents watch, after the merge.
@@ -793,17 +793,17 @@ Sorted:
 
 Branch `claude/ecstatic-hamilton-n6gj8c`. The machine: the cloud's
 container, Linux, Node 24 first on the `PATH`, Electron 44.12.1, Linux
-packages of the working tree as committed at dc3d66f and at 05e8204. What
+packages of the working tree as committed at f90e27a and at 434500f. What
 ran: the two new spec files and the specs beside what they touch, 51 tests
 in 18 files, about 6 min, with the unit test `lib/new-results.test.ts`
 (7 passed).
 
-- **At dc3d66f** (the rows' toolbar): `rows-toolbar.spec.ts` (3),
+- **At f90e27a** (the rows' toolbar): `rows-toolbar.spec.ts` (3),
   `selection.spec.ts` (10), `selection-toolbar.spec.ts` (3),
   `rows-clipboard.spec.ts` (8), `quick-look.spec.ts` (2),
   `selection-indent-frames.spec.ts` (1), `collapse-others.spec.ts` (1):
   27 passed, 1 failed.
-- **At 05e8204** (new since you last looked):
+- **At 434500f** (new since you last looked):
   - `new-since-you-looked.spec.ts` (2), `live-search.spec.ts` (5),
     `search-task-rows.spec.ts` (1), `history-view.spec.ts` (4),
     `rows-toolbar.spec.ts` (3), `search-result-gestures.spec.ts` (1):
@@ -822,13 +822,13 @@ Sorted:
 
 ## 2026-12-09, the window's tabs kept (#141): the specs that relaunch or navigate
 
-Branch `claude/ecstatic-hamilton-n6gj8c`, at cdc2b01 (macedotavares/aleph-backlog#141,
+Branch `claude/ecstatic-hamilton-n6gj8c`, at 836924b (macedotavares/aleph-backlog#141,
 the window's tabs and the side pane back at launch). The machine: the
 cloud's container, Linux, Node 24 first on the `PATH`, Electron 44.12.1, a
-Linux package of cdc2b01. What ran: the 61 spec files that relaunch, open a
+Linux package of 836924b. What ran: the 61 spec files that relaunch, open a
 tab or walk a section, 357 tests, in 47.0 min: 322 passed, 35 failed. Each
 failure not on the whole suite's list (2026-11-24, below) ran again on a
-package of 6cd13ed, the commit before, and on one of 501cf4f.
+package of 0fa17c9, the commit before, and on one of e9e15bd.
 
 Sorted:
 
@@ -839,9 +839,9 @@ Sorted:
   comes off". Each relaunched on a hoisted page or another section and then
   read the section's top: the window's tab now comes back on the page it
   showed, so each goes to the page it reads first. All four pass with the
-  fix, on a package of 501cf4f with #146's change beside it.
+  fix, on a package of e9e15bd with #146's change beside it.
 - **On the whole suite's list already:** 26 of the 35.
-- **Fail at 6cd13ed too, before #141:** `graph-drag.spec.ts`, "a
+- **Fail at 0fa17c9 too, before #141:** `graph-drag.spec.ts`, "a
   middle-button drag pans the graph", and `tag-colours.spec.ts`, "the graph
   fills a tagged disc with the tint". Both draw the Graph in software WebGL:
   to check on the Mac.
@@ -855,13 +855,13 @@ Sorted:
 ## 2026-12-09, the test audit's EB11 and EC12: parts 2 and 3's specs build with the harness
 
 Branch `claude/dazzling-lovelace-ms6ju3` (hand-off
-macedotavares/aleph-backlog#1465), on 8b188ec and 6052a51, then 101e525. The
+macedotavares/aleph-backlog#1465), on b4baecd and 89c4a1d, then aeabd32. The
 machine: the cloud's container, Linux, Node 24 first on the `PATH`, Electron
-44.12.1. The specs ran against a Linux package of a08ca84, whose app code is
+44.12.1. The specs ran against a Linux package of 3bf3f48, whose app code is
 the commits': the change is the specs' and their harness's alone. They ran in
 four chunks, a log each, after a container restart stopped the first attempt.
 Each spec file with a failure not on the list below ran again as it was at
-0d3f135, without the change, against the same package.
+aa51705, without the change, against the same package.
 
 What ran:
 
@@ -869,14 +869,14 @@ What ran:
   specs and the harness's new files: clean.
 - **E2E (79.3 min):** the 158 specs of parts 2 and 3 the change touched, 644
   of 687. Without the change (2.8 min): seven files, 16 of 28. The two new
-  files alone (1.7 min): 8 of 14. With 101e525: keep-page's and map's first
+  files alone (1.7 min): 8 of 14. With aeabd32: keep-page's and map's first
   failing cases, twice each, 4 of 4.
 
 Failures, 43:
 
-- **Any machine.** Two, the change's, fixed in 101e525: keep-page.spec.ts's
+- **Any machine.** Two, the change's, fixed in aeabd32: keep-page.spec.ts's
   "a page kept from its link…" and map.spec.ts's "every place is a pin…".
-  8b188ec had given both the harness's default date, since their own showed
+  b4baecd had given both the harness's default date, since their own showed
   nowhere else in the file; each failed twice with it and passed with the
   spec as it was, and passes twice with its own date back.
 - **The cloud's.** 31 are on the list below (related-blocks' second by its
@@ -898,11 +898,11 @@ Failures, 43:
 ## 2026-12-08, the test audit's EA13: part 1's specs build with the harness
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
-macedotavares/aleph-backlog#1464), on f1f8392. The machine: the cloud's
+macedotavares/aleph-backlog#1464), on 57c07fd. The machine: the cloud's
 container, Linux, Node 24 first on the `PATH`, Electron 44.12.1. The specs
-ran against a Linux package of a08ca84, whose app code is the commit's: the
+ran against a Linux package of 3bf3f48, whose app code is the commit's: the
 change is the specs' and their harness's alone. The five spec files with a
-failure not on the list below ran again as they were at 0d3f135, without the
+failure not on the list below ran again as they were at aa51705, without the
 change, against the same package.
 
 What ran:
@@ -933,10 +933,10 @@ Failures, 34:
 ## 2026-12-08, the test audit's RA5: Settings' fold a primitive
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
-macedotavares/aleph-backlog#1463), on 2e47d7d. The machine: the cloud's
+macedotavares/aleph-backlog#1463), on 388f65c. The machine: the cloud's
 container, Linux, Node 24 first on the `PATH`, Electron 44.12.1. The e2e
 specs ran against a Linux package of the change, and the four that failed
-ran again against ce52d45's package, without it.
+ran again against c4525ec's package, without it.
 
 What ran:
 
@@ -949,7 +949,7 @@ What ran:
 Failures:
 
 - **Any machine.** None found.
-- **The cloud's.** All four fail the same way on ce52d45, and each is listed
+- **The cloud's.** All four fail the same way on c4525ec, and each is listed
   in an earlier run: command-palette.spec.ts's "Cmd+K lists the actions with
   their keys, and runs one" and "every command with keys is in the palette"
   (Linux's key names), where-made.spec.ts's "a row made with Places on links
@@ -960,7 +960,7 @@ Failures:
 ## 2026-12-08, #1452: Electron 44.12.1
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
-macedotavares/aleph-backlog#1461), on 1cf4bf9. The machine: the cloud's
+macedotavares/aleph-backlog#1461), on 6b46fe8. The machine: the cloud's
 container, Linux, Node 24 first on the `PATH`. The e2e specs ran against a
 Linux package on Electron 44.12.1, built in the session's scratchpad; the one
 that failed was run again on it and on group N's package, on 44.3.0.
@@ -972,7 +972,7 @@ What ran:
 - **Audits:** `pnpm audit:deps` and `pnpm audit:osv` each find 5 known
   advisories no longer reported (Electron 44.3.0's four, and one the list held
   already), and 7 the list doesn't hold, in tar and glob under
-  electron-builder and Vitest's coverage, the same on 1cf4bf9's lockfile
+  electron-builder and Vitest's coverage, the same on 6b46fe8's lockfile
   (macedotavares/aleph-backlog#1387).
 - **E2E (6.6 min):** packaged-app, quit, welcome, workspace-vault,
   window-state, tabs-and-windows, index-outlives-launch, live-reload,
@@ -992,10 +992,10 @@ Failures:
 ## 2026-12-08, CH3 group N: the appliers of outline-edits.ts take one object for the lists
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
-macedotavares/aleph-backlog#1460), on e7fa0e6. The machine: the cloud's
+macedotavares/aleph-backlog#1460), on 0255774. The machine: the cloud's
 container, Linux, Node 24 first on the `PATH`. The e2e specs ran against a
 Linux package of the change, built in the session's scratchpad, and the three
-that failed were run again against a package of e7fa0e6 without it.
+that failed were run again against a package of 0255774 without it.
 
 What ran:
 
@@ -1011,7 +1011,7 @@ What ran:
 Failures:
 
 - **Any machine.** None found.
-- **The cloud's.** All three fail the same way on e7fa0e6, and each is
+- **The cloud's.** All three fail the same way on 0255774, and each is
   listed under 2026-12-02's run: undo-gestures.spec.ts's "a deleted word
   comes back" and "a value's text edited is put back" (the Mac's text keys),
   and block-notes.spec.ts's "a row's note starts where its text starts, past
@@ -1021,10 +1021,10 @@ Failures:
 ## 2026-12-08, CH3 group M: the request threads' one supervisor
 
 Branch `claude/dazzling-lovelace-ms6ju3` (the working note
-macedotavares/aleph-backlog#1458), on main's cb55c8d. The machine: the
+macedotavares/aleph-backlog#1458), on main's 5e3c100. The machine: the
 cloud's container, Linux, Node 24 first on the `PATH`. The e2e specs ran
 against a Linux package of the change, built in the session's scratchpad, and
-the one that failed was run again against a package of cb55c8d without it.
+the one that failed was run again against a package of 5e3c100 without it.
 
 What ran:
 
@@ -1050,7 +1050,7 @@ Failures:
 - **To check on the Mac.** graph-drag.spec.ts:319, "a drop saves its dragged
   node and what lies under it": a neighbour's place is in the files right
   after the drop (`aa000000-…-902 in the files after the drop`). It fails
-  three times of three with the change and twice of two on cb55c8d without
+  three times of three with the change and twice of two on 5e3c100 without
   it, so the change doesn't cause it. Filed as
   macedotavares/aleph-backlog#1459.
 
@@ -1058,24 +1058,24 @@ Failures:
 
 Branch `claude/optimistic-clarke-7d2xpd` (the hand-off
 macedotavares/aleph-backlog#1299, the working note #1300), on main's
-d3e7003. The machine: the cloud's container, Linux, Node 24 first on the
-`PATH`; the e2e specs ran against a Linux package of 7c8c0dd built with
+b3c137a. The machine: the cloud's container, Linux, Node 24 first on the
+`PATH`; the e2e specs ran against a Linux package of 851dcbf built with
 `scripts/cloud-build.sh` in the session's scratchpad, under `xvfb-run`.
 
 What ran:
 
-- **#122, the fuses (7c8c0dd).** The package's fuse wire, read with
+- **#122, the fuses (851dcbf).** The package's fuse wire, read with
   `getCurrentFuseWire`, holds each fuse in the state electron-builder.yml
   sets. welcome.spec.ts 2 of 2, opening-card.spec.ts 2 of 2 (its first case
   takes 1.1 min by design), packaged-app.spec.ts 3 of 4. A build with
   `enableNodeCliInspectArguments` off as well: welcome.spec.ts and
   packaged-app.spec.ts time out at 90 s at launch; that build with the one
   fuse flipped back on passes welcome.spec.ts 2 of 2.
-- **#1278 (b012939):** connections.test.ts and connection-tools.test.ts, 36
+- **#1278 (d8452dd):** connections.test.ts and connection-tools.test.ts, 36
   of 36.
-- **#1288 (120f76f):** `vitest run` in packages/embeddings, 15 of 15.
-- **#1283 (a337ef2):** its 21 test files, 385 of 385.
-- **#1284 (9d47243):** its 15 test files, 189 of 189.
+- **#1288 (c7c3690):** `vitest run` in packages/embeddings, 15 of 15.
+- **#1283 (c342770):** its 21 test files, 385 of 385.
+- **#1284 (27d1ed8):** its 15 test files, 189 of 189.
 
 Each new test was run with its rule switched off and failed; the commits
 name the edits.
@@ -1101,7 +1101,7 @@ The backlog: a Status on #122, #1278, #1288, #1283 and #1284, their
 ## 2026-12-03, the unit job's onTaskUpdate timeout, traced and fixed
 
 Branch `claude/optimistic-clarke-7d2xpd` (macedotavares/aleph-backlog#1268,
-the working note #1270): the trace on main's e69ee46, the check on f58fd64.
+the working note #1270): the trace on main's fdf653e, the check on d63df6a.
 The machine: the cloud's container, 4 cores and 16 GB, the tests run as a
 user other than root with the unit job's flags (two workers,
 `--testTimeout=60000`, a 2 GB heap), Node 24 first on the `PATH`. vitest's
@@ -1113,9 +1113,9 @@ running, each call's start and timeout, and the main process's slow answers.
 "onTaskUpdate"` came from `reload.test.ts`'s 27 tests "after one edit", about
 3.5 s of synchronous work each, run back to back with the walk after them:
 one worker held 144 s with no turn of the loop, and 40 calls timed out at the
-walk's first yield. f58fd64 turns the loop after every test, and the run on it
+walk's first yield. d63df6a turns the loop after every test, and the run on it
 had no unhandled error and no call timed out. Its one failure is #169's, whose
-cause is #108's, on any machine. e54e0ab makes the two walks that still held a
+cause is #108's, on any machine. d22d86b makes the two walks that still held a
 worker past half a minute yield.
 
 **The backlog, changed by this run:** #1268 (`in-progress`, its `Status:`;
@@ -1124,36 +1124,36 @@ the hand-off #1269.
 
 | What | Time | Result |
 |---|---|---|
-| The desktop suite, whole, on e69ee46, instrumented | 31 min (1,835 s) | 3,971 tests: 3,949 passed, 2 failed, 20 skipped; 1 unhandled error, the timeout (40 calls) |
-| The same on f58fd64 | 31 min (1,834 s) | 3,973 tests: 3,952 passed, 1 failed, 20 skipped; no unhandled error, no call timed out |
+| The desktop suite, whole, on fdf653e, instrumented | 31 min (1,835 s) | 3,971 tests: 3,949 passed, 2 failed, 20 skipped; 1 unhandled error, the timeout (40 calls) |
+| The same on d63df6a | 31 min (1,834 s) | 3,973 tests: 3,952 passed, 1 failed, 20 skipped; no unhandled error, no call timed out |
 | devices' "write apart" (seed 0) alone, 8 times with the turn after each test and 8 without | about 20 s each | failed once in 8, either way |
 
 **Any machine.**
 
 - `electron/main/document/devices.test.ts` › another device (EA13b) › write
-  apart and take each other's, and read the same (seed 0), on f58fd64: round
+  apart and take each other's, and read the same (seed 0), on d63df6a: round
   27, b's own document lacks a director's value line that b's index holds.
   This is #169, traced on 2026-12-02 to #108's cause. It fails about one run in
   eight, the turn after each test or not, since the ids hold the time and
   random bits.
 
-**The cloud's**, on e69ee46, each fixed on the branch:
+**The cloud's**, on fdf653e, each fixed on the branch:
 
 - `electron/main/services/value-labels.test.ts` › the catch-up's 50 ms
-  bounds: on the Mac alone since 811a858 (`onTheMac`).
+  bounds: on the Mac alone since d2b5899 (`onTheMac`).
 - `electron/main/services/place-pins.test.ts` › keeps its counts equal to a
   count from scratch over a walk of writes: past its 20 s bound beside a
-  second worker; a minute since f58fd64.
-- The unhandled `Timeout calling "onTaskUpdate"`: f58fd64.
+  second worker; a minute since d63df6a.
+- The unhandled `Timeout calling "onTaskUpdate"`: d63df6a.
 
-The longest a worker's loop was held on f58fd64, the tests that fake the clock
+The longest a worker's loop was held on d63df6a, the tests that fake the clock
 left out (their clock moves the monitor's): row-facts' walk 55 s and reload's
-"after random edits, a few at a time" 37 s (both yield since e54e0ab),
+"after random edits, a few at a time" 37 s (both yield since d22d86b),
 place-pins' walk 23 s, org-writer's large save 16 s.
 
 ## 2026-12-03, the full desktop unit suite, a trial for test checks' option A
 
-Branch `claude/unit-run-trial`, on main's 5eec71b, changing nothing but this
+Branch `claude/unit-run-trial`, on main's e439bc3, changing nothing but this
 entry (macedotavares/aleph-backlog#1248, the hand-off #1252). The machine: the
 cloud's container, 4 cores and 16 GB, the tests run as root, Node 24.22.3 first
 on the `PATH`.
@@ -1214,8 +1214,8 @@ is in the comment on #1252.
 
 ## 2026-12-02, FX2's plan revised and its step 1, the formula kind and its stored text
 
-Branch `claude/awesome-allen-2r5a7j`, on main's 6b08588: the plan in e73f413,
-step 1 in e83dd0d. The machine: the cloud's container, Node 24, GNU Emacs
+Branch `claude/awesome-allen-2r5a7j`, on main's e9614c6: the plan in 18f1d5f,
+step 1 in 815dc05. The machine: the cloud's container, Node 24, GNU Emacs
 29.3 with Org 9.6.15; the app built and packaged by `scripts/cloud-build.sh`,
 which installed gitleaks 8.30.1 and osv-scanner through the proxy.
 
@@ -1243,8 +1243,8 @@ No failure to sort.
 
 ## 2026-12-02, EA15d parts 1 to 3, the waiting screens
 
-Branch `claude/blissful-mendel-3zlgml`, on main's c3ccb1e: part 1 in bc70d60,
-part 3 in b637135, part 2 in b94d77b. The machine:
+Branch `claude/blissful-mendel-3zlgml`, on main's d83e20c: part 1 in 07705a0,
+part 3 in c683c02, part 2 in d16e989. The machine:
 the cloud's container, Node 24, Electron's Linux build packaged into the
 session's scratchpad (`scripts/cloud-build.sh`), the specs under `xvfb-run`.
 
@@ -1282,23 +1282,23 @@ line). What the cloud couldn't do, left for the Mac:
 
 **The cloud's.** `open-settle.test.ts` › *the last turn and the open after it
 are two tasks*: it times out at 5 s, making 2,100 rows' worth of owed fields
-in 6 to 10 s here; it does the same at main's c3ccb1e. Nothing to change.
+in 6 to 10 s here; it does the same at main's d83e20c. Nothing to change.
 
 **To check on the Mac.** None.
 
 ## 2026-12-02, the tests that failed on main
 
-Branch `claude/fervent-pascal-qaxm74`, on main's faa3c50: 68f1f2d, 342ccb2,
-1c73363, 1983c15, b6a6d6c and this commit. The machine: the cloud's
+Branch `claude/fervent-pascal-qaxm74`, on main's a0926bb: 684a9b2, 4b40194,
+7a5b592, 34dc5b8, f27c832 and this commit. The machine: the cloud's
 container, Node 24 for the unit tests, the Linux build packaged by
 `cloud-build.sh`.
 
 **For the Mac's session, in short:** five backlog items closed by these
 commits (#165, #171, #153 with #170, #154), one found done already (#161,
-by e5710bc), and #169 reproduced and traced to #108's cause, which needs
+by 0bb4192), and #169 reproduced and traced to #108's cause, which needs
 its plan (below). One fix is in the app:
 a view settled by Delete for good now names its row in the change set
-(1983c15). The rest are tests. Nothing to rebuild for the user's Aleph
+(34dc5b8). The rest are tests. Nothing to rebuild for the user's Aleph
 beyond the next ordinary rebuild.
 
 **The backlog, changed by this run:** `Status:` comments on #165, #171,
@@ -1310,10 +1310,10 @@ cloud), and the report #1220.
 | What | Time | Result |
 |---|---|---|
 | `e2e/connections.spec.ts` | 21 s | 2 passed; the port test fails as listed under 2026-12-01 ("this computer") |
-| `e2e/continuous-calendar.spec.ts`, before and after 1c73363 | 60 s | before: "ahead, every day for a week" failed (-1); after: 16 passed |
-| `change-sets.test.ts`, before and after 1983c15 | 36 s | before: V1 failed at "its group field deleted for good"; after: 36 passed |
+| `e2e/continuous-calendar.spec.ts`, before and after 7a5b592 | 60 s | before: "ahead, every day for a week" failed (-1); after: 16 passed |
+| `change-sets.test.ts`, before and after 34dc5b8 | 36 s | before: V1 failed at "its group field deleted for good"; after: 36 passed |
 | The 24 files that read change sets or write views, and `document.test.ts` with `org-writer.test.ts` | ~6 min | all passed but one (below) |
-| `semantic-documents.test.ts`, bisected along main's first parents from e36dab6 | ~3 min | first bad 6310e66; 33 passed after the re-pin |
+| `semantic-documents.test.ts`, bisected along main's first parents from 767396a | ~3 min | first bad 4090091; 33 passed after the re-pin |
 | `place-pins.test.ts`'s walk, alone, twice | 11.4 s, 11.8 s | passed under its 20 s bound |
 | `devices.test.ts` › write apart and take each other's (seed 0), alone, 25 times | 11 to 37 s each | 23 passed, 2 failed (rounds 36 and 47) |
 | The same, with a check after every step (in a worktree, not committed), until it failed | 3 runs | caught at round 49, step 248 |
@@ -1332,12 +1332,12 @@ cloud), and the report #1220.
   values' own), so seed 0 alone doesn't repeat it.
 - **The cloud's**: `value-labels.test.ts` › a rename's catch-up at 10,000
   holders… each step under 50 ms: 72 to 79 ms here, with and without
-  1983c15. A timing, the Mac's to judge.
+  34dc5b8. A timing, the Mac's to judge.
 
 ## 2026-12-01, FX1, the formula language
 
 Branch `claude/brave-wright-d12wop`, the tree of the commit that ships FX1
-(it adds this entry), on main's 47effd7. The machine: the cloud's container,
+(it adds this entry), on main's 9ed4e67. The machine: the cloud's container,
 Node 24, LibreOffice 24.2.7.
 
 **For the Mac's session, in short:** FX1 touches `packages/shared` alone and
@@ -1367,10 +1367,10 @@ left for the merge:
 | `pnpm typecheck` in shared, desktop, org and api | ~1 min | passed |
 ## 2026-12-01, the window's chrome off the Mac (D143)
 
-Branch `claude/wonderful-pascal-of8xsq`: 420674700 (D143) and this commit,
-on main at 47effd7 with the overlay's c3350558e before them. The machine:
+Branch `claude/wonderful-pascal-of8xsq`: 5e69f14e1 (D143) and this commit,
+on main at 9ed4e67 with the overlay's db9ceb304 before them. The machine:
 as the first run's, Node 24 for the unit tests; the builds packaged by
-`cloud-build.sh`'s steps, c3350558e's in a worktree, to compare.
+`cloud-build.sh`'s steps, db9ceb304's in a worktree, to compare.
 
 **For the Mac's session, in short:**
 
@@ -1393,11 +1393,11 @@ as the first run's, Node 24 for the unit tests; the builds packaged by
 - Windows: run Actions › Ports on the branch with screenshots: the
   whole screen light and dark, and Settings with Windows' captions.
 - Then rebuild and relaunch your Aleph, and file and tick the backlog's
-  items: the window's controls on Windows and Linux (c3350558e) and the
-  chrome off the Mac (420674700). Neither was in the backlog.
+  items: the window's controls on Windows and Linux (db9ceb304) and the
+  chrome off the Mac (5e69f14e1). Neither was in the backlog.
 - One finding on any machine, not this work's: `connections.spec.ts` ›
   "an AI app reads the guide…" counts 21 tools; there are 22 since
-  b0c94c17d (`workspace_guide`). It fails on c3350558e too.
+  fce46c336 (`workspace_guide`). It fails on db9ceb304 too.
 
 **Unit tests**, after the change: `actions.test.ts`,
 `WindowControls.test.tsx`, `chrome-metrics.test.ts`,
@@ -1418,7 +1418,7 @@ passed, 33 failed. 21 are this file's already, the cloud's. The other 12:
     its ink was counted. The twin takes the page's ground, the title's own.
 - **A flake**: `image-viewer.spec.ts` › an image zooms and pans…: passed
   on both builds when run again.
-- **The cloud's** (each fails the same on c3350558e):
+- **The cloud's** (each fails the same on db9ceb304):
   - words that name the Mac, Linux's own by design (`lib/platform.ts`):
     `attachments.spec.ts` › Settings › Storage counts the attachments…
     ("the system's trash"); `connections.spec.ts` › the API on while
@@ -1442,8 +1442,8 @@ on the title's line.
 
 ## 2026-12-01, the window's controls on Windows and Linux
 
-Branch `claude/wonderful-pascal-of8xsq`, on main at 47effd7: the Ports
-workflow's screenshots (421397a), then `windowControls` (this commit). The
+Branch `claude/wonderful-pascal-of8xsq`, on main at 9ed4e67: the Ports
+workflow's screenshots (a5744d9), then `windowControls` (this commit). The
 machine: as the first run's, Node 24 for the unit tests; the Linux build
 packaged by `cloud-build.sh`.
 

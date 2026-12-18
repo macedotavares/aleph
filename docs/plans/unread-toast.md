@@ -1,7 +1,7 @@
 # The window says when a file can't be read (backlog #1362)
 
 Planned 2026-12-06 by a Sonnet planner, read-only, from the checks it ran on `main` at
-4ed732e3. The user's answer of 2026-12-06 is yes: a toast once per file per session. The
+eba585b3. The user's answer of 2026-12-06 is yes: a toast once per file per session. The
 builder writes the words with the `ux-writing` skill, checked against
 `docs/voice-and-words.md`, and the user approves them before anything is committed.
 

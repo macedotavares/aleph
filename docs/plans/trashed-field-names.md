@@ -1,6 +1,6 @@
 # Plan: fields in the Trash (backlog #1374, #1375, #1376)
 
-Written 2026-12-07 from an opus planner's read of main at d4cdbea5. Probes ran in a scratch folder.
+Written 2026-12-07 from an opus planner's read of main at 453bc41b. Probes ran in a scratch folder.
 Model plan for the earlier item: `docs/plans/trashed-fields-keep-their-definition.md` (#1366).
 
 ## What the probes showed

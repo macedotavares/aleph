@@ -423,18 +423,18 @@ a row at 2.1 s and 1 GB until VZ3.
 
 ## As built (2026-10-27)
 
-- **The ids as one parameter** (418c5ae8, §1). `batchUnlistedPlacements`,
+- **The ids as one parameter** (6ef3132b, §1). `batchUnlistedPlacements`,
   `batchTaggedCounts` and `batchPlaceCounts` take a list's ids as one JSON
   parameter (`json_each`), and `deleteTag` files its carriers as one array
   (`reconcileLibraryFilingOf`). `long-lists.test.ts` opens a list of 33,000
   rows and deletes a tag on 33,000; both failed before.
-- **A node's rows by window** (d6715687, §2). `read_children_windows`
+- **A node's rows by window** (33e6fc3f, §2). `read_children_windows`
   (`services/list-window.ts`) answers a list's length and a window of its
   rows, each finished as a whole read's rows are, every one with its facts.
   In your order a step past a row seeks to it on (parent, position, rowid),
   a reveal seeks both ways, and a jump counts its way in. The Library's
   orphan mark is asked of the window's rows.
-- **The window holds a long list as its length and its runs** (b8cd94e1,
+- **The window holds a long list as its length and its runs** (e3bd8db0,
   §3 and §4). A list reads its first 500 rows (`LIST_FIRST_WINDOW`), and one
   that fits comes whole. A longer one is held as runs of rows
   (`lib/held-list.ts`): `RowWindow` counts its length, a row not yet read a
@@ -449,7 +449,7 @@ a row at 2.1 s and 1 GB until VZ3.
   window keeps its list's whole height, which stopped a jump to a long
   list's end landing a screen short, as VZ1's window did before its rows
   were measured.
-- **A long sorted list's order kept** (f1f1ba13, Decide first 1).
+- **A long sorted list's order kept** (daf2e2f4, Decide first 1).
   `services/list-kept.ts` sorts a list past its first window once, on the
   search thread (`sortWhole`, `search-runs.ts`), and keeps each row's
   placement, block and place in your order, its sort key read the first
@@ -463,7 +463,7 @@ a row at 2.1 s and 1 GB until VZ3.
   (`readListWindows`). The Library's orphans are kept the same way. A
   window's rows are read by their placements' ids, and the rows a write
   changed by their blocks, on (block, parent): neither walks the list.
-- **Lists of entries by window** (741158ea, §2). `read_entries_windows`
+- **Lists of entries by window** (a8afc9a3, §2). `read_entries_windows`
   answers a tag's rows, Mentioned in, Appears as a field, a named section
   and Unlinked mentions, and `read_trash_windows` the Trash, each list read
   once for all the windows a call asks of it. Mentioned in pages in SQL. Appears as, the named sections and Unlinked mentions read
@@ -472,14 +472,14 @@ a row at 2.1 s and 1 GB until VZ3.
   block, since whether one is an entry reads the others, and builds the
   window's. The whole reads are built on the same reads, and a named
   section gives its first 500 entries with its total.
-- **At a page's level, every entry** (89dea7ca, §5). A list of entries
+- **At a page's level, every entry** (574a095a, §5). A list of entries
   longer than its section's first page scrolls through a window
   (`useListWindow`, `EntriesWindow`): a tag's rows, with the whole count,
   Mentioned in, Appears as, Unlinked mentions, the named sections and the
   Trash. Under a row "Show more…" stays, and a tag's rows and the named
   sections gain it. The whole reads of a tag's rows and of the Trash went,
   their channels with them.
-- **What reaches past the windows** (89dea7ca, 766f817b, §4). A row wanted
+- **What reaches past the windows** (574a095a, 65b588b2, §4). A row wanted
   on screen that no window holds is read around and scrolled to
   (`readAround`); when the list changed while it was read, the list's own
   landing brings it, and the row is asked for again, three times at most. A
@@ -487,7 +487,7 @@ a row at 2.1 s and 1 GB until VZ3.
   and whether the caret's row is in it already (`readLongAhead`): a Tab
   under it lands at the key in the first frame, the row last, and the list
   opens on its first rows, "Show more" for the rows between, and its end.
-- **Found on the way** (b6ad7d00). `addTag` and the trash's writes replace a
+- **Found on the way** (4cbcddf0). `addTag` and the trash's writes replace a
   row (`INSERT OR REPLACE`), and SQLite fires the replaced row's delete
   triggers only with recursive triggers on: the kept counts (EA8) counted a
   row tagged again twice, and a tag's list showed an empty row past its
@@ -560,7 +560,7 @@ cold, after a launch.
   every carrier's placement and two counts, then sorted them all to keep
   100 or 200: 8 µs a carrier, 35 ms a window of #bug's 4,522 rows at 100k
   in a script, and the page's open reads four windows. Fixed after the run
-  (b0a0ab51), as §2 had it: the window's ids are ordered first and its rows
+  (d4f38107), as §2 had it: the window's ids are ordered first and its rows
   alone are built, 18 to 23 ms a window there. The rest is the window's own
   rows, and no longer grows with the tag. The planner takes the carriers'
   kept count where it counted them again.

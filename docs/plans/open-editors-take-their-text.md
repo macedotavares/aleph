@@ -4,7 +4,7 @@ Planned 2026-11-21 by the autopilot's planner (opus, high). It waits for your go
 
 ## What the reading and the probe found
 
-I built HEAD (abe13e55) into the scratchpad and ran a scratch probe against it. I also read every main-process write of `blocks.content`.
+I built HEAD (e658f175) into the scratchpad and ran a scratch probe against it. I also read every main-process write of `blocks.content`.
 
 **The six paths in the filing note:**
 
@@ -84,7 +84,7 @@ cd .claude/worktrees/editors-text && bash packages/desktop/scripts/worktree-deps
 ```
 Check: `git -C .claude/worktrees/editors-text log -1 --oneline` names main's HEAD.
 
-**Before build.** The scratchpad's `release-sweep/release` is HEAD abe13e55, already built (`app.asar` 116,002,912 bytes). Reuse it as the before build if `git log abe13e55..main -- packages/desktop packages/shared packages/org` prints nothing. Otherwise build into `release-sweep/before` with the routine below.
+**Before build.** The scratchpad's `release-sweep/release` is HEAD e658f175, already built (`app.asar` 116,002,912 bytes). Reuse it as the before build if `git log e658f175..main -- packages/desktop packages/shared packages/org` prints nothing. Otherwise build into `release-sweep/before` with the routine below.
 
 **The build routine** (from `packages/desktop` in the worktree; check `vm_stat` first; never into `packages/desktop/release/`):
 ```
@@ -420,13 +420,13 @@ None.
 
 ## As built
 
-Built 2026-11-21 on main's 409a710d, in the worktree `.claude/worktrees/open-editors` (branch `open-editors`; Step 0's worktree, named by the session), steps 1 to 9 as written:
+Built 2026-11-21 on main's de048330, in the worktree `.claude/worktrees/open-editors` (branch `open-editors`; Step 0's worktree, named by the session), steps 1 to 9 as written:
 
 - `gotoSection` scopes its title and crumb to the main view; `tag-deletion.spec.ts`'s side-pane test walks to Tags through it, and passes.
 - `src/lib/outside-text.ts` holds the rule, `outsideTextAction`, and its table test (9 cases).
 - `src/hooks/useOutsideText.ts` is the hook both the row's editor (`useBlockEditor`, which loses its `onReloaded` effect) and the page's title (`HoistTitle`) call. Each counts its saves in flight and hands the hook what each stored.
 - `showTextInEditors` (`local-data-service.ts`) replaces `repaintEditorsFromIndex`: every editor of a block, titles included, hears each change set naming it, this window's too, 50 ms after the writes pause, or at once for a reload or another device. `RELOADED_TEXT_EVENT` is gone.
-- `e2e/open-editors.spec.ts`, five cases. Before the change (a build of 409a710d): A failed at "alpha!" (showed "alpha"), B at "Goals now" ("Goals"), C at "Notes two" ("Notes"); D and E passed. After: 5 passed.
+- `e2e/open-editors.spec.ts`, five cases. Before the change (a build of de048330): A failed at "alpha!" (showed "alpha"), B at "Goals now" ("Goals"), C at "Notes two" ("Notes"); D and E passed. After: 5 passed.
 
 One departure in the spec's mechanics: in case C, End doesn't move a page title's caret, on the old build as on the new (a probe: offset 4 after the click, 4 after End), so `!` landed mid-word. The case puts the title's caret at its end by script, as `undo-gestures.spec.ts` does; its assertions are the plan's.
 

@@ -335,8 +335,8 @@ million blocks, the second minutes of a core after every build.
 
 ## As built (2026-10-28)
 
-**Status: built 2026-10-28**, in five commits after the plan (5e13d051,
-97a6bc59, 06c2920b, 575eb1e4, d6030c21), from the answer above. Where the build went past the plan, it says so.
+**Status: built 2026-10-28**, in five commits after the plan (4069809b,
+485916bd, ab0c1af3, 9c4cabe0, 5aba07f9), from the answer above. Where the build went past the plan, it says so.
 
 - **The load version** (`org-sync/load-version.ts`): the record's `build`
   column holds `load:<n>`, and History's commits keep naming the build.
@@ -427,20 +427,20 @@ million blocks, the second minutes of a core after every build.
 ## Measured (2026-10-28)
 
 A scratch probe of this stage's gestures (`<size>-ea11` in
-`audit/results/`), from a build kept apart at 575eb1e4, on a copy of
+`audit/results/`), from a build kept apart at 9c4cabe0, on a copy of
 showoff (5,927 blocks) and on workspaces grown from it to 28,015 and
 50,103 blocks; against EA10's run of 2026-10-27 (`<size>-ea10`: 5,909,
 25,848 and 51,358 blocks). The build predates two later savings: the
-session no longer scans both texts again for the toast (1f775888, about a
+session no longer scans both texts again for the toast (5015c5a2, about a
 fifth of a reload's time), and a rebuild behind the window that nothing
-wrote to while it built catches up without reading the files (3eac7aec).
+wrote to while it built catches up without reading the files (74ce437e).
 
 **100,000 blocks was not measured.** The run's window closed during the
 semantic index's first build, before any reload, with the Mac short of
 memory (76 MB free, the machine in use); a 100k run wants the machine
 quiet. From the three sizes, a reload grows with the file at about 80 ms
 a megabyte of Org: about 3 s at 100k's 39 MB, a fifth less since
-1f775888.
+5015c5a2.
 
 **An edit from outside**, one word in a page's heading:
 
@@ -475,7 +475,7 @@ At 6k and 25k the swap landed inside the open's measure, so its busy
 time holds the swap and the windows reading everything after it; at 50k
 it came after, and the open cost what a kept open does. The worker's CPU
 is the main process's in the probe's count, as it runs in a thread of it.
-Since 3eac7aec, a swap with nothing written during the build reads no
+Since 74ce437e, a swap with nothing written during the build reads no
 text; what is left of its 0.2 to 1.3 s is the session's first save,
 which renders the whole file.
 

@@ -4,7 +4,7 @@ Roadmap Part 3, Stage O7, as redefined with the user on 2026-09-26. The items
 under "Next up" in `TASKS.md`.
 
 **Status: shipped 2026-09-26.** The two bugs below shipped first, on their
-own (`29f516a`). What the build added to the plan is under "Built" at the
+own (`9fe2e87`). What the build added to the plan is under "Built" at the
 end.
 
 ## The model (decided)

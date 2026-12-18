@@ -8,7 +8,7 @@
 //   node scripts/copy-strings.cjs --since <rev>   only those whose text no file held at <rev>:
 //                                                 the strings added since then, to sort into the audit
 //
-// docs/copy-audit.md was gathered at 8de49fb7.
+// docs/copy-audit.md was gathered at 3b6b0e34.
 //
 // The phone's Swift files and electron/main/first-run.org are read by hand.
 

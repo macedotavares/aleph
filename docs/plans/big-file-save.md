@@ -1,6 +1,6 @@
 # A save into one large file renders in the jobs process (backlog #1415)
 
-Plan for macedotavares/aleph-backlog#1415, written 2026-12-07 against main at 7334ef6f. The briefing session commits it as `docs/plans/big-file-save.md`. Routing: subagent, planner opus/high, executor opus/high (the save path).
+Plan for macedotavares/aleph-backlog#1415, written 2026-12-07 against main at 910743b9. The briefing session commits it as `docs/plans/big-file-save.md`. Routing: subagent, planner opus/high, executor opus/high (the save path).
 
 ## Why
 
@@ -664,5 +664,5 @@ Files relevant to the plan (absolute paths):
 - My scratch benches: /private/tmp/claude-501/plan1415/probe (the grown folders are already removed)
 
 Two notes for the briefing session:
-- During planning, the other session's History edits were committed as 7334ef6f. `workspace-history.ts` is now clean at 1245 lines, so this plan's 10 lines fit under its ceiling of 1256.
+- During planning, the other session's History edits were committed as 910743b9. `workspace-history.ts` is now clean at 1245 lines, so this plan's 10 lines fit under its ceiling of 1256.
 - The plan has one weak spot: Step 6's note asks the executor to confirm the new cases fail before the fix "by reasoning". Without `git stash` it cannot run them against the old code. If you want a run as proof, have it run the two new save-away cases after Step 6 is written and before Step 3, where they must fail.

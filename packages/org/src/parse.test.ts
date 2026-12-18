@@ -1,7 +1,7 @@
 // The parser (docs/plans/a1-org-spec/read-path.md): a heading's drawer keys and times, the places where Aleph reads
 // Org otherwise than uniorg does (a drawer's place, the text before the first heading, empty headings, a note and its
 // comma-escaped lines, CRLF), inline code in a heading, and parseInChunks giving one parse's blocks over the corpus.
-// The first two cases were ported from the Rust app's tests, which went on 2026-09-22 (a118e778), and hold the
+// The first two cases were ported from the Rust app's tests, which went on 2026-09-22 (cac1e970), and hold the
 // TypeScript as it is (O12, docs/test-audit.md).
 
 import { describe, it, expect } from 'vitest'

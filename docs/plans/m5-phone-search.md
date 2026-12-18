@@ -155,7 +155,7 @@ Search page.
     JavaScript's; prefix tests and sort order on `utf8`; "inside" tests by
     `.literal` Foundation search. Swift's `hasPrefix` and `<` compare whole
     characters, which differs from JavaScript on decomposed text.
-21. **No version raise and no tag,** as day stepping (a710e787) took
+21. **No version raise and no tag,** as day stepping (4791b5b6) took
     neither.
 22. **The phone carries the Mac's rule for where a result's line starts, `matchLineStart`, ported whole to Swift (`MatchLine.start`).** Its line length and lead are parameters, defaulting to the Mac's 60 and 16. One rule then serves both apps, as S5 keeps one rule for what matches; the phone passes its own lengths.
 

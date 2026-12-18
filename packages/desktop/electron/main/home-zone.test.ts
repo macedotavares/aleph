@@ -214,7 +214,7 @@ describe('the home zone in the settings', () => {
     withFolder((_root, folder) => {
       expect(existsSync(settingsPath(folder))).toBe(false)
       // The computer's zone, Cape Verde's, which the file's beforeEach checked
-      // took (MD6, docs/test-audit.md: from 764c19fe until then the case
+      // took (MD6, docs/test-audit.md: from 2f23083e until then the case
       // expected whatever hostTimeZone read, the code's own answer).
       expect(homeTimeZone(folder)).toBe(CAPE_VERDE)
       expect(JSON.parse(readFileSync(settingsPath(folder), 'utf8'))).toEqual({ timeZone: CAPE_VERDE })
