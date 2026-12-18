@@ -1,4 +1,4 @@
-# The unit tests on every push to main (backlog #1248, test checks' option A).
+# The unit tests on every push to main and every pull request (backlog #1248, test checks' option A).
 # The user lifted the hold on Actions for this job alone on 2026-12-03; the
 # outside scanners still wait for the public release (docs/roadmap.md, CH).
 # It reports and blocks nothing: no check is required, and a red run stops no
@@ -15,6 +15,12 @@ name: Unit tests
 on:
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/quality/**'
+      - 'docs/dependencies.md'
+  pull_request:
     paths:
       - '**'
       - '!docs/**'

@@ -27,6 +27,12 @@ Keep a change to one concern. Fill in the pull request template: what changed, w
 
 What you contribute is licensed under the licence of the part you change: GPL-3.0-or-later, or AGPL-3.0 for `packages/api`. There is no contributor agreement.
 
+## Made with Claude Code
+
+Most of Aleph's code is written by Claude Code, working from [CLAUDE.md](CLAUDE.md): a brief of the architecture's rules, and the checks that hold them. Read it before a larger change. It is also the shortest tour of how the project fits together, and [docs/architecture-in-a-page.md](docs/architecture-in-a-page.md) is the shortest one after it.
+
+A pull request written with an AI assistant is welcome. Its author has read the change, run it, and can answer questions about it.
+
 ## Conduct
 
-Be kind and assume good faith. The maker may ask anyone who is not to leave a conversation.
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) says what to expect.
