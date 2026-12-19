@@ -81,3 +81,13 @@ packages/desktop/eval-results/
 # The lint gate's own test writes two fixtures too long to commit, and removes them (scripts/quality/eslint-rules)
 scripts/quality/eslint-rules/fixtures/generated/
 coverage/
+
+# The maintainer's plans, specs and ledgers are not shared. What the gates read
+# stays tracked: the quality baselines, the dependency and repo-map files, the
+# copy audit and the file formats.
+/docs/*
+!/docs/quality/
+!/docs/formats/
+!/docs/dependencies.md
+!/docs/repo-map.md
+!/docs/copy-audit.md

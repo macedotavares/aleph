@@ -4,7 +4,7 @@ Aleph is a Mac app for thinking in outlines. Everything you write is a block in 
 
 ## Where it stands
 
-Aleph is in phase 1 of 5: one person, one Mac, a folder of files. A phone companion, publishing, working together and a federation of instances come in the later phases, in that order ([docs/roadmap.md](docs/roadmap.md)). Test builds are signed and notarized, and sit on the [Releases page](https://github.com/macedotavares/aleph/releases): download `Aleph.dmg`, and the app updates itself from there. Windows and Linux builds exist in the code, and nobody has tested them yet.
+Aleph is in phase 1 of 5: one person, one Mac, a folder of files. A phone companion, publishing, working together and a federation of instances come in the later phases, in that order. Test builds are signed and notarized, and sit on the [Releases page](https://github.com/macedotavares/aleph/releases): download `Aleph.dmg`, and the app updates itself from there. Unsigned Windows (`Aleph-Setup.exe`) and Linux (AppImage and deb) installers sit on the same page. Nobody has tested them yet, so expect rough edges. Windows shows a SmartScreen warning at the first install: choose More info, then Run anyway.
 
 ## Build it on a Mac
 
@@ -33,18 +33,25 @@ To work on the code with live reload, run `pnpm dev` in `packages/desktop`.
 | `packages/embeddings` | The on-device model behind search by meaning and related blocks. |
 | `packages/mobile` | The iPhone companion. |
 
-| In `docs/` | Holds |
-|---|---|
-| [`spec.md`](docs/spec.md) | What Aleph is and does, feature by feature. |
-| [`roadmap.md`](docs/roadmap.md) | The five phases, in order, and why. |
-| [`engine.md`](docs/engine.md) | How the engine works, area by area: the files, the index and what keeps them in step. |
-| [`backlog.md`](docs/backlog.md) | How the backlog is kept. |
-| [`plans/`](docs/plans/) | One plan for each stage or item, written before the code. |
-| [`architecture-audit.md`](docs/architecture-audit.md), [`design-system.md`](docs/design-system.md), [`efficiency-audit.md`](docs/efficiency-audit.md), [`copy-audit.md`](docs/copy-audit.md) | The ledgers: what drifts from the rules in the view layer, the visual layer, speed and wording, and what remains to fix. |
-| [`voice-and-words.md`](docs/voice-and-words.md) | The guide for every string a person reads. |
-| [`testing.md`](docs/testing.md) | How to run tests and builds. |
+## How it fits together
 
-[`CLAUDE.md`](CLAUDE.md) is the brief that Claude Code works from here: the architecture's rules and how to build and test. It is also the shortest way to learn how the project fits together.
+**Where the truth lives.** The workspace is a folder of Org files, the record of what a person made, readable in any text editor. A SQLite index beside them makes search, the graph and the outline fast. It is derived: loading the files rebuilds it from nothing. A Loro document records how edits from several computers combine. What the index cannot rebuild (graph positions, image widths, settings) has a copy in the folder's hidden `.aleph/`.
+
+**Four rules keep the file format honest.** Every block heading carries a property drawer with a stable `:ID:`. A placement line stays one bare link. One heading owns each `:ID:` across the folder. The file stays readable without the app.
+
+**Two layers.** The private graph is the Org files and their index: no server, no account. The published graph is hosted by an instance server (`packages/api`) and reached through tRPC, with blocks signed by their author's key. The window never knows which layer it talks to.
+
+**Where code goes.**
+- `electron/main/` holds SQLite, the Org writer, sync, services and IPC. All business logic lives in `services/`.
+- `electron/preload/` is the one bridge between the window and the main process.
+- `src/` is React. Components render and call hooks, and hooks hold state. Components never touch data.
+- A feature across packages defines its types in `packages/shared` first, then the service, then the hook, then the component.
+
+**One primitive per block.** Every block renders through `OutlineItem`. A context adds a decoration to it, keyed off the block's kind. A parallel component for one context is a sign the design needs a refactor.
+
+**What happens on a write.** A gesture calls a hook, which calls the data service. The main process changes the index and records the edit. The Org writer lands it in the file, and other computers pick up the file change and merge it. Each write is an undo step.
+
+[`CLAUDE.md`](CLAUDE.md) is the brief Claude Code works from here, with the full list of architectural rules.
 
 The maker's working backlog is private. Bugs and ideas from outside arrive as GitHub issues here, and each one is tracked there against its issue.
 
