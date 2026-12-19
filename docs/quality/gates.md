@@ -69,8 +69,7 @@ pnpm knip
   specs, the audit harness, scripts and test helpers are entries; the
   `electron-vite`, `vitest` and `playwright` plugins read the main process,
   the preload, the renderer and the tests from their own configs), the
-  shared package (`soffice` is the formula oracle's binary), and the site
-  (`astro` reads its pages; `.astro` files are followed). The lint
+  shared package (`soffice` is the formula oracle's binary). The lint
   fixtures are ignored: they hold unused exports on purpose.
 - `graphology-layout-forceatlas2` is ignored in the desktop workspace: the
   Graph audit's harness (`audit/graph`) has its own `package.json` and its
@@ -118,7 +117,7 @@ pnpm depcruise       # depcruise packages --ignore-known
   folder, a service never imports a router. **Rule 3 and the package
   direction `shared <- org <- desktop and api`:** shared imports no package, org
   imports shared alone, embeddings imports no app package, the server and the
-  client never import each other, the site imports no app. Shipped code never
+  client never import each other. Shipped code never
   imports a test or a test helper, and an import cycle is a violation.
 - Only shipped files answer to the layering: tests, the harnesses (`e2e`,
   `audit`, `test-support`) and the helpers they share may reach across it.
@@ -581,7 +580,7 @@ two seconds. Nothing is cached, so it cannot go stale.
   cleanup's first list of merges (CH3 step 3).
 - **The repo map** (`pnpm repo-map`, `docs/repo-map.md`, since 2026-12-08). The top
   exported symbols of each area (shared 50, org 40, desktop renderer 60, desktop
-  main process 60, api, embeddings and site 15 each), ranked by the number of
+  main process 60, api and embeddings 15 each), ranked by the number of
   source files that import them, tests left out, through barrels too. It is read
   with the TypeScript parser, with no type checker, so it takes about 2 s and gives
   the same bytes on an unchanged tree. It is at most 30,000 bytes, about 7,500

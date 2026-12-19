@@ -4,8 +4,7 @@
 // hook runs the programs the files are in, side by side. A change in `shared`
 // or `org` also checks the packages that read them. Desktop's `e2e` and
 // `audit` folders are programs of their own (#1272). The test-helper folders
-// are in no program yet, and the site's `astro check` is slow: the full
-// `pnpm typecheck` covers those.
+// are in no program yet: the full `pnpm typecheck` covers those.
 //
 //   node scripts/quality/hooks/typecheck-changed.mjs <files...>
 import fs from 'node:fs'
