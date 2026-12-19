@@ -5,6 +5,7 @@
 // well. Each case drives the services and calls `check` after each step.
 
 import type { Database } from 'better-sqlite3'
+import { vi } from 'vitest'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -859,4 +860,18 @@ export function walkOps(
       ),
   ]
   return { ops, at, pick, live, clipboardSteps: () => clipboardSteps }
+}
+
+/**
+ * Runs the main process's side of an edit with the clock at the time its ops carry (1_800_000_000_000 + step): the
+ * window stamps a row's edited time from the edit, the main process from its clock, a millisecond apart at a real key.
+ */
+export function atTheirTime<T>(time: number, run: () => T): T {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(time)
+  try {
+    return run()
+  } finally {
+    vi.useRealTimers()
+  }
 }

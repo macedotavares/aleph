@@ -60,6 +60,8 @@ export function checksFor(root, changed, scripts) {
   const readmes = path.resolve(scripts, '..', 'check-readmes.ts')
   if (fs.existsSync(readmes) && has('docs/quality/readme-rules.json') && changed.some((f) => f.startsWith('packages/')))
     out.push({ name: 'readmes', ...tool('tsx', [readmes]) })
+  const start = path.resolve(scripts, '..', 'start-budget.ts')
+  if (fs.existsSync(start) && changed.includes('CLAUDE.md')) out.push({ name: 'start', ...tool('tsx', [start]) })
   const ratchet = path.resolve(scripts, '..', 'ratchet.ts')
   if (fs.existsSync(ratchet)) out.push({ name: 'ratchet', ...tool('tsx', [ratchet, '--skip-rises', '--only', ...ts]) })
   return out

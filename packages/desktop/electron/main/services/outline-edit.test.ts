@@ -69,7 +69,7 @@ import {
 } from '@aleph/shared'
 import { letGo } from '../../../test-support/let-go.js'
 import { NODE_LINK, NODE_LINK_ALL, SOLE_LINK, byPosition, insideLink, meaningApart, touchesLinkOnly, type Meant } from '../../../test-support/walk-links.js'
-import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, atTheirTime, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { headingAsLoaded, normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -311,9 +311,9 @@ function fillsOf(edit: OutlineEdit): Map<string, string[]> {
 /**
  * The window's lists with the filled blocks' rows as their change set lands
  * them: a field holds a value, and a field left to fill (`RowFacts.fills`)
- * is as the block's read has it.
+ * is as the block's read has it, and its edited time is the edit's (`at`).
  */
-function withFilled(window: Map<string, BlockWithPlacement[]>, fills: ReadonlyMap<string, string[]>): Map<string, BlockWithPlacement[]> {
+function withFilled(window: Map<string, BlockWithPlacement[]>, fills: ReadonlyMap<string, string[]>, at: number): Map<string, BlockWithPlacement[]> {
   if (fills.size === 0) return window
   const still = batchFieldFacts(ctxOf(), [...fills.keys()]).fills
   const landed = (facts: RowFacts, id: string): RowFacts => {
@@ -321,7 +321,7 @@ function withFilled(window: Map<string, BlockWithPlacement[]>, fills: ReadonlyMa
     return { ...rest, fields: 'held', ...(still.has(id) ? { fills: true as const } : {}) }
   }
   return new Map(
-    [...window].map(([key, rows]) => [key, rows.map((r) => (fills.has(r.block.id) && r.facts !== undefined ? { ...r, facts: landed(r.facts, r.block.id) } : r))]),
+    [...window].map(([key, rows]) => [key, rows.map((r) => (fills.has(r.block.id) && r.facts !== undefined ? { ...r, block: { ...r.block, updatedAt: at }, facts: landed(r.facts, r.block.id) } : r))]),
   )
 }
 
@@ -1087,7 +1087,7 @@ describe('a gesture made at the key', () => {
         edit.ops.flatMap((op) => (op.kind === 'text' && canonicalizeContentLinks(db, op.content, op.blockId) !== op.content ? [op.blockId] : [])),
       )
       try {
-        applyOutlineEdit(ctx, edit)
+        atTheirTime(1_800_000_000_000 + step, () => applyOutlineEdit(ctx, edit))
       } catch (err) {
         // Refused: nothing written, and the window reads its lists back. A
         // move into the row's own subtree down a row a view hides, or one in
@@ -1129,7 +1129,7 @@ describe('a gesture made at the key', () => {
       const seededUnder = takes !== null && takes.facts.children > 0 ? madeTop.map(listKey) : []
       const leave = new Set([...elsewhere(edit, before, repointed), ...[...fills.values()].flat(), ...valuesNamed])
       const later = new Set([...readLater(edit, before, leave), ...orderedByFill(before, fills, overrides), ...seededUnder, ...headedByRenamed(edit, before)])
-      const diff = differences(withFilled(window, fills), everyList(ctx), leave, touchedBy(edit), later)
+      const diff = differences(withFilled(window, fills, 1_800_000_000_000 + step), everyList(ctx), leave, touchedBy(edit), later)
       expect(diff, `step ${step}: ${JSON.stringify(edit)}`).toEqual([])
       // Each list's kept counts follow every edit a rule makes (EA15b part 5b).
       expect(listRowsApart(db, `step ${step}`)).toBe('')
@@ -1291,7 +1291,7 @@ describe('a gesture made at the key', () => {
       const edit = made_.edit
       const window = landed(before, made_)
       try {
-        applyOutlineEdit(ctx, edit)
+        atTheirTime(1_800_000_000_000 + step, () => applyOutlineEdit(ctx, edit))
       } catch (err) {
         refusals.push(`step ${step}: ${String(err)}`)
         refusals.push(...drifted(`step ${step}: a refusal wrote`, differences(before, everyList(ctx))))

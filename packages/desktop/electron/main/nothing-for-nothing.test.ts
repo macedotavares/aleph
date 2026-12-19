@@ -103,6 +103,8 @@ describe('nothing for nothing', () => {
     const before = folderState()
     const kept = versions()
 
+    // The first open's own notices are behind us: only the second open is counted.
+    vi.mocked(notifyGraphChanged).mockClear()
     s = start()
     getOrCreateToday(present(s.getCtx()))
     getOrCreateDate(present(s.getCtx()), 2026, 10, 8)

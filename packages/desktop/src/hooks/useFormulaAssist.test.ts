@@ -51,7 +51,7 @@ describe('each popup reads its own part', () => {
     type('=SUM(A')
     const signature = handle.getSignature()
     expect(signature?.parts.map((p) => p.text).join('')).toBe('SUM(number; …)')
-    expect(handle.getPicker()?.rows.map((r) => r.key)).toEqual(['f:ABS', 'f:AVERAGE', 'w:ABOVE'])
+    expect(handle.getPicker()?.rows.map((r) => r.key)).toEqual(['f:ABS', 'f:ANCESTOR', 'f:AVERAGE', 'w:ABOVE'])
     type('=SUM(AB')
     expect(handle.getPicker()?.rows.map((r) => r.key)).toEqual(['f:ABS', 'w:ABOVE'])
     expect(handle.getSignature()).toBe(signature)

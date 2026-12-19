@@ -63,6 +63,9 @@ const call = async <T = Record<string, unknown>>(name: string, args: Record<stri
   return { answer, read }
 }
 
+/** The file without its edited times: a field's change, and its undo, each stamp the node holding it. */
+const withoutEditedTimes = (file: string) => file.replace(/^:UPDATED: .*\n/gm, '')
+
 /** A step's undo, run as you, and its redo, run as the app. */
 const undo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.undo ?? [], null)
 const redo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.redo ?? [], 'Claude')
@@ -446,23 +449,23 @@ describe('a connection', () => {
     expect(await values(WRITE, 'status')).toEqual([])
 
     // A value written as its own line comes back as it was, in the file too.
-    const file = serializeWorkspace(db)
+    const file = withoutEditedTimes(serializeWorkspace(db))
     const { answer: unset } = await call('clear_property', { id: FILM, property: 'director' })
     expect(await values(FILM, 'director')).toEqual([])
     undo(unset)
     expect(await values(FILM, 'director')).toEqual(['Directed by Ana'])
-    expect(serializeWorkspace(db)).toBe(file)
+    expect(withoutEditedTimes(serializeWorkspace(db))).toBe(file)
   })
 
   it("sets a node as a property's value, and refuses a value that is none of its options", async () => {
     const values = async (id: string, property: string) =>
       (await call<{ properties: Record<string, unknown[]> }>('read_node', { id })).read.properties[property]
-    const file = serializeWorkspace(db)
+    const file = withoutEditedTimes(serializeWorkspace(db))
     const { answer } = await call('set_property', { id: PROJECT, property: 'Director', node: PERSON })
     expect(await values(PROJECT, 'director')).toEqual([{ node: PERSON, text: 'Ana' }])
     expect(serializeWorkspace(db)).not.toBe(file)
     undo(answer)
-    expect(serializeWorkspace(db)).toBe(file)
+    expect(withoutEditedTimes(serializeWorkspace(db))).toBe(file)
     await expect(call('set_property', { id: WRITE, property: 'status', value: 'Later' })).rejects.toThrow('“Later” is none of status’s options: Todo, Done.')
     await expect(call('set_property', { id: WRITE, property: 'status' })).rejects.toThrow('value or node is needed.')
     expect(await values(WRITE, 'status')).toEqual(['Todo'])

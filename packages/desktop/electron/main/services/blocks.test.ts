@@ -383,7 +383,8 @@ describe('reorderPropertyValues', () => {
   })
 
   // Just the table and the index that made a swap fail: the real schema's
-  // UNIQUE (property_id, position).
+  // UNIQUE (property_id, position). A reorder also stamps the node holding the
+  // field as edited, so the field and node tables exist, empty.
   function seedValues(ids: string[]): Db {
     const conn = new Database(':memory:')
     conn.exec(
@@ -397,7 +398,9 @@ describe('reorderPropertyValues', () => {
                 updated_at INTEGER NOT NULL
              );
              CREATE UNIQUE INDEX uq_block_property_values_property_position
-                ON block_property_values(property_id, position);`,
+                ON block_property_values(property_id, position);
+             CREATE TABLE block_properties (id TEXT PRIMARY KEY, block_id TEXT NOT NULL);
+             CREATE TABLE blocks (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL DEFAULT 0);`,
     )
     const insert = conn.prepare(
       `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)

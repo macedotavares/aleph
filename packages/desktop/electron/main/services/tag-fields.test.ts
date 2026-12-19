@@ -237,7 +237,8 @@ describe('× hides a tag field on one block', () => {
       expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag'])
       expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
       const written = serializeWorkspace(ctx.db)
-      expect(written).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:HIDDEN: author\n:END:\n`)
+      // Hiding it took values off the node, which stamps its edited time.
+      expect(written.replace(/^:UPDATED: .*\n/gm, '')).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:HIDDEN: author\n:END:\n`)
       expect(writtenValues(written, DUNE).map(v => v.definition)).toEqual([RATING])
       showBlockField(ctx, DUNE, AUTHOR)
       expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
