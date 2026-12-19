@@ -44,6 +44,8 @@ export function copiedRow(row: BlockWithPlacement, content: string, { made, pare
   const { orphan: _orphan, view: _view, matchedNames: _matched, near: _near, heldIn: _heldIn, ...rest } = row
   return {
     ...rest,
+    // The main process reads a row's tags in name order, whatever order the source row was left in.
+    ...(rest.tags !== undefined ? { tags: [...rest.tags].sort() } : {}),
     block: laidOut({
       ...block,
       id: made.blockId,

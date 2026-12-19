@@ -13,10 +13,13 @@ export function touchFieldOwner(db: Database, fieldRowId: string, now: number): 
 
 /** The nodes holding a value that is `valueBlockId`'s alone (placed nowhere) were edited at `now`: its text is theirs. */
 export function touchOwnersOfOwnValue(db: Database, valueBlockId: string, now: number): void {
+  // The placement check goes first and alone: a node placed somewhere is the usual case, and the holders'
+  // scan below visits every value naming it, which a rename of a widely used node must not pay for.
+  if (statement(db, 'SELECT 1 FROM placements WHERE block_id = ?').pluck().get(valueBlockId) !== undefined) return
   statement(
     db,
     'UPDATE blocks SET updated_at = ? WHERE id IN (' +
       'SELECT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-      'WHERE v.ref_block_id = ?) AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = ?)',
-  ).run(now, valueBlockId, valueBlockId)
+      'WHERE v.ref_block_id = ?)',
+  ).run(now, valueBlockId)
 }
