@@ -60,3 +60,28 @@ export function linkTintCss(
     })
     .join('\n')
 }
+
+/** Where a formula's text is drawn: a formula row's editor and title, a formula's page title, a sentence's chip. */
+const FORMULA_TEXT = ':is(.block-title-cell.is-formula, [data-formula-text], .inline-formula)'
+
+/**
+ * The stylesheet that draws a `#` before each link to a tag's block inside a
+ * formula (backlog #1623), so `ANCESTOR(#meeting)` and `SUM(#invoice[Total])`
+ * read as tags, as a tag reads everywhere else. Window only: the link's label
+ * stays the tag's name in the file, the index and the editor's text. The mark
+ * is the pill's `::before`, which a selection's band takes for a pill it
+ * covers (outliner.css, D56), so a covered pill gets the same mark with the
+ * band's positioning put back to the flow, and a pill in a closed reference
+ * chip, which the chip's band covers, needs nothing more.
+ */
+export function tagMarkCss(tagNameById: ReadonlyMap<string, string>): string {
+  if (tagNameById.size === 0) return ''
+  const ids = [...tagNameById.keys()].sort()
+  const link = (id: string) => `${FORMULA_TEXT} .inline-link[data-link-id="${id}"]`
+  const plain = ids.map((id) => `${link(id)}::before`).join(',\n')
+  const covered = ids.map((id) => `${link(id)}[data-in-selection]:not(.formula-field .inline-link)::before`).join(',\n')
+  return [
+    `${plain} {\n  content: '#';\n}`,
+    `${covered} {\n  content: '#';\n  position: static;\n  z-index: auto;\n  inset-inline: auto;\n  height: auto;\n  background: none;\n}`,
+  ].join('\n')
+}

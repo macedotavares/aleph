@@ -11,7 +11,7 @@ import {
   subscribeLinkTags,
   type LinkTags,
 } from '../lib/link-tags.js'
-import { linkTintCss } from '../lib/link-tints.js'
+import { linkTintCss, tagMarkCss } from '../lib/link-tints.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
 /** A link on screen, by the node it points at. */
@@ -21,6 +21,7 @@ const LINK = '.inline-link[data-link-id]'
  * The stylesheet that gives each link to a tagged node its tag's colour
  * (D52), from the tags the window has in hand (`lib/link-tags.ts`, EA6): a
  * rule for each node its links point at, never one for every tagged node.
+ * It also draws a tag's `#` before its links in a formula (`tagMarkCss`).
  */
 export function LinkTints() {
   const { byName, byId } = useTagColorsContext()
@@ -33,7 +34,7 @@ export function LinkTints() {
     () => localDataService.getLinkTags([...tags.keys()]).then(asSets),
     asSets(Object.fromEntries(tags)),
   )
-  const css = useMemo(() => linkTintCss(tags, byName, byId), [tags, byName, byId])
+  const css = useMemo(() => `${linkTintCss(tags, byName, byId)}\n${tagMarkCss(byId)}`, [tags, byName, byId])
   return <style data-link-tints="">{css}</style>
 }
 

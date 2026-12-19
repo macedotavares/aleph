@@ -311,5 +311,10 @@ test('# after ANCESTOR( lists the tags alone', async () => {
     await expect(options(page)).toHaveCount(1)
     await page.keyboard.press('Enter')
     await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).textContent.replace(/\u200B/gu, ''))).toBe('=ANCESTOR(meeting')
+    // The tag's link reads as a tag in the formula, by the window alone: the editor's text keeps the name (#1623).
+    const pill = page.locator(`.block-editor-input:focus .inline-link[data-link-id="${MEETING_TAG}"]`)
+    await expect(pill).toHaveCount(1)
+    await expect.poll(() => pill.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"#"')
+    expect(await pill.evaluate((el) => el.textContent)).toBe('meeting')
   })
 })

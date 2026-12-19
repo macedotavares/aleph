@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkTintCss } from './link-tints.js'
+import { linkTintCss, tagMarkCss } from './link-tints.js'
 
 const colors = new Map([['pessoa', 'red'], ['livro', 'teal']] as const)
 const tagIds = new Map([['t-pessoa', 'pessoa']])
@@ -29,5 +29,24 @@ describe('linkTintCss', () => {
     expect(linkTintCss(new Map([['ana', ['pessoa']]]), withNeutral, ids)).toBe('')
     const css = linkTintCss(new Map([['x', ['pessoa', 'livro']]]), withNeutral, new Map())
     expect(css).toBe('.inline-link[data-link-id="x"] {\n  --link-tint: var(--tag-teal);\n}')
+  })
+})
+
+describe('tagMarkCss', () => {
+  it('draws a # before a tag block’s links inside a formula, and again for one a selection covers', () => {
+    const css = tagMarkCss(new Map([['t-b', 'beta'], ['t-a', 'alpha']]))
+    expect(css).toContain(".inline-link[data-link-id=\"t-a\"]::before,")
+    expect(css).toContain("content: '#';")
+    // Every selector stands inside a formula's text, never in a plain row.
+    for (const selector of css.split(/\{[^}]*\}/u).flatMap((part) => part.split(',\n')).map((part) => part.trim()).filter(Boolean)) {
+      expect(selector.startsWith(':is(.block-title-cell.is-formula, [data-formula-text], .inline-formula) ')).toBe(true)
+    }
+    // A covered pill keeps its mark in the flow, out of the band's absolute box.
+    expect(css).toMatch(/\[data-in-selection\]:not\(\.formula-field \.inline-link\)::before \{[^}]*position: static;/u)
+  })
+
+  it('writes nothing with no tag, and the same text for the same tags', () => {
+    expect(tagMarkCss(new Map())).toBe('')
+    expect(tagMarkCss(new Map([['b', 'b'], ['a', 'a']]))).toBe(tagMarkCss(new Map([['a', 'a'], ['b', 'b']])))
   })
 })
