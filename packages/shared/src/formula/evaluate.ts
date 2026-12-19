@@ -21,7 +21,8 @@ import type {
   ParsedFormula,
 } from '../types/formula.js'
 import type { Arg, FormulaCall, Scalar } from './call.js'
-import { arity, FORMULA_FUNCTIONS, toNumber } from './functions.js'
+import { toNumber } from './coerce.js'
+import { arity, FORMULA_FUNCTIONS } from './functions.js'
 import { approxAdd, approxSub } from './numbers.js'
 import { parseFormula } from './parse.js'
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'

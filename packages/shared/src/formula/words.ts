@@ -47,6 +47,11 @@ const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unk
   'field-gone': 'A property this formula reads is in the Trash. Bring it back, or link another.',
   'per-node': 'A property’s formula here works out a value for each node, so it has none of its own.',
   'not-a-level': 'ANCESTOR takes a whole number of levels, 1 or more: 1 is the parent.',
+  'bad-count': 'A count or position here is too low. Counts start at 0 and positions at 1.',
+  'not-found': 'The text this looks for isn’t in the text it searches. IFERROR(…) gives a fallback.',
+  'no-match': 'The pattern matches nothing in the text. IFERROR(…) gives a fallback.',
+  'bad-pattern': 'This pattern or its flags aren’t valid. Patterns are JavaScript’s, and the flags are g and i.',
+  'bad-format': 'TEXT doesn’t know this format. Try 0.00, #,##0 or yyyy-mm-dd.',
 }
 
 /**
@@ -70,6 +75,25 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
   SUMIF: 'Adds up the nodes in a list that meet a criterion',
   COUNTIF: 'Counts the nodes in a list that meet a criterion',
   TODAY: 'Gives today’s date',
+  LEN: 'Counts the characters in a text',
+  LEFT: 'Gives the first characters of a text',
+  RIGHT: 'Gives the last characters of a text',
+  MID: 'Gives characters from the middle of a text',
+  UPPER: 'Writes a text in capitals',
+  LOWER: 'Writes a text in small letters',
+  PROPER: 'Starts each word of a text with a capital',
+  TRIM: 'Removes extra spaces from a text',
+  CONCAT: 'Joins texts and lists into one text',
+  TEXTJOIN: 'Joins texts and lists into one text, with a separator between them',
+  FIND: 'Gives where a text starts inside another, with case counting',
+  SEARCH: 'Gives where a text starts inside another, with case ignored and wildcards',
+  SUBSTITUTE: 'Replaces some text inside another',
+  REPLACE: 'Replaces characters of a text, by their position',
+  EXACT: 'Gives TRUE when two texts match, case included',
+  REPT: 'Repeats a text a number of times',
+  TEXT: 'Writes a number or a date in a format you choose',
+  VALUE: 'Reads a text as a number or a date',
+  REGEX: 'Finds, extracts or replaces text by a pattern',
   ANCESTOR: 'Finds a node above this formula, by a count of levels or a tag',
 }
 

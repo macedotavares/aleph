@@ -17,7 +17,7 @@ const LINKS: Readonly<Record<Exclude<FormulaTakes, 'any'>, ReadonlySet<FormulaCe
 const GIVES: Readonly<Record<FormulaTakes, ReadonlySet<FormulaSignature['gives']>>> = {
   number: new Set(['number', 'date', 'value']),
   test: new Set(['boolean', 'number', 'value']),
-  any: new Set(['number', 'date', 'boolean', 'value']),
+  any: new Set(['number', 'date', 'boolean', 'text', 'value']),
   level: new Set(['number', 'value']),
 }
 

@@ -6,9 +6,11 @@
 
 import type { FormulaNumbers, FormulaSignature, FormulaTakes, FormulaValue } from '../types/formula.js'
 import type { Arg, FormulaCall } from './call.js'
+import { toBoolean, toNumber } from './coerce.js'
 import { criterion } from './criteria.js'
 import { approxAdd, readNumber, roundHalfAway } from './numbers.js'
 import { bool, date, dayNumber, ERRORS, fromDayNumber, num, type ErrorValue } from './values.js'
+import { TEXT_FUNCTIONS } from './text-functions.js'
 import { present } from '../present'
 
 /** One item of an argument: its value, and whether it was typed or computed rather than read through a link. */
@@ -30,47 +32,6 @@ function* allItems(call: FormulaCall, from = 0): Generator<Item> {
   for (let i = from; i < call.count; i++) {
     if (call.missing(i)) continue
     yield* itemsOf(call.either(i))
-  }
-}
-
-/** A value read as a number where one is required; a date is no number. */
-export function toNumber(v: FormulaValue, mark: '.' | ','): number | ErrorValue {
-  switch (v.kind) {
-    case 'number':
-      return v.value
-    case 'boolean':
-      return v.value ? 1 : 0
-    case 'empty':
-      return 0
-    case 'text': {
-      const n = readNumber(v.value, mark)
-      return n ?? ERRORS.notNumber
-    }
-    case 'date':
-      return ERRORS.wrongType
-    case 'error':
-      return v
-  }
-}
-
-/** A value read as a test: a boolean, a number other than 0, `TRUE` or `FALSE` as text. */
-function toBoolean(v: FormulaValue): boolean | ErrorValue {
-  switch (v.kind) {
-    case 'boolean':
-      return v.value
-    case 'number':
-      return v.value !== 0
-    case 'empty':
-      return false
-    case 'text': {
-      const u = v.value.toUpperCase()
-      if (u === 'TRUE' || u === 'FALSE') return u === 'TRUE'
-      return ERRORS.wrongType
-    }
-    case 'date':
-      return ERRORS.wrongType
-    case 'error':
-      return v
   }
 }
 
@@ -377,6 +338,7 @@ const DEFINITIONS: readonly FormulaFunction[] = [
     gives: 'date',
     run: (call) => date(call.today()),
   },
+  ...TEXT_FUNCTIONS,
 ]
 
 /** `AND` (`all`) and `OR`: booleans and numbers; text and empty items in a list skipped, typed text an error. */

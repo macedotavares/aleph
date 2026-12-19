@@ -93,10 +93,10 @@ async function highlight(page: Page, title: string): Promise<void> {
   await expect(option(page, title)).toHaveAttribute('aria-selected', 'true')
 }
 
-test('=SU lists SUM and SUMIF under Functions with their descriptions; Enter types SUM( and the signature marks number', async () => {
+test('=SUM lists SUM and SUMIF under Functions with their descriptions; Enter types SUM( and the signature marks number', async () => {
   await withTree(async (page) => {
     await newFormula(page)
-    await page.keyboard.type('SU')
+    await page.keyboard.type('SUM')
     await expect(option(page, 'SUM')).toContainText('Adds up numbers and lists')
     await expect(option(page, 'SUMIF')).toContainText('Adds up the nodes in a list that meet a criterion')
     // The node found for the word comes after the pause, under its own label.
@@ -288,7 +288,7 @@ test('a pick made in the middle of a word replaces the whole word, never keeping
 test('Tab puts the highlighted one in', async () => {
   await withTree(async (page) => {
     await newFormula(page)
-    await page.keyboard.type('SU')
+    await page.keyboard.type('SUM')
     await expect(option(page, 'SUM')).toBeVisible()
     await page.keyboard.press('ArrowDown')
     await expect(option(page, 'SUMIF')).toHaveAttribute('aria-selected', 'true')
@@ -471,5 +471,18 @@ test('the values stand on their titles’ capitals within 0.75 px; the value col
       await highlight(page, 'SUM(Groceries)')
       await expect(sum.locator('.suggestion-row-value')).toHaveText('3 nodes · 43.55')
     }
+  })
+})
+
+test('a text function is offered with its description, and a text formula shows its result at rest (#1695)', async () => {
+  await withTree(async (page) => {
+    await newFormula(page)
+    await page.keyboard.type('TEXTJ')
+    await expect(option(page, 'TEXTJOIN')).toContainText('Joins texts and lists into one text, with a separator between them')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => focusedText(page)).toBe('=TEXTJOIN(')
+    await page.keyboard.type('"-"; TRUE; UPPER("ada"); LEFT("lovelace"; 4))')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: 'ADA-love' })).toHaveCount(1)
   })
 })

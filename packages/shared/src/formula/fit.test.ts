@@ -88,7 +88,7 @@ const names = (word: string, slot: FormulaSlotShape | null): string[] => wordCan
 
 describe('wordCandidates', () => {
   it('gives the functions that yield a number in a number place', () => {
-    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SUM', 'SUMIF'])
+    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SEARCH', 'SUM', 'SUMIF'])
   })
 
   it('gives words after functions, each group in alphabetical order', () => {
@@ -118,14 +118,14 @@ describe('wordCandidates', () => {
 
   it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
     const all = names('', { shape: 'either', takes: 'test' })
-    expect(all).toHaveLength(16 + 5)
-    expect(all.slice(16)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
+    expect(all).toHaveLength(21 + 5)
+    expect(all.slice(21)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).not.toContain('TODAY')
   })
 
   it('gives everything but THIS in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(17 + 3)
+    expect(all).toHaveLength(36 + 3)
     expect(all).toContain('PARENT')
     expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')

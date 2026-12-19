@@ -7,7 +7,7 @@
 import type { AncestorEntry } from './ancestor.js'
 
 /** The spreadsheets' error tokens. `#ERROR!` is a formula that doesn't parse, as Google Sheets has it. */
-export type FormulaErrorCode = '#DIV/0!' | '#VALUE!' | '#NAME?' | '#REF!' | '#NUM!' | '#ERROR!'
+export type FormulaErrorCode = '#DIV/0!' | '#VALUE!' | '#NAME?' | '#REF!' | '#NUM!' | '#N/A' | '#ERROR!'
 
 /** Why an error is: the words shown in place are written from it (FX2), never from the code alone. */
 export type FormulaWhy =
@@ -29,6 +29,11 @@ export type FormulaWhy =
   | 'no-ancestor' // PARENT or ANCESTOR(n) past the top (#1576)
   | 'untagged' // ANCESTOR(tag) with no node above carrying it (#1576)
   | 'not-a-level' // ANCESTOR(n) with n below 1 or not whole (#1576)
+  | 'bad-count' // a text function's count or position below what it allows (#1695)
+  | 'not-found' // FIND or SEARCH with no match (#1695)
+  | 'no-match' // REGEX in extract mode with no match (#1695)
+  | 'bad-pattern' // a REGEX pattern or flag JavaScript doesn't read (#1695)
+  | 'bad-format' // a TEXT format the function doesn't know (#1695)
 
 /** A value a formula yields or reads. A list is never a value: it exists only as an argument. */
 export type FormulaValue =
@@ -242,7 +247,7 @@ export interface FormulaSignature {
     readonly repeat?: true
   }>
   /** What it gives, for the picker's filter. */
-  readonly gives: 'number' | 'date' | 'boolean' | 'value'
+  readonly gives: 'number' | 'date' | 'boolean' | 'text' | 'value'
 }
 
 /** The place under a caret: its shape and what it must yield (FX3 2.1). */

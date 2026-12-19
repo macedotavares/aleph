@@ -46,6 +46,12 @@ export const ERRORS = {
   noAncestor: fail('#REF!', 'no-ancestor'),
   untagged: fail('#REF!', 'untagged'),
   notALevel: fail('#NUM!', 'not-a-level'),
+  badCount: fail('#VALUE!', 'bad-count'),
+  notFound: fail('#VALUE!', 'not-found'),
+  noMatch: fail('#N/A', 'no-match'),
+  badPattern: fail('#VALUE!', 'bad-pattern'),
+  badFormat: fail('#VALUE!', 'bad-format'),
+  tooLong: fail('#NUM!', 'out-of-range'),
 } as const
 
 // Days, counted from 1970-01-01 (Howard Hinnant's `days_from_civil`), so a

@@ -44,10 +44,7 @@ function isDigit(c: string | undefined): boolean {
 }
 
 /** An Org link starting at `i`: a block's (`id:`) or another, and where it ends. */
-export function readFormulaLink(
-  text: string,
-  i: number,
-): { readonly end: number; readonly link: FormulaLink | null } | null {
+export function readFormulaLink(text: string, i: number): { readonly end: number; readonly link: FormulaLink | null } | null {
   if (!text.startsWith('[[', i)) return null
   let j = i + 2
   while (j < text.length && text[j] !== ']' && text[j] !== '[') j++

@@ -10,7 +10,8 @@ import { readNumber } from './numbers.js'
 import { asNumberIfBoolean, compareText, compareValues, holds, num, readDay, text, type ComparisonOp } from './values.js'
 import { present } from '../present'
 
-function wildcard(pattern: string): RegExp | null {
+/** A wildcard pattern as regular expression source: `*` any run, `?` any one character, `~` making the next one plain. Null when it holds none. */
+export function wildcardSource(pattern: string): string | null {
   if (!/[*?~]/u.test(pattern)) return null
   let source = ''
   for (let i = 0; i < pattern.length; i++) {
@@ -25,7 +26,12 @@ function wildcard(pattern: string): RegExp | null {
       source += c.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
     }
   }
-  return new RegExp(`^${source}$`, 'iu')
+  return source
+}
+
+function wildcard(pattern: string): RegExp | null {
+  const source = wildcardSource(pattern)
+  return source === null ? null : new RegExp(`^${source}$`, 'iu')
 }
 
 const isEmptyValue = (item: FormulaValue): boolean => item.kind === 'empty' || (item.kind === 'text' && item.value === '')

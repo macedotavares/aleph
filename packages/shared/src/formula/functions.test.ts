@@ -25,6 +25,25 @@ const TABLE: Record<string, string[]> = {
   COUNTIF: ['list: list, any', 'criterion: value, any'],
   TODAY: [],
   ANCESTOR: ['levels or tag: value, level'],
+  LEN: ['text: value, any'],
+  LEFT: ['text: value, any', 'count: value, number, optional'],
+  RIGHT: ['text: value, any', 'count: value, number, optional'],
+  MID: ['text: value, any', 'start: value, number', 'count: value, number'],
+  UPPER: ['text: value, any'],
+  LOWER: ['text: value, any'],
+  PROPER: ['text: value, any'],
+  TRIM: ['text: value, any'],
+  CONCAT: ['text: either, any, repeat'],
+  TEXTJOIN: ['separator: value, any', 'skip empty: value, test', 'text: either, any, repeat'],
+  FIND: ['find: value, any', 'within: value, any', 'start: value, number, optional'],
+  SEARCH: ['find: value, any', 'within: value, any', 'start: value, number, optional'],
+  SUBSTITUTE: ['text: value, any', 'old: value, any', 'new: value, any', 'occurrence: value, number, optional'],
+  REPLACE: ['text: value, any', 'start: value, number', 'count: value, number', 'new: value, any'],
+  EXACT: ['first: value, any', 'second: value, any'],
+  REPT: ['text: value, any', 'times: value, number'],
+  TEXT: ['value: value, any', 'format: value, any'],
+  VALUE: ['text: value, any'],
+  REGEX: ['text: value, any', 'pattern: value, any', 'replacement: value, any, optional', 'flags or occurrence: value, any, optional'],
 }
 
 describe('FORMULA_SIGNATURES', () => {
@@ -32,7 +51,7 @@ describe('FORMULA_SIGNATURES', () => {
     for (const f of FORMULA_SIGNATURES) for (const a of f.args) expect(['number', 'test', 'any', 'level']).toContain(a.takes)
   })
 
-  it('lists the sixteen functions of the table, and ANCESTOR (#1576)', () => {
+  it('lists the sixteen essentials, the nineteen text functions (#1695) and ANCESTOR (#1576)', () => {
     expect(FORMULA_SIGNATURES.map((f) => f.name).sort()).toEqual(Object.keys(TABLE).sort())
   })
 
