@@ -123,7 +123,7 @@ test('a quantity typed again changes the value in both places with no reload', a
     await page.keyboard.type('5')
     await row(page, BLANK).locator('.block-editor-input').click()
     for (const parent of [ORDER, ELSEWHERE]) await expect.poll(() => shownIn(placeOf(page, parent)), { timeout: 10_000 }).toBe('the price of 4 is 60')
-  }, false)
+  })
 })
 
 test('the clone’s value stands on the line of the words beside it within 0.75 px, in both themes', async () => {

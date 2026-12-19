@@ -546,6 +546,8 @@ test('{=su offers SUM; Enter puts it in and the signature shows; Esc closes the 
     expect(Math.abs(list.x - word.x), 'the picker at the word').toBeLessThanOrEqual(24)
     expect(list.y).toBeGreaterThan(word.y)
     await expect(editorOf(page, LINE)).toHaveAttribute('aria-expanded', 'true')
+    // The list is alphabetical, and SUBSTITUTE (a text function) comes before SUM: one step down.
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect.poll(() => bodyText(page, LINE)).toBe('SUM(')
     await expect(chipOf(page, LINE)).toHaveClass(/is-open/u)

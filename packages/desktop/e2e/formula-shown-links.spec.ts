@@ -92,21 +92,15 @@ test('a pill in a row shows the sentence with its value, drawn in the label’s 
 })
 
 test('the number the formula reads, typed, changes the link’s value with no reload, and the file keeps the label', async () => {
-  await withTree(
-    async (page, ws) => {
-      await expect.poll(() => shownOf(pillIn(row(page, LINKER), SENTENCE))).toBe('we have 1 240 left of 5000')
-      await typeFive(page)
-      await expect.poll(() => shownOf(pillIn(row(page, LINKER), SENTENCE))).toBe('we have 1 250 left of 5000')
-      await expect.poll(() => workspaceText(ws.dir)).toContain('*** Left =625')
-      const text = workspaceText(ws.dir)
-      expect(text).toContain(`*** see [[id:${SENTENCE}][${LABEL}]] and`)
-      expect(text).not.toContain('1250')
-      // The window's own check is off here: a value worked out again reads no list (FX5 2.15), so the Home list's facts
-      // keep the value they were read with, which the check calls a miss whenever the sentence's text stays the same.
-    },
-    TREE,
-    false,
-  )
+  await withTree(async (page, ws) => {
+    await expect.poll(() => shownOf(pillIn(row(page, LINKER), SENTENCE))).toBe('we have 1 240 left of 5000')
+    await typeFive(page)
+    await expect.poll(() => shownOf(pillIn(row(page, LINKER), SENTENCE))).toBe('we have 1 250 left of 5000')
+    await expect.poll(() => workspaceText(ws.dir)).toContain('*** Left =625')
+    const text = workspaceText(ws.dir)
+    expect(text).toContain(`*** see [[id:${SENTENCE}][${LABEL}]] and`)
+    expect(text).not.toContain('1250')
+  })
 })
 
 test('a row that is one link to the sentence shows its value, and follows it', async () => {

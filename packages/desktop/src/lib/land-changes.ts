@@ -31,7 +31,8 @@
 //   the rows on screen under a block whose places changed ask again.
 // - A formula's value worked out again (`formulas`, FX2): its cell reads it
 //   again (`formula:<id>`), and a list on screen holding its row reads that
-//   row, so a row it mounts later shows the value its facts carry. A
+//   row, so a row it mounts later shows the value its facts carry; so does
+//   a formula in a sentence (its key names its row, #1643). A
 //   property's computed value is named by its cell's key, the node and the
 //   definition (`formula:<node> <definition>`, FX4): the node's row is the
 //   one read again. The global `formulas` (every formula worked out again:
@@ -301,8 +302,9 @@ function landFormulas(c: Changes, screen: OnScreen, rows: ReadonlySet<string>, l
   }
   if (c.formulas.size === 0) return rows
   const listed = new Set(rows)
-  // A formula in a sentence draws from its key's topic (FX5 2.15): no row is read again for it.
-  for (const id of c.formulas) if (inlineKeyParts(id) === null) listed.add(cellKeyParts(id)?.holder ?? id)
+  // A formula in a sentence draws from its key's topic (FX5 2.15) and its row is read again as well, as a formula row's is, so
+  // the facts its list holds stay the value now: a row mounted later (a scroll) and the window's check read them (#1643).
+  for (const id of c.formulas) listed.add(inlineKeyParts(id)?.block ?? cellKeyParts(id)?.holder ?? id)
   return listed
 }
 

@@ -94,16 +94,16 @@ describe('the landing of a change set', () => {
     expect(off.topics).toContain(`formula:${formulaCellKey(B(8), B(7))}`)
   })
 
-  it('reads the value of a formula in a sentence where a change set names its key, and no row for it (FX5)', () => {
+  it('reads the value of a formula in a sentence where a change set names its key, and its row, so its list’s facts stay current (FX5, #1643)', () => {
     // The sentence's row is on screen, in the list a formula row there would have read again.
     const key = inlineCellKey(B(3), '[[id:x][Left]]*2')
     const named = land({ formulas: [key] })
     expect(named.topics).toContain(`formula:${key}`)
-    expect(named.topics).not.toContain(`children:${B(1)}`)
-    expect(named.lists).toEqual([])
-    expect(named.rows).toEqual([])
-    expect(land({ formulas: [key] }, screen({ byRow: new Set([B(1)]) })).rows).toEqual([])
-    // Named beside a formula row, the row's list alone is read again.
+    expect(named.lists).toEqual([B(1)])
+    expect(land({ formulas: [key] }, screen({ byRow: new Set([B(1)]) })).rows).toEqual([[B(1), [B(3)]]])
+    // A sentence off screen reads nothing but its value.
+    expect(land({ formulas: [inlineCellKey(B(8), '1+1')] }).lists).toEqual([])
+    // Named beside a formula row, the row's list is read once.
     expect(land({ formulas: [key, B(3)] }).lists).toEqual([B(1)])
   })
 
