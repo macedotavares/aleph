@@ -29,7 +29,7 @@ What you contribute is licensed under the licence of the part you change: GPL-3.
 
 ## Made with Claude Code
 
-Most of Aleph's code is written by Claude Code, working from [CLAUDE.md](CLAUDE.md): a brief of the architecture's rules, and the checks that hold them. Read it before a larger change. It is also the shortest tour of how the project fits together; the README's "How it fits together" is the shortest one after it.
+Most of Aleph's code is written by Claude Code, working from [CLAUDE.md](CLAUDE.md): a brief of the architecture's rules, and the checks that hold them. Read it before a larger change. It is also the shortest tour of how the project fits together; [Architecture in a page](docs/architecture-in-a-page.md) is the shortest one after it.
 
 A pull request written with an AI assistant is welcome. Its author has read the change, run it, and can answer questions about it.
 
