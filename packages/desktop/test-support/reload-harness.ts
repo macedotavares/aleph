@@ -505,15 +505,18 @@ export function stepThrough(db: Database, plan: ReloadPlan): Reloaded {
 
 /**
  * `EDITS[name]` made to the text at six seeds, each reloaded and compared by `compare`: how many seeds it changed
- * something at, and the first two differences spelled out.
+ * something at, and the first two differences spelled out. `RELOAD_ONE_EDIT_SEEDS=150` runs more seeds by hand
+ * (backlog #1512: the gaps of 2026-12-10 stood at seeds 19 to 148), and the failures then start with every seed that differs.
  */
 export function oneEditAtSixSeeds(
   name: string,
   compare: (change: (before: WorkspaceTexts) => WorkspaceTexts) => string,
 ): { applied: number; failures: string } {
+  const seeds = Number(process.env['RELOAD_ONE_EDIT_SEEDS'] ?? 6)
   const failures: string[] = []
+  const differ: number[] = []
   const applied: string[] = []
-  for (let seed = 1; seed <= 6; seed++) {
+  for (let seed = 1; seed <= seeds; seed++) {
     let what: string | null = null
     const diff = compare((before) => {
       const r = rng(seed)
@@ -531,9 +534,13 @@ export function oneEditAtSixSeeds(
       return { text: lines.join('\n'), trash: trash.join('\n') }
     })
     if (what !== null) applied.push(what)
-    if (what !== null && diff !== '') failures.push(`seed ${seed}, ${String(what)}:\n${diff}`)
+    if (what !== null && diff !== '') {
+      failures.push(`seed ${seed}, ${String(what)}:\n${diff}`)
+      differ.push(seed)
+    }
   }
-  return { applied: applied.length, failures: failures.slice(0, 2).join('\n\n') }
+  const spelled = failures.slice(0, 2).join('\n\n')
+  return { applied: applied.length, failures: seeds > 6 && differ.length > 0 ? `seeds ${differ.join(', ')} differ\n${spelled}` : spelled }
 }
 
 /**

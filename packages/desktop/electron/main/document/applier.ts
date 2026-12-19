@@ -20,6 +20,7 @@ import { DAYS_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   TAGS_BLOCK_ID,
   bucketOf,
+  calendarOrder,
   dateOfId,
   dayBlockId,
   formatOrgLink,
@@ -337,6 +338,7 @@ export class Applier {
       if (r === 'written' || r === 'waiting') lists++
       if (r === 'waiting') waiting.push(parent)
     }
+    for (const [id, was] of before) this.redated(id, was.content, fill(id))
     for (const [id, rec] of written) {
       this.writeLibrary(id, rec.own['lib'] === 1)
       this.writePlaces(id, rec.own['places'] as string[] | undefined)
@@ -910,6 +912,16 @@ export class Applier {
   private inDateOrder(parent: string): void {
     const depth = parent === DAYS_BLOCK_ID ? 0 : this.reader.calendarDepth(parent)
     if (depth !== null && depth < 3) sortCalendar(this.db, [{ parentId: parent, depth: depth + 1 }])
+  }
+
+  /**
+   * A heading written into another date, or into none: each list holding it in date order, as a load sorts it. Its
+   * record comes with no list where the document's reads as before, while a month the files leave out stands after it here (#1512).
+   */
+  private redated(id: string, was: string, to: string): void {
+    if ([1, 2, 3].every(depth => calendarOrder(depth, was) === calendarOrder(depth, to))) return
+    const parents = statement(this.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true }).all(id) as string[]
+    for (const parent of parents) this.inDateOrder(parent)
   }
 
   /** Every place of a list written again, in order, each keeping its id; the places the document's list leaves out after them. */

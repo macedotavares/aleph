@@ -10,6 +10,7 @@ import { hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { renderWorkspace } from '../electron/main/org-sync/sync.js'
+import { renderTrash } from '../electron/main/org-sync/trash-render.js'
 import { throughFolder } from '../electron/main/org-sync/test-support.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { WorkspaceDocument } from '../electron/main/document/document.js'
@@ -91,4 +92,23 @@ export function same(a: Device, b: Device, label: string): void {
   expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
   expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
   for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')
+}
+
+/**
+ * How a load of the files `db` saves reads otherwise than `db`, the
+ * folder's `.aleph/` copies apart, which load apart from the files.
+ */
+export function loadsAsSaved(db: Ctx['db']): string[] {
+  const saved = renderWorkspace(db)
+  const root = mkdtempSync(join(tmpdir(), 'aleph-devices-load-'))
+  const loaded = openDatabase(join(root, 'index'))
+  try {
+    loadWorkspace(loaded, saved.text, { zone: hostTimeZone(), trash: renderTrash(db, saved.written).text })
+    return differences(indexState(loaded), indexState(db)).filter(
+      (l) => !/^settings (graph_node_positions|asset_widths|cover_positions|workspace_settings):/.test(l),
+    )
+  } finally {
+    loaded.close()
+    rmSync(root, { recursive: true, force: true })
+  }
 }

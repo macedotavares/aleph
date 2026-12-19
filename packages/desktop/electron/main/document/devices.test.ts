@@ -22,8 +22,7 @@
 
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DAYS_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
@@ -73,7 +72,7 @@ import {
 import { WorkspaceDocument } from './document.js'
 import { runTakeImport } from './take-import.js'
 import { differences, documentState, indexState, layoutOps, type State } from './test-support.js'
-import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
+import { exchange, loadsAsSaved, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
 /** `id` moved from under `from` to the end of `to` on `d`, a minute after its last write. */
 function move(d: Device, id: string, from: string, to: string): void {
@@ -696,23 +695,6 @@ const LOAD_EACH_ROUND = process.env['DEVICES_LOAD'] === '1'
 const EVERY = 3
 /** Steps each device writes apart before they take each other's. */
 const APART = 5
-
-/**
- * How a load of the files `db` saves reads otherwise than `db`, the
- * folder's `.aleph/` copies apart, which load apart from the files.
- */
-function loadsAsSaved(db: Ctx['db']): string[] {
-  const saved = renderWorkspace(db)
-  const root = mkdtempSync(join(tmpdir(), 'aleph-devices-load-'))
-  const loaded = openDatabase(join(root, 'index'))
-  try {
-    loadWorkspace(loaded, saved.text, { zone: hostTimeZone(), trash: renderTrash(db, saved.written).text })
-    return differences(indexState(loaded), indexState(db)).filter(l => !/^settings (graph_node_positions|asset_widths|cover_positions|workspace_settings):/.test(l))
-  } finally {
-    loaded.close()
-    rmSync(root, { recursive: true, force: true })
-  }
-}
 
 describe('another device (EA13b)', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => i))("takes another device's writes from its log (seed %i)", async seed => {
