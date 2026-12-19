@@ -394,7 +394,9 @@ describe('a formula in a sentence', () => {
     expect(keeper.valuesOf(ctx, [key])).toEqual({ [key]: { pending: true } })
     expect(keeper.inlineFacts(ctx, [row(said)]).size).toBe(0)
     await keeper.settled()
-    expect(heard).toContain('all')
+    // Answered pending while the rebuild was out, it is named at its end (#1638).
+    expect(heard.flat()).toContain(key)
+    expect(heard).not.toContain('all')
     expect(keeper.sizes().inlineCells).toBe(0)
     expect(keeper.valuesOf(ctx, [key])).toEqual({ [key]: num(1240) })
     expect(keeper.sizes().inlineCells).toBe(1)

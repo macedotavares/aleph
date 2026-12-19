@@ -107,10 +107,18 @@ describe('the landing of a change set', () => {
     expect(land({ formulas: [key, B(3)] }).lists).toEqual([B(1)])
   })
 
-  it('reads every value and every list on screen when the keeper is rebuilt (FX2)', () => {
+  it("reads every value and every list on screen when every formula is worked out again (FX2: an open's first build, the numbers settings)", () => {
     const rebuilt = land({ globals: ['formulas'] })
     expect(rebuilt.topics).toContain(FORMULAS_TOPIC)
     expect(rebuilt.lists.sort()).toEqual(['home', B(1), B(3)].sort())
+  })
+
+  it('reads, after a rebuild of the keeper, only the lists holding a row of a formula it names (#1638)', () => {
+    // The keeper names the formulas whose values changed: one in Home, one off screen.
+    const named = land({ formulas: [B(2), B(8)] })
+    expect(named.topics).not.toContain(FORMULAS_TOPIC)
+    expect(named.lists).toEqual(['home'])
+    expect(land({ formulas: [B(2)] }, screen({ byRow: new Set(['home']) })).rows).toEqual([['home', [B(2)]]])
   })
 
   it('reads a list it names where it is on screen, and notifies it anywhere', () => {

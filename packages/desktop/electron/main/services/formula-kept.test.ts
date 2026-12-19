@@ -345,6 +345,70 @@ describe('a formula', () => {
   })
 })
 
+// A rebuild (a rollback, a take, the index built again) comes with a change
+// set that has every window read everything (`sendEverything`): the keeper
+// names only the values that differ from before it, and the ones it answered
+// pending meanwhile (backlog #1638).
+describe('a rebuild of the keeper', () => {
+  it('names nothing in a workspace with no formula', async () => {
+    const { ctx, keeper, heard } = session()
+    keeper.open(ctx)
+    await keeper.settled()
+    heard.length = 0
+    keeper.rebuild(() => ctx)
+    await keeper.settled()
+    expect(heard).toEqual([])
+  })
+
+  it('names nothing when no value changed', async () => {
+    const { ctx, keeper, step, heard } = session()
+    budget(ctx)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    heard.length = 0
+    keeper.rebuild(() => ctx)
+    await keeper.settled()
+    expect(heard).toEqual([])
+  })
+
+  it('names the formulas whose values changed, and those made or gone with it', async () => {
+    const { ctx, keeper, step, heard, changes } = session()
+    const { twelve, total } = budget(ctx)
+    const other = createBlock(ctx, '', null, PROJECT, 'zo').block.id
+    asFormula(ctx, other, '=1+1')
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    heard.length = 0
+    // Written with no change set given the keeper, as a rolled-back write or a take leaves the index.
+    updateBlock(ctx, twelve, '15', null)
+    const made = createBlock(ctx, '', null, PROJECT, 'zp').block.id
+    asFormula(ctx, made, '=3')
+    trashBlock(ctx, other)
+    changes.drain()
+    keeper.rebuild(() => ctx)
+    await keeper.settled()
+    expect(keeper.fact(total)).toEqual({ value: { kind: 'number', value: 23 } })
+    expect(heard.length).toBe(1)
+    expect([...(heard[0] as string[])].sort()).toEqual([total, made, other].sort())
+  })
+
+  it('names a value it answered pending while it was out, though it ends as it was', async () => {
+    const { ctx, keeper, step, heard } = session()
+    const { total } = budget(ctx)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    heard.length = 0
+    keeper.rebuild(() => ctx)
+    // The window's whole read, landing before the keeper opened again.
+    expect(keeper.valuesOf(ctx, [total])).toEqual({ [total]: { pending: true } })
+    await keeper.settled()
+    expect(heard).toEqual([[total]])
+  })
+})
+
 // Two ids sharing a 32-bit hash (FX2, 2.4 as built): the keeper's columns keep
 // no ids, so a change set's id finds both rows by its hash, and the read of
 // its cell confirms which is its own by the row's placement.

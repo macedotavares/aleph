@@ -187,8 +187,9 @@ export function sendMeaning(related: readonly string[]): void {
 
 /**
  * Formulas whose values changed with no write (FX2, `../services/formula-kept.ts`):
- * a long list's read landed, the clock passed midnight; or every formula's,
- * worked out again (the first build's end, a change of the numbers settings).
+ * a long list's read landed, the clock passed midnight, a rebuild of the
+ * keeper ended; or every formula's, worked out again (the first build's end,
+ * a change of the numbers settings).
  * A window showing one reads its value again.
  */
 export function sendFormulas(ids: readonly string[] | 'all'): void {

@@ -34,10 +34,10 @@ Showing 50 of 760, most imported first.
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 23 files
 - `formatOrgLink` (function) packages/shared/src/org-label.ts, 23 files
 - `BlockKind` (type) packages/shared/src/types/block.ts, 22 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 22 files
+- `KeptFormula` (type) packages/shared/src/types/formula.ts, 22 files
 - `TEMPLATE_KIND` (const) packages/shared/src/types/block.ts, 22 files
 - `BlockView` (interface) packages/shared/src/types/view.ts, 21 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 21 files
-- `KeptFormula` (type) packages/shared/src/types/formula.ts, 21 files
 - `AncestorEntry` (interface) packages/shared/src/types/ancestor.ts, 17 files
 - `HOME_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 17 files
 - `OPTIONS_KIND` (const) packages/shared/src/types/block.ts, 17 files
@@ -133,7 +133,7 @@ Showing 5 of 5, most imported first.
 
 ## packages/desktop/electron/main
 
-Showing 60 of 1705, most imported first.
+Showing 60 of 1706, most imported first.
 
 - `Ctx` (interface) packages/desktop/electron/main/services/context.ts, 150 files
 - `statement` (function) packages/desktop/electron/main/db/statements.ts, 128 files

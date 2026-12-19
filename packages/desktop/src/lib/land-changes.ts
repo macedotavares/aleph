@@ -34,8 +34,10 @@
 //   row, so a row it mounts later shows the value its facts carry. A
 //   property's computed value is named by its cell's key, the node and the
 //   definition (`formula:<node> <definition>`, FX4): the node's row is the
-//   one read again. The global `formulas` (the keeper rebuilt) reads every
-//   list on screen and every value.
+//   one read again. The global `formulas` (every formula worked out again:
+//   an open's first build, the numbers settings) reads every list on screen
+//   and every value. A rebuild of the keeper (a rollback, a take, the index
+//   built again) names only the formulas whose values changed (#1638).
 // - A row's links draw the tags of the nodes they link to (`RowFacts.links`):
 //   a list on screen, or a list of entries, whose rows link to a node whose
 //   tags changed, or one that went to the trash or came back, is read again.
@@ -166,7 +168,7 @@ export const LOOKS_TOPIC = 'looks'
 /** A formula's value, read again where a cell shows it (`lib/formula-values.ts`): the topic's prefix, then its id. */
 export const FORMULA_PREFIX = 'formula:'
 
-/** Every formula's value, worked out again: the keeper rebuilt (a reload, the numbers settings). */
+/** Every formula's value, worked out again: an open's first build, the numbers settings. */
 export const FORMULAS_TOPIC = 'formulas'
 
 /** How far below a block whose places changed its rows ask again whether they can be ticked: a day sits three below the Calendar. */
@@ -287,8 +289,8 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
  * A formula whose value changed (FX2): its cell reads it again, and its rows
  * on screen are read again with the blocks named, for their facts; a
  * property's value (a cell's key, FX4) reads its node's row; a formula in
- * a sentence (its key, FX5) raises its topic alone. The keeper rebuilt:
- * every value, and every list on screen. Returns the blocks whose rows a
+ * a sentence (its key, FX5) raises its topic alone. Every formula worked
+ * out again: every value, and every list on screen. Returns the blocks whose rows a
  * list on screen reads again.
  */
 function landFormulas(c: Changes, screen: OnScreen, rows: ReadonlySet<string>, lists: Set<string>, topics: Set<string>): ReadonlySet<string> {

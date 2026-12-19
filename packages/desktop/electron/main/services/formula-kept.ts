@@ -29,10 +29,9 @@
 // reading one. `take` gives the formulas whose values changed, which the
 // change set names.
 //
-// The first build after an open runs as tasks, yielding every 8 ms; each
-// formula is pending until its value lands, and the windows hear the global
-// `formulas` at its end. `formula-kept.test.ts` holds every kept value to a
-// keeper built from scratch after each write of a walk.
+// The first build after an open runs as tasks, yielding every 8 ms; each formula is pending until its value lands, and the
+// windows hear the global `formulas` at its end, or after a rebuild only what differs (`formula-rebuild.ts`).
+// `formula-kept.test.ts` holds every kept value to a keeper built from scratch after each write of a walk.
 
 import {
   FILE_FORMULA_OPTIONS,
@@ -62,6 +61,7 @@ import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, typ
 import { KeptInline, type InlineRow } from './formula-inline.js'
 import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { Pass } from './formula-pass.js'
+import { Rebuilding } from './formula-rebuild.js'
 import { ColumnView, sameEverywhere } from './formula-column-view.js'
 import { Readers } from './formula-readers.js'
 import { KeptAncestors } from './formula-ancestors.js'
@@ -120,6 +120,7 @@ export class FormulaKeeper implements KeeperReads {
   private zone: string | null = null
   private opened = false
   private generation = 0
+  private readonly rebuilding = new Rebuilding()
   /** The first build's tasks, and the reads out on the thread, settled together. */
   private readonly out = new Set<Promise<void>>()
   private readonly gate = new WriteHold()
@@ -129,14 +130,11 @@ export class FormulaKeeper implements KeeperReads {
   private readonly hash: RowHash
 
   /**
-   * `wholeRows`: where a long list is read whole, the search thread; without
-   * it, here. `searchRows`: a search node's results. `heard`: the formulas
-   * whose values changed outside a change set. `limits`: the lengths a test
-   * lowers, so its lists take the long path. `hash`: how a row's id is
-   * hashed, `rowHash`; a test gives a weaker one, so ids share hashes.
-   * `wholeRows` hashes by the same (the search thread by `rowHash`), as do
-   * `tagRows` and `fieldRows`, which read a tag's carriers and a property's
-   * rows there.
+   * `wholeRows`: where a long list is read whole, the search thread; without it, here. `searchRows`: a search node's results.
+   * `heard`: the formulas whose values changed outside a change set. `limits`: the lengths a test lowers, so its lists take
+   * the long path. `hash`: how a row's id is hashed, `rowHash`; a test gives a weaker one, so ids share hashes. `wholeRows`
+   * hashes by the same (the search thread by `rowHash`), as do `tagRows` and `fieldRows`, which read a tag's carriers and a
+   * property's rows there.
    */
   constructor({
     wholeRows = null,
@@ -201,8 +199,9 @@ export class FormulaKeeper implements KeeperReads {
     if (this.formulas.size > 0) this.build(ctx)
   }
 
-  /** Every value worked out again: the index built again, a take landed, the numbers changed. Opened again in a task, on the context `ctx` gives then. */
+  /** Every value worked out again: the index built again, a rollback, a take landed; the windows hear what differs (`formula-rebuild.ts`). Opened again in a task, on the context `ctx` gives then. */
   rebuild(ctx: () => Ctx | null): void {
+    this.rebuilding.begin(this.formulas)
     this.reset()
     const generation = this.generation
     const opening = new Promise<void>((resolve) => {
@@ -211,9 +210,10 @@ export class FormulaKeeper implements KeeperReads {
           const now = ctx()
           if (generation === this.generation && now?.db.open === true) {
             this.open(now)
-            if (this.formulas.size === 0) this.heard('all')
+            if (this.formulas.size === 0) this.rebuilding.end(this.formulas, this.heard)
           }
         } finally {
+          if (generation === this.generation && !this.opened) this.rebuilding.drop() // The index closed: the next open tells every value.
           resolve()
         }
       })
@@ -223,6 +223,7 @@ export class FormulaKeeper implements KeeperReads {
 
   /** Nothing kept: the session closed, or a rebuild begins. */
   clear(): void {
+    this.rebuilding.drop()
     this.reset()
   }
 
@@ -231,6 +232,7 @@ export class FormulaKeeper implements KeeperReads {
     if (!this.opened) return false
     const next = formulaOptionsOfNumbers(numbersFromIndex(ctx.db))
     if (next.decimalMark === this.options.decimalMark && next.separator === this.options.separator) return false
+    this.rebuilding.drop() // No window reads everything for this: they hear every value.
     this.open(ctx)
     return true
   }
@@ -392,6 +394,7 @@ export class FormulaKeeper implements KeeperReads {
     } finally {
       this.fields.endBatch()
     }
+    this.rebuilding.answered(out)
     return out
   }
 
@@ -974,7 +977,7 @@ export class FormulaKeeper implements KeeperReads {
         }
         this.dropUnread()
         resolve()
-        this.heard('all')
+        this.rebuilding.end(this.formulas, this.heard)
       }
       setImmediate(slice)
     })
