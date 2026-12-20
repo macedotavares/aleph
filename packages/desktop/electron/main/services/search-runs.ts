@@ -10,7 +10,8 @@
 // (EA15b part 10, `unlinked-kept.ts`), and the Calendar's days by year
 // (E110, `days-kept.ts`), and a long list's rows for a formula (FX2,
 // `formula-kept.ts`), a tag's carriers and a property across a long list's
-// rows (FX4). A thread that dies starts again a few times a session; past
+// rows (FX4), and a long list read from the graph (FX6,
+// `formula-graph-lists.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import type { BlockView, CalendarYear, FilterNode } from '@aleph/shared'
@@ -21,6 +22,7 @@ import type { HolderColumns } from './holders-kept.js'
 import type { UnlinkedColumns } from './unlinked-kept.js'
 import type { ListColumns } from './formula-columns.js'
 import type { FieldRead, FieldRequest } from './formula-field-columns.js'
+import type { GraphRead } from './formula-graph-lists.js'
 import type { TagRead } from './formula-tag-lists.js'
 import type { UnlinkedRule } from './unlinked-mentions.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
@@ -44,6 +46,8 @@ export type SearchRunsRequest =
   | { type: 'formula-rows'; id: number; parentId: string; mark: '.' | ',' }
   /** A tag's carriers with each one's own value, read whole for a formula (FX4, `formula-tag-lists.ts`). */
   | { type: 'formula-tag'; id: number; tagId: string; mark: '.' | ',' }
+  /** A list read from the graph by its source's key, whole, for a formula (FX6, `formula-graph-lists.ts`). */
+  | { type: 'formula-graph'; id: number; key: string; mark: '.' | ',' }
   /** A stored property across a list's rows, read for a formula (FX4, `formula-field-columns.ts`). */
   | { type: 'formula-field'; id: number; req: FieldRequest }
   /** The index was built again, under the same path. */
@@ -60,6 +64,7 @@ export interface SearchRunReply {
   /** A node's rows for a formula: its columns, or null for a node gone. */
   formulaRows?: { columns: ListColumns | null }
   formulaTag?: TagRead
+  formulaGraph?: GraphRead
   formulaField?: FieldRead
   error?: string
 }
@@ -79,6 +84,8 @@ export interface SearchRuns {
   formulaRows(parentId: string, mark: '.' | ','): Promise<{ columns: ListColumns | null } | null>
   /** A tag's carriers read whole (`readTagColumns`); null when the thread can't. */
   formulaTag(tagId: string, mark: '.' | ','): Promise<TagRead | null>
+  /** A list read from the graph whole, by its source's key (`readGraphColumns`); null when the thread can't. */
+  formulaGraph(key: string, mark: '.' | ','): Promise<GraphRead | null>
   /** A stored property across a list's rows (`readFieldRows`); null when the thread can't. */
   formulaField(req: FieldRequest): Promise<FieldRead | null>
   /** The index was built again: the thread opens it again. */
@@ -130,6 +137,9 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
     },
     async formulaTag(tagId, mark) {
       return (await ask((id) => ({ type: 'formula-tag', id, tagId, mark }), 'search:formula-tag'))?.formulaTag ?? null
+    },
+    async formulaGraph(key, mark) {
+      return (await ask((id) => ({ type: 'formula-graph', id, key, mark }), 'search:formula-graph'))?.formulaGraph ?? null
     },
     async formulaField(req) {
       return (await ask((id) => ({ type: 'formula-field', id, req }), 'search:formula-field'))?.formulaField ?? null

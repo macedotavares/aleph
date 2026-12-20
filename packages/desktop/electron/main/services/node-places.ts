@@ -146,7 +146,7 @@ export const VALUE_BLOCKS_MENTIONING_SQL =
  * stored values from before stay in the file, unread (docs/engine.md, Set by).
  * `bp` is the value's field row.
  */
-const READ_FIELD = 'NOT EXISTS (SELECT 1 FROM property_definitions sd WHERE sd.id = bp.property_id AND sd.set_by IS NOT NULL)'
+export const READ_FIELD = 'NOT EXISTS (SELECT 1 FROM property_definitions sd WHERE sd.id = bp.property_id AND sd.set_by IS NOT NULL)'
 
 /** A holder References lists: out of the Trash, with a row somewhere. `b` is the holder's block. */
 const LISTED_HOLDER = 'b.id NOT IN (SELECT block_id FROM trash) AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)'

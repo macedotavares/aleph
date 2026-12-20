@@ -20,19 +20,21 @@
 
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID } from '@aleph/org'
+import { isFormulaSourceKey } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { ColumnsBuilder, rowHash, type KeptList, type ListColumns, type PlacedRow, type RowHash, type TagLineage } from './formula-columns.js'
 import { liveCell } from './formula-world.js'
 
-/** What a link where a list is taken stands for: a node gone, a search node's results, a tag's carriers, or a node's rows. */
-export type ListKind = { readonly kind: 'gone' | 'search' | 'rows' } | { readonly kind: 'tag'; readonly carriers: number }
+/** What a list's key stands for: a node gone, a search node's results, a tag's carriers, a node's rows, or a list read from the graph (FX6, `formula-graph-lists.ts`). */
+export type ListKind = { readonly kind: 'gone' | 'search' | 'rows' | 'graph' } | { readonly kind: 'tag'; readonly carriers: number }
 
 const LIST_KIND =
   `SELECT b.kind, EXISTS (SELECT 1 FROM placements WHERE block_id = b.id AND parent_id = '${TAGS_BLOCK_ID}') AND b.content != '', ` +
   '(SELECT count FROM tag_carriers WHERE tag = b.content) FROM blocks b WHERE b.id = ? AND b.id NOT IN (SELECT block_id FROM trash)'
 
-/** What `id` stands for where a list is taken, in one statement; a tag with its carriers as `tag_carriers` counts them. */
+/** What `id` stands for where a list is taken, in one statement; a tag with its carriers as `tag_carriers` counts them. A graph list's key is known by its shape, with none. */
 export function listKindOf(db: Database, id: string): ListKind {
+  if (isFormulaSourceKey(id)) return { kind: 'graph' }
   const row = statement(db, LIST_KIND, { raw: true }).get(id) as [string | null, number, number | null] | undefined
   if (row === undefined) return { kind: 'gone' }
   const [kind, tag, carriers] = row

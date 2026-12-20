@@ -186,7 +186,7 @@ export interface FieldWorld {
 
 /** What a change set names that the properties and the tags' lists hear (2.12, 2.13): the main process's `formulaDefs` and `formulaTags` among them. */
 export type FieldChanges = Pick<ChangeSet, 'blocks' | 'places' | 'lists'> &
-  Partial<Pick<ChangeSet, 'fields' | 'tags' | 'tagNames'>> & { formulaDefs?: readonly string[]; formulaTags?: readonly string[] }
+  Partial<Pick<ChangeSet, 'fields' | 'tags' | 'tagNames' | 'refs'>> & { formulaDefs?: readonly string[]; formulaTags?: readonly string[] }
 
 /** A definition as the keeper reads it, for each id of `d(id)`: its type, its Set by, whether it is live, and its first live formula row with that row's text. */
 const DEF_COLUMNS = 'pd.type, pd.set_by, pd.id IS NOT NULL AND pd.id NOT IN (SELECT block_id FROM trash), f.id, f.content'

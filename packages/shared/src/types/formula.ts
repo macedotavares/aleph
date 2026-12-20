@@ -81,6 +81,16 @@ export interface FormulaList {
   readonly rows: { readonly key: string | null; readonly picks: readonly number[] | null } | null
 }
 
+/**
+ * A list a formula reads from the graph (FX6, D13, D14): the nodes that link
+ * to `of` or name it in a property (`refs`, in one property with `field`),
+ * the nodes it links to, the nodes it is placed under, every node under it,
+ * and every node above it. `formula/sources.ts` gives each its key.
+ */
+export type FormulaSource =
+  | { readonly kind: 'refs'; readonly of: string; readonly field?: string }
+  | { readonly kind: 'links' | 'places' | 'descendants' | 'ancestors'; readonly of: string }
+
 /** The positional words: the formula's own node, its rows, the rows before it, and the node it sits under (#1576). */
 export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE' | 'PARENT'
 

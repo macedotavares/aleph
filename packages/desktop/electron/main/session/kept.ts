@@ -48,6 +48,7 @@ export function installKept(s: SessionOpen): void {
   s.formulas = new FormulaKeeper({
     wholeRows: searchRuns === null ? null : (parentId, mark) => searchRuns.formulaRows(parentId, mark),
     tagRows: searchRuns === null ? null : (tagId, mark) => searchRuns.formulaTag(tagId, mark),
+    graphRows: searchRuns === null ? null : (key, mark) => searchRuns.formulaGraph(key, mark),
     fieldRows: searchRuns === null ? null : (req) => searchRuns.formulaField(req),
     searchRows: async (ctx, id) => (getSearchQuery(ctx, id) === null ? null : await searchResultIds(ctx, id)),
     heard: (ids) => {

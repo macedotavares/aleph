@@ -598,6 +598,10 @@ export class KeptList {
   search = false
   /** A tag's list: its carriers, in their blocks' order. */
   tag: TagLineage | null = null
+  /** A list read from the graph (FX6, `formula-graph-lists.ts`): its node is its source's key. */
+  graph = false
+  /** The nodes a graph list would hold had they a row or were they out of the Trash (`formula-graph-lists.ts`): one named by a change set reads the list again. */
+  waits: readonly string[] = []
   /** The properties read across its rows, by definition (FX4). */
   readonly columns = new Map<string, FieldColumn>()
   /** Counts each change to its rows: a column read out lands only on the rows it was read for. */
@@ -623,9 +627,9 @@ export class KeptList {
     return this.rowids.length
   }
 
-  /** Whether its rows are kept by their blocks' rowids: a search node's results, a tag's carriers. */
+  /** Whether its rows are kept by their blocks' rowids: a search node's results, a tag's carriers, a graph list's nodes. */
   get byBlock(): boolean {
-    return this.search || this.tag !== null
+    return this.search || this.tag !== null || this.graph
   }
 
   /** Whether a change set named the list while its read was out, cleared. */

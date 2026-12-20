@@ -59,7 +59,7 @@ import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient 
 import { KeptFields, sameValue, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
 import { KeptInline, type InlineRow } from './formula-inline.js'
-import { KeptLists, type FieldRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
+import { KeptLists, type FieldRows, type GraphRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { nodeFits, type NodeFit } from './formula-node-fits.js'
 import { Pass } from './formula-pass.js'
 import { Rebuilding } from './formula-rebuild.js'
@@ -130,12 +130,13 @@ export class FormulaKeeper implements KeeperReads {
    * `wholeRows`: where a long list is read whole, the search thread; without it, here. `searchRows`: a search node's results.
    * `heard`: the formulas whose values changed outside a change set. `limits`: the lengths a test lowers, so its lists take
    * the long path. `hash`: how a row's id is hashed, `rowHash`; a test gives a weaker one, so ids share hashes. `wholeRows`
-   * hashes by the same (the search thread by `rowHash`), as do `tagRows` and `fieldRows`, which read a tag's carriers and a
-   * property's rows there.
+   * hashes by the same (the search thread by `rowHash`), as do `tagRows`, `graphRows` and `fieldRows`, which read a tag's carriers, a
+   * graph list (FX6) and a property's rows there.
    */
   constructor({
     wholeRows = null,
     tagRows = null,
+    graphRows = null,
     fieldRows = null,
     searchRows = null,
     heard = () => {},
@@ -144,6 +145,7 @@ export class FormulaKeeper implements KeeperReads {
   }: {
     wholeRows?: WholeRows | null
     tagRows?: TagRows | null
+    graphRows?: GraphRows | null
     fieldRows?: FieldRows | null
     searchRows?: SearchRows | null
     heard?: ValuesHeard
@@ -166,7 +168,7 @@ export class FormulaKeeper implements KeeperReads {
         this.landed(ctx, this.byList.of(node))
       },
     }
-    this.kept = new KeptLists(host, { wholeRows, tagRows, fieldRows, searchRows, limits: this.limits, hash })
+    this.kept = new KeptLists(host, { wholeRows, tagRows, graphRows, fieldRows, searchRows, limits: this.limits, hash })
   }
 
   /** No read starts on the search thread until a large write of your own ends (`WriteHold`). */

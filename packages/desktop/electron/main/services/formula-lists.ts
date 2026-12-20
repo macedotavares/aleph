@@ -1,22 +1,26 @@
 // The lists the formulas' keeper reads (FX2, docs/plans/fx2-formula-rows.md
 // 2.4; FX4, docs/plans/fx4-formulas-in-fields.md 2.13), kept beside it
-// (`formula-kept.ts`): a node's rows, a search node's results and a tag's
-// carriers, each as columns (`formula-columns.ts`) with the properties read
-// across them.
+// (`formula-kept.ts`): a node's rows, a search node's results, a tag's
+// carriers and a list read from the graph (FX6, `formula-graph-lists.ts`),
+// each as columns (`formula-columns.ts`) with the properties read across
+// them.
 //
 // A list is read whole up to 500 rows at a change; past that, the rows a
 // change set names are placed alone (`formula-list-places.ts`, and
 // `formula-tag-lists.ts` for a tag), and past 2,000 of them it is read whole
 // again, on the search thread past 5,000 rows, as is a long column of a
-// stored property. A change set's rows are found in each list by their
-// hashes, with no statement; `take` gives the lists whose readers are stale,
-// and a read that lands later tells the keeper whose readers to work out.
+// stored property. A graph list a change set touches is read again whole,
+// on the search thread past 5,000 rows. A change set's rows are found in
+// each list by their hashes, with no statement; `take` gives the lists whose
+// readers are stale, and a read that lands later tells the keeper whose
+// readers to work out.
 
 import { listLength, readCells, readListColumns, readSearchColumns, type CellRead } from './formula-world.js'
 import { KeptList, type ListColumns, type RowHash } from './formula-columns.js'
 import type { FieldRead, FieldRequest, StoredReads } from './formula-field-columns.js'
 import type { FieldChanges } from './formula-fields.js'
 import { placeNamed } from './formula-list-places.js'
+import { graphListChange, readGraphColumns, readGraphUpTo, type GraphRead } from './formula-graph-lists.js'
 import { lineageOf, listKindOf, placeTagged, readTagColumns, tagListChange, type TagRead } from './formula-tag-lists.js'
 import type { WriteHold } from './write-hold.js'
 import type { Ctx } from './context.js'
@@ -34,6 +38,9 @@ export type WholeRows = (parentId: string, mark: '.' | ',') => Promise<{ columns
 /** A tag's carriers read whole off the main process (FX4 2.13); null when the thread can't. */
 export type TagRows = (tagId: string, mark: '.' | ',') => Promise<TagRead | null>
 
+/** A list read from the graph whole off the main process (FX6, D18), by its source's key; null when the thread can't. */
+export type GraphRows = (key: string, mark: '.' | ',') => Promise<GraphRead | null>
+
 /** A stored property read for a list's rows off the main process (FX4 2.13); null when the thread can't. */
 export type FieldRows = (req: FieldRequest) => Promise<FieldRead | null>
 
@@ -44,6 +51,7 @@ export type SearchRows = (ctx: Ctx, nodeId: string) => Promise<readonly string[]
 export interface ListSources {
   readonly wholeRows: WholeRows | null
   readonly tagRows: TagRows | null
+  readonly graphRows: GraphRows | null
   readonly fieldRows: FieldRows | null
   readonly searchRows: SearchRows | null
   readonly limits: Limits
@@ -121,7 +129,10 @@ export class KeptLists {
       list.search = true
       this.readSearch(ctx, list)
     } else if (kind.kind === 'tag') this.readTag(ctx, list, kind.carriers)
-    else this.readWhole(ctx, list)
+    else if (kind.kind === 'graph') {
+      list.graph = true
+      this.readGraph(ctx, list)
+    } else this.readWhole(ctx, list)
     return list
   }
 
@@ -138,6 +149,7 @@ export class KeptLists {
     const blocks = new Set(changes.blocks)
     for (const node of again) if (this.listAgain(ctx, node, { named, trashed: blocks.has(node) })) stale.add(node)
     this.tagsAgain(ctx, changes, stale)
+    this.graphAgain(ctx, changes, stale)
     this.cellsAgain(ctx, cells, stale)
     this.rowsAgain(changes, stale)
     for (const node of changes.results) {
@@ -188,13 +200,26 @@ export class KeptLists {
     }
   }
 
-  /** The cells of rows a formula reads, read again in place. */
+  /** The graph lists a change set touches (FX6, D19), read again whole. */
+  private graphAgain(ctx: Ctx, changes: FieldChanges, stale: Set<string>): void {
+    for (const list of this.all.values()) {
+      if (!graphListChange(list, changes, this.from.hash)) continue
+      if (list.out) list.touched = true
+      else this.readGraph(ctx, list)
+      stale.add(list.node)
+    }
+  }
+
+  /** The cells of rows a formula reads, read again in place; a graph list whose row went to the Trash, read again whole (FX6). */
   private cellsAgain(ctx: Ctx, named: readonly string[], stale: Set<string>): void {
     if (named.length === 0) return
     const read = readCells(ctx.db, named, this.host.mark(), true)
     for (const list of this.all.values()) {
-      if (list.state !== 'ready' || !this.setCells(list, named, read)) continue
+      if (list.state !== 'ready') continue
+      const held = this.setCells(list, named, read)
+      if (held === 'none') continue
       if (list.out) list.touched = true
+      else if (list.graph && held === 'gone') this.readGraph(ctx, list)
       stale.add(list.node)
     }
   }
@@ -208,9 +233,10 @@ export class KeptLists {
     }
   }
 
-  /** Each named row's cell set where the list holds it, each row its hash finds confirmed by its identity; whether it holds any. */
-  private setCells(list: KeptList, ids: readonly string[], read: ReadonlyMap<string, CellRead | null>): boolean {
+  /** Each named row's cell set where the list holds it, each row its hash finds confirmed by its identity; whether it holds any, and `gone` when one is in the Trash. */
+  private setCells(list: KeptList, ids: readonly string[], read: ReadonlyMap<string, CellRead | null>): 'none' | 'set' | 'gone' {
     let held = false
+    let gone = false
     for (const id of ids) {
       const got = read.get(id)
       if (got === undefined || got === null) continue
@@ -218,9 +244,11 @@ export class KeptLists {
         if (!isRow(list, i, got)) continue
         list.setCell(i, id, got.cell)
         held = true
+        gone ||= got.cell === null
       }
     }
-    return held
+    if (!held) return 'none'
+    return gone ? 'gone' : 'set'
   }
 
   /** A list read whole: here, or on the search thread when it is long and there is one; its readers worked out when it lands. */
@@ -255,6 +283,40 @@ export class KeptLists {
     }
     this.readLate(ctx, list, async () => land((await tagRows(list.node, mark)) ?? readTagColumns(db, list.node, mark, hash)))
     return true
+  }
+
+  /**
+   * A graph list read whole (FX6, D18): here while it holds 5,000 nodes or
+   * fewer, which counts of what names its node say before a row is read, and
+   * on the search thread past that, when there is one.
+   */
+  private readGraph(ctx: Ctx, list: KeptList): boolean {
+    const db = ctx.db
+    const mark = this.host.mark()
+    const { graphRows, hash } = this.from
+    const upTo = this.from.limits.thread
+    const land = (read: GraphRead): ListColumns | null => {
+      list.waits = read.waits ?? []
+      return read.columns
+    }
+    if (graphRows === null) {
+      list.set(land(readGraphColumns(db, list.node, mark, hash)))
+      return false
+    }
+    const here = list.length > upTo ? null : readGraphUpTo(db, list.node, mark, hash, upTo)
+    if (here !== null) {
+      list.set(land(here))
+      return false
+    }
+    this.readLate(ctx, list, async () => land((await graphRows(list.node, mark)) ?? readGraphColumns(db, list.node, mark, hash)))
+    return true
+  }
+
+  /** A list read again whole, by its kind; whether the read is out. */
+  private readAgain(ctx: Ctx, list: KeptList): boolean {
+    if (list.search) return this.readSearch(ctx, list)
+    if (list.tag !== null) return this.readTag(ctx, list)
+    return list.graph ? this.readGraph(ctx, list) : this.readWhole(ctx, list)
   }
 
   /** A search node's results read, with each row's cell. */
@@ -293,8 +355,7 @@ export class KeptLists {
       if (generation !== this.host.generation() || this.all.get(list.node) !== list || !ctx.db.open) return
       list.out = false
       if (list.takeTouched()) {
-        const later = list.search ? this.readSearch(ctx, list) : list.tag !== null ? this.readTag(ctx, list) : this.readWhole(ctx, list)
-        if (later) return
+        if (this.readAgain(ctx, list)) return
       } else list.set(columns)
       this.host.landed(ctx, list.node)
     })()

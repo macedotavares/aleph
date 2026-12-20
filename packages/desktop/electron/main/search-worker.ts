@@ -10,7 +10,8 @@
 // 10, `services/unlinked-kept.ts`), and the Calendar's days by year (E110,
 // `services/days-kept.ts`), and a long list's rows for a formula (FX2,
 // `services/formula-kept.ts`), a tag's carriers and a property across a long
-// list's rows (FX4).
+// list's rows (FX4), and a long list read from the graph (FX6,
+// `services/formula-graph-lists.ts`).
 
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
@@ -21,6 +22,7 @@ import { holderColumns } from './services/holders-kept.js'
 import { readCalendarYears } from './services/calendar-blocks.js'
 import { readListColumns } from './services/formula-world.js'
 import { readFieldRows } from './services/formula-field-columns.js'
+import { readGraphColumns } from './services/formula-graph-lists.js'
 import { readTagColumns } from './services/formula-tag-lists.js'
 import { unlinkedColumns } from './services/unlinked-kept.js'
 import type { UnlinkedRule } from './services/unlinked-mentions.js'
@@ -59,6 +61,9 @@ port.on('message', (message: SearchRunsRequest) => {
       break
     case 'formula-tag':
       answer(message.id, () => ({ formulaTag: readTagColumns(db, message.tagId, message.mark) }))
+      break
+    case 'formula-graph':
+      answer(message.id, () => ({ formulaGraph: readGraphColumns(db, message.key, message.mark) }))
       break
     case 'formula-field':
       answer(message.id, () => ({ formulaField: readFieldRows(db, message.req) }))
