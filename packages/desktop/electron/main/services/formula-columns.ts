@@ -610,6 +610,13 @@ export class KeptList {
   graph = false
   /** The nodes a graph list would hold had they a row or were they out of the Trash (`formula-graph-lists.ts`): one named by a change set reads the list again. */
   waits: readonly string[] = []
+  /**
+   * A list a computed column's row read for itself and no one keeps (FX6,
+   * D22, `RowEvaluating`): its columns are read and worked out where it
+   * stands, never on the search thread or in slices, since nothing would land
+   * them.
+   */
+  now = false
   /** The properties read across its rows, by definition (FX4). */
   readonly columns = new Map<string, FieldColumn>()
   /** Counts each change to its rows: a column read out lands only on the rows it was read for. */

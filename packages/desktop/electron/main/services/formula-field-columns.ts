@@ -16,6 +16,12 @@
 // A row is read or worked out again when a formula next reads it: its node
 // named in `fields`, `tags`, `blocks` or `lists`, or its value block in
 // `blocks`, makes it stale, found by the hashes with no statement.
+//
+// A computed property whose formula reads a list from the graph with THIS
+// (`=COUNTA(REFS(THIS))`, FX6, D22) keeps no list for a row: each row reads
+// its node's list when it is worked out (`RowEvaluating`), and a change set
+// finds the rows to work out again from what it names (`graphStale`), a
+// statement for each kind of list such a column reads.
 
 import type { Database } from 'better-sqlite3'
 import {
@@ -27,15 +33,16 @@ import {
   type FieldSetBy,
   type FormulaNode,
   type FormulaOptions,
+  type FormulaSource,
   type FormulaValue,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CELL_EMPTY, CELL_FORMULA, CELL_NUMBER, CELL_VALUE, cellOf, packCell, type Cell } from './formula-cells.js'
 import { FieldColumn, hashOrder, keptNumbersOf, rowHash, type ColumnCell, type KeptList, type KeptNumbers, type RowHash } from './formula-columns.js'
 import { withRoom } from './formula-row-arrays.js'
-import { RowEvaluating, chainKey, type Evaluating, type KeeperReads } from './formula-evaluating.js'
-import { readAncestorsOf, type AncestorRead } from './formula-world.js'
-import { BINDING_TAGS, variableValue, type DefState, type KeptF, type Reads } from './formula-fields.js'
+import { RowEvaluating, chainKey, type GraphNow, type KeeperReads } from './formula-evaluating.js'
+import { ANCESTOR_LEVELS, readAncestorsOf, type AncestorRead } from './formula-world.js'
+import { BINDING_TAGS, variableValue, type DefState, type FieldChanges, type KeptF, type Reads } from './formula-fields.js'
 import type { Ctx } from './context.js'
 
 /** A computed property's column across a list: its key on the keeper's stack and among the values read. */
@@ -265,6 +272,8 @@ export interface RowWork {
   readonly ctx: Ctx
   readonly today: string
   readonly options: FormulaOptions
+  /** The keeper's hash of a row's id: a list a row reads for itself is hashed as the kept ones are. */
+  readonly hash: RowHash
 }
 
 /** A column's reads as its rows add to them: sets the column owns, grown in place. */
@@ -305,7 +314,7 @@ export interface BuiltReads {
 function addRow(
   union: ColumnReads,
   added: ColumnReads,
-  row: Evaluating,
+  row: RowEvaluating,
   ran: { values: ReadonlySet<string>; clock: boolean },
   own: { holder: string; key: string },
 ): void {
@@ -331,7 +340,80 @@ function addRow(
       added.ancestry[part].add(id)
     }
   }
-  if (ran.clock && !union.clock) union.clock = added.clock = true
+  if ((ran.clock || row.clock) && !union.clock) union.clock = added.clock = true
+}
+
+/** A kind of list a formula reads from the graph. */
+type GraphKind = FormulaSource['kind']
+
+// The ids bound as a JSON list (`named`), and with them the holder of each value one of them is the block of (`src`): a value's block written changes its holder's property, and names the block alone.
+const NAMED =
+  'named(id) AS (SELECT value FROM json_each(?)), src(id) AS (SELECT id FROM named UNION SELECT bp.block_id FROM named ' +
+  'CROSS JOIN block_property_values v ON v.ref_block_id = named.id CROSS JOIN block_properties bp ON bp.id = v.property_id)'
+const VALUES_OF_SRC = 'FROM src CROSS JOIN block_properties bp ON bp.block_id = src.id CROSS JOIN block_property_values v ON v.property_id = bp.id'
+const idLink = (l: string): string => `${l}.source_kind = 'block' AND ${l}.kind = 'id'`
+
+/** The nodes the named ones link to in their text, name in a value, or mention in a value's block: the nodes whose `refs:` list may hold one of them, in the Trash or with no row too. */
+const NAMED_REACH =
+  `WITH ${NAMED} SELECT l.target FROM src CROSS JOIN block_links l ON l.source_id = src.id AND ${idLink('l')} ` +
+  `UNION SELECT v.ref_block_id ${VALUES_OF_SRC} WHERE v.ref_block_id IS NOT NULL ` +
+  `UNION SELECT w.target ${VALUES_OF_SRC} CROSS JOIN block_links w ON w.source_id = v.ref_block_id AND ${idLink('w')}`
+
+/** The named nodes, the nodes whose text links to one, and the holders of a value naming any of these: the nodes whose `links:` list may hold one of them. */
+const NAMED_REACHED_BY =
+  `WITH ${NAMED}, near(id) AS (SELECT id FROM src UNION SELECT l.source_id FROM src CROSS JOIN block_links l ON l.target = src.id AND ${idLink('l')}) ` +
+  'SELECT id FROM near UNION SELECT bp.block_id FROM near CROSS JOIN block_property_values v ON v.ref_block_id = near.id ' +
+  'CROSS JOIN block_properties bp ON bp.id = v.property_id'
+
+/** The named nodes' children, and the nodes their values name: the nodes whose `places:` list may hold one of them. */
+const NAMED_HOLD =
+  `WITH ${NAMED} SELECT p.block_id FROM src CROSS JOIN placements p ON p.parent_id = src.id ` +
+  `UNION SELECT v.ref_block_id ${VALUES_OF_SRC} WHERE v.ref_block_id IS NOT NULL`
+
+/** The named nodes and every node above one, by any of its rows, 100 levels at most: the nodes whose `descendants:` list may hold one of them. */
+const NAMED_ABOVE =
+  `WITH RECURSIVE ${NAMED}, up(id, depth) AS (SELECT id, 0 FROM src UNION SELECT p.parent_id, up.depth + 1 FROM up ` +
+  `CROSS JOIN placements p ON p.block_id = up.id WHERE up.depth < ${String(ANCESTOR_LEVELS)} AND p.parent_id IS NOT NULL) SELECT DISTINCT id FROM up`
+
+/**
+ * The nodes whose list of `kind` a change set may have changed, or a row of
+ * it (FX6, D22): in one statement over the ids the change set names, none
+ * when it names none.
+ */
+function graphNamed(db: Database, kind: GraphKind, changes: FieldChanges): string[] {
+  const named = [...new Set([...changes.blocks, ...(changes.fields ?? []), ...(changes.tags ?? []), ...changes.places])]
+  const read = (sql: string, ids: readonly string[]): string[] =>
+    ids.length === 0 ? [] : (statement(db, sql, { pluck: true }).all(JSON.stringify(ids)) as string[])
+  switch (kind) {
+    case 'refs':
+      return [...(changes.refs ?? []), ...read(NAMED_REACH, named)]
+    case 'links':
+      return read(NAMED_REACHED_BY, named)
+    case 'places':
+      return [...changes.places, ...read(NAMED_HOLD, named)]
+    case 'descendants':
+      return read(NAMED_ABOVE, [...new Set([...named, ...changes.lists.filter((id) => id !== null)])])
+    default:
+      return []
+  }
+}
+
+/** The rows of `list` whose ids hash to one of `hashes`, stale in every column of it; whether any was. */
+function staleHashed(list: KeptList, hashes: readonly number[]): boolean {
+  let any = false
+  for (const h of hashes) {
+    for (const i of list.rowsHashed(h)) {
+      list.staleRow(i)
+      any = true
+    }
+  }
+  return any
+}
+
+/** Every row of `list`'s computed columns, stale: one of them may read another's value at its row. Whether it has a row. */
+function staleComputed(list: KeptList): boolean {
+  for (const column of list.columns.values()) if (column.computed) column.allStale()
+  return list.length > 0
 }
 
 /**
@@ -343,10 +425,13 @@ export class ColumnWork {
   private readonly entries = new Map<string, KeptF>()
   /** Each entry's reads, owned here so a batch adds to them in place; one no longer the entry's starts afresh. */
   private readonly unions = new Map<string, ColumnReads>()
+  /** The kept lists' columns whose formula reads the graph with THIS (FX6, D22), by their keys: each with the kinds of list it reads. */
+  private readonly graphs = new Map<string, readonly GraphKind[]>()
 
   reset(): void {
     this.entries.clear()
     this.unions.clear()
+    this.graphs.clear()
   }
 
   /** A computed column's entry, by its key. */
@@ -383,7 +468,8 @@ export class ColumnWork {
     const rows = column.stale === column.length ? null : column.staleRows()
     const rowids = rows === null ? list.rowids : rows.map((i) => list.rowids[i] ?? 0)
     const req: FieldRequest = { byBlock: list.byBlock, rowids, def: column.def, setBy, mark: how.mark, zone: how.zone }
-    if (how.fieldRows === null || rowids.length <= how.thread) {
+    // A list a row read for itself is read here whatever its length: no keeper keeps it, so no read on the thread would land for it.
+    if (how.fieldRows === null || list.now || rowids.length <= how.thread) {
       // The list's other stored columns with rows stale come in the same statement: a row new to the list is stale in each.
       const parts = [{ column, rows, req }, ...otherParts(list, column, req, how)]
       const reads = readFieldRowsOf(
@@ -427,6 +513,19 @@ export class ColumnWork {
     )
     let world: RowEvaluating | null = null
     const chains = formula?.parsed?.body ? batchChains(work.ctx.db, formula.parsed.body, holders) : null
+    // The lists the formula reads from the graph with THIS are read by each row (D22). A row of such a list keeps its own, as any formula: the rules of `graphStale` reach one row's lists and no further.
+    const reads = formula === null || formula.graph.length === 0 || list.now ? null : formula.graph
+    const graph: GraphNow | null =
+      reads === null
+        ? null
+        : {
+            kinds: reads,
+            hash: work.hash,
+            adopt: (read, def, row) => {
+              this.adopt(read, def, row)
+            },
+          }
+    if (reads !== null) this.graphs.set(key, reads)
     for (let k = 0; k < rows.length; k++) {
       const i = rows[k] ?? 0
       const holder = holders[k]
@@ -441,6 +540,7 @@ export class ColumnWork {
       if (world === null) world = new RowEvaluating(work.keeper, work.ctx, holder.id, work.today, { list, i })
       else world.moveTo(holder.id, i)
       world.chains = chains
+      world.graph = graph
       const ran = evaluateFormula(formula.parsed, world, work.options)
       // A row whose read is out stays stale; what it read is kept all the same, so its landing works the column out again.
       // A property's formula that gives a list is `#VALUE!` (FX6, D5).
@@ -448,6 +548,77 @@ export class ColumnWork {
       addRow(union, added, world, ran.reads, { holder: holder.id, key })
     }
     return { union, added }
+  }
+
+  /**
+   * A column worked out across a list a row read for itself (FX6, D22) is
+   * the row's own read: what `def`'s rows read across `list`, and what the
+   * columns of the same list they read at their rows did, taken into `row`.
+   * No keeper keeps the list, so its columns' entries go with the next pass
+   * (`dropUnheld`), and the row's column is who hears a change.
+   */
+  private adopt(list: KeptList, def: string, row: RowEvaluating): void {
+    const taken = new Set<string>()
+    const take = (key: string): void => {
+      if (taken.has(key)) return
+      taken.add(key)
+      row.values.delete(key)
+      const reads = this.entries.get(key)?.reads
+      if (reads === null || reads === undefined) return
+      for (const id of reads.values) {
+        if (columnKeyParts(id)?.list === list.node) take(id)
+        else row.values.add(id)
+      }
+      for (const id of reads.lists) row.lists.add(id)
+      for (const id of reads.whole) row.whole.add(id)
+      for (const id of reads.holders) row.holders.add(id)
+      for (const id of reads.defs) row.defs.add(id)
+      for (const part of ['placed', 'tagged', 'lineage'] as const) for (const id of reads.ancestry?.[part] ?? []) row[part].add(id)
+      row.clock ||= reads.clock
+    }
+    take(columnKey(list.node, def))
+  }
+
+  /**
+   * The rows a change set makes stale in the columns whose formula reads the
+   * graph with THIS (FX6, D22), which keep no list that would say so. By the
+   * kind of list a column reads, the rows of:
+   * - `refs`: the ids in `refs`, and the nodes each id named in `blocks`,
+   *   `fields`, `tags` or `places` links to or names;
+   * - `links`: each of those ids, the nodes linking to it and the holders of
+   *   a value naming it;
+   * - `places`: the ids in `places`, each named id's children and the nodes
+   *   its values name;
+   * - `descendants`: each named id, and each in `lists`, with the nodes above it.
+   * A named id that is a value's block stands for the value's holder too:
+   * while a value is typed, the change set names its block alone. A
+   * definition whose settings changed makes every row of a column reading
+   * `refs` or `links` stale: a property set by a variable or a formula names
+   * no node (D19). A row is found by its id's hash, stale in every column of
+   * its list, as a row a change set names is. One indexed statement for each
+   * kind a kept column reads, none with no such column. The lists whose rows
+   * went stale.
+   */
+  graphStale(db: Database, lists: ReadonlyMap<string, KeptList>, changes: FieldChanges, hash: RowHash): string[] {
+    if (this.graphs.size === 0) return []
+    const named = new Map<GraphKind, number[]>()
+    const hashesOf = (kind: GraphKind): number[] => {
+      let hashes = named.get(kind)
+      if (hashes === undefined) named.set(kind, (hashes = [...new Set(graphNamed(db, kind, changes))].map(hash)))
+      return hashes
+    }
+    const defs = (changes.formulaDefs ?? []).length > 0
+    const out: string[] = []
+    for (const [key, kinds] of this.graphs) {
+      const parts = columnKeyParts(key)
+      const list = parts === null ? undefined : lists.get(parts.list)
+      if (list?.state !== 'ready' || list.columns.get(parts?.def ?? '')?.computed !== true) continue
+      let any = false
+      if (defs && kinds.some((kind) => kind === 'refs' || kind === 'links')) any = staleComputed(list)
+      else for (const kind of kinds) any = staleHashed(list, hashesOf(kind)) || any
+      if (any) out.push(list.node)
+    }
+    return out
   }
 
   /**
@@ -491,6 +662,7 @@ export class ColumnWork {
     drop(f)
     this.entries.delete(key)
     this.unions.delete(key)
+    this.graphs.delete(key)
   }
 }
 

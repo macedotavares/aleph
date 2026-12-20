@@ -71,6 +71,12 @@ export interface BuiltInHost {
   readonly hash: RowHash
 }
 
+/** How rows of a list's built-in column are read: the keeper's hash, and for a list a row read for itself (D22) the evaluation that hears what the walks passed. */
+export interface BuiltInFill {
+  readonly hash: RowHash
+  readonly record?: WalkRecord
+}
+
 /** A node's day as a read finds it: the date, empty under no day, `#REF!` for a node gone; the nodes the walk passed above the node, nearest first; the day it reached. */
 interface DayRead {
   readonly value: FormulaValue
@@ -170,8 +176,14 @@ export function dayOf(ctx: Ctx, node: string, record: WalkRecord): FormulaValue 
   return read.value
 }
 
-/** Rows of a list's `@day` column read in one statement: each row's day, the hashes of what the walks passed and reached kept with the column. */
-function fillDays(db: Database, list: KeptList, column: FieldColumn, rows: readonly number[], hash: RowHash): void {
+/**
+ * Rows of a list's `@day` column read in one statement: each row's day, the
+ * hashes of what the walks passed and reached kept with the column. With a
+ * record, the nodes passed above the rows and the days reached are the
+ * evaluation's reads too, as one node's are (`dayOf`): the rows themselves a
+ * change set reaches by the list they are in.
+ */
+function fillDays(db: Database, list: KeptList, column: FieldColumn, rows: readonly number[], { hash, record }: BuiltInFill): void {
   const rowids = rows.map((i) => list.rowids[i] ?? 0)
   const read = readDays(db, list.byBlock ? 'block' : 'placement', rowids)
   const seen = new Set<DayRead>()
@@ -181,8 +193,13 @@ function fillDays(db: Database, list: KeptList, column: FieldColumn, rows: reado
     column.set(i, cell, null, 0)
     if (seen.has(got)) continue
     seen.add(got)
-    for (const id of got.walked) column.walked.add(hash(id))
-    if (got.day !== null) column.reached.add(hash(got.day))
+    for (const id of got.walked) {
+      column.walked.add(hash(id))
+      record?.placed.add(id)
+    }
+    if (got.day === null) continue
+    column.reached.add(hash(got.day))
+    record?.holders.add(got.day)
   }
 }
 
@@ -207,7 +224,7 @@ function daysMoved(list: KeptList, column: FieldColumn, places: readonly number[
 /** A built-in column: one node's value, rows of a kept list's column of it, and what a change set makes stale of that column. */
 interface BuiltIn {
   one(ctx: Ctx, node: string, record: WalkRecord): FormulaValue
-  fill(db: Database, list: KeptList, column: FieldColumn, rows: readonly number[], hash: RowHash): void
+  fill(db: Database, list: KeptList, column: FieldColumn, rows: readonly number[], how: BuiltInFill): void
   moved(list: KeptList, column: FieldColumn, places: readonly number[], blocks: readonly number[]): boolean
 }
 
@@ -219,9 +236,9 @@ export function builtInOf(ctx: Ctx, def: string, node: string, record: WalkRecor
   return BUILT_INS.get(def)?.one(ctx, node, record) ?? FORMULA_ERRORS.fieldGone
 }
 
-/** Rows of a list's built-in column read here, in one statement: the kept column's stale rows, or a preview's column whole. */
-export function fillBuiltIn(db: Database, list: KeptList, column: FieldColumn, rows: readonly number[], hash: RowHash): void {
-  if (rows.length > 0) BUILT_INS.get(column.def)?.fill(db, list, column, rows, hash)
+/** Rows of a list's built-in column read here, in one statement: the kept column's stale rows, or the whole column of a preview or of a list a row read for itself. */
+export function fillBuiltIn(db: Database, list: KeptList, column: FieldColumn, rows: readonly number[], how: BuiltInFill): void {
+  if (rows.length > 0) BUILT_INS.get(column.def)?.fill(db, list, column, rows, how)
 }
 
 /**
@@ -237,7 +254,7 @@ export function builtInColumn(host: BuiltInHost, ctx: Ctx, list: KeptList, def: 
     list.columns.set(def, column)
   }
   if (column.out || column.stale === 0) return column
-  if (column.stale <= host.thread) fillBuiltIn(ctx.db, list, column, column.staleRows(), host.hash)
+  if (column.stale <= host.thread) fillBuiltIn(ctx.db, list, column, column.staleRows(), host)
   else fillLater(host, ctx, list, column)
   return column
 }
@@ -253,7 +270,7 @@ function fillLater(host: BuiltInHost, ctx: Ctx, list: KeptList, column: FieldCol
         return
       }
       const start = performance.now()
-      while (column.stale > 0 && performance.now() - start <= SLICE_MS) fillBuiltIn(ctx.db, list, column, column.staleRows(SLICE_ROWS), host.hash)
+      while (column.stale > 0 && performance.now() - start <= SLICE_MS) fillBuiltIn(ctx.db, list, column, column.staleRows(SLICE_ROWS), host)
       if (column.stale > 0) {
         setImmediate(slice)
         return

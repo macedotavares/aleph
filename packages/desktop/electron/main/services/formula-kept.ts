@@ -286,6 +286,7 @@ export class FormulaKeeper implements KeeperReads {
     })
     for (const node of this.kept.take(ctx, { changes, named, again, cells })) this.listStale(node, pass)
     for (const node of builtInsMoved(this.kept.all.values(), changes, this.hash)) this.listStale(node, pass)
+    for (const node of this.columns.graphStale(ctx.db, this.kept.all, changes, this.hash)) this.listStale(node, pass)
     return this.settle(ctx, pass)
   }
 
@@ -727,7 +728,7 @@ export class FormulaKeeper implements KeeperReads {
       this.columns.renew(f.id)
     }
     if (column.out || column.stale === 0) return
-    if (column.stale > this.limits.whole) this.workLater(ctx, list, column, d)
+    if (column.stale > this.limits.whole && !list.now) this.workLater(ctx, list, column, d)
     else this.workRows(ctx, { list, column, d }, column.staleRows())
   }
 
@@ -743,7 +744,7 @@ export class FormulaKeeper implements KeeperReads {
     this.stack.push(...waiting, key)
     let reads: BuiltReads
     try {
-      reads = this.columns.build({ keeper: this, ctx, today: this.todayIs, options: this.options }, list, column, d.column, rows)
+      reads = this.columns.build({ keeper: this, ctx, today: this.todayIs, options: this.options, hash: this.hash }, list, column, d.column, rows)
     } finally {
       this.stack.length -= waiting.length + 1
       // Those waiting are not being worked out: a cycle found through them is the column's.

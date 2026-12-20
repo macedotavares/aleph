@@ -32,6 +32,7 @@ import {
   cellKeyParts,
   dayString,
   formulaCellKey,
+  graphReadsOf,
   hostTimeZone,
   oneValue,
   parseFormula,
@@ -40,6 +41,7 @@ import {
   type ChangeSet,
   type FieldSetBy,
   type FormulaResult,
+  type FormulaSource,
   type FormulaValue,
   type KeptFormula,
   type ParsedFormula,
@@ -152,7 +154,13 @@ export interface DefState {
   readonly live: boolean
   readonly setBy: FieldSetBy | null
   /** Its formula, while it is live and set by one and has a formula row. */
-  readonly column: { readonly row: string; readonly content: string; readonly parsed: ParsedFormula | null } | null
+  readonly column: {
+    readonly row: string
+    readonly content: string
+    readonly parsed: ParsedFormula | null
+    /** The kinds of list it reads from the graph with THIS (FX6, D22): a column's rows read these when asked and keep none. */
+    readonly graph: ReadonlyArray<FormulaSource['kind']>
+  } | null
 }
 
 /** A node and one property, as a read finds them. */
@@ -206,8 +214,10 @@ type DefRow = readonly [type: PrimitiveType | null, setBy: string | null, live: 
 /** A definition's state from its row: its formula parsed while it is live, set by one and has a formula row. */
 function defStateOf([type, raw, live, row, content]: DefRow): DefState {
   const setBy = type === null ? null : fieldSetBy(raw, type)
-  const formula = live === 1 && setBy === 'formula' && row !== null && content !== null
-  return { live: live === 1, setBy, column: formula ? { row, content, parsed: parseFormula(content, FILE_FORMULA_OPTIONS) } : null }
+  if (live !== 1 || setBy !== 'formula' || row === null || content === null) return { live: live === 1, setBy, column: null }
+  const parsed = parseFormula(content, FILE_FORMULA_OPTIONS)
+  const body = parsed?.body ?? null
+  return { live: true, setBy, column: { row, content, parsed, graph: body === null ? [] : graphReadsOf(body) } }
 }
 
 /** The named definitions, or with null every one set by a formula, in one statement. */

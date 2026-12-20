@@ -5,6 +5,12 @@
 // `@day`, which DAYOF reads) comes through `field` and `across` as a property
 // does, and branches there to `formula-built-ins.ts`.
 //
+// A row of a property's column whose formula reads a list from the graph with
+// THIS (`REFS(THIS)`, FX6, D22) reads that list when asked and keeps none
+// (`RowEvaluating`): a column over 10,000 carriers keeps no 10,000 lists, and
+// a change set finds the rows to work out again by the rules of
+// `formula-field-columns.ts` (`ColumnWork.graphStale`).
+//
 // A formula whose result is a list yields its summary as a value, and its
 // items through `items` (FX6, D15, D20), which the keeper works out again in
 // a world of the formula's own (`inner`, `formula-list-results.ts`): what
@@ -17,6 +23,7 @@ import {
   cellKeyParts,
   isFormulaBuiltInField,
   isFormulaSourceKey,
+  formulaSourceOf,
   type FormulaAncestor,
   type FormulaAncestorBy,
   evaluateFormula,
@@ -26,6 +33,7 @@ import {
   type FormulaOptions,
   type FormulaResult,
   type FormulaRow,
+  type FormulaSource,
   type FormulaValue,
   type FormulaWorld,
   type KeptFormula,
@@ -36,7 +44,7 @@ import { CELL_EMPTY, CELL_FORMULA, CELL_LINK, CELL_NUMBER, CELL_VALUE, type Cell
 import { ASK, FieldColumn, KeptList, type ColumnCell, type RowHash } from './formula-columns.js'
 import type { FieldWorld, Reads, Slot } from './formula-fields.js'
 import { ColumnView, RowsView, itemsColumn, sameEverywhere } from './formula-column-view.js'
-import { readGraphUpTo } from './formula-graph-lists.js'
+import { readGraphColumns, readGraphUpTo } from './formula-graph-lists.js'
 import { RowsAsked } from './formula-rows-asked.js'
 import { lineageOf, listKindOf, readTagColumns } from './formula-tag-lists.js'
 import {
@@ -454,12 +462,39 @@ export class Evaluating implements FormulaWorld, FieldWorld {
 }
 
 /**
+ * How a column's rows read the lists their formula reads from the graph with
+ * THIS (FX6, D22): the kinds of those lists, the keeper's hash their rows are
+ * found by, and what makes a column worked out across one the row's own read
+ * (`ColumnWork.adopt`).
+ */
+export interface GraphNow {
+  readonly kinds: ReadonlyArray<FormulaSource['kind']>
+  readonly hash: RowHash
+  adopt(list: KeptList, def: string, row: RowEvaluating): void
+}
+
+/**
  * One row of a list a property's formula is worked out for (FX4 2.13): THIS
  * is the row's node, and its properties are read from the list's columns at
  * the row, so a plain formula costs no statement a row. A built-in column of
  * THIS is read by the node, its walk recorded with the row's reads.
+ *
+ * A list the formula reads from the graph with THIS is read when asked, as
+ * THIS's own rows are, and kept nowhere (FX6, D22). Nothing tells the keeper
+ * when such a list changes, so the row records what a change set's names
+ * don't reach: a formula row of the list, the target of a row that is one
+ * link, what a property set by a formula read across it, the nodes the walks
+ * to the rows' days passed. The rest a change set reaches by its names
+ * (`ColumnWork.graphStale`).
  */
 export class RowEvaluating extends Evaluating {
+  /** The lists the formula reads from the graph with THIS; null for a formula that reads none, and for a row of a list read that way. */
+  graph: GraphNow | null = null
+  /** Those read for this row, by their sources' keys. */
+  private readonly graphLists = new Map<string, KeptList>()
+  /** Whether a column worked out for this row alone read the clock. */
+  clock = false
+
   constructor(
     keeper: KeeperReads,
     ctx: Ctx,
@@ -474,12 +509,74 @@ export class RowEvaluating extends Evaluating {
   /** The world moved to another row of its list: no world made a row, so a million rows make no million worlds. */
   moveTo(self: string, i: number): void {
     this.restart(self)
+    this.graphLists.clear()
+    this.clock = false
     this.row = { list: this.row.list, i }
   }
 
   override field(node: FormulaRow, def: string): FormulaValue {
     if (node !== this.self || isFormulaBuiltInField(def)) return super.field(node, def)
     return this.keeper.fieldAt(this.ctx, this.row.list, this.row.i, def, this)
+  }
+
+  /** A formula's result, its id among the values read: a formula row of a list read now is in no kept list that would say it changed. */
+  protected override formula(id: string): FormulaResult {
+    this.values.add(id)
+    return super.formula(id)
+  }
+
+  /**
+   * The list of a source that names THIS, of a kind the formula reads with
+   * it: read now, once for the row, under a key no kept list has, so a column
+   * across it shares no entry with a kept list's. Undefined for any other list.
+   */
+  private graphList(key: string): KeptList | undefined {
+    const graph = this.graph
+    if (graph === null) return undefined
+    const known = this.graphLists.get(key)
+    if (known !== undefined) return known
+    const source = formulaSourceOf(key)
+    if (source?.of !== this.self || !graph.kinds.includes(source.kind)) return undefined
+    const list = new KeptList(`now:${key}`)
+    list.graph = true
+    list.now = true
+    list.set(readGraphColumns(this.ctx.db, key, this.keeper.decimalMark(), graph.hash).columns)
+    this.graphLists.set(key, list)
+    return list
+  }
+
+  protected override listOf(node: string): KeptList | null {
+    return this.graphList(node) ?? super.listOf(node)
+  }
+
+  /**
+   * A list read now, or a property across it: a stored property in one
+   * statement for the list, a property set by a formula worked out for every
+   * row here, `@day` in one statement. What the columns read is this row's
+   * read, and the list is among no lists read: no keeper keeps it.
+   */
+  override across(of: string | null, def: string | null): FormulaColumn | null {
+    const list = of === null ? undefined : this.graphList(of)
+    const graph = this.graph
+    if (of === null || list === undefined || graph === null) return super.across(of, def)
+    if (def !== null && isFormulaBuiltInField(def)) return this.builtInNow(list, def, graph.hash)
+    const column = super.across(of, def)
+    this.whole.delete(of)
+    if (def !== null) graph.adopt(list, def, this)
+    return column
+  }
+
+  /** A built-in column across a list read now: every row in one statement, once for the row, the nodes the walks passed recorded as this row's reads. */
+  private builtInNow(list: KeptList, def: string, hash: RowHash): FormulaColumn | null {
+    if (list.state !== 'ready') return null
+    this.listed = list
+    let column = list.columns.get(def)
+    if (column === undefined) {
+      list.columns.set(def, (column = new FieldColumn(def, true, list.length)))
+      fillBuiltIn(this.ctx.db, list, column, column.staleRows(), { hash, record: this })
+    }
+    const filled = column
+    return new ColumnView(list, filled, list.length, this.self, { row: (i) => this.columnRow(list, filled, i) ?? EMPTY })
   }
 
   /** The chains the batch read for its rows ahead (#1576, step 3), by `chainKey`. */
@@ -632,7 +729,7 @@ export class Previewing extends Evaluating {
     let column = columns.get(def)
     if (column === undefined) {
       columns.set(def, (column = new FieldColumn(def, true, list.length)))
-      fillBuiltIn(this.ctx.db, list, column, column.staleRows(), this.t.hash)
+      fillBuiltIn(this.ctx.db, list, column, column.staleRows(), { hash: this.t.hash })
     }
     return column
   }
