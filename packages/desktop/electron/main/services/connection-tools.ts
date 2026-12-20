@@ -7,7 +7,7 @@
 // again. The words an app reads are Aleph's (docs/voice-and-words.md): a
 // model repeats them to the person.
 
-import { calendarLabel,
+import { bareKeyDefinition, calendarLabel,
   DAYS_BLOCK_ID,
   dayHeading,
   monthHeading,
@@ -16,13 +16,14 @@ import { calendarLabel,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   unescapeOrgLabel,
-  type AncestorEntry,
+  type AncestorEntry, type BlockProperty,
   type ConnectionStep,
   type FieldValue,
   type FilterNode,
   type PropertyDefinition,
   type SearchQuery,
   type WorkspaceOp, present } from '@aleph/shared'
+import { slugifyPropertyName } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
 import { getBlock } from './block-reads.js'
@@ -241,7 +242,7 @@ export const TOOLS: ToolDef[] = [
     name: 'set_property',
     title: 'Set a property',
     description:
-      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. Any node can take any property, whether or not its tags give it. The property must exist: tags_and_properties lists them. Properties are made in Aleph, by the person.",
+      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. Any node can take any property, whether or not its tags give it. A name no property has makes a new Text property holding several values, as Aleph makes one; nodes holding a key that name slugs to take it too. tags_and_properties lists the properties: use one when it fits.",
     inputSchema: object({ id: ID, property: { type: 'string' }, value: { type: ['string', 'number'] }, node: ID }, ['id', 'property']),
     annotations: WRITE,
   },
@@ -588,10 +589,8 @@ function valueFor(ctx: Ctx, def: PropertyDefinition, given: unknown): FieldValue
 }
 
 /** A property's values on a node, as the ops give them back. */
-function fieldValues(ctx: Ctx, id: string, field: string): WorkspaceOp[] {
-  const prop = getBlockProperties(ctx, id).find((p) => p.key === field)
-  if (prop === undefined) return []
-  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: v.value }))
+function fieldValues(ctx: Ctx, id: string, field: string, holds: (p: BlockProperty) => boolean = (p) => p.key === field): WorkspaceOp[] {
+  return getBlockProperties(ctx, id).filter(holds).flatMap((prop) => prop.values.map((v): WorkspaceOp => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: v.value })))
 }
 
 /** Runs a write's ops as the app, in one transaction; its step back and forth. */
@@ -861,25 +860,37 @@ function deleteNode(ctx: Ctx, app: string, x: Args): ToolAnswer {
 }
 
 /** What set_property writes: the value a person gave, or the node they named. */
-function propertyRedo(ctx: Ctx, x: Args, id: string, field: string): WorkspaceOp[] {
+function propertyRedo(ctx: Ctx, x: Args, id: string, def: PropertyDefinition): WorkspaceOp[] {
   const node = opt(x, 'node')
   const given = typeof x['value'] === 'number' ? x['value'] : opt(x, 'value')
   if (node === undefined && given === undefined) throw AppError.invalidInput('value or node is needed.')
-  const value = valueFor(ctx, definitionOf(ctx, field), node !== undefined ? { node } : given)
+  const value = valueFor(ctx, def, node !== undefined ? { node } : given)
+  const field = def.name
   return [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
+}
+
+/** The property set_property names; a name no property has is a new Text one, as the picker makes it (backlog #3). */
+function propertyToSet(ctx: Ctx, name: string): { def: PropertyDefinition; made: boolean } {
+  const def = propertyNamed(ctx, name)
+  if (def !== undefined) return { def, made: false }
+  if (name.trim() === '') throw AppError.invalidInput('property is needed.')
+  return { def: bareKeyDefinition(name.trim()), made: true }
 }
 
 const propertyTool =
   (clear: boolean): Handler =>
   (ctx, app, x) => {
     const id = idRefOrDay(ctx, str(x, 'id'))
-    const def = definitionOf(ctx, str(x, 'property'))
+    const { def, made } = clear ? { def: definitionOf(ctx, str(x, 'property')), made: false } : propertyToSet(ctx, str(x, 'property'))
     if (def.setBy === 'formula') throw AppError.invalidInput(setByFormulaWords(def.name))
     const field = def.name
-    const before = fieldValues(ctx, id, field)
-    const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, field)
+    // A key the new property takes in is its value from then on: the undo puts it back as one.
+    const slug = made ? slugifyPropertyName(field) : null
+    const before = fieldValues(ctx, id, field, (p) => p.key === field || (p.propertyId === null && p.key === slug))
+    const redo: WorkspaceOp[] = clear ? [{ op: 'unfield', id, field }] : propertyRedo(ctx, x, id, def)
     const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
-    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo })
+    const first: WorkspaceOp[] = made ? [{ op: 'define', field, type: 'free', multi: true }, ...redo] : redo
+    return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, { redo, undo, first })
   }
 
 const tagTool =

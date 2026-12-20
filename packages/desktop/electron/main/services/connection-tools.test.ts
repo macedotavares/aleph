@@ -358,6 +358,26 @@ describe('a connection', () => {
     expect(read.held?.map((r) => r.id)).toContain(PROJECT)
   })
 
+  it('makes a Text property set_property names that none has, taking in the key nodes hold under it, all undone and redone', async () => {
+    loadWorkspace(db, SOURCE.replace(`:ID: ${PROJECT}\n`, `:ID: ${PROJECT}\n:mood: calm\n`))
+    const mood = async () => {
+      const { properties } = (await call<{ properties: Record<string, unknown[]> }>('read_node', { id: PROJECT })).read
+      return Object.entries(properties).flatMap(([key, values]) => (key.toLowerCase() === 'mood' ? values : []))
+    }
+    const { answer } = await call('set_property', { id: PROJECT, property: 'Mood', value: 'bright' })
+    const { read } = await call<{ properties: Array<{ name: string; several: boolean }>; keys?: string[] }>('tags_and_properties', {})
+    expect(read.properties).toContainEqual(expect.objectContaining({ name: 'Mood', several: true }))
+    expect(read.keys ?? []).toEqual([])
+    expect(await mood()).toEqual(['calm', 'bright'])
+    loadsAlike()
+    undo(answer)
+    expect(await mood()).toEqual(['calm'])
+    redo(answer)
+    expect(await mood()).toEqual(['calm', 'bright'])
+    await expect(call('clear_property', { id: PROJECT, property: 'Tone' })).rejects.toThrow('no property named “Tone”')
+    await expect(call('set_property', { id: PROJECT, property: ' ', value: 'x' })).rejects.toThrow('property is needed.')
+  })
+
   it('names a property whose values are nodes a node property, whatever its type', async () => {
     updatePropertyDefinition(ctx(), DIRECTOR, { valuesMode: 'nodes' })
     const { read } = await call<{ properties: Array<{ name: string; values: string }> }>('tags_and_properties', {})
