@@ -105,9 +105,11 @@ struct RowView: View {
         }
         .padding(.vertical, gap)
         .opacity(pending ? 0.6 : 1)
+        .padding(.top, row.ruled ? ListRule.space : 0)
         .padding(.leading, CGFloat(row.depth) * Self.indent)
         .background { if fresh { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Ink.newWash) } }
-        .background(alignment: .leading) { guides }
+        .background(alignment: .leading) { RowGuides(depth: row.depth) }
+        .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
         .contentShape(Rectangle())
         .onTapGesture { if !pending { nav.open(shownId) } }
         .accessibilityHint(pending ? "Waiting for the Mac to file it" : "")
@@ -138,18 +140,6 @@ struct RowView: View {
                 if content { toggle() } else if !pending { nav.open(row.node) }
             }
             .accessibilityLabel(content ? (isOpen ? "Close" : "Open") : "Go to")
-    }
-
-    /// The desktop's guides: a 1 pt line at each level the row is under.
-    private var guides: some View {
-        ZStack(alignment: .leading) {
-            ForEach(0..<row.depth, id: \.self) { level in
-                Rectangle()
-                    .fill(Ink.surfaceActive)
-                    .frame(width: 1)
-                    .offset(x: CGFloat(level) * Self.indent + 10)
-            }
-        }
     }
 
     /// A link alone on a row, nothing under it, drawn as its node's clone
@@ -349,6 +339,80 @@ struct FieldsView: View {
         guard let formula = node.formula else { return .node(node.title) }
         if let error = formula.error { return .error(error.token) }
         return .result(formula.value ?? "")
+    }
+}
+
+/// The desktop's guides: a 1 pt line at each level a row is under.
+struct RowGuides: View {
+    let depth: Int
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            ForEach(0..<depth, id: \.self) { level in
+                Rectangle()
+                    .fill(Ink.surfaceActive)
+                    .frame(width: 1)
+                    .offset(x: CGFloat(level) * RowView.indent + 10)
+            }
+        }
+    }
+}
+
+/// The rule between the rows typed under a formula and its list (FX6,
+/// docs/plans/fx6-nodes-and-lists.md, section 8): a 1 pt line at the rows' indent,
+/// 4 pt clear of the row above it and of the list's first row, as the desktop's
+/// `.formula-list.is-ruled`. The row it stands on makes room for it with `space`.
+struct ListRule: View {
+    let depth: Int
+
+    /// The room the rule takes above its row: 4 pt, its 1 pt, and 4 pt.
+    static let space: CGFloat = 9
+
+    var body: some View {
+        Rectangle()
+            .fill(Ink.rule)
+            .frame(height: 1)
+            .padding(.leading, CGFloat(depth) * RowView.indent)
+            .padding(.top, 4)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The plain values of a formula's list (FX6, D30), under the rows typed there:
+/// each a row of text with a faint dot, as the Mac shows it. A value is no node,
+/// so a tap opens nothing; its text can be selected and copied.
+struct FormulaItemsView: View {
+    let row: VisibleRow
+    let values: [String]
+
+    /// A row's first line and the space around it, as `RowView` has them.
+    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var gap: CGFloat = 6
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                HStack(alignment: .top, spacing: 0) {
+                    Bullet(glyph: .value)
+                        .frame(height: line)
+                        .frame(width: 24, alignment: .leading)
+                        .padding(.trailing, 4)
+                        .accessibilityHidden(true)
+                    Text(value)
+                        .font(Face.text(.body))
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, gap)
+            }
+        }
+        .padding(.top, row.ruled ? ListRule.space : 0)
+        .padding(.leading, CGFloat(row.depth) * RowView.indent)
+        .background(alignment: .leading) { RowGuides(depth: row.depth) }
+        .overlay(alignment: .top) { if row.ruled { ListRule(depth: row.depth) } }
     }
 }
 

@@ -35,6 +35,7 @@ port.on('message', (message: SnapshotRequest) => {
           formulas: new Map(message.formulas),
           inline: new Map(message.inline),
           computed: message.computed,
+          lists: new Map(message.lists),
         })
         reply({ id: message.id, written: true })
       } catch (err) {

@@ -152,6 +152,15 @@ function formulaProblems(f: unknown, at: string, out: string[]): void {
   }
   if (f['value'] !== undefined && e !== undefined) out.push(`${at} has both a value and an error`)
   if (f['value'] === undefined && e === undefined) out.push(`${at} has neither a value nor an error`)
+  listProblems(f, at, out)
+}
+
+/** A formula's list (FX6): `items` a list of texts, `more` a count above zero, and neither beside an error. */
+function listProblems(f: Record<string, unknown>, at: string, out: string[]): void {
+  const { items, more } = f
+  if (items !== undefined && !(Array.isArray(items) && items.every((item) => typeof item === 'string'))) out.push(`${at}.items is not a list of texts`)
+  if (more !== undefined && !(typeof more === 'number' && Number.isInteger(more) && more > 0)) out.push(`${at}.more is not a count above zero`)
+  if ((items !== undefined || more !== undefined) && f['error'] !== undefined) out.push(`${at} has both a list and an error`)
 }
 
 /** A node's icon and cover, each a string when there (docs/plans/page-icons-and-covers.md). */
@@ -165,6 +174,8 @@ function nodeProblems(n: SnapshotNode, at: string, s: Snapshot, known: Known, ou
   if (typeof n.created !== 'number' || typeof n.updated !== 'number') out.push(`${at} has no times`)
   if (n.kind !== undefined && !KINDS.has(n.kind)) out.push(`${at}.kind is ${n.kind}`)
   if (n.formula !== undefined) formulaProblems(n.formula, `${at}.formula`, out)
+  // A list is of nodes or of plain values, never both (FX6).
+  if (n.results !== undefined && isObj(n.formula) && n.formula.items !== undefined) out.push(`${at} lists both results and formula.items`)
   if (n.task !== undefined && !TASKS.has(n.task)) out.push(`${at}.task is ${n.task}`)
   nodeListsProblems(n, at, known, out)
   if (n.fields === undefined) return

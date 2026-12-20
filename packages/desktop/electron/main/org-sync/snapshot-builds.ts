@@ -11,11 +11,11 @@
 // snapshot is built on the main process, as it is in the tests.
 
 import type { Database } from 'better-sqlite3'
-import type { GraphSnapshot, SnapshotFilter, SnapshotFormula, SnapshotInline } from '@aleph/shared'
+import type { GraphSnapshot, SnapshotFilter, SnapshotFormula, SnapshotInline, SnapshotList } from '@aleph/shared'
 import { readOrgFileState } from '../org-file-state.js'
 import { restartingThread } from '../threads.js'
 import { loadSerializeData } from './serialize-data.js'
-import { buildSnapshot, filteredListsOf, formulaNodesOf, snapshotLimit, snapshotStopped, withFormulas, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
+import { buildSnapshot, filteredListsOf, formulaNodesOf, snapshotLimit, snapshotStopped, withFormulas, withLists, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
 import { inlineNodesOf, withInline } from './snapshot-inline.js'
 import { computedAsks, computedFieldsOf, withComputed, type ComputedAsk, type ComputedColumn, type ComputedField, type ComputedValues } from './snapshot-computed.js'
 
@@ -35,11 +35,12 @@ export interface SnapshotBuilt {
   stopped?: { blocks: number; limit: number }
 }
 
-/** What the main process's keeper worked out for a snapshot: its formula nodes' results, the formulas in its sentences, and its nodes' properties set by a formula. */
+/** What the main process's keeper worked out for a snapshot: its formula nodes' results, the formulas in its sentences, its nodes' properties set by a formula, and the first items of its formulas' lists (FX6 D30). */
 export interface SnapshotWorked {
   formulas: ReadonlyMap<string, SnapshotFormula>
   inline: ReadonlyMap<string, readonly SnapshotInline[]>
   computed: ComputedValues
+  lists?: ReadonlyMap<string, SnapshotList>
 }
 
 const NOTHING_WORKED: SnapshotWorked = { formulas: new Map(), inline: new Map(), computed: [] }
@@ -58,6 +59,8 @@ export type SnapshotRequest =
       inline: Array<[string, readonly SnapshotInline[]]>
       /** A column a property, a text a node: no object a node (FX4 step 11). */
       computed: ComputedColumn[]
+      /** A formula's list: 200 ids or texts at most (FX6 D30). */
+      lists: Array<[string, SnapshotList]>
     }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
@@ -158,7 +161,8 @@ export class SnapshotBuilder {
     this.built = null
     if (snapshot === null) return
     const listed = withResults(snapshot, results, sha, filters, this.filtered)
-    const written = withComputed(withInline(withFormulas(listed, worked.formulas), worked.inline), this.computed, worked.computed)
+    const formulas = withLists(withFormulas(listed, worked.formulas), worked.lists ?? new Map())
+    const written = withComputed(withInline(formulas, worked.inline), this.computed, worked.computed)
     if (Object.keys(siteIcons).length > 0) written.siteIcons = { ...siteIcons }
     writeSnapshot(this.folder, written)
   }
@@ -210,6 +214,7 @@ export function startSnapshotThread(options: { workerPath: string; indexPath: st
         formulas: [...worked.formulas],
         inline: [...worked.inline],
         computed: [...worked.computed],
+        lists: [...(worked.lists ?? [])],
       }))
       if (reply?.error !== undefined) throw new Error(reply.error)
     },

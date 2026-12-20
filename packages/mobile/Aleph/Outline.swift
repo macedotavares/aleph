@@ -12,18 +12,35 @@ nonisolated struct VisibleRow: Identifiable, Sendable, Equatable {
     let cycle: Bool
     /// Whether it has something to open, where a list's filter decides; nil: as its node has.
     var holds: Bool? = nil
+    /// The plain values of a formula's list (FX6), drawn here in place of a node's row;
+    /// `node` is then the formula.
+    var values: [String]? = nil
+    /// The first of a formula's list, with rows typed above it: a rule stands between them.
+    var ruled = false
 }
 
 nonisolated enum Outline {
-    /// The rows under a node as the desktop lists them: a search node's are its results.
+    /// The rows under a node as the desktop lists them: a search node's are its results,
+    /// and a formula's are the rows typed there, then the nodes of its list.
     static func children(of node: SnapshotNode) -> [Row] {
         if node.kind == "search" { return (node.results ?? []).map { Row(id: $0, clone: nil) } }
-        return node.rows ?? []
+        return (node.rows ?? []) + listed(node)
     }
 
-    /// Whether a row has something to open: rows, results or fields.
+    /// The nodes of a formula's list (FX6, docs/plans/fx6-nodes-and-lists.md D30), which
+    /// the Mac worked out and the snapshot carries as the formula's `results`.
+    static func listed(_ node: SnapshotNode) -> [Row] {
+        node.kind == "formula" ? (node.results ?? []).map { Row(id: $0, clone: nil) } : []
+    }
+
+    /// The plain values of a formula's list, as the Mac shows each.
+    static func values(of node: SnapshotNode) -> [String] {
+        node.kind == "formula" ? (node.formula?.items ?? []) : []
+    }
+
+    /// Whether a row has something to open: rows, results, a list's items or fields.
     static func hasContent(_ node: SnapshotNode) -> Bool {
-        !children(of: node).isEmpty || !(node.fields ?? []).isEmpty
+        !children(of: node).isEmpty || !(node.fields ?? []).isEmpty || !values(of: node).isEmpty
     }
 
     /// The filter a node's rows show by: its own list's, else the one it sits under,
@@ -33,12 +50,11 @@ nonisolated enum Outline {
     }
 
     /// The rows `node` shows within `filter`: those it names under the node, or every row with none.
-    /// A search node's results are its own.
+    /// A search node's results are its own, and so are the nodes of a formula's list.
     static func children(of id: String, _ node: SnapshotNode, within filter: SnapshotFilter?) -> [Row] {
-        let all = children(of: node)
-        guard let filter, node.kind != "search" else { return all }
+        guard let filter, node.kind != "search" else { return children(of: node) }
         let shown = Set(filter.shown[id] ?? [])
-        return all.filter { shown.contains($0.id) }
+        return (node.rows ?? []).filter { shown.contains($0.id) } + listed(node)
     }
 
     /// The rows a page shows under `page`, those in `open` opened.
@@ -49,19 +65,31 @@ nonisolated enum Outline {
             let within = filter(of: node, above: above)
             // A filter on the list's own rows alone (the Library's) stops there: the rows under each show whole.
             let below = within?.ownRows == true ? nil : within
-            for (i, row) in children(of: id, node, within: within).enumerated() where snapshot.nodes[row.id] != nil {
+            let shown = children(of: id, node, within: within)
+            // A formula's list stands after the rows typed there, a rule between the two.
+            let typed = shown.count - listed(node).count
+            for (i, row) in shown.enumerated() where snapshot.nodes[row.id] != nil {
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
+                visible.ruled = i == typed && typed > 0
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
                     let under = children(of: row.id, child, within: filter(of: child, above: below))
-                    visible.holds = !under.isEmpty || !(child.fields ?? []).isEmpty
+                    visible.holds = !under.isEmpty || !(child.fields ?? []).isEmpty || !values(of: child).isEmpty
                 }
                 out.append(visible)
                 if !cycle, open.contains(k) {
                     walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
                 }
+            }
+            // A list of plain values: no node to open, so one row holds them all.
+            let plain = values(of: node)
+            if !plain.isEmpty {
+                var block = VisibleRow(id: "\(key)/values", node: id, depth: depth, clone: false, cycle: false)
+                block.values = plain
+                block.ruled = typed > 0
+                out.append(block)
             }
         }
         walk(page, key: "", depth: 0, path: [page], above: nil)
@@ -80,17 +108,20 @@ nonisolated struct DocumentRow: Identifiable, Sendable, Equatable {
 extension Outline {
     /// The rows under `page` read as the desktop reads Document: every row open, a row with rows a heading at
     /// its depth and a row without a paragraph. A search node's results are paragraphs, their own rows closed
-    /// (docs/plans/document-view.md, Search results as a document). A row met again on its own path stops there.
+    /// (docs/plans/document-view.md, Search results as a document), and so are the nodes of a formula's list.
+    /// A row met again on its own path stops there.
     static func document(of page: String, in snapshot: GraphSnapshot) -> [DocumentRow] {
         var out: [DocumentRow] = []
         func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
             guard let node = snapshot.nodes[id] else { return }
             let within = filter(of: node, above: above)
             let below = within?.ownRows == true ? nil : within
-            for (i, row) in children(of: id, node, within: within).enumerated() {
+            let shown = children(of: id, node, within: within)
+            let typed = shown.count - listed(node).count
+            for (i, row) in shown.enumerated() {
                 guard let child = snapshot.nodes[row.id] else { continue }
                 let k = "\(key)/\(i):\(row.id)"
-                let under = node.kind == "search" || path.contains(row.id)
+                let under = node.kind == "search" || i >= typed || path.contains(row.id)
                     ? []
                     : children(of: row.id, child, within: filter(of: child, above: below))
                 if under.isEmpty {

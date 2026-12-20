@@ -86,7 +86,8 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
     let fields: [FieldValues]?
     /// The rows under it as the desktop lists them.
     let rows: [Row]?
-    /// A search node's results, in its order.
+    /// A search node's results, in its order. On a formula whose value is a list of
+    /// nodes (FX6), the list's first nodes, drawn under the rows typed there.
     let results: [String]?
     let orphan: Bool?
     /// Where it was made, a place's id, when the place is in the snapshot.
@@ -109,10 +110,18 @@ nonisolated struct SnapshotNode: Decodable, Sendable {
 /// A formula row's result as it shows at rest: its name when it has one, and
 /// its value as the Mac shows it, or an error's token and the words saying why.
 /// A formula in a sentence (`SnapshotRun.formula`) has no name.
+///
+/// A formula whose value is a list (FX6, docs/plans/fx6-nodes-and-lists.md D30)
+/// has the list in words as its `value`. A list of plain values has its first
+/// items here, each as the Mac shows it; a list of nodes has them in the node's
+/// `results`. `more` counts the items the snapshot leaves out. Both are `var`s
+/// with a default, so the memberwise init the tests call still compiles.
 nonisolated struct SnapshotFormula: Decodable, Sendable, Equatable {
     let name: String?
     let value: String?
     let error: FormulaError?
+    var items: [String]? = nil
+    var more: Int? = nil
 
     nonisolated struct FormulaError: Decodable, Sendable, Equatable {
         let token: String

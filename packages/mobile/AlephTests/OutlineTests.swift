@@ -285,6 +285,99 @@ private func node(titled title: String) -> String {
     #expect(opened.map(\.node) == ["saga", "first", "second"])
 }
 
+// A formula whose value is a list (docs/plans/fx6-nodes-and-lists.md, D30 and section 8): its
+// items stand under the rows typed there, set apart by a rule. The nodes are rows like any other;
+// the plain values are one row that holds them all, since a value opens nothing.
+@Test func aFormulasListOfNodesStandsUnderTheRowsTypedThereBehindARule() {
+    let budget = node(titled: "Budget")
+    let top = Outline.rows(of: budget, in: fixture, open: [])
+    let costs = top.first { $0.node == node(titled: "Costs =DESCENDANTS([[Monthly]])") }!
+    // Closed, the page shows the formula's row alone.
+    #expect(top.allSatisfy { $0.values == nil && !$0.ruled })
+    let opened = Outline.rows(of: budget, in: fixture, open: [costs.id])
+    let under = opened.filter { $0.id.hasPrefix(costs.id + "/") }
+    #expect(under.map { fixture.nodes[$0.node]!.title } == ["Check these in March", "Rent =800", "Food =120", "45"])
+    #expect(under.map(\.ruled) == [false, true, false, false])
+    #expect(under.allSatisfy { $0.depth == costs.depth + 1 && $0.values == nil })
+    // Each row has a key of its own, so each opens on its own.
+    #expect(Set(under.map(\.id)).count == 4)
+}
+
+@Test func aFormulasListOfValuesIsOneRowUnderIt() {
+    let budget = node(titled: "Budget")
+    let halves = Outline.rows(of: budget, in: fixture, open: []).first { $0.node == node(titled: "Halves =DESCENDANTS([[Monthly]])/2") }!
+    let opened = Outline.rows(of: budget, in: fixture, open: [halves.id])
+    let under = opened.filter { $0.id.hasPrefix(halves.id + "/") }
+    #expect(under.count == 1)
+    #expect(under[0].values == ["400", "60", "22.5"])
+    #expect(under[0].node == halves.node)
+    #expect(under[0].depth == halves.depth + 1)
+    // No row is typed under it, so no rule stands above its values.
+    #expect(under[0].ruled == false)
+}
+
+/// A page of formulas, in JSON: a list of nodes with no row typed under it, plain values under a typed
+/// row, an empty list, and a list with two typed rows, on a page whose filter shows one of the two.
+private func listsSnapshot() throws -> GraphSnapshot {
+    let json = """
+    {"version":1,"writtenAt":0,"orgSha256":"","resultsSha256":"",
+     "roots":{"home":"shed","library":"shed","calendar":"shed","tags":"shed","pinned":[]},
+     "days":{},"tags":{},"fields":{},
+     "nodes":{
+      "shed":{"title":"Shed","created":0,"updated":0,"rows":[{"id":"open"},{"id":"hours"},{"id":"none"},{"id":"picked"}],
+        "filter":{"matched":2,"total":8,"shown":{"shed":["open","hours","none","picked"],"hours":["three"],"picked":["kept"]}}},
+      "open":{"title":"Open =REFS(THIS)","kind":"formula","created":0,"updated":0,
+        "formula":{"name":"Open","value":"Fix the door and Order felt","more":2},"results":["door","felt"]},
+      "door":{"title":"Fix the door","created":0,"updated":0,"rows":[{"id":"hinge"}]},
+      "hinge":{"title":"Oil the hinge","created":0,"updated":0},
+      "felt":{"title":"Order felt","created":0,"updated":0},
+      "hours":{"title":"Hours =CHILDREN*2","kind":"formula","created":0,"updated":0,"rows":[{"id":"three"}],
+        "formula":{"name":"Hours","value":"6","items":["6"]}},
+      "three":{"title":"3","created":0,"updated":0},
+      "none":{"title":"Done =FILTER(CHILDREN; CHILDREN>9)","kind":"formula","created":0,"updated":0,
+        "formula":{"name":"Done","value":"None"}},
+      "picked":{"title":"Picked =LINKS(THIS)","kind":"formula","created":0,"updated":0,"rows":[{"id":"kept"},{"id":"hidden"}],
+        "formula":{"name":"Picked","value":"Order felt"},"results":["felt"]},
+      "kept":{"title":"kept by the filter","created":0,"updated":0},
+      "hidden":{"title":"left out by the filter","created":0,"updated":0}
+     }}
+    """
+    return try JSONDecoder().decode(GraphSnapshot.self, from: Data(json.utf8))
+}
+
+@Test func aRuleStandsAboveAListOnlyWhereRowsAreTypedAboveIt() throws {
+    let s = try listsSnapshot()
+    let top = Outline.rows(of: "shed", in: s, open: [])
+    #expect(top.map(\.node) == ["open", "hours", "none", "picked"])
+    // Under the page's filter each row says whether it opens: a list's items count, an empty list's don't.
+    #expect(top.map(\.holds) == [true, true, false, true])
+    let opened = Outline.rows(of: "shed", in: s, open: Set(top.map(\.id)))
+    #expect(opened.map(\.node) == ["open", "door", "felt", "hours", "three", "hours", "none", "picked", "kept", "felt"])
+    // Nodes with no row typed above them: no rule. The count of items left out draws nothing.
+    #expect(opened[1].ruled == false && opened[2].ruled == false)
+    // An item is its node. Under the page's filter it shows the rows the filter names under it, as a
+    // search's result does; on the formula's own page, with no filter, it opens on its own rows.
+    #expect(opened[1].holds == false)
+    #expect(Outline.rows(of: "open", in: s, open: [])[0].holds == nil)
+    #expect(Outline.hasContent(s.nodes["door"]!))
+    // Plain values under a typed row: one row of them, behind the rule.
+    #expect(opened[5].values == ["6"])
+    #expect(opened[5].ruled)
+    #expect(opened[4].ruled == false)
+    // A filter picks among the rows typed under a formula, and its list stands whole, as a search node's results do.
+    #expect(opened[9].ruled)
+}
+
+@Test func theNodesOfAFormulasListReadAsParagraphsInADocument() throws {
+    let s = try listsSnapshot()
+    // Fix the door holds a row, yet as an item of the list it is a paragraph with its rows closed.
+    let rows = Outline.document(of: "open", in: s)
+    #expect(rows.map(\.node) == ["door", "felt"])
+    #expect(rows.allSatisfy { $0.heading == nil })
+    // A row typed under a formula keeps its place among the page's rows.
+    #expect(Outline.document(of: "hours", in: s).map(\.node) == ["three"])
+}
+
 // A node read as a document (docs/plans/document-view.md, part 5): a row with rows is a heading at its
 // depth, a row without a paragraph, every row open; a search node's results are paragraphs.
 private func tinySnapshot() -> GraphSnapshot {

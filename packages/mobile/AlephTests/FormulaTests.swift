@@ -44,9 +44,28 @@ private func formulaRow(_ snapshot: GraphSnapshot, _ title: String) -> SnapshotN
 @Test func theBudgetsRowsAreAllInTheSnapshot() throws {
     let snapshot = try fixture()
     let formulas = snapshot.nodes.values.filter { $0.kind == "formula" }
-    // The budget's seven, and the two invoices' Notes (FX4).
-    #expect(formulas.count == 9)
+    // The budget's seven, the two invoices' Notes (FX4), and the three whose value is a list (FX6).
+    #expect(formulas.count == 12)
     #expect(formulas.allSatisfy { $0.formula != nil })
+}
+
+// A formula whose value is a list (docs/plans/fx6-nodes-and-lists.md, D30): the
+// row at rest shows the list in words, which the Mac wrote as its value, and
+// the row opens on its items.
+@Test func aListFormulaShowsItsListInWordsAndOpensOnItsItems() throws {
+    let snapshot = try fixture()
+    let costs = formulaRow(snapshot, "Costs =DESCENDANTS([[Monthly]])")
+    #expect(FormulaRest.parts(costs.formula!) == ["Costs", "800, 120 and 45"])
+    #expect(Outline.hasContent(costs))
+    // Plain values alone are something to open too.
+    let halves = formulaRow(snapshot, "Halves =DESCENDANTS([[Monthly]])/2")
+    #expect(FormulaRest.parts(halves.formula!) == ["Halves", "400, 60 and 22.5"])
+    #expect(halves.rows == nil && halves.results == nil)
+    #expect(Outline.hasContent(halves))
+    // An empty list says None, and has nothing to open.
+    let none = snapshot.nodes.values.first { $0.formula?.name == "Over a thousand" }!
+    #expect(FormulaRest.parts(none.formula!) == ["Over a thousand", "None"])
+    #expect(Outline.hasContent(none) == false)
 }
 
 // A property's values on the phone (docs/plans/fx4-formulas-in-fields.md,

@@ -154,6 +154,23 @@ describe('a snapshot checked against its format', () => {
     expect(problemsAfter(runs({ value: '80', error: { token: '#REF!', words: 'x' } }))).toEqual([`${at}.formula has both a value and an error`])
   })
 
+  it('takes a formula’s list, of nodes in results or of values in items, and names one that is wrong (FX6)', () => {
+    const listed = (formula: unknown, results?: unknown) => (s: Json) =>
+      void Object.assign(node(s, 'page'), { kind: 'formula', formula, ...(results === undefined ? {} : { results }) })
+    // A list of nodes, some left out; a list of values; an empty list; a formula from before lists.
+    expect(problemsAfter(listed({ name: 'Open', value: 'Home and 3 more', more: 3 }, ['home']))).toEqual([])
+    expect(problemsAfter(listed({ value: '5, 4 and 248 more', items: ['5', '4'], more: 248 }))).toEqual([])
+    expect(problemsAfter(listed({ value: 'None' }))).toEqual([])
+    expect(problemsAfter(listed({ name: 'Rent', value: '800' }))).toEqual([])
+    const at = 'nodes.page.formula'
+    expect(problemsAfter(listed({ value: '5 and 4', items: [5, 4] }))).toEqual([`${at}.items is not a list of texts`])
+    expect(problemsAfter(listed({ value: '5 and 4', items: ['5', '4'], more: -1 }))).toEqual([`${at}.more is not a count above zero`])
+    expect(problemsAfter(listed({ value: '5 and 4', items: ['5', '4'], more: '2' }))).toEqual([`${at}.more is not a count above zero`])
+    expect(problemsAfter(listed({ error: { token: '#REF!', words: 'x' }, items: ['5'] }))).toEqual([`${at} has both a list and an error`])
+    expect(problemsAfter(listed({ value: '5 and 4', items: ['5', '4'] }, ['home']))).toEqual(['nodes.page lists both results and formula.items'])
+    expect(problemsAfter(listed({ value: 'Gone' }, ['gone']))).toEqual(['nodes.page.results[0] names no node: gone'])
+  })
+
   it('names a filter, and the rows it shows, that are wrong', () => {
     expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1 }))).toEqual(['nodes.home.filter is not a filter'])
     expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1, total: 2, shown: { gone: [] } }))).toEqual([

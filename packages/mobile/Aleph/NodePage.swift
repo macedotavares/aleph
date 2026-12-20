@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A node's page: its title with its tags, its note and fields, its rows as
-/// the outline (a search node's results), and the nodes that link to it.
+/// the outline (a search node's results, a formula's list under the rows typed
+/// there), and the nodes that link to it.
 struct NodePage: View {
     let id: String
     /// The title a day's page takes, in place of the node's.
@@ -47,7 +48,11 @@ struct NodePage: View {
                     }
                 } else {
                     ForEach(rows) { row in
-                        if let child = s.nodes[row.node] {
+                        if let values = row.values {
+                            // The plain values of a formula's list, under the rows typed there (FX6).
+                            FormulaItemsView(row: row, values: values)
+                                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                        } else if let child = s.nodes[row.node] {
                             RowView(row: row, node: child, isOpen: open.contains(row.id), fresh: row.depth == 0 && fresh.contains(row.node)) { toggle(row.id) }
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         }

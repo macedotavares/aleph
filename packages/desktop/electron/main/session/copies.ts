@@ -10,6 +10,7 @@ import { keptSiteIcons } from '../site-icons.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
+import { snapshotLists, snapshotListsNow } from '../services/formula-snapshot-reads.js'
 import { type SessionOpen } from './context.js'
 
 export function installCopies(s: SessionOpen): void {
@@ -50,5 +51,8 @@ export function installCopies(s: SessionOpen): void {
     formulas: (ids) => s.formulas.snapshotOf(ids),
     // And each formula in a sentence, worked out when the snapshot asks (FX5).
     inline: (ctx, ids) => s.formulas.inlineSnapshotOf(ctx, ids),
+    // And the first items of each formula whose value is a list, a long list worked out again for it (FX6).
+    lists: (ctx, ids, stop) => snapshotLists(s.formulas, ctx, ids, stop),
+    listsNow: (ctx, ids) => snapshotListsNow(s.formulas, ctx, ids),
   })
 }

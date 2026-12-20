@@ -4,7 +4,8 @@
 // guide says what a formula is; a search for the Formula kind lists formula
 // nodes and no other. And a sentence that holds formulas (FX5 2.18):
 // `read_node` lists each with its value, and a text an app writes is stored
-// as Aleph stores it.
+// as Aleph stores it. And a formula whose value is a list (FX6
+// docs/plans/fx6-nodes-and-lists.md D31): `read_node` on it gives its items.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -13,11 +14,12 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DEFAULT_WORKSPACE_SETTINGS, FILE_FORMULA_OPTIONS, FORMULA_KIND, formulaStoredText, numbersFor } from '@aleph/shared'
 import { writeSettingsToIndex } from '../workspace-settings.js'
-import { DETAIL, PROJECT, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
+import { DETAIL, HOME, PERSON, PROJECT, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { updateBlock } from './block-edits.js'
+import { createBlock, updateBlock } from './block-edits.js'
+import { getOrCreateDate } from './calendar-dates.js'
 import { GUIDE, runTool } from './connection-tools.js'
 import { FormulaKeeper } from './formula-kept.js'
 import { executeSearchQuery, setBlockKind } from './search.js'
@@ -171,7 +173,97 @@ describe('read_node on a sentence that holds formulas (FX5)', () => {
   })
 })
 
+// An invented camping trip: a kit of three things, one naming a person by a
+// link; 230 weights in grams; a thing packed on a day.
+describe('read_node on a formula whose value is a list (FX6)', () => {
+  interface Listed extends Page {
+    items?: Array<string | { id: string; text: string }>
+    more?: number
+    rows: Array<{ id: string; text: string; value?: string; items?: unknown }>
+  }
+  const plain = (): Ctx => ({ db, requestOrgSync: () => {} })
+  const row = (text: string, parent: string, at: string) => createBlock(plain(), text, null, parent, at).block.id
+  const formulaRow = (typed: string, parent: string) => {
+    const made = row('', parent, 'zz')
+    makeFormula(made, typed)
+    return made
+  }
+  const opened = async (): Promise<Ctx> => {
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { ...plain(), formulas: keeper }
+    keeper.open(ctx)
+    await keeper.settled()
+    return ctx
+  }
+  const read = async (ctx: Ctx, id: string) => JSON.parse((await runTool(ctx, 'Claude', 'read_node', { id })).text) as Listed
+
+  it('gives a list of nodes by id and text, links as their labels and a day as its date, and none among a page’s rows', async () => {
+    const kit = row('Kit', HOME, 'k0')
+    const tent = row(`Tent for [[id:${PERSON}][Ana]]`, kit, 'a0')
+    const stove = row('Stove', kit, 'a1')
+    const map = row('Map', kit, 'a2')
+    const things = formulaRow('Things =SIBLINGS', kit)
+    const day = getOrCreateDate(plain(), 2026, 10, 20).dayId
+    const packed = row('Packed the tent', day, 'a0')
+    const where = formulaRow(`=PLACES([[id:${packed}][Packed the tent]])`, HOME)
+    const ctx = await opened()
+    const page = await read(ctx, things)
+    expect(page.value).toBe('Tent for Ana, Stove and Map')
+    expect(page.items).toEqual([
+      { id: tent, text: 'Tent for Ana' },
+      { id: stove, text: 'Stove' },
+      { id: map, text: 'Map' },
+    ])
+    expect(page.more).toBeUndefined()
+    // A day reads by its date, as read_node names it.
+    expect((await read(ctx, where)).items).toEqual([{ id: day, text: (await read(ctx, day)).text }])
+    expect((await read(ctx, day)).text).not.toContain('2026-10-20')
+    // Among a page's rows the formula reads as its list in words: its items come with a read of the formula itself.
+    const listed = (await read(ctx, kit)).rows.find((r) => r.id === things)
+    expect(listed?.value).toBe('Tent for Ana, Stove and Map')
+    expect(listed?.items).toBeUndefined()
+  })
+
+  it('gives a list of plain values as text, the first 200, and says how many more there are', async () => {
+    const weights = row('Weights', HOME, 'w0')
+    for (let i = 1; i <= 230; i++) row(String(i * 1000), weights, `m${String(i).padStart(3, '0')}`)
+    const halved = formulaRow('Halved =SIBLINGS / 2', weights)
+    const ctx = await opened()
+    const page = await read(ctx, halved)
+    expect(page.value).toBe('500, 1\u202f000 and 228 more')
+    expect(page.items).toHaveLength(200)
+    expect(page.items?.slice(0, 3)).toEqual(['500', '1\u202f000', '1\u202f500'])
+    expect(page.items?.[199]).toBe('100\u202f000')
+    expect(page.more).toBe(30)
+  })
+
+  it('gives an empty list no item, one value none of it, and nothing while it is being worked out', async () => {
+    const spares = row('Spares', HOME, 's0')
+    row('12', spares, 'a0')
+    const none = formulaRow('Heavy =FILTER(SIBLINGS; SIBLINGS > 999)', spares)
+    const count = formulaRow(`=COUNT([[id:${none}][Heavy]])`, HOME)
+    const keeper = new FormulaKeeper()
+    const ctx: Ctx = { ...plain(), formulas: keeper }
+    keeper.open(ctx)
+    const pending = await read(ctx, none)
+    expect(pending.calculating).toBe(true)
+    expect(pending.items).toBeUndefined()
+    await keeper.settled()
+    const empty = await read(ctx, none)
+    expect(empty.value).toBe('None')
+    expect(empty.items).toEqual([])
+    expect(empty.more).toBeUndefined()
+    const one = await read(ctx, count)
+    expect(one.value).toBe('0')
+    expect(one.items).toBeUndefined()
+  })
+})
+
 describe('the guide', () => {
+  it('says a formula whose value is a list gives its items in read_node (FX6)', () => {
+    expect(GUIDE).toContain('A formula whose value is a list gives its items in read_node: nodes by id and text, values as text, the first 200.')
+  })
+
   it('says a sentence can hold a formula, and that read_node lists each with its value (FX5)', () => {
     expect(GUIDE).toContain(
       'A sentence can hold a formula between {= and }, as in We have {=[[Left]]*2} left. read_node lists each with its value; the file holds the formula alone.',

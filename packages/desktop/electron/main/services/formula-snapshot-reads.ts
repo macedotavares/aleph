@@ -16,8 +16,27 @@
 // A node no such column holds a value of (it holds a row of the property and
 // carries no tag binding it, or its row waits on a read) is the caller's to
 // work out alone.
+//
+// A formula whose result is a list (FX6, docs/plans/fx6-nodes-and-lists.md
+// D30, D31) goes in with its first 200 items (`snapshotList`), which an app's
+// `read_node` gives too. The keeper keeps a list's first 50 items and no
+// more (D20): a longer list is worked out again for the read, and nothing of
+// it is kept. The snapshot reads its formulas' lists one after another
+// (`snapshotLists`), each longer one in a turn of the main process's loop of
+// its own, as a search node's query runs; a write with no time to wait reads
+// for a quarter second at most (`snapshotListsNow`).
 
-import { formulaRowShown, type FormulaOptions, type FormulaResult, type FormulaValue, type SnapshotFormula } from '@aleph/shared'
+import {
+  formulaRowShown,
+  formulaShown,
+  SNAPSHOT_LIST_ITEMS,
+  type FormulaListValue,
+  type FormulaOptions,
+  type FormulaResult,
+  type FormulaValue,
+  type SnapshotFormula,
+  type SnapshotList,
+} from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CELL_NUMBER, CELL_VALUE } from './formula-cells.js'
 import { ASK, type FieldColumn, type KeptList } from './formula-columns.js'
@@ -125,4 +144,70 @@ export async function readAcross(host: AcrossHost, ctx: Ctx, defs: readonly stri
     lists.set(def, held)
   }
   return { at: (def, rowids) => valuesAt(host, lists.get(def) ?? [], def, rowids) }
+}
+
+/** What a list's read asks of the keeper (`FormulaKeeper`). */
+type ListHost = Pick<NonNullable<Ctx['formulas']>, 'fact' | 'readItems' | 'decimalMark'>
+
+/** How long a write with no time to wait works long lists out (`snapshotListsNow`). */
+const LISTS_NOW_MS = 250
+
+/** The list the keeper keeps as the formula `id`'s result; undefined for a formula of one value, one still being worked out, and a node that is no formula. */
+function keptList(host: ListHost, id: string): FormulaListValue | undefined {
+  const kept = host.fact(id)
+  return kept !== undefined && 'value' in kept && kept.value.kind === 'list' ? kept.value : undefined
+}
+
+/**
+ * The first items of the formula `id`'s list (D30, D31): 200 at most, the
+ * nodes by their ids or the plain values as they show at rest, and how many
+ * items follow them. A list its kept summary holds whole is read from it; a
+ * longer one is worked out again, keeping nothing. Null for a formula whose
+ * result is one value, and while the list is being worked out.
+ */
+export function snapshotList(host: ListHost, ctx: Ctx, id: string): SnapshotList | null {
+  if (keptList(host, id) === undefined) return null
+  const read = host.readItems(ctx, id, 0, SNAPSHOT_LIST_ITEMS)
+  if ('pending' in read) return null
+  if (read.of === 'nodes') return { of: 'nodes', ids: [...read.ids], more: read.total - read.ids.length }
+  const marks = { decimalMark: host.decimalMark() }
+  return { of: 'values', items: read.values.map((value) => formulaShown(value, marks).text), more: read.total - read.values.length }
+}
+
+/**
+ * The lists of the formulas among `ids`, for the snapshot (D30). A list
+ * longer than its kept summary is worked out again, in a turn of the loop of
+ * its own; the others cost a read of the summary. Null when `stop` says the
+ * run is over, or the index closed between two turns.
+ */
+export async function snapshotLists(host: ListHost, ctx: Ctx, ids: readonly string[], stop: () => boolean): Promise<Map<string, SnapshotList> | null> {
+  const out = new Map<string, SnapshotList>()
+  for (const id of ids) {
+    const kept = keptList(host, id)
+    if (kept === undefined) continue
+    if (kept.length > kept.head.length) {
+      await new Promise((resolve) => setImmediate(resolve))
+      if (stop() || !ctx.db.open) return null
+    }
+    const list = snapshotList(host, ctx, id)
+    if (list !== null) out.set(id, list)
+  }
+  return stop() ? null : out
+}
+
+/**
+ * The same with no waiting, for a write that has no time to wait: the lists
+ * longer than their kept summaries are worked out for `ms` at most, and those
+ * left carry no item until the next snapshot.
+ */
+export function snapshotListsNow(host: ListHost, ctx: Ctx, ids: readonly string[], ms = LISTS_NOW_MS): Map<string, SnapshotList> {
+  const out = new Map<string, SnapshotList>()
+  const until = performance.now() + ms
+  for (const id of ids) {
+    const kept = keptList(host, id)
+    if (kept === undefined || (kept.length > kept.head.length && performance.now() >= until)) continue
+    const list = snapshotList(host, ctx, id)
+    if (list !== null) out.set(id, list)
+  }
+  return out
 }

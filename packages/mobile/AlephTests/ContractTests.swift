@@ -60,6 +60,31 @@ private func repoFile(_ path: String) throws -> Data {
         SnapshotFormula(name: nil, value: nil, error: .init(token: "#DIV/0!", words: "This formula divides by zero.")),
     ])
     #expect(String(RowText.string(of: sentence, tags: [:]).characters) == "We spend 11\u{202F}580 a year and #DIV/0! a guest")
+    // A formula whose value is a list (FX6): its words as its value, a list of nodes in the
+    // node's results, a list of plain values in its formula's items, an empty list in neither.
+    let costs = try #require(snapshot.nodes.values.first { $0.title == "Costs =DESCENDANTS([[Monthly]])" })
+    #expect(costs.formula == SnapshotFormula(name: "Costs", value: "800, 120 and 45", error: nil))
+    #expect(costs.results?.compactMap { snapshot.nodes[$0]?.title } == ["Rent =800", "Food =120", "45"])
+    let halves = try #require(snapshot.nodes.values.first { $0.title == "Halves =DESCENDANTS([[Monthly]])/2" })
+    #expect(halves.formula == SnapshotFormula(name: "Halves", value: "400, 60 and 22.5", error: nil, items: ["400", "60", "22.5"]))
+    #expect(halves.results == nil)
+    let none = try #require(snapshot.nodes.values.first { $0.formula?.name == "Over a thousand" })
+    #expect(none.formula == SnapshotFormula(name: "Over a thousand", value: "None", error: nil))
+    #expect(none.results == nil)
+}
+
+@Test func aFormulasListDecodesWithHowManyItemsAreLeftOutAndAnOlderFormulaWithNeither() throws {
+    func formula(_ json: String) throws -> SnapshotFormula {
+        try JSONDecoder().decode(SnapshotFormula.self, from: Data(json.utf8))
+    }
+    let cut = try formula(#"{"name":"Ratings","value":"5, 4 and 248 more","items":["5","4"],"more":248}"#)
+    #expect(cut == SnapshotFormula(name: "Ratings", value: "5, 4 and 248 more", error: nil, items: ["5", "4"], more: 248))
+    // A list of nodes past what the snapshot holds: the count alone in the formula, the nodes in the node's results.
+    #expect(try formula(#"{"value":"Ana, Rui and 3 more","more":3}"#) == SnapshotFormula(name: nil, value: "Ana, Rui and 3 more", error: nil, more: 3))
+    // A formula as every snapshot before FX6 wrote it: the version stays 1.
+    let before = try formula(#"{"name":"Rent","value":"800"}"#)
+    #expect(before.items == nil)
+    #expect(before.more == nil)
 }
 
 @Test func theStoppedMarkerFixtureDecodes() throws {

@@ -27,6 +27,8 @@ nonisolated enum Ink {
     static let faint = Color(light: 0x8b8da2, dark: 0x6b6d80)
     static let ghost = Color(light: 0xb4b6c6, dark: 0x4f5061)
     static let surfaceActive = Color(light: 0xe7e8f2, dark: 0x2b2c37)
+    /// A hairline between two parts of a list: the desktop's `--rule`.
+    static let rule = Color(light: 0xe4e5ee, dark: 0x2a2b35)
     static let ruleStrong = Color(light: 0xd2d3e0, dark: 0x3a3b48)
     static let accent = Color(light: 0x3c4ac4, dark: 0x8b94f5)
     /// An error's token: the desktop's `--danger`.

@@ -5,23 +5,36 @@
 // docs/plans/fx5-formulas-in-a-sentence.md 2.18). A result reads as Aleph
 // shows it at rest; an error as its token and words; a value still being
 // worked out says so. The keeper answers them all; for a sentence it keeps
-// the cells its read makes, as it does for a window.
+// the cells its read makes, as it does for a window. A formula whose value is
+// a list reads as the list in words, and read_node on it gives its items (FX6
+// docs/plans/fx6-nodes-and-lists.md D31).
 
 import { CODE_KIND, FORMULA_KIND, formulaOptionsOfNumbers, formulaShown, formulaShownText, shownInlineBody, type KeptFormula } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { firstFormulaChild } from './field-formula.js'
 import { fieldValueForConnection } from './formula-fields.js'
 import { bodiesOf } from './formula-inline.js'
+import { snapshotList } from './formula-snapshot-reads.js'
 import { numbersFromIndex } from '../workspace-settings.js'
 
-/** A formula node's result as an app reads it: its value as Aleph shows it, its error with the token and words Aleph shows, or that it is still being worked out. Nothing for any other node. */
-export function formulaOf(ctx: Ctx, id: string): Record<string, unknown> {
+/**
+ * A formula node's result as an app reads it: its value as Aleph shows it, a
+ * list in words; its error with the token and words Aleph shows; or that it
+ * is still being worked out. Nothing for any other node. With `textOf`, a
+ * node's text as the app reads it, a formula whose value is a list gives its
+ * items too (D31): the first 200, nodes by id and text, plain values as text,
+ * and in `more` how many follow them.
+ */
+export function formulaOf(ctx: Ctx, id: string, textOf?: (node: string) => string): Record<string, unknown> {
   const keeper = ctx.formulas
   if (keeper?.isFormula(id) !== true) return {}
   const shown = keeper.snapshotOf([id]).get(id)
   if (shown === undefined) return { calculating: true }
   if (shown.error !== undefined) return { error: shown.error }
-  return { value: shown.value }
+  const list = textOf === undefined ? null : snapshotList(keeper, ctx, id)
+  if (textOf === undefined || list === null) return { value: shown.value }
+  const items = list.of === 'nodes' ? list.ids.map((node) => ({ id: node, text: textOf(node) })) : list.items
+  return { value: shown.value, items, ...(list.more > 0 ? { more: list.more } : {}) }
 }
 
 /**

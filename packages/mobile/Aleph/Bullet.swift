@@ -15,6 +15,9 @@ struct Bullet: View {
         case cycle
         /// A capture the Mac hasn't filed yet.
         case pending
+        /// A plain value of a formula's list (FX6): the dot at two thirds of its size, in the
+        /// faint ink, so a value reads as lighter than a node (the desktop's `.formula-value-row`).
+        case value
     }
 
     let glyph: Glyph
@@ -54,6 +57,8 @@ struct Bullet: View {
                 line("arrow.triangle.2.circlepath")
             case .pending:
                 line("clock")
+            case .value:
+                Circle().fill(Ink.faint).frame(width: dot * 2 / 3, height: dot * 2 / 3)
             case .field(let type):
                 switch type {
                 case "number": Text("#").font(Face.text(size: mark + 1, weight: .medium)).foregroundStyle(Ink.faint)

@@ -96,7 +96,11 @@ export interface SnapshotNode {
    * (docs/plans/exact-clones.md).
    */
   rows?: Array<{ id: string; clone?: true }>
-  /** A search node's results, in its order. */
+  /**
+   * A search node's results, in its order. On a formula node whose value is
+   * a list of nodes (FX6, docs/plans/fx6-nodes-and-lists.md D30), the list's
+   * first nodes that the snapshot holds, in the list's order.
+   */
   results?: string[]
   /** An orphan (O7): in the Library alone, tagged or not, with nothing naming it (since 2026-11-14). */
   orphan?: true
@@ -132,12 +136,30 @@ export interface SnapshotNode {
  * A formula row's result as it shows at rest: its `name` when it has one, and
  * its `value` as the Mac shows it (grouped, in the workspace's marks), or its
  * `error` as a token and the words saying why. Never both a value and an error.
+ *
+ * A formula whose value is a list (FX6, docs/plans/fx6-nodes-and-lists.md
+ * D30) carries the list in words as its `value`. A list of plain values has
+ * its first items in `items`, each as the Mac shows it; a list of nodes has
+ * them in the node's `results`. `more` counts the items the snapshot leaves
+ * out. An empty list has neither.
  */
 export interface SnapshotFormula {
   name?: string
   value?: string
   error?: { token: string; words: string }
+  items?: string[]
+  more?: number
 }
+
+/** The most items of a formula's list a snapshot carries, and `read_node` gives an app (FX6, D30 and D31). */
+export const SNAPSHOT_LIST_ITEMS = 200
+
+/**
+ * The first items of a formula's list as the keeper answers the snapshot's
+ * build (FX6, D30): the nodes by id or the plain values as shown, with how
+ * many items follow them.
+ */
+export type SnapshotList = { of: 'nodes'; ids: string[]; more: number } | { of: 'values'; items: string[]; more: number }
 
 /** A filtered list as the Mac shows it: the rows its filter matches, each under its parents. */
 export interface SnapshotFilter {

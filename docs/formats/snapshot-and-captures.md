@@ -57,7 +57,7 @@ A node:
 | `fields?` | `[{ field, values[] }]` in the drawer's order: `field` a key of `fields`; each value a node id, or its text when it has none |
 | `rows?` | `[{ id, ref?, clone? }]`, the rows under it as the desktop lists them: in its view's order, done tasks left out where it hides them; `ref` a reference placement, `clone` a clone |
 | `formula?` | a formula node's result as the desktop works it out (below); a node still being worked out when the snapshot is written has none, and a reader shows its `title` |
-| `results?` | a search node's results, node ids in its order |
+| `results?` | a search node's results, node ids in its order; on a formula node whose value is a list of nodes, the list's first nodes (below) |
 | `orphan?` | `true` for a node in the Library alone that nothing names |
 
 A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
@@ -67,7 +67,7 @@ A run: `{ s, em?, t }` where `s` is its text, `em` its emphasis
 sentence (below).
 
 A formula, `formula?` on a node of `kind` `formula` (FX2, `docs/plans/fx2-formula-rows.md`):
-`{ name?, value?, error? }`. `name` is the formula's name when it has one (`Rent` for `Rent =800`).
+`{ name?, value?, error?, items?, more? }`, the last two a list's (below). `name` is the formula's name when it has one (`Rent` for `Rent =800`).
 `value` is its result as the desktop shows it at rest: thousands grouped with a narrow no-break space,
 the workspace's decimal mark, dates as the Calendar writes them, booleans as `TRUE` and `FALSE`.
 `error` is `{ token, words }`, an error's token (`#DIV/0!`) and the few words saying why. `value` and
@@ -75,6 +75,42 @@ the workspace's decimal mark, dates as the Calendar writes them, booleans as `TR
 The desktop works every value out and the phone only draws it, as it draws a search node's results,
 so a value is as current as the snapshot (a formula reading today's date shows the desktop's last result).
 A reader that doesn't know the field shows the `title`, so the version stays 1.
+
+A formula whose value is a list (FX6, `docs/plans/fx6-nodes-and-lists.md`, D30) carries the list in words
+as its `value`, as the desktop shows it at rest: `None`, `Ana and Rui`, `Ana, Rui and 3 more`. Its items
+come beside it, the first 200 at most, in the list's order:
+
+- A list of nodes: the node's `results`, the ids of the items the snapshot holds, as a search node's are.
+  A reader draws them under the node's `rows`, set apart, and opens each as any node.
+- A list of plain values: `items` in its `formula`, each value as text, as the desktop shows a result.
+  A reader draws them under the node's `rows`, set apart, as text that opens nothing.
+- `more` in its `formula`: how many items the snapshot leaves out, a whole number above zero, there only
+  when some are: those past the first 200, and a node the snapshot doesn't hold.
+
+A list is of nodes or of plain values, so `results` and `items` never stand together. An empty list has
+`value` `None` and neither. `items` and `more` never stand beside an `error`. A formula in a sentence that
+gives a list holds the list in words as its `value` and no items. The three keys are additions: a
+snapshot written before them holds none and reads as it did, and a reader that doesn't know them draws
+the `value`, the list in words, so the version stays 1. A formula row of the invented budget, with a row
+typed under it:
+
+```json
+"f2000000-0000-4000-a000-000000000016": {
+  "title": "Costs =DESCENDANTS([[Monthly]])",
+  "kind": "formula",
+  "created": 1790766000000,
+  "updated": 1790766000000,
+  "formula": { "name": "Costs", "value": "800, 120 and 45" },
+  "rows": [{ "id": "f2000000-0000-4000-a000-000000000017" }],
+  "results": [
+    "f2000000-0000-4000-a000-000000000004",
+    "f2000000-0000-4000-a000-000000000005",
+    "f2000000-0000-4000-a000-000000000006"
+  ]
+}
+```
+
+and a list of plain values: `"formula": { "name": "Halves", "value": "400, 60 and 22.5", "items": ["400", "60", "22.5"] }`.
 
 A formula in a sentence (FX5, `docs/plans/fx5-formulas-in-a-sentence.md`) is a `text` run with one more
 key, `formula?`: `{ value?, error? }`, written as a node's `formula` writes them, with no `name`. The
