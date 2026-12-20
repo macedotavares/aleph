@@ -14,8 +14,10 @@
 //   properties where one value is taken (`own`), its rows' where a list is;
 //   none there, the words of the error the formula would show; in a
 //   property's own formula, every property, since each node's parent differs.
-// - a property's name, where a function takes one (FX6, D11: `REFS(x; [`):
-//   every live property, by name, up to 50, since the brackets read no node's.
+// - a property's name, where a function takes one (FX6, D11: `REFS(x; [`),
+//   and a property across a list worked out as the formula runs (D7: after
+//   a call that gives a list, SIBLINGS or ANCESTORS): every live property,
+//   by name, up to 50, since the brackets read no node known while typing.
 // THIS and a single node give each property's value there, as the formula
 // would read it (`fieldsNow`), kept nowhere. Each read is a few statements
 // whatever the workspace's size; a tag's bindings come from the lineage's
@@ -148,7 +150,7 @@ export async function formulaFieldAnswer(
   ctx: Ctx,
   { self, of, own, query }: { self: string; of: FormulaFieldOf; own: boolean; query: string },
 ): Promise<FormulaFieldAnswer> {
-  // A property's name reads no node: no statement asks what the formula is.
+  // A property's name reads no node, and a list worked out as the formula runs none known yet: no statement asks what the formula is.
   const source = of === 'all' ? null : await sourceOf(ctx, self, of, own)
   if (source !== null && 'missing' in source) return { fields: [], missing: source.missing }
   const defs = source === null ? allDefs(ctx) : source.defs

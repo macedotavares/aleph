@@ -4,10 +4,10 @@
 // pointing read it. A formula being typed rarely parses, so this walks the
 // tokens before the caret with a stack of open calls and groups.
 
-import type { FormulaAncestorBy, FormulaCaret, FormulaOptions, FormulaSlotShape } from '../types/formula.js'
+import type { FormulaAncestorBy, FormulaCaret, FormulaOptions, FormulaSlotShape, FormulaWord } from '../types/formula.js'
 import { argumentAt, FORMULA_SIGNATURE_OF } from './functions.js'
 import { FormulaSyntaxError, lexFormula, tokenAt, type Token } from './lex.js'
-import { LET, splitFormula } from './parse.js'
+import { ANCESTOR, LET, LIST_WORDS, splitFormula } from './parse.js'
 
 type Frame =
   /** `place`: what the call stands in; `tokens`: its arguments' tokens while it holds no group, a call or brackets (ANCESTOR's owner, #1576). */
@@ -23,17 +23,39 @@ type Frame =
   | { readonly kind: 'group' }
   /**
    * A field's brackets, `ABOVE[…]` or `[@…]`: no place inside them until the
-   * `]`. Whose properties they read, null after anything but a link or a
-   * positional word; whether a link is in them; the name typed (FX4 2.15).
+   * `]`. Whose properties they read, null after anything but a link, a
+   * positional word or a call that owns some; whether a link is in them; the
+   * name typed (FX4 2.15).
    * A `[` typed where a value is due opens THIS's, as `[@` does (backlog
-   * #1556): the pick writes the `@`. Where a property's name is due it opens
-   * every property (FX6, D11).
+   * #1556): the pick writes the `@`. Where a property's name is due (FX6,
+   * D11), and after a list worked out as the formula runs (D7), it opens
+   * every property.
    */
   | { readonly kind: 'field'; readonly of: FieldOf | null; readonly own: boolean; linked: boolean; word: string }
 
 type FieldOf = NonNullable<FormulaCaret['field']>['of']
 
 const WORD_OF: Readonly<Record<string, FieldOf>> = { THIS: 'this', CHILDREN: 'children', ABOVE: 'above', PARENT: 'parent' }
+
+/**
+ * The owner of brackets whose nodes aren't known while the formula is typed:
+ * those after a list worked out as it runs (FX6, D7), and those that name a
+ * property alone (D11). A `[` lists every property, `all`; a `[@` asks for
+ * one node's own, which a list and a name don't have, so it opens none.
+ */
+function everyProperty(open: Token): FieldOf | null {
+  return open.t === '[' ? 'all' : null
+}
+
+/**
+ * Whose properties the brackets after a word read. SIBLINGS and ANCESTORS
+ * (FX6, D9) name a list worked out as the formula runs, as a call that gives
+ * one does. Null for a word that owns none, a name LET binds among them.
+ */
+function wordOwner(name: string, open: Token): FieldOf | null {
+  const word = name.toUpperCase()
+  return WORD_OF[word] ?? (LIST_WORDS.has(word as FormulaWord) ? everyProperty(open) : null)
+}
 
 /** A link as the owner of a field's brackets; its own type, so the key isn't read as a string's. */
 function linkOwner(id: string): { readonly link: string } {
@@ -64,8 +86,8 @@ class Walk {
   private broken = false
   /** The place the last operand stood in. */
   private place: FormulaSlotShape | null = null
-  /** The ANCESTOR call the last `)` closed, with the place it stood in; null for any other. */
-  private closed: { readonly by: FormulaAncestorBy | null; readonly place: FormulaSlotShape | null } | null = null
+  /** The call the last `)` closed, with the place it stood in, and what an ANCESTOR's argument names; null for a group's `)` and a field's `]`. */
+  private closed: { readonly name: string; readonly by: FormulaAncestorBy | null; readonly place: FormulaSlotShape | null } | null = null
 
   /** Walks `tokens`, the last `end` token left out. */
   run(tokens: readonly Token[]): void {
@@ -128,7 +150,11 @@ class Walk {
    * the owner stands for one value (the pick then writes the `@`). Where a
    * function takes a property's name (FX6, D11: `REFS(x; [`), a `[` opens
    * every property, `all`, which no node owns, so no pick writes an `@`
-   * there; a `[@` is THIS's value, which is no name, so it opens none.
+   * there; a `[@` is THIS's value, which is no name, so it opens none. After
+   * a list worked out as the formula runs (D7: a call that gives one,
+   * SIBLINGS, ANCESTORS), whose nodes aren't known while it is typed, a `[`
+   * opens every property too, read across the list; a `[@` there is
+   * `#VALUE!`, so it opens none.
    */
   private openField(open: Token, before: Token | undefined): void {
     const { owner, place } = this.fieldOwner(open, before)
@@ -143,12 +169,15 @@ class Walk {
     const place = this.place
     if (this.operand && !this.broken) {
       if (this.slot()?.shape !== 'field') return { owner: 'this', place }
-      return { owner: open.t === '[' ? 'all' : null, place }
+      return { owner: everyProperty(open), place }
     }
     if (before?.t === 'link') return { owner: linkOwner(before.link.id), place }
-    if (before?.t === 'ident') return { owner: WORD_OF[before.name.toUpperCase()] ?? null, place }
-    if (before?.t === ')' && this.closed !== null) return { owner: { ancestor: this.closed.by }, place: this.closed.place }
-    return { owner: null, place }
+    if (before?.t === 'ident') return { owner: wordOwner(before.name, open), place }
+    if (before?.t !== ')' || this.closed === null) return { owner: null, place }
+    const call = this.closed
+    if (call.name === ANCESTOR) return { owner: { ancestor: call.by }, place: call.place }
+    // Any other call: one that gives a list is read across it; one that gives a value owns no property to list.
+    return { owner: FORMULA_SIGNATURE_OF.get(call.name)?.gives === 'list' ? everyProperty(open) : null, place: call.place }
   }
 
   private open(token: Token, before: Token | undefined): void {
@@ -169,7 +198,7 @@ class Walk {
   private close(): void {
     const frame = this.frames.pop()
     if (frame === undefined) this.broken = true
-    this.closed = frame?.kind === 'call' && frame.name === 'ANCESTOR' ? { by: ancestorBy(frame.tokens), place: frame.place } : null
+    this.closed = frame?.kind === 'call' ? { name: frame.name, by: frame.name === ANCESTOR ? ancestorBy(frame.tokens) : null, place: frame.place } : null
     this.operand = false
   }
 

@@ -750,6 +750,46 @@ describe('nodes, lists and a property’s name (FX6)', () => {
     expect(serializeEditorDOM(el)).toBe(`=REFS(PARENT;[${formatOrgLink(PRICE, 'Price')}]`)
   })
 
+  it('lists every property in the brackets after a list worked out as the formula runs, and a pick or a ] on a name writes its link with no @', async () => {
+    // The plan's examples: a property across who links here, across the rows beside, across what is under.
+    type('=SUM(SIBLINGS[')
+    expect(fieldsAsked.map((a) => [a.of, a.own, a.query])).toEqual([['all', false, '']])
+    expect(asked).toHaveLength(0)
+    expect(picker()).toMatchObject({ field: true, every: true, query: '', rows: [], answered: false })
+    fieldsAsked[0]?.answer.resolve([
+      { id: PRICE, name: 'Price', type: 'number' },
+      { id: QTY, name: 'Qty', type: 'number' },
+    ])
+    await settle()
+    expect(keys()).toEqual([`p:${PRICE}`, `p:${QTY}`])
+    assist.key('ArrowDown', false)
+    expect(assist.key('Enter', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=SUM(SIBLINGS[${formatOrgLink(QTY, 'Qty')}]`)
+    expect(getCursorOffset(el)).toBe(el.textContent.length)
+    expect(picker()).toBeNull()
+    // After a call that gives a list, in a place that takes one value too.
+    type('=1+SUM(REFS(THIS)[Pr')
+    expect(fieldsAsked[1]).toMatchObject({ of: 'all', own: false, query: 'Pr' })
+    fieldsAsked[1]?.answer.resolve([{ id: PRICE, name: 'Price', type: 'number' }])
+    await settle()
+    expect(assist.key('Tab', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=1+SUM(REFS(THIS)[${formatOrgLink(PRICE, 'Price')}]`)
+    // A `]` typed on a name the list holds picks it, so a name typed whole is linked.
+    type('=SUM(DESCENDANTS(THIS)[price')
+    expect(fieldsAsked[2]).toMatchObject({ of: 'all', own: false, query: 'price' })
+    fieldsAsked[2]?.answer.resolve([{ id: PRICE, name: 'Price', type: 'number' }])
+    await settle()
+    expect(assist.key(']', false)).toBe(true)
+    expect(serializeEditorDOM(el)).toBe(`=SUM(DESCENDANTS(THIS)[${formatOrgLink(PRICE, 'Price')}]`)
+    // A `[@` there asks for one node's own, which a list has none of: nothing opens, and nothing is asked.
+    const before = fieldsAsked.length
+    type('=SUM(SIBLINGS[@')
+    expect(picker()).toBeNull()
+    type('=FILTER(CHILDREN; CHILDREN>1)[@Pr')
+    expect(picker()).toBeNull()
+    expect(fieldsAsked).toHaveLength(before)
+  })
+
   it('tells the empty list of every property from a node’s, and opens none for [@ where a name goes or for a word typed there', async () => {
     type('=REFS(THIS;[')
     fieldsAsked[0]?.answer.resolve([])

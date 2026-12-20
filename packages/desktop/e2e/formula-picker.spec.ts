@@ -18,7 +18,10 @@
 // by a word or an `@`, each as its link; a `[` after `REFS(node,` lists
 // every property by name, and a pick writes its link with no `@`; SIBLINGS
 // and ANCESTORS are offered where CHILDREN is; the list functions come with
-// their words and their arguments.
+// their words and their arguments. A `[` after a list worked out as the
+// formula runs (`SIBLINGS[`, `REFS(node)[`) lists every property too, and a
+// pick, or a `]` typed on a name, links it, so the formula reads the
+// property across that list.
 
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
@@ -597,4 +600,56 @@ test('SIBLINGS and ANCESTORS are offered where a list goes, a list function with
     await page.keyboard.type('REFS(THIS,[')
     await expect(picker(page)).toContainText('No properties yet. Add one to a node or a tag, and it appears here.')
   })
+})
+
+/** Two jobs that each hold Hours, a plain line beside them, and two properties. */
+const JOBS_TREE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Felt for the roof
+${drawer('f3300000-0000-4000-a000-000000000001', ':hours: 3\n')}*** A door for the shed
+${drawer('f3300000-0000-4000-a000-000000000002', ':hours: 4.5\n')}*** a plain line
+${drawer('f3300000-0000-4000-a000-000000000003')}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** hours
+${drawer(HOURS, ':TYPE: number\n:MULTI: false\n')}*** attendees
+${drawer(ATTENDEES, ':TYPE: free\n:VALUES: nodes\n')}`
+
+test('[ after SIBLINGS, and after a call that gives a list, lists every property by name; a pick or a ] on a name links it with no @, and the formula reads it across the list (FX6)', async () => {
+  const ws = await launchWith(JOBS_TREE)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await newFormula(page)
+    await page.keyboard.type('SUM(SIBLINGS[')
+    // Every property, by name, under Properties, none with a value: the rows beside aren't known while typing.
+    await expect(options(page).locator('.suggestion-row-title')).toHaveText(['Attendees', 'Hours'])
+    await expect(picker(page).locator('.formula-picker-label')).toHaveText(['Properties'])
+    await expect(options(page).locator('.suggestion-row-value')).toHaveCount(0)
+    await page.keyboard.type('ho')
+    await expect(options(page)).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    // Its link and the closing bracket, no `@` before it.
+    await expect.poll(() => focusedText(page)).toBe('=SUM(SIBLINGS[hours]')
+    await expect(focused(page).locator('.inline-link')).toHaveText('hours')
+    await expect(picker(page)).toHaveCount(0)
+    await page.keyboard.type(')')
+    await page.keyboard.press('Escape')
+    // The two jobs beside it: 3 + 4.5.
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('7.5') })).toHaveCount(1)
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`=SUM(SIBLINGS[[[id:${HOURS}][hours]]])`)
+
+    // After a call that gives a list, a name typed whole: its `]` picks the property the list holds by that name.
+    await newFormula(page)
+    await page.keyboard.type('SUM(DESCENDANTS(PARENT)[')
+    await expect(options(page).locator('.suggestion-row-title')).toHaveText(['Attendees', 'Hours'])
+    await page.keyboard.type('hours]')
+    await expect.poll(() => focusedText(page)).toBe('=SUM(DESCENDANTS(PARENT)[hours]')
+    await expect(focused(page).locator('.inline-link')).toHaveText('hours')
+    await page.keyboard.type(')')
+    await page.keyboard.press('Escape')
+    // Everything under Home but the formula itself: the same two jobs.
+    await expect(page.locator('.app-main .formula-rest .formula-value', { hasText: exactly('7.5') })).toHaveCount(2)
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`=SUM(DESCENDANTS(PARENT)[[[id:${HOURS}][hours]]])`)
+  } finally {
+    await ws.close()
+  }
 })

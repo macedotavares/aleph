@@ -492,6 +492,55 @@ describe('the keeper’s reads of properties', () => {
     })
   }
 
+  it('read a linked property across the lists the graph and the tree give: who links to a node, the rows beside, what is under, the nodes above (FX6, D7)', async () => {
+    const { ctx, keeper, step } = session()
+    const price = link(PRICE, 'Price')
+    const node = (text: string, parent: string, at: string, costs?: string) => {
+      const made = createBlock(ctx, text, null, parent, at).block.id
+      if (costs !== undefined) addPropertyValue(ctx, address(made, PRICE), costs, null)
+      return made
+    }
+    const row = (typed: string, at: string, parent: string) => {
+      const made = node('', parent, at)
+      setBlockKind(ctx, made, FORMULA_KIND)
+      updateBlock(ctx, made, formula(typed), null)
+      return made
+    }
+    // A shed that costs 100, two jobs elsewhere that link to it, a window under it and its glass under that.
+    const shed = node('Shed', HOME, 'zq', '100')
+    const mention = link(shed, 'Shed')
+    node(`Felt for the ${mention}`, HOME, 'zr', '5')
+    node(`A door for the ${mention}`, HOME, 'zs', '8')
+    const pane = node('Window', shed, 'a', '3')
+    node('Glass', pane, 'a', '4')
+    // Each formula is a row of the shed, so PARENT is the shed; no formula reads another's value.
+    const linking = row(`=SUM(REFS(PARENT)[${price}])`, 'b', shed)
+    const beside = row(`=SUM(SIBLINGS[${price}])`, 'c', shed)
+    const under = row(`=SUM(DESCENDANTS(PARENT)[${price}])`, 'd', shed)
+    const above = row(`=SUM(ANCESTORS[${price}])`, 'e', shed)
+    const sorted = row(`=TEXTJOIN("|"; FALSE; SORT(LINKS(${link(pane, 'Window')})[${price}]; 1; -1))`, 'f', shed)
+    step()
+    keeper.open(ctx)
+    await keeper.settled()
+    const all = [linking, beside, under, above, sorted]
+    const read = async () => {
+      await keeper.settled()
+      return all.map((f) => keeper.fact(f))
+    }
+    // By hand: the two jobs, 5 + 8; the window beside; the window and its glass; the shed above; the window links to nothing yet.
+    expect(await read()).toEqual([num(13), num(3), num(7), num(100), { value: { kind: 'text', value: '' } }])
+    // A third job links to the shed, a frame joins the window, and the window's text links to the shed and to a formula row.
+    node(`Paint for the ${mention}`, HOME, 'zt', '10')
+    node('Frame', pane, 'b', '6')
+    updateBlock(ctx, pane, `Window of the ${mention}, with ${link(linking, 'what the jobs cost')}`, null)
+    expect(step()).toEqual(expect.arrayContaining([linking, under, sorted]))
+    // Who links to the shed: the three jobs and now the window, 5 + 8 + 10 + 3. Under it: 3 + 4 + 6.
+    // What the window links to: the shed (100) and a formula row, which has no Price.
+    expect(await read()).toEqual([num(26), num(3), num(13), num(100), { value: { kind: 'text', value: '100|' } }])
+    const fresh = await freshKeeper()
+    expect(await read()).toEqual(all.map((f) => fresh.fact(f)))
+  })
+
   it('run no statement for a change set naming nothing a formula or a cell reads', async () => {
     const { ctx, keeper, step, changes } = session()
     keeper.open(ctx)

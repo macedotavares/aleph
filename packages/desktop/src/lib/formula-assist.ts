@@ -26,7 +26,9 @@
 // picks or goes in as typed; the next key, an input or the list closing
 // puts it in as typed first. Where a function takes a property's name
 // (`REFS(x; [`, FX6 D11) the brackets list every property (`every`), and a
-// pick writes the link with no `@`.
+// pick writes the link with no `@`. The brackets after a list worked out as
+// the formula runs (D7: `REFS(x)[`, `FILTER(…)[`, `SIBLINGS[`, `ANCESTORS[`)
+// do the same, since its nodes aren't known while it is typed.
 //
 // In a property's own formula the main process offers the properties the
 // formula reads on each node among the nodes, first (`as: 'field'`), and a
@@ -92,7 +94,7 @@ export interface FormulaAssistPicker {
   readonly at: boolean
   /** Opened inside a field's brackets: properties alone (FX4). */
   readonly field: boolean
-  /** Those brackets name a property and read no node's, so they list every property (FX6, D11): the empty list says so. */
+  /** Those brackets read no node known while typing (a property's name, FX6 D11; a list worked out as the formula runs, D7), so they list every property: the empty list says so. */
   readonly every: boolean
   /** What is typed after the `@` or inside the brackets, trimmed: the empty states name it. */
   readonly query: string

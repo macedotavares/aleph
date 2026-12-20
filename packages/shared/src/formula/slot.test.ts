@@ -185,11 +185,47 @@ describe('formulaSlotAt', () => {
       }
       // `[@` there is THIS's value, which names no property: nothing is offered for it.
       expect(at('=REFS(THIS;[@Att|').field).toBeNull()
-      // The brackets after the list it gives, and after SIBLINGS and ANCESTORS, offer no property yet.
-      expect(at('=SUM(REFS(THIS)[Ho|').field).toBeNull()
-      expect(at('=SUM(SIBLINGS[Ho|').field).toBeNull()
-      expect(at('=ANCESTORS[|').field).toBeNull()
       expect(at('=REFS(THIS;[[[id:p][Attendees]]|').field).toBeNull()
+    })
+
+    it.each([
+      // The plan's examples (docs/plans/fx6-nodes-and-lists.md, section 2).
+      ['=SUM(REFS(THIS)[Ho|', 'Ho', 'SUM'],
+      ['=SUM(SIBLINGS[Ho|', 'Ho', 'SUM'],
+      ['=SUM(DESCENDANTS(THIS)[Ho|', 'Ho', 'SUM'],
+      // Each function that gives a list, and the two words that name one.
+      ['=SUM(REFS(THIS;[[[id:p][Attendees]]])[|', '', 'SUM'],
+      ['=LINKS(PARENT)[|', '', null],
+      ['=PLACES([[id:inv][Invoices]])[ Unit pr|', 'Unit pr', null],
+      ['=FILTER(CHILDREN;CHILDREN>1)[To|', 'To', null],
+      ['=SUM(SORT(CHILDREN)[|', '', 'SUM'],
+      ['=SORTBY(CHILDREN;ABOVE)[To|', 'To', null],
+      ['=COUNT(UNIQUE(SIBLINGS)[|', '', 'COUNT'],
+      ['=ANCESTORS[|', '', null],
+      ['=siblings[ho|', 'ho', null],
+      ['=sum(refs(this)[Ho|', 'Ho', 'SUM'],
+      // In a place that takes one value too: a list has no own property, so the pick writes no @.
+      ['=1+SIBLINGS[Ho|', 'Ho', null],
+      ['=ROUND(DESCENDANTS(PARENT)[Ho|', 'Ho', 'ROUND'],
+      // A list function around another: the brackets after the outer one.
+      ['=SUM(FILTER(REFS(THIS);REFS(THIS)[[[id:s][Status]]]="Open")[Ho|', 'Ho', 'SUM'],
+    ] as const)('opens every property in the brackets after a list worked out as the formula runs, with no @: %s', (marked, word, call) => {
+      const caret = at(marked)
+      expect(caret.field).toEqual({ of: 'all', word, own: false })
+      expect(caret.slot).toBeNull()
+      expect(caret.word).toBeNull()
+      expect(caret.call?.name ?? null).toBe(call)
+    })
+
+    it('reads no field after a list’s [@, which names no one node (D7), nor once a link is in its brackets', () => {
+      for (const marked of ['=SUM(REFS(THIS)[@Ho|', '=SUM(SIBLINGS[@Ho|', '=ANCESTORS[@|', '=FILTER(CHILDREN;CHILDREN>1)[@To|']) {
+        expect(at(marked).field, marked).toBeNull()
+        expect(at(marked).slot, marked).toBeNull()
+      }
+      expect(at('=SUM(SIBLINGS[[[id:h][Hours]]|').field).toBeNull()
+      expect(at('=SUM(REFS(THIS)[[[id:h][Hours]]]|').field).toBeNull()
+      // A place again once they close.
+      expect(at('=SUM(REFS(THIS)[[[id:h][Hours]]];|').slot).toEqual({ shape: 'either', takes: 'number' })
     })
 
     it('keeps the call around the brackets', () => {
@@ -204,9 +240,18 @@ describe('formulaSlotAt', () => {
       expect(at('=SU|').field).toBeNull()
     })
 
-    it('is null for brackets after anything but a link or a positional word', () => {
-      // A call's and a LET name's brackets offer no property yet (FX6): no field, and no place inside them.
-      for (const marked of ['=FILTER(CHILDREN;CHILDREN>1)[To|', '=LET(r;CHILDREN;r[To|', '=LET(r;CHILDREN;r[@To|', '=SUM(SORT(CHILDREN)[|']) {
+    it('is null for brackets after anything but a link, a positional word or a call that gives a list', () => {
+      // A LET name's brackets, and those after a call that gives one value, offer no property: no field, and no place inside them.
+      for (const marked of [
+        '=LET(r;CHILDREN;r[To|',
+        '=LET(r;CHILDREN;r[@To|',
+        '=LET(r;REFS(THIS);SUM(r[Ho|',
+        '=LET(r;CHILDREN;r)[To|',
+        '=DAYOF(THIS)[To|',
+        '=IF(1;CHILDREN;ABOVE)[To|',
+        // A group around a list is no owner: the formula stops parsing at its `[`.
+        '=(REFS(THIS))[To|',
+      ]) {
         expect(at(marked).field, marked).toBeNull()
         expect(at(marked).slot, marked).toBeNull()
       }
