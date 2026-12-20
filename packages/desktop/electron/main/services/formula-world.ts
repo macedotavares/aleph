@@ -340,6 +340,19 @@ export function readRowBlock(db: Database, search: boolean, rowid: number): stri
   return (statement(db, sql, { pluck: true }).get(rowid) as string | undefined) ?? null
 }
 
+const ROW_BLOCKS = (join: string) => `WITH r(k, rid) AS (SELECT key, value FROM json_each(?)) SELECT r.k, ${join}`
+const ROW_BLOCKS_PLACED = ROW_BLOCKS('p.block_id FROM r JOIN placements p ON p.rowid = r.rid')
+const ROW_BLOCKS_BY_BLOCK = ROW_BLOCKS('b.id FROM r JOIN blocks b ON b.rowid = r.rid')
+
+/** The blocks of rows of a kept list, by the list's rowids, in one statement (FX6: a list result's nodes): as `readRowBlock` reads one; null for a row gone. */
+export function readRowBlocks(db: Database, byBlock: boolean, rowids: readonly number[]): Array<string | null> {
+  const out = new Array<string | null>(rowids.length).fill(null)
+  if (rowids.length === 0) return out
+  const rows = statement(db, byBlock ? ROW_BLOCKS_BY_BLOCK : ROW_BLOCKS_PLACED, { raw: true }).all(JSON.stringify(rowids)) as Array<[number, string]>
+  for (const [k, id] of rows) out[k] = id
+  return out
+}
+
 /**
  * Where ABOVE reads beside a node (2.3): its first place, the oldest live
  * placement whose parent is neither the Library nor Favorites, as its

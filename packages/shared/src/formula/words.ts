@@ -43,7 +43,7 @@ const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unk
   cycle: 'This formula reads its own value, through the formulas it links.',
   'division-by-zero': 'This formula divides by zero.',
   'out-of-range': 'The result is too large to hold, or isn’t a number.',
-  'lists-differ': 'Two lists here differ in length.',
+  'lists-differ': 'Two lists here differ in length. Give them the same number of items.',
   'field-gone': 'A property this formula reads is in the Trash. Bring it back, or link another.',
   'per-node': 'A property’s formula here works out a value for each node, so it has none of its own.',
   'not-a-level': 'ANCESTOR takes a whole number of levels, 1 or more: 1 is the parent.',

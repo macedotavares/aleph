@@ -92,6 +92,16 @@ export type FormulaSource =
   | { readonly kind: 'links' | 'places' | 'descendants' | 'ancestors'; readonly of: string }
 
 /**
+ * A list formula's items as a window reads them a page at a time (FX6, D20,
+ * `read_formula_items`): the nodes' ids or the plain values of the items
+ * asked for, with how many the list holds; pending while it is worked out.
+ */
+export type FormulaItems =
+  | { readonly of: 'nodes'; readonly total: number; readonly ids: readonly string[] }
+  | { readonly of: 'values'; readonly total: number; readonly values: readonly FormulaValue[] }
+  | { readonly pending: true }
+
+/**
  * The positional words: the formula's own node, its rows, the rows before it,
  * and the node it sits under (#1576); the rows beside it and every node above
  * it (FX6, D9).
@@ -210,8 +220,16 @@ export type FormulaRow = string | number
 export interface FormulaWorld {
   /** The node the formula belongs to: the row, or the block whose field holds it. */
   readonly self: string
-  /** What a link to the node yields as a value: a number row's number, a formula's result, a day's date, plain text's text; an error for a node gone (`trashed`) or a cycle. */
-  value(node: FormulaRow): FormulaValue
+  /** What a link to the node yields as a value: a number row's number, a formula's result (a list's summary for one whose result is a list, FX6 D15), a day's date, plain text's text; an error for a node gone (`trashed`) or a cycle. */
+  value(node: FormulaRow): FormulaResult
+  /**
+   * The items of the formula `id`, whose result is a list (FX6, D15, D20):
+   * worked out again, since a result keeps its summary alone. Its `rows` name
+   * rows as this world's lists hold them for the formula asking, its own node
+   * left out as every list leaves it out. Null when they can't be read: a
+   * cycle, or a read still out, which the world says in its own way.
+   */
+  items(id: string): FormulaList | null
   /** Whether the node is a formula, whose result stands for it even when it is text. */
   isFormula(node: FormulaRow): boolean
   /** Its rows in order: a node's rows, a search node's results, a tag's blocks; a list read from the graph, by its source's key (FX6, D13). Null for a node gone. */

@@ -508,7 +508,7 @@ function keepingThis(spec: TestWorldSpec): FormulaWorld {
     across(of, field) {
       const rows = rowsOf(of)
       if (rows === null) return null
-      const items = rows.map((row) => (field === null ? world.value(row) : world.field(row, field)))
+      const items = rows.map((row) => (field === null ? oneValue(world.value(row)) : world.field(row, field)))
       return { length: items.length, at: (i) => items[i] ?? { kind: 'empty' }, numbers: () => null }
     },
     selfRows: (of) => (world.rows(of) ?? []).flatMap((row, i) => (row === world.self ? [i] : [])),
@@ -564,9 +564,96 @@ describe('a list where one value has to stand', () => {
     expect(oneValue(run('=SUM(CHILDREN)', page).value)).toEqual({ kind: 'number', value: 12 })
   })
 
-  it('is #VALUE! for a link to a formula whose result is a list', () => {
-    const spec: TestWorldSpec = { ...page, self: 'g', nodes: { ...page.nodes, f: { formula: '=CHILDREN * 2', rows: ['a', 'b', 'c', 'f'] } } }
-    expect(both(`=${L('f')}`, spec)).toBe('#VALUE! list-as-value')
-    expect(both(`=${L('f')} + 1`, spec)).toBe('#VALUE! list-as-value')
+  it('is #VALUE! for a row whose formula gives a list, read as an item of the list it is a row of: a list holds no list (D3)', () => {
+    expect(both(`=SUM(${L('shed')})`, shed)).toBe('#VALUE! list-as-value')
+    expect(both('=SUM(IFERROR(SIBLINGS; 0))', { ...shed, self: 'felt' })).toBe('13')
+  })
+})
+
+// A project with three tasks, the list of the open ones kept by a formula beside them, and a list of plain values.
+const shed: TestWorldSpec = {
+  self: 'ask',
+  nodes: {
+    shed: { value: 'Shed', rows: ['door', 'felt', 'roof', 'open'] },
+    door: { value: 5, fields: { hours: 2, status: 'Open' }, parent: 'shed' },
+    felt: { value: 3, fields: { hours: 1.5, status: 'Done' }, parent: 'shed' },
+    roof: { value: 8, fields: { hours: 4, status: 'Open' }, parent: 'shed' },
+    open: { formula: `=FILTER(SIBLINGS; SIBLINGS[${L('status')}] = "Open")`, parent: 'shed', rows: ['note'], fields: { hours: 9 }, refs: ['ask'] },
+    note: { value: 'Chase the roofer first' },
+    doubled: { formula: '=CHILDREN * 2', rows: ['door', 'felt', 'roof'] },
+    total: { formula: '=SUM(CHILDREN)', rows: ['door', 'felt'] },
+    earlier: { formula: '=ABOVE', above: ['door', 'felt'], parent: 'shed' },
+    loose: { formula: '=ABOVE', above: ['door', 'felt'] },
+    ping: { formula: `=FILTER(${L('pong')}; ${L('pong')} > 1)` },
+    pong: { formula: `=SORT(${L('ping')})` },
+    ask: { value: '' },
+  },
+}
+
+describe('a link to a formula whose result is a list (D15)', () => {
+  const O = L('open')
+  const HOURS = L('hours')
+
+  it('is the list where one value is taken, where a list is, and where either is', () => {
+    expect(both(`=${O}`, shed)).toBe('nodes [5, 8]')
+    expect(both(`=${O} * 2`, shed)).toBe('values [10, 16]')
+    expect(both(`=COUNT(${O})`, shed)).toBe('2')
+    expect(both(`=SUM(${O})`, shed)).toBe('13')
+    expect(both(`=FILTER(${O}; ${O} > 5)`, shed)).toBe('nodes [8]')
+    expect(both(`=SUM(${L('doubled')})`, shed)).toBe('32')
+    expect(both(`=COUNTIF(${L('doubled')}; ">8")`, shed)).toBe('2')
+  })
+
+  it('keeps its nodes: the result names them, and they are rows of the list the formula read', () => {
+    for (const across of [false, true]) {
+      const result = run(`=${O}`, across ? { ...shed, across } : shed)
+      expect(summary(result)).toMatchObject({ of: 'nodes', length: 2, nodes: ['door', 'roof'] })
+      expect(result.list?.rows).toEqual({ key: 'shed', picks: [0, 2] })
+      expect(run(`=SORT(${O}; 1; -1)`, across ? { ...shed, across } : shed).list?.rows).toEqual({ key: 'shed', picks: [2, 0] })
+    }
+  })
+
+  it('reads a property across its items, and its node’s own after [@', () => {
+    expect(both(`=${O}[${HOURS}]`, shed)).toBe('values [2, 4]')
+    expect(both(`=SUM(${O}[${HOURS}])`, shed)).toBe('6')
+    expect(both(`=SUM(FILTER(${O}; ${O} > 5)[${HOURS}])`, shed)).toBe('4')
+    expect(both(`=LET(r; ${O}; SUM(r[${HOURS}]) + COUNT(r))`, shed)).toBe('8')
+    expect(both(`=${O}[@${HOURS}]`, shed)).toBe('9')
+    expect(both(`=${L('doubled')}[${HOURS}]`, shed)).toBe('#VALUE! not-nodes')
+  })
+
+  it('still names the node where a node is taken, and a formula with one value keeps the link’s rule', () => {
+    expect(both(`=REFS(${O})`, { ...shed, self: 'elsewhere' })).toBe('nodes [""]')
+    expect(both(`=${L('total')}`, shed)).toBe('8')
+    expect(both(`=COUNTIF(${L('total')}; ">4")`, shed)).toBe('1')
+    expect(both(`=SUM(${L('total')}[${HOURS}])`, shed)).toBe('0')
+    expect(both(`=SUMIF(${L('total')}[${HOURS}]; ">1")`, shed)).toBe('3.5')
+  })
+
+  it('leaves the formula asking out, its other items found again in the asker’s rows of the same list', () => {
+    const asking: TestWorldSpec = { ...shed, self: 'roof' }
+    expect(both(`=${O}`, asking)).toBe('nodes [5]')
+    expect(both(`=SUM(${O}[${HOURS}])`, asking)).toBe('2')
+    expect(run(`=${O}`, asking).list?.rows).toEqual({ key: 'shed', picks: [0] })
+  })
+
+  it('finds the rows above another formula in that formula’s parent, and gives them as plain values with none', () => {
+    expect(both(`=${L('earlier')}`, shed)).toBe('nodes [5, 3]')
+    expect(both(`=SUM(${L('earlier')}[${HOURS}])`, shed)).toBe('3.5')
+    expect(both(`=${L('loose')}`, shed)).toBe('values [5, 3]')
+  })
+
+  it('is #REF! when two list formulas link each other', () => {
+    expect(both(`=${L('pong')}`, { ...shed, self: 'ping' })).toBe('#REF! cycle')
+    expect(both(`=${L('ping')}`, shed)).toBe('#REF! cycle')
+    expect(both(`=SUM(${L('pong')})`, shed)).toBe('#REF! cycle')
+  })
+
+  it('gives the items through the world: none for a node that is no formula, and none while the formula is being read', () => {
+    const world = testWorld(shed)
+    expect(world.items('door')).toBeNull()
+    expect(world.items('open')?.length).toBe(2)
+    expect(world.value('open')).toMatchObject({ kind: 'list', of: 'nodes', length: 2 })
+    expect(testWorld(shed, DOT, { value: 0, rows: 0 }, new Set(['open'])).items('open')).toBeNull()
   })
 })

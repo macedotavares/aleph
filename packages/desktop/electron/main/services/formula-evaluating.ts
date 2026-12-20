@@ -4,6 +4,13 @@
 // the keeper these read through `KeeperReads`. A built-in column (FX6, D16:
 // `@day`, which DAYOF reads) comes through `field` and `across` as a property
 // does, and branches there to `formula-built-ins.ts`.
+//
+// A formula whose result is a list yields its summary as a value, and its
+// items through `items` (FX6, D15, D20), which the keeper works out again in
+// a world of the formula's own (`inner`, `formula-list-results.ts`): what
+// that world reads is this one's read too, and this one is pending when it
+// is. Where one value has to stand (a row of a list, a property's value) a
+// list is `#VALUE!`.
 
 import {
   FORMULA_ERRORS,
@@ -15,7 +22,9 @@ import {
   evaluateFormula,
   oneValue,
   type FormulaColumn,
+  type FormulaList,
   type FormulaOptions,
+  type FormulaResult,
   type FormulaRow,
   type FormulaValue,
   type FormulaWorld,
@@ -55,8 +64,10 @@ export const EMPTY: FormulaValue = { kind: 'empty' }
 export interface KeeperReads {
   /** A node's cell, read once and kept until a change set names it. */
   cell(ctx: Ctx, node: string): Cell | null
-  /** A formula's result for a world reading it: pending travels by `world.pending`. */
-  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaValue
+  /** A formula's result for a world reading it, a list's summary for one whose result is a list (FX6, D20): pending travels by `world.pending`. */
+  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaResult
+  /** The items of the formula `id`, whose result is a list, for the formula `world` works out (FX6, D15); null for a cycle or a read still out. */
+  itemsFor(ctx: Ctx, id: string, world: Evaluating): FormulaList | null
   /** The list of a node's rows, kept, read now when no formula read it yet; a list read from the graph by its source's key (FX6, D13). */
   listFor(ctx: Ctx, node: string): KeptList
   /** The rows of a list that are a node's and no formula's: where THIS stands in a list that leaves it out (FX6, D9, D14). */
@@ -91,14 +102,14 @@ const NO_ROWS = sameEverywhere(0, EMPTY)
 
 /** One evaluation's world: FX1's door to the keeper's lists and cells, recording what it read beyond the evaluator's own. */
 export class Evaluating implements FormulaWorld, FieldWorld {
-  readonly values = new Set<string>()
+  readonly values: Set<string>
   /** The nodes whose properties it read, and the definitions (FX4). */
-  readonly holders = new Set<string>()
-  readonly defs = new Set<string>()
-  readonly lists = new Set<string>()
+  readonly holders: Set<string>
+  readonly defs: Set<string>
+  readonly lists: Set<string>
   /** The lists read whole: the others were read up to the formula's place (ABOVE). */
-  readonly whole = new Set<string>()
-  pending = false
+  readonly whole: Set<string>
+  private stillOut = false
   /** THIS's slots, read with a cell's evaluation (FX4 step 7): none kept. */
   slots: ReadonlyMap<string, Slot> | null = null
   /** The list whose rows were handed out last: a row named by a number is its row. */
@@ -113,17 +124,70 @@ export class Evaluating implements FormulaWorld, FieldWorld {
   private readonly askedRows = new Map<KeptList, RowsAsked<Cell>>()
   private readonly askedFields = new Map<FieldColumn, RowsAsked<ColumnCell>>()
   /** What the reads of the nodes above walked, and each read's answer by its node and its way (#1576). */
-  readonly placed = new Set<string>()
-  readonly tagged = new Set<string>()
-  readonly lineage = new Set<string>()
+  readonly placed: Set<string>
+  readonly tagged: Set<string>
+  readonly lineage: Set<string>
   private readonly ancestors = new Map<string, FormulaAncestor>()
 
+  /** `outer`: the world whose formula links the list this one works out (FX6, D15), which records what this one reads. */
   constructor(
     protected readonly keeper: KeeperReads,
     protected readonly ctx: Ctx,
     public self: string,
     readonly today: string,
-  ) {}
+    private readonly outer: Evaluating | null = null,
+  ) {
+    this.values = outer?.values ?? new Set()
+    this.holders = outer?.holders ?? new Set()
+    this.defs = outer?.defs ?? new Set()
+    this.lists = outer?.lists ?? new Set()
+    this.whole = outer?.whole ?? new Set()
+    this.placed = outer?.placed ?? new Set()
+    this.tagged = outer?.tagged ?? new Set()
+    this.lineage = outer?.lineage ?? new Set()
+  }
+
+  /** Whether a read is still out: the world a linked list is worked out for is pending with the one that works it out. */
+  get pending(): boolean {
+    return this.stillOut
+  }
+
+  set pending(out: boolean) {
+    this.stillOut = out
+    if (out && this.outer !== null) this.outer.pending = true
+  }
+
+  /** A world for the formula of `self`, whose items this one's formula reads (FX6, D15). */
+  inner(self: string): Evaluating {
+    return new Evaluating(this.keeper, this.ctx, self, this.today, this)
+  }
+
+  /**
+   * The items of the formula a link to `id` reads, whose result is a list
+   * (FX6, D15): the formula itself, or the one a row that is one link names.
+   */
+  items(id: string): FormulaList | null {
+    const seen = new Set<string>()
+    for (let at = id; !seen.has(at); ) {
+      if (this.keeper.isFormula(at)) return this.keeper.itemsFor(this.ctx, at, this)
+      seen.add(at)
+      const cell = this.cellOf(at)
+      if (cell?.kind !== CELL_LINK) return null
+      at = cell.target
+    }
+    return null
+  }
+
+  /**
+   * The kept list a list result's rows count in (FX6, D20): `key`'s, or with
+   * null the one THIS stands in at its first place; and how many of its rows
+   * this world reads, the rows above THIS for that one.
+   */
+  listRead(key: string | null): { list: KeptList | null; upTo: number } {
+    if (key === null) return this.listAbove()
+    const list = this.listOf(key)
+    return { list, upTo: list?.length ?? 0 }
+  }
 
   /** What this evaluation read, the evaluator's own values and clock with it, as the keeper indexes it. */
   readsOf(values: Iterable<string>, clock: boolean): Reads {
@@ -170,7 +234,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     this.ancestors.clear()
   }
 
-  value(node: FormulaRow): FormulaValue {
+  value(node: FormulaRow): FormulaResult {
     if (typeof node === 'number') {
       const list = this.listed
       return list === null ? TRASHED : this.rowOf(list, node)
@@ -198,7 +262,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
       }
       cell = asked.at(i) ?? { kind: CELL_EMPTY }
     }
-    return this.resolve(i, cell)
+    return oneValue(this.resolve(i, cell))
   }
 
   /** A property column's row as a formula reads it, its value read from its value block when the column holds none; null while the row is stale. */
@@ -214,12 +278,12 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return this.columnValue(asked.at(i) ?? { cell: { kind: CELL_EMPTY } })
   }
 
-  valueOf(node: string, cell: Cell | null): FormulaValue {
+  valueOf(node: string, cell: Cell | null): FormulaResult {
     this.values.add(node)
     return this.resolve(node, cell)
   }
 
-  private direct(node: string): FormulaValue {
+  private direct(node: string): FormulaResult {
     this.values.add(node)
     return this.resolve(node, this.cellOf(node))
   }
@@ -229,8 +293,8 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return this.keeper.cell(this.ctx, node)
   }
 
-  /** A formula's result. */
-  protected formula(id: string): FormulaValue {
+  /** A formula's result: a list's summary for one whose result is a list. */
+  protected formula(id: string): FormulaResult {
     return this.keeper.resultFor(this.ctx, id, this)
   }
 
@@ -241,7 +305,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     return list
   }
 
-  private resolve(node: FormulaRow, cell: Cell | null): FormulaValue {
+  private resolve(node: FormulaRow, cell: Cell | null): FormulaResult {
     if (cell === null) return TRASHED
     switch (cell.kind) {
       case CELL_NUMBER:
@@ -336,7 +400,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     // THIS's own rows, for a cell or a column's row: read when asked, as ids, and kept nowhere.
     if (of !== null && def === null && this.ownRows && of === this.self && this.keeper.keptList(of) === undefined) {
       const own = this.rowsNow(of)
-      return own === null ? null : itemsColumn(own.filter((row) => row !== this.self).map((row) => this.value(row)))
+      return own === null ? null : itemsColumn(own.filter((row) => row !== this.self).map((row) => oneValue(this.value(row))))
     }
     const { list, upTo } = of === null ? this.listAbove() : { list: this.listOf(of), upTo: Infinity }
     this.listed = null
@@ -351,7 +415,7 @@ export class Evaluating implements FormulaWorld, FieldWorld {
     if (def !== null) return isFormulaBuiltInField(def) ? this.builtInAcross(list, rows, def) : this.keeper.across(this.ctx, list, rows, def, this)
     return new RowsView(list, rows, this.self, {
       // A formula row of the list: its result, read as a row of the list; its own cell once it is a formula no more.
-      byId: (id) => (this.keeper.isFormula(id) ? this.resolve(id, { kind: CELL_FORMULA }) : this.direct(id)),
+      byId: (id) => oneValue(this.keeper.isFormula(id) ? this.resolve(id, { kind: CELL_FORMULA }) : this.direct(id)),
       row: (i) => this.rowOf(list, i),
     })
   }
@@ -377,9 +441,9 @@ export class Evaluating implements FormulaWorld, FieldWorld {
 
   /** A property column's row's cell as a formula reads it: a formula value's result, a link's target's value, or its own. */
   private columnValue(got: ColumnCell): FormulaValue {
-    if (got.formula !== undefined) return this.direct(got.formula)
-    if (got.cell.kind === CELL_LINK) return this.direct(got.cell.target)
-    return this.resolve(-1, got.cell)
+    if (got.formula !== undefined) return oneValue(this.direct(got.formula))
+    if (got.cell.kind === CELL_LINK) return oneValue(this.direct(got.cell.target))
+    return oneValue(this.resolve(-1, got.cell))
   }
 
   /** A property's cell, read as a formula's result is: its key is recorded among the values read. */
@@ -455,18 +519,35 @@ export interface Transient {
 export class Previewing extends Evaluating {
   tooLong = false
   /** Search nodes whose results the body reads and the preview holds none of. */
-  readonly wanted = new Set<string>()
+  readonly wanted: Set<string>
   /** The built-in columns read for the preview alone, each whole in one statement, by their list and id. */
   private readonly builtIns = new Map<KeptList, Map<string, FieldColumn>>()
+  private readonly t: Transient
+  /** The preview whose body links the list this one works out (FX6, D15): too long, and wanting the results, with it. */
+  private readonly from: Previewing | null
 
-  constructor(
-    keeper: KeeperReads,
-    ctx: Ctx,
-    self: string,
-    today: string,
-    private readonly t: Transient,
-  ) {
-    super(keeper, ctx, self, today)
+  /** `of`: what the preview read so far, or the preview this one works a linked list out for, which shares it. */
+  constructor(keeper: KeeperReads, ctx: Ctx, self: string, today: string, of: Transient | Previewing) {
+    const from = of instanceof Previewing ? of : null
+    super(keeper, ctx, self, today, from)
+    this.from = from
+    this.t = of instanceof Previewing ? of.t : of
+    this.wanted = from?.wanted ?? new Set()
+  }
+
+  override inner(self: string): Evaluating {
+    return new Previewing(this.keeper, this.ctx, self, this.today, this)
+  }
+
+  /** A linked list's items, worked out for the preview alone: one met again on its way is a cycle. */
+  override items(id: string): FormulaList | null {
+    if (this.t.cells.has(id)) return null
+    this.t.cells.add(id)
+    try {
+      return super.items(id)
+    } finally {
+      this.t.cells.delete(id)
+    }
   }
 
   private node(id: string): NodeRead | null {
@@ -479,7 +560,7 @@ export class Previewing extends Evaluating {
     return kept === undefined ? (this.node(id)?.cell ?? null) : kept
   }
 
-  protected override formula(id: string): FormulaValue {
+  protected override formula(id: string): FormulaResult {
     if (this.t.loops.has(id)) return CYCLE
     const fact = this.keeper.fact(id)
     if (fact === undefined) return EMPTY
@@ -487,7 +568,7 @@ export class Previewing extends Evaluating {
       this.pending = true
       return EMPTY
     }
-    return oneValue(fact.value)
+    return fact.value
   }
 
   protected override listOf(id: string): KeptList | null {
@@ -607,6 +688,7 @@ export class Previewing extends Evaluating {
 
   private refuse(): null {
     this.tooLong = true
+    this.from?.refuse()
     return null
   }
 }

@@ -274,6 +274,35 @@ describe('a formula in a sentence', () => {
     expect(await fresh(list)).toEqual(facts(ctx, list))
   })
 
+  it('shows a list in words, “… and 3 more”, and its key is named when the words change (FX6, D26)', async () => {
+    const { ctx, keeper, step } = await session()
+    const kit = made(ctx, 'Kit', 'zk')
+    const said = made(ctx, 'Packed beside {=SIBLINGS}', 'a', kit)
+    made(ctx, 'Brake pads', 'b', kit)
+    made(ctx, 'Chain oil', 'c', kit)
+    made(ctx, 'Tyre levers', 'd', kit)
+    made(ctx, 'A pump', 'e', kit)
+    const last = made(ctx, 'A bell', 'f', kit)
+    step()
+    const cells = keeper.sizes().cells
+    const key = inlineCellKey(said, 'SIBLINGS')
+    const words = (value: string): KeptFormula => ({ value: { kind: 'text', value } })
+    expect(facts(ctx, said)).toEqual({ [key]: words('Brake pads, Chain oil and 3 more') })
+    const snapshot = keeper.inlineSnapshotOf(ctx, [said]).get(said)
+    expect(snapshot?.map((run) => run.formula)).toEqual([{ value: 'Brake pads, Chain oil and 3 more' }])
+    // One more row: the count in the words rises, and the change set names the key.
+    made(ctx, 'A lock', 'g', kit)
+    expect(step()).toEqual([key])
+    expect(facts(ctx, said)).toEqual({ [key]: words('Brake pads, Chain oil and 4 more') })
+    // A row the words don't name is written again: the same words, and no key named.
+    updateBlock(ctx, last, 'Two bells', null)
+    expect(step()).toEqual([])
+    expect(facts(ctx, said)).toEqual({ [key]: words('Brake pads, Chain oil and 4 more') })
+    // The cell holds the words and no item.
+    expect(keeper.sizes()).toMatchObject({ inlineCells: 1, cells })
+    expect(await fresh(said)).toEqual(facts(ctx, said))
+  })
+
   it('reads its row’s parent, and hears the row moved (#1576)', async () => {
     const { ctx, step } = await session()
     const first = made(ctx, '3', 'y1')

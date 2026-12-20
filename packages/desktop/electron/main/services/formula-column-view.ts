@@ -34,10 +34,16 @@ export function itemsColumn(items: readonly FormulaValue[]): FormulaColumn {
   return { length: items.length, at: (i) => items[i] ?? { kind: 'empty' }, numbers: () => null }
 }
 
-/** The rows before `upTo`, those of the formula's own node left out (the evaluator never reads its own row); null when none is. */
-function rowsLeftOf(list: KeptList, upTo: number, self: string): Int32Array | null {
+/** The rows before `upTo` that are the formula's own node's, in order: those a view of the list leaves out. */
+export function ownRowsOf(list: KeptList, upTo: number, self: string): number[] {
   const out: number[] = []
   for (const [i, id] of list.formulaAt) if (id === self && i < upTo && list.kinds[i] === CELL_FORMULA) out.push(i)
+  return out.sort((a, b) => a - b)
+}
+
+/** The rows before `upTo`, those of the formula's own node left out (the evaluator never reads its own row); null when none is. */
+function rowsLeftOf(list: KeptList, upTo: number, self: string): Int32Array | null {
+  const out = ownRowsOf(list, upTo, self)
   if (out.length === 0) return null
   const skip = new Set(out)
   const rows = new Int32Array(upTo - skip.size)

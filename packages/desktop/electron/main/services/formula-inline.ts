@@ -16,6 +16,9 @@
 //   THIS is its row; a row with no place of its own, a value, reads from its
 //   first live holder (`firstHolderOf`). Nothing reads a cell's value, and a
 //   link to its row yields the row's text, so no cell stands in a cycle.
+// - A formula whose result is a list keeps it in words, the text a sentence
+//   shows (FX6, D26, `formula-list-results.ts`): the cell holds no item, and
+//   counts as changed when its words do.
 // - `take` hears the rows a change set names that have cells or keys waiting:
 //   their texts are read again in one statement, a cell whose formula the text
 //   no longer holds is let go, and a key a window asked for before its text

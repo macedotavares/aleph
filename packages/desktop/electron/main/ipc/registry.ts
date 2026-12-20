@@ -204,6 +204,8 @@ const UNCHECKED: Record<string, Handler> = {
   list_calendar_days: (c) => calendarBlocks.calendarDays(c),
   // Each id's value as a link to it yields it, a formula's kept (FX2).
   read_formula_values: (c, x) => formulaKept.readFormulaValues(c, a<string[]>(x, 'ids')),
+  // A page of a list formula's items: its nodes' ids, or its plain values (FX6).
+  read_formula_items: (c, x) => formulaKept.readFormulaItems(c, a(x, 'id'), a<number>(x, 'from'), a<number>(x, 'count')),
   // The nodes a label names whose text holds a formula, with its values (#1641).
   read_sentences: (c, x) => sentenceTexts.readSentences(c, a<string[]>(x, 'ids')),
   // The formula picker's nodes, pointing's fits, a highlighted candidate's sum (FX3).

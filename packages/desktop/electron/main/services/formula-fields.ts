@@ -33,11 +33,13 @@ import {
   dayString,
   formulaCellKey,
   hostTimeZone,
+  oneValue,
   parseFormula,
   rowValue,
   wallTime,
   type ChangeSet,
   type FieldSetBy,
+  type FormulaResult,
   type FormulaValue,
   type KeptFormula,
   type ParsedFormula,
@@ -86,8 +88,8 @@ export interface KeptF {
   readonly id: string
   content: string
   parsed: ParsedFormula | null
-  /** Null while pending. */
-  value: FormulaValue | null
+  /** Null while pending. A formula row's may be a list's summary (FX6, D20); a cell's is one value. */
+  value: FormulaResult | null
   stale: boolean
   reads: Reads | null
   /** Whether a formula has a place of its own; undefined until read. */
@@ -176,10 +178,10 @@ export interface FieldWorld {
   readonly defs: Set<string>
   /** THIS's slots, read with its cell's evaluation: none kept. */
   slots: ReadonlyMap<string, Slot> | null
-  /** A block's value, read as a link reads it: the value block's. */
-  value(node: string): FormulaValue
+  /** A block's value, read as a link reads it: the value block's. A formula value's may be a list (FX6). */
+  value(node: string): FormulaResult
   /** A value block's value from its cell, read with its slot: recorded as `value` records it. */
-  valueOf(node: string, cell: Cell | null): FormulaValue
+  valueOf(node: string, cell: Cell | null): FormulaResult
   /** A cell's value, kept or worked out. */
   cellValue(key: string): FormulaValue
 }
@@ -303,7 +305,7 @@ export function todayIn(now: Date, zone: string | null): string {
 }
 
 /** Whether two results are the same, pending included. */
-export function sameValue(a: FormulaValue | null, b: FormulaValue | null): boolean {
+export function sameValue(a: FormulaResult | null, b: FormulaResult | null): boolean {
   if (a === null || b === null) return a === b
   return JSON.stringify(a) === JSON.stringify(b)
 }
@@ -479,7 +481,8 @@ export class KeptFields {
    * `owner`'s property `def` as a formula reads it (2.9): `#REF!` for a
    * definition gone, empty for a node without the property, the cell for one
    * set by a formula, a variable's date, else its first value as a link to
-   * the value's block reads it. The owner and the definition are recorded.
+   * the value's block reads it, `#VALUE!` for a formula value whose result is
+   * a list (FX6, D5). The owner and the definition are recorded.
    */
   read(db: Database, owner: string, def: string, world: FieldWorld, how: { mark: '.' | ','; zone: string | null }): FormulaValue {
     world.holders.add(owner)
@@ -491,7 +494,7 @@ export class KeptFields {
     if (!slot.has) return EMPTY
     if (d.setBy === 'formula') return d.column === null ? EMPTY : world.cellValue(formulaCellKey(owner, def))
     if (d.setBy !== null) return variableValue(d.setBy, slot, how.zone)
-    if (slot.value !== null) return slot.cell === undefined ? world.value(slot.value) : world.valueOf(slot.value, slot.cell)
+    if (slot.value !== null) return oneValue(slot.cell === undefined ? world.value(slot.value) : world.valueOf(slot.value, slot.cell))
     return slot.text === null ? EMPTY : rowValue(slot.text, how.mark)
   }
 

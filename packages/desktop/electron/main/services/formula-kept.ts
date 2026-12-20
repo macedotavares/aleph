@@ -43,8 +43,11 @@ import {
   parseFormula,
   type ChangeSet,
   type FormulaColumn,
+  type FormulaItems,
+  type FormulaList,
   type FormulaOptions,
   type FormulaPreview,
+  type FormulaResult,
   type FormulaValue,
   type KeptFormula,
   type ParsedFormula,
@@ -60,6 +63,7 @@ import { CYCLE, EMPTY, Evaluating, Previewing, type KeeperReads, type Transient 
 import { KeptFields, sameValue, todayIn, type DefState, type FieldChanges, type FieldWorld, type KeptF, type Reads } from './formula-fields.js'
 import { ColumnWork, columnKey, columnKeyParts, isColumnKey, readFieldCells, type BuiltReads, type StoredReads } from './formula-field-columns.js'
 import { KeptInline, type InlineRow } from './formula-inline.js'
+import { ListResults, previewed } from './formula-list-results.js'
 import { KeptLists, type FieldRows, type GraphRows, type Limits, type SearchRows, type TagRows, type WholeRows } from './formula-lists.js'
 import { nodeFits, type NodeFit } from './formula-node-fits.js'
 import { Pass } from './formula-pass.js'
@@ -114,6 +118,8 @@ export class FormulaKeeper implements KeeperReads {
   /** The formulas being evaluated, innermost last, and those found in a cycle among them. */
   private readonly stack: string[] = []
   private readonly inCycle = new Set<string>()
+  /** What is kept of a list result, its items for a formula that links it, and a window's pages (FX6, `formula-list-results.ts`). */
+  private readonly results = new ListResults(this, this.formulas, this.stack, this.inCycle, { direct: this.direct, byValue: this.byValue })
   private options: FormulaOptions = FILE_FORMULA_OPTIONS
   private todayIs = ''
   private zone: string | null = null
@@ -468,7 +474,7 @@ export class FormulaKeeper implements KeeperReads {
     const t = this.transient(new Set(inline ? [] : [self, ...this.dependentsOf(self)]))
     for (let round = 0; ; round++) {
       const world = new Previewing(this, ctx, self, this.todayIs, t)
-      const value = oneValue(evaluateFormula(parsed, world, this.options).value)
+      const value = previewed(evaluateFormula(parsed, world, this.options).value, inline, this.options.decimalMark)
       if (world.tooLong) return { tooLong: true }
       if (world.wanted.size === 0 || round > 0 || this.searchRows === null) return world.pending || world.wanted.size > 0 ? { pending: true } : { value }
       for (const node of world.wanted) {
@@ -533,8 +539,8 @@ export class FormulaKeeper implements KeeperReads {
     return cell
   }
 
-  /** A formula's result for a world reading it: evaluated first when stale; a cycle when it is on the way; pending travels. */
-  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaValue {
+  /** A formula's result for a world reading it, a list's summary for a list (FX6, D20): evaluated first when stale; a cycle when it is on the way; pending travels. */
+  resultFor(ctx: Ctx, id: string, world: { pending: boolean }): FormulaResult {
     const f = this.entry(id)
     if (f === undefined) return EMPTY
     if (this.stack.includes(id)) return this.cycleThrough(id)
@@ -544,6 +550,14 @@ export class FormulaKeeper implements KeeperReads {
       return EMPTY
     }
     return f.value
+  }
+
+  /** The items of the list formula `id` for the formula `world` works out, which links it (FX6, D15). */
+  readonly itemsFor = (ctx: Ctx, id: string, world: Evaluating): FormulaList | null => this.results.itemsFor(ctx, id, world, this.options)
+
+  /** A page of the list formula `id`'s items, for a window (FX6, D20): pending before an open. */
+  readItems(ctx: Ctx, id: string, from: number, count: number): FormulaItems {
+    return this.opened ? this.results.readItems({ ctx, options: this.options, today: this.todayIs }, id, from, count) : { pending: true }
   }
 
   /** A cycle through `id`, on the stack: each formula from it on shows `#REF!`. */
@@ -570,7 +584,7 @@ export class FormulaKeeper implements KeeperReads {
   /** A cell's result for a world reading it: made, kept and worked out when no cell is kept yet. */
   cellResult(ctx: Ctx, key: string, world: { pending: boolean }): FormulaValue {
     this.fields.ensureCell(ctx.db, key)
-    return this.resultFor(ctx, key, world)
+    return oneValue(this.resultFor(ctx, key, world))
   }
 
   /** The formula a cell's key works out, parsed; null for a definition with none. */
@@ -879,7 +893,7 @@ export class FormulaKeeper implements KeeperReads {
     world.slots = this.fields.slotsOf(ctx.db, f, this.options.decimalMark)
     world.ownRows = world.slots !== null
     if (world.ownRows) world.rowsRead = (node) => this.fields.rowsOf(ctx.db, node, this.options.decimalMark)
-    let value: FormulaValue = FORMULA_ERRORS.parse
+    let value: FormulaResult = FORMULA_ERRORS.parse
     let clock = false
     let values: Iterable<string> = []
     try {
@@ -887,7 +901,7 @@ export class FormulaKeeper implements KeeperReads {
       if (gate !== undefined) value = gate
       else if (f.parsed !== null) {
         const ran = evaluateFormula(f.parsed, world, this.options)
-        value = oneValue(ran.value)
+        value = this.results.kept(ctx, f, world, ran)
         clock = ran.reads.clock
         values = ran.reads.values
       }
@@ -976,4 +990,9 @@ export class FormulaKeeper implements KeeperReads {
  */
 export function readFormulaValues(ctx: Ctx, ids: readonly string[]): Record<string, KeptFormula> {
   return ctx.formulas?.valuesOf(ctx, ids) ?? {}
+}
+
+/** Items `from` to `from + count` of a list formula (`read_formula_items`, FX6 D20): none with no keeper, as in a past version. */
+export function readFormulaItems(ctx: Ctx, id: string, from: number, count: number): FormulaItems {
+  return ctx.formulas?.readItems(ctx, id, from, count) ?? { of: 'values', total: 0, values: [] }
 }

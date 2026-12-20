@@ -17,7 +17,7 @@
 // carries no tag binding it, or its row waits on a read) is the caller's to
 // work out alone.
 
-import { formulaRowShown, type FormulaOptions, type FormulaValue, type SnapshotFormula } from '@aleph/shared'
+import { formulaRowShown, type FormulaOptions, type FormulaResult, type FormulaValue, type SnapshotFormula } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { CELL_NUMBER, CELL_VALUE } from './formula-cells.js'
 import { ASK, type FieldColumn, type KeptList } from './formula-columns.js'
@@ -25,7 +25,7 @@ import { lowerBound } from './formula-tag-lists.js'
 import type { Ctx, FieldsAcross } from './context.js'
 
 /** A formula's result as the snapshot carries it (2.10): its name, and its value as it shows at rest, or its error's token and words. */
-export function snapshotFormula(content: string, value: FormulaValue, options: FormulaOptions): SnapshotFormula {
+export function snapshotFormula(content: string, value: FormulaResult, options: FormulaOptions): SnapshotFormula {
   const { name, shown } = formulaRowShown(content, value, options)
   const out: SnapshotFormula = name === null ? {} : { name }
   if (shown.error !== undefined) out.error = { token: shown.error.code, words: shown.error.words }

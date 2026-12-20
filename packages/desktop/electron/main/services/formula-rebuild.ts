@@ -5,14 +5,14 @@
 // the ids the keeper answered pending while it was out: nothing, with no
 // formula before and after.
 
-import type { FormulaValue, KeptFormula } from '@aleph/shared'
+import type { FormulaResult, KeptFormula } from '@aleph/shared'
 import { sameValue } from './formula-fields.js'
 
-type Values = Iterable<readonly [string, { value: FormulaValue | null }]>
+type Values = Iterable<readonly [string, { value: FormulaResult | null }]>
 
 /** What a rebuild out has to name at its end. */
 export class Rebuilding {
-  private before: Map<string, FormulaValue | null> | null = null
+  private before: Map<string, FormulaResult | null> | null = null
   private readonly asked = new Set<string>()
 
   /** A rebuild begins, `values` the formulas as the windows hold them. One begun while another is out keeps the first's. */

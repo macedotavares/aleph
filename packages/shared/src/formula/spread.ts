@@ -123,6 +123,17 @@ export function asFormulaList(list: List): FormulaList {
 }
 
 /**
+ * A formula's items as a list inside the formula that links it (D15): what
+ * `asFormulaList` gave of them, read back. Its numbers are read an item at a
+ * time.
+ */
+export function fromFormulaList(items: FormulaList): List {
+  const column: FormulaColumn = { length: items.length, at: (i) => items.value(i), numbers: () => null }
+  const rows = items.rows
+  return columnList(column, rows === null ? null : { key: rows.key, picks: rows.picks, node: (i) => items.node(i) })
+}
+
+/**
  * A list result's summary (D20): its length and its first `LIST_HEAD` items,
  * never the whole list. A list of nodes names those items' ids when the world
  * that listed them keeps ids; a world that keeps none (FX2's keeper, whose

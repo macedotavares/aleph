@@ -72,7 +72,7 @@ describe('formulaErrorWords', () => {
 
   it('says a list stands where one value goes, and that two lists differ (FX6)', () => {
     expect(formulaErrorWords(ERRORS.listAsValue)).toBe('A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it.')
-    expect(formulaErrorWords(ERRORS.listsDiffer)).toBe('Two lists here differ in length.')
+    expect(formulaErrorWords(ERRORS.listsDiffer)).toBe('Two lists here differ in length. Give them the same number of items.')
   })
 
   it('says a property is read on nodes, and what a sort order is (FX6)', () => {

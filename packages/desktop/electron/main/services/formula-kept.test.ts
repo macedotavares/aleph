@@ -423,7 +423,7 @@ describe('a formula', () => {
     expect(keeper.fact(own)).toEqual({ value: { kind: 'number', value: 13 } })
   })
 
-  it('works a list out item by item over its kept rows and follows a write in one; a result that is a list shows #VALUE! (FX6 step 1)', async () => {
+  it('works a list out item by item over its kept rows and follows a write in one; a result that is a list is kept as its summary (FX6 steps 1 and 6)', async () => {
     const { ctx, keeper, step } = session()
     const { twelve } = budget(ctx)
     const row = (n: number) => createBlock(ctx, '', null, HOME, `z${String(n).padStart(3, '0')}`).block.id
@@ -436,7 +436,11 @@ describe('a formula', () => {
     keeper.open(ctx)
     await keeper.settled()
     expect(keeper.fact(doubled)).toEqual({ value: { kind: 'number', value: 80 } })
-    expect(keeper.fact(list)).toEqual({ value: { kind: 'error', code: '#VALUE!', why: 'list-as-value' } })
+    // The list is kept as its summary (FX6 step 6): every row above, doubled, a row of words an error of its own.
+    const kept = keeper.fact(list)
+    expect(kept).toMatchObject({ value: { kind: 'list', of: 'values' } })
+    const head = kept !== undefined && 'value' in kept && kept.value.kind === 'list' ? kept.value.head : []
+    expect(head.slice(-5).map((item) => (item.kind === 'number' ? item.value : item.kind))).toEqual([24, 16, 40, 'error', 160])
     updateBlock(ctx, twelve, '15', null)
     expect(step()).toContain(doubled)
     expect(keeper.fact(doubled)).toEqual({ value: { kind: 'number', value: 92 } })

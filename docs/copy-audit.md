@@ -594,14 +594,14 @@ Added 2026-12-09 with FX2 (`docs/plans/fx2-formula-rows.md`, 2.7), written with 
 | F16 | Formula row · an unknown word | error | #NAME? {WORD} isn’t a function or a word formulas know. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | {WORD} in capitals, in the marks shown. |
 | F17 | Formula row · a property read | error | #NAME? Properties can’t be read in a formula yet. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Removed with FX4, which reads properties: its errors are FF5 to FF7. |
 | F18 | Formula row · not a number | error | #VALUE! A value here isn’t a number. Link a node that holds one. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Gained its next step in the copy pass. |
-| F19 | Formula row · a node with rows used as a value | error | #VALUE! A link here stands for its children. SUM(…) adds them up. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| F19 | Formula row · a list where one value goes | error | #VALUE! A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Rewritten with FX6 (FL19). Was “A link here stands for its children. SUM(…) adds them up.”: a list now stands in more places than a link with children. |
 | F20 | Formula row · a value of the wrong sort | error | #VALUE! A value here can’t be used this way, such as a date multiplied. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Was “…of a kind this can’t take…”: “kind” is a code word. |
 | F21 | Formula row · a web or file link | error | #VALUE! A web or file link holds no value. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
 | F22 | Formula row · a linked node in the Trash | error | #REF! A node this formula links to is in the Trash. Bring it back, or link another. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Gained its next step in the copy pass. |
 | F23 | Formula row · a cycle | error | #REF! This formula reads its own value, through the formulas it links. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Shown on each formula in the cycle and each that reads one. |
 | F24 | Formula row · division by zero | error | #DIV/0! This formula divides by zero. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
 | F25 | Formula row · a result out of range | error | #NUM! The result is too large to hold, or isn’t a number. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
-| F26 | Formula row · SUMIF’s lists differ | error | #VALUE! SUMIF’s two lists differ in length. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| F26 | Formula row · two lists differ | error | #VALUE! Two lists here differ in length. Give them the same number of items. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Rewritten with FX6 (FL20). Was “SUMIF’s two lists differ in length.”: any two lists worked on item by item can differ. |
 
 ## Formulas: picking and pointing (FX3)
 
@@ -683,6 +683,40 @@ Added 2026-12-16 with #1576 (`docs/plans/formula-ancestors.md`, section 7), writ
 | FA7 | Formula · ANCESTOR(tag), no node above carries it | error | #REF! No node above this one carries #{tag}. Tag one, or move this node under one. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | As drafted. “the tag” where the tag has no label. |
 | FA8 | Formula · ANCESTOR’s count isn’t a level | error | #NUM! ANCESTOR takes a whole number of levels, 1 or more: 1 is the parent. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Says what it takes, since the count is the thing to change. |
 | FA9 | Formula picker · after `PARENT[` or `ANCESTOR(…)[` with no node to read | empty state | The error’s words: FA4 to FA7 | formula/FormulaPicker | [FormulaPicker.tsx](../packages/desktop/src/components/FormulaPicker.tsx) | No token: the list says why it holds no property. |
+
+## Formulas: nodes and lists (FX6)
+
+Added 2026-12-20 with FX6 (`docs/plans/fx6-nodes-and-lists.md`, section 6, step 6), written with the UX copy skill against the guide. The pass kept the plan’s words and changed one: FL20 gained its next step. FL19 and FL20 replace the words of F19 and F26. A formula in a sentence and a formula row at rest show a list by the same words (FL14 to FL18). The phone draws the values the Mac works out and holds no string of its own. FL24 to FL27 are written here and reach the app with the steps their notes name.
+
+| # | Where in the app | Kind | String | Component | Source | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| FL1 | Formula picker · the function FILTER | helper | Keeps the items of a list that pass a test | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The functions’ shape, a verb first. “Test” as IF’s line has it. |
+| FL2 | Formula picker · the function SORT | helper | Sorts a list, smallest first or largest first | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL3 | Formula picker · the function SORTBY | helper | Sorts a list by the values of another list | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL4 | Formula picker · the function UNIQUE | helper | Gives each item of a list once | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL5 | Formula picker · the function LET | helper | Names a value, so a formula can use it more than once | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL6 | Formula picker · the function REFS | helper | Lists the nodes that link to a node, or name it in a property | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | “Name it” as the guide has a node named in a property. |
+| FL7 | Formula picker · the function LINKS | helper | Lists the nodes a node links to | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL8 | Formula picker · the function PLACES | helper | Lists the nodes a node is placed under | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The guide’s place. |
+| FL9 | Formula picker · the function DESCENDANTS | helper | Lists every node under a node, at any depth | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL10 | Formula picker · the function DAYOF | helper | Gives the Calendar day a node sits in | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL11 | Formula picker · the word SIBLINGS | helper | The nodes beside this formula | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Beside “This formula’s children” (CHILDREN) and FA1. |
+| FL12 | Formula picker · the word ANCESTORS | helper | Every node above this formula, nearest first | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL13 | Formula · a list with no item | status | None | formula/shown | [shown.ts](../packages/shared/src/formula/shown.ts) | A formula row at rest and a formula in a sentence. |
+| FL14 | Formula · a list of one item | status | {item} | formula/shown | [shown.ts](../packages/shared/src/formula/shown.ts) | A node shows its value’s text, a value shows as a result does. An item’s text past 24 characters is cut, with … after it. |
+| FL15 | Formula · a list of two items | status | {item} and {item} | formula/shown | [shown.ts](../packages/shared/src/formula/shown.ts) |  |
+| FL16 | Formula · a list of three items | status | {item}, {item} and {item} | formula/shown | [shown.ts](../packages/shared/src/formula/shown.ts) | No comma before “and”. |
+| FL17 | Formula · a list of four items or more | status | {item}, {item} and {n} more | formula/shown | [shown.ts](../packages/shared/src/formula/shown.ts) | Two items are named past three. {n} follows the workspace’s numbers. |
+| FL18 | Formula in a sentence · a list | status | FL13 to FL17 | formula-list-results | [formula-list-results.ts](../packages/desktop/electron/main/services/formula-list-results.ts) | The sentence’s value is the list in words, kept as text. |
+| FL19 | Formula · a list where one value goes | error | #VALUE! A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | A property’s formula that gives a list, a list among a list’s items, a list where a node goes. |
+| FL20 | Formula · two lists of different lengths | error | #VALUE! Two lists here differ in length. Give them the same number of items. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The draft “Two lists here differ in length.” named no next step. |
+| FL21 | Formula · what is no node where a node goes | error | #VALUE! A node goes here: a link, THIS, PARENT or ANCESTOR(…). | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Says what to put there. |
+| FL22 | Formula · a property read on plain values | error | #VALUE! A property is read on nodes. This list holds plain values. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) |  |
+| FL23 | Formula · a sort order that is neither | error | #VALUE! A sort order is 1, smallest first, or -1, largest first. | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | The minus as it is typed in a formula. |
+| FL24 | Formula picker · the word THIS | helper | This formula’s node | formula/words | [words.ts](../packages/shared/src/formula/words.ts) | Step 8 offers THIS where a node goes, and adds the line. |
+| FL25 | Formula row · the list under it, named | label | Items of {name} | FormulaListRows | plan, step 7 | Heard by a screen reader alone. Step 7 builds the list. |
+| FL26 | Formula row · the list under it, with no name | label | Items of this formula | FormulaListRows | plan, step 7 | As FL25. The button under a long list is the existing “Show {n} more”. |
+| FL27 | AI apps · the guide | helper | A formula whose value is a list gives its items in read_node: nodes by id and text, values as text, the first 200. | connection-tools | plan, step 10 | Read by an app alone. Step 10 adds it after F10. |
 
 ## The continuous calendar's end and folds (#1351)
 

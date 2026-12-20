@@ -16,6 +16,13 @@
 // node: it is worked out where the name is read, in the way it is asked
 // there, once for each way (D8), so a name bound to a link reads as the link.
 //
+// A link to a formula whose result is a list is that list wherever it stands
+// (D15): where one value is taken, where a list is, and before a property's
+// brackets, which then read across its items. The world gives the items
+// (`FormulaWorld.items`), since a result keeps its summary alone. `[@` after
+// the link still reads the formula's node's own property, and a link where a
+// node is taken still names the node.
+//
 // SIBLINGS, ANCESTORS and the lists read from the graph (REFS, LINKS, PLACES,
 // DESCENDANTS: D9, D13, D14) are lists of nodes like any other, read through
 // the world by a node's id or a source's key. Each leaves THIS out whatever
@@ -47,7 +54,7 @@ import { arity, FORMULA_FUNCTIONS } from './functions.js'
 import { approxAdd, approxSub } from './numbers.js'
 import { LIST_WORDS, parseFormula } from './parse.js'
 import { sourceKey } from './sources.js'
-import { asFormulaList, columnList, lengthOf, listOf, listSummary, PerItem, perItem, pick, scalar } from './spread.js'
+import { asFormulaList, columnList, fromFormulaList, lengthOf, listOf, listSummary, PerItem, perItem, pick, scalar } from './spread.js'
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'
 
 type FieldNode = Extract<FormulaNode, { kind: 'field' }>
@@ -174,7 +181,7 @@ class Evaluation {
 
   /** A node where a list is taken: a node's rows (a link, PARENT, ANCESTOR), a word that names a list, a field across them; any other a value. */
   list(node: FormulaNode): Arg {
-    if (isOneNode(node) && !isThis(node)) return this.viaNode(node, (id) => this.rowsList(id, null))
+    if (isOneNode(node) && !isThis(node)) return this.viaNode(node, (id) => this.listFormula(id) ?? this.rowsList(id, null))
     if (node.kind === 'word') return node.word === 'THIS' ? scalar(ERRORS.cycle) : this.wordList(node.word, null)
     return this.named(node, 1) ?? this.spread(node)
   }
@@ -254,8 +261,10 @@ class Evaluation {
    * binds is read as its value's node, so a name bound to a link follows the
    * link's rule. On one node: its own where one value is taken, after `[@`
    * and on THIS; its rows' where a list is; and where either is, its rows'
-   * when it stands for them. On CHILDREN and ABOVE: across them. On anything
-   * else, a call among them: on what it gives (`fieldOn`).
+   * when it stands for them. On a link to a formula whose result is a list:
+   * across its items (D15), its node's own after `[@`. On CHILDREN and ABOVE:
+   * across them. On anything else, a call among them: on what it gives
+   * (`fieldOn`).
    */
   private field(of: FormulaNode, read: FieldRead, ask: Ask): Arg {
     if (of.kind === 'local') {
@@ -269,9 +278,13 @@ class Evaluation {
     if (!isReference(of)) return this.fieldOn(this.list(of), read)
     const field = read.id
     if (of.kind === 'word' && namesList(of)) return read.own ? scalar(ERRORS.listAsValue) : this.wordList(of.word, field)
-    if (ask === 0 || read.own || isThis(of)) return this.viaNode(of, (id) => this.ownField(id, field))
-    if (ask === 1) return this.viaNode(of, (id) => this.rowsList(id, field))
-    return this.viaNode(of, (id) => (this.standsForRows(id) ? this.rowsList(id, field) : this.ownField(id, field)))
+    const id = this.nodeOf(of)
+    if (typeof id !== 'string') return scalar(id)
+    if (read.own || isThis(of)) return this.ownField(id, field)
+    const linked = this.listFormula(id)
+    if (linked !== null) return this.fieldOn(linked, read)
+    if (ask === 0) return this.ownField(id, field)
+    return ask === 1 || this.standsForRows(id) ? this.rowsList(id, field) : this.ownField(id, field)
   }
 
   /**
@@ -299,8 +312,9 @@ class Evaluation {
         const row = ids[i]
         return typeof row === 'string' ? row : null
       }
+      // A row whose formula gives a list is one value here, `#VALUE!`: a list holds no list (D3).
       return listOf(
-        ids.map((id) => this.world.value(id)),
+        ids.map((id) => oneValue(this.world.value(id))),
         { key: source, picks: null, node },
       )
     }
@@ -420,9 +434,31 @@ class Evaluation {
     return 'list' in f ? f.list(call) : runs.all(() => scalar(f.run(call)))
   }
 
-  private linked(id: string): Scalar {
+  /** What a link to `id` yields where one value is taken: its node's value, or the list a formula's result is (D15). */
+  private linked(id: string): Arg {
     this.values.add(id)
-    return { kind: 'scalar', v: this.world.value(id), direct: false, from: id }
+    const v = this.world.value(id)
+    return v.kind === 'list' ? this.itemsOf(id) : { kind: 'scalar', v, direct: false, from: id }
+  }
+
+  /**
+   * The list a link to `id` stands for where a list is taken and before a
+   * property's brackets (D15): the items of a formula whose result is a list;
+   * null for any other node. A formula that reads this one back is a cycle
+   * here too, since whether its result is a list is read from its value.
+   */
+  private listFormula(id: string): Arg | null {
+    if (!this.world.isFormula(id)) return null
+    this.values.add(id)
+    const v = this.world.value(id)
+    if (v.kind === 'error' && v.why === 'cycle') return scalar(v)
+    return v.kind === 'list' ? this.itemsOf(id) : null
+  }
+
+  /** The items of the list formula `id`, as the world works them out again; `#REF!` when reading them is a cycle. */
+  private itemsOf(id: string): Arg {
+    const items = this.world.items(id)
+    return items === null ? scalar(ERRORS.cycle) : fromFormulaList(items)
   }
 
   /** Whether a link where either is taken stands for its node's rows: the node is plain text, not a formula. */

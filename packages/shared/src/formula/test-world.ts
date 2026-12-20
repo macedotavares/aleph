@@ -12,8 +12,23 @@
 // given (`refs`, `refsBy`, `links`); where it is placed, what is under it and
 // what is above it are given, or read from the spec's tree. A node with a
 // `day` is a Calendar day, and the nodes under it sit in it (`DAYOF`, D17).
+// A formula whose result is a list yields its summary as a value and its
+// items through `items` (D15), named as the asking formula's lists name them:
+// found again by their rows in the same list, the asker left out. The rows
+// above another formula are found in its `parent`'s rows; with none they are
+// given as plain values.
 
-import type { FormulaAncestor, FormulaAncestorBy, FormulaColumn, FormulaOptions, FormulaSource, FormulaValue, FormulaWorld } from '../types/formula.js'
+import type {
+  FormulaAncestor,
+  FormulaAncestorBy,
+  FormulaColumn,
+  FormulaList,
+  FormulaOptions,
+  FormulaRow,
+  FormulaSource,
+  FormulaValue,
+  FormulaWorld,
+} from '../types/formula.js'
 import { approxAdd } from './numbers.js'
 import { evaluateText, oneValue } from './evaluate.js'
 import { BUILT_IN_FIELDS, sourceOf } from './sources.js'
@@ -173,6 +188,40 @@ function sourceRows(nodes: Nodes, source: FormulaSource): readonly string[] | nu
   return listed().filter((id) => nodes[id]?.gone !== true)
 }
 
+/** Rows with `who`'s own left out, as every list leaves the formula's node out. */
+const without = (rows: readonly FormulaRow[] | null, who: string): readonly FormulaRow[] | null => rows?.filter((row) => row !== who) ?? null
+
+/**
+ * A list formula's items as the formula asking names them (D15). `theirs`
+ * are the rows the list's picks count, the formula's own node left out;
+ * `mine` the asker's rows of the same list, under `key`. Each item is found
+ * again among `mine` by its row, and one not found there, the asker itself,
+ * is left out. With no such rows, plain values.
+ */
+function itemsFor(
+  list: FormulaList,
+  theirs: readonly FormulaRow[] | null,
+  mine: { readonly key: string; readonly rows: readonly FormulaRow[] } | null,
+): FormulaList {
+  const from = list.rows
+  if (from === null) return list
+  if (theirs === null || mine === null) return { length: list.length, value: (i) => list.value(i), node: () => null, rows: null }
+  const kept: number[] = []
+  const picks: number[] = []
+  for (let i = 0; i < list.length; i++) {
+    const row = theirs[from.picks === null ? i : (from.picks[i] ?? -1)]
+    const at = row === undefined ? -1 : mine.rows.indexOf(row)
+    if (at < 0) continue
+    kept.push(i)
+    picks.push(at)
+  }
+  const node = (i: number): string | null => {
+    const row = mine.rows[picks[i] ?? -1]
+    return typeof row === 'string' ? row : null
+  }
+  return { length: kept.length, value: (i) => list.value(kept[i] ?? -1), node, rows: { key: mine.key, picks } }
+}
+
 export const DOT: FormulaOptions = { decimalMark: '.', separator: ',' }
 
 export function testWorld(
@@ -193,9 +242,21 @@ export function testWorld(
       if (node.formula !== undefined) {
         if (visiting.has(String(id))) return ERRORS.cycle
         const inner = testWorld({ ...spec, self: String(id) }, options, counts, new Set([...visiting, String(id)]))
-        return oneValue(evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse)
+        return evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse
       }
       return asValue(node.value)
+    },
+    items(id) {
+      const node = nodes[id]
+      if (node?.formula === undefined || node.gone === true || visiting.has(id)) return null
+      const inner = testWorld({ ...spec, self: id }, options, counts, new Set([...visiting, id]))
+      const list = evaluateText(node.formula, inner, options)?.list ?? null
+      if (list?.rows == null) return list
+      // The rows above another formula are rows of its parent, when the spec names one.
+      const key = list.rows.key ?? node.parent
+      const rows = key === undefined ? null : without(world.rows(key), self)
+      const theirs = without(list.rows.key === null ? world.above(id) : world.rows(list.rows.key), id)
+      return itemsFor(list, theirs, key === undefined || rows === null ? null : { key, rows })
     },
     isFormula: (id) => nodes[id]?.formula !== undefined,
     rows(id) {
@@ -213,7 +274,9 @@ export function testWorld(
   if (spec.across === true) {
     world.across = (of, field) => {
       const rows = of === null ? world.above(self) : world.rows(of)
-      return rows === null ? null : columnOf(rows.filter((row) => row !== self).map((row) => (field === null ? world.value(row) : world.field(row, field))))
+      return rows === null
+        ? null
+        : columnOf(rows.filter((row) => row !== self).map((row) => (field === null ? oneValue(world.value(row)) : world.field(row, field))))
     }
   }
   return world
