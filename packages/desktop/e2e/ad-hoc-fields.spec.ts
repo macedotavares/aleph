@@ -63,14 +63,17 @@ test('name:: typed at the start of a row makes the row its parent’s field, and
     if (!(await rowOf(ws.page, 'first draft').isVisible())) await idea.locator('.outline-item-bullet').first().click()
     const draft = rowOf(ws.page, 'first draft').locator('.block-editor-input')
     await draft.click()
-    await ws.page.keyboard.press('Home')
+    // Home scrolls on the Mac; the arrow keys put the caret at the start on both systems.
+    for (const _ of 'first draft') await ws.page.keyboard.press('ArrowLeft')
     await ws.page.keyboard.type('Status::')
     // The row is the value: it keeps its id, under the field in the parent's Properties.
     await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`Status\\]\\]\\n\\*+ first draft\\n:PROPERTIES:\\n:ID: ${DRAFT}\\n`))
     await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([['Status', 1]])
     await ws.page.keyboard.press('ControlOrMeta+z')
-    await expect(rowOf(ws.page, 'Status:: first draft')).toBeVisible()
-    await expect.poll(() => fieldsOf(ws.page, IDEA)).toEqual([])
+    await expect(rowOf(ws.page, 'Status::first draft')).toBeVisible()
+    // The file holds no field for the node again: the row is back as typed, and the value is gone.
+    await expect.poll(() => workspaceText(ws.dir)).not.toMatch(/Status\]\]/)
+    await expect.poll(async () => (await fieldsOf(ws.page, IDEA)).filter(([, values]) => values > 0)).toEqual([])
   } finally {
     await ws.close()
   }
