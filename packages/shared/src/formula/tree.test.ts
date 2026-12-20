@@ -22,6 +22,12 @@ describe('ancestorReadsOf', () => {
     ])
   })
 
+  it('finds them in LET’s values and calculation, and in a call a property follows (FX6)', () => {
+    const price = formatOrgLink('p', 'Price')
+    expect(readsOf(`=LET(up; ANCESTOR(2); r; FILTER(CHILDREN; CHILDREN > PARENT)[${price}]; SUM(r) + up[@${price}])`)).toEqual([{ levels: 2 }, { levels: 1 }])
+    expect(readsOf(`=SORT(ANCESTOR(3))[${price}]`)).toEqual([{ levels: 3 }])
+  })
+
   it('leaves a count worked out, or one that is no whole level, to the evaluation', () => {
     expect(readsOf('=ANCESTOR(1+1)')).toEqual([])
     expect(readsOf('=ANCESTOR(0)+ANCESTOR(1.5)')).toEqual([])

@@ -5,7 +5,9 @@
 // touching the next: `[@` + a property's link + `]`, or an owner + `[` + the
 // link + `]`, the owner a list's link or the word THIS, CHILDREN or ABOVE in
 // any case. A unit test holds these spans to the parser's for every text that
-// parses. More owners (#1576's PARENT and ANCESTOR) join `FieldRefOwner`.
+// parses. More owners (#1576's PARENT and ANCESTOR) join `FieldRefOwner`. A
+// property read after any other call or after a name LET binds (FX6, D7) is
+// no chip: it draws as text.
 
 import type { FormulaOptions, FormulaWord } from '../types/formula.js'
 import { tokenAt, type Token } from './lex.js'
@@ -80,9 +82,11 @@ function refAtEnd(tokens: readonly Token[], run: number): FieldRef | null {
   const { open, field, close } = ends
   const before = n - 4 >= run ? tokens[n - 4] : undefined
   const owner = before === undefined ? null : ownerAt(tokens, n - 4)
-  // `[@` reads one node's own: THIS's alone, or a single node's after it; CHILDREN and ABOVE name rows. After a call that is no ANCESTOR, none.
+  // `[@` reads one node's own: THIS's alone, or a single node's after it; CHILDREN and ABOVE name rows. After a call that is no ANCESTOR,
+  // or a word that is none of the positional ones (a name LET binds, FX6), none: the property is read on what that gives.
   const own = open.t === '[@'
-  if (own && before?.t !== ')' && (owner === null || owner.of === 'children' || owner.of === 'above')) {
+  const computed = before?.t === ')' || (before?.t === 'ident' && owner === null)
+  if (own && !computed && (owner === null || owner.of === 'children' || owner.of === 'above')) {
     return { from: open.from, to: close.to, of: 'this', own, owner: null, open: span(open), field: span(field) }
   }
   if (owner === null || before === undefined) return null

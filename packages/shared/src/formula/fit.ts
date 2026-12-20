@@ -85,9 +85,16 @@ function tagFit(slot: FormulaSlotShape): FormulaFitAs | null {
   return slot.shape === 'value' && slot.takes !== 'level' ? null : 'link'
 }
 
-/** Whether a function's result fits `slot`. ANCESTOR stands where a link stands, so it fits every place (#1576). */
+/**
+ * Whether a function's result fits `slot`. ANCESTOR stands where a link
+ * stands, so it fits every place (#1576), and LET where its calculation
+ * would. A function that gives a list (FX6) fits where a list or either is
+ * taken, and where one value of any kind is: there the formula's result is
+ * the list, or what takes the value runs once per item.
+ */
 function functionFits(f: FormulaSignature, slot: FormulaSlotShape): boolean {
-  if (f.name === 'ANCESTOR') return true
+  if (f.name === 'ANCESTOR' || f.name === 'LET') return true
+  if (f.gives === 'list') return slot.shape !== 'value' || slot.takes === 'any'
   return slot.shape !== 'list' && GIVES[slot.takes].has(f.gives)
 }
 

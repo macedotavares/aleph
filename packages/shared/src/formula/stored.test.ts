@@ -5,7 +5,7 @@ import { formatOrgLink } from '../org-label.js'
 import type { FormulaNode } from '../types/formula.js'
 import { FILE_FORMULA_OPTIONS, formulaOptionsFor } from './canonical.js'
 import { parseFormula } from './parse.js'
-import { escapeFormulaMarkup, formulaShownText, formulaStoredText } from './stored.js'
+import { escapeFormulaMarkup, formulaShownText, formulaStoredText, withoutEscapes } from './stored.js'
 
 const DOT = formulaOptionsFor('.')
 const COMMA = formulaOptionsFor(',')
@@ -138,6 +138,31 @@ describe('formulaStoredText and formulaShownText', () => {
         expect(formulaShownText(stored, options)).toBe(shown)
         expect(formulaStoredText(shown, options)).toBe(stored)
         expect(shape(parseFormula(stored, FILE_FORMULA_OPTIONS)?.body)).toEqual(shape(parseFormula(shown, options)?.body))
+        expect(readsMarkup(stored)).toBe(false)
+      }
+    }
+  })
+
+  it('keeps LET, its names and a property after a call or a name through the escape and back (FX6)', () => {
+    const hours = formatOrgLink('h1', 'Hours')
+    // Typed, then as the file keeps it, its escapes aside.
+    const pairs: Array<[string, string]> = [
+      ['=let(r; children; filter(r; r > 2))', '=LET(r; CHILDREN; FILTER(r; r > 2))'],
+      [`=let(Open_rows; children; sum(Open_rows[${hours}]))`, `=LET(Open_rows; CHILDREN; SUM(Open_rows[${hours}]))`],
+      [`=sum(filter(above; above[${status}]="open")[${hours}])`, `=SUM(FILTER(ABOVE; ABOVE[${status}]="open")[${hours}])`],
+      ['=let(a_b; 2; c; a_b*2; a_b/c)', '=LET(a_b; 2; c; a_b*2; a_b/c)'],
+      [`=let(n; ${status}; n[@${hours}])=let(m; 1; m)`, `=LET(n; ${status}; n[@${hours}])=LET(m; 1; m)`],
+      ['=textjoin("|"; false; sort(unique(children); 1; -1))', '=TEXTJOIN("|"; FALSE; SORT(UNIQUE(CHILDREN); 1; -1))'],
+    ]
+    for (const options of [DOT, COMMA]) {
+      for (const [typed, kept] of pairs) {
+        const stored = formulaStoredText(typed, options)
+        expect(withoutEscapes(stored)).toBe(kept)
+        const shown = formulaShownText(stored, options)
+        expect(formulaStoredText(shown, options)).toBe(stored)
+        const body = parseFormula(stored, FILE_FORMULA_OPTIONS)?.body
+        expect(body ?? null, stored).not.toBeNull()
+        expect(shape(body)).toEqual(shape(parseFormula(shown, options)?.body))
         expect(readsMarkup(stored)).toBe(false)
       }
     }

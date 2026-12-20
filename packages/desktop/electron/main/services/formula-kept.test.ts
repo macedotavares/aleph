@@ -277,6 +277,44 @@ describe('a formula', () => {
     expect(keeper.fact(doubled)).toEqual((await freshKeeper()).fact(doubled))
   })
 
+  for (const short of [false, true]) {
+    it(`filters and sorts its kept rows, a list function’s list given to the function around it, and follows a write in one (FX6 step 2${short ? ', lists past the keeper’s lengths, read late' : ''})`, async () => {
+      const { ctx, keeper, step } = session(short ? { late: true, short: true } : {})
+      const parent = createBlock(ctx, 'Parent', null, HOME, 'zz').block.id
+      const under = (text: string, of: string, at: string) => createBlock(ctx, text, null, of, at).block.id
+      under('6', parent, 'a')
+      const over = under('', parent, 'b')
+      const two = under('2', over, 'a')
+      for (const [text, at] of [
+        ['5', 'b'],
+        ['9', 'c'],
+        ['4', 'd'],
+      ] as const) {
+        under(text, over, at)
+      }
+      under('1', parent, 'c')
+      // It sits among the rows it sorts: the list leaves it out.
+      const sorted = under('', parent, 'd')
+      under('30', parent, 'e')
+      asFormula(ctx, over, '=SUM(FILTER(CHILDREN; CHILDREN > 3))')
+      asFormula(ctx, sorted, `=TEXTJOIN("|"; FALSE; SORT([[id:${parent}][Parent]]; 1; -1))`)
+      step()
+      keeper.open(ctx)
+      await keeper.settled()
+      // By hand: 5 + 9 + 4; then 6, that 18, 1 and 30, largest first.
+      expect(keeper.fact(over)).toEqual({ value: { kind: 'number', value: 18 } })
+      expect(keeper.fact(sorted)).toEqual({ value: { kind: 'text', value: '30|18|6|1' } })
+      updateBlock(ctx, two, '7', null)
+      expect(step()).toEqual(expect.arrayContaining([over, sorted]))
+      await keeper.settled()
+      expect(keeper.fact(over)).toEqual({ value: { kind: 'number', value: 25 } })
+      expect(keeper.fact(sorted)).toEqual({ value: { kind: 'text', value: '30|25|6|1' } })
+      const fresh = await freshKeeper()
+      expect(keeper.fact(over)).toEqual(fresh.fact(over))
+      expect(keeper.fact(sorted)).toEqual(fresh.fact(sorted))
+    })
+  }
+
   it('in a cycle shows #REF! on every formula in it, and its value again once the cycle is broken', async () => {
     const { ctx, keeper, step } = session()
     const { total } = budget(ctx)

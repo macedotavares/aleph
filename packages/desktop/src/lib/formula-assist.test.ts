@@ -115,15 +115,15 @@ afterEach(() => {
 describe('what the picker lists', () => {
   it('lists the functions and words at once, then the nodes after the pause, the near rows last', async () => {
     type('=S')
-    expect(keys()).toEqual(['f:SEARCH', 'f:SUBSTITUTE', 'f:SUM', 'f:SUMIF'])
-    expect(picker()).toMatchObject({ at: false, anchor: 1, words: 4, highlight: 0, answered: false })
+    expect(keys()).toEqual(['f:SEARCH', 'f:SORT', 'f:SORTBY', 'f:SUBSTITUTE', 'f:SUM', 'f:SUMIF'])
+    expect(picker()).toMatchObject({ at: false, anchor: 1, words: 6, highlight: 0, answered: false })
     expect(asked).toHaveLength(0)
     await vi.advanceTimersByTimeAsync(FORMULA_ASSIST_PAUSE_MS)
     expect(asked.map((a) => [a.query, a.slot])).toEqual([['S', { shape: 'value', takes: 'any' }]])
     asked[0]?.answer.resolve([node('a', 'Sailing', { near: true }), node('b', 'Savings')])
     await settle()
-    expect(keys()).toEqual([...['f:SEARCH', 'f:SUBSTITUTE', 'f:SUM', 'f:SUMIF'], 'n:link:b', 'n:link:a'])
-    expect(picker()).toMatchObject({ words: 4, answered: true })
+    expect(keys()).toEqual([...['f:SEARCH', 'f:SORT', 'f:SORTBY', 'f:SUBSTITUTE', 'f:SUM', 'f:SUMIF'], 'n:link:b', 'n:link:a'])
+    expect(picker()).toMatchObject({ words: 6, answered: true })
   })
 
   it('gives a function its signature and description, a word its description', () => {
@@ -725,11 +725,11 @@ describe('a formula in a sentence (FX5 2.24)', () => {
 
   it('lists the functions for a word at the body’s start, anchored at the row’s offset, and a pick goes in there', () => {
     sentence('we have {=S} left')
-    expect(shown().picker?.rows.map((r) => r.key)).toEqual(['f:SEARCH', 'f:SUBSTITUTE', 'f:SUM', 'f:SUMIF'])
+    expect(shown().picker?.rows.map((r) => r.key)).toEqual(['f:SEARCH', 'f:SORT', 'f:SORTBY', 'f:SUBSTITUTE', 'f:SUM', 'f:SUMIF'])
     // "we have " and `{=` stand before the body.
     expect(shown().picker?.anchor).toBe(10)
-    inline.key('ArrowDown', false)
-    inline.key('ArrowDown', false)
+    // SUM is the fifth row.
+    for (let down = 0; down < 4; down++) inline.key('ArrowDown', false)
     expect(inline.key('Enter', false)).toBe(true)
     expect(inserts).toEqual([{ content: 'SUM(', from: 10, to: 11 }])
     expect(serializeEditorDOM(el)).toBe('we have {=SUM(} left')

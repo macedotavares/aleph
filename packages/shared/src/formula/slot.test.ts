@@ -57,6 +57,32 @@ const TABLE: Row[] = [
   ['=SUM([[id:a][Gro|', null, null, 'SUM, 0'],
   ['=1;|', null, null, null],
   ['=1 2+|', null, null, null],
+  // The list functions and LET (FX6).
+  ['=FILTER(|', 'list, any', null, 'FILTER, 0'],
+  ['=FILTER(CHILDREN;|', 'list, test', null, 'FILTER, 1'],
+  ['=FILTER(CHILDREN;CHILDREN>1;|', 'value, any', null, 'FILTER, 2'],
+  ['=FILTER(CHILDREN;CHILDREN>|', 'value, any', null, 'FILTER, 1'],
+  ['=SUM(FILTER(|', 'list, any', null, 'FILTER, 0'],
+  ['=SORT(CHILDREN;|', 'value, number', null, 'SORT, 1'],
+  ['=SORT(CHILDREN;1;|', 'value, number', null, 'SORT, 2'],
+  ['=SORT(CHILDREN;1;1;|', null, null, 'SORT, 3'],
+  ['=UNIQUE(CHILDREN;|', 'value, test', null, 'UNIQUE, 1'],
+  // SORTBY's by and order take turns.
+  ['=SORTBY(|', 'list, any', null, 'SORTBY, 0'],
+  ['=SORTBY(CHILDREN;|', 'list, any', null, 'SORTBY, 1'],
+  ['=SORTBY(CHILDREN;ABOVE;|', 'value, number', null, 'SORTBY, 2'],
+  ['=SORTBY(CHILDREN;ABOVE;1;AB|', 'list, any', 'AB', 'SORTBY, 3'],
+  ['=SORTBY(CHILDREN;ABOVE;1;ABOVE;|', 'value, number', null, 'SORTBY, 4'],
+  // LET's first name is typed by hand: no place. After it, a value, then the calculation or one more name.
+  ['=LET(|', null, null, 'LET, 0'],
+  ['=LET(ro|', null, null, 'LET, 0'],
+  ['=LET(r;|', 'either, any', null, 'LET, 1'],
+  ['=LET(r;CHILD|', 'either, any', 'CHILD', 'LET, 1'],
+  ['=LET(r;CHILDREN;|', 'either, any', null, 'LET, 2'],
+  ['=LET(r;CHILDREN;s;|', 'either, any', null, 'LET, 3'],
+  ['=LET(r;CHILDREN;SUM(|', 'either, number', null, 'SUM, 0'],
+  ['=LET(r;CHILDREN;r|', 'either, any', 'r', 'LET, 2'],
+  ['=LET(r;CHILDREN;r)+|', 'value, number', null, null],
   ['=IF("a;b";|', 'value, any', null, 'IF, 1'],
   ['=IF("ab|c";', null, null, 'IF, 0'],
 ]
@@ -148,6 +174,11 @@ describe('formulaSlotAt', () => {
     })
 
     it('is null for brackets after anything but a link or a positional word', () => {
+      // A call's and a LET name's brackets offer no property yet (FX6): no field, and no place inside them.
+      for (const marked of ['=FILTER(CHILDREN;CHILDREN>1)[To|', '=LET(r;CHILDREN;r[To|', '=LET(r;CHILDREN;r[@To|', '=SUM(SORT(CHILDREN)[|']) {
+        expect(at(marked).field, marked).toBeNull()
+        expect(at(marked).slot, marked).toBeNull()
+      }
       expect(at('=SUM(1)[To|').field).toBeNull()
       expect(at('=FOO[To|').field).toBeNull()
       expect(at('=2[To|').field).toBeNull()

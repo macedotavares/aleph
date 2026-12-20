@@ -34,6 +34,9 @@ export type FormulaWhy =
   | 'no-match' // REGEX in extract mode with no match (#1695)
   | 'bad-pattern' // a REGEX pattern or flag JavaScript doesn't read (#1695)
   | 'bad-format' // a TEXT format the function doesn't know (#1695)
+  | 'not-a-node' // a plain value where a node is taken: a property read on it (FX6)
+  | 'not-nodes' // a property read across a list of plain values (FX6)
+  | 'bad-order' // SORT's index other than 1, or a sort order other than 1 and -1 (FX6)
 
 /** One value a formula yields or reads. A list of them is a formula's result too (`FormulaResult`, FX6). */
 export type FormulaValue =
@@ -121,6 +124,15 @@ export type FormulaNode =
   /** `ANCESTOR(levels or tag)`: the node that many levels above THIS, or the nearest carrying the tag (#1576). It stands where a link stands. */
   | (Span & { readonly kind: 'ancestor'; readonly args: readonly FormulaNode[] })
   | (Span & { readonly kind: 'call'; readonly name: string; readonly args: readonly FormulaNode[] })
+  /** `LET(name; value; …; calculation)` (FX6, D8): each name stands for its value from the next pair on, the calculation included. */
+  | (Span & {
+      readonly kind: 'let'
+      readonly names: readonly string[]
+      readonly values: readonly FormulaNode[]
+      readonly body: FormulaNode
+    })
+  /** A name LET binds, where it is read, as typed. */
+  | (Span & { readonly kind: 'local'; readonly name: string })
   /** An argument left empty: `ROUND(2.5;)`. */
   | (Span & { readonly kind: 'missing' })
   /** A bare word that is no function, positional word or boolean. */
@@ -137,8 +149,13 @@ export type FormulaNode =
 export type FormulaLinkNode = Extract<FormulaNode, { kind: 'link' }>
 export type FormulaWordNode = Extract<FormulaNode, { kind: 'word' }>
 export type FormulaAncestorNode = Extract<FormulaNode, { kind: 'ancestor' }>
-/** What a field's brackets may follow: a link, a positional word, or ANCESTOR(…). */
-export type FormulaOwnerNode = FormulaLinkNode | FormulaWordNode | FormulaAncestorNode
+/** What a field's brackets may follow: a link, a positional word, ANCESTOR(…), any call, or a name LET binds (FX6, D7). */
+export type FormulaOwnerNode =
+  | FormulaLinkNode
+  | FormulaWordNode
+  | FormulaAncestorNode
+  | Extract<FormulaNode, { kind: 'call' }>
+  | Extract<FormulaNode, { kind: 'local' }>
 
 /** A formula row's text, parsed. */
 export interface ParsedFormula {
@@ -277,10 +294,11 @@ export interface FormulaSignature {
     /** What the argument must yield, for what fits it in the picker and in pointing. */
     readonly takes: FormulaTakes
     readonly optional?: true
+    /** Repeated: alone, or with the repeated arguments beside it, which then repeat together (`SORTBY`'s `by; [order]`, FX6). */
     readonly repeat?: true
   }>
-  /** What it gives, for the picker's filter. */
-  readonly gives: 'number' | 'date' | 'boolean' | 'text' | 'value'
+  /** What it gives, for the picker's filter: `list`, a list or what a list function falls back to (FX6). */
+  readonly gives: 'number' | 'date' | 'boolean' | 'text' | 'value' | 'list'
 }
 
 /** The place under a caret: its shape and what it must yield (FX3 2.1). */

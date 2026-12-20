@@ -119,6 +119,25 @@ describe('formulaFieldRefs', () => {
     }
   })
 
+  it('finds none after a call or a name LET binds, where the property is read on what that gives (FX6)', () => {
+    const drawn = (text: string) => formulaFieldRefs(text, 1, DOT).map((r) => [text.slice(r.from, r.to), r.of])
+    for (const text of [
+      `=FILTER(CHILDREN; CHILDREN>1)[${TOTAL}]`,
+      `=FILTER(CHILDREN; CHILDREN>1)[@${TOTAL}]`,
+      `=LET(r; CHILDREN; SUM(r[${TOTAL}]))`,
+      `=LET(n; ${INVOICE}; n[@${PRICE}])`,
+    ]) {
+      expect(parsedFields(text), text).toHaveLength(1)
+      expect(drawn(text), text).toEqual([])
+    }
+    // A reference inside one still draws.
+    expect(drawn(`=LET(r; CHILDREN[${TOTAL}]; SUM(r)+[@${PRICE}])`)).toEqual([
+      [`CHILDREN[${TOTAL}]`, 'children'],
+      [`[@${PRICE}]`, 'this'],
+    ])
+    expect(drawn(`=FILTER(${INVOICE}; ${INVOICE}[${TOTAL}]>1)`)).toEqual([[`${INVOICE}[${TOTAL}]`, 'list']])
+  })
+
   it('finds the complete references of a text that does not parse', () => {
     expect(refs(`=[@${PRICE}]*(`)).toEqual([[`[@${PRICE}]`, 'this']])
     expect(refs(`=[@${PRICE}]*"open`)).toEqual([[`[@${PRICE}]`, 'this']])

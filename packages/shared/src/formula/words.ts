@@ -52,6 +52,9 @@ const FIXED: Readonly<Record<Exclude<FormulaWhy, 'parse' | 'unknown-name' | 'unk
   'no-match': 'The pattern matches nothing in the text. IFERROR(…) gives a fallback.',
   'bad-pattern': 'This pattern or its flags aren’t valid. Patterns are JavaScript’s, and the flags are g and i.',
   'bad-format': 'TEXT doesn’t know this format. Try 0.00, #,##0 or yyyy-mm-dd.',
+  'not-a-node': 'A node goes here: a link, THIS, PARENT or ANCESTOR(…).',
+  'not-nodes': 'A property is read on nodes. This list holds plain values.',
+  'bad-order': 'A sort order is 1, smallest first, or -1, largest first.',
 }
 
 /**
@@ -94,6 +97,11 @@ export const FORMULA_FUNCTION_WORDS: Readonly<Record<string, string>> = {
   TEXT: 'Writes a number or a date in a format you choose',
   VALUE: 'Reads a text as a number or a date',
   REGEX: 'Finds, extracts or replaces text by a pattern',
+  FILTER: 'Keeps the items of a list that pass a test',
+  SORT: 'Sorts a list, smallest first or largest first',
+  SORTBY: 'Sorts a list by the values of another list',
+  UNIQUE: 'Gives each item of a list once',
+  LET: 'Names a value, so a formula can use it more than once',
   ANCESTOR: 'Finds a node above this formula, by a count of levels or a tag',
 }
 

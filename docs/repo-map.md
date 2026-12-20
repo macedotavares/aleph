@@ -9,7 +9,7 @@ For what a folder is for and what it must not import, read the folder's `README.
 
 ## packages/shared
 
-Showing 50 of 777, most imported first.
+Showing 50 of 788, most imported first.
 
 - `present` (function) packages/shared/src/present.ts, 262 files
 - `BlockWithPlacement` (interface) packages/shared/src/types/block.ts, 98 files
@@ -28,9 +28,9 @@ Showing 50 of 777, most imported first.
 - `contentToPlainText` (function) packages/shared/src/row-text.ts, 26 files
 - `ANCHOR_BLOCK_IDS` (const) packages/shared/src/constants/index.ts, 24 files
 - `FormulaOptions` (interface) packages/shared/src/types/formula.ts, 24 files
+- `FormulaValue` (type) packages/shared/src/types/formula.ts, 24 files
 - `TaskState` (type) packages/shared/src/types/block.ts, 24 files
 - `displayTagName` (function) packages/shared/src/tag-name.ts, 24 files
-- `FormulaValue` (type) packages/shared/src/types/formula.ts, 23 files
 - `KeptFormula` (type) packages/shared/src/types/formula.ts, 23 files
 - `Placement` (interface) packages/shared/src/types/block.ts, 23 files
 - `ROOT_BLOCK_ID` (const) packages/shared/src/constants/index.ts, 23 files
@@ -54,12 +54,12 @@ Showing 50 of 777, most imported first.
 - `ListWindow` (interface) packages/shared/src/types/list-window.ts, 12 files
 - `rankByWords` (function) packages/shared/src/search-words.ts, 12 files
 - `CalendarDay` (interface) packages/shared/src/types/calendar-day.ts, 11 files
+- `ERRORS` (const) packages/shared/src/formula/values.ts, 11 files
 - `FieldAddress` (interface) packages/shared/src/types/block.ts, 11 files
 - `TagColorValue` (type) packages/shared/src/types/tag-color.ts, 11 files
 - `WorkspaceStatus` (interface) packages/shared/src/types/workspace.ts, 11 files
 - `searchWords` (function) packages/shared/src/search-words.ts, 11 files
 - `BlockProperty` (interface) packages/shared/src/types/block.ts, 10 files
-- `ERRORS` (const) packages/shared/src/formula/values.ts, 10 files
 - `Emphasis` (type) packages/shared/src/org-code.ts, 10 files
 
 ## packages/org

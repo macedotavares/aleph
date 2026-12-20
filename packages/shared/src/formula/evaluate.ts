@@ -11,59 +11,68 @@
 // A list is a value too (FX6, docs/plans/fx6-nodes-and-lists.md D1 to D5):
 // an operator or a function given one where it takes one value runs once per
 // item and gives a list of plain values (`spread`, D4), and a formula whose
-// body is a list has that list as its result.
+// body is a list has that list as its result. A function that gives a list
+// (`list-functions.ts`) runs once. A name LET binds stands for its value's
+// node: it is worked out where the name is read, in the way it is asked
+// there, once for each way (D8), so a name bound to a link reads as the link.
 
 import type {
   FormulaAncestorNode,
   FormulaBinaryOp,
-  FormulaColumn,
+  FormulaLinkNode,
   FormulaList,
   FormulaNode,
-  FormulaOwnerNode,
   FormulaOptions,
   FormulaReads,
   FormulaResult,
   FormulaRow,
   FormulaValue,
+  FormulaWordNode,
   FormulaWorld,
   ParsedFormula,
 } from '../types/formula.js'
-import type { Arg, FormulaCall, ListFrom, Scalar } from './call.js'
+import type { Arg, FormulaCall, Scalar } from './call.js'
 import { toNumber } from './coerce.js'
 import { arity, FORMULA_FUNCTIONS } from './functions.js'
 import { approxAdd, approxSub } from './numbers.js'
 import { parseFormula } from './parse.js'
-import { asFormulaList, listOf, listSummary, PerItem, perItem, scalar } from './spread.js'
+import { asFormulaList, columnList, listOf, listSummary, PerItem, perItem, pick, scalar } from './spread.js'
 import { bool, compareValues, dayNumber, EMPTY, ERRORS, fromDayNumber, holds, num, text, toText, type ErrorValue } from './values.js'
 
 type FieldNode = Extract<FormulaNode, { kind: 'field' }>
-/** An owner that names one node: a link, THIS, PARENT or ANCESTOR(…) (#1576); CHILDREN and ABOVE name a list. */
-type OneNode = FormulaOwnerNode
+type LetNode = Extract<FormulaNode, { kind: 'let' }>
+/** A reference: a link, a positional word or ANCESTOR(…). One that names one node is a link, THIS, PARENT or ANCESTOR(…) (#1576); CHILDREN and ABOVE name a list. */
+type OneNode = FormulaLinkNode | FormulaWordNode | FormulaAncestorNode
 type BinaryNode = Extract<FormulaNode, { kind: 'binary' }>
 const MISSING: FormulaNode = { kind: 'missing', from: 0, to: 0 }
 
 /** The three ways a function asks for an argument, as `FormulaCall` names them: where one value is taken, a list, or either. */
 const ASKS = ['spread', 'list', 'either'] as const
+/** One of the three ways, by its place in `ASKS`. */
+type Ask = 0 | 1 | 2
+
+/**
+ * A name LET binds (D8): its value's node, the names in scope where the pair
+ * was written (`up`, the innermost first), and what the value gave by each
+ * way it was asked.
+ */
+interface Binding {
+  readonly name: string
+  readonly node: FormulaNode
+  readonly up: Binding | null
+  readonly asked: Array<Arg | undefined>
+}
+
+/** An argument where one value has to stand: a list there is `#VALUE!` (D5). */
+function oneOnly(arg: Arg): Scalar {
+  return arg.kind === 'scalar' ? arg : scalar(ERRORS.listAsValue)
+}
 
 /** A list of nodes read at once, as a column: the world that gives it names its rows by no id. */
 const NO_ID = (): null => null
 
 /** How many list results were worked out: each takes the next number as its `rev`, so two are never the same (D20, D21). */
 let listResults = 0
-
-/** A column as a list: its items made only when a function reads them one by one; of nodes when `from` says where they come from. */
-function columnList(column: FormulaColumn, from: ListFrom | null): Arg {
-  let items: FormulaValue[] | null = null
-  return {
-    kind: 'list',
-    column,
-    ...(from === null ? {} : { from }),
-    get items(): readonly FormulaValue[] {
-      items ??= Array.from({ length: column.length }, (_, i) => column.at(i))
-      return items
-    },
-  }
-}
 
 class Evaluation {
   readonly values = new Set<string>()
@@ -72,6 +81,8 @@ class Evaluation {
   readonly fields = new Set<string>()
   readonly fieldsAcross = new Set<string>()
   clock = false
+  /** The names in scope where the evaluation stands, the innermost first. */
+  private scope: Binding | null = null
 
   constructor(
     private readonly world: FormulaWorld,
@@ -80,8 +91,7 @@ class Evaluation {
 
   /** A node where one value has to stand: a list there is `#VALUE!` (D5). */
   private value(node: FormulaNode): Scalar {
-    const got = this.spread(node)
-    return got.kind === 'scalar' ? got : scalar(ERRORS.listAsValue)
+    return oneOnly(this.spread(node))
   }
 
   /**
@@ -112,11 +122,15 @@ class Evaluation {
       case 'ancestor':
         return this.viaNode(node, (id) => this.linked(id))
       case 'field':
-        return namesList(node.of) && node.own !== true ? this.list(node) : this.fieldValue(node)
+        return this.field(node.of, node, 0)
       case 'field-name':
         return scalar(ERRORS.unknownField)
       case 'call':
         return this.call(node.name, node.args)
+      case 'let':
+        return this.let(node, 0)
+      case 'local':
+        return this.local(node.name, 0)
       case 'unary':
         return perItem([this.spread(node.arg)], (a) => this.signed(node.op, a))
       case 'percent':
@@ -146,13 +160,90 @@ class Evaluation {
       if (node.word === 'THIS') return scalar(ERRORS.cycle)
       return this.rowsList(node.word === 'CHILDREN' ? this.world.self : null, null)
     }
-    if (node.kind === 'field') {
-      const of = node.of
-      if (isThis(of) || node.own === true) return this.fieldValue(node)
-      if (of.kind === 'word' && namesList(of)) return this.rowsList(of.word === 'CHILDREN' ? this.world.self : null, node.field.id)
-      return this.viaNode(of, (id) => this.rowsList(id, node.field.id))
+    return this.named(node, 1) ?? this.spread(node)
+  }
+
+  /** A property read, LET or a name it binds, each in the way it is asked; null for any other node. */
+  private named(node: FormulaNode, ask: Ask): Arg | null {
+    if (node.kind === 'field') return this.field(node.of, node, ask)
+    if (node.kind === 'let') return this.let(node, ask)
+    return node.kind === 'local' ? this.local(node.name, ask) : null
+  }
+
+  /** LET's calculation, asked as the LET is, with each name bound to its value's node and reading the names before it. */
+  private let(node: LetNode, ask: Ask): Arg {
+    let scope = this.scope
+    node.names.forEach((name, i) => {
+      scope = { name: name.toUpperCase(), node: node.values[i] ?? MISSING, up: scope, asked: [] }
+    })
+    return this.within(scope, () => this[ASKS[ask]](node.body))
+  }
+
+  /** A name LET binds, read in the way it is asked: its value worked out among the names its pair could read, once for each way. */
+  private local(name: string, ask: Ask): Arg {
+    const bound = this.bound(name)
+    if (bound === null) return scalar(ERRORS.name)
+    return (bound.asked[ask] ??= this.within(bound.up, () => this[ASKS[ask]](bound.node)))
+  }
+
+  private bound(name: string): Binding | null {
+    const upper = name.toUpperCase()
+    let at = this.scope
+    while (at !== null && at.name !== upper) at = at.up
+    return at
+  }
+
+  /** `run` with `scope` as the names in scope, and the names that were in scope after it. */
+  private within<T>(scope: Binding | null, run: () => T): T {
+    const outer = this.scope
+    this.scope = scope
+    try {
+      return run()
+    } finally {
+      this.scope = outer
     }
-    return this.spread(node)
+  }
+
+  /**
+   * A property read (`node`) on `of`, in the way it is asked. A name LET
+   * binds is read as its value's node, so a name bound to a link follows the
+   * link's rule. On one node: its own where one value is taken, after `[@`
+   * and on THIS; its rows' where a list is; and where either is, its rows'
+   * when it stands for them. On CHILDREN and ABOVE: across them. On anything
+   * else, a call among them: on what it gives (`fieldOn`).
+   */
+  private field(of: FormulaNode, node: FieldNode, ask: Ask): Arg {
+    if (of.kind === 'local') {
+      const bound = this.bound(of.name)
+      if (bound === null) return scalar(ERRORS.name)
+      const named = bound.node
+      // A name bound to a reference, or to a name, reads as it does; any other by the list it gives, worked out once.
+      if (isReference(named) || named.kind === 'local') return this.within(bound.up, () => this.field(named, node, ask))
+      return this.fieldOn(this.local(of.name, 1), node)
+    }
+    if (!isReference(of)) return this.fieldOn(this.list(of), node)
+    const field = node.field.id
+    if (of.kind === 'word' && namesList(of)) {
+      return node.own === true ? scalar(ERRORS.listAsValue) : this.rowsList(of.word === 'CHILDREN' ? this.world.self : null, field)
+    }
+    if (ask === 0 || node.own === true || isThis(of)) return this.viaNode(of, (id) => this.ownField(id, field))
+    if (ask === 1) return this.viaNode(of, (id) => this.rowsList(id, field))
+    return this.viaNode(of, (id) => (this.standsForRows(id) ? this.rowsList(id, field) : this.ownField(id, field)))
+  }
+
+  /**
+   * A property read on what a call or a name's value gave (D7). On a list of
+   * nodes it reads across them: the property across the list they are rows
+   * of, then the rows the list holds, by its picks. A list's own (`[@`) is
+   * `#VALUE!`, a list of plain values holds no node, and one value is no node.
+   */
+  private fieldOn(owner: Arg, node: FieldNode): Arg {
+    if (owner.kind === 'scalar') return scalar(owner.v.kind === 'error' ? owner.v : ERRORS.notANode)
+    if (node.own === true) return scalar(ERRORS.listAsValue)
+    const from = owner.from
+    if (from === undefined) return scalar(ERRORS.notNodes)
+    const all = this.rowsList(from.key, node.field.id)
+    return all.kind === 'scalar' || from.picks === null ? all : pick(all, from.picks)
   }
 
   /** `source`'s rows, or with null the rows above THIS, a list of nodes; each row's `field`, a list of plain values. */
@@ -178,13 +269,7 @@ class Evaluation {
   either(node: FormulaNode): Arg {
     if (isOneNode(node) && !isThis(node)) return this.viaNode(node, (id) => (this.standsForRows(id) ? this.rowsList(id, null) : this.linked(id)))
     if (node.kind === 'word') return this.list(node)
-    if (node.kind === 'field') {
-      const of = node.of
-      if (isThis(of) || node.own === true) return this.fieldValue(node)
-      if (namesList(of)) return this.list(node)
-      return this.viaNode(of, (id) => (this.standsForRows(id) ? this.rowsList(id, node.field.id) : this.ownField(id, node.field.id)))
-    }
-    return this.spread(node)
+    return this.named(node, 2) ?? this.spread(node)
   }
 
   /**
@@ -240,7 +325,8 @@ class Evaluation {
    * A function called. Each argument is evaluated once, when the function
    * first asks for it in a slot, so `IF` reads only the branch it takes. Given
    * a list where it takes one value, the function runs once per item and
-   * gives a list of plain values (D4).
+   * gives a list of plain values (D4). A function that gives a list runs
+   * once, and a list where it takes one value is `#VALUE!` (D5).
    */
   private call(name: string, args: readonly FormulaNode[]): Arg {
     const f = FORMULA_FUNCTIONS.get(name.toUpperCase())
@@ -252,10 +338,11 @@ class Evaluation {
     const asked: Array<Arg | undefined> = []
     const once = (ask: 0 | 1 | 2, i: number): Arg => (asked[i * 3 + ask] ??= this[ASKS[ask]](arg(i)))
     const runs = new PerItem()
+    const whole = 'list' in f
     const call: FormulaCall = {
       count: args.length,
       missing: (i) => arg(i).kind === 'missing',
-      value: (i) => runs.item(once(0, i)),
+      value: (i) => (whole ? oneOnly(once(0, i)) : runs.item(once(0, i))),
       list: (i) => once(1, i),
       either: (i) => once(2, i),
       today: () => {
@@ -264,7 +351,7 @@ class Evaluation {
       },
       options: this.options,
     }
-    return runs.all(() => scalar(f.run(call)))
+    return 'list' in f ? f.list(call) : runs.all(() => scalar(f.run(call)))
   }
 
   private linked(id: string): Scalar {
@@ -277,13 +364,6 @@ class Evaluation {
     this.values.add(id)
     const v = this.world.value(id)
     return (v.kind === 'text' || v.kind === 'empty') && !this.world.isFormula(id)
-  }
-
-  /** A field read where one value is taken: one node's own; CHILDREN's and ABOVE's are lists. */
-  private fieldValue(node: FieldNode): Scalar {
-    const of = node.of
-    if (namesList(of)) return scalar(ERRORS.listAsValue)
-    return this.viaNode(of, (id) => this.ownField(id, node.field.id))
   }
 
   private ownField(owner: string, field: string): Scalar {
@@ -377,13 +457,18 @@ class Evaluation {
   }
 }
 
-/** Whether a node names one node: a link, THIS, PARENT or ANCESTOR(…). */
-function isOneNode(node: FormulaNode): node is FormulaOwnerNode {
-  return node.kind === 'link' || node.kind === 'ancestor' || (node.kind === 'word' && !namesList(node))
+/** Whether a node is a reference: a link, a positional word or ANCESTOR(…). */
+function isReference(node: FormulaNode): node is OneNode {
+  return node.kind === 'link' || node.kind === 'ancestor' || node.kind === 'word'
 }
 
-/** Whether an owner names a list: CHILDREN or ABOVE. */
-function namesList(node: FormulaOwnerNode): boolean {
+/** Whether a node names one node: a link, THIS, PARENT or ANCESTOR(…). */
+function isOneNode(node: FormulaNode): node is OneNode {
+  return isReference(node) && !namesList(node)
+}
+
+/** Whether a reference names a list: CHILDREN or ABOVE. */
+function namesList(node: OneNode): boolean {
   return node.kind === 'word' && (node.word === 'CHILDREN' || node.word === 'ABOVE')
 }
 

@@ -27,6 +27,9 @@ const WHYS: Array<[FormulaWhy, Parameters<typeof fail>[0]]> = [
   ['no-ancestor', '#REF!'],
   ['untagged', '#REF!'],
   ['not-a-level', '#NUM!'],
+  ['not-a-node', '#VALUE!'],
+  ['not-nodes', '#VALUE!'],
+  ['bad-order', '#VALUE!'],
 ]
 
 /** The words no copy holds: the tone rules' intensifiers and antitheses. */
@@ -70,6 +73,17 @@ describe('formulaErrorWords', () => {
   it('says a list stands where one value goes, and that two lists differ (FX6)', () => {
     expect(formulaErrorWords(ERRORS.listAsValue)).toBe('A list is here where one value goes. SUM(…) adds it up, and COUNT(…) counts it.')
     expect(formulaErrorWords(ERRORS.listsDiffer)).toBe('Two lists here differ in length.')
+  })
+
+  it('says a property is read on nodes, and what a sort order is (FX6)', () => {
+    expect(formulaErrorWords(ERRORS.notANode)).toBe('A node goes here: a link, THIS, PARENT or ANCESTOR(…).')
+    expect(formulaErrorWords(ERRORS.notNodes)).toBe('A property is read on nodes. This list holds plain values.')
+    expect(formulaErrorWords(ERRORS.badOrder)).toBe('A sort order is 1, smallest first, or -1, largest first.')
+  })
+
+  it('names the first unknown word inside LET, in a value or in the calculation (FX6)', () => {
+    expect(detailOf('=LET(a; nope; a)')).toEqual({ word: 'nope' })
+    expect(detailOf('=LET(a; 1; a + other)')).toEqual({ word: 'other' })
   })
 
   it('says nothing after the = sign', () => {

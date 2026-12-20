@@ -4,10 +4,10 @@
 // pointing read it. A formula being typed rarely parses, so this walks the
 // tokens before the caret with a stack of open calls and groups.
 
-import type { FormulaAncestorBy, FormulaCaret, FormulaOptions, FormulaSignature, FormulaSlotShape } from '../types/formula.js'
-import { FORMULA_SIGNATURE_OF } from './functions.js'
+import type { FormulaAncestorBy, FormulaCaret, FormulaOptions, FormulaSlotShape } from '../types/formula.js'
+import { argumentAt, FORMULA_SIGNATURE_OF } from './functions.js'
 import { FormulaSyntaxError, lexFormula, tokenAt, type Token } from './lex.js'
-import { splitFormula } from './parse.js'
+import { LET, splitFormula } from './parse.js'
 
 type Frame =
   /** `place`: what the call stands in; `tokens`: its arguments' tokens while it holds no group, a call or brackets (ANCESTOR's owner, #1576). */
@@ -53,12 +53,6 @@ const ARITHMETIC = new Set(['+', '-', '*', '/', '^'])
 const BINARY = new Set([...ARITHMETIC, '&', '=', '<>', '<', '>', '<=', '>='])
 const NONE: FormulaCaret = { slot: null, word: null, call: null, field: null }
 const ANY: FormulaSlotShape = { shape: 'value', takes: 'any' }
-
-/** The argument a call's index falls on: a repeated one covers every index from its own. */
-function argumentAt(f: FormulaSignature, index: number): FormulaSignature['args'][number] | undefined {
-  const repeated = f.args.findIndex((a) => a.repeat === true)
-  return repeated >= 0 && index >= repeated ? f.args[repeated] : f.args[index]
-}
 
 class Walk {
   readonly frames: Frame[] = []
@@ -205,7 +199,9 @@ class Walk {
     if (this.after !== 'argument' || top?.kind !== 'call') return ANY
     const f = FORMULA_SIGNATURE_OF.get(top.name)
     if (f === undefined) return ANY
-    const arg = argumentAt(f, top.arg)
+    // LET's first argument is a name, typed by hand: no place, so nothing is offered for it (FX6, D8).
+    if (top.name === LET && top.arg === 0) return null
+    const arg = f.args[argumentAt(f, top.arg)]
     return arg === undefined ? null : { shape: arg.slot, takes: arg.takes }
   }
 

@@ -51,6 +51,9 @@ export const ERRORS = {
   noMatch: fail('#N/A', 'no-match'),
   badPattern: fail('#VALUE!', 'bad-pattern'),
   badFormat: fail('#VALUE!', 'bad-format'),
+  notANode: fail('#VALUE!', 'not-a-node'),
+  notNodes: fail('#VALUE!', 'not-nodes'),
+  badOrder: fail('#VALUE!', 'bad-order'),
   tooLong: fail('#NUM!', 'out-of-range'),
 } as const
 

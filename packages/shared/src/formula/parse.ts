@@ -5,10 +5,16 @@
 // test and `=[[a]]=[[b]]` compares. Precedence, lowest first, as LibreOffice
 // parses it: comparison; `&`; `+ -`; `* /`; `^`; `%` after a value; `- +`
 // before one (so `-2^2` is 4). Every operator groups to the left.
+//
+// `LET(name; value; …; calculation)` is syntax (FX6,
+// docs/plans/fx6-nodes-and-lists.md D8): the parser knows each name from the
+// pair after its own on, so `r[Hours]` reads a property of what `r` names
+// while a word no LET binds keeps its error before a `[` (#1563).
 
 import { linkSpans } from '../link-spans.js'
 import { ZWSP_RE } from '../org-code.js'
 import type { FormulaBinaryOp, FormulaNode, FormulaOptions, FormulaOwnerNode, FormulaWord, FormulaWordNode, ParsedFormula } from '../types/formula.js'
+import { FORMULA_SIGNATURE_OF } from './functions.js'
 import { FormulaSyntaxError, lexFormula, readFormulaLink, type Token } from './lex.js'
 import { present } from '../present'
 
@@ -33,6 +39,17 @@ export const FORMULA_WORDS: ReadonlySet<FormulaWord> = new Set(['THIS', 'CHILDRE
 
 /** The call that names a node above THIS (#1576): parsed as a reference, so a field's brackets may follow it. */
 export const ANCESTOR = 'ANCESTOR'
+
+/** The call that names values (FX6, D8): parsed to its own node, its names known from then on. */
+export const LET = 'LET'
+
+/** A name LET may bind: letters, digits and `_`, a letter first. */
+const LET_NAME = /^\p{L}[\p{L}\p{N}_]*$/u
+
+/** Whether a word, in capitals, is one the language reads: a function, ANCESTOR, LET, a positional word or a boolean. It is written in capitals, and LET binds no such name. */
+export function isReservedWord(upper: string): boolean {
+  return FORMULA_SIGNATURE_OF.has(upper) || FORMULA_WORDS.has(upper as FormulaWord) || upper === 'TRUE' || upper === 'FALSE'
+}
 
 /** Where the formula starts in a row's text: its name and the offset after its `=`; null when the text holds none. */
 export function splitFormula(text: string): { readonly name: string | null; readonly bodyFrom: number } | null {
@@ -72,6 +89,8 @@ function linksIn(text: string, from: number): string[] {
 
 class Parser {
   private pos = 0
+  /** The names the LETs around this place bind, in capitals, the innermost last. */
+  private readonly bound: string[] = []
 
   constructor(private readonly tokens: readonly Token[]) {}
 
@@ -141,17 +160,8 @@ class Parser {
         return { kind: 'other-link', from, to }
       case '[@':
         return this.thisField(from)
-      case 'ident': {
-        if (this.peek().t === '(') return this.call(token.name, from)
-        const upper = token.name.toUpperCase()
-        if (upper === 'TRUE' || upper === 'FALSE') return { kind: 'boolean', value: upper === 'TRUE', from, to }
-        if (FORMULA_WORDS.has(upper as FormulaWord)) {
-          return this.fieldAfter({ kind: 'word', word: upper as FormulaWord, from, to })
-        }
-        // `invoice[Total]` with `invoice` typed: a list is a link, so the word names none (backlog #1563).
-        if (this.peek().t === '[') throw new FormulaSyntaxError(this.peek().from, token.name)
-        return { kind: 'name', name: token.name, from, to }
-      }
+      case 'ident':
+        return this.peek().t === '(' ? this.call(token.name, from) : this.word(token.name, from, to)
       case '(': {
         const inner = this.expr(0)
         const close = this.next()
@@ -163,7 +173,18 @@ class Parser {
     }
   }
 
-  /** `of[field link]` or `of[Name]`, when a `[` follows; `of[@…]`, one node's own, after an owner that names one node (#1576). */
+  /** A word no `(` follows: TRUE or FALSE, a positional word, a name LET binds (FX6, D8), or a name nothing knows. */
+  private word(name: string, from: number, to: number): FormulaNode {
+    const upper = name.toUpperCase()
+    if (upper === 'TRUE' || upper === 'FALSE') return { kind: 'boolean', value: upper === 'TRUE', from, to }
+    if (FORMULA_WORDS.has(upper as FormulaWord)) return this.fieldAfter({ kind: 'word', word: upper as FormulaWord, from, to })
+    if (this.bound.includes(upper)) return this.fieldAfter({ kind: 'local', name, from, to })
+    // `invoice[Total]` with `invoice` typed: a list is a link, so the word names none (backlog #1563).
+    if (this.peek().t === '[') throw new FormulaSyntaxError(this.peek().from, name)
+    return { kind: 'name', name, from, to }
+  }
+
+  /** `of[field link]` or `of[Name]`, when a `[` follows; `of[@…]`, one node's own, after an owner that may name one node (#1576): any but CHILDREN and ABOVE. */
   private fieldAfter(of: FormulaOwnerNode): FormulaNode {
     const open = this.peek().t
     const one = of.kind !== 'word' || (of.word !== 'CHILDREN' && of.word !== 'ABOVE')
@@ -172,11 +193,52 @@ class Parser {
     return this.fieldIn(of, of.from, open === '[@')
   }
 
+  /** A call after its name: ANCESTOR a reference, LET its own node, any other a call, which a field's brackets may follow (FX6, D7). */
   private call(name: string, from: number): FormulaNode {
     this.next() // (
+    const upper = name.toUpperCase()
+    if (upper === LET) return this.let(from)
     const { args, to } = this.args()
-    if (name.toUpperCase() === ANCESTOR) return this.fieldAfter({ kind: 'ancestor', args, from, to })
-    return { kind: 'call', name, args, from, to }
+    return this.fieldAfter(upper === ANCESTOR ? { kind: 'ancestor', args, from, to } : { kind: 'call', name, args, from, to })
+  }
+
+  /** `LET(name; value; …; calculation)` after its `(`: one pair at least, each name read by what follows its pair, and by nothing after the `)`. */
+  private let(from: number): FormulaNode {
+    const names: string[] = []
+    const values: FormulaNode[] = []
+    const outer = this.bound.length
+    try {
+      for (let name = this.letName(names); name !== null; name = this.letName(names)) {
+        values.push(this.expr(0))
+        const after = this.next()
+        if (after.t !== 'sep') throw new FormulaSyntaxError(after.from)
+        names.push(name)
+        this.bound.push(name.toUpperCase())
+      }
+      if (names.length === 0) throw new FormulaSyntaxError(this.peek().from)
+      const body = this.expr(0)
+      const close = this.next()
+      if (close.t !== ')') throw new FormulaSyntaxError(close.from)
+      return { kind: 'let', names, values, body, from, to: close.to }
+    } finally {
+      this.bound.length = outer
+    }
+  }
+
+  /**
+   * The name a pair of LET starts with, read with its separator; null where
+   * the calculation starts, which is anything but a word followed by a
+   * separator. A name is letters, digits and `_`, a letter first, no word the
+   * language reads, and bound once in its LET: any other stops the parse.
+   */
+  private letName(taken: readonly string[]): string | null {
+    const token = this.peek()
+    if (token.t !== 'ident' || this.tokens[this.pos + 1]?.t !== 'sep') return null
+    const upper = token.name.toUpperCase()
+    const free = LET_NAME.test(token.name) && !isReservedWord(upper) && !taken.some((name) => name.toUpperCase() === upper)
+    if (!free) throw new FormulaSyntaxError(token.from)
+    this.pos += 2
+    return token.name
   }
 
   /** A call's arguments after its `(`, and where its `)` ends. */

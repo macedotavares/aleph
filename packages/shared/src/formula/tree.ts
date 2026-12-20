@@ -24,6 +24,12 @@ export function firstNodeOf<T>(node: FormulaNode, pick: (node: FormulaNode) => T
     case 'field':
     case 'field-name':
       return firstNodeOf(node.of, pick)
+    case 'let':
+      for (const part of [...node.values, node.body]) {
+        const found = firstNodeOf(part, pick)
+        if (found !== undefined) return found
+      }
+      return undefined
     default:
       return undefined
   }

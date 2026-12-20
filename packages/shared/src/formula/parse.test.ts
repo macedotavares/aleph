@@ -29,6 +29,10 @@ function lisp(n: FormulaNode): string {
       return `(ANCESTOR ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
     case 'call':
       return `(${n.name} ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
+    case 'let':
+      return `(LET ${n.names.map((name, i) => `${name}=${lisp(n.values[i] ?? n.body)}`).join(' ')} ${lisp(n.body)})`
+    case 'local':
+      return `$${n.name}`
     case 'missing':
       return '_'
     case 'name':
@@ -223,6 +227,89 @@ describe('parseFormula: the nodes above (#1576)', () => {
     expect(tree(`=ABOVE[@${price}]`)).toBe('error at 6')
     expect(tree(`=ANCESTOR(2)[@${price}`)).toBe(`error at ${14 + price.length}`)
     expect(tree(`=[@${price}][@${price}]`)).toBe(`error at ${4 + price.length}`)
+  })
+})
+
+describe('parseFormula: LET (FX6, D8)', () => {
+  it('reads each pair’s name and value, then the calculation', () => {
+    expect(tree('=LET(x; 2; x*3)')).toBe('(LET x=2 (* $x 3))')
+    expect(tree('=LET(a; 1; b; a+1; a*b)')).toBe('(LET a=1 b=(+ $a 1) (* $a $b))')
+    expect(tree('=let(Rows, CHILDREN, sum(rows))')).toBe('(LET Rows=CHILDREN (sum $rows))')
+    expect(tree('=1+LET(x; 2; x)')).toBe('(+ 1 (LET x=2 $x))')
+    expect(tree('=LET(x_1; "a"; x_1 & x_1)')).toBe('(LET x_1="a" (& $x_1 $x_1))')
+    expect(tree('=LET(preço; 2; preço)')).toBe('(LET preço=2 $preço)')
+  })
+
+  it('knows a name from the pair after its own on, and no further than its )', () => {
+    expect(tree('=LET(a; a; 1)')).toBe('(LET a=?a 1)')
+    expect(tree('=LET(a; b; b; 1; a)')).toBe('(LET a=?b b=1 $a)')
+    expect(tree('=LET(a; 1; a)+a')).toBe('(+ (LET a=1 $a) ?a)')
+    expect(tree('=LET(a; 1; LET(a; 2; a)+a)')).toBe('(LET a=1 (+ (LET a=2 $a) $a))')
+    expect(tree('=LET(a; 1; LET(b; 2; a+b)+b)')).toBe('(LET a=1 (+ (LET b=2 (+ $a $b)) ?b))')
+    // A name followed by ( is a call, as any word is.
+    expect(tree('=LET(f; 1; f(2))')).toBe('(LET f=1 (f 2))')
+  })
+
+  it('keeps each node where it sits in the text', () => {
+    const text = 'Open =1+LET(r; CHILDREN; r)'
+    const body = parseFormula(text, DOT)?.body
+    if (body?.kind !== 'binary' || body.right.kind !== 'let') throw new Error('no LET')
+    expect(text.slice(body.right.from, body.right.to)).toBe('LET(r; CHILDREN; r)')
+    expect(text.slice(body.right.body.from, body.right.body.to)).toBe('r')
+    expect(body.right.names).toEqual(['r'])
+  })
+
+  it('stops at a name that is a function, a word or a boolean, that starts with no letter, holds a point, or is bound twice in its LET', () => {
+    expect(tree('=LET(sum; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(Filter; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(let; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(ancestor; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(children; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(this; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(true; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(_a; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(a.b; 1; 2)')).toBe('error at 5')
+    expect(tree('=LET(a; 1; A; 2; a)')).toBe('error at 11')
+  })
+
+  it('stops with no pair, a pair with no value, or no calculation', () => {
+    expect(tree('=LET()')).toBe('error at 5')
+    expect(tree('=LET(1)')).toBe('error at 5')
+    expect(tree('=LET(a)')).toBe('error at 5')
+    expect(tree('=LET(1; 2; 3)')).toBe('error at 5')
+    expect(tree('=LET(a; ; 3)')).toBe('error at 8')
+    expect(tree('=LET(a; 1)')).toBe('error at 9')
+    expect(tree('=LET(a; 1; b; 2)')).toBe('error at 15')
+    expect(tree('=LET(a; 1; a')).toBe('error at 12')
+  })
+})
+
+describe('parseFormula: a property after a call or a name (FX6, D7)', () => {
+  it('reads a property of what a name LET binds stands for, and one node’s own after [@', () => {
+    expect(tree(`=LET(r; CHILDREN; SUM(r[${amount}]))`)).toBe('(LET r=CHILDREN (SUM (field $r Amount)))')
+    expect(tree(`=LET(r; ${rent}; r[@${amount}])`)).toBe('(LET r=[Rent] (field@ $r Amount))')
+    expect(tree('=LET(r; CHILDREN; r[Unit price])')).toBe('(LET r=CHILDREN (field $r ?Unit price))')
+    expect(tree(`=LET(r; CHILDREN; FILTER(r; r[${amount}] > 3))`)).toBe('(LET r=CHILDREN (FILTER $r (> (field $r Amount) 3)))')
+  })
+
+  it('reads a property of what any call gives', () => {
+    expect(tree(`=FILTER(CHILDREN; CHILDREN>1)[${amount}]`)).toBe('(field (FILTER CHILDREN (> CHILDREN 1)) Amount)')
+    expect(tree(`=SUM(SORT(${rent})[${amount}])`)).toBe('(SUM (field (SORT [Rent]) Amount))')
+    expect(tree(`=SUM(1)[@${amount}]`)).toBe('(field@ (SUM 1) Amount)')
+    expect(tree('=NOPE(1)[Total]')).toBe('(field (NOPE 1) ?Total)')
+    const text = `=1+SORT(CHILDREN)[${amount}]`
+    const body = parseFormula(text, DOT)?.body
+    if (body?.kind !== 'binary' || body.right.kind !== 'field') throw new Error('no field')
+    expect(text.slice(body.right.from, body.right.to)).toBe(`SORT(CHILDREN)[${amount}]`)
+    expect(text.slice(body.right.of.from, body.right.of.to)).toBe('SORT(CHILDREN)')
+  })
+
+  it('still says a word no LET binds names no link before a [ (#1563), and stops at brackets after LET, a group or a value', () => {
+    expect(parseFormula('=LET(r; 1; invoice[Total])', DOT)?.error).toEqual({ at: 18, unlinked: 'invoice' })
+    expect(parseFormula('=LET(r; 1; r)+r[Total]', DOT)?.error).toEqual({ at: 15, unlinked: 'r' })
+    expect(tree(`=LET(r; CHILDREN; r)[${amount}]`)).toBe('error at 20')
+    expect(tree(`=(CHILDREN)[${amount}]`)).toBe('error at 11')
+    expect(tree(`=2[${amount}]`)).toBe('error at 2')
   })
 })
 

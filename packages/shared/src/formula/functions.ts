@@ -10,6 +10,7 @@ import { toBoolean, toNumber } from './coerce.js'
 import { criterion } from './criteria.js'
 import { approxAdd, readNumber, roundHalfAway } from './numbers.js'
 import { bool, date, dayNumber, ERRORS, fromDayNumber, num, type ErrorValue } from './values.js'
+import { LET_SIGNATURE, LIST_FUNCTIONS, type ListFunction } from './list-functions.js'
 import { TEXT_FUNCTIONS } from './text-functions.js'
 import { present } from '../present'
 
@@ -148,14 +149,18 @@ function listTested(call: FormulaCall): { items: readonly FormulaValue[]; test: 
   return { items, test: criterion(c, call.options.decimalMark) }
 }
 
-interface FormulaFunction extends FormulaSignature {
+/** A function that gives one value: run once, or once per item when it is given a list where it takes one value (FX6, D4). */
+interface ValueFunction extends FormulaSignature {
   run(call: FormulaCall): FormulaValue
 }
+
+/** A function as the evaluator calls it: one that gives a value has `run`, one that gives a list has `list` (`list-functions.ts`). */
+type FormulaFunction = ValueFunction | ListFunction
 
 /** A repeated argument, where a value or a list is taken, each item yielding `takes`. */
 const repeat = (name: string, takes: FormulaTakes): FormulaSignature['args'][number] => ({ name, slot: 'either', takes, repeat: true })
 
-const DEFINITIONS: readonly FormulaFunction[] = [
+const DEFINITIONS: readonly ValueFunction[] = [
   {
     name: 'SUM',
     args: [repeat('number', 'number')],
@@ -358,8 +363,8 @@ function logical(call: FormulaCall, all: boolean): FormulaValue {
   return seen ? bool(result) : ERRORS.wrongType
 }
 
-/** The functions by name, in capitals. */
-export const FORMULA_FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map(DEFINITIONS.map((f) => [f.name, f]))
+/** The functions by name, in capitals: those that give a value, then those that give a list (FX6). */
+export const FORMULA_FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map([...DEFINITIONS, ...LIST_FUNCTIONS].map((f) => [f.name, f]))
 
 /**
  * ANCESTOR's signature (#1576): the picker offers it with the functions and
@@ -368,11 +373,33 @@ export const FORMULA_FUNCTIONS: ReadonlyMap<string, FormulaFunction> = new Map(D
  */
 const ANCESTOR_SIGNATURE: FormulaSignature = { name: 'ANCESTOR', args: [{ name: 'levels or tag', slot: 'value', takes: 'level' }], gives: 'value' }
 
-/** The signatures, for the picker and the signature hint (FX3); ANCESTOR's among them. */
-export const FORMULA_SIGNATURES: readonly FormulaSignature[] = [...DEFINITIONS.map(({ name, args, gives }) => ({ name, args, gives })), ANCESTOR_SIGNATURE]
+/** The signatures, for the picker and the signature hint (FX3); ANCESTOR's and LET's among them, which are parsed and have no function. */
+export const FORMULA_SIGNATURES: readonly FormulaSignature[] = [
+  ...[...FORMULA_FUNCTIONS.values()].map(({ name, args, gives }) => ({ name, args, gives })),
+  ANCESTOR_SIGNATURE,
+  LET_SIGNATURE,
+]
 
 /** The signatures by name, in capitals: what a call's arguments take, for the caret's place. */
 export const FORMULA_SIGNATURE_OF: ReadonlyMap<string, FormulaSignature> = new Map(FORMULA_SIGNATURES.map((f) => [f.name, f]))
+
+/**
+ * Which of a function's arguments a call's argument `index` is, by its place
+ * in `args`; -1 past the last. A repeated argument covers every index from
+ * its own, and repeated arguments side by side take turns (SORTBY's `by;
+ * [order]`). An argument after them (LET's calculation) is what each turn
+ * after the first starts with, since the call may end there.
+ */
+export function argumentAt(f: FormulaSignature, index: number): number {
+  const first = f.args.findIndex((a) => a.repeat === true)
+  if (index < 0) return -1
+  if (first < 0 || index < first) return index < f.args.length ? index : -1
+  let size = 1
+  while (f.args[first + size]?.repeat === true) size++
+  const turn = (index - first) % size
+  const after = first + size
+  return turn === 0 && index > first && after < f.args.length ? after : first + turn
+}
 
 /** How many arguments a function takes: at least, and at most (Infinity for a repeated one). */
 export function arity(f: FormulaSignature): [number, number] {

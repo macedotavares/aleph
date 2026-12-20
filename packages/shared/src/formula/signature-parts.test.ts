@@ -32,6 +32,25 @@ describe('signatureParts', () => {
     expect(current(signatureParts(sig('SUM'), 4, ';'))).toEqual(['number'])
   })
 
+  it('writes repeated arguments side by side once, followed by one …, and marks each in its turn (FX6)', () => {
+    expect(joined(signatureParts(sig('SORTBY'), 0, ';'))).toBe('SORTBY(list; by; [order]; …)')
+    expect([0, 1, 2, 3, 4].map((arg) => current(signatureParts(sig('SORTBY'), arg, ';')))).toEqual([['list'], ['by'], ['[order]'], ['by'], ['[order]']])
+    expect(joined(signatureParts(sig('FILTER'), 1, ','))).toBe('FILTER(list, test, [fallback])')
+    expect(joined(signatureParts(sig('UNIQUE'), 1, ';'))).toBe('UNIQUE(list; [by column]; [once])')
+  })
+
+  it('writes LET’s pairs once and its calculation after them, marked where the call may end (FX6)', () => {
+    expect(joined(signatureParts(sig('LET'), 0, ';'))).toBe('LET(name; value; …; calculation)')
+    expect([0, 1, 2, 3, 4].map((arg) => current(signatureParts(sig('LET'), arg, ';')))).toEqual([
+      ['name'],
+      ['value'],
+      ['calculation'],
+      ['value'],
+      ['calculation'],
+    ])
+    expect(current(signatureParts(sig('LET'), -1, ';'))).toEqual([])
+  })
+
   it('writes empty parentheses for a function with no argument', () => {
     expect(joined(signatureParts(sig('TODAY'), 0, ';'))).toBe('TODAY()')
     expect(current(signatureParts(sig('TODAY'), 0, ';'))).toEqual([])

@@ -30,6 +30,13 @@ describe('canonicalFormula', () => {
     expect(canonicalFormula('=Ancestor(2)', DOT)).toBe('=ANCESTOR(2)')
   })
 
+  it('writes LET and the list functions in capitals, a name LET binds as typed (FX6)', () => {
+    expect(canonicalFormula('=let(Rows; children; filter(Rows; rows > 2,5))', COMMA)).toBe('=LET(Rows; CHILDREN; FILTER(Rows; rows > 2.5))')
+    expect(canonicalFormula('=let(r, children, sortby(unique(r), r, -1))', DOT)).toBe('=LET(r; CHILDREN; SORTBY(UNIQUE(r); r; -1))')
+    expect(canonicalFormula('=sort(above; 1; -1)[Unit price]', DOT)).toBe('=SORT(ABOVE; 1; -1)[Unit price]')
+    expect(displayFormula('=LET(r; CHILDREN; SORT(r; 1; -1.5))', COMMA)).toBe('=LET(r; CHILDREN; SORT(r; 1; -1,5))')
+  })
+
   it('leaves a text that does not lex, or holds no formula, as it is', () => {
     expect(canonicalFormula('=sum(1 # 2)', DOT)).toBe('=sum(1 # 2)')
     expect(canonicalFormula('just text, sum', DOT)).toBe('just text, sum')

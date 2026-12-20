@@ -3,13 +3,12 @@
 // 2.1): function names, positional words and booleans in capitals, `;`
 // between arguments and a point in numbers in the file, the workspace's
 // separator and decimal mark on screen. Everything else stays as typed:
-// links, text, spacing.
+// links, text, spacing, and the names LET binds (FX6).
 
-import type { FormulaOptions, FormulaWord } from '../types/formula.js'
+import type { FormulaOptions } from '../types/formula.js'
 import type { NumbersSettings } from '../types/workspace.js'
-import { FORMULA_FUNCTIONS } from './functions.js'
 import { FormulaSyntaxError, lexFormula, type Token } from './lex.js'
-import { ANCESTOR, FORMULA_WORDS, splitFormula } from './parse.js'
+import { isReservedWord, splitFormula } from './parse.js'
 
 /** How the file writes a formula, whatever the workspace's marks: a point, and `;` between arguments. */
 export const FILE_FORMULA_OPTIONS: FormulaOptions = { decimalMark: '.', separator: ';' }
@@ -19,8 +18,7 @@ function rewritten(token: Token, text: string, from: '.' | ',', separator: ';' |
   const written = text.slice(token.from, token.to)
   if (token.t === 'ident') {
     const upper = token.name.toUpperCase()
-    const known = FORMULA_FUNCTIONS.has(upper) || upper === ANCESTOR || FORMULA_WORDS.has(upper as FormulaWord) || upper === 'TRUE' || upper === 'FALSE'
-    return known && upper !== token.name ? upper : null
+    return isReservedWord(upper) && upper !== token.name ? upper : null
   }
   if (token.t === 'sep') return written === separator ? null : separator
   if (token.t === 'num' && from !== mark && written.includes(from)) return written.replace(from, mark)

@@ -87,8 +87,9 @@ describe('fitAs', () => {
 const names = (word: string, slot: FormulaSlotShape | null): string[] => wordCandidates(word, slot).map((c) => c.name)
 
 describe('wordCandidates', () => {
-  it('gives the functions that yield a number in a number place', () => {
-    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SEARCH', 'SUM', 'SUMIF'])
+  it('gives the functions that yield a number in a number place, and those that give a list where a list may stand (FX6)', () => {
+    expect(names('S', { shape: 'either', takes: 'number' })).toEqual(['SEARCH', 'SORT', 'SORTBY', 'SUM', 'SUMIF'])
+    expect(names('S', { shape: 'value', takes: 'number' })).toEqual(['SEARCH', 'SUM', 'SUMIF'])
   })
 
   it('gives words after functions, each group in alphabetical order', () => {
@@ -107,9 +108,14 @@ describe('wordCandidates', () => {
     expect(names('T', { shape: 'value', takes: 'number' })).toEqual(['TODAY'])
   })
 
-  it('gives the lists alone in a list place', () => {
+  it('gives the lists alone in a list place: the words, ANCESTOR, and since FX6 the list functions and LET', () => {
     expect(wordCandidates('', { shape: 'list', takes: 'any' })).toEqual([
       { kind: 'function', name: 'ANCESTOR' },
+      { kind: 'function', name: 'FILTER' },
+      { kind: 'function', name: 'LET' },
+      { kind: 'function', name: 'SORT' },
+      { kind: 'function', name: 'SORTBY' },
+      { kind: 'function', name: 'UNIQUE' },
       { kind: 'word', name: 'ABOVE' },
       { kind: 'word', name: 'CHILDREN' },
       { kind: 'word', name: 'PARENT' },
@@ -118,14 +124,14 @@ describe('wordCandidates', () => {
 
   it('gives the lists, TRUE and FALSE in an either place that takes a test, and no TODAY', () => {
     const all = names('', { shape: 'either', takes: 'test' })
-    expect(all).toHaveLength(21 + 5)
-    expect(all.slice(21)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
+    expect(all).toHaveLength(26 + 5)
+    expect(all.slice(26)).toEqual(['ABOVE', 'CHILDREN', 'PARENT', 'FALSE', 'TRUE'])
     expect(all).not.toContain('TODAY')
   })
 
   it('gives everything but THIS in an any place', () => {
     const all = names('', { shape: 'value', takes: 'any' })
-    expect(all).toHaveLength(36 + 3)
+    expect(all).toHaveLength(41 + 3)
     expect(all).toContain('PARENT')
     expect(all).toContain('ANCESTOR')
     expect(all).toContain('TRUE')
@@ -136,6 +142,21 @@ describe('wordCandidates', () => {
   it('gives PARENT and ANCESTOR in every place, since each stands where a link stands (#1576)', () => {
     for (const [, slot] of PLACES) expect(names('', slot)).toEqual(expect.arrayContaining(['PARENT', 'ANCESTOR']))
     expect(names('PA', { shape: 'value', takes: 'number' })).toEqual(['PARENT'])
+  })
+
+  it('gives a list function where a list or either is taken, and where one value of any kind is (FX6)', () => {
+    const lists = ['FILTER', 'SORT', 'SORTBY', 'UNIQUE']
+    for (const [place, slot] of PLACES) {
+      const fits = slot.shape !== 'value' || slot.takes === 'any'
+      const given = names('', slot).filter((name) => lists.includes(name))
+      expect(given, place).toEqual(fits ? lists : [])
+    }
+    expect(names('', { shape: 'value', takes: 'level' })).not.toContain('SORT')
+  })
+
+  it('gives LET in every place, since it stands where its calculation would (FX6)', () => {
+    for (const [, slot] of PLACES) expect(names('L', slot)).toContain('LET')
+    expect(names('LET', { shape: 'list', takes: 'any' })).toEqual(['LET'])
   })
 
   it('takes numbers, formulas and tags in ANCESTOR’s argument (#1576)', () => {

@@ -450,6 +450,48 @@ describe('the keeper’s reads of properties', () => {
     expect(keeper.fact(WHEN)).toMatchObject({ value: { kind: 'date' } })
   })
 
+  for (const slow of [false, true]) {
+    it(`read a property across the nodes a list function gives, by the rows of the list with the formula’s own left out (FX6 step 2${slow ? ', lists past the keeper’s lengths, read late' : ''})`, async () => {
+      const { ctx, keeper, step } = session({ late: slow })
+      const third = createBlock(ctx, 'Invoice 3', null, LIST, 'zz').block.id
+      addTag(ctx, third, 'invoice')
+      addPropertyValue(ctx, address(third, PRICE), '11', null)
+      addPropertyValue(ctx, address(third, QTY), '2', null)
+      // Each formula sits among the rows it reads, before the last of them.
+      const list = link(LIST, 'Invoices')
+      const price = link(PRICE, 'Price')
+      const total = link(TOTAL, 'Total')
+      const row = (typed: string, at: string) => {
+        const made = createBlock(ctx, '', null, LIST, at).block.id
+        setBlockKind(ctx, made, FORMULA_KIND)
+        updateBlock(ctx, made, formula(typed), null)
+        return made
+      }
+      const sorted = row(`=TEXTJOIN("|"; FALSE; SORTBY(${list}; ${list}[${price}])[${total}])`, 'zy')
+      // A link where one value is taken is its node's own value, so the test's list comes through a call.
+      const filtered = row(`=LET(r; UNIQUE(${list}); SUM(FILTER(r; r[${price}] > 10)[${price}]))`, 'zx')
+      const both = row(`=TEXTJOIN("|"; FALSE; SORT(FILTER(${list}; UNIQUE(${list})[${price}] > 10); 1; -1)[${price}])`, 'zw')
+      expect(rowsUnder(LIST).slice(-4)).toEqual([both, filtered, sorted, third])
+      step()
+      keeper.open(ctx)
+      await keeper.settled()
+      const read = async () => {
+        await keeper.settled()
+        return [sorted, filtered, both].map((f) => keeper.fact(f))
+      }
+      // By hand. Each list holds the three invoices and the two other formula rows, which hold no Price and no Total.
+      // By Price: the two formula rows, then invoices 2 (10), 3 (11) and 1 (12), their Totals 0, 22 and 36.
+      // Past 10: invoices 1 and 3, 12 + 11; by title, last first, 3 then 1.
+      expect(await read()).toEqual([{ value: { kind: 'text', value: '||0|22|36' } }, num(23), { value: { kind: 'text', value: '11|12' } }])
+      updateBlock(ctx, id(32), '20', null)
+      expect(step()).toEqual(expect.arrayContaining([sorted, filtered, both]))
+      // Invoice 2's Price is 20 now: last by Price, and past 10.
+      expect(await read()).toEqual([{ value: { kind: 'text', value: '||22|36|0' } }, num(43), { value: { kind: 'text', value: '11|20|12' } }])
+      const fresh = await freshKeeper()
+      expect(await read()).toEqual([sorted, filtered, both].map((f) => fresh.fact(f)))
+    })
+  }
+
   it('run no statement for a change set naming nothing a formula or a cell reads', async () => {
     const { ctx, keeper, step, changes } = session()
     keeper.open(ctx)
