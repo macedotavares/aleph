@@ -1,10 +1,10 @@
-# The unit tests on every push to main and every pull request (backlog #1248, test checks' option A).
+# The unit tests each night on main and on every pull request (backlog #1248, test checks' option A).
 # The user lifted the hold on Actions for this job alone on 2026-12-03; the
 # outside scanners still wait for the public release (docs/roadmap.md, CH).
 # It reports and blocks nothing: no check is required, and a red run stops no
 # merge. Every timing is the Mac's (docs/testing.md, In the cloud), so a test
-# gets a minute here before it times out. A push that changes only docs runs
-# nothing, except the docs the tests read.
+# gets a minute here before it times out. A pull request that changes only docs
+# runs nothing, except the docs the tests read.
 #
 # Read the latest run: Actions › Unit tests, or
 #   gh api "repos/macedotavares/aleph/actions/workflows/unit.yml/runs?per_page=1"
@@ -12,14 +12,12 @@
 
 name: Unit tests
 
+# Main runs once a night (03:41 UTC), and only when it has moved since the last
+# night's run: a red result is one mail a day, and every session reads it at its
+# start (backlog #1453). A pull request still runs on each push to it.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '**'
-      - '!docs/**'
-      - 'docs/quality/**'
-      - 'docs/dependencies.md'
+  schedule:
+    - cron: '41 3 * * *'
   pull_request:
     paths:
       - '**'
@@ -29,6 +27,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 # One run at a time: a push during a run waits, and only the newest waits.
@@ -37,8 +36,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  moved:
+    name: Main moved
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A night's run is skipped when main's head is the one the last night's run tested.
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/unit.yml/runs?event=schedule&per_page=1&status=completed" --jq '.workflow_runs[0].head_sha // ""')
+          if [ "$last" = "${{ github.sha }}" ]; then echo run=false >> "$GITHUB_OUTPUT"; else echo run=true >> "$GITHUB_OUTPUT"; fi
   unit:
     name: Unit tests
+    needs: moved
+    if: ${{ needs.moved.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
