@@ -108,7 +108,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => {
     tagColorsRef.current = tagColors
   }, [tagColors])
-  const { tooltip, setTooltip, tooltipElRef, moveTooltip, preview, setPreview, cancelPreviewHide, schedulePreviewHide, showPreview } = useGraphPointerCards()
+  const { tooltip, setTooltip, tooltipElRef, moveTooltip, preview, setPreview, enterPreview, leavePreview, schedulePreviewHide, showPreview } = useGraphPointerCards()
   // Opening a node from the graph is a jump: the node where it lives, with
   // no path (docs/plans/library-out-of-paths.md, §1). A value with no place
   // of its own opens under the block that holds it.
@@ -347,8 +347,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           blockId={preview.blockId}
           x={preview.x}
           y={preview.y}
-          onPointerEnter={cancelPreviewHide}
-          onPointerLeave={schedulePreviewHide}
+          onPointerEnter={enterPreview}
+          onPointerLeave={leavePreview}
           onHoist={(id) => {
             setPreview(null)
             void openBlock(id)

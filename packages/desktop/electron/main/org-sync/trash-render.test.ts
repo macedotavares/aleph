@@ -201,6 +201,20 @@ describe('the trash file', () => {
     })
   })
 
+  // A row whose text starts with a space (a split at a space leaves one) was
+  // written to the trash file as `***  sad` and read back as `*** sad`, so
+  // the files were not as Aleph writes them (#1690).
+  it('writes a row under a trashed entry whose text starts with a space as a load reads it back', () => {
+    withIndex((ctx, again) => {
+      createBlock(ctx, ' sad', null, SECOND, 'zz')
+      trashBlock(ctx, SECOND)
+      const { trash, back, main, trashBack } = roundTrip(ctx, again)
+      expect(trash).not.toContain('**  sad')
+      expect(back).toBe(main)
+      expect(trashBack).toBe(trash)
+    })
+  })
+
   it('finds the row before an entry past the rows neither file writes', () => {
     withIndex((ctx, again) => {
       // Empty rows the trash keeps and never shows, more than one read back

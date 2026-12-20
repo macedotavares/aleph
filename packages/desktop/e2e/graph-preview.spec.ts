@@ -65,10 +65,9 @@ test('Alt over a node shows its first level, the pointer in the preview keeps it
     // The preview pops in on a short scale; read its box once that has run.
     await page.waitForTimeout(500)
     const inside = await centreOf(preview(page))
-    // In small steps, through the gap between the node and the preview: a
-    // jump from the node straight onto the preview closes it (found while
-    // writing this spec, reported with it).
-    await page.mouse.move(inside.x, inside.y, { steps: 40 })
+    // In one jump from the node onto the preview, as a quick hand does: it
+    // stays (#1357, where it closed 250 ms later).
+    await page.mouse.move(inside.x, inside.y)
     await page.waitForTimeout(800)
     await expect(preview(page)).toBeVisible()
 

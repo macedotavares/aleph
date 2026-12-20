@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { present, type TaskState } from '@aleph/shared'
-import { headingAsLoaded } from './heading-line.js'
+import { headingAsLoaded, headingLine, readHeadingLine } from './heading-line.js'
 import { parse } from './parse.js'
 
 describe('a heading as a load reads it back', () => {
@@ -22,5 +22,13 @@ describe('a heading as a load reads it back', () => {
       const read = present(parse(line, 'UTC')[0])
       expect({ content: read.content, task: read.task, tags: read.tags }).toEqual(headingAsLoaded(content, task, tags))
     }
+  })
+})
+
+describe('a text that starts with a space (#1690)', () => {
+  it('is written as a load reads it, so a file holds the same row after a load', () => {
+    expect(headingLine(' sad', null, undefined)).toBe(' sad')
+    expect(readHeadingLine(headingLine(' sad', null, undefined)).content).toBe('sad')
+    expect(headingLine('   ', null, undefined)).toBe(' ')
   })
 })
